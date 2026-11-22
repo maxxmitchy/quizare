@@ -263,3 +263,17 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 
 **Release quality gate:** A feature is not `VERIFIED` on compilation alone. Verify the intended user journey, role boundaries, failure/empty/loading states, responsive behavior, and relevant automated tests.
 
+
+
+### Responsive pass — November 2026
+
+- [x] Add global viewport, intrinsic sizing, text wrapping, touch-target, and mobile form-control safeguards.
+- [x] Convert the six-step Creator Studio progress navigation into a horizontally scrollable mobile stepper while retaining the desktop sidebar.
+- [x] Stack the prize breakdown on narrow screens and make reviewer/admin tab strips horizontally scrollable.
+- [x] Improve live arena wrapping and answer-option sizing on narrow screens.
+- [x] Reduce Discovery's three-up stat strip to a single-column mobile layout.
+- [ ] Run local TypeScript, unit, rules, and production-build checks after pulling the responsive changes.
+- [ ] Verify 320px, 375px, 390px, 768px, and desktop layouts across Discovery, Creator Studio, quiz details, live arena, review, discussions, dashboard, and admin.
+- [ ] Add/execute Playwright viewport regression checks and resolve any remaining screen-specific overflow.
+
+**Status:** Responsive implementation pass committed to `main`; **not yet verified** in a local browser or test run. Do not mark the app fully mobile-responsive until the viewport matrix and journey checks pass.
