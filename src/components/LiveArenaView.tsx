@@ -278,7 +278,7 @@ export const LiveArenaView: React.FC = () => {
         {isOffline && (
           <div
             role="status"
-            className="flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+            className="flex flex-col items-start justify-between gap-2 rounded-lg border border-amber-300 sm:flex-row sm:items-center bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
           >
             <span className="inline-flex items-center gap-2">
               <WifiOff className="h-4 w-4" />
@@ -308,7 +308,7 @@ export const LiveArenaView: React.FC = () => {
           <div
             aria-live="polite"
             data-testid="arena-timer"
-            className={`flex items-center gap-2 rounded-xl border px-4 py-2 font-mono text-xl font-semibold tabular-nums transition-colors ${
+            className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 font-mono sm:px-4 text-xl font-semibold tabular-nums transition-colors ${
               isUrgent
                 ? 'border-red-300 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300'
                 : 'border-neutral-200 bg-white text-neutral-950 dark:border-neutral-800 dark:bg-[#111318] dark:text-white'
@@ -368,7 +368,7 @@ export const LiveArenaView: React.FC = () => {
                         : 'border-neutral-200 bg-white text-neutral-900 hover:border-neutral-400 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-100 dark:hover:border-neutral-600 dark:hover:bg-neutral-900'
                   }`}
                 >
-                  <span className="flex items-center gap-3.5">
+                  <span className="flex min-w-0 items-center gap-3.5">
                     <span
                       className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-semibold ${
                         isChosen
@@ -378,7 +378,7 @@ export const LiveArenaView: React.FC = () => {
                     >
                       {letter}
                     </span>
-                    <span className="font-medium leading-snug">{optionText}</span>
+                    <span className="min-w-0 break-words font-medium leading-snug">{optionText}</span>
                   </span>
 
                   {isChosen && <Check className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />}
@@ -405,7 +405,7 @@ export const LiveArenaView: React.FC = () => {
 
       {/* Quiet Competition Footer */}
       <footer className="mx-auto w-full max-w-[760px] flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-500 dark:text-neutral-400">
-        <span>No pause · Single submission · Keys 1–4 supported</span>
+        <span className="max-w-full">No pause · Single submission · Keys 1–4 supported</span>
         <button
           type="button"
           onClick={() => navigate('quiz-details', quiz.id)}
