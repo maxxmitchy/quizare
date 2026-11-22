@@ -212,7 +212,7 @@ export const QuizDetailsView: React.FC = () => {
                 </span>
                 <span>{formatMinorCurrency(netPoolMinor, quiz.currency)}</span>
               </div>
-              <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+              <div className="grid grid-cols-1 gap-2 pt-1 text-center sm:grid-cols-3">
                 <div className="rounded-lg border border-neutral-100 bg-neutral-50 p-2 dark:border-neutral-800 dark:bg-neutral-900">
                   <span className="block text-[11px] text-neutral-500">1st ({quiz.prizeSplit.firstPercent}%)</span>
                   <span className="font-semibold text-neutral-900 dark:text-white">
