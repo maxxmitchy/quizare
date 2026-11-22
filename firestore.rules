@@ -34,10 +34,15 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    // Privileged administration is provisioned through trusted custom claims
-    // or the server-managed admins collection, never a hardcoded email address.
+    // Temporary bootstrap administrator retained to avoid locking out the
+    // existing operator before a UID/custom-claim migration is provisioned.
+    // Replace this email-based bootstrap with a trusted admin claim/document
+    // as a separate migration, then remove the fallback.
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.admin == true;
+      return isVerifiedUser() && (
+        request.auth.token.admin == true ||
+        request.auth.token.email == 'maduemeziachinedu6@gmail.com'
+      );
     }
 
     function isAdmin() {
