@@ -11,10 +11,8 @@ import {
   doc,
   getDoc,
   getDocs,
-  query,
   serverTimestamp,
   setDoc,
-  where,
   type Firestore,
 } from 'firebase/firestore';
 
@@ -73,6 +71,15 @@ const seed = async () => {
       })
     );
 
+    await setDoc(doc(db, 'quizzes/quiz_public_draft/questions/q1'), {
+      id: 'q1',
+      quizId: 'quiz_public_draft',
+      prompt: 'Which route avoids first-pass metabolism?',
+      options: ['Oral', 'Sublingual', 'Rectal', 'Topical'],
+      difficulty: 'INTERMEDIATE',
+      timerSeconds: 8,
+      orderIndex: 0,
+    });
     await setDoc(doc(db, 'quizzes/quiz_live/questions/q1'), {
       id: 'q1',
       quizId: 'quiz_live',
@@ -138,6 +145,11 @@ after(async () => {
 test('unregistered participant cannot read public quiz questions before the live round', async () => {
   const db = userDb('stranger');
   await assertFails(getDoc(doc(db, 'quizzes/quiz_public_draft/questions/q1')));
+});
+
+test('unregistered participant cannot list public quiz questions before the live round', async () => {
+  const db = userDb('stranger');
+  await assertFails(getDocs(collection(db, 'quizzes/quiz_public_draft/questions')));
 });
 
 test('participant cannot read answer keys', async () => {
@@ -241,6 +253,12 @@ test('ordinary participant cannot manufacture audit log entries', async () => {
 test('registered participant can read questions once the quiz is live', async () => {
   const db = userDb('participant_live');
   await assertSucceeds(getDoc(doc(db, 'quizzes/quiz_live/questions/q1')));
+});
+
+test('registered participant can list questions once the quiz is live', async () => {
+  const db = userDb('participant_live');
+  const snapshot = await assertSucceeds(getDocs(collection(db, 'quizzes/quiz_live/questions')));
+  if (snapshot.size !== 1) throw new Error(`Expected one question, received ${snapshot.size}`);
 });
 
 test('participant can create one free registration while registration is open', async () => {
