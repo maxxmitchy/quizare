@@ -1,19 +1,19 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { BRAND_CONFIG } from './config/brand';
 import { QuizareProvider, useQuizare } from './services/QuizareContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
 import { AuthModal } from './components/AuthModal';
-import { DiscoveryView } from './components/DiscoveryView';
-import { QuizDetailsView } from './components/QuizDetailsView';
-import { LiveArenaView } from './components/LiveArenaView';
-import { ResultsLeaderboardView } from './components/ResultsLeaderboardView';
-import { CreatorWorkspace } from './components/CreatorWorkspace';
-import { ReviewModerationView } from './components/ReviewModerationView';
-import { DiscussionsView } from './components/DiscussionsView';
-import { DashboardView } from './components/DashboardView';
-import { AdminConsoleView } from './components/AdminConsoleView';
+const DiscoveryView = React.lazy(() => import('./components/DiscoveryView').then((module) => ({ default: module.DiscoveryView })));
+const QuizDetailsView = React.lazy(() => import('./components/QuizDetailsView').then((module) => ({ default: module.QuizDetailsView })));
+const LiveArenaView = React.lazy(() => import('./components/LiveArenaView').then((module) => ({ default: module.LiveArenaView })));
+const ResultsLeaderboardView = React.lazy(() => import('./components/ResultsLeaderboardView').then((module) => ({ default: module.ResultsLeaderboardView })));
+const CreatorWorkspace = React.lazy(() => import('./components/CreatorWorkspace').then((module) => ({ default: module.CreatorWorkspace })));
+const ReviewModerationView = React.lazy(() => import('./components/ReviewModerationView').then((module) => ({ default: module.ReviewModerationView })));
+const DiscussionsView = React.lazy(() => import('./components/DiscussionsView').then((module) => ({ default: module.DiscussionsView })));
+const DashboardView = React.lazy(() => import('./components/DashboardView').then((module) => ({ default: module.DashboardView })));
+const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView').then((module) => ({ default: module.AdminConsoleView })));
 
 const QuizareShell: React.FC = () => {
   const { activeView, theme, toggleTheme, toastMessage, navigate } = useQuizare();
@@ -22,17 +22,19 @@ const QuizareShell: React.FC = () => {
     <div className="min-h-screen flex flex-col bg-[#FAFAFB] text-[#0F1115] dark:bg-[#090A0D] dark:text-[#F4F5F7]">
       <Navbar />
 
-      <div className="flex-1">
-        {activeView === 'discover' && <DiscoveryView />}
-        {activeView === 'quiz-details' && <QuizDetailsView />}
-        {activeView === 'live-arena' && <LiveArenaView />}
-        {activeView === 'results' && <ResultsLeaderboardView />}
-        {activeView === 'create' && <CreatorWorkspace />}
-        {activeView === 'review' && <ReviewModerationView />}
-        {activeView === 'discussions' && <DiscussionsView />}
-        {activeView === 'dashboard' && <DashboardView />}
-        {activeView === 'admin' && <AdminConsoleView />}
-      </div>
+      <Suspense fallback={<div className="flex min-h-[55vh] flex-1 items-center justify-center text-sm text-neutral-500 dark:text-neutral-400"><span className="inline-flex items-center gap-3"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Loading your arena…</span></div>}>
+        <div className="flex-1">
+          {activeView === 'discover' && <DiscoveryView />}
+          {activeView === 'quiz-details' && <QuizDetailsView />}
+          {activeView === 'live-arena' && <LiveArenaView />}
+          {activeView === 'results' && <ResultsLeaderboardView />}
+          {activeView === 'create' && <CreatorWorkspace />}
+          {activeView === 'review' && <ReviewModerationView />}
+          {activeView === 'discussions' && <DiscussionsView />}
+          {activeView === 'dashboard' && <DashboardView />}
+          {activeView === 'admin' && <AdminConsoleView />}
+        </div>
+      </Suspense>
 
       {activeView !== 'live-arena' && (
         <footer className="border-t border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#090A0D]">
