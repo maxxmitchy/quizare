@@ -19,11 +19,11 @@ const QuizareShell: React.FC = () => {
   const { activeView, theme, toggleTheme, toastMessage, navigate } = useQuizare();
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAFB] text-[#0F1115] dark:bg-[#090A0D] dark:text-[#F4F5F7]">
+    <div className="min-h-screen flex w-full min-w-0 flex-col overflow-x-clip bg-[#FAFAFB] text-[#0F1115] dark:bg-[#090A0D] dark:text-[#F4F5F7]">
       <Navbar />
 
       <Suspense fallback={<div className="flex min-h-[55vh] flex-1 items-center justify-center text-sm text-neutral-500 dark:text-neutral-400"><span className="inline-flex items-center gap-3"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Loading your arena…</span></div>}>
-        <div className="flex-1">
+        <div className="min-w-0 w-full flex-1">
           {activeView === 'discover' && <DiscoveryView />}
           {activeView === 'quiz-details' && <QuizDetailsView />}
           {activeView === 'live-arena' && <LiveArenaView />}
