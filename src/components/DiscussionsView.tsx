@@ -146,7 +146,7 @@ export const DiscussionsView: React.FC = () => {
                   </p>
 
                   {reportingId === thread.id && (
-                    <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50/50 p-2.5 dark:border-red-900/50 dark:bg-red-950/20">
+                    <div className="flex flex-col items-stretch gap-2 rounded-lg border border-red-200 bg-red-50/50 sm:flex-row sm:items-center p-2.5 dark:border-red-900/50 dark:bg-red-950/20">
                       <input
                         type="text"
                         value={reportReason}
