@@ -238,7 +238,7 @@ export const DiscoveryView: React.FC = () => {
           </div>
         </section>
 
-        <section className="mt-12 grid gap-3 sm:grid-cols-3">
+        <section className="mt-8 grid grid-cols-1 gap-3 sm:mt-12 sm:grid-cols-3">
           <button type="button" onClick={() => document.getElementById('public-tournaments')?.scrollIntoView({ behavior: 'smooth' })} className="group flex min-h-[94px] items-center justify-between rounded-2xl border border-neutral-200 bg-white px-5 text-left transition hover:border-[#C89B64] hover:shadow-lg hover:shadow-neutral-900/[0.04] dark:border-white/[0.08] dark:bg-[#111713]">
             <span><span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-400">01 / Discover</span><span className="mt-1 block font-display text-lg font-semibold">Find your next challenge</span></span><Compass className="h-5 w-5 text-[#A66D31] transition-transform group-hover:translate-x-1" />
           </button>
