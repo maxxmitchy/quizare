@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
-  AlertCircle, ArrowLeft, ArrowRight, Award, BookOpen, Check, CheckCircle2,
-  ChevronRight, Clock3, Compass, Copy, FileText, Flag, Gift, LockKeyhole, Plus,
+  AlertCircle, ArrowLeft, ArrowRight, BookOpen, Check,
+  ChevronRight, Compass, Copy, FileText, Flag, Gift, LockKeyhole, Plus,
   Send, ShieldCheck, Sparkles, Trash2, Users, Wallet,
 } from 'lucide-react';
 import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
