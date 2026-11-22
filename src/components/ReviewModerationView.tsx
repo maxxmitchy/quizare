@@ -73,7 +73,7 @@ export const ReviewModerationView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900 self-start">
+        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900 self-start">
           {[
             { id: 'reviewer', label: `Reviewer (${reviewQueue.length})` },
             { id: 'moderator', label: `Moderator (${moderationQueue.length})` },
