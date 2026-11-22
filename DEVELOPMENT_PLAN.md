@@ -193,6 +193,9 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 
 ## Session Change Log
 
+- **2026-11-23 (Security baseline verified):** Firestore Emulator authorization suite passed 15/15 tests; rules lint, TypeScript, 4 domain tests, and production build passed. Replaced the previous timestamp helper with native `request.time.toMillis()` and corrected the emulator query import.
+- **2026-11-23 (Premium Discovery implementation):** Replaced the previous dense competition directory with a quiz-first experience: editorial hero, live listing pulse, Discover/Create/Discuss actions, searchable and filterable public tournaments, invite-only private challenge area, and community discussion preview. Committed to `main`; local verification and responsive review remain pending.
+
 - **2026-11-22 (Initial Foundation):** Provisioned Firebase (`cryptic-ward-440ks`), established `BRAND_CONFIG`, typography & dual-theme design tokens, generated domain photography assets, and authored architectural & security specifications.
 - **2026-11-22 (Phase 1 Functional Skeleton & Verification):** Implemented domain engine (`validation`, `registration`, `payments`, `scoring`, `fairplay`, `workflow`), hardened and deployed `firestore.rules`, built all 9 primary application views, passed `node:test`, `vitest`, `eslint firestore.rules`, `tsc --noEmit`, `vite build`, and verified desktop/mobile E2E journeys in headless Chromium (Round 1 critique fixes applied for default sandbox persona, honorific name formatting, mobile hero metadata wrapping, self-host registration button state, and distraction-free arena toast clearing).
 
@@ -212,12 +215,12 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 - [x] Bind answer submissions to the authenticated participant's own active attempt and question; enforce one deterministic answer document per question.
 - [x] Make audit-log writes backend-only.
 - [x] Add Firestore Emulator configuration and an authorization regression suite.
-- [ ] Run the emulator suite locally and resolve any rules compiler/runtime failures.
-- [ ] Re-run unit tests, TypeScript, rules lint, and production build after emulator verification.
+- [x] Run the Firestore Emulator suite locally: 15 authorization regression tests passed.
+- [x] Re-run unit tests (4 passed), TypeScript, rules lint, and production build after emulator verification.
 - [ ] Provision a UID/custom-claim administrator before removing the temporary email bootstrap.
 - [ ] Implement trusted backend payment verification, authoritative scoring, result finalization, and prize settlement before enabling real-money competitions.
 
-**Verification note:** The security changes and emulator suite are committed, but they are not marked `VERIFIED` until the Firestore Emulator tests pass in the project environment. The current React context still contains local/demo state flows; Firestore rules alone do not make client-side payment or scoring authoritative.
+**Verification note:** The security baseline is `VERIFIED` against the current emulator regression suite (15/15), TypeScript check, rules lint, domain tests (4/4), and production build. The current React context still contains local/demo state flows; Firestore rules alone do not make client-side payment or scoring authoritative.
 
 ### Premium Product Experience
 
@@ -250,7 +253,7 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 
 **Implementation sequence**
 1. Finish and runtime-verify the security baseline.
-2. Rework Discovery into a premium quiz-first home with clear Public Tournaments / Private Challenges lanes and strong Discover / Create / Join actions.
+2. [IN PROGRESS] Rework Discovery into a premium quiz-first home with clear Public Tournaments / Private Challenges lanes and strong Discover / Create actions. Initial implementation is committed; local type/build and responsive journey verification are pending.
 3. Replace the current dense creator form/workspace with the six-step guided creation flow.
 4. Refine quiz detail, transparent checkout, registration states, and invitation handling.
 5. Polish the live arena, results, leaderboard, and answer explanations.
