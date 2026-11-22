@@ -195,3 +195,67 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 
 - **2026-11-22 (Initial Foundation):** Provisioned Firebase (`cryptic-ward-440ks`), established `BRAND_CONFIG`, typography & dual-theme design tokens, generated domain photography assets, and authored architectural & security specifications.
 - **2026-11-22 (Phase 1 Functional Skeleton & Verification):** Implemented domain engine (`validation`, `registration`, `payments`, `scoring`, `fairplay`, `workflow`), hardened and deployed `firestore.rules`, built all 9 primary application views, passed `node:test`, `vitest`, `eslint firestore.rules`, `tsc --noEmit`, `vite build`, and verified desktop/mobile E2E journeys in headless Chromium (Round 1 critique fixes applied for default sandbox persona, honorific name formatting, mobile hero metadata wrapping, self-host registration button state, and distraction-free arena toast clearing).
+
+---
+
+## Active Release — Security Baseline & Premium Product Experience
+
+**Overall Status:** `IN PROGRESS`  
+**Production Branch:** `main` (all QUIZARE implementation commits are made directly to `main`; do not create feature branches or route work through PRs unless explicitly requested).
+
+### Security Baseline
+
+- [x] Restrict question reads to appointed quiz staff/admins or registered participants after the quiz is live.
+- [x] Prevent clients from asserting `SANDBOX_VERIFIED`, `VERIFIED`, or paid-registration states.
+- [x] Restrict client registration creation to free quizzes while registration is open and enforce deterministic registration IDs.
+- [x] Require an eligible registration and live quiz before attempt creation.
+- [x] Bind answer submissions to the authenticated participant's own active attempt and question; enforce one deterministic answer document per question.
+- [x] Make audit-log writes backend-only.
+- [x] Add Firestore Emulator configuration and an authorization regression suite.
+- [ ] Run the emulator suite locally and resolve any rules compiler/runtime failures.
+- [ ] Re-run unit tests, TypeScript, rules lint, and production build after emulator verification.
+- [ ] Provision a UID/custom-claim administrator before removing the temporary email bootstrap.
+- [ ] Implement trusted backend payment verification, authoritative scoring, result finalization, and prize settlement before enabling real-money competitions.
+
+**Verification note:** The security changes and emulator suite are committed, but they are not marked `VERIFIED` until the Firestore Emulator tests pass in the project environment. The current React context still contains local/demo state flows; Firestore rules alone do not make client-side payment or scoring authoritative.
+
+### Premium Product Experience
+
+**Product direction:** Quiz-first, exceptionally simple to understand, and premium in execution—taking inspiration from the restraint and clarity of Google/Apple products and the agreed Stalkr.ai-inspired minimalist technology aesthetic, while keeping QUIZARE's own identity.
+
+**Experience principles**
+- Quiz discovery is the primary product experience; avoid turning the homepage into a generic analytics dashboard.
+- The first actions are **Discover**, **Create**, and **Join**.
+- Separate **Public Tournaments** from **Private Challenges** so users immediately understand the difference.
+- Maintain the dual light/dark themes, Plus Jakarta Sans / DM Sans / JetBrains Mono typography, generous whitespace, restrained hairlines, clear hierarchy, and mobile-first behavior.
+- Keep the primary navigation concise and consistent across desktop and mobile.
+- Support quizzes across multiple education and professional fields, not only pharmacy or healthcare.
+- Anyone eligible should be able to host a quiz and invite friends, subject to the independent review and moderation workflow.
+
+**Guided quiz creation flow**
+1. Basics
+2. Questions
+3. Competition
+4. Rewards
+5. People
+6. Publish
+
+**Core competition rules to preserve**
+- 5–10 second per-question timers.
+- Registration closes 24 hours before the scheduled start.
+- Top three reward positions with transparent prize allocation.
+- Independent reviewer and moderator; creator cannot approve their own quiz.
+- Public tournaments and private invite-only challenges.
+- Discussions remain useful to learning and competition, without exposing live answer keys.
+
+**Implementation sequence**
+1. Finish and runtime-verify the security baseline.
+2. Rework Discovery into a premium quiz-first home with clear Public Tournaments / Private Challenges lanes and strong Discover / Create / Join actions.
+3. Replace the current dense creator form/workspace with the six-step guided creation flow.
+4. Refine quiz detail, transparent checkout, registration states, and invitation handling.
+5. Polish the live arena, results, leaderboard, and answer explanations.
+6. Unify reviewer, moderator, discussions, dashboard, and admin experiences.
+7. Complete responsive, accessibility, interaction, and Playwright regression coverage.
+
+**Release quality gate:** A feature is not `VERIFIED` on compilation alone. Verify the intended user journey, role boundaries, failure/empty/loading states, responsive behavior, and relevant automated tests.
+
