@@ -40,7 +40,7 @@ service cloud.firestore {
     // as a separate migration, then remove the fallback.
     function isBootstrappedAdmin() {
       return isVerifiedUser() && (
-        request.auth.token.admin == true ||
+        (('admin' in request.auth.token) && request.auth.token.admin == true) ||
         request.auth.token.email == 'maduemeziachinedu6@gmail.com'
       );
     }
