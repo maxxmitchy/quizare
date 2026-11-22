@@ -64,7 +64,7 @@ export const AdminConsoleView: React.FC = () => {
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900">
+        <div className="flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900">
           {[
             { id: 'users', label: `Users (${users.length})` },
             { id: 'categories', label: `Categories (${categories.length})` },
