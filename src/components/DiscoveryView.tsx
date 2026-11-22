@@ -166,90 +166,70 @@ export const DiscoveryView: React.FC = () => {
   return (
     <main className="min-h-screen bg-[#F7F7F3] text-[#172D29] dark:bg-[#0B100E] dark:text-[#F4F1E9]">
       <div className="mx-auto max-w-[1320px] px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pt-12">
-        <section className="relative overflow-hidden rounded-[30px] bg-[#172D29] px-6 py-9 text-white shadow-[0_24px_80px_-42px_rgba(23,45,41,0.55)] sm:px-10 sm:py-12 lg:px-14 lg:py-14">
-          <div className="pointer-events-none absolute -right-24 -top-36 h-[430px] w-[430px] rounded-full border border-white/[0.08]" />
-          <div className="pointer-events-none absolute -right-8 -top-20 h-[300px] w-[300px] rounded-full border border-white/[0.09]" />
-          <div className="pointer-events-none absolute -bottom-32 right-[18%] h-[300px] w-[300px] rounded-full bg-[#F3B76B]/10 blur-3xl" />
-          <div className="relative grid items-end gap-10 lg:grid-cols-[1.15fr_0.85fr]">
-            <div className="max-w-[700px]">
-              <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#F3B76B]">
-                <Sparkles className="h-3.5 w-3.5" /> The knowledge arena
+
+        {/* QUIZARE editorial cover: a distinctive front door into the competition culture. */}
+        <section className="relative isolate overflow-hidden rounded-[28px] border border-[#29463E] bg-[#172D29] text-white shadow-[0_28px_90px_-48px_rgba(23,45,41,0.7)]">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div className="absolute -right-24 -top-28 h-[420px] w-[420px] rounded-full border border-white/[0.08]" />
+            <div className="absolute -right-10 -top-14 h-[300px] w-[300px] rounded-full border border-white/[0.08]" />
+            <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-[#F3B76B] via-[#F3B76B]/20 to-transparent" />
+            <div className="absolute -bottom-40 left-[38%] h-72 w-72 rounded-full bg-[#F3B76B]/10 blur-3xl" />
+          </div>
+          <div className="relative grid min-w-0 gap-8 p-5 sm:p-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(280px,0.85fr)] lg:gap-12 lg:p-12">
+            <div className="min-w-0 self-center">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[9px] font-bold uppercase tracking-[0.2em] text-[#F3B76B] sm:text-[10px]">
+                <span>QUIZARE / THE KNOWLEDGE ARENA</span><span className="h-px w-8 bg-[#F3B76B]/60" /><span>Issue No. 001</span>
               </div>
-              <h1 className="font-display text-[clamp(2.55rem,6vw,5.2rem)] font-semibold leading-[0.99] tracking-[-0.065em] text-balance">
-                Your next big<br className="hidden sm:block" /> moment starts <span className="text-[#F3B76B]">with a question.</span>
+              <h1 className="mt-7 max-w-[760px] font-display text-[clamp(2.5rem,8vw,5.8rem)] font-semibold leading-[0.94] tracking-[-0.075em] text-balance">
+                Knowledge has a <span className="text-[#F3B76B]">competitive</span> side.
               </h1>
-              <p className="mt-6 max-w-[560px] text-sm leading-7 text-white/70 sm:text-base">
-                Discover knowledge challenges, test what you know, and compete with people who take learning seriously. Or create a challenge of your own.
+              <p className="mt-6 max-w-[36rem] text-sm leading-7 text-white/70 sm:text-base">
+                Not another question feed. A meeting place for curious minds, bold challengers and people who want to prove what they know.
               </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <button type="button" onClick={() => document.getElementById('public-tournaments')?.scrollIntoView({ behavior: 'smooth' })} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-[#F3B76B] px-5 text-sm font-semibold text-[#172D29] transition hover:bg-[#F8C987] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
-                  Explore tournaments <ArrowDownRight className="h-4 w-4" />
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <button type="button" onClick={() => document.getElementById('public-tournaments')?.scrollIntoView({ behavior: 'smooth' })} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F3B76B] px-5 text-sm font-bold text-[#172D29] transition hover:bg-[#F8C987] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto">
+                  Enter the arena <ArrowDownRight className="h-4 w-4" />
                 </button>
-                <button type="button" onClick={() => navigate('create')} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/20 bg-white/[0.06] px-5 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3B76B]">
-                  Create a challenge <ArrowUpRight className="h-4 w-4" />
+                <button type="button" onClick={() => navigate('create')} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/[0.06] px-5 text-sm font-semibold text-white transition hover:bg-white/10 sm:w-auto">
+                  Stage your own challenge <ArrowUpRight className="h-4 w-4" />
                 </button>
               </div>
-              <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/10 pt-6 text-[11px] text-white/55">
-                <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#F3B76B]" /> Independent review</span>
-                <span className="inline-flex items-center gap-2"><Timer className="h-4 w-4 text-[#F3B76B]" /> 5–10 second rounds</span>
-                <span className="inline-flex items-center gap-2"><Award className="h-4 w-4 text-[#F3B76B]" /> Transparent top-three rewards</span>
+              <div className="mt-8 grid grid-cols-3 gap-3 border-t border-white/10 pt-5">
+                <div className="min-w-0"><p className="font-display text-2xl font-semibold tracking-tight text-[#F3B76B] sm:text-3xl">{activeCount}</p><p className="mt-1 text-[9px] uppercase leading-4 tracking-[0.13em] text-white/50 sm:text-[10px]">Open arenas</p></div>
+                <div className="min-w-0"><p className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{closingSoon}</p><p className="mt-1 text-[9px] uppercase leading-4 tracking-[0.13em] text-white/50 sm:text-[10px]">Closing soon</p></div>
+                <div className="min-w-0"><p className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{approvedCategories.length}</p><p className="mt-1 text-[9px] uppercase leading-4 tracking-[0.13em] text-white/50 sm:text-[10px]">Disciplines</p></div>
               </div>
             </div>
-            <div className="relative mx-auto w-full max-w-[430px] lg:pb-1">
-              <div className="rounded-[26px] border border-white/15 bg-white/[0.07] p-5 shadow-2xl shadow-black/10 backdrop-blur-sm sm:p-6">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/55">QUIZARE / LIVE PULSE</span>
-                  <span className="inline-flex items-center gap-1.5 text-[10px] font-medium text-[#A8D6B6]"><span className="h-1.5 w-1.5 rounded-full bg-[#A8D6B6]" /> Updated from current listings</span>
-                </div>
-                <div className="mt-8 grid grid-cols-2 gap-3">
-                  <div className="rounded-2xl bg-[#F3B76B] p-4 text-[#172D29]">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.13em] opacity-65">Open tournaments</p>
-                    <p className="mt-3 font-display text-4xl font-semibold tracking-[-0.06em]">{activeCount}</p>
-                    <p className="mt-1 text-[10px] opacity-65">Ready to join</p>
+            <div className="min-w-0 self-center lg:pl-2">
+              <div className="flex items-center justify-between gap-3 text-[9px] font-bold uppercase tracking-[0.18em] text-white/45"><span>01 / The noticeboard</span><span className="inline-flex items-center gap-2 text-[#A8D6B6]"><span className="h-1.5 w-1.5 rounded-full bg-[#A8D6B6]" /> {featured ? 'Taking entries' : 'Awaiting challengers'}</span></div>
+              {featured ? (
+                <button type="button" onClick={() => navigate('quiz-details', featured.id)} className="group mt-3 block w-full min-w-0 overflow-hidden rounded-[22px] border border-white/15 bg-[#F2E9DA] p-5 text-left text-[#172D29] transition hover:-translate-y-1 hover:shadow-2xl hover:shadow-black/20 sm:p-7">
+                  <div className="flex items-center justify-between gap-3"><span className="rounded-full bg-[#172D29] px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.13em] text-[#F3B76B]">Featured challenge</span><ArrowUpRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" /></div>
+                  <p className="mt-8 text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A672F]">{featured.categoryName} / {featured.difficulty.toLowerCase()}</p>
+                  <h2 className="mt-3 break-words font-display text-2xl font-semibold leading-tight tracking-[-0.045em] sm:text-3xl">{featured.title}</h2>
+                  <p className="mt-3 line-clamp-3 text-xs leading-6 text-[#5F655D]">{featured.description}</p>
+                  <div className="mt-7 grid grid-cols-2 gap-3 border-t border-[#172D29]/10 pt-4">
+                    <div><p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#8A7460]">The stakes</p><p className="mt-1 text-sm font-bold">{featured.entryFeeMinor > 0 ? formatMinorCurrency(getPrizePool(featured), featured.currency) : 'Open entry'}</p></div>
+                    <div><p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#8A7460]">The format</p><p className="mt-1 text-sm font-bold">{featured.questionCount} questions · {featured.questionTimerSeconds}s each</p></div>
                   </div>
-                  <div className="rounded-2xl border border-white/10 bg-black/10 p-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-white/50">Closing soon</p>
-                    <p className="mt-3 font-display text-4xl font-semibold tracking-[-0.06em]">{closingSoon}</p>
-                    <p className="mt-1 text-[10px] text-white/50">Within 24 hours</p>
-                  </div>
-                </div>
-                <div className="mt-3 rounded-2xl border border-white/10 bg-black/10 p-4">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-white/55">Public challenges</span>
-                    <span className="font-semibold text-white">{publicQuizzes.length}</span>
-                  </div>
-                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
-                    <div className="h-full rounded-full bg-[#F3B76B]" style={{ width: `${publicQuizzes.length ? Math.max(8, (activeCount / publicQuizzes.length) * 100) : 0}%` }} />
-                  </div>
-                  <p className="mt-3 text-[10px] leading-relaxed text-white/45">Every public tournament is reviewed before registration opens. Your challenge. Your rules. A fair arena.</p>
-                </div>
-                {featured && (
-                  <button type="button" onClick={() => navigate('quiz-details', featured.id)} className="mt-4 flex w-full items-center justify-between rounded-2xl bg-white px-4 py-3 text-left text-[#172D29] transition hover:bg-[#F7E7D0]">
-                    <span><span className="block text-[9px] font-semibold uppercase tracking-[0.15em] text-[#8A592A]">Featured now</span><span className="mt-1 block max-w-[250px] truncate text-sm font-semibold">{featured.title}</span></span>
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F3B76B]"><ArrowUpRight className="h-4 w-4" /></span>
-                  </button>
-                )}
-              </div>
-              <div className="absolute -bottom-5 -left-5 hidden rounded-2xl border border-white/15 bg-[#243F38] px-4 py-3 shadow-xl sm:block">
-                <div className="flex items-center gap-2"><Crown className="h-4 w-4 text-[#F3B76B]" /><span className="text-[11px] font-semibold">Compete. Learn. Earn.</span></div>
-                <p className="mt-1 text-[10px] text-white/50">Knowledge deserves a stage.</p>
-              </div>
+                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#172D29]/10 pt-4"><span className="text-[10px] font-semibold text-[#6D756D]">{statusLabel(featured, now)}</span><span className="text-xs font-bold text-[#8A592A]">Take a closer look <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></span></div>
+                </button>
+              ) : (
+                <div className="mt-3 rounded-[22px] border border-dashed border-white/20 bg-white/[0.04] p-7"><Sparkles className="h-7 w-7 text-[#F3B76B]" /><h2 className="mt-5 font-display text-2xl font-semibold">The next great challenge starts here.</h2><p className="mt-2 text-sm leading-6 text-white/60">Explore the disciplines or create the first arena for your community.</p></div>
+              )}
+              <p className="mt-3 text-right text-[9px] uppercase tracking-[0.16em] text-white/35">A good question changes the room.</p>
             </div>
           </div>
         </section>
 
-        <section className="mt-8 grid grid-cols-1 gap-3 sm:mt-12 sm:grid-cols-3">
-          <button type="button" onClick={() => document.getElementById('public-tournaments')?.scrollIntoView({ behavior: 'smooth' })} className="group flex min-h-[94px] items-center justify-between rounded-2xl border border-neutral-200 bg-white px-5 text-left transition hover:border-[#C89B64] hover:shadow-lg hover:shadow-neutral-900/[0.04] dark:border-white/[0.08] dark:bg-[#111713]">
-            <span><span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-400">01 / Discover</span><span className="mt-1 block font-display text-lg font-semibold">Find your next challenge</span></span><Compass className="h-5 w-5 text-[#A66D31] transition-transform group-hover:translate-x-1" />
-          </button>
-          <button type="button" onClick={() => navigate('create')} className="group flex min-h-[94px] items-center justify-between rounded-2xl border border-neutral-200 bg-white px-5 text-left transition hover:border-[#C89B64] hover:shadow-lg hover:shadow-neutral-900/[0.04] dark:border-white/[0.08] dark:bg-[#111713]">
-            <span><span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-400">02 / Create</span><span className="mt-1 block font-display text-lg font-semibold">Host your own quiz</span></span><Sparkles className="h-5 w-5 text-[#A66D31] transition-transform group-hover:rotate-12" />
-          </button>
-          <button type="button" onClick={() => navigate('discussions')} className="group flex min-h-[94px] items-center justify-between rounded-2xl border border-neutral-200 bg-white px-5 text-left transition hover:border-[#C89B64] hover:shadow-lg hover:shadow-neutral-900/[0.04] dark:border-white/[0.08] dark:bg-[#111713]">
-            <span><span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-neutral-400">03 / Discuss</span><span className="mt-1 block font-display text-lg font-semibold">Learn with the community</span></span><MessageCircle className="h-5 w-5 text-[#A66D31] transition-transform group-hover:translate-x-1" />
-          </button>
+        <section className="mt-5 overflow-hidden rounded-2xl border border-[#E5D3B9] bg-[#F1E7D8] px-4 py-4 text-[#172D29] dark:border-white/10 dark:bg-[#18231E] dark:text-white sm:px-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#8A592A] dark:text-[#F3B76B]">Pick a direction</p><p className="mt-1 font-display text-lg font-semibold tracking-tight">What are you curious about?</p></div>
+            <div className="flex min-w-0 gap-2 overflow-x-auto pb-1">
+              {approvedCategories.slice(0, 8).map((item) => <button key={item.id} type="button" onClick={() => { setCategory(item.id); document.getElementById('public-tournaments')?.scrollIntoView({ behavior: 'smooth' }); }} className="shrink-0 rounded-full border border-[#172D29]/15 bg-white/60 px-3.5 py-2 text-[10px] font-semibold transition hover:bg-white dark:border-white/15 dark:bg-white/[0.05] dark:hover:bg-white/10">{item.name}</button>)}
+            </div>
+          </div>
         </section>
-
         <section id="public-tournaments" className="scroll-mt-24 pt-14">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
@@ -299,22 +279,22 @@ export const DiscoveryView: React.FC = () => {
           </div>}
         </section>
 
-        <section className="mt-16 grid gap-6 lg:grid-cols-[1fr_0.9fr]">
-          <div className="rounded-[26px] border border-[#E5D3B9] bg-[#F1E7D8] p-6 dark:border-[#F3B76B]/15 dark:bg-[#18231E] sm:p-8">
+        <section className="mt-16 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]">
+          <div className="min-w-0 w-full max-w-full overflow-hidden rounded-[26px] border border-[#E5D3B9] bg-[#F1E7D8] p-4 dark:border-[#F3B76B]/15 dark:bg-[#18231E] sm:p-8">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8A592A] dark:text-[#F3B76B]">Your circle, your rules</span>
               <LockKeyhole className="h-5 w-5 text-[#8A592A] dark:text-[#F3B76B]" />
             </div>
-            <h2 className="mt-5 max-w-md font-display text-3xl font-semibold leading-tight tracking-[-0.04em] text-[#172D29] dark:text-white">Private challenges bring your people together.</h2>
-            <p className="mt-3 max-w-md text-sm leading-6 text-[#5F655D] dark:text-neutral-400">Create an invite-only quiz for classmates, colleagues, teams, or friends. Keep the room focused and the competition personal.</p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <h2 className="mt-5 w-full max-w-full break-words font-display text-[clamp(1.55rem,6vw,2.25rem)] font-semibold leading-[1.08] tracking-[-0.045em] text-[#172D29] dark:text-white">Private challenges bring your people together.</h2>
+            <p className="mt-3 w-full max-w-full break-words text-sm leading-6 text-[#5F655D] dark:text-neutral-400">Create an invite-only quiz for classmates, colleagues, teams, or friends. Keep the room focused and the competition personal.</p>
+            <div className="mt-6 flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <button type="button" onClick={() => navigate('create')} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white transition hover:bg-[#294A41] dark:bg-[#F3B76B] dark:text-[#172D29]"><Sparkles className="h-4 w-4" /> Create private challenge</button>
               <span className="text-[10px] text-[#6D756D] dark:text-neutral-500">Invitation access only</span>
             </div>
             {currentUser && <div className="mt-7 border-t border-[#172D29]/10 pt-5 dark:border-white/10"><p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A592A] dark:text-[#F3B76B]">Your private challenges</p>{privateQuizzes.length ? <div className="mt-3 space-y-2">{privateQuizzes.slice(0, 2).map((quiz) => <button key={quiz.id} type="button" onClick={() => navigate('quiz-details', quiz.id)} className="flex w-full items-center justify-between rounded-xl bg-white/70 px-3 py-3 text-left text-xs font-semibold text-[#172D29] transition hover:bg-white dark:bg-white/[0.05] dark:text-white dark:hover:bg-white/10"><span className="truncate">{quiz.title}</span><ArrowUpRight className="ml-3 h-4 w-4 shrink-0" /></button>)}</div> : <p className="mt-2 text-xs text-[#6D756D] dark:text-neutral-500">Private challenges shared with you will appear here.</p>}</div>}
           </div>
 
-          <div className="rounded-[26px] border border-neutral-200 bg-white p-6 dark:border-white/[0.08] dark:bg-[#111713] sm:p-8">
+          <div className="min-w-0 w-full max-w-full overflow-hidden rounded-[26px] border border-neutral-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#111713] sm:p-8">
             <div className="flex items-center justify-between"><div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#9A672F] dark:text-[#F3B76B]">Beyond the leaderboard</p><h2 className="mt-2 font-display text-2xl font-semibold tracking-[-0.04em]">The conversation continues.</h2></div><MessageCircle className="h-5 w-5 text-[#A66D31]" /></div>
             {recentDiscussions.length ? <div className="mt-5 divide-y divide-neutral-100 dark:divide-white/[0.07]">{recentDiscussions.map((thread) => <button key={thread.id} type="button" onClick={() => navigate('discussions')} className="flex w-full items-start justify-between gap-4 py-4 text-left"><span className="min-w-0"><span className="block truncate text-sm font-semibold text-[#172D29] dark:text-white">{thread.title}</span><span className="mt-1 block text-[11px] text-neutral-500">{thread.categoryName} · {thread.authorName}</span></span><ArrowUpRight className="mt-1 h-4 w-4 shrink-0 text-neutral-400" /></button>)}</div> : <p className="mt-5 text-xs leading-6 text-neutral-500">Join the community to exchange ideas, discuss quiz topics, and keep learning beyond the competition.</p>}
             <button type="button" onClick={() => navigate('discussions')} className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-[#8A592A] hover:text-[#172D29] dark:text-[#F3B76B] dark:hover:text-white">Explore discussions <ArrowRight className="h-3.5 w-3.5" /></button>
