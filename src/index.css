@@ -39,3 +39,97 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Responsive foundation: prevent intrinsic content from widening the viewport. */
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html, body, #root {
+    width: 100%;
+    min-width: 320px;
+    min-height: 100%;
+    margin: 0;
+  }
+
+  body {
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  img, video, canvas, svg {
+    max-width: 100%;
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+  }
+
+  input, select, textarea {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  textarea {
+    overflow-wrap: anywhere;
+  }
+
+  pre, code {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  main, section, article, aside, header, footer, nav, form {
+    min-width: 0;
+  }
+}
+
+/* Keep intentional horizontal strips scrollable without creating page overflow. */
+.overflow-x-auto {
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 639px) {
+  html {
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    font-size: 14px;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  button {
+    touch-action: manipulation;
+  }
+
+  /* Long identifiers and user-generated content must wrap instead of stretching cards. */
+  h1, h2, h3, p, dd, dt, label, span {
+    overflow-wrap: anywhere;
+  }
+
+  /* Avoid edge-to-edge toast collisions on narrow devices. */
+  [role="status"][aria-live="polite"] {
+    left: 1rem;
+    right: 1rem;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    width: auto;
+    max-width: none;
+  }
+}
+
+@media (max-width: 380px) {
+  /* Give very small phones a little more usable content width. */
+  main {
+    padding-left: 0.875rem !important;
+    padding-right: 0.875rem !important;
+  }
+}
