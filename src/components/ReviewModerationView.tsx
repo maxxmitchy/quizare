@@ -1,0 +1,418 @@
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Flag,
+  Scale,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import { formatMinorCurrency } from '../config/brand';
+import { useQuizare } from '../services/QuizareContext';
+import type { QuestionFlag } from '../types/domain';
+
+export const ReviewModerationView: React.FC = () => {
+  const {
+    currentUser,
+    quizzes,
+    questionsByQuiz,
+    fairPlayCases,
+    auditLogs,
+    getAnswerKeysForAuthorizedActor,
+    submitReviewerAction,
+    submitModeratorAction,
+    resolveFairPlayCase,
+    showToast,
+  } = useQuizare();
+
+  const [workspaceTab, setWorkspaceTab] = useState<'reviewer' | 'moderator' | 'fairplay'>('reviewer');
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [modNotes, setModNotes] = useState<Record<string, string>>({});
+  const [flagReasons, setFlagReasons] = useState<Record<string, string>>({});
+  const [flaggedItems, setFlaggedItems] = useState<Record<string, QuestionFlag[]>>({});
+
+  const reviewQueue = quizzes.filter((q) =>
+    ['SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS', 'CHANGES_REQUESTED'].includes(q.status)
+  );
+
+  const moderationQueue = quizzes.filter((q) =>
+    ['APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN', 'COMPLETED'].includes(q.status)
+  );
+
+  const handleAddFlag = (quizId: string, questionId: string) => {
+    const reason = (flagReasons[questionId] || '').trim();
+    if (!reason) return;
+    setFlaggedItems((prev) => {
+      const existing = prev[quizId] ?? [];
+      return {
+        ...prev,
+        [quizId]: [
+          ...existing.filter((f) => f.questionId !== questionId),
+          {
+            questionId,
+            flaggedBy: currentUser?.displayName || 'Reviewer',
+            reason,
+            resolved: false,
+          },
+        ],
+      };
+    });
+    setFlagReasons((prev) => ({ ...prev, [questionId]: '' }));
+    showToast('Question flagged for creator clarification.', 'neutral');
+  };
+
+  return (
+    <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200 pb-6 dark:border-neutral-800">
+        <div>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">
+            Review & Moderation Workbench
+          </h1>
+          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+            Separate interfaces for Independent Question Reviewers, Competition Moderators, and FairPlay integrity audits.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900 self-start">
+          {[
+            { id: 'reviewer', label: `Reviewer (${reviewQueue.length})` },
+            { id: 'moderator', label: `Moderator (${moderationQueue.length})` },
+            { id: 'fairplay', label: `FairPlay (${fairPlayCases.length})` },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setWorkspaceTab(t.id as typeof workspaceTab)}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                workspaceTab === t.id
+                  ? 'bg-white text-neutral-950 shadow-xs dark:bg-neutral-800 dark:text-white'
+                  : 'text-neutral-600 dark:text-neutral-400'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Reviewer Interface */}
+      {workspaceTab === 'reviewer' && (
+        <section className="space-y-5">
+          {reviewQueue.length === 0 ? (
+            <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
+              No quizzes currently awaiting independent question review.
+            </div>
+          ) : (
+            reviewQueue.map((quiz) => {
+              const questions = questionsByQuiz[quiz.id] ?? [];
+              const keys = getAnswerKeysForAuthorizedActor(quiz.id);
+              const keyMap = new Map(keys.map((k) => [k.questionId, k]));
+              const flags = flaggedItems[quiz.id] ?? quiz.questionFlags;
+              const isCreator = currentUser?.uid === quiz.creatorId;
+
+              return (
+                <article
+                  key={quiz.id}
+                  className="rounded-xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#111318] space-y-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-100 pb-4 dark:border-neutral-800">
+                    <div>
+                      <p className="text-xs text-neutral-500">
+                        {quiz.categoryName} · Host: {quiz.creatorName} · Appointed Reviewer: {quiz.reviewerName}
+                      </p>
+                      <h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">
+                        {quiz.title}
+                      </h2>
+                    </div>
+                    <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                      {quiz.status.replace(/_/g, ' ')}
+                    </span>
+                  </div>
+
+                  {isCreator && (
+                    <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+                      Separation of duties: You are the creator of this quiz. Switch to Reviewer persona ({quiz.reviewerName}) in Account to approve or flag items.
+                    </p>
+                  )}
+
+                  <div className="space-y-3">
+                    {questions.map((q, idx) => {
+                      const key = keyMap.get(q.id);
+                      const existingFlag = flags.find((f) => f.questionId === q.id);
+                      return (
+                        <div
+                          key={q.id}
+                          className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800 space-y-2"
+                        >
+                          <div className="flex items-center justify-between text-xs text-neutral-500">
+                            <span>
+                              Q{idx + 1} · {q.difficulty} · {q.timerSeconds}s
+                            </span>
+                            {existingFlag && (
+                              <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+                                <Flag className="h-3 w-3" /> Flagged: {existingFlag.reason}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm font-medium text-neutral-950 dark:text-white">{q.prompt}</p>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-neutral-600 dark:text-neutral-300">
+                            {q.options.map((opt, oIdx) => (
+                              <div
+                                key={oIdx}
+                                className={`rounded px-2.5 py-1.5 border ${
+                                  key && key.correctOptionIndex === oIdx
+                                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300'
+                                    : 'border-neutral-100 dark:border-neutral-800'
+                                }`}
+                              >
+                                {String.fromCharCode(65 + oIdx)}. {opt}
+                              </div>
+                            ))}
+                          </div>
+                          {key && (
+                            <p className="text-[11px] text-neutral-500">
+                              Source: {key.sourceReference}
+                            </p>
+                          )}
+
+                          <div className="flex items-center gap-2 pt-1">
+                            <input
+                              type="text"
+                              aria-label={`Flag note for question ${idx + 1}`}
+                              value={flagReasons[q.id] || ''}
+                              onChange={(e) =>
+                                setFlagReasons((prev) => ({ ...prev, [q.id]: e.target.value }))
+                              }
+                              placeholder="Flag ambiguity, factual issue, or weak source..."
+                              className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleAddFlag(quiz.id, q.id)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300"
+                            >
+                              <Flag className="h-3 w-3" /> Flag
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-3 border-t border-neutral-100 pt-4 dark:border-neutral-800">
+                    <input
+                      type="text"
+                      aria-label={`Reviewer summary note for ${quiz.title}`}
+                      value={reviewNotes[quiz.id] || ''}
+                      onChange={(e) =>
+                        setReviewNotes((prev) => ({ ...prev, [quiz.id]: e.target.value }))
+                      }
+                      placeholder="Reviewer audit summary (accuracy, source quality, fairness)..."
+                      className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const res = submitReviewerAction({
+                            quizId: quiz.id,
+                            decision: 'APPROVED',
+                            note: reviewNotes[quiz.id] || 'All questions and citations verified.',
+                            flags,
+                          });
+                          showToast(res.message, res.ok ? 'success' : 'error');
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Approve Question Set
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const res = submitReviewerAction({
+                            quizId: quiz.id,
+                            decision: 'CHANGES_REQUESTED',
+                            note: reviewNotes[quiz.id] || 'Please address flagged questions.',
+                            flags,
+                          });
+                          showToast(res.message, res.ok ? 'neutral' : 'error');
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 px-4 py-2 text-xs font-medium text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
+                      >
+                        Request Changes
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </section>
+      )}
+
+      {/* Moderator Interface */}
+      {workspaceTab === 'moderator' && (
+        <section className="space-y-4">
+          {moderationQueue.map((quiz) => (
+            <div
+              key={quiz.id}
+              className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs text-neutral-500">
+                    Host: {quiz.creatorName} · Reviewer: {quiz.reviewerName} ({quiz.reviewerApproved ? 'Approved' : 'Pending'}) · Moderator: {quiz.moderatorName}
+                  </p>
+                  <h2 className="mt-1 font-display text-base font-semibold text-neutral-950 dark:text-white">
+                    {quiz.title}
+                  </h2>
+                  <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400 tabular-nums">
+                    Entry: {formatMinorCurrency(quiz.entryFeeMinor, quiz.currency)} · Split: {quiz.prizeSplit.firstPercent}/{quiz.prizeSplit.secondPercent}/{quiz.prizeSplit.thirdPercent} · Cutoff: {new Date(quiz.registrationDeadlineMs).toLocaleString()}
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
+                  {quiz.status.replace(/_/g, ' ')}
+                </span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  aria-label={`Moderator decision note for ${quiz.title}`}
+                  value={modNotes[quiz.id] || ''}
+                  onChange={(e) =>
+                    setModNotes((prev) => ({ ...prev, [quiz.id]: e.target.value }))
+                  }
+                  placeholder="Compliance & conflict-of-interest verification note..."
+                  className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+                />
+                {quiz.status === 'APPROVED' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = submitModeratorAction({
+                        quizId: quiz.id,
+                        targetStatus: 'REGISTRATION_OPEN',
+                        note: modNotes[quiz.id] || 'Configuration and 24h cutoff verified.',
+                      });
+                      showToast(res.message, res.ok ? 'success' : 'error');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 whitespace-nowrap shrink-0"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Approve & Open Registration
+                  </button>
+                )}
+                {quiz.status !== 'SUSPENDED' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const res = submitModeratorAction({
+                        quizId: quiz.id,
+                        targetStatus: 'SUSPENDED',
+                        note: modNotes[quiz.id] || 'Suspended pending moderator audit.',
+                      });
+                      showToast(res.message, res.ok ? 'neutral' : 'error');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 whitespace-nowrap shrink-0"
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    Suspend
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {/* FairPlay Evidence & Appeal Queue */}
+      {workspaceTab === 'fairplay' && (
+        <section className="space-y-4">
+          <div className="rounded-xl border border-neutral-200 bg-white p-4 text-xs text-neutral-600 dark:border-neutral-800 dark:bg-[#111318] dark:text-neutral-400 flex items-start gap-2.5">
+            <Scale className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+            <span>
+              FAIRPLAY provides proportionate advisory signals (timing clusters, duplicate sessions, focus-loss counts). Human moderators review evidence and participant appeals before making any eligibility decision.
+            </span>
+          </div>
+
+          {fairPlayCases.map((fp) => (
+            <div
+              key={fp.attemptId}
+              className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
+                    {fp.userName} · Attempt {fp.attemptId}
+                  </h3>
+                  <p className="text-xs text-neutral-500 tabular-nums">
+                    Advisory Risk Score: {fp.riskScore}/100 · Status: {fp.status.replace(/_/g, ' ')}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+                  <AlertTriangle className="h-3.5 w-3.5" /> Evidence Review
+                </span>
+              </div>
+
+              <ul className="list-disc pl-5 text-xs text-neutral-600 dark:text-neutral-300 space-y-1">
+                {fp.signals.map((sig, i) => (
+                  <li key={i}>{sig}</li>
+                ))}
+              </ul>
+
+              {fp.appealNote && (
+                <p className="rounded-lg bg-neutral-50 p-3 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
+                  <strong>Participant appeal:</strong> {fp.appealNote}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    resolveFairPlayCase(fp.attemptId, 'CLEARED_BY_MODERATOR', 'Reviewed evidence; network drop explanation accepted.')
+                  }
+                  className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-700"
+                >
+                  Clear & Reinstate
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    resolveFairPlayCase(fp.attemptId, 'DISQUALIFIED_BY_MODERATOR', 'Confirmed session anomaly after moderator review.')
+                  }
+                  className="rounded-lg border border-red-300 px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400"
+                >
+                  Disqualify Result
+                </button>
+              </div>
+            </div>
+          ))}
+
+          {/* Recent Auditable Activity Log */}
+          <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3">
+            <h3 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
+              Governance Audit Trail
+            </h3>
+            <div className="divide-y divide-neutral-100 dark:divide-neutral-800 text-xs">
+              {auditLogs.slice(0, 6).map((log) => (
+                <div key={log.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="font-semibold text-neutral-900 dark:text-white">{log.action}</span>
+                    <span className="mx-1.5 text-neutral-400">·</span>
+                    <span className="text-neutral-600 dark:text-neutral-300">{log.summary}</span>
+                  </div>
+                  <span className="text-neutral-400 tabular-nums">
+                    {log.actorName} · {new Date(log.createdAtMs).toLocaleTimeString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+    </main>
+  );
+};

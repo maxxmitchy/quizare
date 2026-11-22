@@ -1,0 +1,282 @@
+export type UserRole = 'PARTICIPANT' | 'CREATOR' | 'REVIEWER' | 'MODERATOR' | 'ADMIN';
+
+export type DifficultyLevel = 'FOUNDATIONAL' | 'INTERMEDIATE' | 'ADVANCED' | 'EXPERT';
+
+export type QuizVisibility = 'PUBLIC' | 'PRIVATE';
+
+export type QuizStatus =
+  | 'DRAFT'
+  | 'SUBMITTED_FOR_REVIEW'
+  | 'REVIEW_IN_PROGRESS'
+  | 'CHANGES_REQUESTED'
+  | 'APPROVED'
+  | 'PUBLISHED'
+  | 'REGISTRATION_OPEN'
+  | 'REGISTRATION_CLOSED'
+  | 'LIVE'
+  | 'COMPLETED'
+  | 'RESULTS_FINALIZED'
+  | 'SUSPENDED';
+
+export type PaymentProvider = 'SANDBOX' | 'PAYSTACK' | 'FLUTTERWAVE';
+
+export type TransactionStatus =
+  | 'INITIATED'
+  | 'PENDING_VERIFICATION'
+  | 'SANDBOX_VERIFIED'
+  | 'VERIFIED'
+  | 'FAILED'
+  | 'REFUNDED';
+
+export type RegistrationPaymentStatus =
+  | 'FREE_CONFIRMED'
+  | 'PENDING_PAYMENT'
+  | 'SANDBOX_PAID'
+  | 'VERIFIED_PAID'
+  | 'REFUNDED';
+
+export type TieBreakerRule = 'FASTEST_TOTAL_TIME' | 'EARLIEST_SUBMISSION' | 'MODERATOR_REVIEW';
+
+export interface UserProfile {
+  uid: string;
+  displayName: string;
+  handle: string;
+  email: string;
+  bio: string;
+  roles: UserRole[];
+  quizzesPlayed: number;
+  quizzesWon: number;
+  totalEarningsMinor: number;
+  emailVerified: boolean;
+  suspended?: boolean;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  description: string;
+  subcategories: string[];
+  tags: string[];
+  isOfficial: boolean;
+  moderationStatus: 'APPROVED' | 'PENDING_MODERATION' | 'REJECTED';
+  createdBy: string;
+}
+
+export interface PrizeSplit {
+  firstPercent: number;
+  secondPercent: number;
+  thirdPercent: number;
+}
+
+export interface ScoringConfig {
+  pointsPerCorrect: number;
+  negativeMarking: number;
+  tieBreakerRule: TieBreakerRule;
+}
+
+export interface QuizQuestionPublic {
+  id: string;
+  quizId: string;
+  prompt: string;
+  options: string[];
+  difficulty: DifficultyLevel;
+  timerSeconds: number;
+  orderIndex: number;
+  categoryTag: string;
+  imageUrl?: string;
+  includeInPool: boolean;
+}
+
+export interface QuizAnswerKey {
+  questionId: string;
+  quizId: string;
+  correctOptionIndex: number;
+  explanation: string;
+  sourceReference: string;
+}
+
+export interface QuestionFlag {
+  questionId: string;
+  flaggedBy: string;
+  reason: string;
+  suggestedEdit?: string;
+  resolved: boolean;
+}
+
+export interface Quiz {
+  id: string;
+  title: string;
+  description: string;
+  categoryId: string;
+  categoryName: string;
+  difficulty: DifficultyLevel;
+  visibility: QuizVisibility;
+  inviteCode?: string;
+  status: QuizStatus;
+  coverImage?: string;
+  creatorId: string;
+  creatorName: string;
+  reviewerId: string;
+  reviewerName: string;
+  moderatorId: string;
+  moderatorName: string;
+  startTimeMs: number;
+  registrationDeadlineMs: number;
+  questionTimerSeconds: number;
+  entryFeeMinor: number;
+  currency: string;
+  questionCount: number;
+  registeredCount: number;
+  prizeSplit: PrizeSplit;
+  scoringConfig: ScoringConfig;
+  tags: string[];
+  reviewerApproved: boolean;
+  moderatorApproved: boolean;
+  reviewNote?: string;
+  moderationNote?: string;
+  questionFlags: QuestionFlag[];
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface QuizRegistration {
+  id: string;
+  quizId: string;
+  userId: string;
+  userName: string;
+  paymentStatus: RegistrationPaymentStatus;
+  transactionId?: string;
+  registeredAtMs: number;
+}
+
+export interface PaymentTransaction {
+  id: string;
+  quizId: string;
+  userId: string;
+  provider: PaymentProvider;
+  idempotencyKey: string;
+  entryFeeMinor: number;
+  processingFeeMinor: number;
+  platformFeeMinor: number;
+  totalChargedMinor: number;
+  netPrizeContributionMinor: number;
+  currency: string;
+  status: TransactionStatus;
+  reference: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface ParticipantAnswerRecord {
+  questionId: string;
+  selectedOptionIndex: number; // -1 when unanswered/missed
+  responseMs: number;
+  submittedAtMs: number;
+  timedOut: boolean;
+}
+
+export interface FairPlayAttemptTelemetry {
+  attemptId: string;
+  quizId: string;
+  userId: string;
+  userName: string;
+  focusLossEvents: { timestampMs: number; durationMs?: number }[];
+  duplicateSessionDetected: boolean;
+  answers: ParticipantAnswerRecord[];
+  startedAtMs: number;
+  completedAtMs?: number;
+}
+
+export interface FairPlayReviewCase {
+  attemptId: string;
+  quizId: string;
+  userId: string;
+  userName: string;
+  riskScore: number; // 0-100 advisory signal for moderator only
+  signals: string[];
+  status: 'CLEAR' | 'FLAGGED_FOR_REVIEW' | 'CLEARED_BY_MODERATOR' | 'DISQUALIFIED_BY_MODERATOR' | 'APPEAL_SUBMITTED';
+  moderatorDecisionNote?: string;
+  appealNote?: string;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  userId: string;
+  userName: string;
+  handle: string;
+  score: number;
+  correctCount: number;
+  totalQuestions: number;
+  totalResponseMs: number;
+  completedAtMs: number;
+  completionStatus: 'VERIFIED' | 'UNDER_REVIEW' | 'NEEDS_TIE_BREAK';
+  prizeAllocationMinor: number;
+}
+
+export interface PrizeAllocation {
+  id: string;
+  quizId: string;
+  userId: string;
+  userName: string;
+  rank: 1 | 2 | 3;
+  amountMinor: number;
+  currency: string;
+  status: 'ALLOCATED' | 'DISPUTED' | 'APPROVED_FOR_PAYOUT' | 'PAID';
+}
+
+export interface DiscussionThread {
+  id: string;
+  scope: 'QUIZ' | 'CATEGORY';
+  quizId?: string;
+  categoryId: string;
+  categoryName: string;
+  title: string;
+  body: string;
+  authorId: string;
+  authorName: string;
+  isPinned: boolean;
+  isAnnouncement?: boolean;
+  followersCount: number;
+  createdAtMs: number;
+}
+
+export interface DiscussionComment {
+  id: string;
+  discussionId: string;
+  authorId: string;
+  authorName: string;
+  authorRole?: string;
+  body: string;
+  createdAtMs: number;
+}
+
+export interface ReportRecord {
+  id: string;
+  targetType: 'DISCUSSION' | 'COMMENT' | 'QUIZ' | 'FAIRPLAY_APPEAL';
+  targetId: string;
+  targetLabel: string;
+  reporterId: string;
+  reporterName: string;
+  reason: string;
+  status: 'OPEN' | 'UNDER_REVIEW' | 'RESOLVED' | 'DISMISSED';
+  createdAtMs: number;
+}
+
+export interface AchievementRecord {
+  id: string;
+  userId: string;
+  code: string;
+  title: string;
+  description: string;
+  awardedAtMs: number;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actorId: string;
+  actorName: string;
+  action: string;
+  targetId: string;
+  summary: string;
+  createdAtMs: number;
+}

@@ -1,0 +1,43 @@
+/**
+ * Security Rules Payload Specification Test Suite
+ * Verifies the "Dirty Dozen" invariants against the blueprint and rule constraints.
+ * Run with: npx tsx --test firestore.rules.test.ts
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const rulesPath = path.resolve(process.cwd(), 'firestore.rules');
+
+test('firestore.rules exists and enforces rules_version 2 + default deny catch-all', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  assert.match(rules, /rules_version\s*=\s*'2'/);
+  assert.match(rules, /match \/{document=\*\*\} \{\s+allow read, write: if false;/);
+});
+
+test('Dirty Dozen #1 & #2: Bootstrapped admin requires email_verified == true and no self-role escalation', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  assert.match(rules, /request\.auth\.token\.email_verified == true/);
+  assert.match(rules, /match \/user_roles\/\{userId\}[\s\S]*?allow create, update: if isValidId\(userId\) && isAdmin\(\)/);
+});
+
+test('Dirty Dozen #3 & #4: PII subcollection and answer_keys strictly isolated from non-owners/participants', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  assert.match(rules, /match \/users\/\{userId\}[\s\S]*?match \/private\/\{docId\}/);
+  assert.match(rules, /match \/answer_keys\/\{questionId\}/);
+  assert.doesNotMatch(rules, /match \/answer_keys\/\{questionId\}[^}]*allow read: if isSignedIn\(\);/);
+});
+
+test('Dirty Dozen #5 & #6: Quiz creator cannot set reviewerId or moderatorId to self or shortcut approval', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  assert.match(rules, /data\.reviewerId != data\.creatorId/);
+  assert.match(rules, /data\.moderatorId != data\.creatorId/);
+});
+
+test('Dirty Dozen #8, #9, #10, #12: Answers are immutable, payouts/allocations admin-only, audit logs immutable', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  assert.match(rules, /match \/quiz_answers\/\{answerId\}[\s\S]*allow update, delete: if false;/);
+  assert.match(rules, /match \/payouts\/\{payoutId\}[\s\S]*allow create, update, delete: if isAdmin\(\);/);
+  assert.match(rules, /match \/audit_logs\/\{logId\}[\s\S]*allow update, delete: if false;/);
+});

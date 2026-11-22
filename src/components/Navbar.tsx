@@ -1,0 +1,127 @@
+import React, { useState } from 'react';
+import { Menu, X } from 'lucide-react';
+import { BRAND_CONFIG } from '../config/brand';
+import { useQuizare, type AppView } from '../services/QuizareContext';
+
+function getShortDisplayName(displayName: string): string {
+  const parts = displayName.trim().split(/\s+/).filter(Boolean);
+  const firstNonHonorific = parts.find((part) => !part.endsWith('.'));
+  return firstNonHonorific || parts[0] || 'Account';
+}
+
+const NAV_ITEMS: { id: AppView; label: string }[] = [
+  { id: 'discover', label: 'Discover' },
+  { id: 'create', label: 'Create' },
+  { id: 'review', label: 'Review' },
+  { id: 'discussions', label: 'Discussions' },
+  { id: 'dashboard', label: 'Dashboard' },
+];
+
+export const Navbar: React.FC = () => {
+  const { activeView, navigate, currentUser, setAuthModalOpen } = useQuizare();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Distraction-free competition arena hides chrome navigation
+  if (activeView === 'live-arena') {
+    return null;
+  }
+
+  const handleNav = (view: AppView) => {
+    navigate(view);
+    setMobileOpen(false);
+  };
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-[#FAFAFB]/90 backdrop-blur-md dark:border-neutral-800/80 dark:bg-[#090A0D]/90">
+      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-8 px-4 py-3.5 sm:px-6">
+        {/* Zone 1: Single-element Brand wordmark */}
+        <button
+          type="button"
+          onClick={() => handleNav('discover')}
+          className="font-display text-lg font-bold tracking-tight text-neutral-950 dark:text-white whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
+        >
+          {BRAND_CONFIG.appName}
+        </button>
+
+        {/* Zone 2: 5 concise single-line text navigation links */}
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7 text-sm">
+          {NAV_ITEMS.map((item) => {
+            const isActive =
+              activeView === item.id ||
+              (item.id === 'discover' && (activeView === 'quiz-details' || activeView === 'results')) ||
+              (item.id === 'dashboard' && activeView === 'admin');
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNav(item.id)}
+                className={`whitespace-nowrap shrink-0 py-1 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded ${
+                  isActive
+                    ? 'text-neutral-950 dark:text-white underline decoration-blue-600 decoration-2 underline-offset-8'
+                    : 'text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Zone 3: 1 primary action */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setAuthModalOpen(true)}
+            className="hidden sm:inline-flex items-center justify-center rounded-lg bg-neutral-950 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          >
+            {currentUser ? getShortDisplayName(currentUser.displayName) : 'Sign in'}
+          </button>
+
+          <button
+            type="button"
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen((o) => !o)}
+            className="inline-flex md:hidden h-11 w-11 items-center justify-center rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
+
+      {mobileOpen && (
+        <div className="border-t border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#0F1116] md:hidden">
+          <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
+            {NAV_ITEMS.map((item) => {
+              const isActive = activeView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNav(item.id)}
+                  className={`flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-left ${
+                    isActive
+                      ? 'bg-neutral-100 text-neutral-950 dark:bg-neutral-800 dark:text-white'
+                      : 'text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-900'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                setAuthModalOpen(true);
+              }}
+              className="mt-2 flex min-h-[44px] items-center justify-center rounded-lg bg-neutral-950 px-4 text-sm font-medium text-white dark:bg-white dark:text-neutral-950"
+            >
+              {currentUser ? `Account (${currentUser.displayName})` : 'Sign in / Register'}
+            </button>
+          </nav>
+        </div>
+      )}
+    </header>
+  );
+};

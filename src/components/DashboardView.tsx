@@ -1,0 +1,330 @@
+import React, { useState } from 'react';
+import {
+  ArrowRight,
+  Award,
+  Calendar,
+  CheckCircle2,
+  Shield,
+  Trophy,
+  User,
+} from 'lucide-react';
+import { formatMinorCurrency } from '../config/brand';
+import { useQuizare } from '../services/QuizareContext';
+
+export const DashboardView: React.FC = () => {
+  const {
+    currentUser,
+    quizzes,
+    registrations,
+    transactions,
+    achievements,
+    leaderboardsByQuiz,
+    setAuthModalOpen,
+    updateCurrentUserProfile,
+    navigate,
+  } = useQuizare();
+
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [nameInput, setNameInput] = useState(currentUser?.displayName || '');
+  const [bioInput, setBioInput] = useState(currentUser?.bio || '');
+
+  if (!currentUser) {
+    return (
+      <main className="mx-auto max-w-[900px] px-4 py-16 sm:px-6 text-center space-y-4">
+        <h1 className="font-display text-2xl font-semibold text-neutral-950 dark:text-white">
+          Sign in to view your QUIZARE Dashboard
+        </h1>
+        <p className="text-sm text-neutral-500 dark:text-neutral-400">
+          Track registered competitions, private invitations, leaderboard placements, and prize ledger activity.
+        </p>
+        <button
+          type="button"
+          onClick={() => setAuthModalOpen(true)}
+          className="rounded-lg bg-neutral-950 px-5 py-2.5 text-sm font-medium text-white dark:bg-white dark:text-neutral-950"
+        >
+          Sign in or Select Sandbox Persona
+        </button>
+      </main>
+    );
+  }
+
+  const myRegistrations = registrations.filter((r) => r.userId === currentUser.uid);
+  const registeredQuizzes = quizzes.filter((q) =>
+    myRegistrations.some((r) => r.quizId === q.id)
+  );
+  const nextQuiz =
+    registeredQuizzes.find((q) => q.status === 'REGISTRATION_OPEN') ||
+    quizzes.find((q) => q.status === 'REGISTRATION_OPEN');
+
+  const myCreated = quizzes.filter((q) => q.creatorId === currentUser.uid);
+  const myTransactions = transactions.filter((t) => t.userId === currentUser.uid);
+  const myAchievements = achievements.filter((a) => a.userId === currentUser.uid);
+
+  const completedEntries = Object.entries(leaderboardsByQuiz)
+    .map(([quizId, rows]) => {
+      const myRow = rows.find((r) => r.userId === currentUser.uid);
+      const quiz = quizzes.find((q) => q.id === quizId);
+      return myRow && quiz ? { quiz, row: myRow } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+  return (
+    <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 space-y-8">
+      {/* Header & Admin Entry */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200 pb-6 dark:border-neutral-800">
+        <div>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">
+            Welcome back, {currentUser.displayName}
+          </h1>
+          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+            @{currentUser.handle} · Roles: {currentUser.roles.join(', ')}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setNameInput(currentUser.displayName);
+              setBioInput(currentUser.bio);
+              setEditingProfile((e) => !e);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-[#111318] dark:text-neutral-200"
+          >
+            <User className="h-3.5 w-3.5" />
+            Edit Profile
+          </button>
+
+          {currentUser.roles.includes('ADMIN') && (
+            <button
+              type="button"
+              onClick={() => navigate('admin')}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-950 px-3.5 py-2 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950"
+            >
+              <Shield className="h-3.5 w-3.5" />
+              Admin Console
+            </button>
+          )}
+        </div>
+      </div>
+
+      {editingProfile && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            updateCurrentUserProfile({ displayName: nameInput, bio: bioInput });
+            setEditingProfile(false);
+          }}
+          className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3"
+        >
+          <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
+            Profile Details
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="profile-name" className="block text-xs font-medium text-neutral-600 dark:text-neutral-400">
+                Display Name
+              </label>
+              <input
+                id="profile-name"
+                type="text"
+                required
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="profile-bio" className="block text-xs font-medium text-neutral-600 dark:text-neutral-400">
+                Bio
+              </label>
+              <input
+                id="profile-bio"
+                type="text"
+                value={bioInput}
+                onChange={(e) => setBioInput(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
+          >
+            Save Profile
+          </button>
+        </form>
+      )}
+
+      {/* Next Recommended Action */}
+      {nextQuiz && (
+        <section className="rounded-xl border border-blue-200 bg-blue-50/40 p-5 dark:border-blue-900 dark:bg-blue-950/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-blue-700 dark:text-blue-400">
+              {registeredQuizzes.some((r) => r.id === nextQuiz.id)
+                ? 'Next Registered Competition'
+                : 'Recommended Next Action'}
+            </p>
+            <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">
+              {nextQuiz.title}
+            </h2>
+            <p className="text-xs text-neutral-600 dark:text-neutral-300 tabular-nums">
+              Starts {new Date(nextQuiz.startTimeMs).toLocaleString()} · {nextQuiz.questionCount} questions · {nextQuiz.questionTimerSeconds}s timer
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate('quiz-details', nextQuiz.id)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-950 px-4 py-2.5 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950"
+            >
+              Open Competition
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Compact Summary Row (Tabular) */}
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4 tabular-nums">
+        <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]">
+          <span className="text-xs text-neutral-500">Registered</span>
+          <p className="mt-1 font-display text-2xl font-semibold text-neutral-950 dark:text-white">
+            {registeredQuizzes.length}
+          </p>
+        </div>
+        <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]">
+          <span className="text-xs text-neutral-500">Quizzes Hosted</span>
+          <p className="mt-1 font-display text-2xl font-semibold text-neutral-950 dark:text-white">
+            {myCreated.length}
+          </p>
+        </div>
+        <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]">
+          <span className="text-xs text-neutral-500">Competitions Won</span>
+          <p className="mt-1 font-display text-2xl font-semibold text-neutral-950 dark:text-white">
+            {currentUser.quizzesWon}
+          </p>
+        </div>
+        <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]">
+          <span className="text-xs text-neutral-500">Ledger Rewards</span>
+          <p className="mt-1 font-display text-2xl font-semibold text-emerald-700 dark:text-emerald-400">
+            {formatMinorCurrency(currentUser.totalEarningsMinor)}
+          </p>
+        </div>
+      </section>
+
+      {/* Two-Column Activity */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
+              Registered & Upcoming Competitions
+            </h2>
+            <Calendar className="h-4 w-4 text-neutral-400" />
+          </div>
+          {registeredQuizzes.length === 0 ? (
+            <p className="text-xs text-neutral-500">
+              No active registrations yet. Explore Discovery to join a verified quiz before its 24-hour cutoff.
+            </p>
+          ) : (
+            <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
+              {registeredQuizzes.map((q) => (
+                <div key={q.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-neutral-900 dark:text-white">
+                      {q.title}
+                    </p>
+                    <p className="text-[11px] text-neutral-500 tabular-nums">
+                      {new Date(q.startTimeMs).toLocaleString()}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate('live-arena', q.id)}
+                    className="rounded-md border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 shrink-0"
+                  >
+                    Enter Arena
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
+              Recent Results & Achievements
+            </h2>
+            <Trophy className="h-4 w-4 text-neutral-400" />
+          </div>
+          {completedEntries.length === 0 && myAchievements.length === 0 ? (
+            <p className="text-xs text-neutral-500">
+              Complete a live competition to record verified leaderboard rankings and achievements.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {completedEntries.map(({ quiz, row }) => (
+                <button
+                  key={quiz.id}
+                  type="button"
+                  onClick={() => navigate('results', quiz.id)}
+                  className="w-full rounded-lg border border-neutral-100 p-3 text-left hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900 flex items-center justify-between"
+                >
+                  <div>
+                    <p className="text-xs font-semibold text-neutral-900 dark:text-white">{quiz.title}</p>
+                    <p className="text-[11px] text-neutral-500 tabular-nums">
+                      Rank #{row.rank} · Score {row.score} · {row.correctCount}/{row.totalQuestions}
+                    </p>
+                  </div>
+                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    {row.prizeAllocationMinor > 0
+                      ? formatMinorCurrency(row.prizeAllocationMinor, quiz.currency)
+                      : 'Verified'}
+                  </span>
+                </button>
+              ))}
+
+              {myAchievements.map((ach) => (
+                <div key={ach.id} className="flex items-center gap-2.5 text-xs text-neutral-700 dark:text-neutral-300">
+                  <Award className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span>
+                    <strong>{ach.title}</strong> — {ach.description}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Transaction History */}
+      <section className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3">
+        <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
+          Registration & Payment Ledger
+        </h2>
+        {myTransactions.length === 0 ? (
+          <p className="text-xs text-neutral-500">No payment transactions recorded for this account.</p>
+        ) : (
+          <div className="divide-y divide-neutral-100 dark:divide-neutral-800 text-xs tabular-nums">
+            {myTransactions.map((tx) => (
+              <div key={tx.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-mono font-medium text-neutral-900 dark:text-white">{tx.reference}</span>
+                  <span className="mx-1.5 text-neutral-400">·</span>
+                  <span className="text-neutral-600 dark:text-neutral-400">
+                    {tx.provider} ({tx.status.replace(/_/g, ' ')})
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 font-semibold text-neutral-900 dark:text-white">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  {formatMinorCurrency(tx.totalChargedMinor, tx.currency)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+};
