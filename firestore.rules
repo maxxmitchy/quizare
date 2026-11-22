@@ -34,8 +34,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    // Privileged administration is provisioned through trusted custom claims
+    // or the server-managed admins collection, never a hardcoded email address.
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'maduemeziachinedu6@gmail.com';
+      return isVerifiedUser() && request.auth.token.admin == true;
     }
 
     function isAdmin() {
@@ -55,6 +57,33 @@ service cloud.firestore {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/quizzes/$(quizId)) &&
         get(/databases/$(database)/documents/quizzes/$(quizId)).data.reviewerId == request.auth.uid;
+    }
+
+    function nowMs() {
+      return request.time.seconds() * 1000 + request.time.nanos() / 1000000;
+    }
+
+    // A registration only grants access after a free confirmation or trusted
+    // backend payment verification. The deterministic ID prevents duplicates.
+    function hasQuizRegistration(quizId, uid) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/quiz_registrations/$(('reg_' + quizId) + ('_' + uid)))
+        && get(/databases/$(database)/documents/quiz_registrations/$(('reg_' + quizId) + ('_' + uid))).data.quizId == quizId
+        && get(/databases/$(database)/documents/quiz_registrations/$(('reg_' + quizId) + ('_' + uid))).data.userId == uid
+        && get(/databases/$(database)/documents/quiz_registrations/$(('reg_' + quizId) + ('_' + uid))).data.paymentStatus in ['FREE_CONFIRMED', 'VERIFIED_PAID'];
+    }
+
+    function isQuizLive(quizId) {
+      return exists(/databases/$(database)/documents/quizzes/$(quizId))
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.status == 'LIVE'
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.startTimeMs <= nowMs();
+    }
+
+    function isRegistrationOpen(quizId) {
+      return exists(/databases/$(database)/documents/quizzes/$(quizId))
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.status == 'REGISTRATION_OPEN'
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.registrationDeadlineMs > nowMs()
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.startTimeMs > nowMs();
     }
 
     // -------------------------------------------------------------------------
@@ -443,11 +472,15 @@ service cloud.firestore {
       allow delete: if isValidId(quizId) && isAdmin();
 
       match /questions/{questionId} {
+        // Public discovery never exposes question content before the live round.
         allow get: if isValidId(quizId) && isValidId(questionId) && (
-          get(/databases/$(database)/documents/quizzes/$(quizId)).data.visibility == 'PUBLIC' ||
-          isQuizCreator(quizId) || isQuizReviewer(quizId) || isAdmin()
+          isQuizCreator(quizId) || isQuizReviewer(quizId) || isAdmin() ||
+          (isQuizLive(quizId) && hasQuizRegistration(quizId, request.auth.uid))
         );
-        allow list: if isSignedIn() && resource.data.quizId == quizId;
+        allow list: if isValidId(quizId) && resource.data.quizId == quizId && (
+          isQuizCreator(quizId) || isQuizReviewer(quizId) || isAdmin() ||
+          (isQuizLive(quizId) && hasQuizRegistration(quizId, request.auth.uid))
+        );
         allow create, update: if isValidId(quizId) && isValidId(questionId)
           && isValidQuestion(incoming())
           && incoming().id == questionId
@@ -527,11 +560,15 @@ service cloud.firestore {
         && isVerifiedUser()
         && isValidRegistration(incoming())
         && incoming().id == registrationId
+        && registrationId == (('reg_' + incoming().quizId) + ('_' + request.auth.uid))
         && incoming().userId == request.auth.uid
-        && incoming().paymentStatus in ['FREE_CONFIRMED', 'PENDING_PAYMENT', 'SANDBOX_PAID']
-        && incoming().createdAt == request.time;
-      allow update: if isValidId(registrationId) && isAdmin() && isValidRegistration(incoming());
-      allow delete: if isValidId(registrationId) && isAdmin();
+        && incoming().paymentStatus == 'FREE_CONFIRMED'
+        && incoming().createdAt == request.time
+        && isRegistrationOpen(incoming().quizId)
+        && get(/databases/$(database)/documents/quizzes/$(incoming().quizId)).data.entryFeeMinor == 0;
+      // Registration payment state is immutable from clients. Trusted backend
+      // reconciliation uses the Admin SDK to mark a verified payment.
+      allow update, delete: if false;
     }
 
     match /transactions/{txId} {
@@ -542,25 +579,32 @@ service cloud.firestore {
         && isValidTransaction(incoming())
         && incoming().id == txId
         && incoming().userId == request.auth.uid
-        && incoming().status in ['INITIATED', 'PENDING_VERIFICATION', 'SANDBOX_VERIFIED']
+        && incoming().status in ['INITIATED', 'PENDING_VERIFICATION']
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isValidId(txId) && isAdmin() && isValidTransaction(incoming());
-      allow delete: if false;
+        && incoming().updatedAt == request.time
+        && isRegistrationOpen(incoming().quizId)
+        && get(/databases/$(database)/documents/quizzes/$(incoming().quizId)).data.entryFeeMinor > 0
+        && incoming().amountMinor == get(/databases/$(database)/documents/quizzes/$(incoming().quizId)).data.entryFeeMinor
+        && incoming().currency == get(/databases/$(database)/documents/quizzes/$(incoming().quizId)).data.currency
+        && incoming().idempotencyKey == (('reg_' + incoming().quizId) + ('_' + request.auth.uid));
+      // Payment verification and transaction state changes are backend-only.
+      allow update, delete: if false;
     }
 
     match /quiz_attempts/{attemptId} {
       allow get: if isValidId(attemptId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
       allow create: if isValidId(attemptId)
-        && isSignedIn()
+        && isVerifiedUser()
         && isValidAttempt(incoming())
         && incoming().id == attemptId
         && incoming().userId == request.auth.uid
         && incoming().status == 'IN_PROGRESS'
         && incoming().focusLossCount == 0
         && incoming().startedAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && isQuizLive(incoming().quizId)
+        && hasQuizRegistration(incoming().quizId, request.auth.uid);
       allow update: if isValidId(attemptId)
         && isSignedIn()
         && isValidAttempt(incoming())
@@ -583,11 +627,23 @@ service cloud.firestore {
       allow get: if isValidId(answerId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
       allow create: if isValidId(answerId)
-        && isSignedIn()
+        && isVerifiedUser()
         && isValidAnswer(incoming())
         && incoming().id == answerId
+        && answerId == (incoming().attemptId + '_' + incoming().questionId)
         && incoming().userId == request.auth.uid
-        && incoming().submittedAt == request.time;
+        && incoming().submittedAt == request.time
+        && exists(/databases/$(database)/documents/quiz_attempts/$(incoming().attemptId))
+        && get(/databases/$(database)/documents/quiz_attempts/$(incoming().attemptId)).data.userId == request.auth.uid
+        && get(/databases/$(database)/documents/quiz_attempts/$(incoming().attemptId)).data.quizId == incoming().quizId
+        && get(/databases/$(database)/documents/quiz_attempts/$(incoming().attemptId)).data.status == 'IN_PROGRESS'
+        && isQuizLive(incoming().quizId)
+        && hasQuizRegistration(incoming().quizId, request.auth.uid)
+        && exists(/databases/$(database)/documents/quizzes/$(incoming().quizId)/questions/$(incoming().questionId))
+        && (incoming().selectedOptionIndex == -1 ||
+          incoming().selectedOptionIndex < get(/databases/$(database)/documents/quizzes/$(incoming().quizId)/questions/$(incoming().questionId)).data.options.size())
+        && incoming().responseMs <=
+          get(/databases/$(database)/documents/quizzes/$(incoming().quizId)/questions/$(incoming().questionId)).data.timerSeconds * 1000;
       allow update, delete: if false;
     }
 
@@ -693,8 +749,8 @@ service cloud.firestore {
     match /audit_logs/{logId} {
       allow get: if isValidId(logId) && isAdmin();
       allow list: if isBootstrappedAdmin();
-      allow create: if isValidId(logId) && isVerifiedUser() && isValidAuditLog(incoming()) && incoming().actorId == request.auth.uid && incoming().createdAt == request.time;
-      allow update, delete: if false;
+      // Audit events are written only by trusted backend services.
+      allow create, update, delete: if false;
     }
   }
 }
