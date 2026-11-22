@@ -277,3 +277,16 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 - [ ] Add/execute Playwright viewport regression checks and resolve any remaining screen-specific overflow.
 
 **Status:** Responsive implementation pass committed to `main`; **not yet verified** in a local browser or test run. Do not mark the app fully mobile-responsive until the viewport matrix and journey checks pass.
+
+
+### Discovery redesign and overflow correction — November 2026
+
+- [x] Replace the generic welcome hero with an editorial QUIZARE front cover: distinctive positioning, live arena signals, and a real featured challenge noticeboard.
+- [x] Add a subject-discovery rail that lets visitors choose a discipline and jump directly into matching tournaments.
+- [x] Correct the private-challenge panel's mobile intrinsic sizing: `min-w-0`, `max-w-full`, responsive type, contained overflow, and stacked action controls.
+- [x] Constrain the application shell and root viewport so oversized descendants cannot widen the page.
+- [ ] Verify the reported 362px viewport and 320px/375px/390px widths in a real browser.
+- [ ] Run TypeScript, tests, rules tests, and production build after pulling.
+- [ ] Complete visual QA of the new Discovery experience in both themes and desktop/tablet/mobile breakpoints.
+
+**Status:** New homepage direction and targeted overflow fixes committed; local compilation and browser verification remain pending.
