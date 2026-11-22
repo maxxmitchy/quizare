@@ -11,7 +11,6 @@ import {
   Compass,
   Crown,
   Filter,
-  Flame,
   LockKeyhole,
   MessageCircle,
   Search,
@@ -25,7 +24,7 @@ import {
 import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
 import { calculateFeeBreakdown } from '../domain/payments';
 import { useQuizare } from '../services/QuizareContext';
-import type { DifficultyLevel, Quiz, QuizVisibility } from '../types/domain';
+import type { DifficultyLevel, Quiz } from '../types/domain';
 
 type StatusFilter = 'ALL' | 'REGISTRATION_OPEN' | 'CLOSING_SOON' | 'RESULTS_FINALIZED';
 
@@ -128,7 +127,6 @@ export const DiscoveryView: React.FC = () => {
   const [difficulty, setDifficulty] = useState<'ALL' | DifficultyLevel>('ALL');
   const [fee, setFee] = useState<'ALL' | 'FREE' | 'PAID'>('ALL');
   const [status, setStatus] = useState<StatusFilter>('ALL');
-  const [visibility, setVisibility] = useState<'ALL' | QuizVisibility>('ALL');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const now = Date.now();
 
@@ -163,7 +161,7 @@ export const DiscoveryView: React.FC = () => {
   const activeCount = publicQuizzes.filter((quiz) => quiz.status === 'REGISTRATION_OPEN').length;
   const recentDiscussions = [...discussions].sort((a, b) => b.createdAtMs - a.createdAtMs).slice(0, 3);
 
-  const resetFilters = () => { setSearch(''); setCategory('ALL'); setDifficulty('ALL'); setFee('ALL'); setStatus('ALL'); setVisibility('ALL'); };
+  const resetFilters = () => { setSearch(''); setCategory('ALL'); setDifficulty('ALL'); setFee('ALL'); setStatus('ALL'); };
 
   return (
     <main className="min-h-screen bg-[#F7F7F3] text-[#172D29] dark:bg-[#0B100E] dark:text-[#F4F1E9]">
@@ -288,7 +286,7 @@ export const DiscoveryView: React.FC = () => {
           {filtersOpen && <div className="mt-3 grid gap-3 rounded-2xl border border-neutral-200 bg-white p-4 sm:grid-cols-3 dark:border-white/10 dark:bg-[#111713]">
             <label className="text-[11px] font-medium text-neutral-500">Difficulty<select value={difficulty} onChange={(event) => setDifficulty(event.target.value as typeof difficulty)} className="mt-2 h-10 w-full rounded-lg border border-neutral-200 bg-transparent px-3 text-xs text-[#172D29] dark:border-white/10 dark:text-white"><option value="ALL">All levels</option><option value="FOUNDATIONAL">Foundational</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option><option value="EXPERT">Expert</option></select></label>
             <label className="text-[11px] font-medium text-neutral-500">Entry<select value={fee} onChange={(event) => setFee(event.target.value as typeof fee)} className="mt-2 h-10 w-full rounded-lg border border-neutral-200 bg-transparent px-3 text-xs text-[#172D29] dark:border-white/10 dark:text-white"><option value="ALL">Free and paid</option><option value="FREE">Free only</option><option value="PAID">Paid only</option></select></label>
-            <label className="text-[11px] font-medium text-neutral-500">Visibility<select value={visibility} onChange={(event) => setVisibility(event.target.value as typeof visibility)} className="mt-2 h-10 w-full rounded-lg border border-neutral-200 bg-transparent px-3 text-xs text-[#172D29] dark:border-white/10 dark:text-white"><option value="ALL">All public</option><option value="PUBLIC">Public</option><option value="PRIVATE">Private</option></select></label>
+            
           </div>}
 
           {publicQuizzes.length ? <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
