@@ -133,3 +133,11 @@
     padding-right: 0.875rem !important;
   }
 }
+
+
+/* Strict narrow-viewport containment. Avoid oversized grid children widening the page. */
+@layer base {
+  html, body, #root { width: 100%; max-width: 100%; }
+  body, #root { overflow-x: clip; }
+  #root { min-width: 320px; }
+}
