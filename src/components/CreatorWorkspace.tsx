@@ -1,11 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  AlertCircle,
-  CheckCircle2,
-  Copy,
-  Plus,
-  Send,
-  Trash2,
+  AlertCircle, ArrowLeft, ArrowRight, Award, BookOpen, Check, CheckCircle2,
+  ChevronRight, Clock3, Copy, FileText, Flag, Gift, LockKeyhole, Plus,
+  Send, ShieldCheck, Sparkles, Trash2, Users, Wallet,
 } from 'lucide-react';
 import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
 import { computeEnforcedRegistrationDeadline } from '../domain/registration';
@@ -26,23 +23,26 @@ interface EditableQuestionItem {
   includeInPool: boolean;
 }
 
+const STEPS = [
+  { id: 1, title: 'Basics', subtitle: 'Name your challenge', icon: FileText },
+  { id: 2, title: 'Competition', subtitle: 'Set the format', icon: Flag },
+  { id: 3, title: 'Questions', subtitle: 'Build the quiz', icon: BookOpen },
+  { id: 4, title: 'Rewards', subtitle: 'Define the prizes', icon: Gift },
+  { id: 5, title: 'People', subtitle: 'Assign independent roles', icon: Users },
+  { id: 6, title: 'Publish', subtitle: 'Review and submit', icon: ShieldCheck },
+] as const;
+
+const inputClass = 'mt-2 w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm text-[#172D29] outline-none transition placeholder:text-neutral-400 focus:border-[#B7834B] focus:ring-2 focus:ring-[#F3B76B]/20 dark:border-white/10 dark:bg-[#0D1410] dark:text-white';
+const labelClass = 'block text-xs font-semibold text-neutral-700 dark:text-neutral-300';
+
 export const CreatorWorkspace: React.FC = () => {
   const {
-    currentUser,
-    users,
-    categories,
-    quizzes,
-    createQuizWithQuestions,
-    proposeCustomCategory,
-    setAuthModalOpen,
-    navigate,
-    showToast,
+    currentUser, users, categories, quizzes, createQuizWithQuestions,
+    proposeCustomCategory, setAuthModalOpen, navigate, showToast,
   } = useQuizare();
 
   const [tab, setTab] = useState<'pipeline' | 'wizard'>('wizard');
-  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
-
-  // Step 1: Quiz Configuration
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-medical');
@@ -51,7 +51,6 @@ export const CreatorWorkspace: React.FC = () => {
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('INTERMEDIATE');
   const [visibility, setVisibility] = useState<QuizVisibility>('PUBLIC');
   const [inviteCode] = useState(() => `QZ${Math.random().toString(36).slice(2, 7).toUpperCase()}`);
-
   const defaultStart = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString().slice(0, 16);
   const [startDateInput, setStartDateInput] = useState(defaultStart);
   const [questionTimerSeconds, setQuestionTimerSeconds] = useState(8);
@@ -61,57 +60,40 @@ export const CreatorWorkspace: React.FC = () => {
   const [secondPct, setSecondPct] = useState(30);
   const [thirdPct, setThirdPct] = useState(20);
 
-  const eligibleReviewers = users.filter((u) => u.uid !== currentUser?.uid);
+  const eligibleReviewers = users.filter((user) => user.uid !== currentUser?.uid);
   const [reviewerId, setReviewerId] = useState(eligibleReviewers[0]?.uid || 'user-tunde');
-  const [moderatorId, setModeratorId] = useState(
-    eligibleReviewers[1]?.uid || eligibleReviewers[0]?.uid || 'user-zainab'
-  );
+  const [moderatorId, setModeratorId] = useState(eligibleReviewers[1]?.uid || eligibleReviewers[0]?.uid || 'user-zainab');
 
-  // Step 2: Question Editor
-  const [questions, setQuestions] = useState<EditableQuestionItem[]>([
-    {
-      id: `q_${Date.now().toString(36)}_1`,
-      prompt: '',
-      options: ['', '', '', ''],
-      correctOptionIndex: 0,
-      explanation: '',
-      sourceReference: '',
-      difficulty: 'INTERMEDIATE',
-      timerSeconds: 8,
-      categoryTag: 'Core Concepts',
-      includeInPool: true,
-    },
-  ]);
-
+  const [questions, setQuestions] = useState<EditableQuestionItem[]>([{
+    id: `q_${Date.now().toString(36)}_1`, prompt: '', options: ['', '', '', ''],
+    correctOptionIndex: 0, explanation: '', sourceReference: '', difficulty: 'INTERMEDIATE',
+    timerSeconds: 8, categoryTag: 'Core Concepts', includeInPool: true,
+  }]);
   const [formErrors, setFormErrors] = useState<string[]>([]);
 
-  const myQuizzes = quizzes.filter((q) => currentUser && q.creatorId === currentUser.uid);
+  const myQuizzes = useMemo(() => quizzes.filter((quiz) => currentUser && quiz.creatorId === currentUser.uid), [quizzes, currentUser]);
+  const selectedCategory = categories.find((category) => category.id === categoryId);
+  const startTimeMs = new Date(startDateInput).getTime();
+  const deadlineMs = computeEnforcedRegistrationDeadline(startTimeMs);
+  const entryFeeMinor = Math.max(0, Math.round(Number(entryFeeMajor || '0') * BRAND_CONFIG.minorUnitFactor));
+  const prizeSum = firstPct + secondPct + thirdPct;
+  const reviewer = users.find((user) => user.uid === reviewerId);
+  const moderator = users.find((user) => user.uid === moderatorId);
 
-  const handleAddQuestion = () => {
-    setQuestions((prev) => [
-      ...prev,
-      {
-        id: `q_${Date.now().toString(36)}_${prev.length + 1}`,
-        prompt: '',
-        options: ['', '', '', ''],
-        correctOptionIndex: 0,
-        explanation: '',
-        sourceReference: '',
-        difficulty,
-        timerSeconds: questionTimerSeconds,
-        categoryTag: 'General',
-        includeInPool: true,
-      },
-    ]);
+  const updateQuestion = (index: number, patch: Partial<EditableQuestionItem>) => {
+    setQuestions((previous) => previous.map((question, i) => i === index ? { ...question, ...patch } : question));
   };
 
-  const handleUpdateQuestion = (idx: number, patch: Partial<EditableQuestionItem>) => {
-    setQuestions((prev) => prev.map((q, i) => (i === idx ? { ...q, ...patch } : q)));
-  };
-
-  const handleRemoveQuestion = (idx: number) => {
-    if (questions.length <= 1) return;
-    setQuestions((prev) => prev.filter((_, i) => i !== idx));
+  const addQuestion = () => {
+    if (questions.length >= 200) {
+      showToast('A quiz can contain no more than 200 questions.', 'error');
+      return;
+    }
+    setQuestions((previous) => [...previous, {
+      id: `q_${Date.now().toString(36)}_${previous.length + 1}`, prompt: '', options: ['', '', '', ''],
+      correctOptionIndex: 0, explanation: '', sourceReference: '', difficulty,
+      timerSeconds: questionTimerSeconds, categoryTag: 'General', includeInPool: true,
+    }]);
   };
 
   const handlePublishQuiz = (submitImmediately: boolean) => {
@@ -121,744 +103,247 @@ export const CreatorWorkspace: React.FC = () => {
     }
 
     let finalCategoryId = categoryId;
-    let finalCategoryName = categories.find((c) => c.id === categoryId)?.name || 'General Knowledge';
-
+    let finalCategoryName = selectedCategory?.name || 'General Knowledge';
     if (categoryId === 'cat-custom' && customCategoryName.trim()) {
-      const createdCat = proposeCustomCategory(customCategoryName, customCategoryDesc);
-      finalCategoryId = createdCat.id;
-      finalCategoryName = createdCat.name;
+      const createdCategory = proposeCustomCategory(customCategoryName, customCategoryDesc);
+      finalCategoryId = createdCategory.id;
+      finalCategoryName = createdCategory.name;
     }
 
-    const startTimeMs = new Date(startDateInput).getTime();
-    const enforcedDeadlineMs = computeEnforcedRegistrationDeadline(startTimeMs);
-    const entryFeeMinor = Math.max(0, Math.round(Number(entryFeeMajor || '0') * BRAND_CONFIG.minorUnitFactor));
-
     const draftCheck = validateQuizDraft({
-      title,
-      description,
-      categoryId: finalCategoryId,
-      creatorId: currentUser.uid,
-      reviewerId,
-      moderatorId,
-      startTimeMs,
-      registrationDeadlineMs: enforcedDeadlineMs,
-      questionTimerSeconds,
-      entryFeeMinor,
-      questionCount: questions.length,
-      prizeSplit: {
-        firstPercent: firstPct,
-        secondPercent: secondPct,
-        thirdPercent: thirdPct,
-      },
+      title, description, categoryId: finalCategoryId, creatorId: currentUser.uid,
+      reviewerId, moderatorId, startTimeMs, registrationDeadlineMs: deadlineMs,
+      questionTimerSeconds, entryFeeMinor, questionCount: questions.length,
+      prizeSplit: { firstPercent: firstPct, secondPercent: secondPct, thirdPercent: thirdPct },
     });
 
     const allErrors = [...draftCheck.errors];
-
     const publicQuestions: QuizQuestionPublic[] = [];
     const answerKeys: QuizAnswerKey[] = [];
-
-    questions.forEach((item, idx) => {
-      const pub: QuizQuestionPublic = {
-        id: item.id,
-        quizId: 'pending',
-        prompt: item.prompt,
-        options: item.options,
-        difficulty: item.difficulty,
-        timerSeconds: item.timerSeconds,
-        orderIndex: idx,
-        categoryTag: item.categoryTag || 'General',
-        includeInPool: item.includeInPool,
+    questions.forEach((item, index) => {
+      const publicQuestion: QuizQuestionPublic = {
+        id: item.id, quizId: 'pending', prompt: item.prompt, options: item.options,
+        difficulty: item.difficulty, timerSeconds: item.timerSeconds, orderIndex: index,
+        categoryTag: item.categoryTag || 'General', includeInPool: item.includeInPool,
       };
-      const key: QuizAnswerKey = {
-        questionId: item.id,
-        quizId: 'pending',
-        correctOptionIndex: item.correctOptionIndex,
-        explanation: item.explanation,
-        sourceReference: item.sourceReference,
+      const answerKey: QuizAnswerKey = {
+        questionId: item.id, quizId: 'pending', correctOptionIndex: item.correctOptionIndex,
+        explanation: item.explanation, sourceReference: item.sourceReference,
       };
-      const qCheck = validateQuestionWithKey(pub, key);
-      if (!qCheck.valid) {
-        allErrors.push(`Question ${idx + 1}: ${qCheck.errors.join(' ')}`);
-      }
-      publicQuestions.push(pub);
-      answerKeys.push(key);
+      const questionCheck = validateQuestionWithKey(publicQuestion, answerKey);
+      if (!questionCheck.valid) allErrors.push(`Question ${index + 1}: ${questionCheck.errors.join(' ')}`);
+      publicQuestions.push(publicQuestion);
+      answerKeys.push(answerKey);
     });
 
-    if (allErrors.length > 0) {
+    if (allErrors.length) {
       setFormErrors(allErrors);
-      showToast('Please fix validation errors before submitting.', 'error');
+      showToast('Please fix the validation issues before submitting.', 'error');
       return;
     }
 
     setFormErrors([]);
-    const reviewerUser = users.find((u) => u.uid === reviewerId);
-    const moderatorUser = users.find((u) => u.uid === moderatorId);
-
-    const res = createQuizWithQuestions({
+    const result = createQuizWithQuestions({
       quiz: {
-        title: title.trim(),
-        description: description.trim(),
-        categoryId: finalCategoryId,
-        categoryName: finalCategoryName,
-        difficulty,
-        visibility,
+        title: title.trim(), description: description.trim(), categoryId: finalCategoryId,
+        categoryName: finalCategoryName, difficulty, visibility,
         inviteCode: visibility === 'PRIVATE' ? inviteCode : undefined,
         status: submitImmediately ? 'SUBMITTED_FOR_REVIEW' : 'DRAFT',
-        creatorId: currentUser.uid,
-        creatorName: currentUser.displayName,
-        reviewerId,
-        reviewerName: reviewerUser?.displayName || 'Independent Reviewer',
-        moderatorId,
-        moderatorName: moderatorUser?.displayName || 'Platform Moderator',
-        startTimeMs,
-        registrationDeadlineMs: enforcedDeadlineMs,
-        questionTimerSeconds,
-        entryFeeMinor,
-        currency: BRAND_CONFIG.defaultCurrency,
-        questionCount: publicQuestions.length,
-        prizeSplit: {
-          firstPercent: firstPct,
-          secondPercent: secondPct,
-          thirdPercent: thirdPct,
-        },
-        scoringConfig: {
-          pointsPerCorrect,
-          negativeMarking: 0,
-          tieBreakerRule: 'FASTEST_TOTAL_TIME',
-        },
+        creatorId: currentUser.uid, creatorName: currentUser.displayName,
+        reviewerId, reviewerName: reviewer?.displayName || 'Independent Reviewer',
+        moderatorId, moderatorName: moderator?.displayName || 'Competition Moderator',
+        startTimeMs, registrationDeadlineMs: deadlineMs, questionTimerSeconds,
+        entryFeeMinor, currency: BRAND_CONFIG.defaultCurrency, questionCount: publicQuestions.length,
+        prizeSplit: { firstPercent: firstPct, secondPercent: secondPct, thirdPercent: thirdPct },
+        scoringConfig: { pointsPerCorrect, negativeMarking: 0, tieBreakerRule: 'FASTEST_TOTAL_TIME' },
         tags: [finalCategoryName.toLowerCase().split(' ')[0]],
       },
-      questions: publicQuestions,
-      answerKeys,
-      submitImmediately,
+      questions: publicQuestions, answerKeys, submitImmediately,
     });
 
-    if (res.ok) {
-      showToast(res.message, 'success');
+    if (result.ok) {
+      showToast(result.message, 'success');
       setTab('pipeline');
       setWizardStep(1);
       setTitle('');
       setDescription('');
+      setQuestions([{
+        id: `q_${Date.now().toString(36)}_1`, prompt: '', options: ['', '', '', ''],
+        correctOptionIndex: 0, explanation: '', sourceReference: '', difficulty: 'INTERMEDIATE',
+        timerSeconds: 8, categoryTag: 'Core Concepts', includeInPool: true,
+      }]);
     } else {
-      showToast(res.message, 'error');
+      showToast(result.message, 'error');
     }
   };
 
+  const nextStep = () => {
+    setFormErrors([]);
+    setWizardStep((step) => Math.min(6, step + 1) as 1 | 2 | 3 | 4 | 5 | 6);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const previousStep = () => {
+    setFormErrors([]);
+    setWizardStep((step) => Math.max(1, step - 1) as 1 | 2 | 3 | 4 | 5 | 6);
+  };
+
+  const StepHeading: React.FC<{ eyebrow: string; title: string; description: string }> = ({ eyebrow, title: heading, description: helper }) => (
+    <div className="mb-7">
+      <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9A672F] dark:text-[#F3B76B]">{eyebrow}</p>
+      <h2 className="mt-2 font-display text-2xl font-semibold tracking-[-0.04em] text-[#172D29] dark:text-white sm:text-3xl">{heading}</h2>
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">{helper}</p>
+    </div>
+  );
+
+  const StepFooter: React.FC<{ back?: boolean; nextLabel?: string; onNext?: () => void; disabled?: boolean }> = ({ back = true, nextLabel = 'Continue', onNext = nextStep, disabled = false }) => (
+    <div className="mt-8 flex items-center justify-between border-t border-neutral-100 pt-5 dark:border-white/[0.07]">
+      {back ? <button type="button" onClick={previousStep} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-xs font-semibold text-neutral-500 transition hover:bg-neutral-100 dark:hover:bg-white/[0.05]"><ArrowLeft className="h-4 w-4" /> Back</button> : <span />}
+      <button type="button" onClick={onNext} disabled={disabled} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#172D29] px-5 text-xs font-semibold text-white transition hover:bg-[#294A41] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29] dark:hover:bg-[#F8C987]">{nextLabel}<ArrowRight className="h-4 w-4" /></button>
+    </div>
+  );
+
   return (
-    <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200 pb-6 dark:border-neutral-800">
-        <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">
-            Creator Workspace
-          </h1>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-            Configure competitions, author verified questions, and track independent review approvals.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900 self-start">
-          <button
-            type="button"
-            onClick={() => setTab('wizard')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-              tab === 'wizard'
-                ? 'bg-white text-neutral-950 shadow-xs dark:bg-neutral-800 dark:text-white'
-                : 'text-neutral-600 dark:text-neutral-400'
-            }`}
-          >
-            Create Quiz
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('pipeline')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-              tab === 'pipeline'
-                ? 'bg-white text-neutral-950 shadow-xs dark:bg-neutral-800 dark:text-white'
-                : 'text-neutral-600 dark:text-neutral-400'
-            }`}
-          >
-            My Quizzes ({myQuizzes.length})
-          </button>
-        </div>
-      </div>
-
-      {tab === 'pipeline' ? (
-        <section className="space-y-4">
-          {myQuizzes.length === 0 ? (
-            <div className="rounded-xl border border-neutral-200 bg-white p-10 text-center dark:border-neutral-800 dark:bg-[#111318]">
-              <p className="font-display text-base font-semibold text-neutral-900 dark:text-white">
-                You haven’t hosted any competitions yet
-              </p>
-              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                Use the Create Quiz wizard to launch a public or private competition.
-              </p>
-              <button
-                type="button"
-                onClick={() => setTab('wizard')}
-                className="mt-4 rounded-lg bg-neutral-950 px-4 py-2 text-xs font-medium text-white dark:bg-white dark:text-neutral-950"
-              >
-                Start First Quiz
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4">
-              {myQuizzes.map((q) => (
-                <div
-                  key={q.id}
-                  className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
-                      <span>{q.categoryName}</span>
-                      <span>·</span>
-                      <span className="font-semibold text-blue-600 dark:text-blue-400">
-                        {q.status.replace(/_/g, ' ')}
-                      </span>
-                      {q.visibility === 'PRIVATE' && q.inviteCode && (
-                        <>
-                          <span>·</span>
-                          <span className="font-mono">Invite: {q.inviteCode}</span>
-                        </>
-                      )}
-                    </div>
-                    <h2 className="font-display text-base font-semibold text-neutral-950 dark:text-white">
-                      {q.title}
-                    </h2>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums">
-                      {q.registeredCount} registered · Entry {formatMinorCurrency(q.entryFeeMinor, q.currency)} · Reviewer: {q.reviewerName} · Moderator: {q.moderatorName}
-                    </p>
-                    {q.reviewNote && (
-                      <p className="text-xs text-neutral-600 dark:text-neutral-300">
-                        Reviewer feedback: {q.reviewNote}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => navigate('quiz-details', q.id)}
-                      className="rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
-                    >
-                      Open
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      ) : (
-        <section className="space-y-6">
-          {/* Wizard Step Indicator */}
-          <div className="flex flex-wrap items-center gap-2">
-            {[
-              { step: 1, label: '01. Competition Setup' },
-              { step: 2, label: '02. Question Editor' },
-              { step: 3, label: '03. Governance & Submit' },
-            ].map((s) => (
-              <button
-                key={s.step}
-                type="button"
-                onClick={() => setWizardStep(s.step as 1 | 2 | 3)}
-                className={`rounded-lg border px-4 py-2 text-xs font-medium transition-colors ${
-                  wizardStep === s.step
-                    ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-neutral-950'
-                    : 'border-neutral-200 bg-white text-neutral-600 hover:text-neutral-950 dark:border-neutral-800 dark:bg-[#111318] dark:text-neutral-400'
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
+    <main className="min-h-screen bg-[#F7F7F3] px-4 py-8 text-[#172D29] dark:bg-[#0B100E] dark:text-[#F4F1E9] sm:px-6 lg:py-12">
+      <div className="mx-auto max-w-[1120px]">
+        <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9A672F] dark:text-[#F3B76B]">QUIZARE / CREATOR STUDIO</p>
+            <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.05em] sm:text-4xl">Create a challenge</h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">Turn what you know into a competition worth joining. We'll guide you through every decision.</p>
           </div>
+          <div className="flex w-fit items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/10 dark:bg-[#111713]">
+            <button type="button" onClick={() => setTab('wizard')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
+            <button type="button" onClick={() => setTab('pipeline')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'pipeline' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>My quizzes <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
+          </div>
+        </header>
 
-          {formErrors.length > 0 && (
-            <div
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900/60 dark:bg-red-950/30 space-y-1"
-            >
-              <div className="flex items-center gap-2 text-xs font-semibold text-red-700 dark:text-red-300">
-                <AlertCircle className="h-4 w-4" />
-                Please resolve the following before submitting:
+        {tab === 'pipeline' ? (
+          <section className="space-y-3">
+            {myQuizzes.length === 0 ? (
+              <div className="rounded-[24px] border border-dashed border-neutral-300 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#111713]">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3B76B]/20 text-[#8A592A]"><BookOpen className="h-5 w-5" /></div>
+                <h2 className="mt-4 font-display text-xl font-semibold">Your creator journey starts here</h2>
+                <p className="mt-2 text-sm text-neutral-500">Your saved drafts and submitted challenges will appear here.</p>
+                <button type="button" onClick={() => setTab('wizard')} className="mt-5 rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Create your first challenge</button>
               </div>
-              <ul className="list-disc pl-5 text-xs text-red-700 dark:text-red-300 space-y-0.5">
-                {formErrors.map((err, i) => (
-                  <li key={i}>{err}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {wizardStep === 1 && (
-            <div className="rounded-xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#111318] space-y-5">
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <label htmlFor="quiz-title-input" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    Competition Title
-                  </label>
-                  <input
-                    id="quiz-title-input"
-                    type="text"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="e.g. Clinical Endocrinology & Metabolism Challenge"
-                    className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-950 focus:border-blue-600 focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                  />
+            ) : myQuizzes.map((quiz) => (
+              <article key={quiz.id} className="flex flex-col justify-between gap-4 rounded-[20px] border border-neutral-200 bg-white p-5 dark:border-white/[0.08] dark:bg-[#111713] sm:flex-row sm:items-center">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400"><span>{quiz.categoryName}</span><span>·</span><span className="text-[#8A592A] dark:text-[#F3B76B]">{quiz.status.replace(/_/g, ' ')}</span>{quiz.visibility === 'PRIVATE' && <span>· Private</span>}</div>
+                  <h2 className="mt-2 truncate font-display text-lg font-semibold">{quiz.title}</h2>
+                  <p className="mt-1 text-xs text-neutral-500">{quiz.questionCount} questions · {quiz.registeredCount} registered · Entry {formatMinorCurrency(quiz.entryFeeMinor, quiz.currency)}</p>
+                  {quiz.reviewNote && <p className="mt-2 text-xs text-neutral-500">Reviewer feedback: {quiz.reviewNote}</p>}
+                  {quiz.visibility === 'PRIVATE' && quiz.inviteCode && <p className="mt-2 font-mono text-xs text-[#8A592A] dark:text-[#F3B76B]">Invite code: {quiz.inviteCode}</p>}
                 </div>
+                <button type="button" onClick={() => navigate('quiz-details', quiz.id)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Open challenge <ChevronRight className="h-4 w-4" /></button>
+              </article>
+            ))}
+          </section>
+        ) : (
+          <div className="grid gap-7 lg:grid-cols-[280px_minmax(0,1fr)]">
+            <aside className="h-fit rounded-[22px] border border-neutral-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#111713] lg:sticky lg:top-24">
+              <div className="mb-4 flex items-center justify-between px-2"><span className="text-[10px] font-bold uppercase tracking-[0.16em] text-neutral-400">Your progress</span><span className="text-[10px] font-semibold tabular-nums text-[#8A592A] dark:text-[#F3B76B]">{wizardStep} of 6</span></div>
+              <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="h-full rounded-full bg-[#F3B76B] transition-all" style={{ width: `${wizardStep / 6 * 100}%` }} /></div>
+              <nav aria-label="Challenge creation steps" className="space-y-1">
+                {STEPS.map((step) => {
+                  const Icon = step.icon;
+                  const active = wizardStep === step.id;
+                  const complete = wizardStep > step.id;
+                  return <button key={step.id} type="button" onClick={() => setWizardStep(step.id)} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${active ? 'bg-[#EAF0EA] dark:bg-[#F3B76B]/10' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.04]'}`}>
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${active ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : complete ? 'bg-[#E5F1E8] text-[#39745C] dark:bg-[#39745C]/20 dark:text-[#A8D6B6]' : 'bg-neutral-100 text-neutral-400 dark:bg-white/[0.06]'}`}>{complete ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}</span>
+                    <span className="min-w-0 flex-1"><span className={`block text-xs font-semibold ${active ? 'text-[#172D29] dark:text-[#F3B76B]' : 'text-neutral-700 dark:text-neutral-300'}`}>{step.title}</span><span className="mt-0.5 block text-[10px] text-neutral-400">{step.subtitle}</span></span>
+                    {active && <ChevronRight className="h-4 w-4 text-[#9A672F] dark:text-[#F3B76B]" />}
+                  </button>;
+                })}
+              </nav>
+              <div className="mt-5 rounded-xl bg-[#F7F7F3] p-3 dark:bg-white/[0.04]"><div className="flex items-center gap-2 text-[10px] font-semibold text-[#8A592A] dark:text-[#F3B76B]"><Sparkles className="h-3.5 w-3.5" /> BUILT FOR FAIR PLAY</div><p className="mt-2 text-[10px] leading-relaxed text-neutral-500">An independent reviewer checks your questions. A separate moderator oversees the competition before registration opens.</p></div>
+            </aside>
 
-                <div className="sm:col-span-2">
-                  <label htmlFor="quiz-desc-input" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    Description & Scope
-                  </label>
-                  <textarea
-                    id="quiz-desc-input"
-                    rows={3}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Summarize syllabus, target audience, and reference standards..."
-                    className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-950 focus:border-blue-600 focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                  />
-                </div>
+            <section className="min-w-0 rounded-[24px] border border-neutral-200 bg-white p-5 shadow-sm shadow-neutral-900/[0.02] dark:border-white/[0.08] dark:bg-[#111713] sm:p-8">
+              {formErrors.length > 0 && <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900/50 dark:bg-red-950/20"><div className="flex items-center gap-2 text-xs font-semibold text-red-700 dark:text-red-300"><AlertCircle className="h-4 w-4" /> A few things need your attention</div><ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-red-700 dark:text-red-300">{formErrors.map((error, index) => <li key={index}>{error}</li>)}</ul></div>}
 
-                <div>
-                  <label htmlFor="quiz-category-select" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    Educational Category
-                  </label>
-                  <select
-                    id="quiz-category-select"
-                    value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                  >
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="quiz-difficulty-select" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    Difficulty Level
-                  </label>
-                  <select
-                    id="quiz-difficulty-select"
-                    value={difficulty}
-                    onChange={(e) => setDifficulty(e.target.value as DifficultyLevel)}
-                    className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                  >
-                    <option value="FOUNDATIONAL">Foundational</option>
-                    <option value="INTERMEDIATE">Intermediate</option>
-                    <option value="ADVANCED">Advanced</option>
-                    <option value="EXPERT">Expert</option>
-                  </select>
-                </div>
-
-                {categoryId === 'cat-custom' && (
-                  <>
-                    <div>
-                      <label htmlFor="custom-cat-name" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                        Proposed Custom Category Name
-                      </label>
-                      <input
-                        id="custom-cat-name"
-                        type="text"
-                        value={customCategoryName}
-                        onChange={(e) => setCustomCategoryName(e.target.value)}
-                        placeholder="e.g. Actuarial Science"
-                        className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="custom-cat-desc" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                        Category Scope (Subject to Moderation)
-                      </label>
-                      <input
-                        id="custom-cat-desc"
-                        type="text"
-                        value={customCategoryDesc}
-                        onChange={(e) => setCustomCategoryDesc(e.target.value)}
-                        placeholder="Brief scope for platform moderators..."
-                        className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                      />
-                    </div>
-                  </>
-                )}
-
-                <div>
-                  <label htmlFor="quiz-start-input" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    Start Date & Time (24h cutoff auto-enforced)
-                  </label>
-                  <input
-                    id="quiz-start-input"
-                    type="datetime-local"
-                    value={startDateInput}
-                    onChange={(e) => setStartDateInput(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="quiz-timer-select" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    Question Timer (5–10 seconds)
-                  </label>
-                  <select
-                    id="quiz-timer-select"
-                    value={questionTimerSeconds}
-                    onChange={(e) => setQuestionTimerSeconds(Number(e.target.value))}
-                    className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                  >
-                    {[5, 6, 7, 8, 9, 10].map((s) => (
-                      <option key={s} value={s}>
-                        {s} seconds per question
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="quiz-fee-input" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    Entry Fee ({BRAND_CONFIG.defaultCurrency}, 0 for Free)
-                  </label>
-                  <input
-                    id="quiz-fee-input"
-                    type="number"
-                    min={0}
-                    max={100000}
-                    step={100}
-                    value={entryFeeMajor}
-                    onChange={(e) => setEntryFeeMajor(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-950 tabular-nums dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="quiz-visibility-select" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    Visibility
-                  </label>
-                  <select
-                    id="quiz-visibility-select"
-                    value={visibility}
-                    onChange={(e) => setVisibility(e.target.value as QuizVisibility)}
-                    className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                  >
-                    <option value="PUBLIC">Public Discovery</option>
-                    <option value="PRIVATE">Private Invitation Link / Code</option>
-                  </select>
-                </div>
-
-                {visibility === 'PRIVATE' && (
-                  <div className="sm:col-span-2 flex items-center justify-between rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs dark:border-neutral-800 dark:bg-neutral-900">
-                    <span>
-                      Generated Private Invitation Code:{' '}
-                      <strong className="font-mono text-neutral-950 dark:text-white">{inviteCode}</strong>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(inviteCode);
-                        showToast('Invite code copied.', 'neutral');
-                      }}
-                      className="inline-flex items-center gap-1 font-medium text-blue-600 dark:text-blue-400"
-                    >
-                      <Copy className="h-3.5 w-3.5" /> Copy
-                    </button>
+              {wizardStep === 1 && <>
+                <StepHeading eyebrow="01 / The foundation" title="What are we competing in?" description="Give your challenge a clear identity. A good title and scope help the right people find it." />
+                <div className="space-y-5">
+                  <label className={labelClass}>Challenge title<input className={inputClass} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} placeholder="e.g. The National Clinical Knowledge Challenge" /><span className="mt-1 block text-right text-[10px] font-normal text-neutral-400">{title.length}/120</span></label>
+                  <label className={labelClass}>Description and scope<textarea className={inputClass} rows={4} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={1200} placeholder="What will participants be tested on? Who is this challenge for? What should they study?" /><span className="mt-1 block text-right text-[10px] font-normal text-neutral-400">{description.length}/1,200</span></label>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <label className={labelClass}>Subject area<select className={inputClass} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+                    <label className={labelClass}>Difficulty<select className={inputClass} value={difficulty} onChange={(event) => setDifficulty(event.target.value as DifficultyLevel)}><option value="FOUNDATIONAL">Foundational</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option><option value="EXPERT">Expert</option></select></label>
                   </div>
-                )}
-              </div>
-
-              <div className="flex justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => setWizardStep(2)}
-                  className="rounded-lg bg-neutral-950 px-5 py-2.5 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950"
-                >
-                  Continue to Question Editor
-                </button>
-              </div>
-            </div>
-          )}
-
-          {wizardStep === 2 && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs text-neutral-600 dark:text-neutral-400">
-                  Correct answers and explanations are stored in isolated <code>answer_keys</code> documents—never exposed to participants during live play.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleAddQuestion}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3.5 py-2 text-xs font-medium text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white whitespace-nowrap shrink-0"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add Question
-                </button>
-              </div>
-
-              {questions.map((q, qIdx) => (
-                <div
-                  key={q.id}
-                  className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
-                      Question {qIdx + 1}
-                    </h3>
-                    {questions.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label={`Remove question ${qIdx + 1}`}
-                        onClick={() => handleRemoveQuestion(qIdx)}
-                        className="text-xs text-red-600 hover:text-red-700 inline-flex items-center gap-1"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" /> Remove
-                      </button>
-                    )}
-                  </div>
-
-                  <div>
-                    <label htmlFor={`q-prompt-${qIdx}`} className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                      Question Prompt
-                    </label>
-                    <textarea
-                      id={`q-prompt-${qIdx}`}
-                      rows={2}
-                      value={q.prompt}
-                      onChange={(e) => handleUpdateQuestion(qIdx, { prompt: e.target.value })}
-                      placeholder="Write a clear, unambiguous single-answer question..."
-                      className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {q.options.map((opt, optIdx) => (
-                      <div key={optIdx} className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name={`correct-${q.id}`}
-                          aria-label={`Mark option ${optIdx + 1} as correct for question ${qIdx + 1}`}
-                          checked={q.correctOptionIndex === optIdx}
-                          onChange={() => handleUpdateQuestion(qIdx, { correctOptionIndex: optIdx })}
-                          className="h-4 w-4 accent-blue-600"
-                        />
-                        <input
-                          type="text"
-                          aria-label={`Question ${qIdx + 1} option ${optIdx + 1}`}
-                          value={opt}
-                          onChange={(e) => {
-                            const updated = [...q.options];
-                            updated[optIdx] = e.target.value;
-                            handleUpdateQuestion(qIdx, { options: updated });
-                          }}
-                          placeholder={`Option ${String.fromCharCode(65 + optIdx)}`}
-                          className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                        />
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div>
-                      <label htmlFor={`q-source-${qIdx}`} className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                        Verified Source / Reference
-                      </label>
-                      <input
-                        id={`q-source-${qIdx}`}
-                        type="text"
-                        value={q.sourceReference}
-                        onChange={(e) => handleUpdateQuestion(qIdx, { sourceReference: e.target.value })}
-                        placeholder="Textbook, guideline, or DOI"
-                        className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor={`q-timer-${qIdx}`} className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                        Timer (5–10s)
-                      </label>
-                      <select
-                        id={`q-timer-${qIdx}`}
-                        value={q.timerSeconds}
-                        onChange={(e) => handleUpdateQuestion(qIdx, { timerSeconds: Number(e.target.value) })}
-                        className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                      >
-                        {[5, 6, 7, 8, 9, 10].map((s) => (
-                          <option key={s} value={s}>
-                            {s}s
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label htmlFor={`q-tag-${qIdx}`} className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                        Topic Tag
-                      </label>
-                      <input
-                        id={`q-tag-${qIdx}`}
-                        type="text"
-                        value={q.categoryTag}
-                        onChange={(e) => handleUpdateQuestion(qIdx, { categoryTag: e.target.value })}
-                        className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor={`q-exp-${qIdx}`} className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                      Post-Quiz Explanation
-                    </label>
-                    <input
-                      id={`q-exp-${qIdx}`}
-                      type="text"
-                      value={q.explanation}
-                      onChange={(e) => handleUpdateQuestion(qIdx, { explanation: e.target.value })}
-                      placeholder="Explain why the correct answer is right..."
-                      className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                    />
-                  </div>
+                  {categoryId === 'cat-custom' && <div className="grid gap-5 rounded-xl bg-neutral-50 p-4 dark:bg-white/[0.04] sm:grid-cols-2"><label className={labelClass}>Proposed subject name<input className={inputClass} value={customCategoryName} onChange={(event) => setCustomCategoryName(event.target.value)} placeholder="e.g. Actuarial Science" /></label><label className={labelClass}>Subject scope<input className={inputClass} value={customCategoryDesc} onChange={(event) => setCustomCategoryDesc(event.target.value)} placeholder="What does this category cover?" /></label></div>}
                 </div>
-              ))}
+                <StepFooter back={false} nextLabel="Continue to competition" />
+              </>}
 
-              <div className="flex justify-between pt-2">
-                <button
-                  type="button"
-                  onClick={() => setWizardStep(1)}
-                  className="rounded-lg border border-neutral-200 px-4 py-2 text-xs font-medium text-neutral-700 dark:border-neutral-800 dark:text-neutral-300"
-                >
-                  Back
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWizardStep(3)}
-                  className="rounded-lg bg-neutral-950 px-5 py-2.5 text-xs font-medium text-white dark:bg-white dark:text-neutral-950"
-                >
-                  Continue to Governance & Submit
-                </button>
-              </div>
-            </div>
-          )}
-
-          {wizardStep === 3 && (
-            <div className="rounded-xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#111318] space-y-5">
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="appoint-reviewer" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    Appoint Independent Reviewer (must differ from host)
-                  </label>
-                  <select
-                    id="appoint-reviewer"
-                    value={reviewerId}
-                    onChange={(e) => setReviewerId(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                  >
-                    {eligibleReviewers.map((u) => (
-                      <option key={u.uid} value={u.uid}>
-                        {u.displayName} (@{u.handle})
-                      </option>
-                    ))}
-                  </select>
+              {wizardStep === 2 && <>
+                <StepHeading eyebrow="02 / The format" title="Set the competition rules." description="Choose when the challenge happens, how quickly participants answer, and whether entry is free or paid." />
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <label className={labelClass}>Start date and time<input className={inputClass} type="datetime-local" value={startDateInput} onChange={(event) => setStartDateInput(event.target.value)} /><span className="mt-1 block text-[10px] font-normal text-neutral-400">Registration closes automatically 24 hours before the start.</span></label>
+                  <label className={labelClass}>Time per question<select className={inputClass} value={questionTimerSeconds} onChange={(event) => setQuestionTimerSeconds(Number(event.target.value))}>{[5,6,7,8,9,10].map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}</select><span className="mt-1 block text-[10px] font-normal text-neutral-400">A short, consistent window keeps the competition focused.</span></label>
+                  <label className={labelClass}>Entry fee (₦)<input className={inputClass} type="number" min={0} max={100000} step={100} value={entryFeeMajor} onChange={(event) => setEntryFeeMajor(event.target.value)} /><span className="mt-1 block text-[10px] font-normal text-neutral-400">Set to 0 for a free challenge.</span></label>
+                  <div><span className={labelClass}>Who can participate?</span><div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <button type="button" onClick={() => setVisibility('PUBLIC')} className={`rounded-xl border p-4 text-left transition ${visibility === 'PUBLIC' ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}><Compass className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" /><span className="mt-2 block text-xs font-semibold">Public</span><span className="mt-1 block text-[10px] text-neutral-500">Discoverable by everyone</span></button>
+                    <button type="button" onClick={() => setVisibility('PRIVATE')} className={`rounded-xl border p-4 text-left transition ${visibility === 'PRIVATE' ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}><LockKeyhole className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" /><span className="mt-2 block text-xs font-semibold">Private</span><span className="mt-1 block text-[10px] text-neutral-500">Invite-only access</span></button>
+                  </div></div>
                 </div>
+                {visibility === 'PRIVATE' && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-neutral-50 p-4 dark:bg-white/[0.04]"><div><p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Invitation code</p><p className="mt-1 font-mono text-lg font-semibold tracking-wider">{inviteCode}</p></div><button type="button" onClick={() => { navigator.clipboard?.writeText(inviteCode); showToast('Invite code copied.', 'neutral'); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-neutral-200 px-3 text-xs font-semibold dark:border-white/10"><Copy className="h-3.5 w-3.5" /> Copy code</button></div>}
+                <StepFooter nextLabel="Continue to questions" />
+              </>}
 
-                <div>
-                  <label htmlFor="appoint-moderator" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    Appoint Competition Moderator (must differ from host)
-                  </label>
-                  <select
-                    id="appoint-moderator"
-                    value={moderatorId}
-                    onChange={(e) => setModeratorId(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                  >
-                    {eligibleReviewers.map((u) => (
-                      <option key={u.uid} value={u.uid}>
-                        {u.displayName} (@{u.handle})
-                      </option>
-                    ))}
-                  </select>
+              {wizardStep === 3 && <>
+                <StepHeading eyebrow="03 / The content" title="Build a great question set." description="Write clear questions, provide distinct options, identify the correct answer, and cite a source so your independent reviewer can verify it." />
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7F7F3] p-4 dark:bg-white/[0.04]"><div><p className="text-xs font-semibold">{questions.length} question{questions.length === 1 ? '' : 's'} added</p><p className="mt-1 text-[10px] text-neutral-500">Each question needs a source and a 5–10 second timer.</p></div><button type="button" onClick={addQuestion} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Plus className="h-4 w-4" /> Add question</button></div>
+                <div className="space-y-4">
+                  {questions.map((question, index) => <article key={question.id} className="rounded-2xl border border-neutral-200 p-4 dark:border-white/10 sm:p-5">
+                    <div className="mb-4 flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A672F] dark:text-[#F3B76B]">Question {String(index + 1).padStart(2, '0')}</p><p className="mt-1 text-[10px] text-neutral-400">Choose the correct answer using the selector.</p></div>{questions.length > 1 && <button type="button" onClick={() => setQuestions((previous) => previous.filter((_, i) => i !== index))} aria-label={`Remove question ${index + 1}`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30"><Trash2 className="h-4 w-4" /></button>}</div>
+                    <label className={labelClass}>Question prompt<textarea className={inputClass} rows={3} value={question.prompt} onChange={(event) => updateQuestion(index, { prompt: event.target.value })} placeholder="Write one clear question. Avoid ambiguous wording." /></label>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">{question.options.map((option, optionIndex) => <div key={optionIndex} className={`flex items-center gap-2 rounded-xl border p-2 ${question.correctOptionIndex === optionIndex ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}><input type="radio" name={`correct-${question.id}`} checked={question.correctOptionIndex === optionIndex} onChange={() => updateQuestion(index, { correctOptionIndex: optionIndex })} aria-label={`Mark option ${optionIndex + 1} correct`} className="ml-1 h-4 w-4 accent-[#172D29]" /><input value={option} onChange={(event) => { const options = [...question.options]; options[optionIndex] = event.target.value; updateQuestion(index, { options }); }} aria-label={`Question ${index + 1} option ${optionIndex + 1}`} placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`} className="min-w-0 flex-1 bg-transparent px-1 py-2 text-xs outline-none placeholder:text-neutral-400" />{question.correctOptionIndex === optionIndex && <span className="pr-1 text-[9px] font-bold uppercase text-[#8A592A] dark:text-[#F3B76B]">Correct</span>}</div>)}</div>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-3"><label className={labelClass}>Verified source<input className={inputClass} value={question.sourceReference} onChange={(event) => updateQuestion(index, { sourceReference: event.target.value })} placeholder="Textbook, guideline, DOI" /></label><label className={labelClass}>Timer<select className={inputClass} value={question.timerSeconds} onChange={(event) => updateQuestion(index, { timerSeconds: Number(event.target.value) })}>{[5,6,7,8,9,10].map((seconds) => <option key={seconds} value={seconds}>{seconds}s</option>)}</select></label><label className={labelClass}>Topic tag<input className={inputClass} value={question.categoryTag} onChange={(event) => updateQuestion(index, { categoryTag: event.target.value })} placeholder="Core concepts" /></label></div>
+                    <label className={`${labelClass} mt-4`}>Post-quiz explanation<input className={inputClass} value={question.explanation} onChange={(event) => updateQuestion(index, { explanation: event.target.value })} placeholder="Explain why the correct answer is right." /></label>
+                  </article>)}
                 </div>
+                <StepFooter nextLabel="Continue to rewards" />
+              </>}
 
-                <div>
-                  <label htmlFor="points-per-correct" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    Points per Correct Answer (No negative marking by default)
-                  </label>
-                  <input
-                    id="points-per-correct"
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={pointsPerCorrect}
-                    onChange={(e) => setPointsPerCorrect(Number(e.target.value))}
-                    className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-950 tabular-nums dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                  />
+              {wizardStep === 4 && <>
+                <StepHeading eyebrow="04 / The rewards" title="Make the finish line matter." description="Set the scoring value and decide how the prize pool is shared among the top three performers." />
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <label className={labelClass}>Points per correct answer<input className={inputClass} type="number" min={1} max={100} value={pointsPerCorrect} onChange={(event) => setPointsPerCorrect(Number(event.target.value))} /><span className="mt-1 block text-[10px] font-normal text-neutral-400">No negative marking by default.</span></label>
+                  <div className="rounded-xl bg-[#F7F7F3] p-4 dark:bg-white/[0.04]"><div className="flex items-center gap-2 text-xs font-semibold"><Wallet className="h-4 w-4 text-[#9A672F] dark:text-[#F3B76B]" /> Entry and prize model</div><p className="mt-2 text-sm font-semibold">{entryFeeMinor === 0 ? 'Free to enter' : `${formatMinorCurrency(entryFeeMinor, BRAND_CONFIG.defaultCurrency)} per participant`}</p><p className="mt-1 text-[10px] leading-relaxed text-neutral-500">Final prize pool depends on verified registrations and the platform fee calculation.</p></div>
                 </div>
-
-                <div>
-                  <span className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                    Top-3 Prize Distribution (must total 100%)
-                  </span>
-                  <div className="mt-1 grid grid-cols-3 gap-2">
-                    <input
-                      type="number"
-                      aria-label="1st place percentage"
-                      value={firstPct}
-                      onChange={(e) => setFirstPct(Number(e.target.value))}
-                      className="rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-xs text-neutral-950 tabular-nums dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                    />
-                    <input
-                      type="number"
-                      aria-label="2nd place percentage"
-                      value={secondPct}
-                      onChange={(e) => setSecondPct(Number(e.target.value))}
-                      className="rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-xs text-neutral-950 tabular-nums dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                    />
-                    <input
-                      type="number"
-                      aria-label="3rd place percentage"
-                      value={thirdPct}
-                      onChange={(e) => setThirdPct(Number(e.target.value))}
-                      className="rounded-lg border border-neutral-200 bg-white px-2.5 py-2 text-xs text-neutral-950 tabular-nums dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                    />
-                  </div>
+                <div className="mt-6 rounded-2xl border border-neutral-200 p-5 dark:border-white/10">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Top-three distribution</h3><p className="mt-1 text-[10px] text-neutral-500">All percentages must total exactly 100%.</p></div><span className={`rounded-full px-3 py-1 text-[10px] font-bold ${prizeSum === 100 ? 'bg-[#E5F1E8] text-[#39745C] dark:bg-[#39745C]/20 dark:text-[#A8D6B6]' : 'bg-red-50 text-red-600 dark:bg-red-950/30 dark:text-red-300'}`}>{prizeSum}% allocated</span></div>
+                  <div className="mt-5 grid grid-cols-3 gap-3">{[{ rank: '1st place', value: firstPct, update: setFirstPct }, { rank: '2nd place', value: secondPct, update: setSecondPct }, { rank: '3rd place', value: thirdPct, update: setThirdPct }].map((prize) => <label key={prize.rank} className={labelClass}>{prize.rank}<div className="relative mt-2"><input type="number" min={0} max={100} value={prize.value} onChange={(event) => prize.update(Number(event.target.value))} className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-3 pr-8 text-lg font-semibold tabular-nums outline-none focus:border-[#B7834B] dark:border-white/10 dark:bg-[#0D1410]" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-neutral-400">%</span></div></label>)}</div>
+                  <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="bg-[#172D29] dark:bg-[#F3B76B]" style={{ width: `${Math.max(0, firstPct)}%` }} /><div className="bg-[#B7834B]" style={{ width: `${Math.max(0, secondPct)}%` }} /><div className="bg-[#D8C6A9]" style={{ width: `${Math.max(0, thirdPct)}%` }} /></div>
+                  {prizeSum !== 100 && <p className="mt-3 text-xs text-red-600 dark:text-red-300">Adjust the percentages so the total is 100% before publishing.</p>}
                 </div>
-              </div>
+                <StepFooter nextLabel="Assign people" disabled={prizeSum !== 100} />
+              </>}
 
-              <div className="flex items-start gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
-                <span>
-                  Quizzes cannot open registration until your appointed reviewer approves the question set and the moderator verifies competition rules.
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setWizardStep(2)}
-                  className="rounded-lg border border-neutral-200 px-4 py-2 text-xs font-medium text-neutral-700 dark:border-neutral-800 dark:text-neutral-300"
-                >
-                  Back
-                </button>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handlePublishQuiz(false)}
-                    className="rounded-lg border border-neutral-300 px-4 py-2 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200"
-                  >
-                    Save as Draft
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePublishQuiz(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-medium text-white hover:bg-blue-700"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    Submit for Independent Review
-                  </button>
+              {wizardStep === 5 && <>
+                <StepHeading eyebrow="05 / The people" title="Put independent oversight in place." description="Choose a reviewer to check the question set and a moderator to oversee competition rules. Neither role can be assigned to the creator." />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className={labelClass}><span className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-[#9A672F] dark:text-[#F3B76B]" /> Independent reviewer</span><select className={inputClass} value={reviewerId} onChange={(event) => setReviewerId(event.target.value)}>{eligibleReviewers.map((user) => <option key={user.uid} value={user.uid}>{user.displayName} (@{user.handle})</option>)}</select><span className="mt-1 block text-[10px] font-normal text-neutral-400">Reviews question accuracy, clarity, and source references.</span></label>
+                  <label className={labelClass}><span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#9A672F] dark:text-[#F3B76B]" /> Competition moderator</span><select className={inputClass} value={moderatorId} onChange={(event) => setModeratorId(event.target.value)}>{eligibleReviewers.map((user) => <option key={user.uid} value={user.uid}>{user.displayName} (@{user.handle})</option>)}</select><span className="mt-1 block text-[10px] font-normal text-neutral-400">Checks competition setup and enforces platform rules.</span></label>
                 </div>
-              </div>
-            </div>
-          )}
-        </section>
-      )}
+                <div className="mt-6 rounded-xl border border-[#D9E8DC] bg-[#F1F7F2] p-4 dark:border-[#39745C]/30 dark:bg-[#39745C]/10"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#39745C] dark:text-[#A8D6B6]" /><div><p className="text-xs font-semibold text-[#28553E] dark:text-[#A8D6B6]">Independent approval is required</p><p className="mt-1 text-xs leading-relaxed text-[#557360] dark:text-neutral-400">Your challenge is submitted for review first. Registration cannot open until the review and moderation requirements are satisfied.</p></div></div></div>
+                <StepFooter nextLabel="Review challenge" />
+              </>}
+
+              {wizardStep === 6 && <>
+                <StepHeading eyebrow="06 / Final review" title="Ready to bring your challenge to life?" description="Check the details below. You can go back to any step to make changes before saving or submitting." />
+                <div className="space-y-3">
+                  <div className="rounded-2xl bg-[#F7F7F3] p-5 dark:bg-white/[0.04]"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#9A672F] dark:text-[#F3B76B]">{selectedCategory?.name || customCategoryName || 'Challenge'} · {difficulty.toLowerCase()}</p><h3 className="mt-2 font-display text-xl font-semibold">{title || 'Untitled challenge'}</h3><p className="mt-2 max-w-xl text-xs leading-relaxed text-neutral-500">{description || 'Add a description in Basics.'}</p></div><span className="rounded-full bg-white px-3 py-1.5 text-[10px] font-semibold dark:bg-white/10">{visibility === 'PUBLIC' ? 'Public' : 'Private'}</span></div></div>
+                  <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Competition</p><p className="mt-2 text-sm font-semibold">{questions.length} questions · {questionTimerSeconds}s timer</p><p className="mt-1 text-xs text-neutral-500">Starts {Number.isFinite(startTimeMs) ? new Date(startTimeMs).toLocaleString() : 'Date not set'}</p><p className="mt-1 text-xs text-neutral-500">Entry: {entryFeeMinor === 0 ? 'Free' : formatMinorCurrency(entryFeeMinor)}</p><p className="mt-1 text-xs text-neutral-500">Registration closes {Number.isFinite(deadlineMs) ? new Date(deadlineMs).toLocaleString() : '—'}</p></div><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Rewards and oversight</p><p className="mt-2 text-sm font-semibold">{firstPct}% / {secondPct}% / {thirdPct}% prize split</p><p className="mt-1 text-xs text-neutral-500">{pointsPerCorrect} points per correct answer</p><p className="mt-1 text-xs text-neutral-500">Reviewer: {reviewer?.displayName || 'Not assigned'}</p><p className="mt-1 text-xs text-neutral-500">Moderator: {moderator?.displayName || 'Not assigned'}</p></div></div>
+                  <div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><div className="flex items-center justify-between"><span className="text-xs font-semibold">Question set readiness</span><span className="text-xs font-semibold">{questions.length} questions</span></div><p className="mt-2 text-[10px] text-neutral-500">Every question will be checked for a prompt, distinct options, a correct answer, a 5–10 second timer, and a source reference when you submit.</p></div>
+                </div>
+                <div className="mt-6 flex flex-col-reverse justify-between gap-3 border-t border-neutral-100 pt-5 dark:border-white/[0.07] sm:flex-row sm:items-center"><button type="button" onClick={previousStep} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/[0.05]"><ArrowLeft className="h-4 w-4" /> Back to people</button><div className="flex flex-col gap-2 sm:flex-row"><button type="button" onClick={() => handlePublishQuiz(false)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Save draft</button><button type="button" onClick={() => handlePublishQuiz(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-5 text-xs font-semibold text-white transition hover:bg-[#294A41] dark:bg-[#F3B76B] dark:text-[#172D29]"><Send className="h-4 w-4" /> Submit for review</button></div></div>
+              </>}
+            </section>
+          </div>
+        )}
+      </div>
     </main>
   );
 };
