@@ -244,7 +244,7 @@ export const CreatorWorkspace: React.FC = () => {
             <aside className="h-fit rounded-[22px] border border-neutral-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#111713] lg:sticky lg:top-24">
               <div className="mb-4 flex items-center justify-between px-2"><span className="text-[10px] font-bold uppercase tracking-[0.16em] text-neutral-400">Your progress</span><span className="text-[10px] font-semibold tabular-nums text-[#8A592A] dark:text-[#F3B76B]">{wizardStep} of 6</span></div>
               <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="h-full rounded-full bg-[#F3B76B] transition-all" style={{ width: `${wizardStep / 6 * 100}%` }} /></div>
-              <nav aria-label="Challenge creation steps" className="space-y-1">
+              <nav aria-label="Challenge creation steps" className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
                 {STEPS.map((step) => {
                   const Icon = step.icon;
                   const active = wizardStep === step.id;
