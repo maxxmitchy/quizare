@@ -13,6 +13,7 @@ import {
   getDocs,
   serverTimestamp,
   setDoc,
+  where,
   type Firestore,
 } from 'firebase/firestore';
 
@@ -49,7 +50,7 @@ const userDb = (uid: string): Firestore =>
   env.authenticatedContext(uid, {
     email: `${uid}@example.com`,
     email_verified: true,
-  }).firestore();
+  }).firestore() as unknown as Firestore;
 
 const seed = async () => {
   const now = Date.now();
@@ -257,7 +258,8 @@ test('registered participant can read questions once the quiz is live', async ()
 
 test('registered participant can list questions once the quiz is live', async () => {
   const db = userDb('participant_live');
-  const snapshot = await assertSucceeds(getDocs(collection(db, 'quizzes/quiz_live/questions')));
+  const questionQuery = query(collection(db, 'quizzes/quiz_live/questions'), where('quizId', '==', 'quiz_live'));
+  const snapshot = await assertSucceeds(getDocs(questionQuery));
   if (snapshot.size !== 1) throw new Error(`Expected one question, received ${snapshot.size}`);
 });
 
