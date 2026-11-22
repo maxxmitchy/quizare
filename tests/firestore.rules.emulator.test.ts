@@ -1,0 +1,317 @@
+import { readFile } from 'node:fs/promises';
+import { after, before, beforeEach, test } from 'node:test';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+  type Firestore,
+} from 'firebase/firestore';
+
+const projectId = 'demo-quizare';
+let env: RulesTestEnvironment;
+
+const quizFixture = (id: string, status: string, overrides: Record<string, unknown> = {}) => {
+  const now = Date.now();
+  return {
+    id,
+    title: 'Secure Pharmacy Knowledge Quiz',
+    description: 'A sufficiently detailed fixture for Firestore rules tests.',
+    categoryId: 'pharmacy',
+    difficulty: 'INTERMEDIATE',
+    visibility: 'PUBLIC',
+    status,
+    creatorId: 'quiz_creator',
+    reviewerId: 'quiz_reviewer',
+    moderatorId: 'quiz_moderator',
+    startTimeMs: now + 48 * 60 * 60 * 1000,
+    registrationDeadlineMs: now + 24 * 60 * 60 * 1000,
+    questionTimerSeconds: 8,
+    entryFeeMinor: 100000,
+    currency: 'NGN',
+    questionCount: 1,
+    registeredCount: 0,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  };
+};
+
+const userDb = (uid: string): Firestore =>
+  env.authenticatedContext(uid, {
+    email: `${uid}@example.com`,
+    email_verified: true,
+  }).firestore();
+
+const seed = async () => {
+  const now = Date.now();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+
+    await setDoc(doc(db, 'quizzes/quiz_public_draft'), quizFixture('quiz_public_draft', 'PUBLISHED'));
+    await setDoc(doc(db, 'quizzes/quiz_open_paid'), quizFixture('quiz_open_paid', 'REGISTRATION_OPEN'));
+    await setDoc(
+      doc(db, 'quizzes/quiz_open_free'),
+      quizFixture('quiz_open_free', 'REGISTRATION_OPEN', { entryFeeMinor: 0 })
+    );
+    await setDoc(
+      doc(db, 'quizzes/quiz_live'),
+      quizFixture('quiz_live', 'LIVE', {
+        startTimeMs: now - 60_000,
+        registrationDeadlineMs: now - 24 * 60 * 60 * 1000,
+        registeredCount: 4,
+      })
+    );
+
+    await setDoc(doc(db, 'quizzes/quiz_live/questions/q1'), {
+      id: 'q1',
+      quizId: 'quiz_live',
+      prompt: 'Which route avoids first-pass metabolism?',
+      options: ['Oral', 'Sublingual', 'Rectal', 'Topical'],
+      difficulty: 'INTERMEDIATE',
+      timerSeconds: 8,
+      orderIndex: 0,
+    });
+    await setDoc(doc(db, 'quizzes/quiz_live/answer_keys/q1'), {
+      questionId: 'q1',
+      quizId: 'quiz_live',
+      correctOptionIndex: 1,
+      explanation: 'Sublingual administration avoids first-pass metabolism.',
+      sourceReference: 'Pharmacology reference',
+    });
+
+    for (const uid of ['participant_live', 'answer_user', 'victim_1', 'attacker_1']) {
+      const id = `reg_quiz_live_${uid}`;
+      await setDoc(doc(db, `quiz_registrations/${id}`), {
+        id,
+        quizId: 'quiz_live',
+        userId: uid,
+        paymentStatus: 'FREE_CONFIRMED',
+        createdAt: new Date(),
+      });
+    }
+
+    await setDoc(doc(db, 'quiz_attempts/attempt_victim'), {
+      id: 'attempt_victim',
+      quizId: 'quiz_live',
+      userId: 'victim_1',
+      status: 'IN_PROGRESS',
+      focusLossCount: 0,
+      startedAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await setDoc(doc(db, 'users/victim_1/private/contact'), {
+      uid: 'victim_1',
+      email: 'victim@example.com',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+  });
+};
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules: await readFile('firestore.rules', 'utf8') },
+  });
+});
+
+beforeEach(async () => {
+  await env.clearFirestore();
+  await seed();
+});
+
+after(async () => {
+  await env?.cleanup();
+});
+
+test('unregistered participant cannot read public quiz questions before the live round', async () => {
+  const db = userDb('stranger');
+  await assertFails(getDoc(doc(db, 'quizzes/quiz_public_draft/questions/q1')));
+});
+
+test('participant cannot read answer keys', async () => {
+  const db = userDb('participant_live');
+  await assertFails(getDoc(doc(db, 'quizzes/quiz_live/answer_keys/q1')));
+});
+
+test('user cannot read another user private profile data', async () => {
+  const db = userDb('attacker_1');
+  await assertFails(getDoc(doc(db, 'users/victim_1/private/contact')));
+});
+
+test('participant cannot create a self-verified sandbox transaction', async () => {
+  const db = userDb('payer_1');
+  const tx = {
+    id: 'tx_forged',
+    quizId: 'quiz_open_paid',
+    userId: 'payer_1',
+    provider: 'SANDBOX',
+    idempotencyKey: 'reg_quiz_open_paid_payer_1',
+    amountMinor: 100000,
+    currency: 'NGN',
+    status: 'SANDBOX_VERIFIED',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  await assertFails(setDoc(doc(db, 'transactions/tx_forged'), tx));
+});
+
+test('participant cannot claim free registration for a paid quiz', async () => {
+  const db = userDb('free_claimant');
+  const id = 'reg_quiz_open_paid_free_claimant';
+  await assertFails(
+    setDoc(doc(db, `quiz_registrations/${id}`), {
+      id,
+      quizId: 'quiz_open_paid',
+      userId: 'free_claimant',
+      paymentStatus: 'FREE_CONFIRMED',
+      createdAt: serverTimestamp(),
+    })
+  );
+});
+
+test('participant cannot self-assert a paid registration', async () => {
+  const db = userDb('paid_claimant');
+  const id = 'reg_quiz_open_paid_paid_claimant';
+  await assertFails(
+    setDoc(doc(db, `quiz_registrations/${id}`), {
+      id,
+      quizId: 'quiz_open_paid',
+      userId: 'paid_claimant',
+      paymentStatus: 'SANDBOX_PAID',
+      createdAt: serverTimestamp(),
+    })
+  );
+});
+
+test('participant cannot start an attempt without an eligible registration', async () => {
+  const db = userDb('unregistered_attempt');
+  const attempt = {
+    id: 'attempt_unregistered',
+    quizId: 'quiz_live',
+    userId: 'unregistered_attempt',
+    status: 'IN_PROGRESS',
+    focusLossCount: 0,
+    startedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  await assertFails(setDoc(doc(db, 'quiz_attempts/attempt_unregistered'), attempt));
+});
+
+test('participant cannot submit an answer against another user attempt', async () => {
+  const db = userDb('attacker_1');
+  const answer = {
+    id: 'attempt_victim_q1',
+    quizId: 'quiz_live',
+    attemptId: 'attempt_victim',
+    questionId: 'q1',
+    userId: 'attacker_1',
+    selectedOptionIndex: 1,
+    responseMs: 1200,
+    submittedAt: serverTimestamp(),
+  };
+  await assertFails(setDoc(doc(db, 'quiz_answers/attempt_victim_q1'), answer));
+});
+
+test('ordinary participant cannot manufacture audit log entries', async () => {
+  const db = userDb('attacker_1');
+  await assertFails(
+    setDoc(doc(db, 'audit_logs/fake_event'), {
+      id: 'fake_event',
+      actorId: 'attacker_1',
+      action: 'ADMIN_APPROVED_PAYOUT',
+      targetId: 'payout_1',
+      summary: 'Forged audit event.',
+      createdAt: serverTimestamp(),
+    })
+  );
+});
+
+test('registered participant can read questions once the quiz is live', async () => {
+  const db = userDb('participant_live');
+  await assertSucceeds(getDoc(doc(db, 'quizzes/quiz_live/questions/q1')));
+});
+
+test('participant can create one free registration while registration is open', async () => {
+  const db = userDb('free_user');
+  const id = 'reg_quiz_open_free_free_user';
+  await assertSucceeds(
+    setDoc(doc(db, `quiz_registrations/${id}`), {
+      id,
+      quizId: 'quiz_open_free',
+      userId: 'free_user',
+      paymentStatus: 'FREE_CONFIRMED',
+      createdAt: serverTimestamp(),
+    })
+  );
+  await assertFails(
+    setDoc(doc(db, `quiz_registrations/${id}`), {
+      id,
+      quizId: 'quiz_open_free',
+      userId: 'free_user',
+      paymentStatus: 'FREE_CONFIRMED',
+      createdAt: serverTimestamp(),
+    })
+  );
+});
+
+test('registered participant can create a pending transaction but cannot verify it', async () => {
+  const db = userDb('pending_payer');
+  const tx = {
+    id: 'tx_pending',
+    quizId: 'quiz_open_paid',
+    userId: 'pending_payer',
+    provider: 'PAYSTACK',
+    idempotencyKey: 'reg_quiz_open_paid_pending_payer',
+    amountMinor: 100000,
+    currency: 'NGN',
+    status: 'PENDING_VERIFICATION',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(doc(db, 'transactions/tx_pending'), tx));
+  await assertFails(
+    setDoc(doc(db, 'transactions/tx_pending'), { ...tx, status: 'VERIFIED' })
+  );
+});
+
+test('registered participant can start an attempt and submit one answer', async () => {
+  const db = userDb('answer_user');
+  const attemptId = 'attempt_live_answer_user';
+  await assertSucceeds(
+    setDoc(doc(db, `quiz_attempts/${attemptId}`), {
+      id: attemptId,
+      quizId: 'quiz_live',
+      userId: 'answer_user',
+      status: 'IN_PROGRESS',
+      focusLossCount: 0,
+      startedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  const answerId = `${attemptId}_q1`;
+  const answer = {
+    id: answerId,
+    quizId: 'quiz_live',
+    attemptId,
+    questionId: 'q1',
+    userId: 'answer_user',
+    selectedOptionIndex: 1,
+    responseMs: 1200,
+    submittedAt: serverTimestamp(),
+  };
+  await assertSucceeds(setDoc(doc(db, `quiz_answers/${answerId}`), answer));
+  await assertFails(setDoc(doc(db, `quiz_answers/${answerId}`), answer));
+});
