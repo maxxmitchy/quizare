@@ -88,3 +88,13 @@ test('Live participant question delivery is server-mediated and cannot bulk expo
   assert.match(questionsBlock, /allow get: if[\s\S]*isQuizCreator\(quizId\) \|\| isQuizReviewer\(quizId\) \|\| isAdmin\(\)/);
   assert.doesNotMatch(questionsBlock, /hasQuizRegistration\(quizId, request\.auth\.uid\)/);
 });
+
+
+test('Verified result and leaderboard reads are limited to owners or published records', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  const resultsBlock = rules.match(/match \/quiz_results\/\{resultId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  const leaderboardBlock = rules.match(/match \/leaderboards\/\{quizId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  assert.match(resultsBlock, /existing\(\)\.finalized == true \|\| isOwner\(existing\(\)\.userId\)/);
+  assert.match(leaderboardBlock, /existing\(\)\.status == 'FINALIZED'/);
+  assert.match(leaderboardBlock, /allow create, update, delete: if isAdmin\(\);/);
+});
