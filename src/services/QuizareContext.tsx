@@ -60,6 +60,7 @@ import { buildIdempotencyKey, calculateFeeBreakdown, SandboxPaymentAdapter } fro
 import { buildLeaderboard } from '../domain/scoring';
 import { evaluateFairPlayRisk } from '../domain/fairplay';
 import { canTransitionQuizStatus, type ActorRoleForTransition } from '../domain/workflow';
+import { createQuizThroughApi, fetchEligibleMembers, fetchMyQuizWorkspace, submitQuizModeration, submitQuizReview } from './quizareApi';
 
 export type AppView =
   | 'discover'
@@ -113,18 +114,18 @@ interface QuizareContextValue {
     questions: QuizQuestionPublic[];
     answerKeys: QuizAnswerKey[];
     submitImmediately: boolean;
-  }) => { ok: boolean; quizId?: string; message: string };
+  }) => Promise<{ ok: boolean; quizId?: string; message: string }>;
   submitReviewerAction: (params: {
     quizId: string;
     decision: 'APPROVED' | 'CHANGES_REQUESTED';
     note: string;
     flags: QuestionFlag[];
-  }) => { ok: boolean; message: string };
+  }) => Promise<{ ok: boolean; message: string }>;
   submitModeratorAction: (params: {
     quizId: string;
     targetStatus: QuizStatus;
     note: string;
-  }) => { ok: boolean; message: string };
+  }) => Promise<{ ok: boolean; message: string }>;
   completeLiveAttempt: (telemetry: FairPlayAttemptTelemetry) => {
     ok: boolean;
     leaderboard?: LeaderboardEntry[];
@@ -278,6 +279,45 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     );
 
     return () => unsubQuizzes();
+  }, [authReady, firebaseUser]);
+
+  // Load the authenticated member's private and assigned quiz workspace from the trusted API.
+  useEffect(() => {
+    if (!authReady || !firebaseUser) return;
+    let active = true;
+    void Promise.all([fetchMyQuizWorkspace(), fetchEligibleMembers()])
+      .then(([workspace, eligibleMembers]) => {
+        if (!active) return;
+        setQuizzes((previous) => {
+          const publicRemote = previous.filter((quiz) => quiz.visibility === 'PUBLIC');
+          const merged = new Map(publicRemote.map((quiz) => [quiz.id, quiz]));
+          workspace.quizzes.forEach((quiz) => merged.set(quiz.id, {
+            ...quiz,
+            ...(workspace.inviteCodesByQuiz[quiz.id] ? { inviteCode: workspace.inviteCodesByQuiz[quiz.id] } : {}),
+          }));
+          return Array.from(merged.values());
+        });
+        setQuestionsByQuiz((previous) => ({ ...previous, ...workspace.questionsByQuiz }));
+        setAnswerKeysByQuiz((previous) => ({ ...previous, ...workspace.answerKeysByQuiz }));
+        setUsers((previous) => {
+          const merged = new Map(previous.map((user) => [user.uid, user]));
+          eligibleMembers.forEach((member) => {
+            const existing = merged.get(member.uid);
+            merged.set(member.uid, {
+              uid: member.uid, displayName: member.displayName, handle: member.handle,
+              email: existing?.email ?? '', bio: existing?.bio ?? '',
+              roles: existing?.roles ?? ['PARTICIPANT'], quizzesPlayed: existing?.quizzesPlayed ?? 0,
+              quizzesWon: existing?.quizzesWon ?? 0, totalEarningsMinor: existing?.totalEarningsMinor ?? 0,
+              emailVerified: existing?.emailVerified ?? true,
+            });
+          });
+          return Array.from(merged.values());
+        });
+      })
+      .catch((error: unknown) => {
+        if (active) console.warn('Trusted quiz workspace is not available yet:', error);
+      });
+    return () => { active = false; };
   }, [authReady, firebaseUser]);
 
   const currentUser: UserProfile | null = useMemo(() => {
@@ -456,112 +496,101 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   };
 
-  const createQuizWithQuestions: QuizareContextValue['createQuizWithQuestions'] = ({
-    quiz,
-    questions,
-    answerKeys,
-    submitImmediately,
+  const createQuizWithQuestions: QuizareContextValue['createQuizWithQuestions'] = async ({
+    quiz, questions, answerKeys, submitImmediately,
   }) => {
     if (!currentUser) return { ok: false, message: 'Sign in required.' };
+
+    if (firebaseUser) {
+      try {
+        const result = await createQuizThroughApi({ quiz, questions, answerKeys, submitImmediately });
+        const newQuiz = result.quiz;
+        setQuizzes((previous) => [newQuiz, ...previous.filter((item) => item.id !== newQuiz.id)]);
+        setQuestionsByQuiz((previous) => ({ ...previous, [newQuiz.id]: questions.map((item, index) => ({ ...item, quizId: newQuiz.id, orderIndex: index })) }));
+        setAnswerKeysByQuiz((previous) => ({ ...previous, [newQuiz.id]: answerKeys.map((item) => ({ ...item, quizId: newQuiz.id })) }));
+        appendAudit(submitImmediately ? 'QUIZ_SUBMITTED_FOR_REVIEW' : 'QUIZ_DRAFT_SAVED', newQuiz.id, `${currentUser.displayName} created "${newQuiz.title}".`);
+        return { ok: true, quizId: newQuiz.id, message: result.message };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : 'Unable to save this quiz.' };
+      }
+    }
+
+    // Local demo persona only. Authenticated accounts must use the trusted API.
     const id = `quiz-${Date.now().toString(36)}`;
     const now = Date.now();
     const newQuiz: Quiz = {
-      ...quiz,
-      id,
-      status: submitImmediately ? 'SUBMITTED_FOR_REVIEW' : 'DRAFT',
-      registeredCount: 0,
-      reviewerApproved: false,
-      moderatorApproved: false,
-      questionFlags: [],
-      createdAtMs: now,
-      updatedAtMs: now,
+      ...quiz, id, status: submitImmediately ? 'SUBMITTED_FOR_REVIEW' : 'DRAFT',
+      registeredCount: 0, reviewerApproved: false, moderatorApproved: false,
+      questionFlags: [], createdAtMs: now, updatedAtMs: now,
     };
-
     const normalizedQuestions = questions.map((q, idx) => ({ ...q, quizId: id, orderIndex: idx }));
     const normalizedKeys = answerKeys.map((k) => ({ ...k, quizId: id }));
-
     setQuizzes((prev) => [newQuiz, ...prev]);
     setQuestionsByQuiz((prev) => ({ ...prev, [id]: normalizedQuestions }));
     setAnswerKeysByQuiz((prev) => ({ ...prev, [id]: normalizedKeys }));
-
-    appendAudit(
-      submitImmediately ? 'QUIZ_SUBMITTED_FOR_REVIEW' : 'QUIZ_DRAFT_SAVED',
-      id,
-      `${currentUser.displayName} created "${newQuiz.title}".`
-    );
-    return {
-      ok: true,
-      quizId: id,
-      message: submitImmediately
-        ? 'Quiz submitted to appointed reviewer for accuracy verification.'
-        : 'Quiz draft saved.',
-    };
+    appendAudit(submitImmediately ? 'QUIZ_SUBMITTED_FOR_REVIEW' : 'QUIZ_DRAFT_SAVED', id, `${currentUser.displayName} created "${newQuiz.title}".`);
+    return { ok: true, quizId: id, message: submitImmediately ? 'Quiz submitted to appointed reviewer for accuracy verification.' : 'Quiz draft saved.' };
   };
 
-  const submitReviewerAction: QuizareContextValue['submitReviewerAction'] = ({
-    quizId,
-    decision,
-    note,
-    flags,
-  }) => {
+  const submitReviewerAction: QuizareContextValue['submitReviewerAction'] = async ({ quizId, decision, note, flags }) => {
     if (!currentUser) return { ok: false, message: 'Sign in required.' };
     const quiz = quizzes.find((q) => q.id === quizId);
     if (!quiz) return { ok: false, message: 'Quiz not found.' };
 
-    const role: ActorRoleForTransition = currentUser.roles.includes('ADMIN') ? 'ADMIN' : 'REVIEWER';
-    const check = canTransitionQuizStatus(quiz, currentUser.uid, role, decision);
-    if (!check.allowed) {
-      return { ok: false, message: check.reason || 'Reviewer transition blocked.' };
+    if (firebaseUser) {
+      try {
+        const result = await submitQuizReview({ quizId, decision, note, flags });
+        setQuizzes((previous) => previous.map((item) => item.id === quizId ? {
+          ...item, status: decision, reviewerApproved: decision === 'APPROVED',
+          reviewNote: note, questionFlags: flags, updatedAtMs: Date.now(),
+        } : item));
+        appendAudit(`REVIEW_${decision}`, quizId, note);
+        return { ok: true, message: result.message };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : 'Unable to record reviewer decision.' };
+      }
     }
 
-    setQuizzes((prev) =>
-      prev.map((q) =>
-        q.id === quizId
-          ? {
-              ...q,
-              status: decision,
-              reviewerApproved: decision === 'APPROVED',
-              reviewNote: note,
-              questionFlags: flags,
-              updatedAtMs: Date.now(),
-            }
-          : q
-      )
-    );
+    const role: ActorRoleForTransition = currentUser.roles.includes('ADMIN') ? 'ADMIN' : 'REVIEWER';
+    const check = canTransitionQuizStatus(quiz, currentUser.uid, role, decision);
+    if (!check.allowed) return { ok: false, message: check.reason || 'Reviewer transition blocked.' };
+    setQuizzes((prev) => prev.map((q) => q.id === quizId ? {
+      ...q, status: decision, reviewerApproved: decision === 'APPROVED',
+      reviewNote: note, questionFlags: flags, updatedAtMs: Date.now(),
+    } : q));
     appendAudit(`REVIEW_${decision}`, quizId, note || `Reviewer set status to ${decision}.`);
     return { ok: true, message: `Reviewer decision recorded (${decision.replace(/_/g, ' ')}).` };
   };
 
-  const submitModeratorAction: QuizareContextValue['submitModeratorAction'] = ({
-    quizId,
-    targetStatus,
-    note,
-  }) => {
+  const submitModeratorAction: QuizareContextValue['submitModeratorAction'] = async ({ quizId, targetStatus, note }) => {
     if (!currentUser) return { ok: false, message: 'Sign in required.' };
     const quiz = quizzes.find((q) => q.id === quizId);
     if (!quiz) return { ok: false, message: 'Quiz not found.' };
 
-    const role: ActorRoleForTransition = currentUser.roles.includes('ADMIN') ? 'ADMIN' : 'MODERATOR';
-    const check = canTransitionQuizStatus(quiz, currentUser.uid, role, targetStatus);
-    if (!check.allowed) {
-      return { ok: false, message: check.reason || 'Moderator transition blocked.' };
+    if (firebaseUser) {
+      const decision = targetStatus === 'SUSPENDED' ? 'SUSPENDED' : targetStatus === 'CHANGES_REQUESTED' ? 'REJECTED' : 'APPROVED';
+      try {
+        const result = await submitQuizModeration({ quizId, decision, note });
+        const nextStatus: QuizStatus = decision === 'APPROVED' ? 'PUBLISHED' : decision === 'SUSPENDED' ? 'SUSPENDED' : decision === 'REJECTED' ? 'CHANGES_REQUESTED' : 'APPROVED';
+        setQuizzes((previous) => previous.map((item) => item.id === quizId ? {
+          ...item, status: nextStatus, moderatorApproved: decision === 'APPROVED',
+          moderationNote: note, updatedAtMs: Date.now(),
+        } : item));
+        appendAudit(`MODERATION_${decision}`, quizId, note);
+        return { ok: true, message: result.message };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : 'Unable to record moderation decision.' };
+      }
     }
 
-    setQuizzes((prev) =>
-      prev.map((q) =>
-        q.id === quizId
-          ? {
-              ...q,
-              status: targetStatus,
-              moderatorApproved: ['PUBLISHED', 'REGISTRATION_OPEN'].includes(targetStatus)
-                ? true
-                : q.moderatorApproved,
-              moderationNote: note,
-              updatedAtMs: Date.now(),
-            }
-          : q
-      )
-    );
+    const role: ActorRoleForTransition = currentUser.roles.includes('ADMIN') ? 'ADMIN' : 'MODERATOR';
+    const check = canTransitionQuizStatus(quiz, currentUser.uid, role, targetStatus);
+    if (!check.allowed) return { ok: false, message: check.reason || 'Moderator transition blocked.' };
+    setQuizzes((prev) => prev.map((q) => q.id === quizId ? {
+      ...q, status: targetStatus,
+      moderatorApproved: ['PUBLISHED', 'REGISTRATION_OPEN'].includes(targetStatus) ? true : q.moderatorApproved,
+      moderationNote: note, updatedAtMs: Date.now(),
+    } : q));
     appendAudit(`MODERATION_${targetStatus}`, quizId, note || `Moderator transitioned quiz to ${targetStatus}.`);
     return { ok: true, message: `Quiz transitioned to ${targetStatus.replace(/_/g, ' ')}.` };
   };
