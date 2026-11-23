@@ -232,13 +232,14 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.deepEqual(moderationMatrix.map((response) => response.status), [403, 403, 200, 200]);
 
   const resultReviewMatrix = await Promise.all([
-    request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(participant)),
-    request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(reviewer)),
-    request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(assignedReviewer)),
-    request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(moderator)),
-    request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(admin)),
+    request(app).get(`/v1/results/quizzes/quiz_assigned_mod_${suffix}/review`).set(auth(participant)),
+    request(app).get(`/v1/results/quizzes/quiz_assigned_mod_${suffix}/review`).set(auth(reviewer)),
+    request(app).get(`/v1/results/quizzes/quiz_assigned_mod_${suffix}/review`).set(auth(assignedReviewer)),
+    request(app).get(`/v1/results/quizzes/quiz_assigned_mod_${suffix}/review`).set(auth(moderator)),
+    request(app).get(`/v1/results/quizzes/quiz_assigned_mod_${suffix}/review`).set(auth(admin)),
+    request(app).get(`/v1/results/quizzes/quiz_assigned_mod_${suffix}/review`).set(auth(assignedModerator)),
   ]);
-  assert.deepEqual(resultReviewMatrix.map((response) => response.status), [403, 403, 403, 200, 200]);
+  assert.deepEqual(resultReviewMatrix.map((response) => response.status), [403, 403, 403, 200, 200, 200]);
 
   const adminSuspensionBlocked = await request(app).patch(`/v1/admin/users/${secondAdmin.uid}/suspension`)
     .set(auth(admin)).send({ suspended: true, reason: "Admin suspension attempt." });
