@@ -363,3 +363,13 @@ export async function fetchAdminAuditHistory(): Promise<AuditLogEntry[]> {
   const result = await apiRequest<{ entries: AuditLogEntry[] }>("/v1/admin/audit");
   return result.entries;
 }
+
+export async function submitCategoryProposal(input: { name: string; description: string; tags?: string[] }): Promise<ApiCategoryProposal> {
+  const result = await apiRequest<{ proposal: ApiCategoryProposal }>("/v1/admin/categories/proposals", {
+    method: "POST", body: JSON.stringify(input),
+  });
+  return result.proposal;
+}
+export async function fetchMyCategoryProposals(): Promise<ApiCategoryProposal[]> {
+  return (await apiRequest<{ proposals: ApiCategoryProposal[] }>("/v1/admin/categories/proposals/mine")).proposals;
+}
