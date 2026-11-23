@@ -263,8 +263,14 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const unsubQuizzes = onSnapshot(
       publicQuizzesQuery,
       (snapshot) => {
-        const remoteQuizzes: Quiz[] = snapshot.docs.map((d) => d.data() as Quiz);
-        setQuizzes(remoteQuizzes.filter((quiz) => quiz.id && quiz.title));
+        const remoteQuizzes: Quiz[] = snapshot.docs.map((d) => d.data() as Quiz).filter((quiz) => quiz.id && quiz.title);
+        setQuizzes((previous) => {
+          const merged = new Map(remoteQuizzes.map((quiz) => [quiz.id, quiz]));
+          previous
+            .filter((quiz) => quiz.visibility === 'PRIVATE' && [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(firebaseUser.uid))
+            .forEach((quiz) => merged.set(quiz.id, quiz));
+          return Array.from(merged.values());
+        });
       },
       (err) => {
         handleFirestoreError(err, OperationType.LIST, 'quizzes');
