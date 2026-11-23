@@ -124,7 +124,7 @@ adminRouter.patch("/users/:uid/roles", async (req, res, next) => {
       }
       throw error;
     }
-    return res.json({ uid, roles: nextRoles, message: "Role assignments updated. The member must refresh their Firebase ID token." });
+    return res.json({ uid, roles: nextRoles, message: "Role assignments updated. The member must sign in again to receive the updated privileges." });
   } catch (error) { next(error); }
 });
 
