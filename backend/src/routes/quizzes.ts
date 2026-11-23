@@ -22,15 +22,6 @@ const actor = (req: { firebaseUser?: { uid: string; name?: string; email?: strin
   isAdmin: req.firebaseUser?.admin === true,
 });
 
-async function hasAssignedRole(uid: string, role: "REVIEWER" | "MODERATOR" | "ADMIN"): Promise<boolean> {
-  const [grant, admin] = await Promise.all([
-    adminDb.collection("user_roles").doc(uid).get(),
-    adminDb.collection("admins").doc(uid).get(),
-  ]);
-  const roles = grant.exists && Array.isArray(grant.data()?.roles) ? grant.data()!.roles as string[] : [];
-  return roles.includes(role) || (role === "ADMIN" && admin.exists);
-}
-
 const quizFromDoc = (data: FirebaseFirestore.DocumentData) => ({
   ...data,
   createdAtMs: data.createdAtMs ?? data.createdAt?.toMillis?.() ?? Date.now(),
@@ -44,8 +35,12 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
   if (!validation.ok) return fail(res, 400, "INVALID_QUIZ", validation.message);
   const input = validation.value;
   if (input.reviewerId === user.uid || input.moderatorId === user.uid) return fail(res, 400, "CONFLICT_OF_INTEREST", "Creators cannot appoint themselves as reviewer or moderator.");
-  if (!(await hasAssignedRole(input.reviewerId, "REVIEWER"))) return fail(res, 422, "REVIEWER_NOT_ELIGIBLE", "The appointed reviewer does not have an active reviewer role.");
-  if (!(await hasAssignedRole(input.moderatorId, "MODERATOR"))) return fail(res, 422, "MODERATOR_NOT_ELIGIBLE", "The appointed moderator does not have an active moderator role.");
+  try {
+    const [reviewer, moderator] = await Promise.all([adminDb.collection("users").doc(input.reviewerId).get(), adminDb.collection("users").doc(input.moderatorId).get()]);
+    if (!reviewer.exists || !moderator.exists) return fail(res, 422, "ASSIGNEE_NOT_FOUND", "Reviewer and moderator must be registered QUIZARE members.");
+  } catch {
+    return fail(res, 503, "ASSIGNEE_LOOKUP_FAILED", "Unable to verify the appointed QUIZARE members. Please retry.");
+  }
   const categorySnapshot = await adminDb.collection("categories").doc(input.categoryId).get();
   if (!categorySnapshot.exists || categorySnapshot.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved category before saving this quiz.");
   const { quiz, questions, inviteCode } = createQuizDocument(input, user, Date.now());
