@@ -319,8 +319,12 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     if (!authReady || !firebaseUser) return;
     let active = true;
-    void Promise.all([fetchMyQuizWorkspace(), fetchEligibleMembers(), fetchMyRegistrations()])
-      .then(([workspace, eligibleMembers, remoteRegistrations]) => {
+    void fetchMyRegistrations()
+      .then((remoteRegistrations) => { if (active) setRegistrations(remoteRegistrations); })
+      .catch((error: unknown) => { if (active) console.warn('Member registrations could not be loaded:', error); });
+
+    void Promise.all([fetchMyQuizWorkspace(), fetchEligibleMembers()])
+      .then(([workspace, eligibleMembers]) => {
         if (!active) return;
         setQuizzes((previous) => {
           const publicRemote = previous.filter((quiz) => quiz.visibility === 'PUBLIC');
@@ -333,7 +337,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         });
         setQuestionsByQuiz((previous) => ({ ...previous, ...workspace.questionsByQuiz }));
         setAnswerKeysByQuiz((previous) => ({ ...previous, ...workspace.answerKeysByQuiz }));
-        setRegistrations(remoteRegistrations);
         setUsers((previous) => {
           const currentProfile = previous.find((user) => user.uid === firebaseUser.uid);
           const members = eligibleMembers.map((member): UserProfile => ({
