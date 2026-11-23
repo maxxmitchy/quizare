@@ -27,6 +27,13 @@ export const AdminConsoleView: React.FC = () => {
   const refresh = useCallback(async () => {
     setBusy(true); setError('');
     try {
+      if (!currentUser) return;
+      if (!currentUser.roles.includes('ADMIN')) {
+        const nextProposals = await fetchCategoryProposals();
+        setProposals(nextProposals);
+        setMembers([]); setAudit([]); setReports([]); setTransactions([]);
+        return;
+      }
       const [nextMembers, nextProposals, nextAudit, nextReports, nextTransactions] = await Promise.all([
         fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(),
         fetchModerationReportsThroughApi(), fetchAdminTransactions(),
@@ -36,18 +43,25 @@ export const AdminConsoleView: React.FC = () => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
     } finally { setBusy(false); }
-  }, []);
+  }, [currentUser?.uid, currentUser?.roles]);
 
   useEffect(() => {
-    if (currentUser?.roles.includes('ADMIN')) void refresh();
+    if (currentUser?.roles.some((role) => role === 'ADMIN' || role === 'MODERATOR')) void refresh();
   }, [currentUser?.uid, currentUser?.roles, refresh]);
 
-  if (!currentUser || !currentUser.roles.includes('ADMIN')) {
+  useEffect(() => {
+    if (currentUser?.roles.includes('MODERATOR') && !currentUser.roles.includes('ADMIN')) setTab('categories');
+  }, [currentUser?.uid, currentUser?.roles]);
+
+  const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
+  const isModerator = currentUser?.roles.includes('MODERATOR') ?? false;
+
+  if (!currentUser || (!isAdmin && !isModerator)) {
     return (
       <main className="mx-auto max-w-[800px] px-4 py-16 text-center space-y-4">
         <Lock className="mx-auto h-8 w-8 text-neutral-400" />
-        <h1 className="font-display text-xl font-semibold text-neutral-950 dark:text-white">Administrator Privileges Required</h1>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">QUIZARE administration is restricted to accounts with an active administrator claim.</p>
+        <h1 className="font-display text-xl font-semibold text-neutral-950 dark:text-white">Governance Access Required</h1>
+        <p className="text-xs text-neutral-500 dark:text-neutral-400">This workspace is available to accounts with an active moderator or administrator claim.</p>
         <button type="button" onClick={() => setAuthModalOpen(true)} className="rounded-lg bg-neutral-950 px-4 py-2 text-xs font-medium text-white dark:bg-white dark:text-neutral-950">Open Account</button>
       </main>
     );
@@ -79,21 +93,22 @@ export const AdminConsoleView: React.FC = () => {
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to update moderation report.'); }
   };
 
-  const tabs = [
-    { id: 'users', label: `Users (${members.length})` },
-    { id: 'categories', label: `Category proposals (${proposals.filter((item) => item.status === 'PENDING').length})` },
-    { id: 'reports', label: `Reports (${reports.length})` },
-    { id: 'transactions', label: `Ledger (${transactions.length})` },
-    { id: 'audit', label: `Audit history (${audit.length})` },
-  ] as const;
+  const categoryTab = { id: 'categories' as const, label: `Category proposals (${proposals.filter((item) => item.status === 'PENDING').length})` };
+  const tabs = isAdmin ? [
+    { id: 'users' as const, label: `Users (${members.length})` },
+    categoryTab,
+    { id: 'reports' as const, label: `Reports (${reports.length})` },
+    { id: 'transactions' as const, label: `Ledger (${transactions.length})` },
+    { id: 'audit' as const, label: `Audit history (${audit.length})` },
+  ] : [categoryTab];
 
   return (
     <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 space-y-7">
       <header className="flex flex-col gap-4 border-b border-neutral-200 pb-6 dark:border-neutral-800 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400"><Shield className="h-3.5 w-3.5" /> Trusted platform governance</div>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">Administration Console</h1>
-          <p className="mt-1 text-xs text-neutral-500">Roles, account status, category decisions and audit history are loaded from the trusted API.</p>
+          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">{isAdmin ? "Administration Console" : "Moderation Workspace"}</h1>
+          <p className="mt-1 text-xs text-neutral-500">{isAdmin ? "Privileged account governance, moderation and audit records from the trusted API." : "Review and decide custom category proposals. Administrative records remain restricted."}</p>
         </div>
         <button type="button" onClick={() => void refresh()} disabled={busy} className="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium dark:border-neutral-700"><RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> Refresh records</button>
       </header>
@@ -103,12 +118,12 @@ export const AdminConsoleView: React.FC = () => {
         {tabs.map((item) => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`shrink-0 rounded-md px-3 py-2 text-xs font-medium ${tab === item.id ? 'bg-white text-neutral-950 shadow-xs dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 dark:text-neutral-400'}`}>{item.label}</button>)}
       </nav>
 
-      <section className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+      {isAdmin && <section className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
         <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><span className="text-neutral-500">Question timer</span><p className="mt-1 font-semibold">{BRAND_CONFIG.platformRules.minQuestionTimerSeconds}–{BRAND_CONFIG.platformRules.maxQuestionTimerSeconds}s</p></div>
         <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><span className="text-neutral-500">Registration cutoff</span><p className="mt-1 font-semibold">{BRAND_CONFIG.platformRules.registrationCutoffHoursBeforeStart}h</p></div>
         <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><span className="text-neutral-500">Platform fee</span><p className="mt-1 font-semibold">{(BRAND_CONFIG.platformRules.defaultPlatformFeeBps / 100).toFixed(2)}%</p></div>
         <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><span className="text-neutral-500">Payment mode</span><p className="mt-1 font-semibold text-amber-700 dark:text-amber-400">Sandbox</p></div>
-      </section>
+      </section>}
 
       {tab === 'users' && <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
         <div className="flex items-center gap-2 border-b border-neutral-200 px-5 py-4 text-sm font-semibold dark:border-neutral-800"><Users className="h-4 w-4" /> Member access and role assignments</div>
