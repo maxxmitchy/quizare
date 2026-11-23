@@ -21,6 +21,7 @@ export const TrustedLiveArenaView: React.FC = () => {
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [question, setQuestion] = useState<Question | null>(null);
   const [expiresAtMs, setExpiresAtMs] = useState<number | null>(null);
+  const [serverClockOffsetMs, setServerClockOffsetMs] = useState(0);
   const [remainingMs, setRemainingMs] = useState(0);
   const [phase, setPhase] = useState<"loading" | "active" | "submitting" | "complete" | "error">("loading");
   const [result, setResult] = useState<Result | null>(null);
@@ -39,7 +40,9 @@ export const TrustedLiveArenaView: React.FC = () => {
     if (!response.question || typeof response.expiresAtMs !== "number") throw new Error("The next question is unavailable.");
     setQuestion(response.question);
     setExpiresAtMs(response.expiresAtMs);
-    setRemainingMs(Math.max(0, response.expiresAtMs - Date.now()));
+    const offset = typeof response.serverNowMs === "number" ? response.serverNowMs - Date.now() : 0;
+    setServerClockOffsetMs(offset);
+    setRemainingMs(Math.max(0, response.expiresAtMs - (Date.now() + offset)));
     setError(null);
     submittingRef.current = false;
     setPhase("active");
@@ -95,14 +98,14 @@ export const TrustedLiveArenaView: React.FC = () => {
   useEffect(() => {
     if (phase !== "active" || expiresAtMs === null) return;
     const tick = () => {
-      const left = Math.max(0, expiresAtMs - Date.now());
+      const left = Math.max(0, expiresAtMs - (Date.now() + serverClockOffsetMs));
       setRemainingMs(left);
       if (left <= 0) void submitChoice(-1);
     };
     tick();
     const timer = window.setInterval(tick, 100);
     return () => window.clearInterval(timer);
-  }, [phase, expiresAtMs, submitChoice]);
+  }, [phase, expiresAtMs, serverClockOffsetMs, submitChoice]);
 
   useEffect(() => {
     if (!attemptId) return;
