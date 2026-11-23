@@ -229,8 +229,8 @@ export const ReviewModerationView: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          const res = submitReviewerAction({
+                        onClick={async () => {
+                          const res = await submitReviewerAction({
                             quizId: quiz.id,
                             decision: 'CHANGES_REQUESTED',
                             note: reviewNotes[quiz.id] || 'Please address flagged questions.',
@@ -307,8 +307,8 @@ export const ReviewModerationView: React.FC = () => {
                 {quiz.status !== 'SUSPENDED' && (
                   <button
                     type="button"
-                    onClick={() => {
-                      const res = submitModeratorAction({
+                    onClick={async () => {
+                      const res = await submitModeratorAction({
                         quizId: quiz.id,
                         targetStatus: 'SUSPENDED',
                         note: modNotes[quiz.id] || 'Suspended pending moderator audit.',
