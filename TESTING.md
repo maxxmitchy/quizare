@@ -50,9 +50,6 @@ npm run test:rules
 # Production frontend bundle
 npm run build
 
-# Full trusted-role / claims / suspension integration against local emulators
-npm run test:authz
-
 # Trusted backend checks (backend currently has no committed package lock)
 cd backend
 npm install --no-audit --no-fund
@@ -60,6 +57,9 @@ npm run typecheck
 npm test
 npm run build
 cd ..
+
+# Full trusted-role / claims / suspension integration against local emulators
+npm run test:authz
 ```
 
 The Firestore emulator test requires the Firebase CLI and a working local Java runtime. These commands do not deploy rules, indexes, or the API to production and do not enable billing.
