@@ -45,6 +45,28 @@ adminRouter.get("/users", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+adminRouter.get("/transactions", async (req, res, next) => {
+  try {
+    if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const snapshot = await adminDb.collection("transactions").orderBy("createdAt", "desc").limit(250).get();
+    const transactions = snapshot.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        quizId: String(data.quizId ?? ""),
+        userId: String(data.userId ?? ""),
+        provider: String(data.provider ?? "UNKNOWN"),
+        status: String(data.status ?? "UNKNOWN"),
+        reference: String(data.reference ?? data.idempotencyKey ?? doc.id),
+        amountMinor: Number.isSafeInteger(data.amountMinor) ? data.amountMinor : 0,
+        currency: String(data.currency ?? "NGN"),
+        createdAtMs: data.createdAt?.toMillis?.() ?? 0,
+      };
+    });
+    return res.json({ transactions });
+  } catch (error) { next(error); }
+});
+
 adminRouter.patch("/users/:uid/roles", async (req, res, next) => {
   try {
     const actor = req.firebaseUser!;
