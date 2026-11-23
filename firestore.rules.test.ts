@@ -71,3 +71,12 @@ test('Registration documents are written only by the trusted API', () => {
   const registrationsBlock = rules.match(/match \/quiz_registrations\/\{registrationId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
   assert.match(registrationsBlock, /allow create, update, delete: if false;/);
 });
+
+
+test('Attempt progression and answer submission are server-authoritative', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  const attemptsBlock = rules.match(/match \/quiz_attempts\/\{attemptId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  const answersBlock = rules.match(/match \/quiz_answers\/\{answerId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  assert.match(attemptsBlock, /allow create, update, delete: if false;/);
+  assert.match(answersBlock, /allow create, update, delete: if false;/);
+});
