@@ -454,52 +454,25 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
-    match /discussions/{discussionId} {
+            match /discussions/{discussionId} {
       allow get: if isValidId(discussionId);
       allow list: if resource.data.scope in ['QUIZ', 'CATEGORY'];
-      allow create: if isValidId(discussionId)
-        && isVerifiedUser()
-        && isValidDiscussion(incoming())
-        && incoming().id == discussionId
-        && incoming().authorId == request.auth.uid
-        && incoming().isPinned == false
-        && incoming().createdAt == request.time;
-      allow update: if isValidId(discussionId) && isAdmin() && isValidDiscussion(incoming());
-      allow delete: if isValidId(discussionId) && (existing().authorId == request.auth.uid || isAdmin());
+      // All community writes are mediated by the trusted API.
+      allow create, update, delete: if false;
     }
 
-    match /discussion_comments/{commentId} {
+            match /discussion_comments/{commentId} {
       allow get: if isValidId(commentId);
       allow list: if resource.data.discussionId is string;
-      allow create: if isValidId(commentId)
-        && isVerifiedUser()
-        && isValidComment(incoming())
-        && incoming().id == commentId
-        && incoming().authorId == request.auth.uid
-        && incoming().createdAt == request.time;
-      allow update: if isValidId(commentId)
-        && isSignedIn()
-        && isValidComment(incoming())
-        && existing().authorId == request.auth.uid
-        && incoming().authorId == existing().authorId
-        && incoming().discussionId == existing().discussionId
-        && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['body']);
-      allow delete: if isValidId(commentId) && (existing().authorId == request.auth.uid || isAdmin());
+      // All community writes are mediated by the trusted API.
+      allow create, update, delete: if false;
     }
 
-    match /reports/{reportId} {
+            match /reports/{reportId} {
       allow get: if isValidId(reportId) && isSignedIn() && (existing().reporterId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isBootstrappedAdmin());
-      allow create: if isValidId(reportId)
-        && isVerifiedUser()
-        && isValidReport(incoming())
-        && incoming().id == reportId
-        && incoming().reporterId == request.auth.uid
-        && incoming().status == 'OPEN'
-        && incoming().createdAt == request.time;
-      allow update: if isValidId(reportId) && isAdmin() && isValidReport(incoming());
-      allow delete: if isValidId(reportId) && isAdmin();
+      // Report submission and moderation are audited trusted-API operations.
+      allow create, update, delete: if false;
     }
 
     match /achievements/{achievementId} {
