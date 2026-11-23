@@ -51,13 +51,13 @@ describe("trusted quiz lifecycle domain", () => {
 
   it("rejects missing question source references", () => {
     const input = validInput();
-    input.questions[0].sourceReference = "";
+    input.questions[0]!.sourceReference = "";
     assert.equal(validateCreateQuizInput(input).ok, false);
   });
 
   it("rejects question timer values outside the 5–10 second policy", () => {
     const input = validInput();
-    input.questions[0].timerSeconds = 11;
+    input.questions[0]!.timerSeconds = 11;
     assert.equal(validateCreateQuizInput(input).ok, false);
   });
 
