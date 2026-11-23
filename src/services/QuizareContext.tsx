@@ -348,7 +348,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         doc(db, 'users', cred.user.uid),
         {
           uid: cred.user.uid,
-          displayName: cred.user.displayName || 'Competitor',
+          displayName: (cred.user.displayName || 'Competitor').slice(0, 80),
           handle: (cred.user.email?.split('@')[0] || 'competitor_user').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40),
           bio: 'QUIZARE competitor',
           quizzesPlayed: 0,
@@ -373,10 +373,10 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const registerWithEmail = async (name: string, email: string, password: string) => {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
-    await updateProfile(cred.user, { displayName: name });
-    const handle = (email.split('@')[0] || 'competitor_user').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40);
+    await updateProfile(cred.user, { displayName: name.trim().slice(0, 80) });
+    const handle = ((email.split('@')[0] || 'competitor_user').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40) || 'competitor_user');
     await setDoc(doc(db, 'users', cred.user.uid), {
-      uid: cred.user.uid, displayName: name.trim(), handle, bio: 'QUIZARE competitor',
+      uid: cred.user.uid, displayName: name.trim().slice(0, 80), handle, bio: 'QUIZARE competitor',
       quizzesPlayed: 0, quizzesWon: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
     });
     setAuthModalOpen(false);
