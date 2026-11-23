@@ -15,6 +15,7 @@ export const AuthModal: React.FC = () => {
     registerWithEmail,
     requestPasswordReset,
     resendVerificationEmail,
+    refreshEmailVerificationStatus,
     signOutUser,
     switchDemoPersona,
     theme,
@@ -157,25 +158,45 @@ export const AuthModal: React.FC = () => {
               </button>
             </div>
             {isFirebaseAuthenticated && currentUser && !currentUser.emailVerified && (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={async () => {
-                  setStatusError(null);
-                  setSubmitting(true);
-                  try {
-                    await resendVerificationEmail();
-                    setStatusInfo('Verification email sent. Open the link in your inbox to unlock competition features.');
-                  } catch (error) {
-                    setStatusError(error instanceof Error ? error.message : 'Unable to send a verification email.');
-                  } finally {
-                    setSubmitting(false);
-                  }
-                }}
-                className="w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
-              >
-                {submitting ? 'Sending…' : 'Resend verification email'}
-              </button>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={async () => {
+                    setStatusError(null);
+                    setSubmitting(true);
+                    try {
+                      await resendVerificationEmail();
+                      setStatusInfo('Verification email sent. Open the link in your inbox.');
+                    } catch (error) {
+                      setStatusError(error instanceof Error ? error.message : 'Unable to send a verification email.');
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+                >
+                  Resend verification email
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={async () => {
+                    setStatusError(null);
+                    setSubmitting(true);
+                    try {
+                      await refreshEmailVerificationStatus();
+                    } catch (error) {
+                      setStatusError(error instanceof Error ? error.message : 'Unable to refresh verification status.');
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                  className="rounded-lg border border-neutral-200 px-3 py-2.5 text-xs font-semibold text-neutral-800 hover:bg-neutral-50 disabled:opacity-60 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-900"
+                >
+                  I've verified — refresh
+                </button>
+              </div>
             )}
           </div>
         )}
