@@ -1,0 +1,211 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Clock3, LoaderCircle, ShieldCheck, Trophy } from "lucide-react";
+import { formatMinorCurrency } from "../config/brand";
+import { useQuizare } from "../services/QuizareContext";
+import {
+  closeCompetitionForResults, fetchMyResults, fetchResultReviewWorkspace,
+  fetchVerifiedLeaderboard, finalizeCompetitionResults, resolveCompetitionTie,
+  reviewParticipantResult, type ApiLeaderboardEntry, type ApiModerationResult,
+  type ApiResultReviewWorkspace,
+} from "../services/quizareApi";
+
+export const TrustedResultsLeaderboardView: React.FC = () => {
+  const { selectedQuizId, quizzes, currentUser, navigate, showToast } = useQuizare();
+  const quiz = quizzes.find((item) => item.id === selectedQuizId);
+  const isAdmin = currentUser?.roles.includes("ADMIN") ?? false;
+  const isModerator = Boolean(currentUser && quiz && (isAdmin || quiz.moderatorId === currentUser.uid));
+  const [workspace, setWorkspace] = useState<ApiResultReviewWorkspace | null>(null);
+  const [leaderboard, setLeaderboard] = useState<ApiLeaderboardEntry[]>([]);
+  const [myResults, setMyResults] = useState<ApiModerationResult[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [tieNotes, setTieNotes] = useState<Record<number, string>>({});
+  const [tieOrders, setTieOrders] = useState<Record<number, string[]>>({});
+
+  const refresh = useCallback(async () => {
+    if (!quiz) return;
+    setLoading(true);
+    setError(null);
+    try {
+      if (quiz.status === "RESULTS_FINALIZED") {
+        const board = await fetchVerifiedLeaderboard(quiz.id);
+        setLeaderboard(board.leaderboard);
+      } else {
+        setLeaderboard([]);
+      }
+      if (isModerator) {
+        const data = await fetchResultReviewWorkspace(quiz.id);
+        setWorkspace(data);
+        setTieOrders((previous) => {
+          const next = { ...previous };
+          const groups = new Map<number, ApiModerationResult[]>();
+          for (const result of data.results.filter((item) => item.completionStatus === "VERIFIED")) {
+            groups.set(result.score, [...(groups.get(result.score) ?? []), result]);
+          }
+          for (const [score, group] of groups) {
+            if (group.length > 1 && !next[score]) next[score] = group.map((item) => item.attemptId);
+          }
+          return next;
+        });
+      } else {
+        setWorkspace(null);
+        const results = await fetchMyResults();
+        setMyResults(results.filter((item) => item.quizId === quiz.id));
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to load competition results.");
+    } finally {
+      setLoading(false);
+    }
+  }, [quiz?.id, quiz?.status, isModerator]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const unresolvedCount = workspace?.results.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus)).length ?? 0;
+  const tieGroups = useMemo(() => {
+    if (!workspace || workspace.quiz.tieBreakerRule !== "MODERATOR_REVIEW") return [];
+    const groups = new Map<number, ApiModerationResult[]>();
+    for (const item of workspace.results.filter((result) => result.completionStatus === "VERIFIED")) {
+      groups.set(item.score, [...(groups.get(item.score) ?? []), item]);
+    }
+    return [...groups.entries()].filter(([, group]) => group.length > 1 && group.some((item) => !Number.isInteger(item.moderatorRank)));
+  }, [workspace]);
+
+  const perform = async (action: () => Promise<unknown>, success: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      showToast(success, "success");
+      await refresh();
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "The action could not be completed.";
+      setError(message);
+      showToast(message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!quiz) return <main className="mx-auto max-w-4xl p-8 text-sm text-neutral-500">Competition not found.</main>;
+
+  return (
+    <main className="mx-auto max-w-[1100px] space-y-8 px-4 py-8 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />Back to competition</button>
+        <div className="flex items-center gap-2 text-xs text-neutral-500">
+          {quiz.status === "RESULTS_FINALIZED" ? <><CheckCircle2 className="h-4 w-4 text-emerald-600" />Verified and published</> : <><Clock3 className="h-4 w-4" />Results awaiting verification</>}
+        </div>
+      </div>
+
+      <header className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">{quiz.categoryName} · {quiz.status.replace(/_/g, " ")}</p>
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white sm:text-3xl">{quiz.title}</h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">Competition results are calculated and published by QUIZARE's trusted service. Human moderation resolves integrity reviews and configured tie-breaks before the leaderboard becomes public.</p>
+      </header>
+
+      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</div>}
+
+      {loading ? (
+        <div className="flex min-h-56 items-center justify-center gap-3 text-sm text-neutral-500"><LoaderCircle className="h-5 w-5 animate-spin" />Loading verified competition records…</div>
+      ) : (
+        <>
+          {isModerator && workspace && quiz.status !== "RESULTS_FINALIZED" && (
+            <section className="space-y-5 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] sm:p-7">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Moderator workspace</p><h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Result verification</h2><p className="mt-1 text-xs text-neutral-500">{workspace.results.length} submitted · {workspace.registrationsCount} registered · {workspace.attempts.filter((item) => item.status === "IN_PROGRESS").length} active attempts</p></div>
+                <span className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">{unresolvedCount} awaiting review</span>
+              </div>
+              {quiz.status === "LIVE" && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+                  <p className="text-sm font-semibold text-amber-950 dark:text-amber-200">Competition is still live</p>
+                  <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300">Close the competition after participants have finished. QUIZARE will prevent closure while any submitted attempt remains active.</p>
+                  <button type="button" disabled={busy} onClick={() => void perform(() => closeCompetitionForResults(quiz.id), "Competition closed for result verification.")} className="mt-3 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{busy ? "Closing…" : "Close competition"}</button>
+                </div>
+              )}
+
+              {workspace.results.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">No participant results have been submitted yet.</p> : (
+                <div className="space-y-3">
+                  {workspace.results.map((result) => (
+                    <article key={result.attemptId} className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0"><p className="text-sm font-semibold text-neutral-950 dark:text-white">{result.userName} <span className="font-normal text-neutral-500">@{result.handle}</span></p><p className="mt-1 text-xs text-neutral-500">{result.correctCount}/{result.totalQuestions} correct · {result.score} points · {(result.totalResponseMs / 1000).toFixed(2)}s total · {result.focusLossCount} focus-loss events</p></div>
+                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${result.completionStatus === "VERIFIED" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300" : result.completionStatus === "DISQUALIFIED" ? "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300"}`}>{result.completionStatus.replace(/_/g, " ")}</span>
+                      </div>
+                      {result.completionStatus !== "VERIFIED" && result.completionStatus !== "DISQUALIFIED" && quiz.status === "COMPLETED" && (
+                        <div className="mt-4 space-y-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+                          <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-300">Moderator review note</label>
+                          <textarea value={reviewNotes[result.attemptId] ?? ""} onChange={(event) => setReviewNotes((previous) => ({ ...previous, [result.attemptId]: event.target.value }))} rows={2} maxLength={1000} placeholder="Record the evidence and reason for your decision…" className="w-full resize-y rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs text-neutral-900 outline-none focus:border-[#172D29] dark:border-neutral-700 dark:text-white dark:focus:border-[#F3B76B]" />
+                          <div className="flex flex-wrap gap-2">
+                            <button type="button" disabled={busy || (reviewNotes[result.attemptId] ?? "").trim().length < 8} onClick={() => void perform(() => reviewParticipantResult(quiz.id, result.attemptId, "CLEARED", reviewNotes[result.attemptId]), "Participant result verified.")} className="rounded-lg bg-[#172D29] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Clear and verify</button>
+                            <button type="button" disabled={busy || (reviewNotes[result.attemptId] ?? "").trim().length < 8} onClick={() => void perform(() => reviewParticipantResult(quiz.id, result.attemptId, "DISQUALIFIED", reviewNotes[result.attemptId]), "Disqualification decision recorded.")} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-40 dark:border-red-900 dark:text-red-300">Disqualify attempt</button>
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+
+              {tieGroups.map(([score, group]) => {
+                const order = tieOrders[score] ?? group.map((item) => item.attemptId);
+                const move = (index: number, direction: -1 | 1) => {
+                  const target = index + direction;
+                  if (target < 0 || target >= order.length) return;
+                  const next = [...order];
+                  [next[index], next[target]] = [next[target], next[index]];
+                  setTieOrders((previous) => ({ ...previous, [score]: next }));
+                };
+                return (
+                  <div key={score} className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+                    <h3 className="text-sm font-semibold text-amber-950 dark:text-amber-200">Resolve tied score · {score} points</h3>
+                    <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">This competition requires moderator ordering for equal scores. Use the arrows to set the final order and record your rationale.</p>
+                    <ol className="mt-3 space-y-2">
+                      {order.map((attemptId, index) => {
+                        const participant = group.find((item) => item.attemptId === attemptId);
+                        return <li key={attemptId} className="flex items-center gap-3 rounded-lg border border-amber-200/80 bg-white px-3 py-2 dark:border-amber-900/50 dark:bg-[#111318]"><span className="w-5 font-mono text-xs text-neutral-500">{index + 1}.</span><span className="min-w-0 flex-1 text-xs font-medium text-neutral-900 dark:text-white">{participant?.userName ?? attemptId}</span><button type="button" aria-label="Move up" disabled={index === 0} onClick={() => move(index, -1)} className="rounded p-1 text-neutral-500 disabled:opacity-25"><ArrowUp className="h-4 w-4" /></button><button type="button" aria-label="Move down" disabled={index === order.length - 1} onClick={() => move(index, 1)} className="rounded p-1 text-neutral-500 disabled:opacity-25"><ArrowDown className="h-4 w-4" /></button></li>;
+                      })}
+                    </ol>
+                    <textarea value={tieNotes[score] ?? ""} onChange={(event) => setTieNotes((previous) => ({ ...previous, [score]: event.target.value }))} rows={2} maxLength={1000} placeholder="Explain the tie-break decision…" className="mt-3 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-[#111318] dark:text-white" />
+                    <button type="button" disabled={busy || (tieNotes[score] ?? "").trim().length < 8} onClick={() => void perform(() => resolveCompetitionTie(quiz.id, score, order, tieNotes[score]), "Tie-break order recorded.")} className="mt-3 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Save tie-break order</button>
+                  </div>
+                );
+              })}
+
+              {quiz.status === "COMPLETED" && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-4 dark:border-neutral-800">
+                  <div><p className="text-sm font-semibold text-neutral-950 dark:text-white">Publish verified standings</p><p className="mt-1 text-xs text-neutral-500">Requires every submitted result to be reviewed and all configured ties resolved.</p></div>
+                  <button type="button" disabled={busy || !workspace.canFinalize} onClick={() => void perform(() => finalizeCompetitionResults(quiz.id), "Verified leaderboard published.")} className="inline-flex items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><ShieldCheck className="h-4 w-4" />{busy ? "Publishing…" : "Finalize results"}</button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {quiz.status === "RESULTS_FINALIZED" && (
+            <section className="space-y-5">
+              <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">Official results</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Verified leaderboard</h2></div><Trophy className="h-6 w-6 text-[#C58B3A]" /></div>
+              {leaderboard.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700">No published standings are available.</p> : (
+                <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
+                  {leaderboard.slice(0, 3).map((entry) => <div key={entry.attemptId} className="flex items-center gap-4 border-b border-neutral-100 p-4 last:border-0 dark:border-neutral-800 sm:p-5"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/20 font-display text-lg font-semibold text-[#172D29] dark:text-[#F3B76B]">#{entry.rank}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-neutral-950 dark:text-white">{entry.userName}</p><p className="text-xs text-neutral-500">@{entry.handle} · {entry.correctCount}/{entry.totalQuestions} correct · {(entry.totalResponseMs / 1000).toFixed(2)}s</p></div><div className="text-right"><p className="font-display text-lg font-semibold tabular-nums text-neutral-950 dark:text-white">{entry.score}</p><p className="text-[11px] text-neutral-500">{entry.prizeAllocationMinor > 0 ? formatMinorCurrency(entry.prizeAllocationMinor, quiz.currency) : "No verified prize allocation"}</p></div></div>)}
+                  <div className="border-t border-neutral-100 px-5 py-3 text-xs text-neutral-500 dark:border-neutral-800">{leaderboard.length} verified participants · final standings</div>
+                </div>
+              )}
+              {leaderboard.length > 3 && <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]"><div className="border-b border-neutral-100 px-4 py-3 text-xs font-semibold text-neutral-700 dark:border-neutral-800 dark:text-neutral-300">All participants</div>{leaderboard.slice(3).map((entry) => <div key={entry.attemptId} className="flex items-center gap-3 border-b border-neutral-100 px-4 py-3 text-xs last:border-0 dark:border-neutral-800"><span className="w-8 font-mono text-neutral-500">#{entry.rank}</span><span className="min-w-0 flex-1 truncate font-medium text-neutral-900 dark:text-white">{entry.userName}</span><span className="font-mono text-neutral-600 dark:text-neutral-300">{entry.score} pts</span></div>)}</section>}
+            </section>
+          )}
+
+          {!isModerator && quiz.status !== "RESULTS_FINALIZED" && (
+            <section className="rounded-2xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#111318]">
+              <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Your competition result</h2>
+              {myResults.length === 0 ? <p className="mt-2 text-sm text-neutral-500">No submitted result is available for this competition yet.</p> : myResults.map((item) => <div key={item.attemptId} className="mt-4"><p className="text-sm font-semibold text-neutral-900 dark:text-white">{item.score} points · {item.correctCount}/{item.totalQuestions} correct</p><p className="mt-1 text-xs text-neutral-500">Status: {item.completionStatus.replace(/_/g, " ").toLowerCase()}. The official leaderboard will appear after moderator verification.</p></div>)}
+            </section>
+          )}
+        </>
+      )}
+
+      <div className="flex justify-center"><button type="button" onClick={() => void refresh()} disabled={loading || busy} className="rounded-lg border border-neutral-200 px-4 py-2 text-xs font-medium text-neutral-600 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-900">Refresh results</button></div>
+    </main>
+  );
+};
