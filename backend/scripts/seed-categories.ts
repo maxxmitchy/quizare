@@ -3,7 +3,7 @@ import { getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 
 const app = getApps()[0] ?? initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID ?? "cryptic-ward-440ks" });
-const db = getFirestore(app);
+const db = getFirestore(app, process.env.FIRESTORE_DATABASE_ID ?? "ai-studio-64b257f1-93a4-4ac2-a669-878a6d1ddc00");
 
 const categories = [
   { id: "cat-medical", name: "Medical and Health Sciences", description: "Clinical diagnostics, pharmacology, anatomy, physiology, and public health.", subcategories: ["Pharmacology", "Internal Medicine", "Anatomy", "Epidemiology"], tags: ["clinical", "usmle", "medicine", "health"] },
