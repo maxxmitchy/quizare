@@ -41,3 +41,14 @@ test('Dirty Dozen #8, #9, #10, #12: Answers are immutable, payouts/allocations a
   assert.match(rules, /match \/payouts\/\{payoutId\}[\s\S]*allow create, update, delete: if isAdmin\(\);/);
   assert.match(rules, /match \/audit_logs\/\{logId\}[\s\S]*allow update, delete: if false;/);
 });
+
+
+test('Production quiz governance is server-only: clients cannot write quizzes, questions, answer keys, reviews, moderation or invitations', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  assert.match(rules, /match \/quizzes\/\{quizId\}[\s\S]*?allow create, update, delete: if false;/);
+  assert.match(rules, /match \/questions\/\{questionId\}[\s\S]*?allow create, update, delete: if false;/);
+  assert.match(rules, /match \/answer_keys\/\{questionId\}[\s\S]*?allow create, update, delete: if false;/);
+  assert.match(rules, /match \/quiz_reviews\/\{reviewId\}[\s\S]*?allow create, update, delete: if false;/);
+  assert.match(rules, /match \/quiz_moderation\/\{moderationId\}[\s\S]*?allow create, update, delete: if false;/);
+  assert.match(rules, /match \/quiz_invitations\/\{inviteId\}[\s\S]*?allow create, update, delete: if false;/);
+});
