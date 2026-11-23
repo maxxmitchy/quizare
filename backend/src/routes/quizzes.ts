@@ -97,13 +97,17 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
 quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid) return fail(res, 401, "UNAUTHENTICATED", "Authentication is required.");
-  const [created, reviewing, moderating] = await Promise.all([
+  const [created, reviewing, moderating, globalModeration] = await Promise.all([
     adminDb.collection("quizzes").where("creatorId", "==", user.uid).limit(50).get(),
     adminDb.collection("quizzes").where("reviewerId", "==", user.uid).limit(50).get(),
     adminDb.collection("quizzes").where("moderatorId", "==", user.uid).limit(50).get(),
+    user.isModerator
+      ? adminDb.collection("quizzes").where("status", "in", ["APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED", "LIVE", "COMPLETED"]).limit(50).get()
+      : Promise.resolve(null),
   ]);
   const unique = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
   for (const snapshot of [created, reviewing, moderating]) for (const item of snapshot.docs) unique.set(item.id, item);
+  if (globalModeration) for (const item of globalModeration.docs) unique.set(item.id, item);
   const quizzes = Array.from(unique.values()).map((item) => quizFromDoc(item.data())).sort((a, b) => b.createdAtMs - a.createdAtMs);
   const questionsByQuiz: Record<string, unknown[]> = {};
   const answerKeysByQuiz: Record<string, unknown[]> = {};
@@ -211,7 +215,7 @@ quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
   const snapshot = await adminDb.collection("quizzes").doc(String(req.params.quizId ?? "")).get();
   if (!snapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
   const quiz = quizFromDoc(snapshot.data()!);
-  if (quiz.visibility === "PRIVATE" && ![quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(user.uid) && !user.isAdmin) {
+  if (quiz.visibility === "PRIVATE" && ![quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(user.uid) && !user.isAdmin && !user.isModerator) {
     return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
   }
   const canReadQuestionSet = [quiz.creatorId, quiz.reviewerId].includes(user.uid) || user.isAdmin;
