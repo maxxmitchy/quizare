@@ -5,6 +5,7 @@ import rateLimit from "express-rate-limit";
 import { config } from "./config.js";
 import { healthRouter } from "./routes/health.js";
 import { meRouter } from "./routes/me.js";
+import { quizzesRouter } from "./routes/quizzes.js";
 
 export const createApp = () => {
   const app = express();
@@ -38,12 +39,19 @@ export const createApp = () => {
     message: { error: { code: "RATE_LIMITED", message: "Too many requests. Please try again shortly." } },
   }));
   app.use("/v1/me", meRouter);
+  app.use("/v1/quizzes", quizzesRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "The requested API route does not exist." } });
   });
 
   const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+    if (typeof error === "object" && error !== null && "status" in error && typeof error.status === "number") {
+      const code = "code" in error && typeof error.code === "string" ? error.code : "REQUEST_REJECTED";
+      const message = error instanceof Error ? error.message : "The request could not be completed.";
+      res.status(error.status).json({ error: { code, message } });
+      return;
+    }
     if (error instanceof SyntaxError) {
       res.status(400).json({ error: { code: "INVALID_JSON", message: "The request body contains invalid JSON." } });
       return;
