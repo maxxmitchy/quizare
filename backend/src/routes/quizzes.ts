@@ -1,0 +1,184 @@
+import { Router } from "express";
+import { FieldValue } from "firebase-admin/firestore";
+import { requireAuth } from "../middleware/require-auth.js";
+import { adminDb } from "../firebase.js";
+import {
+  canModerateQuiz, canReviewQuiz, canSubmitQuiz, createQuizDocument,
+  validateCreateQuizInput, type ModerationDecision, type ReviewDecision,
+} from "../domain/quiz-lifecycle.js";
+
+export const quizzesRouter = Router();
+quizzesRouter.use(requireAuth);
+
+const fail = (res: Parameters<Parameters<typeof quizzesRouter.get>[1]>[1], status: number, code: string, message: string) =>
+  res.status(status).json({ error: { code, message } });
+
+const actor = (req: { firebaseUser?: { uid: string; name?: string; email?: string; email_verified?: boolean; admin?: boolean } }) => ({
+  uid: req.firebaseUser?.uid ?? "",
+  displayName: req.firebaseUser?.name || req.firebaseUser?.email?.split("@")[0] || "QUIZARE member",
+  emailVerified: req.firebaseUser?.email_verified === true,
+  isAdmin: req.firebaseUser?.admin === true,
+});
+
+async function hasAssignedRole(uid: string, role: "REVIEWER" | "MODERATOR" | "ADMIN"): Promise<boolean> {
+  const [grant, admin] = await Promise.all([
+    adminDb.collection("user_roles").doc(uid).get(),
+    adminDb.collection("admins").doc(uid).get(),
+  ]);
+  const roles = grant.exists && Array.isArray(grant.data()?.roles) ? grant.data()!.roles as string[] : [];
+  return roles.includes(role) || (role === "ADMIN" && admin.exists);
+}
+
+const quizFromDoc = (data: FirebaseFirestore.DocumentData) => ({
+  ...data,
+  createdAtMs: data.createdAtMs ?? data.createdAt?.toMillis?.() ?? Date.now(),
+  updatedAtMs: data.updatedAtMs ?? data.updatedAt?.toMillis?.() ?? Date.now(),
+});
+
+quizzesRouter.post("/", async (req, res) => {
+  const user = actor(req);
+  if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before creating a competition.");
+  const validation = validateCreateQuizInput(req.body);
+  if (!validation.ok) return fail(res, 400, "INVALID_QUIZ", validation.message);
+  const input = validation.value;
+  if (input.reviewerId === user.uid || input.moderatorId === user.uid) return fail(res, 400, "CONFLICT_OF_INTEREST", "Creators cannot appoint themselves as reviewer or moderator.");
+  if (!(await hasAssignedRole(input.reviewerId, "REVIEWER"))) return fail(res, 422, "REVIEWER_NOT_ELIGIBLE", "The appointed reviewer does not have an active reviewer role.");
+  if (!(await hasAssignedRole(input.moderatorId, "MODERATOR"))) return fail(res, 422, "MODERATOR_NOT_ELIGIBLE", "The appointed moderator does not have an active moderator role.");
+  const { quiz, questions, inviteCode } = createQuizDocument(input, user, Date.now());
+  const batch = adminDb.batch();
+  const quizRef = adminDb.collection("quizzes").doc(quiz.id);
+  batch.create(quizRef, { ...quiz, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  for (const item of questions) {
+    batch.create(quizRef.collection("questions").doc(item.publicQuestion.id), item.publicQuestion);
+    batch.create(quizRef.collection("answer_keys").doc(item.answerKey.questionId), item.answerKey);
+  }
+  if (inviteCode) {
+    batch.create(adminDb.collection("quiz_invitations").doc(quiz.id), {
+      id: quiz.id, quizId: quiz.id, creatorId: user.uid, inviteCode,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  }
+  batch.create(adminDb.collection("audit_logs").doc(), {
+    actorId: user.uid, actorName: user.displayName, action: input.submitImmediately ? "QUIZ_SUBMITTED_FOR_REVIEW" : "QUIZ_DRAFT_SAVED",
+    targetId: quiz.id, summary: `Created "${quiz.title}".`, createdAt: FieldValue.serverTimestamp(),
+  });
+  if (input.submitImmediately) {
+    batch.create(adminDb.collection("quiz_reviews").doc(quiz.id), {
+      id: quiz.id, quizId: quiz.id, reviewerId: input.reviewerId,
+      decision: "IN_PROGRESS", summaryNote: "", updatedAt: FieldValue.serverTimestamp(),
+    });
+  }
+  await batch.commit();
+  return res.status(201).json({ quiz: { ...quiz, ...(inviteCode ? { inviteCode } : {}) }, message: input.submitImmediately ? "Quiz submitted for independent review." : "Quiz draft saved." });
+});
+
+quizzesRouter.get("/mine", async (req, res) => {
+  const user = actor(req);
+  if (!user.uid) return fail(res, 401, "UNAUTHENTICATED", "Authentication is required.");
+  const [created, reviewing, moderating] = await Promise.all([
+    adminDb.collection("quizzes").where("creatorId", "==", user.uid).limit(50).get(),
+    adminDb.collection("quizzes").where("reviewerId", "==", user.uid).limit(50).get(),
+    adminDb.collection("quizzes").where("moderatorId", "==", user.uid).limit(50).get(),
+  ]);
+  const unique = new Map<string, FirebaseFirestore.DocumentData>();
+  for (const snapshot of [created, reviewing, moderating]) for (const item of snapshot.docs) unique.set(item.id, quizFromDoc(item.data()));
+  return res.json({ quizzes: Array.from(unique.values()).sort((a, b) => b.createdAtMs - a.createdAtMs) });
+});
+
+quizzesRouter.get("/:quizId", async (req, res) => {
+  const user = actor(req);
+  const snapshot = await adminDb.collection("quizzes").doc(req.params.quizId).get();
+  if (!snapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
+  const quiz = quizFromDoc(snapshot.data()!);
+  if (quiz.visibility === "PRIVATE" && ![quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(user.uid) && !user.isAdmin) {
+    return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
+  }
+  const isStaff = [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(user.uid) || user.isAdmin;
+  const questions = isStaff
+    ? (await snapshot.ref.collection("questions").orderBy("orderIndex").get()).docs.map((d) => d.data())
+    : [];
+  return res.json({ quiz, questions });
+});
+
+quizzesRouter.post("/:quizId/submit", async (req, res) => {
+  const user = actor(req);
+  const ref = adminDb.collection("quizzes").doc(req.params.quizId);
+  await adminDb.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+    const quiz = snap.data()!;
+    if (!canSubmitQuiz(quiz.status, quiz.creatorId, user.uid)) throw Object.assign(new Error("Only the creator can submit a draft or requested changes."), { status: 403, code: "SUBMISSION_FORBIDDEN" });
+    const [questions, keys] = await Promise.all([
+      tx.get(ref.collection("questions")),
+      tx.get(ref.collection("answer_keys")),
+    ]);
+    if (questions.empty || questions.size !== keys.size) throw Object.assign(new Error("Every question must have a protected answer key before submission."), { status: 422, code: "QUESTION_SET_INCOMPLETE" });
+    tx.update(ref, { status: "SUBMITTED_FOR_REVIEW", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
+    tx.set(adminDb.collection("quiz_reviews").doc(ref.id), {
+      id: ref.id, quizId: ref.id, reviewerId: quiz.reviewerId,
+      decision: "IN_PROGRESS", summaryNote: "", updatedAt: FieldValue.serverTimestamp(),
+    });
+    tx.create(adminDb.collection("audit_logs").doc(), {
+      actorId: user.uid, actorName: user.displayName, action: "QUIZ_SUBMITTED_FOR_REVIEW",
+      targetId: ref.id, summary: "Creator submitted quiz for independent review.", createdAt: FieldValue.serverTimestamp(),
+    });
+  }).catch((error: unknown) => { throw error; });
+  return res.json({ message: "Quiz submitted for independent review." });
+});
+
+quizzesRouter.post("/:quizId/review", async (req, res) => {
+  const user = actor(req);
+  const decision = req.body?.decision as ReviewDecision;
+  const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
+  if (!["APPROVED", "CHANGES_REQUESTED"].includes(decision)) return fail(res, 400, "INVALID_REVIEW_DECISION", "Choose APPROVED or CHANGES_REQUESTED.");
+  if (!note && decision === "CHANGES_REQUESTED") return fail(res, 400, "REVIEW_NOTE_REQUIRED", "Explain the changes required.");
+  const ref = adminDb.collection("quizzes").doc(req.params.quizId);
+  await adminDb.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+    const quiz = snap.data()!;
+    if (!canReviewQuiz(quiz.status, quiz.reviewerId, user.uid)) throw Object.assign(new Error("Only the appointed independent reviewer can review this quiz."), { status: 403, code: "REVIEW_FORBIDDEN" });
+    tx.update(ref, {
+      status: decision, reviewerApproved: decision === "APPROVED",
+      reviewNote: note, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now(),
+    });
+    tx.set(adminDb.collection("quiz_reviews").doc(ref.id), {
+      id: ref.id, quizId: ref.id, reviewerId: user.uid, decision,
+      summaryNote: note, updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    tx.create(adminDb.collection("audit_logs").doc(), {
+      actorId: user.uid, actorName: user.displayName, action: `REVIEW_${decision}`,
+      targetId: ref.id, summary: note || `Reviewer decision: ${decision}.`, createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return res.json({ message: `Review decision recorded: ${decision}.` });
+});
+
+quizzesRouter.post("/:quizId/moderation", async (req, res) => {
+  const user = actor(req);
+  const decision = req.body?.decision as ModerationDecision;
+  const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
+  if (!["APPROVED", "REJECTED", "SUSPENDED", "ESCALATED"].includes(decision)) return fail(res, 400, "INVALID_MODERATION_DECISION", "Choose APPROVED, REJECTED, SUSPENDED or ESCALATED.");
+  if (!note && ["REJECTED", "SUSPENDED", "ESCALATED"].includes(decision)) return fail(res, 400, "MODERATION_NOTE_REQUIRED", "A moderation note is required for this decision.");
+  const ref = adminDb.collection("quizzes").doc(req.params.quizId);
+  await adminDb.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+    const quiz = snap.data()!;
+    if (user.uid !== quiz.moderatorId || !quiz.reviewerApproved || quiz.status !== "APPROVED") throw Object.assign(new Error("Only the appointed moderator may decide after independent reviewer approval."), { status: 403, code: "MODERATION_FORBIDDEN" });
+    const targetStatus = decision === "APPROVED" ? "PUBLISHED" : decision === "SUSPENDED" ? "SUSPENDED" : decision === "REJECTED" ? "CHANGES_REQUESTED" : "APPROVED";
+    tx.update(ref, {
+      status: targetStatus, moderatorApproved: decision === "APPROVED",
+      moderationNote: note, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now(),
+    });
+    tx.set(adminDb.collection("quiz_moderation").doc(ref.id), {
+      id: ref.id, quizId: ref.id, moderatorId: user.uid, decision, notes: note,
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    tx.create(adminDb.collection("audit_logs").doc(), {
+      actorId: user.uid, actorName: user.displayName, action: `MODERATION_${decision}`,
+      targetId: ref.id, summary: note || `Moderator decision: ${decision}.`, createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return res.json({ message: `Moderation decision recorded: ${decision}.` });
+});
