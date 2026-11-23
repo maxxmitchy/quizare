@@ -293,18 +293,13 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setQuestionsByQuiz((previous) => ({ ...previous, ...workspace.questionsByQuiz }));
         setAnswerKeysByQuiz((previous) => ({ ...previous, ...workspace.answerKeysByQuiz }));
         setUsers((previous) => {
-          const merged = new Map(previous.map((user) => [user.uid, user]));
-          eligibleMembers.forEach((member) => {
-            const existing = merged.get(member.uid);
-            merged.set(member.uid, {
-              uid: member.uid, displayName: member.displayName, handle: member.handle,
-              email: existing?.email ?? '', bio: existing?.bio ?? '',
-              roles: existing?.roles ?? ['PARTICIPANT'], quizzesPlayed: existing?.quizzesPlayed ?? 0,
-              quizzesWon: existing?.quizzesWon ?? 0, totalEarningsMinor: existing?.totalEarningsMinor ?? 0,
-              emailVerified: existing?.emailVerified ?? true,
-            });
-          });
-          return Array.from(merged.values());
+          const currentProfile = previous.find((user) => user.uid === firebaseUser.uid);
+          const members = eligibleMembers.map((member): UserProfile => ({
+            uid: member.uid, displayName: member.displayName, handle: member.handle,
+            email: '', bio: '', roles: ['PARTICIPANT'], quizzesPlayed: 0,
+            quizzesWon: 0, totalEarningsMinor: 0, emailVerified: true,
+          }));
+          return currentProfile ? [currentProfile, ...members] : members;
         });
       })
       .catch((error: unknown) => {
@@ -377,6 +372,11 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const registerWithEmail = async (name: string, email: string, password: string) => {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName: name });
+    const handle = (email.split('@')[0] || 'competitor').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40);
+    await setDoc(doc(db, 'users', cred.user.uid), {
+      uid: cred.user.uid, displayName: name.trim(), handle, bio: 'QUIZARE competitor',
+      quizzesPlayed: 0, quizzesWon: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    });
     setAuthModalOpen(false);
     showToast('Account created. Check your inbox to verify your email.', 'success');
   };
