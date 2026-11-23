@@ -191,7 +191,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                 );
               })}
 
-              {quiz.status === "COMPLETED" && (
+              {effectiveStatus === "COMPLETED" && (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-4 dark:border-neutral-800">
                   <div><p className="text-sm font-semibold text-neutral-950 dark:text-white">Publish verified standings</p><p className="mt-1 text-xs text-neutral-500">Requires every submitted result to be reviewed and all configured ties resolved.</p></div>
                   <button type="button" disabled={busy || !workspace.canFinalize} onClick={() => void perform(() => finalizeCompetitionResults(quiz.id), "Verified leaderboard published.")} className="inline-flex items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><ShieldCheck className="h-4 w-4" />{busy ? "Publishing…" : "Finalize results"}</button>
@@ -200,7 +200,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
             </section>
           )}
 
-          {quiz.status === "RESULTS_FINALIZED" && (
+          {effectiveStatus === "RESULTS_FINALIZED" && (
             <section className="space-y-5">
               <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">Official results</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Verified leaderboard</h2></div><Trophy className="h-6 w-6 text-[#C58B3A]" /></div>
               {leaderboard.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700">No published standings are available.</p> : (
@@ -213,7 +213,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
             </section>
           )}
 
-          {!isModerator && quiz.status !== "RESULTS_FINALIZED" && (
+          {!isModerator && effectiveStatus !== "RESULTS_FINALIZED" && (
             <section className="rounded-2xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#111318]">
               <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Your competition result</h2>
               {myResults.length === 0 ? <p className="mt-2 text-sm text-neutral-500">No submitted result is available for this competition yet.</p> : myResults.map((item) => <div key={item.attemptId} className="mt-4"><p className="text-sm font-semibold text-neutral-900 dark:text-white">{item.score} points · {item.correctCount}/{item.totalQuestions} correct</p><p className="mt-1 text-xs text-neutral-500">Status: {item.completionStatus.replace(/_/g, " ").toLowerCase()}. The official leaderboard will appear after moderator verification.</p>{item.completionStatus === "UNDER_REVIEW" && !item.finalized && !item.appealNote && <div className="mt-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20"><p className="text-xs font-semibold text-amber-950 dark:text-amber-200">Your attempt has been referred for a human FairPlay review.</p><p className="text-xs text-amber-800 dark:text-amber-300">This is an advisory review, not an automatic disqualification. You may provide context for the moderator.</p><textarea value={appealNotes[item.attemptId] ?? ""} onChange={(event) => setAppealNotes((previous) => ({ ...previous, [item.attemptId]: event.target.value }))} rows={3} maxLength={1000} placeholder="Explain any circumstances the moderator should consider…" className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-[#111318] dark:text-white" /><button type="button" disabled={busy || (appealNotes[item.attemptId] ?? "").trim().length < 12} onClick={() => void perform(() => submitFairPlayAppealThroughApi(item.attemptId, appealNotes[item.attemptId]), "Your appeal has been submitted.")} className="rounded-lg bg-[#172D29] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Submit appeal</button></div>}{item.appealNote && <p className="mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-400">Your appeal has been submitted for moderator consideration.</p>}</div>)}
