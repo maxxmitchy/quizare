@@ -168,19 +168,22 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 
 ---
 
-### Phase 9 — Trusted Server Boundary & Production Payment Settlement (Future)
-**Status:** `NOT STARTED`  
-**Objective:** Move sensitive competition authority, payment webhooks, and prize custody onto a trusted server backend (Firebase Blaze Cloud Functions or dedicated Node/Express API server).
+### Phase 9 — Trusted Server Boundary & Production Payment Settlement
+**Status:** `IN PROGRESS`  
+**Objective:** Move sensitive competition authority, payment webhooks, and prize custody onto a dedicated Node.js/TypeScript API on Google Cloud Run, retaining Firebase Authentication and Firestore.
 
-- [ ] Server-side Paystack & Flutterwave webhook verification (HMAC SHA-512 / Verif-Hash)
-- [ ] Server-authoritative question delivery (sending 1 question at a time without answer keys) & server-side answer grading
-- [ ] Escrow custody, KYC/bank-account verification, and automated prize disbursement
-- [ ] Server-side scheduled Cloud Scheduler / cron job for 24h registration closing and competition state transitions
-- [ ] Push / email notifications via transactional email provider
+- [x] Establish Cloud Run API scaffold: Node.js 22, TypeScript, Express, Dockerfile, health endpoints, Firebase Admin initialization, Firebase ID-token verification, exact-origin CORS, Helmet, bounded JSON, rate limiting, and generic error responses (local verification pending)
+- [ ] Add persistent Firestore repository services and migrate production workflows away from local React state
+- [ ] Enforce server-side role checks and audited quiz lifecycle transitions
+- [ ] Implement Paystack initialization and signed webhook verification (HMAC SHA-512), idempotent reconciliation, and payment state transitions
+- [ ] Implement server-authoritative question delivery (one question at a time, no answer keys) and server-side answer grading
+- [ ] Implement financial ledger, approved custody arrangement, KYC/bank-account verification, refunds, and payout disbursement
+- [ ] Add Cloud Scheduler jobs for 24h registration closing and competition state transitions
+- [ ] Add transactional email and push notifications
 
 ---
 
-### Phase 10 — Production Launch & Continuous Reliability (Future)
+### Phase 10 — Production Launch & Continuous Reliability
 **Status:** `NOT STARTED`  
 **Objective:** Harden observability, load testing, accessibility audit, and public launch readiness.
 
@@ -195,12 +198,40 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 
 - **2026-11-23 (Security baseline verified):** Firestore Emulator authorization suite passed 15/15 tests; rules lint, TypeScript, 4 domain tests, and production build passed. Replaced the previous timestamp helper with native `request.time.toMillis()` and corrected the emulator query import.
 - **2026-11-23 (Premium Discovery implementation):** Replaced the previous dense competition directory with a quiz-first experience: editorial hero, live listing pulse, Discover/Create/Discuss actions, searchable and filterable public tournaments, invite-only private challenge area, and community discussion preview. TypeScript, domain tests, and production build passed locally.
+- **2026-11-23 (Production API foundation):** Selected Cloud Run, Paystack-first, controlled beta. Added the isolated backend service, Dockerfile, Firebase Admin initialization, revocation-aware Firebase ID-token middleware, health and identity routes, API security middleware, tests, and deployment documentation. Local backend verification and Cloud Run deployment are pending.
 - **2026-11-23 (Guided Creator Studio implementation):** Replaced the former three-screen creator form with six stages—Basics, Competition, Questions, Rewards, People, and Publish—while preserving domain validation, independent review/moderation, private invite codes, prize split, and draft/submission actions. Committed to `main`; local verification and end-to-end testing pending.
 
 - **2026-11-22 (Initial Foundation):** Provisioned Firebase (`cryptic-ward-440ks`), established `BRAND_CONFIG`, typography & dual-theme design tokens, generated domain photography assets, and authored architectural & security specifications.
 - **2026-11-22 (Phase 1 Functional Skeleton & Verification):** Implemented domain engine (`validation`, `registration`, `payments`, `scoring`, `fairplay`, `workflow`), hardened and deployed `firestore.rules`, built all 9 primary application views, passed `node:test`, `vitest`, `eslint firestore.rules`, `tsc --noEmit`, `vite build`, and verified desktop/mobile E2E journeys in headless Chromium (Round 1 critique fixes applied for default sandbox persona, honorific name formatting, mobile hero metadata wrapping, self-host registration button state, and distraction-free arena toast clearing).
 
 ---
+
+### Production delivery decisions — 23 November 2026
+
+- **Hosting:** Google Cloud Run for the trusted Node.js/TypeScript API; retain Firebase Authentication and Firestore.
+- **Payment provider:** Paystack first; Flutterwave remains a later provider option.
+- **Launch strategy:** Controlled beta before public launch.
+- **Production branch:** `main`; do not create feature branches or PRs unless explicitly requested.
+
+### First production delivery — Cloud Run API foundation
+
+**Status:** `IN PROGRESS — IMPLEMENTED, LOCAL VERIFICATION PENDING`
+
+- [x] Add isolated `backend/` Node.js 22 / TypeScript service with Express.
+- [x] Add Docker multi-stage build for Cloud Run.
+- [x] Add Firebase Admin SDK initialization using Application Default Credentials (no committed service-account key).
+- [x] Add Firebase ID-token middleware with revocation checking and authenticated `GET /v1/me`.
+- [x] Add liveness and readiness endpoints.
+- [x] Add Helmet, exact-origin CORS allowlist, bounded JSON body parsing, API rate limiting, and generic error responses.
+- [x] Add environment template and Cloud Run deployment guide.
+- [x] Add initial API tests for health, authentication rejection, verified identity and 404 behavior.
+- [ ] Install backend dependencies and generate a committed lockfile.
+- [ ] Run backend typecheck, tests and production build locally.
+- [ ] Review IAM/service-account permissions and choose Cloud Run region after confirming Firestore database location.
+- [ ] Deploy a non-production Cloud Run service and verify health/authentication end-to-end.
+- [ ] Implement Firestore repositories and migrate the first persisted user/quiz workflows.
+
+**Important boundary:** This is an API foundation, not yet a production deployment. No Cloud Run service, billing change, service account, live Paystack credential, payment flow, or real-money settlement has been provisioned. The readiness endpoint currently confirms process configuration only; Firestore connectivity probes are deferred until repository services are added.
 
 ## Active Release — Security Baseline & Premium Product Experience
 
