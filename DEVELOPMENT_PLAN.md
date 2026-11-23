@@ -186,8 +186,12 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 - [x] Add trusted API endpoints for community discussion reads/creation, replies, per-member follows, report submission, and admin report review; write audit events for new discussions and report decisions
 - [x] Route authenticated frontend discussion/reply/follow/report actions through the trusted API while retaining isolated demo-persona behavior
 - [x] Deny browser writes to discussion, comment, and report documents; add Firestore rules and unauthenticated API regression coverage
-- [ ] Migrate remaining account activity, custom-category proposals/moderation, and user administration workflows to trusted repositories
-- [ ] Enforce server-side role checks and audited quiz lifecycle transitions
+- [x] Add trusted admin APIs for custom-claim role assignment/revocation, account suspension/reinstatement, category proposals/moderation, and backend audit history
+- [x] Enforce backend account suspension checks on authenticated API requests; revoke refresh tokens on suspension
+- [x] Separate global moderator authority from assigned independent reviewer authority; retain reviewer assignment checks
+- [x] Remove email-based Firestore administrator fallback; use verified Firebase custom claims only
+- [ ] Connect remaining account activity, custom-category proposal submission, and all administration screens to trusted repositories
+- [ ] Add exhaustive role-matrix integration tests and verify claims propagation with Firebase Auth emulator
 - [ ] Implement Paystack initialization and signed webhook verification (HMAC SHA-512), idempotent reconciliation, and payment state transitions
 - [x] Implement server-authoritative question delivery (one question at a time, no answer keys) and server-side answer grading
 - [ ] Implement financial ledger, approved custody arrangement, KYC/bank-account verification, refunds, and payout disbursement
