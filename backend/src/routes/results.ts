@@ -56,7 +56,10 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       results: results.docs.map((item) => ({ ...item.data(), attemptId: item.id })),
       registrationsCount: registrations.size,
       fairPlayCases: flaggedCases.docs.map((item) => ({ ...item.data(), id: item.id })),
-      canFinalize: quiz.status === "COMPLETED" && results.docs.length > 0 && results.docs.every((item) => ["VERIFIED", "DISQUALIFIED"].includes(String(item.data().completionStatus))),
+      canFinalize: quiz.status === "COMPLETED"
+        && results.docs.length > 0
+        && results.docs.every((item) => ["VERIFIED", "DISQUALIFIED"].includes(String(item.data().completionStatus)))
+        && unresolvedModeratorTies(results.docs.map(toCandidate), quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME").length === 0,
     });
   } catch (error) { next(error); }
 });
