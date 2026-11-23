@@ -75,6 +75,7 @@ export async function submitQuizReview(params: {
   quizId: string;
   decision: "APPROVED" | "CHANGES_REQUESTED";
   note: string;
+  flags: QuestionFlag[];
 }): Promise<{ message: string }> {
   return apiRequest(`/v1/quizzes/${encodeURIComponent(params.quizId)}/review`, {
     method: "POST",
