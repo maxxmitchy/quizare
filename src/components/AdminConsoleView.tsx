@@ -15,7 +15,10 @@ const MANAGED_ROLES: ManagedRole[] = ['REVIEWER', 'MODERATOR', 'ADMIN'];
 
 export const AdminConsoleView: React.FC = () => {
   const { currentUser, setAuthModalOpen } = useQuizare();
+  const currentUserId = currentUser?.uid ?? null;
   const roleKey = currentUser?.roles.join(',') ?? '';
+  const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
+  const isModerator = currentUser?.roles.includes('MODERATOR') ?? false;
   const [tab, setTab] = useState<'users' | 'categories' | 'reports' | 'transactions' | 'audit'>('users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
@@ -28,8 +31,8 @@ export const AdminConsoleView: React.FC = () => {
   const refresh = useCallback(async () => {
     setBusy(true); setError('');
     try {
-      if (!currentUser) return;
-      if (!currentUser.roles.includes('ADMIN')) {
+      if (!currentUserId) return;
+      if (!isAdmin) {
         const nextProposals = await fetchCategoryProposals();
         setProposals(nextProposals);
         setMembers([]); setAudit([]); setReports([]); setTransactions([]);
@@ -44,18 +47,15 @@ export const AdminConsoleView: React.FC = () => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
     } finally { setBusy(false); }
-  }, [currentUser?.uid, roleKey]);
+  }, [currentUserId, isAdmin]);
 
   useEffect(() => {
-    if (currentUser?.roles.some((role) => role === 'ADMIN' || role === 'MODERATOR')) void refresh();
-  }, [currentUser?.uid, roleKey, refresh]);
+    if (currentUserId && (isAdmin || isModerator)) void refresh();
+  }, [currentUserId, isAdmin, isModerator, refresh]);
 
   useEffect(() => {
-    if (currentUser?.roles.includes('MODERATOR') && !currentUser.roles.includes('ADMIN')) setTab('categories');
-  }, [currentUser?.uid, roleKey]);
-
-  const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
-  const isModerator = currentUser?.roles.includes('MODERATOR') ?? false;
+    if (isModerator && !isAdmin) setTab('categories');
+  }, [currentUserId, isAdmin, isModerator]);
 
   if (!currentUser || (!isAdmin && !isModerator)) {
     return (
