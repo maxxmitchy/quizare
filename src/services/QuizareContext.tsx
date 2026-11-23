@@ -393,7 +393,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const registerWithEmail = async (name: string, email: string, password: string) => {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName: name.trim().slice(0, 80) });
-    await fetchMyProfile();
     setAuthModalOpen(false);
     showToast('Account created. Check your inbox to verify your email.', 'success');
   };
