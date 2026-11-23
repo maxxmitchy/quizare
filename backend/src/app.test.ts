@@ -60,6 +60,12 @@ describe("QUIZARE API foundation", () => {
     const startAttempt = await request(app).post("/v1/attempts/quizzes/quiz_test/start").send({});
     const question = await request(app).get("/v1/attempts/attempt_test/question");
     const answer = await request(app).post("/v1/attempts/attempt_test/answer").send({ selectedOptionIndex: 0 });
+    const resultReview = await request(app).get("/v1/results/quizzes/quiz_test/review");
+    const close = await request(app).post("/v1/results/quizzes/quiz_test/close").send({});
+    const review = await request(app).post("/v1/results/quizzes/quiz_test/attempts/attempt_test/review").send({ decision: "CLEARED", note: "Reviewed and verified." });
+    const finalize = await request(app).post("/v1/results/quizzes/quiz_test/finalize").send({});
+    const leaderboard = await request(app).get("/v1/results/quizzes/quiz_test/leaderboard");
+    const myResults = await request(app).get("/v1/results/mine");
     const create = await request(app).post("/v1/quizzes").send({});
     assert.equal(mine.status, 401);
     assert.equal(directory.status, 401);
@@ -68,6 +74,12 @@ describe("QUIZARE API foundation", () => {
     assert.equal(startAttempt.status, 401);
     assert.equal(question.status, 401);
     assert.equal(answer.status, 401);
+    assert.equal(resultReview.status, 401);
+    assert.equal(close.status, 401);
+    assert.equal(review.status, 401);
+    assert.equal(finalize.status, 401);
+    assert.equal(leaderboard.status, 401);
+    assert.equal(myResults.status, 401);
     assert.equal(create.status, 401);
   });
 
