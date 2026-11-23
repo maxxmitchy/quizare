@@ -1,9 +1,10 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/require-auth.js";
+import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 
 export const usersRouter = Router();
-usersRouter.use(requireAuth);
+usersRouter.use(requireAuth, requireVerifiedEmail);
 
 usersRouter.get("/eligible", async (req, res, next) => {
   try {
