@@ -452,7 +452,13 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!firebaseUser || !currentUser) return { ok: false, message: 'Sign in with your QUIZARE account to edit your profile.' };
     try {
       const saved = await updateMyProfile(updates);
-      await updateProfile(firebaseUser, { displayName: saved.displayName });
+      try {
+        await updateProfile(firebaseUser, { displayName: saved.displayName });
+      } catch (authProfileError) {
+        // The trusted public profile is canonical; a Firebase Auth display-name
+        // sync failure must not make a successfully saved profile appear lost.
+        console.warn('Firebase Auth display-name sync was deferred:', authProfileError);
+      }
       setUsers((previous) => previous.map((user) => user.uid === saved.uid ? {
         ...user,
         displayName: saved.displayName,
