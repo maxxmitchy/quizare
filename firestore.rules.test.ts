@@ -64,3 +64,10 @@ test('Public member profiles are read-only to browser clients and managed throug
   assert.match(usersBlock, /allow create, update: if false;/);
   assert.match(usersBlock, /allow delete: if isValidId\(userId\) && isAdmin\(\);/);
 });
+
+
+test('Registration documents are written only by the trusted API', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  const registrationsBlock = rules.match(/match \/quiz_registrations\/\{registrationId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  assert.match(registrationsBlock, /allow create, update, delete: if false;/);
+});
