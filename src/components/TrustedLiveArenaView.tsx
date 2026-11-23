@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Clock } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
 import {
@@ -26,6 +26,7 @@ export const TrustedLiveArenaView: React.FC = () => {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+  const submittingRef = useRef(false);
 
   const loadQuestion = useCallback(async (id: string) => {
     const response = await fetchAttemptQuestion(id);
@@ -40,6 +41,7 @@ export const TrustedLiveArenaView: React.FC = () => {
     setExpiresAtMs(response.expiresAtMs);
     setRemainingMs(Math.max(0, response.expiresAtMs - Date.now()));
     setError(null);
+    submittingRef.current = false;
     setPhase("active");
   }, []);
 
@@ -66,7 +68,8 @@ export const TrustedLiveArenaView: React.FC = () => {
   }, [quiz?.id, retry, loadQuestion]);
 
   const submitChoice = useCallback(async (choice: number) => {
-    if (!attemptId || phase !== "active") return;
+    if (!attemptId || phase !== "active" || submittingRef.current) return;
+    submittingRef.current = true;
     setPhase("submitting");
     setError(null);
     try {
@@ -82,6 +85,7 @@ export const TrustedLiveArenaView: React.FC = () => {
       // question safely resumes at the next server-owned position.
       try { await loadQuestion(attemptId); }
       catch {
+        submittingRef.current = false;
         setError(cause instanceof Error ? cause.message : "The answer could not be confirmed. Check your connection and retry.");
         setPhase("error");
       }
