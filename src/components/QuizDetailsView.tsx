@@ -35,6 +35,7 @@ export const QuizDetailsView: React.FC = () => {
 
   const [inviteCodeInput, setInviteCodeInput] = useState('');
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [registrationSubmitting, setRegistrationSubmitting] = useState(false);
   const [newThreadTitle, setNewThreadTitle] = useState('');
   const [newThreadBody, setNewThreadBody] = useState('');
   const [replyByThread, setReplyByThread] = useState<Record<string, string>>({});
@@ -67,8 +68,11 @@ export const QuizDetailsView: React.FC = () => {
 
   const quizThreads = discussions.filter((d) => d.quizId === quiz.id);
 
-  const handleConfirmRegistration = () => {
-    const res = registerForQuiz(quiz.id, inviteCodeInput);
+  const handleConfirmRegistration = async () => {
+    if (registrationSubmitting) return;
+    setRegistrationSubmitting(true);
+    const res = await registerForQuiz(quiz.id, inviteCodeInput);
+    setRegistrationSubmitting(false);
     if (res.ok) {
       setCheckoutOpen(false);
       showToast(res.message, 'success');
@@ -260,7 +264,7 @@ export const QuizDetailsView: React.FC = () => {
             {quiz.visibility === 'PRIVATE' && !isRegistered && (
               <div>
                 <label htmlFor="invite-code-input" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
-                  Private Invitation Code (Demo code: MED2026)
+                  Private Invitation Code
                 </label>
                 <div className="mt-1 flex items-center gap-2">
                   <Lock className="h-4 w-4 text-neutral-400 shrink-0" />
@@ -309,16 +313,14 @@ export const QuizDetailsView: React.FC = () => {
                     return (
                       <button
                         type="button"
-                        disabled={isHostOwnQuiz}
+                        disabled={isHostOwnQuiz || registrationSubmitting || quiz.entryFeeMinor > 0}
                         onClick={() => {
                           if (!eligibility.allowed) {
                             showToast(eligibility.reason || 'Registration unavailable.', 'error');
                             return;
                           }
                           if (quiz.entryFeeMinor === 0) {
-                            handleConfirmRegistration();
-                          } else {
-                            setCheckoutOpen(true);
+                            void handleConfirmRegistration();
                           }
                         }}
                         className={`flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
@@ -330,8 +332,8 @@ export const QuizDetailsView: React.FC = () => {
                         {isHostOwnQuiz
                           ? 'Host Cannot Register in Own Quiz'
                           : quiz.entryFeeMinor === 0
-                            ? 'Register for Free'
-                            : 'Register & Checkout (Sandbox)'}
+                            ? (registrationSubmitting ? 'Confirming Registration…' : 'Register for Free')
+                            : 'Paid Entry Coming Soon'}
                       </button>
                     );
                   })()}
