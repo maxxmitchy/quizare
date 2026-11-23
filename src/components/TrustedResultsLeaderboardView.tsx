@@ -3,7 +3,7 @@ import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Clock3, Loa
 import { formatMinorCurrency } from "../config/brand";
 import { useQuizare } from "../services/QuizareContext";
 import {
-  closeCompetitionForResults, fetchMyResults, fetchResultReviewWorkspace,
+  closeCompetitionForResults, fetchMyResults, fetchResultReviewWorkspace, submitFairPlayAppealThroughApi,
   fetchVerifiedLeaderboard, finalizeCompetitionResults, resolveCompetitionTie,
   reviewParticipantResult, type ApiLeaderboardEntry, type ApiModerationResult,
   type ApiResultReviewWorkspace,
@@ -22,6 +22,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [appealNotes, setAppealNotes] = useState<Record<string, string>>({});
   const [tieNotes, setTieNotes] = useState<Record<number, string>>({});
   const [tieOrders, setTieOrders] = useState<Record<number, string[]>>({});
 
@@ -132,6 +133,16 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                 </div>
               )}
 
+              {workspace.fairPlayCases.length > 0 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-amber-950 dark:text-amber-200"><AlertTriangle className="h-4 w-4" />FairPlay review signals</div>
+                  <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">These are advisory signals, not automatic findings of misconduct. Review the participant's explanation before deciding.</p>
+                  <div className="mt-3 space-y-2">
+                    {workspace.fairPlayCases.map((item) => <div key={item.id} className="rounded-lg border border-amber-200/80 bg-white p-3 dark:border-amber-900/50 dark:bg-[#111318]"><div className="flex flex-wrap justify-between gap-2"><span className="text-xs font-semibold text-neutral-900 dark:text-white">{item.userName}</span><span className="text-[11px] text-neutral-500">{item.status.replace(/_/g, " ")} · signal score {item.riskScore}</span></div><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">{item.signals.join(" ")}</p>{item.appealNote && <p className="mt-2 rounded-md bg-neutral-50 p-2 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"><strong>Participant appeal:</strong> {item.appealNote}</p>}</div>)}
+                  </div>
+                </div>
+              )}
+
               {workspace.results.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">No participant results have been submitted yet.</p> : (
                 <div className="space-y-3">
                   {workspace.results.map((result) => (
@@ -205,7 +216,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
           {!isModerator && quiz.status !== "RESULTS_FINALIZED" && (
             <section className="rounded-2xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#111318]">
               <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Your competition result</h2>
-              {myResults.length === 0 ? <p className="mt-2 text-sm text-neutral-500">No submitted result is available for this competition yet.</p> : myResults.map((item) => <div key={item.attemptId} className="mt-4"><p className="text-sm font-semibold text-neutral-900 dark:text-white">{item.score} points · {item.correctCount}/{item.totalQuestions} correct</p><p className="mt-1 text-xs text-neutral-500">Status: {item.completionStatus.replace(/_/g, " ").toLowerCase()}. The official leaderboard will appear after moderator verification.</p></div>)}
+              {myResults.length === 0 ? <p className="mt-2 text-sm text-neutral-500">No submitted result is available for this competition yet.</p> : myResults.map((item) => <div key={item.attemptId} className="mt-4"><p className="text-sm font-semibold text-neutral-900 dark:text-white">{item.score} points · {item.correctCount}/{item.totalQuestions} correct</p><p className="mt-1 text-xs text-neutral-500">Status: {item.completionStatus.replace(/_/g, " ").toLowerCase()}. The official leaderboard will appear after moderator verification.</p>{item.completionStatus === "UNDER_REVIEW" && !item.finalized && <div className="mt-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20"><p className="text-xs font-semibold text-amber-950 dark:text-amber-200">Your attempt has been referred for a human FairPlay review.</p><p className="text-xs text-amber-800 dark:text-amber-300">This is an advisory review, not an automatic disqualification. You may provide context for the moderator.</p><textarea value={appealNotes[item.attemptId] ?? ""} onChange={(event) => setAppealNotes((previous) => ({ ...previous, [item.attemptId]: event.target.value }))} rows={3} maxLength={1000} placeholder="Explain any circumstances the moderator should consider…" className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-[#111318] dark:text-white" /><button type="button" disabled={busy || (appealNotes[item.attemptId] ?? "").trim().length < 12} onClick={() => void perform(() => submitFairPlayAppealThroughApi(item.attemptId, appealNotes[item.attemptId]), "Your appeal has been submitted.")} className="rounded-lg bg-[#172D29] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Submit appeal</button></div>}</div>)}
             </section>
           )}
         </>
