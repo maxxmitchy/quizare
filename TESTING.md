@@ -15,10 +15,14 @@ QUIZARE is fully testable locally without live Paystack/Flutterwave keys or prod
 3. **TypeScript & Production Bundle Verification:**
    - `npm run lint` (`tsc --noEmit`)
    - `npm run build` (`vite build`)
-4. **End-to-End Browser Verification (Playwright):**
+4. **Trusted API Verification (`backend/`):**
+   - Node.js 22 + TypeScript compile check.
+   - API authentication and health-route tests.
+   - Quiz payload, protected answer-key separation, independent governance, and registration cutoff domain tests.
+5. **End-to-End Browser Verification (Playwright):**
    - Desktop (`1440×900`) and Mobile (`390×844`) responsive audits
    - Discovery filtering -> Quiz Details -> Sandbox Registration -> Live Timed Competition -> Results Leaderboard
-   - Creator Wizard -> Question Editor -> Reviewer/Moderator Approval
+   - Creator Wizard -> persistent API quiz creation -> Reviewer/Moderator Approval
    - Discussions, Dashboards, Theme Switch, and Admin Console
 
 ---
@@ -44,3 +48,22 @@ npm run lint:rules
 # 6. Build production bundle
 npm run build
 ```
+
+
+## 3. Trusted API Verification
+
+```bash
+cd backend
+npm install
+npm run typecheck
+npm test
+npm run build
+```
+
+To seed the approved subject catalog for local API integration, configure Firebase Application Default Credentials and run:
+
+```bash
+npm run seed:categories
+```
+
+For Firestore Security Rules regression tests, return to the repository root and run `npm run test:rules`. The emulator suite includes negative tests proving that browser clients cannot create or mutate quiz lifecycle documents, question pools, answer keys, review/moderation decisions, or invitation secrets.
