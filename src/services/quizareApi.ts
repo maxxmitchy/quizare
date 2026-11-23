@@ -53,6 +53,84 @@ export async function updateMyProfile(input: {
   });
 }
 
+export interface ApiAttemptQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  difficulty: string;
+  categoryTag: string;
+  timerSeconds: number;
+  questionIndex: number;
+  questionCount: number;
+}
+
+export interface ApiAttemptResult {
+  attemptId: string;
+  quizId: string;
+  userId: string;
+  userName: string;
+  handle: string;
+  score: number;
+  correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  totalQuestions: number;
+  totalResponseMs: number;
+  completedAtMs: number;
+  finalized: boolean;
+  completionStatus: string;
+  focusLossCount: number;
+}
+
+export async function startCompetitionAttempt(quizId: string): Promise<{
+  attemptId: string;
+  status: string;
+  currentQuestionIndex: number;
+  questionCount: number;
+  resumed?: boolean;
+}> {
+  return apiRequest(`/v1/attempts/quizzes/${encodeURIComponent(quizId)}/start`, {
+    method: "POST",
+    body: "{}",
+  });
+}
+
+export async function fetchAttemptQuestion(attemptId: string): Promise<{
+  complete: boolean;
+  status?: string;
+  question?: ApiAttemptQuestion;
+  startedAtMs?: number;
+  expiresAtMs?: number;
+  result?: ApiAttemptResult | null;
+}> {
+  return apiRequest(`/v1/attempts/${encodeURIComponent(attemptId)}/question`);
+}
+
+export async function submitAttemptAnswer(attemptId: string, selectedOptionIndex: number): Promise<{
+  accepted: boolean;
+  nextQuestionIndex: number;
+  complete: boolean;
+  result?: ApiAttemptResult;
+  message: string;
+}> {
+  return apiRequest(`/v1/attempts/${encodeURIComponent(attemptId)}/answer`, {
+    method: "POST",
+    body: JSON.stringify({ selectedOptionIndex }),
+  });
+}
+
+export async function recordAttemptFocusLoss(attemptId: string): Promise<void> {
+  await apiRequest(`/v1/attempts/${encodeURIComponent(attemptId)}/focus-loss`, {
+    method: "POST",
+    body: "{}",
+  });
+}
+
+export async function fetchAttemptResult(attemptId: string): Promise<ApiAttemptResult> {
+  const response = await apiRequest<{ result: ApiAttemptResult }>(`/v1/attempts/${encodeURIComponent(attemptId)}/result`);
+  return response.result;
+}
+
 export async function registerForCompetition(quizId: string, inviteCode?: string): Promise<{
   registration: QuizRegistration;
   alreadyRegistered: boolean;
