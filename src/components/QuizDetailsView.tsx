@@ -24,6 +24,7 @@ export const QuizDetailsView: React.FC = () => {
     quizzes,
     registrations,
     currentUser,
+    isFirebaseAuthenticated,
     discussions,
     comments,
     registerForQuiz,
@@ -347,14 +348,16 @@ export const QuizDetailsView: React.FC = () => {
                       {eligibility.reason}
                     </p>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => navigate('live-arena', quiz.id)}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-neutral-200 px-4 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-900"
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    Preview Live Arena Prototype
-                  </button>
+                  {!isFirebaseAuthenticated && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('live-arena', quiz.id)}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-neutral-200 px-4 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-900"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      Preview Sandbox Arena
+                    </button>
+                  )}
                 </>
               )}
             </div>
