@@ -38,7 +38,7 @@ const labelClass = 'block text-xs font-semibold text-neutral-700 dark:text-neutr
 export const CreatorWorkspace: React.FC = () => {
   const {
     currentUser, users, categories, quizzes, createQuizWithQuestions,
-    proposeCustomCategory, setAuthModalOpen, navigate, showToast,
+    setAuthModalOpen, navigate, showToast,
   } = useQuizare();
 
   const [tab, setTab] = useState<'pipeline' | 'wizard'>('wizard');
@@ -119,9 +119,10 @@ export const CreatorWorkspace: React.FC = () => {
     let finalCategoryId = categoryId;
     let finalCategoryName = selectedCategory?.name || 'General Knowledge';
     if (categoryId === 'cat-custom' && customCategoryName.trim()) {
-      const createdCategory = proposeCustomCategory(customCategoryName, customCategoryDesc);
-      finalCategoryId = createdCategory.id;
-      finalCategoryName = createdCategory.name;
+      // The approved Custom Categories catalog entry is used as the parent discipline;
+      // the creator's specialty label is stored on the quiz itself until category proposals are migrated.
+      finalCategoryId = 'cat-custom';
+      finalCategoryName = customCategoryName.trim().slice(0, 80);
     }
 
     const draftCheck = validateQuizDraft({
