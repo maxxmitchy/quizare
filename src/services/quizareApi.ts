@@ -1,5 +1,5 @@
 import { auth } from "./firebase";
-import type { QuestionFlag, Quiz, QuizAnswerKey, QuizQuestionPublic, QuizRegistration, QuizStatus, UserProfile, DiscussionComment, DiscussionThread, ReportRecord } from "../types/domain";
+import type { QuestionFlag, Quiz, QuizAnswerKey, QuizQuestionPublic, QuizRegistration, QuizStatus, UserProfile, DiscussionComment, DiscussionThread, ReportRecord, AuditLogEntry } from "../types/domain";
 
 const API_BASE = (import.meta.env.VITE_QUIZARE_API_URL as string | undefined)?.replace(/\/$/, "");
 
@@ -332,4 +332,34 @@ export async function submitQuizModeration(params: {
     method: "POST",
     body: JSON.stringify({ decision: params.decision, note: params.note }),
   });
+}
+
+export interface ApiAdminUser {
+  uid: string; displayName: string; handle: string; email: string | null;
+  emailVerified: boolean; disabled: boolean; suspended: boolean;
+  roles: Array<"REVIEWER" | "MODERATOR" | "ADMIN">;
+}
+export interface ApiCategoryProposal {
+  id: string; name: string; description: string; tags: string[];
+  status: "PENDING" | "APPROVED" | "REJECTED"; proposedByName?: string;
+  decisionNote?: string;
+}
+export async function fetchAdminUsers(): Promise<ApiAdminUser[]> {
+  return (await apiRequest<{ users: ApiAdminUser[] }>("/v1/admin/users")).users;
+}
+export async function updateMemberRoles(uid: string, roles: ApiAdminUser["roles"]): Promise<void> {
+  await apiRequest(`/v1/admin/users/${encodeURIComponent(uid)}/roles`, { method: "PATCH", body: JSON.stringify({ roles }) });
+}
+export async function setMemberSuspension(uid: string, suspended: boolean, reason = ""): Promise<void> {
+  await apiRequest(`/v1/admin/users/${encodeURIComponent(uid)}/suspension`, { method: "PATCH", body: JSON.stringify({ suspended, reason }) });
+}
+export async function fetchCategoryProposals(): Promise<ApiCategoryProposal[]> {
+  return (await apiRequest<{ proposals: ApiCategoryProposal[] }>("/v1/admin/categories/proposals")).proposals;
+}
+export async function decideCategoryProposal(id: string, decision: "APPROVED" | "REJECTED", note = ""): Promise<void> {
+  await apiRequest(`/v1/admin/categories/proposals/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ decision, note }) });
+}
+export async function fetchAdminAuditHistory(): Promise<AuditLogEntry[]> {
+  const result = await apiRequest<{ entries: AuditLogEntry[] }>("/v1/admin/audit");
+  return result.entries;
 }
