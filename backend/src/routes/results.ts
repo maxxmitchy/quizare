@@ -67,34 +67,40 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
 resultsRouter.post("/quizzes/:quizId/close", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const { ref, snapshot, quiz } = await loadQuiz(String(req.params.quizId ?? ""));
-    if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
-    if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can close this competition.");
-    if (quiz.status === "COMPLETED" || quiz.status === "RESULTS_FINALIZED") return res.json({ message: "Competition is already closed.", status: quiz.status });
-    if (quiz.status !== "LIVE") return fail(res, 409, "COMPETITION_NOT_LIVE", "Only a live competition can be closed.");
-    const [activeAttempts, profile] = await Promise.all([
-      adminDb.collection("quiz_attempts").where("quizId", "==", snapshot.id).where("status", "==", "IN_PROGRESS").limit(450).get(),
-      adminDb.collection("users").doc(uid).get(),
-    ]);
-    if (activeAttempts.size >= 450) return fail(res, 409, "ACTIVE_ATTEMPT_LIMIT", "This competition has too many active sessions for safe closure. Contact operations.");
-    const now = Date.now();
-    const staleAfterMs = Math.max(5 * 60_000, Number(quiz.questionCount ?? 1) * 10_000 + 5 * 60_000);
-    const staleAttempts = activeAttempts.docs.filter((item) => now - Number(item.data().startedAtMs ?? now) > staleAfterMs);
-    const stillActive = activeAttempts.docs.filter((item) => !staleAttempts.some((stale) => stale.id === item.id));
-    if (stillActive.length) return fail(res, 409, "ATTEMPTS_STILL_ACTIVE", `${stillActive.length} participant attempt(s) are still active. Allow them to finish before closing.`);
-    const batch = adminDb.batch();
-    for (const item of staleAttempts) {
-      batch.update(item.ref, { status: "ABANDONED", abandonedAtMs: now, updatedAt: FieldValue.serverTimestamp() });
-    }
-    batch.update(ref, { status: "COMPLETED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
-    batch.create(adminDb.collection("audit_logs").doc(), {
-      actorId: uid, actorName: String(profile.data()?.displayName ?? "Competition Moderator"),
-      action: "COMPETITION_CLOSED", targetId: snapshot.id,
-      summary: `Moderator closed the live competition for result verification. ${staleAttempts.length} stale incomplete session(s) were marked abandoned.`,
-      createdAt: FieldValue.serverTimestamp(),
+    const quizId = String(req.params.quizId ?? "");
+    const quizRef = adminDb.collection("quizzes").doc(quizId);
+    const profileRef = adminDb.collection("users").doc(uid);
+    const activeQuery = adminDb.collection("quiz_attempts").where("quizId", "==", quizId).where("status", "==", "IN_PROGRESS").limit(450);
+    const closed = await adminDb.runTransaction(async (tx) => {
+      const [quizSnapshot, activeAttempts, profile] = await Promise.all([tx.get(quizRef), tx.get(activeQuery), tx.get(profileRef)]);
+      if (!quizSnapshot.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+      const quiz = quizSnapshot.data()!;
+      if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) throw Object.assign(new Error("Only the appointed moderator can close this competition."), { status: 403, code: "MODERATOR_REQUIRED" });
+      if (quiz.status === "COMPLETED" || quiz.status === "RESULTS_FINALIZED") return { alreadyClosed: true, abandonedAttempts: 0 };
+      if (quiz.status !== "LIVE") throw Object.assign(new Error("Only a live competition can be closed."), { status: 409, code: "COMPETITION_NOT_LIVE" });
+      if (activeAttempts.size >= 450) throw Object.assign(new Error("This competition has too many active sessions for safe closure. Contact operations."), { status: 409, code: "ACTIVE_ATTEMPT_LIMIT" });
+      const now = Date.now();
+      const staleAfterMs = Math.max(5 * 60_000, Number(quiz.questionCount ?? 1) * 10_000 + 5 * 60_000);
+      const staleAttempts = activeAttempts.docs.filter((item) => now - Number(item.data().startedAtMs ?? now) > staleAfterMs);
+      const stillActive = activeAttempts.docs.filter((item) => !staleAttempts.some((stale) => stale.id === item.id));
+      if (stillActive.length) throw Object.assign(new Error(`${stillActive.length} participant attempt(s) are still active. Allow them to finish before closing.`), { status: 409, code: "ATTEMPTS_STILL_ACTIVE" });
+      for (const item of staleAttempts) {
+        tx.update(item.ref, { status: "ABANDONED", abandonedAtMs: now, updatedAt: FieldValue.serverTimestamp() });
+      }
+      tx.update(quizRef, { status: "COMPLETED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: uid, actorName: String(profile.data()?.displayName ?? "Competition Moderator"),
+        action: "COMPETITION_CLOSED", targetId: quizId,
+        summary: `Moderator closed the live competition for result verification. ${staleAttempts.length} stale incomplete session(s) were marked abandoned.`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return { alreadyClosed: false, abandonedAttempts: staleAttempts.length };
     });
-    await batch.commit();
-    return res.json({ message: "Competition closed. Results are ready for moderator verification.", status: "COMPLETED", abandonedAttempts: staleAttempts.length });
+    return res.json({
+      message: closed.alreadyClosed ? "Competition is already closed." : "Competition closed. Results are ready for moderator verification.",
+      status: "COMPLETED",
+      abandonedAttempts: closed.abandonedAttempts,
+    });
   } catch (error) { next(error); }
 });
 
