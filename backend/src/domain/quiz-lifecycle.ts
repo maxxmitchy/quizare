@@ -63,8 +63,8 @@ export function validateCreateQuizInput(raw: unknown): Validation<CreateQuizInpu
   if (!isText(q.title, 5, 120)) return { ok: false, message: "Quiz title must be between 5 and 120 characters." };
   if (!isText(q.description, 10, 1200)) return { ok: false, message: "Quiz description must be between 10 and 1,200 characters." };
   if (!validId(q.categoryId) || !isText(q.categoryName, 2, 80)) return { ok: false, message: "A valid quiz category is required." };
-  if (!["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"].includes(String(q.difficulty))) return { ok: false, message: "Invalid difficulty." };
-  if (!["PUBLIC", "PRIVATE"].includes(String(q.visibility))) return { ok: false, message: "Invalid visibility." };
+  if (!(["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"] as string[]).includes(String(q.difficulty))) return { ok: false, message: "Invalid difficulty." };
+  if (!(["PUBLIC", "PRIVATE"] as string[]).includes(String(q.visibility))) return { ok: false, message: "Invalid visibility." };
   if (!isInt(q.startTimeMs, Date.now() + 86_400_000 + 1, Number.MAX_SAFE_INTEGER)) return { ok: false, message: "Quiz start time must be more than 24 hours in the future." };
   if (!isInt(q.questionTimerSeconds, 5, 10)) return { ok: false, message: "Question timer must be between 5 and 10 seconds." };
   if (!isInt(q.entryFeeMinor, 0, 10_000_000)) return { ok: false, message: "Entry fee is outside platform limits." };
@@ -74,14 +74,14 @@ export function validateCreateQuizInput(raw: unknown): Validation<CreateQuizInpu
   if (!isRecord(q.prizeSplit) || !isInt(q.prizeSplit.firstPercent, 0, 100) || !isInt(q.prizeSplit.secondPercent, 0, 100) || !isInt(q.prizeSplit.thirdPercent, 0, 100)) return { ok: false, message: "Prize split must use whole percentages." };
   const split = q.prizeSplit.firstPercent + q.prizeSplit.secondPercent + q.prizeSplit.thirdPercent;
   if (split !== 100 || q.prizeSplit.firstPercent < q.prizeSplit.secondPercent || q.prizeSplit.secondPercent < q.prizeSplit.thirdPercent) return { ok: false, message: "Prize split must total 100% and descend from first to third place." };
-  if (!isRecord(q.scoringConfig) || !isInt(q.scoringConfig.pointsPerCorrect, 1, 1000) || !isInt(q.scoringConfig.negativeMarking, 0, 1000) || !["FASTEST_TOTAL_TIME", "EARLIEST_SUBMISSION", "MODERATOR_REVIEW"].includes(String(q.scoringConfig.tieBreakerRule))) return { ok: false, message: "Invalid scoring configuration." };
+  if (!isRecord(q.scoringConfig) || !isInt(q.scoringConfig.pointsPerCorrect, 1, 1000) || !isInt(q.scoringConfig.negativeMarking, 0, 1000) || !(["FASTEST_TOTAL_TIME", "EARLIEST_SUBMISSION", "MODERATOR_REVIEW"] as string[]).includes(String(q.scoringConfig.tieBreakerRule))) return { ok: false, message: "Invalid scoring configuration." };
   if (!Array.isArray(q.tags) || q.tags.length > 20 || !q.tags.every((tag) => isText(tag, 1, 40))) return { ok: false, message: "Quiz tags are invalid." };
   if (!Array.isArray(q.questions) || q.questions.length < 1 || q.questions.length > 200) return { ok: false, message: "A quiz must contain between 1 and 200 questions." };
   for (let i = 0; i < q.questions.length; i += 1) {
     const item = q.questions[i];
     if (!isRecord(item) || !isText(item.prompt, 5, 600)) return { ok: false, message: `Question ${i + 1}: prompt must be between 5 and 600 characters.` };
     if (!Array.isArray(item.options) || item.options.length < 2 || item.options.length > 6 || !item.options.every((o) => isText(o, 1, 240)) || new Set(item.options.map((o) => String(o).trim().toLowerCase())).size !== item.options.length) return { ok: false, message: `Question ${i + 1}: provide 2–6 distinct non-empty options.` };
-    if (!["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"].includes(String(item.difficulty))) return { ok: false, message: `Question ${i + 1}: invalid difficulty.` };
+    if (!(["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"] as string[]).includes(String(item.difficulty))) return { ok: false, message: `Question ${i + 1}: invalid difficulty.` };
     if (!isInt(item.timerSeconds, 5, 10)) return { ok: false, message: `Question ${i + 1}: timer must be between 5 and 10 seconds.` };
     if (!isInt(item.correctOptionIndex, 0, item.options.length - 1)) return { ok: false, message: `Question ${i + 1}: correct answer must reference an existing option.` };
     if (!isText(item.explanation, 1, 800)) return { ok: false, message: `Question ${i + 1}: explanation is required and must be 800 characters or fewer.` };
