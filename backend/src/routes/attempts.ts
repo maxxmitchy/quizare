@@ -1,0 +1,327 @@
+import { Router } from "express";
+import { createHash, randomInt } from "node:crypto";
+import { FieldValue } from "firebase-admin/firestore";
+import { requireAuth } from "../middleware/require-auth.js";
+import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+import { adminDb } from "../firebase.js";
+
+export const attemptsRouter = Router();
+attemptsRouter.use(requireAuth, requireVerifiedEmail);
+
+const fail = (res: import("express").Response, status: number, code: string, message: string) =>
+  res.status(status).json({ error: { code, message } });
+
+const answerDocumentId = (attemptId: string, questionId: string) =>
+  `answer_${createHash("sha256").update(`${attemptId}:${questionId}`).digest("hex").slice(0, 48)}`;
+
+function shuffled<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = randomInt(i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const quizId = String(req.params.quizId ?? "");
+    const quizRef = adminDb.collection("quizzes").doc(quizId);
+    const registrationRef = adminDb.collection("quiz_registrations").doc(`reg_${quizId}_${uid}`);
+    const profileRef = adminDb.collection("users").doc(uid);
+    const attemptId = `att_${createHash("sha256").update(`${quizId}:${uid}`).digest("hex").slice(0, 40)}`;
+    const attemptRef = adminDb.collection("quiz_attempts").doc(attemptId);
+
+    const [quizSnapshot, registrationSnapshot, profileSnapshot] = await Promise.all([
+      quizRef.get(), registrationRef.get(), profileRef.get(),
+    ]);
+    if (!quizSnapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
+    if (!registrationSnapshot.exists || !["FREE_CONFIRMED", "VERIFIED_PAID"].includes(String(registrationSnapshot.data()?.paymentStatus))) {
+      return fail(res, 403, "REGISTRATION_REQUIRED", "A confirmed registration is required to enter this competition.");
+    }
+    if (!profileSnapshot.exists || profileSnapshot.data()?.suspended === true) {
+      return fail(res, 403, "ACCOUNT_UNAVAILABLE", "This account is not eligible to enter the competition.");
+    }
+    const quiz = quizSnapshot.data()!;
+    if (quiz.status !== "LIVE" || Number(quiz.startTimeMs) > Date.now()) {
+      return fail(res, 409, "COMPETITION_NOT_LIVE", "This competition is not live yet.");
+    }
+
+    const existingAttempt = await attemptRef.get();
+    if (existingAttempt.exists) {
+      const data = existingAttempt.data()!;
+      if (data.status === "SUBMITTED") {
+        return res.json({ attemptId, status: data.status, currentQuestionIndex: data.currentQuestionIndex, questionCount: data.questionOrder?.length ?? 0, result: data.result ?? null });
+      }
+      if (data.status !== "IN_PROGRESS") return fail(res, 409, "ATTEMPT_CLOSED", "This competition attempt is already closed.");
+      return res.json({ attemptId, status: data.status, currentQuestionIndex: data.currentQuestionIndex, questionCount: data.questionOrder?.length ?? 0, resumed: true });
+    }
+
+    const questionSnapshot = await quizRef.collection("questions").orderBy("orderIndex").get();
+    const questions = questionSnapshot.docs
+      .filter((item) => item.data().includeInPool !== false)
+      .map((item) => item.id);
+    if (questions.length !== Number(quiz.questionCount)) {
+      return fail(res, 409, "QUESTION_SET_UNAVAILABLE", "The approved question set is incomplete. Contact the competition host.");
+    }
+
+    const now = Date.now();
+    const questionOrder = shuffled(questions);
+    await adminDb.runTransaction(async (tx) => {
+      const current = await tx.get(attemptRef);
+      if (current.exists) return;
+      tx.create(attemptRef, {
+        id: attemptId,
+        quizId,
+        userId: uid,
+        status: "IN_PROGRESS",
+        questionOrder,
+        currentQuestionIndex: 0,
+        questionStartedAtMs: null,
+        focusLossCount: 0,
+        startedAtMs: now,
+        updatedAt: FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: uid,
+        actorName: String(profileSnapshot.data()?.displayName ?? "QUIZARE member"),
+        action: "ATTEMPT_STARTED",
+        targetId: quizId,
+        summary: "Participant entered the live competition arena.",
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    });
+    const latest = await attemptRef.get();
+    const data = latest.data()!;
+    return res.status(201).json({
+      attemptId,
+      status: data.status,
+      currentQuestionIndex: data.currentQuestionIndex,
+      questionCount: questionOrder.length,
+      resumed: false,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const attemptRef = adminDb.collection("quiz_attempts").doc(String(req.params.attemptId ?? ""));
+    const attemptSnapshot = await attemptRef.get();
+    if (!attemptSnapshot.exists || attemptSnapshot.data()?.userId !== uid) return fail(res, 404, "ATTEMPT_NOT_FOUND", "Competition attempt not found.");
+    const attempt = attemptSnapshot.data()!;
+    if (attempt.status !== "IN_PROGRESS") return res.json({ complete: true, status: attempt.status, result: attempt.result ?? null });
+    const order = Array.isArray(attempt.questionOrder) ? attempt.questionOrder as string[] : [];
+    const index = Number(attempt.currentQuestionIndex ?? 0);
+    const questionId = order[index];
+    if (!questionId) return fail(res, 409, "QUESTION_SEQUENCE_INVALID", "The competition question sequence is unavailable.");
+
+    const questionRef = adminDb.collection("quizzes").doc(String(attempt.quizId)).collection("questions").doc(questionId);
+    const startedAtMs = await adminDb.runTransaction(async (tx) => {
+      const current = await tx.get(attemptRef);
+      if (!current.exists || current.data()?.userId !== uid || current.data()?.status !== "IN_PROGRESS") {
+        throw Object.assign(new Error("This competition attempt is no longer active."), { status: 409, code: "ATTEMPT_CLOSED" });
+      }
+      const existingStart = current.data()?.questionStartedAtMs;
+      if (typeof existingStart === "number") return existingStart;
+      const now = Date.now();
+      tx.update(attemptRef, { questionStartedAtMs: now, updatedAt: FieldValue.serverTimestamp() });
+      return now;
+    });
+    const questionSnapshot = await questionRef.get();
+    if (!questionSnapshot.exists) return fail(res, 409, "QUESTION_UNAVAILABLE", "The current question is unavailable.");
+    const question = questionSnapshot.data()!;
+    const timerSeconds = Math.min(10, Math.max(5, Number(question.timerSeconds ?? 8)));
+    return res.json({
+      complete: false,
+      question: {
+        id: question.id,
+        prompt: question.prompt,
+        options: question.options,
+        difficulty: question.difficulty,
+        categoryTag: question.categoryTag,
+        timerSeconds,
+        questionIndex: index,
+        questionCount: order.length,
+      },
+      startedAtMs,
+      expiresAtMs: startedAtMs + timerSeconds * 1000,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const attemptRef = adminDb.collection("quiz_attempts").doc(String(req.params.attemptId ?? ""));
+    const selectedOptionIndex = req.body?.selectedOptionIndex;
+    if (!Number.isInteger(selectedOptionIndex) || selectedOptionIndex < -1 || selectedOptionIndex > 5) {
+      return fail(res, 400, "INVALID_ANSWER", "Select one of the available options or submit a timed-out answer.");
+    }
+
+    const result = await adminDb.runTransaction(async (tx) => {
+      const attemptSnapshot = await tx.get(attemptRef);
+      if (!attemptSnapshot.exists || attemptSnapshot.data()?.userId !== uid) {
+        throw Object.assign(new Error("Competition attempt not found."), { status: 404, code: "ATTEMPT_NOT_FOUND" });
+      }
+      const attempt = attemptSnapshot.data()!;
+      if (attempt.status !== "IN_PROGRESS") throw Object.assign(new Error("This competition attempt is already closed."), { status: 409, code: "ATTEMPT_CLOSED" });
+      const order = Array.isArray(attempt.questionOrder) ? attempt.questionOrder as string[] : [];
+      const index = Number(attempt.currentQuestionIndex ?? 0);
+      const questionId = order[index];
+      if (!questionId) throw Object.assign(new Error("There are no unanswered questions remaining."), { status: 409, code: "NO_ACTIVE_QUESTION" });
+
+      const questionRef = adminDb.collection("quizzes").doc(String(attempt.quizId)).collection("questions").doc(questionId);
+      const answerRef = adminDb.collection("quiz_answers").doc(answerDocumentId(attemptRef.id, questionId));
+      const [questionSnapshot, answerSnapshot] = await Promise.all([tx.get(questionRef), tx.get(answerRef)]);
+      if (!questionSnapshot.exists) throw Object.assign(new Error("The active question is unavailable."), { status: 409, code: "QUESTION_UNAVAILABLE" });
+      if (answerSnapshot.exists) throw Object.assign(new Error("An answer has already been recorded for this question."), { status: 409, code: "ANSWER_ALREADY_RECORDED" });
+
+      const question = questionSnapshot.data()!;
+      const options = Array.isArray(question.options) ? question.options : [];
+      if (selectedOptionIndex >= options.length) throw Object.assign(new Error("Choose a valid answer option."), { status: 400, code: "INVALID_ANSWER" });
+      const timerMs = Math.min(10, Math.max(5, Number(question.timerSeconds ?? 8))) * 1000;
+      const startedAtMs = Number(attempt.questionStartedAtMs ?? 0);
+      if (!startedAtMs) throw Object.assign(new Error("The active question timer has not started."), { status: 409, code: "QUESTION_TIMER_NOT_STARTED" });
+      const elapsedMs = Math.max(0, Date.now() - startedAtMs);
+      if (selectedOptionIndex === -1 && elapsedMs < timerMs - 250) {
+        throw Object.assign(new Error("The question timer has not expired yet."), { status: 409, code: "QUESTION_TIME_REMAINING" });
+      }
+      if (selectedOptionIndex >= 0 && elapsedMs > timerMs + 300) {
+        throw Object.assign(new Error("The answer arrived after the question deadline."), { status: 409, code: "ANSWER_TOO_LATE" });
+      }
+
+      const responseMs = selectedOptionIndex === -1 ? timerMs : Math.min(timerMs, elapsedMs);
+      const submittedAtMs = Date.now();
+      tx.create(answerRef, {
+        id: answerRef.id,
+        attemptId: attemptRef.id,
+        quizId: attempt.quizId,
+        userId: uid,
+        questionId,
+        selectedOptionIndex,
+        responseMs,
+        timedOut: selectedOptionIndex === -1,
+        submittedAtMs,
+        submittedAt: FieldValue.serverTimestamp(),
+      });
+      const nextIndex = index + 1;
+      tx.update(attemptRef, {
+        currentQuestionIndex: nextIndex,
+        questionStartedAtMs: null,
+        updatedAt: FieldValue.serverTimestamp(),
+        ...(nextIndex >= order.length ? { status: "SUBMITTED", completedAtMs: submittedAtMs } : {}),
+      });
+      return { accepted: true, nextQuestionIndex: nextIndex, complete: nextIndex >= order.length, responseMs };
+    });
+
+    if (!result.complete) return res.json({ ...result, message: "Answer recorded." });
+
+    const latestAttempt = await attemptRef.get();
+    const attempt = latestAttempt.data()!;
+    const quizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
+    const [quizSnapshot, profileSnapshot, answerSnapshot] = await Promise.all([
+      quizRef.get(),
+      adminDb.collection("users").doc(uid).get(),
+      attemptRef.collection("answers").get(),
+    ]);
+    const quiz = quizSnapshot.data()!;
+    const answerDocs = answerSnapshot.docs;
+    // Answers are stored in the top-level protected collection. Fetch the exact
+    // answer documents in the question order, without exposing answer keys.
+    const allAnswerRefs = (attempt.questionOrder as string[]).map((questionId: string) =>
+      adminDb.collection("quiz_answers").doc(answerDocumentId(attemptRef.id, questionId))
+    );
+    const allAnswerSnapshots = await Promise.all(allAnswerRefs.map((ref) => ref.get()));
+    const keySnapshots = await Promise.all((attempt.questionOrder as string[]).map((questionId: string) =>
+      quizRef.collection("answer_keys").doc(questionId).get()
+    ));
+    const keyMap = new Map(keySnapshots.filter((item) => item.exists).map((item) => [item.id, item.data()!]));
+    let score = 0;
+    let correctCount = 0;
+    let incorrectCount = 0;
+    let unansweredCount = 0;
+    let totalResponseMs = 0;
+    for (const answerSnapshot of allAnswerSnapshots) {
+      if (!answerSnapshot.exists) continue;
+      const answer = answerSnapshot.data()!;
+      const key = keyMap.get(String(answer.questionId));
+      if (!key) continue;
+      if (answer.timedOut === true || Number(answer.selectedOptionIndex) < 0) {
+        unansweredCount += 1;
+      } else {
+        totalResponseMs += Number(answer.responseMs ?? 0);
+        if (Number(answer.selectedOptionIndex) === Number(key.correctOptionIndex)) {
+          correctCount += 1;
+          score += Number(quiz.scoringConfig?.pointsPerCorrect ?? 10);
+        } else {
+          incorrectCount += 1;
+          score -= Number(quiz.scoringConfig?.negativeMarking ?? 0);
+        }
+      }
+    }
+    const completedAtMs = Number(attempt.completedAtMs ?? Date.now());
+    const resultRecord = {
+      attemptId: attemptRef.id,
+      quizId: attempt.quizId,
+      userId: uid,
+      userName: String(profileSnapshot.data()?.displayName ?? req.firebaseUser?.name ?? "QUIZARE member"),
+      handle: String(profileSnapshot.data()?.handle ?? ""),
+      score: Math.max(0, score),
+      correctCount,
+      incorrectCount,
+      unansweredCount,
+      totalQuestions: (attempt.questionOrder as string[]).length,
+      totalResponseMs,
+      completedAtMs,
+      finalized: false,
+      completionStatus: Number(attempt.focusLossCount ?? 0) > 5 ? "UNDER_REVIEW" : "PENDING_VERIFICATION",
+    };
+    await adminDb.runTransaction(async (tx) => {
+      const current = await tx.get(attemptRef);
+      if (!current.exists) return;
+      tx.set(adminDb.collection("quiz_results").doc(attemptRef.id), resultRecord, { merge: true });
+      tx.update(attemptRef, { result: resultRecord, score: resultRecord.score, correctCount, updatedAt: FieldValue.serverTimestamp() });
+    });
+    return res.json({ ...result, complete: true, result: resultRecord, message: "Your answers have been submitted for result verification." });
+  } catch (error) {
+    next(error);
+  }
+});
+
+attemptsRouter.post("/:attemptId/focus-loss", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const attemptRef = adminDb.collection("quiz_attempts").doc(String(req.params.attemptId ?? ""));
+    await adminDb.runTransaction(async (tx) => {
+      const snapshot = await tx.get(attemptRef);
+      if (!snapshot.exists || snapshot.data()?.userId !== uid) {
+        throw Object.assign(new Error("Competition attempt not found."), { status: 404, code: "ATTEMPT_NOT_FOUND" });
+      }
+      if (snapshot.data()?.status !== "IN_PROGRESS") return;
+      tx.update(attemptRef, { focusLossCount: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
+    });
+    return res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+});
+
+attemptsRouter.get("/:attemptId/result", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const attemptSnapshot = await adminDb.collection("quiz_attempts").doc(String(req.params.attemptId ?? "")).get();
+    if (!attemptSnapshot.exists || attemptSnapshot.data()?.userId !== uid) return fail(res, 404, "ATTEMPT_NOT_FOUND", "Competition attempt not found.");
+    const attempt = attemptSnapshot.data()!;
+    if (attempt.status !== "SUBMITTED" || !attempt.result) return fail(res, 409, "RESULT_NOT_READY", "Your result is not ready yet.");
+    return res.json({ result: attempt.result });
+  } catch (error) {
+    next(error);
+  }
+});
