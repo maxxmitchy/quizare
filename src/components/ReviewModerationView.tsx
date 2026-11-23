@@ -9,13 +9,13 @@ import {
 } from 'lucide-react';
 import { formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
+import { fetchResultReviewWorkspace, reviewParticipantResult } from '../services/quizareApi';
 import type { QuestionFlag } from '../types/domain';
 
 type FairPlayQueueItem = {
   quizId: string; attemptId: string; userName: string; riskScore: number;
   status: string; signals: string[]; appealNote?: string; moderatorDecisionNote?: string;
 };
-import { fetchResultReviewWorkspace, reviewParticipantResult } from '../services/quizareApi';
 
 export const ReviewModerationView: React.FC = () => {
   const {
@@ -42,6 +42,7 @@ export const ReviewModerationView: React.FC = () => {
 
   const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
   const isGlobalModerator = isAdmin || (currentUser?.roles.includes('MODERATOR') ?? false);
+  const hasReviewerRole = currentUser?.roles.includes('REVIEWER') ?? false;
   const reviewQueue = quizzes.filter((q) =>
     q.reviewerId === currentUser?.uid && ['SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS'].includes(q.status)
   );
@@ -62,12 +63,14 @@ export const ReviewModerationView: React.FC = () => {
     if (!isFirebaseAuthenticated) {
       setTrustedFairPlayCases([]);
       setFairPlayError('');
+      setFairPlayLoading(false);
       return;
     }
     const quizIds = completedModerationQuizIds ? completedModerationQuizIds.split(',') : [];
     if (!quizIds.length) {
       setTrustedFairPlayCases([]);
       setFairPlayError('');
+      setFairPlayLoading(false);
       return;
     }
     let active = true;
@@ -89,10 +92,10 @@ export const ReviewModerationView: React.FC = () => {
   const fairPlayQueue = isFirebaseAuthenticated ? trustedFairPlayCases : demoFairPlayQueue;
 
   useEffect(() => {
-    if (isGlobalModerator && !currentUser?.roles.includes('REVIEWER') && reviewQueue.length === 0) {
+    if (isGlobalModerator && !hasReviewerRole && reviewQueue.length === 0) {
       setWorkspaceTab('moderator');
     }
-  }, [currentUser?.uid, isGlobalModerator, reviewQueue.length]);
+  }, [currentUser?.uid, isGlobalModerator, hasReviewerRole, reviewQueue.length]);
 
   const handleFairPlayDecision = async (
     item: FairPlayQueueItem,
