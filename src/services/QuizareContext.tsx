@@ -380,24 +380,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const signInWithGoogle = async () => {
     const cred = await signInWithPopup(auth, googleProvider);
-    try {
-      await setDoc(
-        doc(db, 'users', cred.user.uid),
-        {
-          uid: cred.user.uid,
-          displayName: (cred.user.displayName || 'Competitor').slice(0, 80),
-          handle: (cred.user.email?.split('@')[0] || 'competitor_user').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40),
-          bio: 'QUIZARE competitor',
-          quizzesPlayed: 0,
-          quizzesWon: 0,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-    } catch {
-      // Initial profile upsert may reject if createdAt already exists; safe to ignore when merging
-    }
+    await fetchMyProfile();
     setAuthModalOpen(false);
     showToast(`Signed in as ${cred.user.displayName || cred.user.email}`, 'success');
   };
@@ -411,11 +394,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const registerWithEmail = async (name: string, email: string, password: string) => {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName: name.trim().slice(0, 80) });
-    const handle = ((email.split('@')[0] || 'competitor_user').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40) || 'competitor_user');
-    await setDoc(doc(db, 'users', cred.user.uid), {
-      uid: cred.user.uid, displayName: name.trim().slice(0, 80), handle, bio: 'QUIZARE competitor',
-      quizzesPlayed: 0, quizzesWon: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-    });
+    await fetchMyProfile();
     setAuthModalOpen(false);
     showToast('Account created. Check your inbox to verify your email.', 'success');
   };
@@ -442,16 +421,31 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const updateCurrentUserProfile = (updates: { displayName: string; bio: string }) => {
-    if (!currentUser) return;
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.uid === currentUser.uid
-          ? { ...u, displayName: updates.displayName.trim() || u.displayName, bio: updates.bio.trim() }
-          : u
-      )
-    );
-    showToast('Profile updated.', 'success');
+  const updateCurrentUserProfile = async (updates: { displayName: string; handle: string; bio: string }) => {
+    if (!firebaseUser || !currentUser) return { ok: false, message: 'Sign in with your QUIZARE account to edit your profile.' };
+    try {
+      const saved = await updateMyProfile(updates);
+      await updateProfile(firebaseUser, { displayName: saved.displayName });
+      setUsers((previous) => previous.map((user) => user.uid === saved.uid ? {
+        ...user,
+        displayName: saved.displayName,
+        handle: saved.handle,
+        bio: saved.bio,
+        email: saved.email || user.email,
+        emailVerified: saved.emailVerified,
+        roles: saved.roles,
+        quizzesPlayed: saved.quizzesPlayed,
+        quizzesWon: saved.quizzesWon,
+        totalEarningsMinor: saved.totalEarningsMinor ?? user.totalEarningsMinor,
+        suspended: saved.suspended,
+      } : user));
+      showToast('Your profile has been saved.', 'success');
+      return { ok: true, message: 'Your profile has been saved.' };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to save your profile.';
+      showToast(message, 'error');
+      return { ok: false, message };
+    }
   };
 
   const getAnswerKeysForAuthorizedActor = (quizId: string): QuizAnswerKey[] => {
