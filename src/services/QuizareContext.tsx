@@ -169,7 +169,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Production state is empty until authoritative Firebase/API records arrive.
   const [users, setUsers] = useState<UserProfile[]>([]);
-  const [categories] = useState<Category[]>(OFFICIAL_CATEGORIES);
+  const [categories, setCategories] = useState<Category[]>(OFFICIAL_CATEGORIES);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [questionsByQuiz, setQuestionsByQuiz] = useState<Record<string, QuizQuestionPublic[]>>({});
   const [answerKeysByQuiz, setAnswerKeysByQuiz] = useState<Record<string, QuizAnswerKey[]>>({});
