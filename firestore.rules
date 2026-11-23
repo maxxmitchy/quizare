@@ -383,19 +383,9 @@ service cloud.firestore {
         existing().userId == request.auth.uid || isQuizCreator(existing().quizId) || isAdmin()
       );
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
-      allow create: if isValidId(registrationId)
-        && isVerifiedUser()
-        && isValidRegistration(incoming())
-        && incoming().id == registrationId
-        && registrationId == (('reg_' + incoming().quizId) + ('_' + request.auth.uid))
-        && incoming().userId == request.auth.uid
-        && incoming().paymentStatus == 'FREE_CONFIRMED'
-        && incoming().createdAt == request.time
-        && isRegistrationOpen(incoming().quizId)
-        && get(/databases/$(database)/documents/quizzes/$(incoming().quizId)).data.entryFeeMinor == 0;
-      // Registration payment state is immutable from clients. Trusted backend
-      // reconciliation uses the Admin SDK to mark a verified payment.
-      allow update, delete: if false;
+      // Registration eligibility, invite validation, counts and confirmation are
+      // committed atomically by the trusted API. Browser writes are prohibited.
+      allow create, update, delete: if false;
     }
 
     match /transactions/{txId} {
