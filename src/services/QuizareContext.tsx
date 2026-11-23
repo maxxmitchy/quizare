@@ -4,6 +4,7 @@ import {
   sendEmailVerification,
   getIdTokenResult,
   onAuthStateChanged,
+  reload,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -91,6 +92,7 @@ interface QuizareContextValue {
   registerWithEmail: (name: string, email: string, password: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
+  refreshEmailVerificationStatus: () => Promise<void>;
   signOutUser: () => Promise<void>;
   switchDemoPersona: (uid: string) => void;
   updateCurrentUserProfile: (updates: { displayName: string; handle: string; bio: string }) => Promise<{ ok: boolean; message: string }>;
@@ -417,6 +419,16 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
     await sendEmailVerification(firebaseUser);
     showToast('Verification email sent. Check your inbox and spam folder.', 'success');
+  };
+
+  const refreshEmailVerificationStatus = async () => {
+    if (!firebaseUser || !currentUser) throw new Error('Sign in to the account you want to verify.');
+    await reload(firebaseUser);
+    await firebaseUser.getIdToken(true);
+    setUsers((previous) => previous.map((user) => user.uid === firebaseUser.uid
+      ? { ...user, emailVerified: firebaseUser.emailVerified }
+      : user));
+    showToast(firebaseUser.emailVerified ? 'Your email is verified. Competition access is unlocked.' : 'We have not received email verification yet.', firebaseUser.emailVerified ? 'success' : 'neutral');
   };
 
   const signOutUser = async () => {
