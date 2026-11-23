@@ -46,7 +46,7 @@ export interface CreateQuizInput {
   submitImmediately?: boolean;
 }
 
-export interface Validation<T> { ok: true; value: T } | { ok: false; message: string };
+export type Validation<T> = { ok: true; value: T } | { ok: false; message: string };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
