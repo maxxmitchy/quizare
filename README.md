@@ -69,3 +69,4 @@ npm run build
 - [`FIREBASE_SETUP.md`](./FIREBASE_SETUP.md) — Firebase Auth, Firestore collections, indexes, and Spark limits
 - [`SECURITY.md`](./SECURITY.md) — Security model, Zero-Trust Firestore rules, and anti-cheat privacy stance
 - [`TESTING.md`](./TESTING.md) — Unit, security rules, and Playwright E2E testing instructions
+- [`backend/README.md`](./backend/README.md) — Trusted API local setup, environment, quality gates, and Cloud Run deployment
