@@ -270,7 +270,4 @@ export const DemoResultsLeaderboardView: React.FC = () => {
 };
 
 
-export const ResultsLeaderboardView: React.FC = () => {
-  const { isFirebaseAuthenticated } = useQuizare();
-  return isFirebaseAuthenticated ? <TrustedResultsLeaderboardView /> : <DemoResultsLeaderboardView />;
-};
+export const ResultsLeaderboardView: React.FC = () => <TrustedResultsLeaderboardView />;
