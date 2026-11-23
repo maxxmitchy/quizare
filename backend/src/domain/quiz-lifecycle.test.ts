@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { canModerateQuiz, canReviewQuiz, canSubmitQuiz, createQuizDocument, validateCreateQuizInput } from "./quiz-lifecycle.js";
+
+const validInput = () => ({
+  title: "A proper pharmacology challenge",
+  description: "A reviewed competitive assessment for clinical professionals.",
+  categoryId: "cat-medical",
+  categoryName: "Medicine",
+  difficulty: "ADVANCED",
+  visibility: "PUBLIC",
+  startTimeMs: Date.now() + 72 * 60 * 60 * 1000,
+  questionTimerSeconds: 8,
+  entryFeeMinor: 100000,
+  currency: "NGN",
+  prizeSplit: { firstPercent: 50, secondPercent: 30, thirdPercent: 20 },
+  scoringConfig: { pointsPerCorrect: 10, negativeMarking: 0, tieBreakerRule: "FASTEST_TOTAL_TIME" },
+  tags: ["pharmacology"],
+  reviewerId: "reviewer-1",
+  reviewerName: "Independent Reviewer",
+  moderatorId: "moderator-1",
+  moderatorName: "Independent Moderator",
+  submitImmediately: true,
+  questions: [{
+    prompt: "Which receptor is primarily responsible for this response?",
+    options: ["Alpha-1", "Beta-1", "Beta-2", "Muscarinic"],
+    difficulty: "ADVANCED",
+    timerSeconds: 8,
+    correctOptionIndex: 0,
+    explanation: "The alpha-1 receptor mediates the stated response.",
+    sourceReference: "Standard pharmacology reference, chapter 4.",
+  }],
+});
+
+describe("trusted quiz lifecycle domain", () => {
+  it("accepts a complete valid quiz draft", () => {
+    assert.equal(validateCreateQuizInput(validInput()).ok, true);
+  });
+
+  it("rejects creators appointing themselves", () => {
+    const input = validInput();
+    input.reviewerId = "creator-1";
+    assert.equal(validateCreateQuizInput(input).ok, false);
+  });
+
+  it("rejects a shared reviewer and moderator", () => {
+    const input = validInput();
+    input.moderatorId = input.reviewerId;
+    assert.equal(validateCreateQuizInput(input).ok, false);
+  });
+
+  it("rejects missing question source references", () => {
+    const input = validInput();
+    input.questions[0].sourceReference = "";
+    assert.equal(validateCreateQuizInput(input).ok, false);
+  });
+
+  it("rejects question timer values outside the 5–10 second policy", () => {
+    const input = validInput();
+    input.questions[0].timerSeconds = 11;
+    assert.equal(validateCreateQuizInput(input).ok, false);
+  });
+
+  it("creates a quiz with deterministic 24-hour registration cutoff and isolated answer-key payloads", () => {
+    const input = validInput();
+    const now = Date.now();
+    const result = createQuizDocument(input, { uid: "creator-1", displayName: "Creator" }, now);
+    assert.equal(result.quiz.registrationDeadlineMs, input.startTimeMs - 86_400_000);
+    assert.equal(result.quiz.status, "SUBMITTED_FOR_REVIEW");
+    assert.equal(result.questions.length, 1);
+    assert.equal("correctOptionIndex" in result.questions[0].publicQuestion, false);
+    assert.equal(result.questions[0].answerKey.correctOptionIndex, 0);
+  });
+
+  it("allows only the creator to submit drafts and requested changes", () => {
+    assert.equal(canSubmitQuiz("DRAFT", "creator-1", "creator-1"), true);
+    assert.equal(canSubmitQuiz("CHANGES_REQUESTED", "creator-1", "creator-1"), true);
+    assert.equal(canSubmitQuiz("DRAFT", "creator-1", "other-user"), false);
+    assert.equal(canSubmitQuiz("APPROVED", "creator-1", "creator-1"), false);
+  });
+
+  it("requires the appointed reviewer and moderator to act in sequence", () => {
+    assert.equal(canReviewQuiz("SUBMITTED_FOR_REVIEW", "reviewer-1", "reviewer-1"), true);
+    assert.equal(canReviewQuiz("SUBMITTED_FOR_REVIEW", "reviewer-1", "creator-1"), false);
+    assert.equal(canModerateQuiz("APPROVED", "moderator-1", "moderator-1", true), true);
+    assert.equal(canModerateQuiz("SUBMITTED_FOR_REVIEW", "moderator-1", "moderator-1", false), false);
+  });
+});
