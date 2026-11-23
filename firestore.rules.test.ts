@@ -55,3 +55,12 @@ test('Production quiz governance is server-only: clients cannot write quizzes, q
   assert.match(rules, /match \/quiz_moderation\/\{moderationId\}[\s\S]*?allow create, update, delete: if false;/);
   assert.match(rules, /match \/quiz_invitations\/\{inviteId\}[\s\S]*?allow create, update, delete: if false;/);
 });
+
+
+test('Public member profiles are read-only to browser clients and managed through the trusted API', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  const usersBlock = rules.match(/match \/users\/\{userId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  assert.match(usersBlock, /allow get: if isValidId\(userId\) && isSignedIn\(\);/);
+  assert.match(usersBlock, /allow create, update: if false;/);
+  assert.match(usersBlock, /allow delete: if isValidId\(userId\) && isAdmin\(\);/);
+});
