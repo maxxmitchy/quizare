@@ -60,7 +60,7 @@ import { buildIdempotencyKey, calculateFeeBreakdown, SandboxPaymentAdapter } fro
 import { buildLeaderboard } from '../domain/scoring';
 import { evaluateFairPlayRisk } from '../domain/fairplay';
 import { canTransitionQuizStatus, type ActorRoleForTransition } from '../domain/workflow';
-import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, submitQuizModeration, submitQuizReview, updateMyProfile } from './quizareApi';
+import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile } from './quizareApi';
 
 export type AppView =
   | 'discover'
@@ -109,7 +109,7 @@ interface QuizareContextValue {
   achievements: AchievementRecord[];
   auditLogs: AuditLogEntry[];
   getAnswerKeysForAuthorizedActor: (quizId: string) => QuizAnswerKey[];
-  registerForQuiz: (quizId: string, inviteCode?: string) => { ok: boolean; message: string };
+  registerForQuiz: (quizId: string, inviteCode?: string) => Promise<{ ok: boolean; message: string }>;
   createQuizWithQuestions: (params: {
     quiz: Omit<Quiz, 'id' | 'registeredCount' | 'reviewerApproved' | 'moderatorApproved' | 'questionFlags' | 'createdAtMs' | 'updatedAtMs'>;
     questions: QuizQuestionPublic[];
@@ -319,8 +319,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     if (!authReady || !firebaseUser) return;
     let active = true;
-    void Promise.all([fetchMyQuizWorkspace(), fetchEligibleMembers()])
-      .then(([workspace, eligibleMembers]) => {
+    void Promise.all([fetchMyQuizWorkspace(), fetchEligibleMembers(), fetchMyRegistrations()])
+      .then(([workspace, eligibleMembers, remoteRegistrations]) => {
         if (!active) return;
         setQuizzes((previous) => {
           const publicRemote = previous.filter((quiz) => quiz.visibility === 'PUBLIC');
@@ -333,6 +333,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         });
         setQuestionsByQuiz((previous) => ({ ...previous, ...workspace.questionsByQuiz }));
         setAnswerKeysByQuiz((previous) => ({ ...previous, ...workspace.answerKeysByQuiz }));
+        setRegistrations(remoteRegistrations);
         setUsers((previous) => {
           const currentProfile = previous.find((user) => user.uid === firebaseUser.uid);
           const members = eligibleMembers.map((member): UserProfile => ({
@@ -472,7 +473,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return answerKeysByQuiz[quizId] ?? [];
   };
 
-  const registerForQuiz = (quizId: string, inviteCode?: string) => {
+  const registerForQuiz = async (quizId: string, inviteCode?: string) => {
     const quiz = quizzes.find((q) => q.id === quizId);
     if (!quiz) return { ok: false, message: 'Quiz not found.' };
     if (!currentUser) {
@@ -480,57 +481,39 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return { ok: false, message: 'Please sign in to register.' };
     }
 
-    const eligibility = checkRegistrationEligibility(
-      quiz,
-      currentUser.uid,
-      registrations,
-      Date.now(),
-      inviteCode
-    );
-    if (!eligibility.allowed) {
-      return { ok: false, message: eligibility.reason || 'Not eligible to register.' };
+    if (firebaseUser) {
+      try {
+        const result = await registerForCompetition(quizId, inviteCode);
+        setRegistrations((previous) => [
+          result.registration,
+          ...previous.filter((item) => item.id !== result.registration.id),
+        ]);
+        setQuizzes((previous) => previous.map((item) => item.id === quizId
+          ? { ...item, registeredCount: result.registeredCount }
+          : item));
+        return { ok: true, message: result.message };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : 'Unable to register for this competition.' };
+      }
     }
 
-    const idempotencyKey = buildIdempotencyKey(quiz.id, currentUser.uid);
-    let tx: PaymentTransaction | undefined;
-    if (quiz.entryFeeMinor > 0) {
-      const adapter = new SandboxPaymentAdapter();
-      tx = adapter.createCheckoutSession({
-        quizId: quiz.id,
-        userId: currentUser.uid,
-        entryFeeMinor: quiz.entryFeeMinor,
-        currency: quiz.currency,
-        idempotencyKey,
-      });
-      setTransactions((prev) => [tx!, ...prev]);
-    }
+    // Local demo personas remain available for UI evaluation only.
+    const eligibility = checkRegistrationEligibility(quiz, currentUser.uid, registrations, Date.now(), inviteCode);
+    if (!eligibility.allowed) return { ok: false, message: eligibility.reason || 'Not eligible to register.' };
+    if (quiz.entryFeeMinor > 0) return { ok: false, message: 'Paid sandbox checkout is disabled. Use a free competition while payment processing is being implemented.' };
 
     const reg: QuizRegistration = {
       id: `reg_${quiz.id}_${currentUser.uid}`,
       quizId: quiz.id,
       userId: currentUser.uid,
       userName: currentUser.displayName,
-      paymentStatus: quiz.entryFeeMinor === 0 ? 'FREE_CONFIRMED' : 'SANDBOX_PAID',
-      transactionId: tx?.id,
+      paymentStatus: 'FREE_CONFIRMED',
       registeredAtMs: Date.now(),
     };
-
     setRegistrations((prev) => [reg, ...prev]);
-    setQuizzes((prev) =>
-      prev.map((q) => (q.id === quiz.id ? { ...q, registeredCount: q.registeredCount + 1 } : q))
-    );
-    appendAudit(
-      'REGISTRATION_CONFIRMED',
-      quiz.id,
-      `${currentUser.displayName} registered (${reg.paymentStatus}).`
-    );
-    return {
-      ok: true,
-      message:
-        quiz.entryFeeMinor === 0
-          ? 'Free registration confirmed.'
-          : 'Sandbox payment verified and seat confirmed.',
-    };
+    setQuizzes((prev) => prev.map((item) => item.id === quiz.id ? { ...item, registeredCount: item.registeredCount + 1 } : item));
+    appendAudit('REGISTRATION_CONFIRMED', quiz.id, `${currentUser.displayName} registered (FREE_CONFIRMED).`);
+    return { ok: true, message: 'Demo registration confirmed locally.' };
   };
 
   const createQuizWithQuestions: QuizareContextValue['createQuizWithQuestions'] = async ({
