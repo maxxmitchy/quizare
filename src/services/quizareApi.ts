@@ -1,5 +1,5 @@
 import { auth } from "./firebase";
-import type { Quiz, QuizAnswerKey, QuizQuestionPublic, UserProfile } from "../types/domain";
+import type { QuestionFlag, Quiz, QuizAnswerKey, QuizQuestionPublic, UserProfile } from "../types/domain";
 
 const API_BASE = (import.meta.env.VITE_QUIZARE_API_URL as string | undefined)?.replace(/\/$/, "");
 
@@ -78,7 +78,7 @@ export async function submitQuizReview(params: {
 }): Promise<{ message: string }> {
   return apiRequest(`/v1/quizzes/${encodeURIComponent(params.quizId)}/review`, {
     method: "POST",
-    body: JSON.stringify({ decision: params.decision, note: params.note }),
+    body: JSON.stringify({ decision: params.decision, note: params.note, flags: params.flags }),
   });
 }
 
