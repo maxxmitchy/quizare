@@ -57,7 +57,7 @@ export async function createQuizThroughApi(params: {
       sourceReference: key.sourceReference,
     };
   });
-  return apiRequest("/v1/quizzes", {
+  return apiRequest<{ quiz: Quiz; message: string }>("/v1/quizzes", {
     method: "POST",
     body: JSON.stringify({
       ...params.quiz,
