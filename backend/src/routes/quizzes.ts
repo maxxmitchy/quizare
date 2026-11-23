@@ -1,5 +1,6 @@
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import { FieldValue } from "firebase-admin/firestore";
+import { adminAuth } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
@@ -41,15 +42,18 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
   let moderatorProfile: FirebaseFirestore.DocumentData | undefined;
   let categoryData: FirebaseFirestore.DocumentData | undefined;
   try {
-    const [creatorSnapshot, reviewerSnapshot, moderatorSnapshot, categorySnapshot] = await Promise.all([
+    const [creatorSnapshot, reviewerSnapshot, moderatorSnapshot, categorySnapshot, reviewerAuth, moderatorAuth] = await Promise.all([
       adminDb.collection("users").doc(user.uid).get(),
       adminDb.collection("users").doc(input.reviewerId).get(),
       adminDb.collection("users").doc(input.moderatorId).get(),
       adminDb.collection("categories").doc(input.categoryId).get(),
+      adminAuth.getUser(input.reviewerId),
+      adminAuth.getUser(input.moderatorId),
     ]);
     if (!creatorSnapshot.exists) return fail(res, 422, "CREATOR_PROFILE_MISSING", "Complete your QUIZARE profile before creating a competition.");
     if (creatorSnapshot.data()?.suspended === true) return fail(res, 403, "ACCOUNT_SUSPENDED", "Suspended accounts cannot create competitions.");
     if (!reviewerSnapshot.exists || !moderatorSnapshot.exists) return fail(res, 422, "ASSIGNEE_NOT_FOUND", "Reviewer and moderator must be registered QUIZARE members.");
+    if (reviewerAuth.disabled || moderatorAuth.disabled || !reviewerAuth.emailVerified || !moderatorAuth.emailVerified) return fail(res, 422, "ASSIGNEE_NOT_ELIGIBLE", "Reviewer and moderator accounts must be active and email-verified.");
     reviewerProfile = reviewerSnapshot.data();
     moderatorProfile = moderatorSnapshot.data();
     if (reviewerProfile?.suspended === true || moderatorProfile?.suspended === true) return fail(res, 422, "ASSIGNEE_SUSPENDED", "Suspended members cannot be appointed to governance roles.");
