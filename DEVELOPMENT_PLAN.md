@@ -39,6 +39,8 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 - **Database & Security:** `firebase-blueprint.json` + Zero-Trust `firestore.rules` linted with `@firebase/eslint-plugin-security-rules`.
 
 *(See `ARCHITECTURE.md`, `FIREBASE_SETUP.md`, `SECURITY.md`, and `TESTING.md` for deep-dive specifications covering sections 4–22.)*
+- **Experience quality standard:** [`DESIGN_QUALITY_STANDARD.md`](./DESIGN_QUALITY_STANDARD.md) is mandatory for every user-facing feature and release; it defines premium UX principles, end-to-end journey reviews, accessibility/responsive checks, and the continuous improvement loop.
+
 
 ---
 
