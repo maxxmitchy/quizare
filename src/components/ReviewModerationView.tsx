@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -10,10 +10,12 @@ import {
 import { formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
 import type { QuestionFlag } from '../types/domain';
+import { reviewParticipantResult } from '../services/quizareApi';
 
 export const ReviewModerationView: React.FC = () => {
   const {
     currentUser,
+    isFirebaseAuthenticated,
     quizzes,
     questionsByQuiz,
     fairPlayCases,
@@ -32,13 +34,23 @@ export const ReviewModerationView: React.FC = () => {
   const [flaggedItems, setFlaggedItems] = useState<Record<string, QuestionFlag[]>>({});
 
   const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
+  const isGlobalModerator = isAdmin || (currentUser?.roles.includes('MODERATOR') ?? false);
   const reviewQueue = quizzes.filter((q) =>
-    (q.reviewerId === currentUser?.uid || isAdmin) && ['SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS'].includes(q.status)
+    q.reviewerId === currentUser?.uid && ['SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS'].includes(q.status)
   );
 
   const moderationQueue = quizzes.filter((q) =>
-    (q.moderatorId === currentUser?.uid || isAdmin) && ['APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE', 'COMPLETED'].includes(q.status)
+    (q.moderatorId === currentUser?.uid || isGlobalModerator) && ['APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE', 'COMPLETED'].includes(q.status)
   );
+  const fairPlayQueue = isGlobalModerator
+    ? fairPlayCases
+    : fairPlayCases.filter((item) => moderationQueue.some((quiz) => quiz.id === item.quizId));
+
+  useEffect(() => {
+    if (isGlobalModerator && !currentUser?.roles.includes('REVIEWER') && reviewQueue.length === 0) {
+      setWorkspaceTab('moderator');
+    }
+  }, [currentUser?.uid, isGlobalModerator, reviewQueue.length]);
 
   const handleAddFlag = (quizId: string, questionId: string) => {
     const reason = (flagReasons[questionId] || '').trim();
@@ -78,7 +90,7 @@ export const ReviewModerationView: React.FC = () => {
           {[
             { id: 'reviewer', label: `Reviewer (${reviewQueue.length})` },
             { id: 'moderator', label: `Moderator (${moderationQueue.length})` },
-            { id: 'fairplay', label: `FairPlay (${fairPlayCases.length})` },
+            { id: 'fairplay', label: `FairPlay (${fairPlayQueue.length})` },
           ].map((t) => (
             <button
               key={t.id}
@@ -338,7 +350,7 @@ export const ReviewModerationView: React.FC = () => {
             </span>
           </div>
 
-          {fairPlayCases.map((fp) => (
+          {fairPlayQueue.map((fp) => (
             <div
               key={fp.attemptId}
               className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3"
