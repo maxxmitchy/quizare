@@ -2,8 +2,10 @@ import "dotenv/config";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 
-const app = getApps()[0] ?? initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID ?? "cryptic-ward-440ks" });
-const db = getFirestore(app, process.env.FIRESTORE_DATABASE_ID ?? "ai-studio-64b257f1-93a4-4ac2-a669-878a6d1ddc00");
+const projectId = process.env.FIREBASE_PROJECT_ID?.trim() || "quizare-prod";
+const databaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || "(default)";
+const app = getApps()[0] ?? initializeApp({ projectId });
+const db = getFirestore(app, databaseId);
 
 const categories = [
   { id: "cat-medical", name: "Medical and Health Sciences", description: "Clinical diagnostics, pharmacology, anatomy, physiology, and public health.", subcategories: ["Pharmacology", "Internal Medicine", "Anatomy", "Epidemiology"], tags: ["clinical", "usmle", "medicine", "health"] },
@@ -32,7 +34,7 @@ async function main() {
     }, { merge: true });
   }
   await batch.commit();
-  process.stdout.write(`Seeded or reconciled ${categories.length} official QUIZARE categories.\n`);
+  process.stdout.write(`Seeded or reconciled ${categories.length} official QUIZARE categories in ${projectId}/${databaseId}.\n`);
 }
 
 main().catch((error: unknown) => {
