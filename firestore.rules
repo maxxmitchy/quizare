@@ -34,21 +34,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    // Temporary bootstrap administrator retained to avoid locking out the
-    // existing operator before a UID/custom-claim migration is provisioned.
-    // Replace this email-based bootstrap with a trusted admin claim/document
-    // as a separate migration, then remove the fallback.
-    function isBootstrappedAdmin() {
+    // Privileged browser reads rely exclusively on verified Firebase custom claims.
+    // Role documents and profile fields are not authorization sources.
+    function isAdmin() {
       return isVerifiedUser() && (
         (('admin' in request.auth.token) && request.auth.token.admin == true) ||
-        request.auth.token.email == 'chinedumaduemezia6@gmail.com'
-      );
-    }
-
-    function isAdmin() {
-      return isBootstrappedAdmin() || (
-        isVerifiedUser() &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        (('roles' in request.auth.token) && request.auth.token.roles.hasAny(['ADMIN']))
       );
     }
 
