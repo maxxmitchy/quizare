@@ -59,9 +59,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     }
 
     const questionSnapshot = await quizRef.collection("questions").orderBy("orderIndex").get();
-    const questions = questionSnapshot.docs
-      .filter((item) => item.data().includeInPool !== false)
-      .map((item) => item.id);
+    const questions = questionSnapshot.docs.map((item) => item.id);
     if (questions.length !== Number(quiz.questionCount)) {
       return fail(res, 409, "QUESTION_SET_UNAVAILABLE", "The approved question set is incomplete. Contact the competition host.");
     }
