@@ -381,3 +381,15 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] Verify that API/Firestore failures show errors or empty states and never fall back to fabricated records.
 
 **Release rule:** Demo fixtures may be used by automated tests only. Never seed or display fabricated participants, attempts, rankings, transactions, discussions, or moderation history in a production-facing session.
+
+
+### Cloud Run readiness hardening — 24 November 2026
+
+- [x] Keep billing disabled; confirmed `quizare-prod` reports `billingEnabled: false` and no linked billing account. Cloud Run deployment remains blocked by the owner's explicit no-billing decision.
+- [x] Separate liveness from readiness: `/health/live` confirms the HTTP process is serving; `/health/ready` now performs a read-only Firestore document lookup through Firebase Admin.
+- [x] Return HTTP 503 with a generic dependency error when Firestore readiness fails; do not expose IAM, credential, or provider details.
+- [x] Add injectable readiness probes and tests for both healthy and unavailable dependency outcomes.
+- [ ] Pull the latest `main` and run backend typecheck, tests, and build locally.
+- [ ] Once billing is separately authorized, provision a least-privilege Cloud Run runtime identity, deploy, and verify the real readiness probe against `quizare-prod`.
+
+**Status:** Readiness implementation committed to `main`; local verification is pending. No billing account was linked, no APIs were enabled, and no Cloud Run resources were created.
