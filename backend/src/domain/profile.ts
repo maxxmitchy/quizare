@@ -14,7 +14,7 @@ export function validateProfileInput(input: unknown):
   }
   const value = input as Record<string, unknown>;
   const displayName = typeof value.displayName === "string" ? value.displayName.trim() : "";
-  const handle = typeof value.handle === "string" ? value.handle.trim().replace(/^@/, "") : "";
+  const handle = typeof value.handle === "string" ? value.handle.trim().replace(/^@/, "").toLowerCase() : "";
   const bio = typeof value.bio === "string" ? value.bio.trim() : "";
 
   if (displayName.length < 2 || displayName.length > 80) {
