@@ -41,6 +41,16 @@ describe("QUIZARE API foundation", () => {
     assert.equal(update.status, 401);
   });
 
+  it("protects community discussions, replies, follows and reports with verified authentication", async () => {
+    const reads = await request(app).get("/v1/community/discussions");
+    const create = await request(app).post("/v1/community/discussions").send({ title: "A useful discussion", body: "A sufficiently detailed discussion prompt.", categoryId: "cat-test" });
+    const reply = await request(app).post("/v1/community/discussions/thread_test/comments").send({ body: "A reply." });
+    const follow = await request(app).post("/v1/community/discussions/thread_test/follow").send({});
+    const report = await request(app).post("/v1/community/reports").send({ targetType: "DISCUSSION", targetId: "thread_test", reason: "This needs review." });
+    const queue = await request(app).get("/v1/community/reports");
+    for (const response of [reads, create, reply, follow, report, queue]) assert.equal(response.status, 401);
+  });
+
   it("returns only verified identity claims for a valid token", async () => {
     const protectedApp = express();
     protectedApp.get("/me", createRequireAuth(async (token) => {
