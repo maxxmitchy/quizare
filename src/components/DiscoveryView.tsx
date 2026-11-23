@@ -157,8 +157,6 @@ export const DiscoveryView: React.FC = () => {
 
   const featured = publicQuizzes.find((quiz) => quiz.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved && quiz.moderatorApproved) ?? publicQuizzes[0];
   const approvedCategories = categories.filter((item) => item.moderationStatus === 'APPROVED');
-  const closingSoon = publicQuizzes.filter((quiz) => quiz.status === 'REGISTRATION_OPEN' && quiz.registrationDeadlineMs > now && quiz.registrationDeadlineMs - now <= 86_400_000).length;
-  const activeCount = publicQuizzes.filter((quiz) => quiz.status === 'REGISTRATION_OPEN').length;
   const recentDiscussions = [...discussions].sort((a, b) => b.createdAtMs - a.createdAtMs).slice(0, 3);
 
   const resetFilters = () => { setSearch(''); setCategory('ALL'); setDifficulty('ALL'); setFee('ALL'); setStatus('ALL'); };
@@ -189,11 +187,6 @@ export const DiscoveryView: React.FC = () => {
                 <button type="button" onClick={() => navigate('create')} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#172D29]/20 bg-white/50 px-5 text-sm font-semibold text-[#172D29] transition hover:bg-white dark:border-white/15 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] sm:w-auto">
                   Stage your own challenge <ArrowUpRight className="h-4 w-4" />
                 </button>
-              </div>
-              <div className="mt-8 grid max-w-[530px] grid-cols-3 gap-3 border-t border-[#172D29]/15 pt-5 dark:border-white/10">
-                <div className="min-w-0"><p className="font-display text-2xl font-semibold tracking-tight text-[#B7834B] dark:text-[#F3B76B] sm:text-3xl">{activeCount}</p><p className="mt-1 text-[9px] uppercase leading-4 tracking-[0.13em] text-[#858E87] dark:text-white/50 sm:text-[10px]">Open arenas</p></div>
-                <div className="min-w-0"><p className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{closingSoon}</p><p className="mt-1 text-[9px] uppercase leading-4 tracking-[0.13em] text-[#858E87] dark:text-white/50 sm:text-[10px]">Closing soon</p></div>
-                <div className="min-w-0"><p className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{approvedCategories.length}</p><p className="mt-1 text-[9px] uppercase leading-4 tracking-[0.13em] text-[#858E87] dark:text-white/50 sm:text-[10px]">Disciplines</p></div>
               </div>
             </div>
             <div className="min-w-0 self-center lg:pl-1">
