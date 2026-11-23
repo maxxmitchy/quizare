@@ -122,10 +122,6 @@ interface QuizareContextValue {
     reason: string;
   }) => Promise<void>;
   resolveReport: (reportId: string, status: 'RESOLVED' | 'DISMISSED') => Promise<void>;
-  proposeCustomCategory: (name: string, description: string) => Category;
-  moderateCategory: (categoryId: string, status: 'APPROVED' | 'REJECTED') => void;
-  updateUserRoles: (uid: string, roles: UserRole[]) => void;
-  toggleUserSuspension: (uid: string) => void;
   toastMessage: { text: string; tone: 'neutral' | 'success' | 'error' } | null;
   showToast: (text: string, tone?: 'neutral' | 'success' | 'error') => void;
 }
@@ -150,7 +146,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Production state is empty until authoritative Firebase/API records arrive.
   const [users, setUsers] = useState<UserProfile[]>([]);
-  const [categories, setCategories] = useState<Category[]>(OFFICIAL_CATEGORIES);
+  const [categories] = useState<Category[]>(OFFICIAL_CATEGORIES);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [questionsByQuiz, setQuestionsByQuiz] = useState<Record<string, QuizQuestionPublic[]>>({});
   const [answerKeysByQuiz, setAnswerKeysByQuiz] = useState<Record<string, QuizAnswerKey[]>>({});
@@ -585,47 +581,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } catch (error) { showToast(error instanceof Error ? error.message : 'Report could not be updated.', 'error'); }
   };
 
-  const proposeCustomCategory = (name: string, description: string): Category => {
-    if (!firebaseUser || !currentUser) throw new Error('Sign in to propose a category.');
-    const cleanName = name.trim();
-    const id = `cat-${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}-${Date.now().toString(36).slice(-3)}`;
-    const cat: Category = {
-      id,
-      name: cleanName,
-      description: description.trim() || 'Community-proposed specialized category.',
-      subcategories: ['Custom Topic'],
-      tags: ['custom'],
-      isOfficial: false,
-      moderationStatus: 'PENDING_MODERATION',
-      createdBy: currentUser?.uid || 'anonymous',
-    };
-    setCategories((prev) => [...prev, cat]);
-    appendAudit('CUSTOM_CATEGORY_PROPOSED', id, `Proposed custom category "${cleanName}".`);
-    return cat;
-  };
-
-  const moderateCategory = (categoryId: string, status: 'APPROVED' | 'REJECTED') => {
-    if (!firebaseUser) { showToast('Category moderation requires the trusted admin API.', 'error'); return; }
-    setCategories((prev) =>
-      prev.map((c) => (c.id === categoryId ? { ...c, moderationStatus: status } : c))
-    );
-    appendAudit(`CATEGORY_${status}`, categoryId, `Admin set category moderation status to ${status}.`);
-  };
-
-  const updateUserRoles = (uid: string, roles: UserRole[]) => {
-    if (!firebaseUser) { showToast('Role changes require the trusted admin API.', 'error'); return; }
-    setUsers((prev) => prev.map((u) => (u.uid === uid ? { ...u, roles } : u)));
-    appendAudit('USER_ROLES_UPDATED', uid, `Updated roles to ${roles.join(', ')}.`);
-  };
-
-  const toggleUserSuspension = (uid: string) => {
-    if (!firebaseUser) { showToast('Account suspension requires the trusted admin API.', 'error'); return; }
-    setUsers((prev) =>
-      prev.map((u) => (u.uid === uid ? { ...u, suspended: !u.suspended } : u))
-    );
-    appendAudit('USER_SUSPENSION_TOGGLED', uid, `Toggled account suspension status.`);
-  };
-
   return (
     <QuizareContext.Provider
       value={{
@@ -670,10 +625,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         toggleFollowDiscussion,
         createReport,
         resolveReport,
-        proposeCustomCategory,
-        moderateCategory,
-        updateUserRoles,
-        toggleUserSuspension,
         toastMessage,
         showToast,
       }}
