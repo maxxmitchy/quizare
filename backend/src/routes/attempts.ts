@@ -172,6 +172,7 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
       },
       startedAtMs,
       expiresAtMs: startedAtMs + timerSeconds * 1000,
+      serverNowMs: Date.now(),
     });
   } catch (error) {
     next(error);
