@@ -22,6 +22,7 @@ The API listens on port 8080 by default. For local Firebase Authentication verif
 | `NODE_ENV` | No | `development` locally; Cloud Run sets `production` |
 | `PORT` | No | HTTP port; defaults to 8080 |
 | `FIREBASE_PROJECT_ID` | Production | Firebase project ID; must match the app's Firebase project |
+| `FIRESTORE_DATABASE_ID` | No | Named Firestore database ID; defaults to the app's configured `ai-studio-64b257f1-93a4-4ac2-a669-878a6d1ddc00` database |
 | `CORS_ORIGINS` | Production | Comma-separated exact HTTPS origins allowed to call the API |
 
 Production startup intentionally fails when the Firebase project ID or trusted CORS origins are missing.
@@ -73,7 +74,7 @@ gcloud run deploy quizare-api \
   --source . \
   --region YOUR_CLOUD_RUN_REGION \
   --service-account YOUR_RUNTIME_SERVICE_ACCOUNT \
-  --set-env-vars NODE_ENV=production,FIREBASE_PROJECT_ID=cryptic-ward-440ks,CORS_ORIGINS=https://YOUR_QUIZARE_WEB_ORIGIN \
+  --set-env-vars NODE_ENV=production,FIREBASE_PROJECT_ID=cryptic-ward-440ks,FIRESTORE_DATABASE_ID=ai-studio-64b257f1-93a4-4ac2-a669-878a6d1ddc00,CORS_ORIGINS=https://YOUR_QUIZARE_WEB_ORIGIN \
   --allow-unauthenticated
 ``
 
