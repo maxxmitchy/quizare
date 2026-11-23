@@ -65,6 +65,7 @@ describe("QUIZARE API foundation", () => {
     const review = await request(app).post("/v1/results/quizzes/quiz_test/attempts/attempt_test/review").send({ decision: "CLEARED", note: "Reviewed and verified." });
     const finalize = await request(app).post("/v1/results/quizzes/quiz_test/finalize").send({});
     const leaderboard = await request(app).get("/v1/results/quizzes/quiz_test/leaderboard");
+    const appeal = await request(app).post("/v1/results/attempts/attempt_test/appeal").send({ reason: "I would like this reviewed." });
     const myResults = await request(app).get("/v1/results/mine");
     const create = await request(app).post("/v1/quizzes").send({});
     assert.equal(mine.status, 401);
@@ -79,6 +80,7 @@ describe("QUIZARE API foundation", () => {
     assert.equal(review.status, 401);
     assert.equal(finalize.status, 401);
     assert.equal(leaderboard.status, 401);
+    assert.equal(appeal.status, 401);
     assert.equal(myResults.status, 401);
     assert.equal(create.status, 401);
   });
