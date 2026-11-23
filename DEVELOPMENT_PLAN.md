@@ -2,7 +2,7 @@
 
 > **Working Product Name:** `QUIZARE` (configurable via `src/config/brand.ts`)  
 > **Philosophy:** LEARN. CHALLENGE. COMPETE. DISCUSS. WIN.  
-> **Target Environment:** React + TypeScript + Vite + Tailwind CSS + Firebase Spark Plan (Auth + Firestore)
+> **Target Environment:** React + TypeScript + Vite + Tailwind CSS + Firebase Authentication/Firestore + trusted Node.js API on Google Cloud Run (Blaze billing required for production server operations)
 
 ---
 
