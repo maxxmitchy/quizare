@@ -279,15 +279,15 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(forbiddenRoleChange.status, 403);
 
   const promote = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
-    .set(auth(admin)).send({ roles: ["REVIEWER", "MODERATOR"] });
+    .set(auth(admin)).send({ roles: ["REVIEWER", "MODERATOR", "ADMIN"] });
   assert.equal(promote.status, 200);
   const persistentAssignment = await adminDb.collection("role_assignments").doc(target.uid).get();
-  assert.deepEqual(persistentAssignment.data()?.roles, ["REVIEWER", "MODERATOR"]);
+  assert.deepEqual(persistentAssignment.data()?.roles, ["REVIEWER", "MODERATOR", "ADMIN"]);
   const roleAudit = await adminDb.collection("audit_logs").where("targetId", "==", target.uid).get();
   assert.ok(roleAudit.docs.some((entry) => entry.data().action === "USER_ROLES_UPDATED"));
   let targetRecord = await adminAuth.getUser(target.uid);
-  assert.deepEqual(targetRecord.customClaims?.roles, ["LEGACY", "REVIEWER", "MODERATOR"]);
-  assert.equal(targetRecord.customClaims?.admin, false);
+  assert.deepEqual(targetRecord.customClaims?.roles, ["LEGACY", "REVIEWER", "MODERATOR", "ADMIN"]);
+  assert.equal(targetRecord.customClaims?.admin, true);
   assert.equal(targetRecord.customClaims?.betaTester, true);
 
   const staleTokenResponse = await request(app).get("/v1/me").set(auth(target));
@@ -296,7 +296,20 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const promotedToken = await signIn(target.email, target.password);
   const promotedIdentity = await request(app).get("/v1/me").set({ Authorization: `Bearer ${promotedToken}` });
   assert.equal(promotedIdentity.status, 200);
-  assert.deepEqual(promotedIdentity.body.roles, ["LEGACY", "REVIEWER", "MODERATOR"]);
+  assert.deepEqual(promotedIdentity.body.roles, ["LEGACY", "REVIEWER", "MODERATOR", "ADMIN"]);
+  assert.equal(promotedIdentity.body.admin, true);
+  const promotedAdminAccess = await request(app).get("/v1/admin/users").set({ Authorization: `Bearer ${promotedToken}` });
+  assert.equal(promotedAdminAccess.status, 200);
+
+  const demoteTarget = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
+    .set(auth(admin)).send({ roles: ["REVIEWER", "MODERATOR"] });
+  assert.equal(demoteTarget.status, 200);
+  targetRecord = await adminAuth.getUser(target.uid);
+  assert.deepEqual(targetRecord.customClaims?.roles, ["LEGACY", "REVIEWER", "MODERATOR"]);
+  assert.equal(targetRecord.customClaims?.admin, false);
+  const demotedTargetToken = await signIn(target.email, target.password);
+  const demotedTargetAccess = await request(app).get("/v1/admin/users").set({ Authorization: `Bearer ${demotedTargetToken}` });
+  assert.equal(demotedTargetAccess.status, 403);
 
   const revoke = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
     .set(auth(admin)).send({ roles: [] });
