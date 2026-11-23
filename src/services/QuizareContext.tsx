@@ -60,7 +60,7 @@ import { calculateFeeBreakdown } from '../domain/payments';
 import { buildLeaderboard } from '../domain/scoring';
 import { evaluateFairPlayRisk } from '../domain/fairplay';
 import { canTransitionQuizStatus, type ActorRoleForTransition } from '../domain/workflow';
-import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile } from './quizareApi';
+import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile, fetchCommunityWorkspace, createDiscussionThroughApi, addDiscussionCommentThroughApi, toggleDiscussionFollowThroughApi, createReportThroughApi, fetchModerationReportsThroughApi, updateReportThroughApi } from './quizareApi';
 
 export type AppView =
   | 'discover'
@@ -147,16 +147,16 @@ interface QuizareContextValue {
     title: string;
     body: string;
     isAnnouncement?: boolean;
-  }) => void;
-  addDiscussionComment: (discussionId: string, body: string) => void;
-  toggleFollowDiscussion: (discussionId: string) => void;
+  }) => Promise<void>;
+  addDiscussionComment: (discussionId: string, body: string) => Promise<void>;
+  toggleFollowDiscussion: (discussionId: string) => Promise<void>;
   createReport: (params: {
     targetType: ReportRecord['targetType'];
     targetId: string;
     targetLabel: string;
     reason: string;
-  }) => void;
-  resolveReport: (reportId: string, status: 'RESOLVED' | 'DISMISSED') => void;
+  }) => Promise<void>;
+  resolveReport: (reportId: string, status: 'RESOLVED' | 'DISMISSED') => Promise<void>;
   proposeCustomCategory: (name: string, description: string) => Category;
   moderateCategory: (categoryId: string, status: 'APPROVED' | 'REJECTED') => void;
   updateUserRoles: (uid: string, roles: UserRole[]) => void;
@@ -351,6 +351,21 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       .catch((error: unknown) => {
         if (active) console.warn('Trusted quiz workspace is not available yet:', error);
       });
+    return () => { active = false; };
+  }, [authReady, firebaseUser]);
+
+  // Hydrate trusted community content and moderation reports for authenticated users.
+  useEffect(() => {
+    if (!authReady || !firebaseUser) return;
+    let active = true;
+    void fetchCommunityWorkspace().then((workspace) => {
+      if (!active) return;
+      setDiscussions(workspace.discussions);
+      setComments(workspace.comments);
+      setFollowedDiscussionIds(workspace.followedDiscussionIds);
+    }).catch((error: unknown) => { if (active) console.warn('Community workspace could not be loaded:', error); });
+    void fetchModerationReportsThroughApi().then((remoteReports) => { if (active) setReports(remoteReports); })
+      .catch(() => { /* The moderation queue is intentionally admin-only. */ });
     return () => { active = false; };
   }, [authReady, firebaseUser]);
 
@@ -820,88 +835,42 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     showToast('Appeal submitted to moderation team.', 'success');
   };
 
-  const createDiscussionThread: QuizareContextValue['createDiscussionThread'] = ({
-    scope,
-    quizId,
-    categoryId,
-    title,
-    body,
-    isAnnouncement,
-  }) => {
-    if (!currentUser) {
-      setAuthModalOpen(true);
+  const createDiscussionThread: QuizareContextValue['createDiscussionThread'] = async (params) => {
+    if (!currentUser) { setAuthModalOpen(true); return; }
+    if (firebaseUser) {
+      try { const thread = await createDiscussionThroughApi(params); setDiscussions((prev) => [thread, ...prev.filter((item) => item.id !== thread.id)]); showToast('Discussion published.', 'success'); }
+      catch (error) { showToast(error instanceof Error ? error.message : 'Discussion could not be published.', 'error'); }
       return;
     }
-    const category = categories.find((c) => c.id === categoryId);
-    const thread: DiscussionThread = {
-      id: `disc_${Date.now().toString(36)}`,
-      scope,
-      quizId,
-      categoryId,
-      categoryName: category?.name || 'General Knowledge',
-      title: title.trim(),
-      body: body.trim(),
-      authorId: currentUser.uid,
-      authorName: currentUser.displayName,
-      isPinned: false,
-      isAnnouncement: Boolean(isAnnouncement),
-      followersCount: 1,
-      createdAtMs: Date.now(),
-    };
-    setDiscussions((prev) => [thread, ...prev]);
-    showToast('Discussion published.', 'success');
+    const category = categories.find((item) => item.id === params.categoryId);
+    const thread: DiscussionThread = { id: `disc_${Date.now().toString(36)}`, scope: params.scope, quizId: params.quizId, categoryId: params.categoryId, categoryName: category?.name || 'General Knowledge', title: params.title.trim(), body: params.body.trim(), authorId: currentUser.uid, authorName: currentUser.displayName, isPinned: false, isAnnouncement: false, followersCount: 1, createdAtMs: Date.now() };
+    setDiscussions((prev) => [thread, ...prev]); showToast('Discussion published in demo mode.', 'success');
   };
 
-  const addDiscussionComment = (discussionId: string, body: string) => {
-    if (!currentUser) {
-      setAuthModalOpen(true);
-      return;
-    }
-    const comment: DiscussionComment = {
-      id: `cmt_${Date.now().toString(36)}`,
-      discussionId,
-      authorId: currentUser.uid,
-      authorName: currentUser.displayName,
-      authorRole: currentUser.roles.includes('MODERATOR') ? 'Moderator' : undefined,
-      body: body.trim(),
-      createdAtMs: Date.now(),
-    };
+  const addDiscussionComment = async (discussionId: string, body: string) => {
+    if (!currentUser) { setAuthModalOpen(true); return; }
+    if (firebaseUser) { try { const comment = await addDiscussionCommentThroughApi(discussionId, body); setComments((prev) => [...prev, comment]); } catch (error) { showToast(error instanceof Error ? error.message : 'Reply could not be posted.', 'error'); } return; }
+    const comment: DiscussionComment = { id: `cmt_${Date.now().toString(36)}`, discussionId, authorId: currentUser.uid, authorName: currentUser.displayName, authorRole: currentUser.roles.includes('MODERATOR') ? 'Moderator' : undefined, body: body.trim(), createdAtMs: Date.now() };
     setComments((prev) => [...prev, comment]);
   };
 
-  const toggleFollowDiscussion = (discussionId: string) => {
+  const toggleFollowDiscussion = async (discussionId: string) => {
+    if (firebaseUser) { try { const result = await toggleDiscussionFollowThroughApi(discussionId); setFollowedDiscussionIds((prev) => result.following ? [...new Set([...prev, discussionId])] : prev.filter((id) => id !== discussionId)); setDiscussions((prev) => prev.map((item) => item.id === discussionId ? { ...item, followersCount: result.followersCount } : item)); } catch (error) { showToast(error instanceof Error ? error.message : 'Follow status could not be updated.', 'error'); } return; }
     const exists = followedDiscussionIds.includes(discussionId);
-    setFollowedDiscussionIds((prev) =>
-      exists ? prev.filter((id) => id !== discussionId) : [...prev, discussionId]
-    );
-    setDiscussions((prev) =>
-      prev.map((d) =>
-        d.id === discussionId
-          ? { ...d, followersCount: Math.max(0, d.followersCount + (exists ? -1 : 1)) }
-          : d
-      )
-    );
+    setFollowedDiscussionIds((prev) => exists ? prev.filter((id) => id !== discussionId) : [...prev, discussionId]);
+    setDiscussions((prev) => prev.map((item) => item.id === discussionId ? { ...item, followersCount: Math.max(0, item.followersCount + (exists ? -1 : 1)) } : item));
   };
 
-  const createReport: QuizareContextValue['createReport'] = (params) => {
-    if (!currentUser) {
-      setAuthModalOpen(true);
-      return;
-    }
-    const report: ReportRecord = {
-      id: `rep_${Date.now().toString(36)}`,
-      ...params,
-      reporterId: currentUser.uid,
-      reporterName: currentUser.displayName,
-      status: 'OPEN',
-      createdAtMs: Date.now(),
-    };
-    setReports((prev) => [report, ...prev]);
-    showToast('Report submitted for moderation review.', 'neutral');
+  const createReport: QuizareContextValue['createReport'] = async (params) => {
+    if (!currentUser) { setAuthModalOpen(true); return; }
+    if (firebaseUser) { try { await createReportThroughApi(params); showToast('Report submitted for moderation review.', 'success'); } catch (error) { showToast(error instanceof Error ? error.message : 'Report could not be submitted.', 'error'); } return; }
+    const report: ReportRecord = { id: `rep_${Date.now().toString(36)}`, ...params, reporterId: currentUser.uid, reporterName: currentUser.displayName, status: 'OPEN', createdAtMs: Date.now() };
+    setReports((prev) => [report, ...prev]); showToast('Report submitted in demo mode.', 'neutral');
   };
 
-  const resolveReport = (reportId: string, status: 'RESOLVED' | 'DISMISSED') => {
-    setReports((prev) => prev.map((r) => (r.id === reportId ? { ...r, status } : r)));
+  const resolveReport = async (reportId: string, status: 'RESOLVED' | 'DISMISSED') => {
+    if (firebaseUser) { try { await updateReportThroughApi(reportId, status); setReports((prev) => prev.map((report) => report.id === reportId ? { ...report, status } : report)); showToast(`Report marked ${status.toLowerCase()}.`, 'success'); } catch (error) { showToast(error instanceof Error ? error.message : 'Report could not be updated.', 'error'); } return; }
+    setReports((prev) => prev.map((report) => report.id === reportId ? { ...report, status } : report));
     appendAudit(`REPORT_${status}`, reportId, `Admin marked report ${status.toLowerCase()}.`);
   };
 
