@@ -12,6 +12,7 @@ if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65_535) {
   throw new Error("PORT must be a valid TCP port between 1 and 65535.");
 }
 const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
+const firestoreDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || "ai-studio-64b257f1-93a4-4ac2-a669-878a6d1ddc00";
 
 if (nodeEnv === "production" && !projectId) {
   throw new Error("FIREBASE_PROJECT_ID is required in production.");
@@ -27,6 +28,7 @@ export const config = Object.freeze({
   isProduction: nodeEnv === "production",
   port: parsedPort,
   projectId,
+  firestoreDatabaseId,
   allowedOrigins,
   jsonLimit: "32kb",
   rateLimitWindowMs: 60_000,
