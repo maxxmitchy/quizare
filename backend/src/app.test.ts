@@ -57,11 +57,17 @@ describe("QUIZARE API foundation", () => {
     const directory = await request(app).get("/v1/users/eligible");
     const registrations = await request(app).get("/v1/registrations/mine");
     const register = await request(app).post("/v1/quizzes/quiz_test/register").send({});
+    const startAttempt = await request(app).post("/v1/attempts/quizzes/quiz_test/start").send({});
+    const question = await request(app).get("/v1/attempts/attempt_test/question");
+    const answer = await request(app).post("/v1/attempts/attempt_test/answer").send({ selectedOptionIndex: 0 });
     const create = await request(app).post("/v1/quizzes").send({});
     assert.equal(mine.status, 401);
     assert.equal(directory.status, 401);
     assert.equal(registrations.status, 401);
     assert.equal(register.status, 401);
+    assert.equal(startAttempt.status, 401);
+    assert.equal(question.status, 401);
+    assert.equal(answer.status, 401);
     assert.equal(create.status, 401);
   });
 
