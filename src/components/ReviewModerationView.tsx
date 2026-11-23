@@ -52,6 +52,27 @@ export const ReviewModerationView: React.FC = () => {
     }
   }, [currentUser?.uid, isGlobalModerator, reviewQueue.length]);
 
+  const handleFairPlayDecision = async (
+    item: (typeof fairPlayCases)[number],
+    decision: 'CLEARED' | 'DISQUALIFIED',
+    note: string,
+  ) => {
+    if (isFirebaseAuthenticated) {
+      try {
+        const result = await reviewParticipantResult(item.quizId, item.attemptId, decision, note);
+        showToast(result.message, 'success');
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'Unable to save the trusted FairPlay decision.', 'error');
+      }
+      return;
+    }
+    resolveFairPlayCase(
+      item.attemptId,
+      decision === 'CLEARED' ? 'CLEARED_BY_MODERATOR' : 'DISQUALIFIED_BY_MODERATOR',
+      note,
+    );
+  };
+
   const handleAddFlag = (quizId: string, questionId: string) => {
     const reason = (flagReasons[questionId] || '').trim();
     if (!reason) return;
@@ -385,7 +406,7 @@ export const ReviewModerationView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() =>
-                    resolveFairPlayCase(fp.attemptId, 'CLEARED_BY_MODERATOR', 'Reviewed evidence; network drop explanation accepted.')
+                    void handleFairPlayDecision(fp, 'CLEARED', 'Reviewed evidence; network drop explanation accepted.')
                   }
                   className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-700"
                 >
@@ -394,7 +415,7 @@ export const ReviewModerationView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() =>
-                    resolveFairPlayCase(fp.attemptId, 'DISQUALIFIED_BY_MODERATOR', 'Confirmed session anomaly after moderator review.')
+                    void handleFairPlayDecision(fp, 'DISQUALIFIED', 'Confirmed session anomaly after moderator review.')
                   }
                   className="rounded-lg border border-red-300 px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400"
                 >
@@ -404,8 +425,8 @@ export const ReviewModerationView: React.FC = () => {
             </div>
           ))}
 
-          {/* Recent Auditable Activity Log */}
-          <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3">
+          {/* Administrator-only audit history; moderator decisions remain individually audited by the API. */}
+          {isAdmin && <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3">
             <h3 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
               Governance Audit Trail
             </h3>
@@ -423,7 +444,7 @@ export const ReviewModerationView: React.FC = () => {
                 </div>
               ))}
             </div>
-          </div>
+          </div>}
         </section>
       )}
     </main>
