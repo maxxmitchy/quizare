@@ -302,14 +302,29 @@ export const QuizDetailsView: React.FC = () => {
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
                     Registration confirmed
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate('live-arena', quiz.id)}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
-                  >
-                    <Play className="h-4 w-4" />
-                    Enter Live Competition Arena
-                  </button>
+                  {quiz.status === 'COMPLETED' ? (
+                    <button
+                      type="button"
+                      onClick={() => navigate('results', quiz.id)}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23443D] dark:bg-[#F3B76B] dark:text-[#172D29]"
+                    >
+                      <Trophy className="h-4 w-4" />
+                      View Your Submitted Result
+                    </button>
+                  ) : quiz.status === 'LIVE' ? (
+                    <button
+                      type="button"
+                      onClick={() => navigate('live-arena', quiz.id)}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23443D] dark:bg-[#F3B76B] dark:text-[#172D29]"
+                    >
+                      <Play className="h-4 w-4" />
+                      Enter Live Competition Arena
+                    </button>
+                  ) : (
+                    <div className="rounded-lg border border-neutral-200 px-4 py-3 text-center text-xs text-neutral-500 dark:border-neutral-800">
+                      Your place is reserved. The competition has not started yet.
+                    </div>
+                  )}
                 </div>
               ) : (
                 <>
