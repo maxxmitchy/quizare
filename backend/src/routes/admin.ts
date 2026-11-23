@@ -1,0 +1,166 @@
+import { Router } from "express";
+import { FieldValue } from "firebase-admin/firestore";
+import { adminAuth, adminDb } from "../firebase.js";
+import { requireAuth } from "../middleware/require-auth.js";
+import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+
+export const adminRouter = Router();
+adminRouter.use(requireAuth, requireVerifiedEmail);
+
+const fail = (res: import("express").Response, status: number, code: string, message: string) =>
+  res.status(status).json({ error: { code, message } });
+const clean = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const roles = ["REVIEWER", "MODERATOR", "ADMIN"] as const;
+type ManagedRole = typeof roles[number];
+type Actor = NonNullable<Express.Request["firebaseUser"]>;
+const hasRole = (user: Actor, role: ManagedRole) =>
+  user.admin === true || (Array.isArray(user.roles) && user.roles.includes(role));
+const isAdmin = (user: Actor) => hasRole(user, "ADMIN");
+const isModerator = (user: Actor) => isAdmin(user) || hasRole(user, "MODERATOR");
+const actorName = (user: Actor) => clean(user.name || user.email?.split("@")[0] || "QUIZARE administrator", 80);
+const audit = (actor: Actor, action: string, targetId: string, summary: string) => ({
+  actorId: actor.uid, actorName: actorName(actor), action, targetId, summary,
+  createdAt: FieldValue.serverTimestamp(),
+});
+
+adminRouter.get("/users", async (req, res, next) => {
+  try {
+    if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const snapshot = await adminDb.collection("users").orderBy("displayName").limit(200).get();
+    const users = await Promise.all(snapshot.docs.map(async (doc) => {
+      const [authUser, assignment] = await Promise.all([
+        adminAuth.getUser(doc.id),
+        adminDb.collection("role_assignments").doc(doc.id).get(),
+      ]);
+      const data = doc.data();
+      return {
+        uid: doc.id, displayName: clean(data.displayName, 80) || "QUIZARE member",
+        handle: clean(data.handle, 40), email: authUser.email ?? null,
+        emailVerified: authUser.emailVerified, disabled: authUser.disabled,
+        suspended: data.suspended === true,
+        roles: Array.isArray(assignment.data()?.roles) ? assignment.data()!.roles : [],
+      };
+    }));
+    return res.json({ users });
+  } catch (error) { next(error); }
+});
+
+adminRouter.patch("/users/:uid/roles", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const uid = clean(req.params.uid, 128);
+    if (!uid || uid === actor.uid) return fail(res, 400, "SELF_ROLE_CHANGE_BLOCKED", "Administrators cannot change their own role assignments.");
+    if (!Array.isArray(req.body?.roles) || req.body.roles.some((role: unknown) => !roles.includes(role as ManagedRole))) {
+      return fail(res, 400, "INVALID_ROLES", "Roles must contain only REVIEWER, MODERATOR or ADMIN.");
+    }
+    const nextRoles = [...new Set(req.body.roles as ManagedRole[])];
+    const target = await adminAuth.getUser(uid);
+    if (target.disabled || !target.emailVerified) return fail(res, 422, "ACCOUNT_NOT_ELIGIBLE", "Only active, email-verified accounts can hold privileged roles.");
+    const currentClaims = target.customClaims ?? {};
+    const preservedRoles = Array.isArray(currentClaims.roles) ? currentClaims.roles.filter((role): role is string => typeof role === "string" && !roles.includes(role as ManagedRole)) : [];
+    const claimsRoles = [...new Set([...preservedRoles, ...nextRoles])];
+    const nextClaims = { ...currentClaims, roles: claimsRoles, admin: nextRoles.includes("ADMIN") };
+    await adminAuth.setCustomUserClaims(uid, nextClaims);
+    const batch = adminDb.batch();
+    const assignmentRef = adminDb.collection("role_assignments").doc(uid);
+    batch.set(assignmentRef, {
+      uid, roles: nextRoles, updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
+    });
+    batch.create(adminDb.collection("audit_logs").doc(), audit(actor, "USER_ROLES_UPDATED", uid, `Updated privileged roles for ${uid}: ${nextRoles.join(", ") || "none"}.`));
+    await batch.commit();
+    return res.json({ uid, roles: nextRoles, message: "Role assignments updated. The member must refresh their Firebase ID token." });
+  } catch (error) { next(error); }
+});
+
+adminRouter.patch("/users/:uid/suspension", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const uid = clean(req.params.uid, 128);
+    const suspended = req.body?.suspended;
+    const reason = clean(req.body?.reason, 500);
+    if (!uid || uid === actor.uid) return fail(res, 400, "SELF_SUSPENSION_BLOCKED", "Administrators cannot suspend or reinstate their own account.");
+    if (typeof suspended !== "boolean" || (suspended && reason.length < 8)) return fail(res, 400, "INVALID_SUSPENSION", "Provide a suspension state and a reason of at least eight characters when suspending.");
+    const target = await adminAuth.getUser(uid);
+    if (suspended && target.customClaims?.admin === true) return fail(res, 409, "ADMIN_SUSPENSION_REQUIRES_TRANSFER", "Transfer administrator access before suspending this administrator.");
+    await adminAuth.updateUser(uid, { disabled: suspended });
+    if (suspended) await adminAuth.revokeRefreshTokens(uid);
+    const batch = adminDb.batch();
+    batch.set(adminDb.collection("users").doc(uid), { suspended, suspensionReason: suspended ? reason : null, suspensionUpdatedBy: actor.uid, suspensionUpdatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    batch.create(adminDb.collection("audit_logs").doc(), audit(actor, suspended ? "USER_SUSPENDED" : "USER_REINSTATED", uid, suspended ? `Suspended account: ${reason}` : "Reinstated account."));
+    await batch.commit();
+    return res.json({ uid, suspended, message: suspended ? "Account suspended and refresh tokens revoked." : "Account reinstated." });
+  } catch (error) { next(error); }
+});
+
+adminRouter.post("/categories/proposals", async (req, res, next) => {
+  try {
+    const user = req.firebaseUser!;
+    const name = clean(req.body?.name, 70);
+    const description = clean(req.body?.description, 300);
+    const tags = Array.isArray(req.body?.tags) ? req.body.tags.map((tag: unknown) => clean(tag, 30)).filter(Boolean).slice(0, 8) : [];
+    if (name.length < 3 || description.length < 15) return fail(res, 400, "INVALID_CATEGORY_PROPOSAL", "Provide a category name and a description of at least 15 characters.");
+    const duplicate = await adminDb.collection("categories").where("nameLower", "==", name.toLowerCase()).limit(1).get();
+    if (!duplicate.empty) return fail(res, 409, "CATEGORY_EXISTS", "An approved or pending category with this name already exists.");
+    const ref = adminDb.collection("category_proposals").doc();
+    await ref.create({
+      id: ref.id, name, nameLower: name.toLowerCase(), description, tags, status: "PENDING",
+      proposedBy: user.uid, proposedByName: actorName(user),
+      createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    });
+    return res.status(201).json({ proposal: { id: ref.id, name, description, tags, status: "PENDING" } });
+  } catch (error) { next(error); }
+});
+
+adminRouter.get("/categories/proposals/mine", async (req, res, next) => {
+  try {
+    const snapshot = await adminDb.collection("category_proposals").where("proposedBy", "==", req.firebaseUser!.uid).limit(100).get();
+    return res.json({ proposals: snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id })) });
+  } catch (error) { next(error); }
+});
+
+adminRouter.get("/categories/proposals", async (req, res, next) => {
+  try {
+    if (!isModerator(req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Moderator access is required.");
+    const snapshot = await adminDb.collection("category_proposals").orderBy("createdAt", "desc").limit(200).get();
+    return res.json({ proposals: snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id })) });
+  } catch (error) { next(error); }
+});
+
+adminRouter.patch("/categories/proposals/:proposalId", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!isModerator(actor)) return fail(res, 403, "MODERATOR_REQUIRED", "Moderator access is required.");
+    const proposalId = clean(req.params.proposalId, 128);
+    const decision = req.body?.decision;
+    const note = clean(req.body?.note, 500);
+    if (!["APPROVED", "REJECTED"].includes(decision)) return fail(res, 400, "INVALID_DECISION", "Choose APPROVED or REJECTED.");
+    const ref = adminDb.collection("category_proposals").doc(proposalId);
+    await adminDb.runTransaction(async (tx) => {
+      const proposal = await tx.get(ref);
+      if (!proposal.exists) throw Object.assign(new Error("Category proposal not found."), { status: 404, code: "PROPOSAL_NOT_FOUND" });
+      if (proposal.data()?.status !== "PENDING") throw Object.assign(new Error("This proposal has already been decided."), { status: 409, code: "PROPOSAL_ALREADY_DECIDED" });
+      const data = proposal.data()!;
+      tx.update(ref, { status: decision, decisionNote: note, reviewedBy: actor.uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      if (decision === "APPROVED") {
+        const categoryRef = adminDb.collection("categories").doc(`cat_${proposalId}`);
+        tx.create(categoryRef, {
+          id: categoryRef.id, name: data.name, nameLower: data.nameLower, description: data.description,
+          tags: data.tags ?? [], subcategories: [], isOfficial: false, moderationStatus: "APPROVED",
+          createdBy: data.proposedBy, approvedBy: actor.uid, createdAt: FieldValue.serverTimestamp(),
+        });
+      }
+      tx.create(adminDb.collection("audit_logs").doc(), audit(actor, `CATEGORY_PROPOSAL_${decision}`, proposalId, `${decision.toLowerCase()} category proposal “${data.name}”. ${note}`.trim()));
+    });
+    return res.json({ proposalId, status: decision, message: `Category proposal ${decision.toLowerCase()}.` });
+  } catch (error) { next(error); }
+});
+
+adminRouter.get("/audit", async (req, res, next) => {
+  try {
+    if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const snapshot = await adminDb.collection("audit_logs").orderBy("createdAt", "desc").limit(250).get();
+    return res.json({ entries: snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id, createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 })) });
+  } catch (error) { next(error); }
+});
