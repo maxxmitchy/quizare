@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import request from "supertest";
+import { createApp } from "./app.js";
+import { createRequireAuth } from "./middleware/require-auth.js";
+
+const app = createApp();
+
+describe("QUIZARE API foundation", () => {
+  it("exposes a liveness endpoint without authentication", async () => {
+    const response = await request(app).get("/health/live");
+    assert.equal(response.status, 200);
+    assert.equal(response.body.status, "ok");
+  });
+
+  it("exposes a readiness endpoint without authentication", async () => {
+    const response = await request(app).get("/health/ready");
+    assert.equal(response.status, 200);
+    assert.equal(response.body.status, "ready");
+  });
+
+  it("rejects an unauthenticated identity request", async () => {
+    const response = await request(app).get("/v1/me");
+    assert.equal(response.status, 401);
+    assert.equal(response.body.error.code, "UNAUTHENTICATED");
+  });
+
+  it("rejects a malformed bearer token", async () => {
+    const response = await request(app).get("/v1/me").set("Authorization", "Bearer invalid");
+    assert.equal(response.status, 401);
+  });
+
+  it("returns only verified identity claims for a valid token", async () => {
+    const protectedApp = (await import("express")).default();
+    protectedApp.get("/me", createRequireAuth(async (token) => {
+      assert.equal(token, "valid-test-token");
+      return { uid: "user-123", email: "person@example.com", email_verified: true, roles: ["REVIEWER"] };
+    }), (req, res) => res.json({ uid: req.firebaseUser?.uid, roles: req.firebaseUser?.roles }));
+    const response = await request(protectedApp).get("/me").set("Authorization", "Bearer valid-test-token");
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, { uid: "user-123", roles: ["REVIEWER"] });
+  });
+
+  it("does not return internal details for unknown routes", async () => {
+    const response = await request(app).get("/v1/not-a-route");
+    assert.equal(response.status, 404);
+    assert.equal(response.body.error.code, "NOT_FOUND");
+  });
+});
