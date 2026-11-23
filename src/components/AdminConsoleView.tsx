@@ -14,11 +14,11 @@ type ManagedRole = ApiAdminUser['roles'][number];
 const MANAGED_ROLES: ManagedRole[] = ['REVIEWER', 'MODERATOR', 'ADMIN'];
 
 export const AdminConsoleView: React.FC = () => {
-  const { currentUser, setAuthModalOpen } = useQuizare();
+  const { currentUser, isFirebaseAuthenticated, setAuthModalOpen } = useQuizare();
   const currentUserId = currentUser?.uid ?? null;
   const roleKey = currentUser?.roles.join(',') ?? '';
-  const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
-  const isModerator = currentUser?.roles.includes('MODERATOR') ?? false;
+  const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
+  const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
   const [tab, setTab] = useState<'users' | 'categories' | 'reports' | 'transactions' | 'audit'>('users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
@@ -31,7 +31,7 @@ export const AdminConsoleView: React.FC = () => {
   const refresh = useCallback(async () => {
     setBusy(true); setError('');
     try {
-      if (!currentUserId) return;
+      if (!currentUserId || !isFirebaseAuthenticated) return;
       if (!isAdmin) {
         const nextProposals = await fetchCategoryProposals();
         setProposals(nextProposals);
@@ -47,11 +47,11 @@ export const AdminConsoleView: React.FC = () => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
     } finally { setBusy(false); }
-  }, [currentUserId, isAdmin]);
+  }, [currentUserId, isAdmin, isFirebaseAuthenticated]);
 
   useEffect(() => {
-    if (currentUserId && (isAdmin || isModerator)) void refresh();
-  }, [currentUserId, isAdmin, isModerator, refresh]);
+    if (isFirebaseAuthenticated && currentUserId && (isAdmin || isModerator)) void refresh();
+  }, [currentUserId, isAdmin, isModerator, isFirebaseAuthenticated, refresh]);
 
   useEffect(() => {
     if (isModerator && !isAdmin) setTab('categories');
