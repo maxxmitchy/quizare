@@ -8,8 +8,8 @@
    Brand name, currency formatting, fee basis points, timer bounds (`5–10s`), and registration cutoff (`24h`) are centralized so the platform can be rebranded or tuned without architectural rewrites.
 3. **Trusted-Server Boundary Readiness:**
    Operations that cannot be trusted to a browser client in production (real payment webhook verification, answer-key withholding during active rounds, authoritative question timestamps, and financial payout settlement) are cleanly isolated behind service interfaces.
-4. **Firebase Spark Free-Tier Honesty:**
-   No paid Cloud Functions or Blaze-only extensions are assumed in the skeleton. What works locally or via Firestore security rules is active today; what requires trusted server execution is clearly flagged and isolated.
+4. **Trusted Cloud Run Runtime:**
+   The production target is a dedicated Node.js/TypeScript API on Google Cloud Run using Firebase Admin SDK and Application Default Credentials. Browser clients authenticate with Firebase Auth and send ID tokens; the API verifies tokens and owns privileged Firestore operations. Local/demo state remains a development aid, never a production source of truth.
 
 ---
 
@@ -20,6 +20,15 @@
 ├── firestore.rules               # Hardened Zero-Trust Firestore Security Rules
 ├── security_spec.md              # Payload-first security specification ("Dirty Dozen")
 ├── DEVELOPMENT_PLAN.md           # Synchronized multi-phase roadmap
+├── backend/                     # Trusted Node.js API deployed to Cloud Run
+│   ├── Dockerfile
+│   ├── package.json
+│   ├── README.md
+│   └── src/
+│       ├── app.ts                # Express app, security middleware and routes
+│       ├── firebase.ts           # Firebase Admin SDK (ADC)
+│       ├── middleware/           # Firebase ID-token verification
+│       └── routes/               # Health and authenticated identity routes
 ├── src/
 │   ├── config/brand.ts           # Product identity, currency, and platform constants
 │   ├── types/domain.ts           # Strict TypeScript domain models & enums
@@ -85,3 +94,18 @@
 - `achievements/{achievementId}` — Earned badges
 - `notifications/{notificationId}` — User notifications
 - `audit_logs/{logId}` — Append-only governance & moderation audit trail
+
+
+## 5. Production Runtime — Cloud Run
+
+The first production delivery establishes `backend/` as the trusted API boundary.
+
+- Runtime: Node.js 22, TypeScript, Express, Google Cloud Run.
+- Identity: Firebase Authentication ID tokens verified by Firebase Admin SDK, including token revocation checks.
+- Data authority: server-side Firestore repositories will be introduced in the next delivery; browser-side local/demo state is not production persistence.
+- Runtime identity: dedicated Cloud Run service account with least-privilege IAM; Application Default Credentials, never a committed service-account key.
+- Transport controls: Helmet, exact-origin CORS allowlist, bounded JSON bodies, API rate limiting, generic client errors, and liveness/readiness routes.
+- Configuration: production startup requires `FIREBASE_PROJECT_ID` and `CORS_ORIGINS`.
+- Payments: Paystack secrets and webhook verification will be added only in a later payment delivery, stored in Secret Manager.
+
+The current API scaffold exposes `GET /health/live`, `GET /health/ready`, and authenticated `GET /v1/me`. Readiness currently verifies process configuration only; Firestore dependency probes are intentionally deferred until repository services are implemented. See [backend/README.md](./backend/README.md) for local and Cloud Run instructions.
