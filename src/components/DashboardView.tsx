@@ -138,6 +138,8 @@ export const DashboardView: React.FC = () => {
                 id="profile-name"
                 type="text"
                 required
+                minLength={2}
+                maxLength={80}
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
@@ -171,6 +173,7 @@ export const DashboardView: React.FC = () => {
               <input
                 id="profile-bio"
                 type="text"
+                maxLength={280}
                 value={bioInput}
                 onChange={(e) => setBioInput(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
