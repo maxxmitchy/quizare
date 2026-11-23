@@ -50,9 +50,9 @@ npm run test:rules
 # Production frontend bundle
 npm run build
 
-# Trusted backend checks (backend currently has no committed package lock)
+# Trusted backend checks
 cd backend
-npm install --no-audit --no-fund
+npm ci --no-audit --no-fund
 npm run typecheck
 npm test
 npm run build
@@ -68,7 +68,7 @@ The Firestore and Auth emulator tests require the Firebase CLI and a working loc
 
 ```bash
 cd backend
-npm install
+npm ci --no-audit --no-fund
 npm run typecheck
 npm test
 npm run build
