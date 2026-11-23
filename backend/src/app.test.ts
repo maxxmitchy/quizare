@@ -6,7 +6,7 @@ import request from "supertest";
 import { createApp } from "./app.js";
 import { createRequireAuth } from "./middleware/require-auth.js";
 
-const app = createApp();
+const app = createApp({ firestoreReadinessProbe: async () => {} });
 
 describe("QUIZARE API foundation", () => {
   it("exposes a liveness endpoint without authentication", async () => {
@@ -15,10 +15,26 @@ describe("QUIZARE API foundation", () => {
     assert.equal(response.body.status, "ok");
   });
 
-  it("exposes a readiness endpoint without authentication", async () => {
+  it("reports ready when the Firestore dependency probe succeeds", async () => {
     const response = await request(app).get("/health/ready");
     assert.equal(response.status, 200);
     assert.equal(response.body.status, "ready");
+  });
+
+  it("reports unavailable when the Firestore dependency probe fails without leaking details", async () => {
+    const unavailableApp = createApp({
+      firestoreReadinessProbe: async () => {
+        throw new Error("private Firestore IAM or credential detail");
+      },
+    });
+    const response = await request(unavailableApp).get("/health/ready");
+    assert.equal(response.status, 503);
+    assert.deepEqual(response.body, {
+      status: "not_ready",
+      service: "quizare-api",
+      error: { code: "DEPENDENCY_UNAVAILABLE", message: "A required service is unavailable." },
+    });
+    assert.equal(JSON.stringify(response.body).includes("private Firestore"), false);
   });
 
   it("rejects an unauthenticated identity request", async () => {
