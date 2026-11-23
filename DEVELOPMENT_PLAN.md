@@ -181,11 +181,12 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 - [x] Deny all browser writes to quiz documents, question pools, answer keys, review decisions, moderation decisions and invitation secrets; add emulator regression tests
 - [x] Add trusted Firestore-backed member profile provisioning and editing, transactional username registry, and custom-claim-only role response; remove browser writes to public profile documents
 - [x] Move free competition registration, private invite validation, registration counts, and member registration history to atomic trusted API workflows; deny browser registration writes
-- [ ] Move attempts, server-authoritative question delivery, answer submissions, scoring and results away from local React state
+- [x] Move authenticated competition attempts to the trusted API: start/resume, randomized question order, server-owned timers, one-answer acceptance, server-side scoring, pending result records, focus-loss telemetry and completion audit
+- [ ] Finalize verified leaderboards, rank/tie resolution, moderator review and prize calculations from persisted attempts
 - [ ] Migrate discussions, reports, and remaining account activity workflows to trusted repositories
 - [ ] Enforce server-side role checks and audited quiz lifecycle transitions
 - [ ] Implement Paystack initialization and signed webhook verification (HMAC SHA-512), idempotent reconciliation, and payment state transitions
-- [ ] Implement server-authoritative question delivery (one question at a time, no answer keys) and server-side answer grading
+- [x] Implement server-authoritative question delivery (one question at a time, no answer keys) and server-side answer grading
 - [ ] Implement financial ledger, approved custody arrangement, KYC/bank-account verification, refunds, and payout disbursement
 - [ ] Add Cloud Scheduler jobs for 24h registration closing and competition state transitions
 - [ ] Add transactional email and push notifications
@@ -205,6 +206,7 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 
 ## Session Change Log
 
+- **2026-11-23 (Trusted competition participation):** Added atomic free registration and registration history, server-side attempt creation/resume, randomized question order, one-question-at-a-time delivery, server-owned timers, deadline-enforced answer acceptance, deterministic server scoring, pending result records, focus-loss telemetry, and completion audit. Authenticated users now enter a separate premium arena backed by the API; demo personas retain their local prototype. Firestore rules deny browser writes to registrations, attempts and answers, and participants cannot bulk-read live question documents. Verified leaderboards and tie/moderation finalization remain outstanding. Automated/local verification pending.
 - **2026-11-23 (Trusted profile and free-registration delivery):** Added transactional profile provisioning and editing with a private username registry, account email verification resend, persistent profile editing, atomic free-registration API with private invite-code validation and server-maintained counts, member registration history, and removed the client-side sandbox checkout/registration write path. Firestore rules now deny browser profile and registration writes. Paid registration remains disabled until verified Paystack processing is implemented. Automated/local verification pending.
 - **2026-11-23 (Persistent member profile foundation):** Added authenticated API profile provisioning/editing, transactional username ownership, profile validation tests, email verification resend, and a persistent profile editor. Browser clients can no longer create or edit public profile documents; Firebase custom claims remain the only source of privileged roles. Local verification pending.
 - **2026-11-23 (Persistent quiz lifecycle delivery):** Added Cloud Run API endpoints for atomic quiz creation with protected answer keys, creator/reviewer/moderator workspaces, reviewer decisions, moderation approval and registration opening. Added authenticated member directory, frontend API adapter, Firestore official-category seed command, backend domain tests, and tightened Firestore rules so browser clients cannot write quiz lifecycle records, question pools, answer keys, review/moderation decisions or invitation secrets. Local backend/frontend/emulator verification pending.
