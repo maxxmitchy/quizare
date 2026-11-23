@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import { FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
+import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import {
   canReviewQuiz, canSubmitQuiz, createQuizDocument,
@@ -8,7 +9,7 @@ import {
 } from "../domain/quiz-lifecycle.js";
 
 export const quizzesRouter = Router();
-quizzesRouter.use(requireAuth);
+quizzesRouter.use(requireAuth, requireVerifiedEmail);
 
 type AsyncRouteHandler = (req: Request, res: Response, next: NextFunction) => Promise<unknown>;
 const asyncRoute = (handler: AsyncRouteHandler): RequestHandler => (req, res, next) => { void handler(req, res, next).catch(next); };
