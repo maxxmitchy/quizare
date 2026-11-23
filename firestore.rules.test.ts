@@ -113,3 +113,12 @@ test('Trusted result lifecycle composite queries have declared Firestore indexes
   assert.equal(hasIndex('quiz_attempts', ['quizId', 'status']), true);
   assert.equal(hasIndex('transactions', ['quizId', 'status']), true);
 });
+
+
+test('Community discussions, comments and reports are server-written and immutable to browser clients', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  for (const [collection, id] of [['discussions', 'discussionId'], ['discussion_comments', 'commentId'], ['reports', 'reportId']]) {
+    const block = rules.match(new RegExp(`match /\\${collection}/\\{\\${id}\\} \\\{[\\s\\S]*?\\n    \\\}`))?.[0] ?? '';
+    assert.match(block, /allow create, update, delete: if false;/, `${collection} must be written through the trusted API`);
+  }
+});
