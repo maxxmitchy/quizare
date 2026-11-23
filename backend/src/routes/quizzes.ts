@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
@@ -10,7 +10,7 @@ import {
 export const quizzesRouter = Router();
 quizzesRouter.use(requireAuth);
 
-const fail = (res: Parameters<Parameters<typeof quizzesRouter.get>[1]>[1], status: number, code: string, message: string) =>
+const fail = (res: Response, status: number, code: string, message: string) =>
   res.status(status).json({ error: { code, message } });
 
 const actor = (req: { firebaseUser?: { uid: string; name?: string; email?: string; email_verified?: boolean; admin?: boolean } }) => ({
@@ -44,6 +44,8 @@ quizzesRouter.post("/", async (req, res) => {
   if (input.reviewerId === user.uid || input.moderatorId === user.uid) return fail(res, 400, "CONFLICT_OF_INTEREST", "Creators cannot appoint themselves as reviewer or moderator.");
   if (!(await hasAssignedRole(input.reviewerId, "REVIEWER"))) return fail(res, 422, "REVIEWER_NOT_ELIGIBLE", "The appointed reviewer does not have an active reviewer role.");
   if (!(await hasAssignedRole(input.moderatorId, "MODERATOR"))) return fail(res, 422, "MODERATOR_NOT_ELIGIBLE", "The appointed moderator does not have an active moderator role.");
+  const categorySnapshot = await adminDb.collection("categories").doc(input.categoryId).get();
+  if (!categorySnapshot.exists || categorySnapshot.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved category before saving this quiz.");
   const { quiz, questions, inviteCode } = createQuizDocument(input, user, Date.now());
   const batch = adminDb.batch();
   const quizRef = adminDb.collection("quizzes").doc(quiz.id);
