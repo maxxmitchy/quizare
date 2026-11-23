@@ -109,8 +109,10 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   const inviteCodesByQuiz: Record<string, string> = {};
   await Promise.all(Array.from(unique.values()).map(async (item) => {
     const data = item.data();
-    const isCreatorOrReviewer = data.creatorId === user.uid || data.reviewerId === user.uid || user.isAdmin;
-    if (isCreatorOrReviewer && ["DRAFT", "CHANGES_REQUESTED", "SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS", "APPROVED"].includes(data.status)) {
+    const creatorNeedsDraft = data.creatorId === user.uid && ["DRAFT", "CHANGES_REQUESTED"].includes(data.status);
+    const reviewerNeedsReview = data.reviewerId === user.uid && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(data.status);
+    const adminNeedsReview = user.isAdmin && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(data.status);
+    if (creatorNeedsDraft || reviewerNeedsReview || adminNeedsReview) {
       const [questions, keys] = await Promise.all([
         item.ref.collection("questions").orderBy("orderIndex").get(),
         item.ref.collection("answer_keys").get(),
@@ -134,8 +136,8 @@ quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
   if (quiz.visibility === "PRIVATE" && ![quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(user.uid) && !user.isAdmin) {
     return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
   }
-  const isStaff = [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(user.uid) || user.isAdmin;
-  const questions = isStaff
+  const canReadQuestionSet = [quiz.creatorId, quiz.reviewerId].includes(user.uid) || user.isAdmin;
+  const questions = canReadQuestionSet
     ? (await snapshot.ref.collection("questions").orderBy("orderIndex").get()).docs.map((d) => d.data())
     : [];
   const answerKeys = user.uid === quiz.creatorId || user.uid === quiz.reviewerId || user.isAdmin
