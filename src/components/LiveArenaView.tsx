@@ -420,7 +420,4 @@ export const DemoLiveArenaView: React.FC = () => {
 };
 
 
-export const LiveArenaView: React.FC = () => {
-  const { isFirebaseAuthenticated } = useQuizare();
-  return isFirebaseAuthenticated ? <TrustedLiveArenaView /> : <DemoLiveArenaView />;
-};
+export const LiveArenaView: React.FC = () => <TrustedLiveArenaView />;
