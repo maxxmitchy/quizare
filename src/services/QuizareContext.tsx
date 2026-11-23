@@ -231,24 +231,20 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setFirebaseUser(fbUser);
       setAuthReady(true);
       if (fbUser) {
-        const isBootAdmin = fbUser.email === 'maduemeziachinedu6@gmail.com';
-        setUsers((prev) => {
-          if (prev.some((u) => u.uid === fbUser.uid)) return prev;
+        setUsers(() => {
           const profile: UserProfile = {
             uid: fbUser.uid,
             displayName: fbUser.displayName || fbUser.email?.split('@')[0] || 'Competitor',
-            handle: (fbUser.email?.split('@')[0] || 'user').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 24),
+            handle: (fbUser.email?.split('@')[0] || 'competitor_user').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40),
             email: fbUser.email || '',
             bio: 'Competitive QUIZARE participant.',
-            roles: isBootAdmin
-              ? ['PARTICIPANT', 'CREATOR', 'REVIEWER', 'MODERATOR', 'ADMIN']
-              : ['PARTICIPANT', 'CREATOR'],
+            roles: ['PARTICIPANT', 'CREATOR'],
             quizzesPlayed: 0,
             quizzesWon: 0,
             totalEarningsMinor: 0,
             emailVerified: fbUser.emailVerified,
           };
-          return [profile, ...prev];
+          return [profile];
         });
       }
     });
@@ -353,7 +349,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         {
           uid: cred.user.uid,
           displayName: cred.user.displayName || 'Competitor',
-          handle: (cred.user.email?.split('@')[0] || 'competitor').replace(/[^a-zA-Z0-9_]/g, '_'),
+          handle: (cred.user.email?.split('@')[0] || 'competitor_user').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40),
           bio: 'QUIZARE competitor',
           quizzesPlayed: 0,
           quizzesWon: 0,
@@ -378,7 +374,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const registerWithEmail = async (name: string, email: string, password: string) => {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName: name });
-    const handle = (email.split('@')[0] || 'competitor').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40);
+    const handle = (email.split('@')[0] || 'competitor_user').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40);
     await setDoc(doc(db, 'users', cred.user.uid), {
       uid: cred.user.uid, displayName: name.trim(), handle, bio: 'QUIZARE competitor',
       quizzesPlayed: 0, quizzesWon: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
