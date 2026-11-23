@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
+  getIdTokenResult,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
@@ -227,28 +228,56 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (fbUser) => {
+    let active = true;
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      if (!active) return;
+      setAuthReady(false);
       setFirebaseUser(fbUser);
-      setAuthReady(true);
-      if (fbUser) {
-        setUsers(() => {
-          const profile: UserProfile = {
-            uid: fbUser.uid,
-            displayName: fbUser.displayName || fbUser.email?.split('@')[0] || 'Competitor',
-            handle: (fbUser.email?.split('@')[0] || 'competitor_user').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40),
-            email: fbUser.email || '',
-            bio: 'Competitive QUIZARE participant.',
-            roles: ['PARTICIPANT', 'CREATOR'],
-            quizzesPlayed: 0,
-            quizzesWon: 0,
-            totalEarningsMinor: 0,
-            emailVerified: fbUser.emailVerified,
-          };
-          return [profile];
-        });
+      if (!fbUser) {
+        setAuthReady(true);
+        return;
       }
+
+      let roles: UserRole[] = ['PARTICIPANT', 'CREATOR'];
+      try {
+        // Only Firebase custom claims grant privileged application roles.
+        // Public Firestore profile fields are never trusted for authorization.
+        const tokenResult = await getIdTokenResult(fbUser);
+        const claims = tokenResult.claims;
+        const claimedRoles = Array.isArray(claims.roles)
+          ? claims.roles.filter((role): role is UserRole =>
+              ['PARTICIPANT', 'CREATOR', 'REVIEWER', 'MODERATOR', 'ADMIN'].includes(String(role))
+            )
+          : [];
+        roles = [...new Set<UserRole>([
+          ...roles,
+          ...claimedRoles,
+          ...(claims.admin === true ? ['ADMIN' as UserRole] : []),
+        ])];
+      } catch (error) {
+        console.warn('Unable to read trusted QUIZARE role claims:', error);
+      }
+
+      if (!active) return;
+      const profile: UserProfile = {
+        uid: fbUser.uid,
+        displayName: fbUser.displayName || fbUser.email?.split('@')[0] || 'Competitor',
+        handle: (fbUser.email?.split('@')[0] || 'competitor_user').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40),
+        email: fbUser.email || '',
+        bio: 'Competitive QUIZARE participant.',
+        roles,
+        quizzesPlayed: 0,
+        quizzesWon: 0,
+        totalEarningsMinor: 0,
+        emailVerified: fbUser.emailVerified,
+      };
+      setUsers([profile]);
+      setAuthReady(true);
     });
-    return () => unsub();
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   // Attach Firestore snapshot listener ONLY when auth is ready and authenticated
