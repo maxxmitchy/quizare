@@ -125,14 +125,14 @@ export const DashboardView: React.FC = () => {
             Edit Profile
           </button>
 
-          {currentUser.roles.includes('ADMIN') && (
+          {(currentUser.roles.includes('ADMIN') || currentUser.roles.includes('MODERATOR')) && (
             <button
               type="button"
               onClick={() => navigate('admin')}
               className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-950 px-3.5 py-2 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950"
             >
               <Shield className="h-3.5 w-3.5" />
-              Admin Console
+              {currentUser.roles.includes('ADMIN') ? 'Admin Console' : 'Moderator Workspace'}
             </button>
           )}
         </div>
