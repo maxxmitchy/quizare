@@ -226,6 +226,12 @@ export async function fetchVerifiedLeaderboard(quizId: string): Promise<{
   return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/leaderboard`);
 }
 
+export async function submitFairPlayAppealThroughApi(attemptId: string, reason: string): Promise<{ message: string }> {
+  return apiRequest(`/v1/results/attempts/${encodeURIComponent(attemptId)}/appeal`, {
+    method: "POST", body: JSON.stringify({ reason }),
+  });
+}
+
 export async function fetchMyResults(): Promise<ApiModerationResult[]> {
   const response = await apiRequest<{ results: ApiModerationResult[] }>("/v1/results/mine");
   return response.results;
