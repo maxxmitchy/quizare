@@ -1,0 +1,240 @@
+import { Router } from "express";
+import { FieldValue } from "firebase-admin/firestore";
+import { requireAuth } from "../middleware/require-auth.js";
+import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+import { adminDb } from "../firebase.js";
+import { buildFinalStandings, unresolvedModeratorTies, type ResultCandidate } from "../domain/results.js";
+
+export const resultsRouter = Router();
+resultsRouter.use(requireAuth, requireVerifiedEmail);
+
+const fail = (res: import("express").Response, status: number, code: string, message: string) =>
+  res.status(status).json({ error: { code, message } });
+
+function isQuizModerator(quiz: FirebaseFirestore.DocumentData, uid: string, isAdmin: boolean) {
+  return isAdmin || quiz.moderatorId === uid;
+}
+
+async function loadQuiz(quizId: string) {
+  const ref = adminDb.collection("quizzes").doc(quizId);
+  const snapshot = await ref.get();
+  return { ref, snapshot, quiz: snapshot.data() };
+}
+
+function toCandidate(snapshot: FirebaseFirestore.QueryDocumentSnapshot): ResultCandidate {
+  const data = snapshot.data();
+  return {
+    attemptId: snapshot.id,
+    userId: String(data.userId ?? ""),
+    userName: String(data.userName ?? "QUIZARE member"),
+    handle: String(data.handle ?? ""),
+    score: Number(data.score ?? 0),
+    correctCount: Number(data.correctCount ?? 0),
+    totalQuestions: Number(data.totalQuestions ?? 0),
+    totalResponseMs: Number(data.totalResponseMs ?? 0),
+    completedAtMs: Number(data.completedAtMs ?? 0),
+    completionStatus: String(data.completionStatus ?? "PENDING_VERIFICATION"),
+    ...(Number.isInteger(data.moderatorRank) ? { moderatorRank: Number(data.moderatorRank) } : {}),
+  };
+}
+
+resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const { snapshot, quiz } = await loadQuiz(String(req.params.quizId ?? ""));
+    if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
+    if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed competition moderator can review and finalize results.");
+    const [attempts, results, registrations, flaggedCases] = await Promise.all([
+      adminDb.collection("quiz_attempts").where("quizId", "==", snapshot.id).limit(450).get(),
+      adminDb.collection("quiz_results").where("quizId", "==", snapshot.id).limit(450).get(),
+      adminDb.collection("quiz_registrations").where("quizId", "==", snapshot.id).limit(450).get(),
+      adminDb.collection("fairplay_cases").where("quizId", "==", snapshot.id).limit(450).get(),
+    ]);
+    return res.json({
+      quiz: { id: snapshot.id, title: quiz.title, status: quiz.status, moderatorId: quiz.moderatorId, questionCount: quiz.questionCount, currency: quiz.currency, tieBreakerRule: quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME" },
+      attempts: attempts.docs.map((item) => ({ id: item.id, userId: item.data().userId, status: item.data().status, focusLossCount: Number(item.data().focusLossCount ?? 0), startedAtMs: item.data().startedAtMs, completedAtMs: item.data().completedAtMs })),
+      results: results.docs.map((item) => ({ ...item.data(), attemptId: item.id })),
+      registrationsCount: registrations.size,
+      fairPlayCases: flaggedCases.docs.map((item) => ({ ...item.data(), id: item.id })),
+      canFinalize: quiz.status === "COMPLETED" && results.docs.length > 0 && results.docs.every((item) => ["VERIFIED", "DISQUALIFIED"].includes(String(item.data().completionStatus))),
+    });
+  } catch (error) { next(error); }
+});
+
+resultsRouter.post("/quizzes/:quizId/close", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const { ref, snapshot, quiz } = await loadQuiz(String(req.params.quizId ?? ""));
+    if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
+    if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can close this competition.");
+    if (quiz.status === "COMPLETED" || quiz.status === "RESULTS_FINALIZED") return res.json({ message: "Competition is already closed.", status: quiz.status });
+    if (quiz.status !== "LIVE") return fail(res, 409, "COMPETITION_NOT_LIVE", "Only a live competition can be closed.");
+    const [activeAttempts, profile] = await Promise.all([
+      adminDb.collection("quiz_attempts").where("quizId", "==", snapshot.id).where("status", "==", "IN_PROGRESS").limit(10).get(),
+      adminDb.collection("users").doc(uid).get(),
+    ]);
+    if (!activeAttempts.empty) return fail(res, 409, "ATTEMPTS_STILL_ACTIVE", `${activeAttempts.size} participant attempt(s) are still in progress. Allow them to finish before closing.`);
+    await ref.update({ status: "COMPLETED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
+    await adminDb.collection("audit_logs").add({
+      actorId: uid, actorName: String(profile.data()?.displayName ?? "Competition Moderator"),
+      action: "COMPETITION_CLOSED", targetId: snapshot.id,
+      summary: "Moderator closed the live competition for result verification.",
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return res.json({ message: "Competition closed. Results are ready for moderator verification.", status: "COMPLETED" });
+  } catch (error) { next(error); }
+});
+
+resultsRouter.post("/quizzes/:quizId/attempts/:attemptId/review", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const quizId = String(req.params.quizId ?? "");
+    const attemptId = String(req.params.attemptId ?? "");
+    const decision = req.body?.decision;
+    const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
+    if (!["CLEARED", "DISQUALIFIED"].includes(decision) || note.length < 8) return fail(res, 400, "INVALID_REVIEW", "Choose a valid decision and provide a review note of at least 8 characters.");
+    const { snapshot, quiz } = await loadQuiz(quizId);
+    if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
+    if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can review participant results.");
+    if (!["COMPLETED", "RESULTS_FINALIZED"].includes(String(quiz.status))) return fail(res, 409, "COMPETITION_NOT_CLOSED", "Close the competition before reviewing results.");
+    const resultRef = adminDb.collection("quiz_results").doc(attemptId);
+    const attemptRef = adminDb.collection("quiz_attempts").doc(attemptId);
+    const profileRef = adminDb.collection("users").doc(uid);
+    const result = await adminDb.runTransaction(async (tx) => {
+      const [resultSnapshot, attemptSnapshot, profileSnapshot] = await Promise.all([tx.get(resultRef), tx.get(attemptRef), tx.get(profileRef)]);
+      if (!resultSnapshot.exists || !attemptSnapshot.exists || attemptSnapshot.data()?.quizId !== quizId || resultSnapshot.data()?.quizId !== quizId) {
+        throw Object.assign(new Error("Participant result not found for this competition."), { status: 404, code: "RESULT_NOT_FOUND" });
+      }
+      if (quiz.status === "RESULTS_FINALIZED" || resultSnapshot.data()?.finalized === true) {
+        throw Object.assign(new Error("Finalized results cannot be changed."), { status: 409, code: "RESULTS_LOCKED" });
+      }
+      const status = decision === "CLEARED" ? "VERIFIED" : "DISQUALIFIED";
+      tx.update(resultRef, { completionStatus: status, moderatorDecision: decision, moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(attemptRef, { status: decision === "CLEARED" ? "VERIFIED" : "DISQUALIFIED", updatedAt: FieldValue.serverTimestamp() });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: uid, actorName: String(profileSnapshot.data()?.displayName ?? "Competition Moderator"),
+        action: `RESULT_${decision}`, targetId: attemptId,
+        summary: `Moderator ${decision.toLowerCase()} participant result: ${note}`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return { attemptId, completionStatus: status, moderatorDecision: decision };
+    });
+    return res.json({ ...result, message: decision === "CLEARED" ? "Result cleared and marked verified." : "Attempt disqualified. The decision has been recorded." });
+  } catch (error) { next(error); }
+});
+
+resultsRouter.post("/quizzes/:quizId/tie-break", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const quizId = String(req.params.quizId ?? "");
+    const score = Number(req.body?.score);
+    const attemptIds = req.body?.attemptIds;
+    const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
+    if (!Number.isFinite(score) || !Array.isArray(attemptIds) || attemptIds.length < 2 || attemptIds.length > 20 || new Set(attemptIds).size !== attemptIds.length || attemptIds.some((id) => typeof id !== "string") || note.length < 8) {
+      return fail(res, 400, "INVALID_TIE_BREAK", "Provide the tied participants in final order and a review note of at least 8 characters.");
+    }
+    const { snapshot, quiz } = await loadQuiz(quizId);
+    if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
+    if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can resolve standings ties.");
+    if (quiz.status !== "COMPLETED" || quiz.scoringConfig?.tieBreakerRule !== "MODERATOR_REVIEW") return fail(res, 409, "TIE_BREAK_UNAVAILABLE", "This competition is not awaiting a moderator tie-break.");
+    const refs = attemptIds.map((id: string) => adminDb.collection("quiz_results").doc(id));
+    await adminDb.runTransaction(async (tx) => {
+      const docs = await Promise.all(refs.map((ref) => tx.get(ref)));
+      if (docs.some((doc) => !doc.exists || doc.data()?.quizId !== quizId || Number(doc.data()?.score) !== score || doc.data()?.completionStatus !== "VERIFIED")) {
+        throw Object.assign(new Error("The supplied participants are not a valid verified tie group."), { status: 409, code: "TIE_GROUP_MISMATCH" });
+      }
+      const ordered = docs.map((doc) => doc.data()!.attemptId ?? doc.id);
+      if (new Set(ordered).size !== attemptIds.length) throw Object.assign(new Error("The tie group contains duplicate attempts."), { status: 400, code: "INVALID_TIE_BREAK" });
+      refs.forEach((ref, index) => tx.update(ref, { moderatorRank: index + 1, tieBreakNote: note, tieBrokenBy: uid, tieBrokenAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }));
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: uid, actorName: String(req.firebaseUser?.name ?? "Competition Moderator"),
+        action: "RESULT_TIE_BROKEN", targetId: quizId,
+        summary: `Moderator resolved a ${attemptIds.length}-participant tie: ${note}`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    });
+    return res.json({ message: "Tie-break order recorded.", attemptIds });
+  } catch (error) { next(error); }
+});
+
+resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const quizId = String(req.params.quizId ?? "");
+    const { ref: quizRef, snapshot, quiz } = await loadQuiz(quizId);
+    if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
+    if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can finalize results.");
+    if (quiz.status === "RESULTS_FINALIZED") {
+      const existing = await adminDb.collection("leaderboards").doc(quizId).get();
+      return res.json({ message: "Results are already finalized.", leaderboard: existing.data()?.entries ?? [] });
+    }
+    if (quiz.status !== "COMPLETED") return fail(res, 409, "COMPETITION_NOT_CLOSED", "Close the competition before finalizing results.");
+    const [resultSnapshots, verifiedTransactions, profileSnapshot] = await Promise.all([
+      adminDb.collection("quiz_results").where("quizId", "==", quizId).limit(450).get(),
+      adminDb.collection("transactions").where("quizId", "==", quizId).where("status", "==", "VERIFIED").limit(450).get(),
+      adminDb.collection("users").doc(uid).get(),
+    ]);
+    if (resultSnapshots.empty) return fail(res, 409, "NO_RESULTS", "There are no submitted participant results to finalize.");
+    if (resultSnapshots.size >= 450) return fail(res, 409, "RESULT_LIMIT_REACHED", "This competition exceeds the current finalization batch limit. Contact operations.");
+    const candidates = resultSnapshots.docs.map(toCandidate);
+    const unresolved = candidates.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus));
+    if (unresolved.length) return fail(res, 409, "RESULTS_AWAITING_REVIEW", `${unresolved.length} participant result(s) still require moderator review.`);
+    const ties = unresolvedModeratorTies(candidates, quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME");
+    if (ties.length) return fail(res, 409, "TIES_AWAITING_REVIEW", `${ties.length} score tie group(s) require an explicit moderator ordering.`);
+    const poolMinor = verifiedTransactions.docs.reduce((sum, item) => sum + Math.max(0, Number(item.data().netPrizeContributionMinor ?? 0)), 0);
+    const entries = buildFinalStandings(candidates, {
+      tieBreakerRule: quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME",
+      prizeSplit: quiz.prizeSplit ?? { firstPercent: 60, secondPercent: 25, thirdPercent: 15 },
+    }, poolMinor);
+    const leaderboardRef = adminDb.collection("leaderboards").doc(quizId);
+    const batch = adminDb.batch();
+    batch.set(leaderboardRef, {
+      id: quizId, quizId, status: "FINALIZED", entries,
+      participantCount: entries.length, disqualifiedCount: candidates.length - entries.length,
+      prizePoolMinor: poolMinor, currency: quiz.currency ?? "NGN",
+      finalizedBy: uid, finalizedAt: FieldValue.serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    for (const item of resultSnapshots.docs) {
+      batch.update(item.ref, { finalized: true, finalizedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+    }
+    for (const entry of entries.slice(0, 3)) {
+      if (entry.prizeAllocationMinor <= 0) continue;
+      const allocationRef = adminDb.collection("prize_allocations").doc(`prize_${quizId}_${entry.userId}`);
+      batch.set(allocationRef, {
+        id: allocationRef.id, quizId, userId: entry.userId, userName: entry.userName,
+        rank: entry.rank, amountMinor: entry.prizeAllocationMinor, currency: quiz.currency ?? "NGN",
+        status: "ALLOCATED", createdAt: FieldValue.serverTimestamp(),
+      });
+    }
+    batch.update(quizRef, { status: "RESULTS_FINALIZED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
+    batch.create(adminDb.collection("audit_logs").doc(), {
+      actorId: uid, actorName: String(profileSnapshot.data()?.displayName ?? "Competition Moderator"),
+      action: "RESULTS_FINALIZED", targetId: quizId,
+      summary: `Moderator finalized ${entries.length} participant result(s); verified prize pool: ${poolMinor} minor units.`,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+    return res.json({ message: "Verified leaderboard published.", leaderboard: entries, prizePoolMinor: poolMinor });
+  } catch (error) { next(error); }
+});
+
+resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
+  try {
+    const quizId = String(req.params.quizId ?? "");
+    const { snapshot, quiz } = await loadQuiz(quizId);
+    if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
+    if (quiz.status !== "RESULTS_FINALIZED") return fail(res, 409, "RESULTS_NOT_PUBLISHED", "The verified leaderboard has not been published yet.");
+    const board = await adminDb.collection("leaderboards").doc(quizId).get();
+    if (!board.exists || board.data()?.status !== "FINALIZED") return fail(res, 404, "LEADERBOARD_NOT_FOUND", "Verified leaderboard not found.");
+    return res.json({ leaderboard: board.data()!.entries, participantCount: board.data()!.participantCount, prizePoolMinor: board.data()!.prizePoolMinor, currency: board.data()!.currency, finalizedAt: board.data()!.finalizedAt?.toDate?.().toISOString?.() ?? null });
+  } catch (error) { next(error); }
+});
+
+resultsRouter.get("/mine", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const results = await adminDb.collection("quiz_results").where("userId", "==", uid).limit(100).get();
+    return res.json({ results: results.docs.map((item) => ({ ...item.data(), attemptId: item.id })) });
+  } catch (error) { next(error); }
+});
