@@ -40,11 +40,6 @@ import type {
   UserProfile,
   UserRole,
 } from '../types/domain';
-import { checkRegistrationEligibility } from '../domain/registration';
-import { calculateFeeBreakdown } from '../domain/payments';
-import { buildLeaderboard } from '../domain/scoring';
-import { evaluateFairPlayRisk } from '../domain/fairplay';
-import { canTransitionQuizStatus, type ActorRoleForTransition } from '../domain/workflow';
 import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile, fetchCommunityWorkspace, createDiscussionThroughApi, addDiscussionCommentThroughApi, toggleDiscussionFollowThroughApi, createReportThroughApi, fetchModerationReportsThroughApi, updateReportThroughApi } from './quizareApi';
 
 export type AppView =
@@ -506,138 +501,60 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const registerForQuiz = async (quizId: string, inviteCode?: string) => {
-    const quiz = quizzes.find((q) => q.id === quizId);
+    const quiz = quizzes.find((item) => item.id === quizId);
     if (!quiz) return { ok: false, message: 'Quiz not found.' };
-    if (!currentUser) {
-      setAuthModalOpen(true);
-      return { ok: false, message: 'Please sign in to register.' };
+    if (!firebaseUser || !currentUser) { setAuthModalOpen(true); return { ok: false, message: 'Sign in with your QUIZARE account to register.' }; }
+    try {
+      const result = await registerForCompetition(quizId, inviteCode);
+      setRegistrations((previous) => [result.registration, ...previous.filter((item) => item.id !== result.registration.id)]);
+      setQuizzes((previous) => previous.map((item) => item.id === quizId ? { ...item, registeredCount: result.registeredCount } : item));
+      return { ok: true, message: result.message };
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : 'Unable to register for this competition.' };
     }
-
-    if (firebaseUser) {
-      try {
-        const result = await registerForCompetition(quizId, inviteCode);
-        setRegistrations((previous) => [
-          result.registration,
-          ...previous.filter((item) => item.id !== result.registration.id),
-        ]);
-        setQuizzes((previous) => previous.map((item) => item.id === quizId
-          ? { ...item, registeredCount: result.registeredCount }
-          : item));
-        return { ok: true, message: result.message };
-      } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'Unable to register for this competition.' };
-      }
-    }
-
-    if (!firebaseUser) return { ok: false, message: 'Sign in with a real QUIZARE account to register.' };
-    const eligibility = checkRegistrationEligibility(quiz, currentUser.uid, registrations, Date.now(), inviteCode);
-    if (!eligibility.allowed) return { ok: false, message: eligibility.reason || 'Not eligible to register.' };
-    if (quiz.entryFeeMinor > 0) return { ok: false, message: 'Paid sandbox checkout is disabled. Use a free competition while payment processing is being implemented.' };
-
-    const reg: QuizRegistration = {
-      id: `reg_${quiz.id}_${currentUser.uid}`,
-      quizId: quiz.id,
-      userId: currentUser.uid,
-      userName: currentUser.displayName,
-      paymentStatus: 'FREE_CONFIRMED',
-      registeredAtMs: Date.now(),
-    };
-    return { ok: false, message: 'Registration must be confirmed by the QUIZARE server.' };
   };
 
-  const createQuizWithQuestions: QuizareContextValue['createQuizWithQuestions'] = async ({
-    quiz, questions, answerKeys, submitImmediately,
-  }) => {
-    if (!currentUser) return { ok: false, message: 'Sign in required.' };
-
-    if (firebaseUser) {
-      try {
-        const result = await createQuizThroughApi({ quiz, questions, answerKeys, submitImmediately });
-        const newQuiz = result.quiz;
-        setQuizzes((previous) => [newQuiz, ...previous.filter((item) => item.id !== newQuiz.id)]);
-        setQuestionsByQuiz((previous) => ({ ...previous, [newQuiz.id]: questions.map((item, index) => ({ ...item, quizId: newQuiz.id, orderIndex: index })) }));
-        setAnswerKeysByQuiz((previous) => ({ ...previous, [newQuiz.id]: answerKeys.map((item) => ({ ...item, quizId: newQuiz.id })) }));
-        appendAudit(submitImmediately ? 'QUIZ_SUBMITTED_FOR_REVIEW' : 'QUIZ_DRAFT_SAVED', newQuiz.id, `${currentUser.displayName} created "${newQuiz.title}".`);
-        return { ok: true, quizId: newQuiz.id, message: result.message };
-      } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'Unable to save this quiz.' };
-      }
+  const createQuizWithQuestions: QuizareContextValue['createQuizWithQuestions'] = async ({ quiz, questions, answerKeys, submitImmediately }) => {
+    if (!firebaseUser || !currentUser) return { ok: false, message: 'Sign in with your QUIZARE account to create a quiz.' };
+    try {
+      const result = await createQuizThroughApi({ quiz, questions, answerKeys, submitImmediately });
+      const newQuiz = result.quiz;
+      setQuizzes((previous) => [newQuiz, ...previous.filter((item) => item.id !== newQuiz.id)]);
+      setQuestionsByQuiz((previous) => ({ ...previous, [newQuiz.id]: questions.map((item, index) => ({ ...item, quizId: newQuiz.id, orderIndex: index })) }));
+      setAnswerKeysByQuiz((previous) => ({ ...previous, [newQuiz.id]: answerKeys.map((item) => ({ ...item, quizId: newQuiz.id })) }));
+      appendAudit(submitImmediately ? 'QUIZ_SUBMITTED_FOR_REVIEW' : 'QUIZ_DRAFT_SAVED', newQuiz.id, `${currentUser.displayName} created "${newQuiz.title}".`);
+      return { ok: true, quizId: newQuiz.id, message: result.message };
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : 'Unable to save this quiz.' };
     }
-
-    if (!firebaseUser) return { ok: false, message: 'Sign in with a real QUIZARE account to create a quiz.' };
-    const id = `quiz-${Date.now().toString(36)}`;
-    const now = Date.now();
-    const newQuiz: Quiz = {
-      ...quiz, id, status: submitImmediately ? 'SUBMITTED_FOR_REVIEW' : 'DRAFT',
-      registeredCount: 0, reviewerApproved: false, moderatorApproved: false,
-      questionFlags: [], createdAtMs: now, updatedAtMs: now,
-    };
-    return { ok: false, message: 'Quiz creation must be persisted by the QUIZARE server.' };
   };
 
   const submitReviewerAction: QuizareContextValue['submitReviewerAction'] = async ({ quizId, decision, note, flags }) => {
-    if (!currentUser) return { ok: false, message: 'Sign in required.' };
-    const quiz = quizzes.find((q) => q.id === quizId);
-    if (!quiz) return { ok: false, message: 'Quiz not found.' };
-
-    if (firebaseUser) {
-      try {
-        const result = await submitQuizReview({ quizId, decision, note, flags });
-        setQuizzes((previous) => previous.map((item) => item.id === quizId ? {
-          ...item, status: decision, reviewerApproved: decision === 'APPROVED',
-          reviewNote: note, questionFlags: flags, updatedAtMs: Date.now(),
-        } : item));
-        appendAudit(`REVIEW_${decision}`, quizId, note);
-        return { ok: true, message: result.message };
-      } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'Unable to record reviewer decision.' };
-      }
+    if (!firebaseUser || !currentUser) return { ok: false, message: 'Sign in with your QUIZARE account to review quizzes.' };
+    if (!quizzes.some((item) => item.id === quizId)) return { ok: false, message: 'Quiz not found.' };
+    try {
+      const result = await submitQuizReview({ quizId, decision, note, flags });
+      setQuizzes((previous) => previous.map((item) => item.id === quizId ? { ...item, status: decision, reviewerApproved: decision === 'APPROVED', reviewNote: note, questionFlags: flags, updatedAtMs: Date.now() } : item));
+      appendAudit(`REVIEW_${decision}`, quizId, note);
+      return { ok: true, message: result.message };
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : 'Unable to record reviewer decision.' };
     }
-
-    if (!firebaseUser) return { ok: false, message: 'Reviewer actions require the trusted API.' };
-    const role: ActorRoleForTransition = currentUser.roles.includes('ADMIN') ? 'ADMIN' : 'REVIEWER';
-    const check = canTransitionQuizStatus(quiz, currentUser.uid, role, decision);
-    if (!check.allowed) return { ok: false, message: check.reason || 'Reviewer transition blocked.' };
-    setQuizzes((prev) => prev.map((q) => q.id === quizId ? {
-      ...q, status: decision, reviewerApproved: decision === 'APPROVED',
-      reviewNote: note, questionFlags: flags, updatedAtMs: Date.now(),
-    } : q));
-    appendAudit(`REVIEW_${decision}`, quizId, note || `Reviewer set status to ${decision}.`);
-    return { ok: true, message: `Reviewer decision recorded (${decision.replace(/_/g, ' ')}).` };
   };
 
   const submitModeratorAction: QuizareContextValue['submitModeratorAction'] = async ({ quizId, targetStatus, note }) => {
-    if (!currentUser) return { ok: false, message: 'Sign in required.' };
-    const quiz = quizzes.find((q) => q.id === quizId);
-    if (!quiz) return { ok: false, message: 'Quiz not found.' };
-
-    if (firebaseUser) {
-      const decision = targetStatus === 'SUSPENDED' ? 'SUSPENDED' : targetStatus === 'CHANGES_REQUESTED' ? 'REJECTED' : 'APPROVED';
-      try {
-        const result = await submitQuizModeration({ quizId, decision, note });
-        const nextStatus: QuizStatus = decision === 'APPROVED' ? 'REGISTRATION_OPEN' : decision === 'SUSPENDED' ? 'SUSPENDED' : decision === 'REJECTED' ? 'CHANGES_REQUESTED' : 'APPROVED';
-        setQuizzes((previous) => previous.map((item) => item.id === quizId ? {
-          ...item, status: nextStatus, moderatorApproved: decision === 'APPROVED',
-          moderationNote: note, updatedAtMs: Date.now(),
-        } : item));
-        appendAudit(`MODERATION_${decision}`, quizId, note);
-        return { ok: true, message: result.message };
-      } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : 'Unable to record moderation decision.' };
-      }
+    if (!firebaseUser || !currentUser) return { ok: false, message: 'Sign in with your QUIZARE account to moderate quizzes.' };
+    if (!quizzes.some((item) => item.id === quizId)) return { ok: false, message: 'Quiz not found.' };
+    const decision = targetStatus === 'SUSPENDED' ? 'SUSPENDED' : targetStatus === 'CHANGES_REQUESTED' ? 'REJECTED' : 'APPROVED';
+    try {
+      const result = await submitQuizModeration({ quizId, decision, note });
+      const nextStatus: QuizStatus = decision === 'APPROVED' ? 'REGISTRATION_OPEN' : decision === 'SUSPENDED' ? 'SUSPENDED' : 'CHANGES_REQUESTED';
+      setQuizzes((previous) => previous.map((item) => item.id === quizId ? { ...item, status: nextStatus, moderatorApproved: decision === 'APPROVED', moderationNote: note, updatedAtMs: Date.now() } : item));
+      appendAudit(`MODERATION_${decision}`, quizId, note);
+      return { ok: true, message: result.message };
+    } catch (error) {
+      return { ok: false, message: error instanceof Error ? error.message : 'Unable to record moderation decision.' };
     }
-
-    if (!firebaseUser) return { ok: false, message: 'Moderator actions require the trusted API.' };
-    const role: ActorRoleForTransition = currentUser.roles.includes('ADMIN') ? 'ADMIN' : 'MODERATOR';
-    const check = canTransitionQuizStatus(quiz, currentUser.uid, role, targetStatus);
-    if (!check.allowed) return { ok: false, message: check.reason || 'Moderator transition blocked.' };
-    setQuizzes((prev) => prev.map((q) => q.id === quizId ? {
-      ...q, status: targetStatus,
-      moderatorApproved: ['PUBLISHED', 'REGISTRATION_OPEN'].includes(targetStatus) ? true : q.moderatorApproved,
-      moderationNote: note, updatedAtMs: Date.now(),
-    } : q));
-    appendAudit(`MODERATION_${targetStatus}`, quizId, note || `Moderator transitioned quiz to ${targetStatus}.`);
-    return { ok: true, message: `Quiz transitioned to ${targetStatus.replace(/_/g, ' ')}.` };
   };
 
   const completeLiveAttempt: QuizareContextValue['completeLiveAttempt'] = () => {
@@ -683,45 +600,46 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const createDiscussionThread: QuizareContextValue['createDiscussionThread'] = async (params) => {
-    if (!currentUser) { setAuthModalOpen(true); return; }
-    if (firebaseUser) {
-      try { const thread = await createDiscussionThroughApi(params); setDiscussions((prev) => [thread, ...prev.filter((item) => item.id !== thread.id)]); showToast('Discussion published.', 'success'); }
-      catch (error) { showToast(error instanceof Error ? error.message : 'Discussion could not be published.', 'error'); }
-      return;
-    }
-    if (!firebaseUser) { showToast('Sign in to publish a discussion.', 'error'); return; }
-    const category = categories.find((item) => item.id === params.categoryId);
-    const thread: DiscussionThread = { id: `disc_${Date.now().toString(36)}`, scope: params.scope, quizId: params.quizId, categoryId: params.categoryId, categoryName: category?.name || 'General Knowledge', title: params.title.trim(), body: params.body.trim(), authorId: currentUser.uid, authorName: currentUser.displayName, isPinned: false, isAnnouncement: false, followersCount: 1, createdAtMs: Date.now() };
-    setDiscussions((prev) => [thread, ...prev]); showToast('Discussion published in demo mode.', 'success');
+    if (!firebaseUser || !currentUser) { setAuthModalOpen(true); return; }
+    try {
+      const thread = await createDiscussionThroughApi(params);
+      setDiscussions((previous) => [thread, ...previous.filter((item) => item.id !== thread.id)]);
+      showToast('Discussion published.', 'success');
+    } catch (error) { showToast(error instanceof Error ? error.message : 'Discussion could not be published.', 'error'); }
   };
 
   const addDiscussionComment = async (discussionId: string, body: string) => {
-    if (!currentUser) { setAuthModalOpen(true); return; }
-    if (firebaseUser) { try { const comment = await addDiscussionCommentThroughApi(discussionId, body); setComments((prev) => [...prev, comment]); } catch (error) { showToast(error instanceof Error ? error.message : 'Reply could not be posted.', 'error'); } return; }
-    if (!firebaseUser) { showToast('Sign in to reply to a discussion.', 'error'); return; }
-    const comment: DiscussionComment = { id: `cmt_${Date.now().toString(36)}`, discussionId, authorId: currentUser.uid, authorName: currentUser.displayName, authorRole: currentUser.roles.includes('MODERATOR') ? 'Moderator' : undefined, body: body.trim(), createdAtMs: Date.now() };
-    setComments((prev) => [...prev, comment]);
+    if (!firebaseUser || !currentUser) { setAuthModalOpen(true); return; }
+    try {
+      const comment = await addDiscussionCommentThroughApi(discussionId, body);
+      setComments((previous) => [...previous, comment]);
+    } catch (error) { showToast(error instanceof Error ? error.message : 'Reply could not be posted.', 'error'); }
   };
 
   const toggleFollowDiscussion = async (discussionId: string) => {
-    if (firebaseUser) { try { const result = await toggleDiscussionFollowThroughApi(discussionId); setFollowedDiscussionIds((prev) => result.following ? [...new Set([...prev, discussionId])] : prev.filter((id) => id !== discussionId)); setDiscussions((prev) => prev.map((item) => item.id === discussionId ? { ...item, followersCount: result.followersCount } : item)); } catch (error) { showToast(error instanceof Error ? error.message : 'Follow status could not be updated.', 'error'); } return; }
-    if (!firebaseUser) { setAuthModalOpen(true); return; }
-    const exists = followedDiscussionIds.includes(discussionId);
-    setFollowedDiscussionIds((prev) => exists ? prev.filter((id) => id !== discussionId) : [...prev, discussionId]);
-    setDiscussions((prev) => prev.map((item) => item.id === discussionId ? { ...item, followersCount: Math.max(0, item.followersCount + (exists ? -1 : 1)) } : item));
+    if (!firebaseUser || !currentUser) { setAuthModalOpen(true); return; }
+    try {
+      const result = await toggleDiscussionFollowThroughApi(discussionId);
+      setFollowedDiscussionIds((previous) => result.following ? [...new Set([...previous, discussionId])] : previous.filter((id) => id !== discussionId));
+      setDiscussions((previous) => previous.map((item) => item.id === discussionId ? { ...item, followersCount: result.followersCount } : item));
+    } catch (error) { showToast(error instanceof Error ? error.message : 'Follow status could not be updated.', 'error'); }
   };
 
   const createReport: QuizareContextValue['createReport'] = async (params) => {
-    if (!currentUser) { setAuthModalOpen(true); return; }
-    if (firebaseUser) { try { await createReportThroughApi(params); showToast('Report submitted for moderation review.', 'success'); } catch (error) { showToast(error instanceof Error ? error.message : 'Report could not be submitted.', 'error'); } return; }
-    if (!firebaseUser) { showToast('Sign in to submit a report.', 'error'); return; }
-    const report: ReportRecord = { id: `rep_${Date.now().toString(36)}`, ...params, reporterId: currentUser.uid, reporterName: currentUser.displayName, status: 'OPEN', createdAtMs: Date.now() };
-    setReports((prev) => [report, ...prev]); showToast('Report submitted in demo mode.', 'neutral');
+    if (!firebaseUser || !currentUser) { setAuthModalOpen(true); return; }
+    try {
+      await createReportThroughApi(params);
+      showToast('Report submitted for moderation review.', 'success');
+    } catch (error) { showToast(error instanceof Error ? error.message : 'Report could not be submitted.', 'error'); }
   };
 
   const resolveReport = async (reportId: string, status: 'RESOLVED' | 'DISMISSED') => {
-    if (firebaseUser) { try { await updateReportThroughApi(reportId, status); setReports((prev) => prev.map((report) => report.id === reportId ? { ...report, status } : report)); showToast(`Report marked ${status.toLowerCase()}.`, 'success'); } catch (error) { showToast(error instanceof Error ? error.message : 'Report could not be updated.', 'error'); } return; }
-    showToast('Report decisions must be recorded by the trusted moderation API.', 'error');
+    if (!firebaseUser || !currentUser) { setAuthModalOpen(true); return; }
+    try {
+      await updateReportThroughApi(reportId, status);
+      setReports((previous) => previous.map((report) => report.id === reportId ? { ...report, status } : report));
+      showToast(`Report marked ${status.toLowerCase()}.`, 'success');
+    } catch (error) { showToast(error instanceof Error ? error.message : 'Report could not be updated.', 'error'); }
   };
 
   const proposeCustomCategory = (name: string, description: string): Category => {
