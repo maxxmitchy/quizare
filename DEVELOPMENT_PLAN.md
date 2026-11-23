@@ -190,7 +190,7 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 - [x] Enforce backend account suspension checks on authenticated API requests; revoke refresh tokens on suspension
 - [x] Separate global moderator authority from assigned independent reviewer authority; retain reviewer assignment checks
 - [x] Remove email-based Firestore administrator fallback; use verified Firebase custom claims only
-- [ ] Connect remaining account activity, custom-category proposal submission, and all administration screens to trusted repositories
+- [x] Connect remaining account activity, custom-category proposal submission, and administration data screens (members, category moderation, reports, transactions, and audit history) to trusted API repositories
 - [ ] Add exhaustive role-matrix integration tests and verify claims propagation with Firebase Auth emulator
 - [ ] Implement Paystack initialization and signed webhook verification (HMAC SHA-512), idempotent reconciliation, and payment state transitions
 - [x] Implement server-authoritative question delivery (one question at a time, no answer keys) and server-side answer grading
@@ -212,6 +212,8 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 ---
 
 ## Session Change Log
+
+- **2026-11-23 (Trusted administration and account activity integration):** Migrated the Admin Console report queue and decisions to the trusted community API; added an administrator-only persistent transaction read endpoint and API adapter, replacing local demo ledger data in the Admin Console. Connected Creator Studio custom-category proposals to the persistent proposal API. Added an authenticated personal activity endpoint backed by actor-filtered audit history and surfaced those records in the member dashboard. Authenticated dashboards no longer present local sandbox transactions as real account payments. Added the Firestore composite index for personal activity history and unauthenticated route regression coverage. **Local verification of this change set is pending; payment settlement and disbursement remain disabled.**
 
 - **2026-11-23 (Trusted community and reporting foundation):** Added an authenticated, verified-email community API for discussion creation, replies, per-user follow state, report submission, and administrator report review. Discussion creation and report decisions produce audit events. Authenticated frontend community actions now use the API; demo personas retain isolated local behavior. Firestore browser writes to discussions, comments, and reports are denied, with regression coverage added. **Not yet locally compiled or runtime-tested; API deployment remains blocked until billing/deployment is intentionally enabled.** GitHub Actions is intentionally not part of the current verification plan.
 
