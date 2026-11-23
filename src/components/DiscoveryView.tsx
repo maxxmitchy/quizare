@@ -180,7 +180,7 @@ export const DiscoveryView: React.FC = () => {
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[9px] font-bold uppercase tracking-[0.2em] text-[#F3B76B] sm:text-[10px]">
                 <span>QUIZARE / THE KNOWLEDGE ARENA</span><span className="h-px w-8 bg-[#F3B76B]/60" /><span>Issue No. 001</span>
               </div>
-              <h1 className="mt-7 max-w-[760px] font-display text-[clamp(2.5rem,8vw,5.8rem)] font-semibold leading-[0.94] tracking-[-0.075em] text-balance">
+              <h1 className="mt-7 max-w-[760px] font-display text-[clamp(2.5rem,8vw,5.8rem)] font-semibold leading-[0.94] tracking-[-0.035em] text-balance">
                 Knowledge has a <span className="text-[#F3B76B]">competitive</span> side.
               </h1>
               <p className="mt-6 max-w-[36rem] text-sm leading-7 text-white/70 sm:text-base">
@@ -203,16 +203,19 @@ export const DiscoveryView: React.FC = () => {
             <div className="min-w-0 self-center lg:pl-2">
               <div className="flex items-center justify-between gap-3 text-[9px] font-bold uppercase tracking-[0.18em] text-white/45"><span>01 / The noticeboard</span><span className="inline-flex items-center gap-2 text-[#A8D6B6]"><span className="h-1.5 w-1.5 rounded-full bg-[#A8D6B6]" /> {featured ? 'Taking entries' : 'Awaiting challengers'}</span></div>
               {featured ? (
-                <button type="button" onClick={() => navigate('quiz-details', featured.id)} className="group mt-3 block w-full min-w-0 overflow-hidden rounded-[22px] border border-white/15 bg-[#F2E9DA] p-5 text-left text-[#172D29] transition hover:-translate-y-1 hover:shadow-2xl hover:shadow-black/20 sm:p-7">
-                  <div className="flex items-center justify-between gap-3"><span className="rounded-full bg-[#172D29] px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.13em] text-[#F3B76B]">Featured challenge</span><ArrowUpRight className="h-5 w-5 shrink-0 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" /></div>
-                  <p className="mt-8 text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A672F]">{featured.categoryName} / {featured.difficulty.toLowerCase()}</p>
-                  <h2 className="mt-3 break-words font-display text-2xl font-semibold leading-tight tracking-[-0.045em] sm:text-3xl">{featured.title}</h2>
-                  <p className="mt-3 line-clamp-3 text-xs leading-6 text-[#5F655D]">{featured.description}</p>
-                  <div className="mt-7 grid grid-cols-2 gap-3 border-t border-[#172D29]/10 pt-4">
-                    <div><p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#8A7460]">The stakes</p><p className="mt-1 text-sm font-bold">{featured.entryFeeMinor > 0 ? formatMinorCurrency(getPrizePool(featured), featured.currency) : 'Open entry'}</p></div>
-                    <div><p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#8A7460]">The format</p><p className="mt-1 text-sm font-bold">{featured.questionCount} questions · {featured.questionTimerSeconds}s each</p></div>
+                <button type="button" onClick={() => navigate('quiz-details', featured.id)} className="group mt-5 block w-full min-w-0 border-t border-white/15 pt-5 text-left text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3B76B] focus-visible:ring-offset-4 focus-visible:ring-offset-[#172D29]">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]"><span className="h-1.5 w-1.5 rounded-full bg-[#F3B76B]" /> Featured challenge</span>
+                    <ArrowUpRight className="h-5 w-5 shrink-0 text-white/60 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:text-[#F3B76B]" />
                   </div>
-                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#172D29]/10 pt-4"><span className="text-[10px] font-semibold text-[#6D756D]">{statusLabel(featured, now)}</span><span className="text-xs font-bold text-[#8A592A]">Take a closer look <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></span></div>
+                  <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.18em] text-[#F3B76B]/80">{featured.categoryName} / {featured.difficulty.toLowerCase()}</p>
+                  <h2 className="mt-3 max-w-xl break-words font-display text-2xl font-semibold leading-[1.12] tracking-[-0.025em] sm:text-3xl">{featured.title}</h2>
+                  <p className="mt-3 max-w-xl text-xs leading-6 text-white/65">{featured.description}</p>
+                  <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
+                    <div><p className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/40">The stakes</p><p className="mt-1 text-sm font-semibold text-white">{featured.entryFeeMinor > 0 ? formatMinorCurrency(getPrizePool(featured), featured.currency) : 'Open entry'}</p></div>
+                    <div><p className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/40">The format</p><p className="mt-1 text-sm font-semibold text-white">{featured.questionCount} questions · {featured.questionTimerSeconds}s each</p></div>
+                  </div>
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4"><span className="text-[10px] font-semibold text-white/50">{statusLabel(featured, now)}</span><span className="text-xs font-bold text-[#F3B76B]">Explore challenge <ArrowRight className="ml-1 inline h-3.5 w-3.5 transition-transform group-hover:translate-x-1" /></span></div>
                 </button>
               ) : (
                 <div className="mt-3 rounded-[22px] border border-dashed border-white/20 bg-white/[0.04] p-7"><Sparkles className="h-7 w-7 text-[#F3B76B]" /><h2 className="mt-5 font-display text-2xl font-semibold">The next great challenge starts here.</h2><p className="mt-2 text-sm leading-6 text-white/60">Explore the disciplines or create the first arena for your community.</p></div>
