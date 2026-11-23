@@ -95,6 +95,18 @@ async function cleanup() {
       createdUids.includes(String(doc.data().moderatorId ?? "")) ||
       doc.id.endsWith(suffix) || doc.id.includes(suffix)
     );
+    if (collectionName === "quizzes") {
+      for (const quiz of owned) {
+        for (const subcollection of ["questions", "answer_keys"]) {
+          const children = await quiz.ref.collection(subcollection).get();
+          for (let offset = 0; offset < children.docs.length; offset += 400) {
+            const childBatch = adminDb.batch();
+            children.docs.slice(offset, offset + 400).forEach((doc) => childBatch.delete(doc.ref));
+            await childBatch.commit();
+          }
+        }
+      }
+    }
     for (let offset = 0; offset < owned.length; offset += 400) {
       const batch = adminDb.batch();
       owned.slice(offset, offset + 400).forEach((doc) => batch.delete(doc.ref));
@@ -126,7 +138,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     status: "OPEN", createdAt: new Date(),
   });
   await adminDb.collection("categories").doc(`cat_authz_${suffix}`).set({
-    id: "cat_authz_test", name: "Authorization test", moderationStatus: "APPROVED",
+    id: `cat_authz_${suffix}`, name: "Authorization test", moderationStatus: "APPROVED",
   });
 
   const adminOnly = await Promise.all([
