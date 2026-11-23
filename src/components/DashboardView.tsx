@@ -125,7 +125,7 @@ export const DashboardView: React.FC = () => {
             Edit Profile
           </button>
 
-          {(currentUser.roles.includes('ADMIN') || currentUser.roles.includes('MODERATOR')) && (
+          {isFirebaseAuthenticated && (currentUser.roles.includes('ADMIN') || currentUser.roles.includes('MODERATOR')) && (
             <button
               type="button"
               onClick={() => navigate('admin')}
