@@ -180,7 +180,9 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 - [x] Add authenticated eligible-member directory for independent reviewer/moderator selection
 - [x] Deny all browser writes to quiz documents, question pools, answer keys, review decisions, moderation decisions and invitation secrets; add emulator regression tests
 - [x] Add trusted Firestore-backed member profile provisioning and editing, transactional username registry, and custom-claim-only role response; remove browser writes to public profile documents
-- [ ] Add broader Firestore repository services and migrate remaining production workflows (registration, discussions, reports, attempts and results) away from local React state
+- [x] Move free competition registration, private invite validation, registration counts, and member registration history to atomic trusted API workflows; deny browser registration writes
+- [ ] Move attempts, server-authoritative question delivery, answer submissions, scoring and results away from local React state
+- [ ] Migrate discussions, reports, and remaining account activity workflows to trusted repositories
 - [ ] Enforce server-side role checks and audited quiz lifecycle transitions
 - [ ] Implement Paystack initialization and signed webhook verification (HMAC SHA-512), idempotent reconciliation, and payment state transitions
 - [ ] Implement server-authoritative question delivery (one question at a time, no answer keys) and server-side answer grading
@@ -203,6 +205,7 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 
 ## Session Change Log
 
+- **2026-11-23 (Trusted profile and free-registration delivery):** Added transactional profile provisioning and editing with a private username registry, account email verification resend, persistent profile editing, atomic free-registration API with private invite-code validation and server-maintained counts, member registration history, and removed the client-side sandbox checkout/registration write path. Firestore rules now deny browser profile and registration writes. Paid registration remains disabled until verified Paystack processing is implemented. Automated/local verification pending.
 - **2026-11-23 (Persistent member profile foundation):** Added authenticated API profile provisioning/editing, transactional username ownership, profile validation tests, email verification resend, and a persistent profile editor. Browser clients can no longer create or edit public profile documents; Firebase custom claims remain the only source of privileged roles. Local verification pending.
 - **2026-11-23 (Persistent quiz lifecycle delivery):** Added Cloud Run API endpoints for atomic quiz creation with protected answer keys, creator/reviewer/moderator workspaces, reviewer decisions, moderation approval and registration opening. Added authenticated member directory, frontend API adapter, Firestore official-category seed command, backend domain tests, and tightened Firestore rules so browser clients cannot write quiz lifecycle records, question pools, answer keys, review/moderation decisions or invitation secrets. Local backend/frontend/emulator verification pending.
 - **2026-11-23 (Security baseline verified):** Firestore Emulator authorization suite passed 15/15 tests; rules lint, TypeScript, 4 domain tests, and production build passed. Replaced the previous timestamp helper with native `request.time.toMillis()` and corrected the emulator query import.
