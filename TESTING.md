@@ -62,7 +62,7 @@ cd ..
 npm run test:authz
 ```
 
-The Firestore emulator test requires the Firebase CLI and a working local Java runtime. These commands do not deploy rules, indexes, or the API to production and do not enable billing.
+The Firestore and Auth emulator tests require the Firebase CLI and a working local Java runtime. These commands do not deploy rules, indexes, or the API to production and do not enable billing.
 
 ## 3. Trusted API Verification
 
