@@ -8,6 +8,7 @@ import { meRouter } from "./routes/me.js";
 import { quizzesRouter } from "./routes/quizzes.js";
 import { usersRouter } from "./routes/users.js";
 import { registrationsRouter } from "./routes/registrations.js";
+import { attemptsRouter } from "./routes/attempts.js";
 
 export const createApp = () => {
   const app = express();
@@ -44,6 +45,7 @@ export const createApp = () => {
   app.use("/v1/quizzes", quizzesRouter);
   app.use("/v1/users", usersRouter);
   app.use("/v1/registrations", registrationsRouter);
+  app.use("/v1/attempts", attemptsRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "The requested API route does not exist." } });
