@@ -1,4 +1,4 @@
-import { Router, type RequestHandler, type Response } from "express";
+import { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import { FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
@@ -10,7 +10,8 @@ import {
 export const quizzesRouter = Router();
 quizzesRouter.use(requireAuth);
 
-const asyncRoute = (handler: RequestHandler): RequestHandler => (req, res, next) => { Promise.resolve(handler(req, res, next)).catch(next); };
+type AsyncRouteHandler = (req: Request, res: Response, next: NextFunction) => Promise<unknown>;
+const asyncRoute = (handler: AsyncRouteHandler): RequestHandler => (req, res, next) => { void handler(req, res, next).catch(next); };
 
 const fail = (res: Response, status: number, code: string, message: string) =>
   res.status(status).json({ error: { code, message } });
