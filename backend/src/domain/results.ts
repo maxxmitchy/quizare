@@ -59,7 +59,7 @@ export function buildFinalStandings(
   return sorted.map((item, index) => ({
     ...item,
     rank: index + 1,
-    prizeAllocationMinor: index < 3 ? prizes[index] : 0,
+    prizeAllocationMinor: index < 3 ? (prizes[index] ?? 0) : 0,
     completionStatus: "VERIFIED",
   }));
 }
