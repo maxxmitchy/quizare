@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -10,10 +10,13 @@ import {
 } from 'lucide-react';
 import { formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
+import type { AuditLogEntry } from '../types/domain';
+import { fetchMyActivity } from '../services/quizareApi';
 
 export const DashboardView: React.FC = () => {
   const {
     currentUser,
+    isFirebaseAuthenticated,
     quizzes,
     registrations,
     transactions,
@@ -30,6 +33,28 @@ export const DashboardView: React.FC = () => {
   const [handleInput, setHandleInput] = useState(currentUser?.handle || '');
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [activity, setActivity] = useState<AuditLogEntry[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    if (!currentUser || !isFirebaseAuthenticated) {
+      setActivity([]);
+      setActivityLoading(false);
+      return () => { active = false; };
+    }
+    setActivityLoading(true);
+    setActivityError('');
+    void fetchMyActivity().then((entries) => {
+      if (active) setActivity(entries);
+    }).catch((error: unknown) => {
+      if (active) setActivityError(error instanceof Error ? error.message : 'Unable to load account activity.');
+    }).finally(() => {
+      if (active) setActivityLoading(false);
+    });
+    return () => { active = false; };
+  }, [currentUser?.uid, isFirebaseAuthenticated]);
 
   if (!currentUser) {
     return (
@@ -343,8 +368,10 @@ export const DashboardView: React.FC = () => {
         <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
           Registration & Payment Ledger
         </h2>
-        {myTransactions.length === 0 ? (
-          <p className="text-xs text-neutral-500">No payment transactions recorded for this account.</p>
+        {isFirebaseAuthenticated ? (
+          <p className="text-xs text-neutral-500">Trusted payment history will appear here when payment settlement is enabled. Local sandbox records are not presented as account transactions.</p>
+        ) : myTransactions.length === 0 ? (
+          <p className="text-xs text-neutral-500">No sandbox transactions recorded for this account.</p>
         ) : (
           <div className="divide-y divide-neutral-100 dark:divide-neutral-800 text-xs tabular-nums">
             {myTransactions.map((tx) => (
@@ -365,6 +392,32 @@ export const DashboardView: React.FC = () => {
           </div>
         )}
       </section>
+
+      {isFirebaseAuthenticated && (
+        <section className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">Account activity</h2>
+              <p className="mt-1 text-[11px] text-neutral-500">Recent actions recorded by QUIZARE's trusted services.</p>
+            </div>
+            <Shield className="h-4 w-4 text-neutral-400" />
+          </div>
+          {activityError && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{activityError}</p>}
+          {activityLoading ? <p className="text-xs text-neutral-500">Loading activity…</p> : activity.length ? (
+            <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
+              {activity.map((entry) => (
+                <article key={entry.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-neutral-900 dark:text-white">{entry.action.replace(/_/g, ' ')}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-neutral-500">{entry.summary}</p>
+                  </div>
+                  <time className="shrink-0 text-[10px] text-neutral-400">{entry.createdAtMs ? new Date(entry.createdAtMs).toLocaleString() : 'Recently recorded'}</time>
+                </article>
+              ))}
+            </div>
+          ) : !activityError ? <p className="text-xs text-neutral-500">No trusted account activity has been recorded yet.</p> : null}
+        </section>
+      )}
     </main>
   );
 };
