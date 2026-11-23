@@ -167,6 +167,7 @@ export interface ApiModerationResult {
   focusLossCount: number;
   moderatorRank?: number;
   moderatorDecisionNote?: string;
+  appealNote?: string;
 }
 
 export interface ApiResultReviewWorkspace {
