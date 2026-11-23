@@ -19,22 +19,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
-import {
-  SEED_ACHIEVEMENTS,
-  SEED_ANSWER_KEYS,
-  SEED_AUDIT_LOGS,
-  SEED_CATEGORIES,
-  SEED_COMMENTS,
-  SEED_COMPLETED_LEADERBOARD,
-  SEED_DISCUSSIONS,
-  SEED_FAIRPLAY_CASES,
-  SEED_QUESTIONS,
-  SEED_QUIZZES,
-  SEED_REGISTRATIONS,
-  SEED_REPORTS,
-  SEED_TRANSACTIONS,
-  SEED_USERS,
-} from '../data/seedData';
+import { SEED_CATEGORIES } from '../data/seedData';
 import type {
   AchievementRecord,
   AuditLogEntry,
@@ -93,7 +78,6 @@ interface QuizareContextValue {
   resendVerificationEmail: () => Promise<void>;
   refreshEmailVerificationStatus: () => Promise<void>;
   signOutUser: () => Promise<void>;
-  switchDemoPersona: (uid: string) => void;
   updateCurrentUserProfile: (updates: { displayName: string; handle: string; bio: string }) => Promise<{ ok: boolean; message: string }>;
   users: UserProfile[];
   categories: Category[];
@@ -177,30 +161,28 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   });
 
   const [activeView, setActiveView] = useState<AppView>('discover');
-  const [selectedQuizId, setSelectedQuizId] = useState<string>(SEED_QUIZZES[0].id);
+  const [selectedQuizId, setSelectedQuizId] = useState<string>('');
 
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [demoUserId, setDemoUserId] = useState<string>('user-tunde');
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
-  const [users, setUsers] = useState<UserProfile[]>(SEED_USERS);
-  const [categories, setCategories] = useState<Category[]>(SEED_CATEGORIES);
-  const [quizzes, setQuizzes] = useState<Quiz[]>(SEED_QUIZZES);
-  const [questionsByQuiz, setQuestionsByQuiz] = useState<Record<string, QuizQuestionPublic[]>>(SEED_QUESTIONS);
-  const [answerKeysByQuiz, setAnswerKeysByQuiz] = useState<Record<string, QuizAnswerKey[]>>(SEED_ANSWER_KEYS);
-  const [registrations, setRegistrations] = useState<QuizRegistration[]>(SEED_REGISTRATIONS);
-  const [transactions, setTransactions] = useState<PaymentTransaction[]>(SEED_TRANSACTIONS);
-  const [leaderboardsByQuiz, setLeaderboardsByQuiz] = useState<Record<string, LeaderboardEntry[]>>({
-    'quiz-completed-classic': SEED_COMPLETED_LEADERBOARD,
-  });
-  const [fairPlayCases, setFairPlayCases] = useState<FairPlayReviewCase[]>(SEED_FAIRPLAY_CASES);
-  const [discussions, setDiscussions] = useState<DiscussionThread[]>(SEED_DISCUSSIONS);
-  const [comments, setComments] = useState<DiscussionComment[]>(SEED_COMMENTS);
-  const [followedDiscussionIds, setFollowedDiscussionIds] = useState<string[]>(['disc-med-1']);
-  const [reports, setReports] = useState<ReportRecord[]>(SEED_REPORTS);
-  const [achievements] = useState<AchievementRecord[]>(SEED_ACHIEVEMENTS);
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(SEED_AUDIT_LOGS);
+  // Production state is empty until authoritative Firebase/API records arrive.
+  const [users, setUsers] = useState<UserProfile[]>([]);
+  const [categories] = useState<Category[]>(SEED_CATEGORIES);
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const [questionsByQuiz, setQuestionsByQuiz] = useState<Record<string, QuizQuestionPublic[]>>({});
+  const [answerKeysByQuiz, setAnswerKeysByQuiz] = useState<Record<string, QuizAnswerKey[]>>({});
+  const [registrations, setRegistrations] = useState<QuizRegistration[]>([]);
+  const [transactions] = useState<PaymentTransaction[]>([]);
+  const [leaderboardsByQuiz, setLeaderboardsByQuiz] = useState<Record<string, LeaderboardEntry[]>>({});
+  const [fairPlayCases, setFairPlayCases] = useState<FairPlayReviewCase[]>([]);
+  const [discussions, setDiscussions] = useState<DiscussionThread[]>([]);
+  const [comments, setComments] = useState<DiscussionComment[]>([]);
+  const [followedDiscussionIds, setFollowedDiscussionIds] = useState<string[]>([]);
+  const [reports, setReports] = useState<ReportRecord[]>([]);
+  const [achievements] = useState<AchievementRecord[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
 
   const [toastMessage, setToastMessage] = useState<{
     text: string;
@@ -218,15 +200,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     document.documentElement.classList.toggle('dark', theme === 'dark');
     window.localStorage.setItem('quizare_theme', theme);
   }, [theme]);
-
-  // Handle ?autostart=1 for immediate live arena prototyping
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('autostart') === '1') {
-      setSelectedQuizId(SEED_QUIZZES[0].id);
-      setActiveView('live-arena');
-    }
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -291,9 +264,9 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   }, []);
 
-  // Attach Firestore snapshot listener ONLY when auth is ready and authenticated
+  // Public published quizzes are discoverable without signing in.
   useEffect(() => {
-    if (!authReady || !firebaseUser) return;
+    if (!authReady) return;
 
     const publicQuizzesQuery = query(collection(db, 'quizzes'), where('visibility', '==', 'PUBLIC'));
     const unsubQuizzes = onSnapshot(
@@ -301,10 +274,11 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       (snapshot) => {
         const remoteQuizzes: Quiz[] = snapshot.docs.map((d) => d.data() as Quiz).filter((quiz) => quiz.id && quiz.title);
         setQuizzes((previous) => {
+          const privateWorkspace = firebaseUser
+            ? previous.filter((quiz) => quiz.visibility === 'PRIVATE' && [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(firebaseUser.uid))
+            : [];
           const merged = new Map(remoteQuizzes.map((quiz) => [quiz.id, quiz]));
-          previous
-            .filter((quiz) => quiz.visibility === 'PRIVATE' && [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(firebaseUser.uid))
-            .forEach((quiz) => merged.set(quiz.id, quiz));
+          privateWorkspace.forEach((quiz) => merged.set(quiz.id, quiz));
           return Array.from(merged.values());
         });
       },
@@ -406,12 +380,9 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [authReady, firebaseUser, quizzes]);
 
   const currentUser: UserProfile | null = useMemo(() => {
-    if (firebaseUser) {
-      return users.find((u) => u.uid === firebaseUser.uid) ?? null;
-    }
-    if (!demoUserId) return null;
-    return users.find((u) => u.uid === demoUserId) ?? null;
-  }, [firebaseUser, demoUserId, users]);
+    if (!firebaseUser) return null;
+    return users.find((user) => user.uid === firebaseUser.uid) ?? null;
+  }, [firebaseUser, users]);
 
   const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
 
@@ -485,17 +456,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (firebaseUser) {
       await signOut(auth);
     }
-    setDemoUserId('');
     showToast('Signed out.', 'neutral');
-  };
-
-  const switchDemoPersona = (uid: string) => {
-    setDemoUserId(uid);
-    const target = users.find((u) => u.uid === uid);
-    setAuthModalOpen(false);
-    if (target) {
-      showToast(`Active sandbox persona: ${target.displayName}`, 'neutral');
-    }
   };
 
   const updateCurrentUserProfile = async (updates: { displayName: string; handle: string; bio: string }) => {
@@ -568,7 +529,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     }
 
-    // Local demo personas remain available for UI evaluation only.
+    if (!firebaseUser) return { ok: false, message: 'Sign in with a real QUIZARE account to register.' };
     const eligibility = checkRegistrationEligibility(quiz, currentUser.uid, registrations, Date.now(), inviteCode);
     if (!eligibility.allowed) return { ok: false, message: eligibility.reason || 'Not eligible to register.' };
     if (quiz.entryFeeMinor > 0) return { ok: false, message: 'Paid sandbox checkout is disabled. Use a free competition while payment processing is being implemented.' };
@@ -581,10 +542,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       paymentStatus: 'FREE_CONFIRMED',
       registeredAtMs: Date.now(),
     };
-    setRegistrations((prev) => [reg, ...prev]);
-    setQuizzes((prev) => prev.map((item) => item.id === quiz.id ? { ...item, registeredCount: item.registeredCount + 1 } : item));
-    appendAudit('REGISTRATION_CONFIRMED', quiz.id, `${currentUser.displayName} registered (FREE_CONFIRMED).`);
-    return { ok: true, message: 'Demo registration confirmed locally.' };
+    return { ok: false, message: 'Registration must be confirmed by the QUIZARE server.' };
   };
 
   const createQuizWithQuestions: QuizareContextValue['createQuizWithQuestions'] = async ({
@@ -606,7 +564,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     }
 
-    // Local demo persona only. Authenticated accounts must use the trusted API.
+    if (!firebaseUser) return { ok: false, message: 'Sign in with a real QUIZARE account to create a quiz.' };
     const id = `quiz-${Date.now().toString(36)}`;
     const now = Date.now();
     const newQuiz: Quiz = {
@@ -614,13 +572,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       registeredCount: 0, reviewerApproved: false, moderatorApproved: false,
       questionFlags: [], createdAtMs: now, updatedAtMs: now,
     };
-    const normalizedQuestions = questions.map((q, idx) => ({ ...q, quizId: id, orderIndex: idx }));
-    const normalizedKeys = answerKeys.map((k) => ({ ...k, quizId: id }));
-    setQuizzes((prev) => [newQuiz, ...prev]);
-    setQuestionsByQuiz((prev) => ({ ...prev, [id]: normalizedQuestions }));
-    setAnswerKeysByQuiz((prev) => ({ ...prev, [id]: normalizedKeys }));
-    appendAudit(submitImmediately ? 'QUIZ_SUBMITTED_FOR_REVIEW' : 'QUIZ_DRAFT_SAVED', id, `${currentUser.displayName} created "${newQuiz.title}".`);
-    return { ok: true, quizId: id, message: submitImmediately ? 'Quiz submitted to appointed reviewer for accuracy verification.' : 'Quiz draft saved.' };
+    return { ok: false, message: 'Quiz creation must be persisted by the QUIZARE server.' };
   };
 
   const submitReviewerAction: QuizareContextValue['submitReviewerAction'] = async ({ quizId, decision, note, flags }) => {
@@ -642,6 +594,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     }
 
+    if (!firebaseUser) return { ok: false, message: 'Reviewer actions require the trusted API.' };
     const role: ActorRoleForTransition = currentUser.roles.includes('ADMIN') ? 'ADMIN' : 'REVIEWER';
     const check = canTransitionQuizStatus(quiz, currentUser.uid, role, decision);
     if (!check.allowed) return { ok: false, message: check.reason || 'Reviewer transition blocked.' };
@@ -674,6 +627,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     }
 
+    if (!firebaseUser) return { ok: false, message: 'Moderator actions require the trusted API.' };
     const role: ActorRoleForTransition = currentUser.roles.includes('ADMIN') ? 'ADMIN' : 'MODERATOR';
     const check = canTransitionQuizStatus(quiz, currentUser.uid, role, targetStatus);
     if (!check.allowed) return { ok: false, message: check.reason || 'Moderator transition blocked.' };
@@ -686,114 +640,9 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return { ok: true, message: `Quiz transitioned to ${targetStatus.replace(/_/g, ' ')}.` };
   };
 
-  const completeLiveAttempt: QuizareContextValue['completeLiveAttempt'] = (telemetry) => {
-    const quiz = quizzes.find((q) => q.id === telemetry.quizId);
-    if (!quiz) return { ok: false };
-    const keys = answerKeysByQuiz[quiz.id] ?? [];
-    const fairPlayCase = evaluateFairPlayRisk(telemetry);
-
-    if (fairPlayCase.status === 'FLAGGED_FOR_REVIEW') {
-      setFairPlayCases((prev) => [fairPlayCase, ...prev.filter((c) => c.attemptId !== fairPlayCase.attemptId)]);
-    }
-
-    const breakdown = calculateFeeBreakdown(quiz.entryFeeMinor, quiz.currency);
-    const totalRegistrants = Math.max(quiz.registeredCount, 1);
-    const netPoolMinor = breakdown.netPrizeContributionMinor * totalRegistrants;
-
-    const existingSampleBoard = leaderboardsByQuiz[quiz.id] ?? [];
-    const fallbackCompetitors = [
-      {
-        userId: 'user-tunde',
-        userName: 'Tunde Balogun',
-        handle: 'tunde_econ',
-        completedAtMs: (telemetry.completedAtMs ?? Date.now()) + 1200,
-        answers: keys.slice(0, Math.max(1, keys.length - 1)).map((k) => ({
-          questionId: k.questionId,
-          selectedOptionIndex: k.correctOptionIndex,
-          responseMs: 3200,
-          submittedAtMs: Date.now(),
-          timedOut: false,
-        })),
-      },
-      {
-        userId: 'user-zainab',
-        userName: 'Zainab Musa',
-        handle: 'zainab_mod',
-        completedAtMs: (telemetry.completedAtMs ?? Date.now()) + 2400,
-        answers: keys.slice(0, Math.max(1, keys.length - 2)).map((k) => ({
-          questionId: k.questionId,
-          selectedOptionIndex: k.correctOptionIndex,
-          responseMs: 3800,
-          submittedAtMs: Date.now(),
-          timedOut: false,
-        })),
-      },
-      {
-        userId: 'user-chinedu',
-        userName: 'Chinedu Eze',
-        handle: 'chinedu_admin',
-        completedAtMs: (telemetry.completedAtMs ?? Date.now()) + 3100,
-        answers: keys.slice(0, Math.max(1, keys.length - 1)).map((k) => ({
-          questionId: k.questionId,
-          selectedOptionIndex: k.correctOptionIndex,
-          responseMs: 4100,
-          submittedAtMs: Date.now(),
-          timedOut: false,
-        })),
-      },
-    ]
-      .filter((c) => c.userId !== telemetry.userId && c.userId !== quiz.creatorId)
-      .slice(0, 2);
-
-    const syntheticCompetitors =
-      existingSampleBoard.length > 0
-        ? existingSampleBoard.filter((e) => e.userId !== telemetry.userId)
-        : fallbackCompetitors;
-
-    const submissions = [
-      {
-        userId: telemetry.userId,
-        userName: telemetry.userName,
-        handle: currentUser?.handle || 'competitor',
-        answers: telemetry.answers,
-        completedAtMs: telemetry.completedAtMs ?? Date.now(),
-        flaggedForReview: fairPlayCase.status === 'FLAGGED_FOR_REVIEW',
-      },
-      ...syntheticCompetitors.map((c) => {
-        if ('answers' in c) return c;
-        return {
-          userId: c.userId,
-          userName: c.userName,
-          handle: c.handle,
-          answers: keys.slice(0, c.correctCount).map((k) => ({
-            questionId: k.questionId,
-            selectedOptionIndex: k.correctOptionIndex,
-            responseMs: Math.round(c.totalResponseMs / Math.max(1, c.correctCount)),
-            submittedAtMs: c.completedAtMs,
-            timedOut: false,
-          })),
-          completedAtMs: c.completedAtMs,
-          flaggedForReview: c.completionStatus === 'UNDER_REVIEW',
-        };
-      }),
-    ];
-
-    const leaderboard = buildLeaderboard(
-      submissions,
-      keys,
-      quiz.scoringConfig,
-      netPoolMinor,
-      quiz.prizeSplit
-    );
-
-    setLeaderboardsByQuiz((prev) => ({ ...prev, [quiz.id]: leaderboard }));
-    appendAudit(
-      'ATTEMPT_COMPLETED',
-      quiz.id,
-      `${telemetry.userName} completed live round (FairPlay: ${fairPlayCase.status}).`
-    );
-
-    return { ok: true, leaderboard, fairPlayCase, answerKeys: keys };
+  const completeLiveAttempt: QuizareContextValue['completeLiveAttempt'] = () => {
+    // The browser must never calculate or fabricate competition results.
+    return { ok: false };
   };
 
   const resolveFairPlayCase = (
@@ -801,16 +650,14 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     decision: 'CLEARED_BY_MODERATOR' | 'DISQUALIFIED_BY_MODERATOR',
     note: string
   ) => {
-    setFairPlayCases((prev) =>
-      prev.map((c) =>
-        c.attemptId === attemptId ? { ...c, status: decision, moderatorDecisionNote: note } : c
-      )
-    );
+    if (!firebaseUser) { showToast('FairPlay decisions require the trusted moderation API.', 'error'); return; }
+    setFairPlayCases((prev) => prev.map((c) => c.attemptId === attemptId ? { ...c, status: decision, moderatorDecisionNote: note } : c));
     appendAudit(`FAIRPLAY_${decision}`, attemptId, note || `Moderator resolved FairPlay flag.`);
     showToast('FairPlay review decision saved.', 'success');
   };
 
   const submitFairPlayAppeal = (attemptId: string, reason: string) => {
+    if (!firebaseUser) { setAuthModalOpen(true); return; }
     setFairPlayCases((prev) =>
       prev.map((c) =>
         c.attemptId === attemptId ? { ...c, status: 'APPEAL_SUBMITTED', appealNote: reason } : c
@@ -842,6 +689,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       catch (error) { showToast(error instanceof Error ? error.message : 'Discussion could not be published.', 'error'); }
       return;
     }
+    if (!firebaseUser) { showToast('Sign in to publish a discussion.', 'error'); return; }
     const category = categories.find((item) => item.id === params.categoryId);
     const thread: DiscussionThread = { id: `disc_${Date.now().toString(36)}`, scope: params.scope, quizId: params.quizId, categoryId: params.categoryId, categoryName: category?.name || 'General Knowledge', title: params.title.trim(), body: params.body.trim(), authorId: currentUser.uid, authorName: currentUser.displayName, isPinned: false, isAnnouncement: false, followersCount: 1, createdAtMs: Date.now() };
     setDiscussions((prev) => [thread, ...prev]); showToast('Discussion published in demo mode.', 'success');
@@ -850,12 +698,14 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const addDiscussionComment = async (discussionId: string, body: string) => {
     if (!currentUser) { setAuthModalOpen(true); return; }
     if (firebaseUser) { try { const comment = await addDiscussionCommentThroughApi(discussionId, body); setComments((prev) => [...prev, comment]); } catch (error) { showToast(error instanceof Error ? error.message : 'Reply could not be posted.', 'error'); } return; }
+    if (!firebaseUser) { showToast('Sign in to reply to a discussion.', 'error'); return; }
     const comment: DiscussionComment = { id: `cmt_${Date.now().toString(36)}`, discussionId, authorId: currentUser.uid, authorName: currentUser.displayName, authorRole: currentUser.roles.includes('MODERATOR') ? 'Moderator' : undefined, body: body.trim(), createdAtMs: Date.now() };
     setComments((prev) => [...prev, comment]);
   };
 
   const toggleFollowDiscussion = async (discussionId: string) => {
     if (firebaseUser) { try { const result = await toggleDiscussionFollowThroughApi(discussionId); setFollowedDiscussionIds((prev) => result.following ? [...new Set([...prev, discussionId])] : prev.filter((id) => id !== discussionId)); setDiscussions((prev) => prev.map((item) => item.id === discussionId ? { ...item, followersCount: result.followersCount } : item)); } catch (error) { showToast(error instanceof Error ? error.message : 'Follow status could not be updated.', 'error'); } return; }
+    if (!firebaseUser) { setAuthModalOpen(true); return; }
     const exists = followedDiscussionIds.includes(discussionId);
     setFollowedDiscussionIds((prev) => exists ? prev.filter((id) => id !== discussionId) : [...prev, discussionId]);
     setDiscussions((prev) => prev.map((item) => item.id === discussionId ? { ...item, followersCount: Math.max(0, item.followersCount + (exists ? -1 : 1)) } : item));
@@ -864,17 +714,18 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const createReport: QuizareContextValue['createReport'] = async (params) => {
     if (!currentUser) { setAuthModalOpen(true); return; }
     if (firebaseUser) { try { await createReportThroughApi(params); showToast('Report submitted for moderation review.', 'success'); } catch (error) { showToast(error instanceof Error ? error.message : 'Report could not be submitted.', 'error'); } return; }
+    if (!firebaseUser) { showToast('Sign in to submit a report.', 'error'); return; }
     const report: ReportRecord = { id: `rep_${Date.now().toString(36)}`, ...params, reporterId: currentUser.uid, reporterName: currentUser.displayName, status: 'OPEN', createdAtMs: Date.now() };
     setReports((prev) => [report, ...prev]); showToast('Report submitted in demo mode.', 'neutral');
   };
 
   const resolveReport = async (reportId: string, status: 'RESOLVED' | 'DISMISSED') => {
     if (firebaseUser) { try { await updateReportThroughApi(reportId, status); setReports((prev) => prev.map((report) => report.id === reportId ? { ...report, status } : report)); showToast(`Report marked ${status.toLowerCase()}.`, 'success'); } catch (error) { showToast(error instanceof Error ? error.message : 'Report could not be updated.', 'error'); } return; }
-    setReports((prev) => prev.map((report) => report.id === reportId ? { ...report, status } : report));
-    appendAudit(`REPORT_${status}`, reportId, `Admin marked report ${status.toLowerCase()}.`);
+    showToast('Report decisions must be recorded by the trusted moderation API.', 'error');
   };
 
   const proposeCustomCategory = (name: string, description: string): Category => {
+    if (!firebaseUser || !currentUser) throw new Error('Sign in to propose a category.');
     const cleanName = name.trim();
     const id = `cat-${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}-${Date.now().toString(36).slice(-3)}`;
     const cat: Category = {
@@ -893,6 +744,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const moderateCategory = (categoryId: string, status: 'APPROVED' | 'REJECTED') => {
+    if (!firebaseUser) { showToast('Category moderation requires the trusted admin API.', 'error'); return; }
     setCategories((prev) =>
       prev.map((c) => (c.id === categoryId ? { ...c, moderationStatus: status } : c))
     );
@@ -900,11 +752,13 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const updateUserRoles = (uid: string, roles: UserRole[]) => {
+    if (!firebaseUser) { showToast('Role changes require the trusted admin API.', 'error'); return; }
     setUsers((prev) => prev.map((u) => (u.uid === uid ? { ...u, roles } : u)));
     appendAudit('USER_ROLES_UPDATED', uid, `Updated roles to ${roles.join(', ')}.`);
   };
 
   const toggleUserSuspension = (uid: string) => {
+    if (!firebaseUser) { showToast('Account suspension requires the trusted admin API.', 'error'); return; }
     setUsers((prev) =>
       prev.map((u) => (u.uid === uid ? { ...u, suspended: !u.suspended } : u))
     );
@@ -931,7 +785,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         resendVerificationEmail,
         refreshEmailVerificationStatus,
         signOutUser,
-        switchDemoPersona,
         updateCurrentUserProfile,
         users,
         categories,
