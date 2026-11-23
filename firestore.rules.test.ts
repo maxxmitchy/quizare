@@ -31,8 +31,11 @@ test('Dirty Dozen #3 & #4: PII subcollection and answer_keys strictly isolated f
 
 test('Dirty Dozen #5 & #6: Quiz creator cannot set reviewerId or moderatorId to self or shortcut approval', () => {
   const rules = fs.readFileSync(rulesPath, 'utf8');
-  assert.match(rules, /data\.reviewerId != data\.creatorId/);
-  assert.match(rules, /data\.moderatorId != data\.creatorId/);
+  const api = fs.readFileSync(path.resolve(process.cwd(), 'backend/src/domain/quiz-lifecycle.ts'), 'utf8');
+  const routes = fs.readFileSync(path.resolve(process.cwd(), 'backend/src/routes/quizzes.ts'), 'utf8');
+  assert.match(api, /q\.reviewerId === q\.moderatorId/);
+  assert.match(routes, /input\.reviewerId === user\.uid \|\| input\.moderatorId === user\.uid/);
+  assert.match(rules, /match \/quizzes\/\{quizId\}[\s\S]*?allow create, update, delete: if false;/);
 });
 
 test('Dirty Dozen #8, #9, #10, #12: Answers are immutable, payouts/allocations admin-only, audit logs immutable', () => {
