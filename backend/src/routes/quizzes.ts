@@ -84,9 +84,29 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
     adminDb.collection("quizzes").where("reviewerId", "==", user.uid).limit(50).get(),
     adminDb.collection("quizzes").where("moderatorId", "==", user.uid).limit(50).get(),
   ]);
-  const unique = new Map<string, FirebaseFirestore.DocumentData>();
-  for (const snapshot of [created, reviewing, moderating]) for (const item of snapshot.docs) unique.set(item.id, quizFromDoc(item.data()));
-  return res.json({ quizzes: Array.from(unique.values()).sort((a, b) => b.createdAtMs - a.createdAtMs) });
+  const unique = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+  for (const snapshot of [created, reviewing, moderating]) for (const item of snapshot.docs) unique.set(item.id, item);
+  const quizzes = Array.from(unique.values()).map((item) => quizFromDoc(item.data())).sort((a, b) => b.createdAtMs - a.createdAtMs);
+  const questionsByQuiz: Record<string, unknown[]> = {};
+  const answerKeysByQuiz: Record<string, unknown[]> = {};
+  const inviteCodesByQuiz: Record<string, string> = {};
+  await Promise.all(Array.from(unique.values()).map(async (item) => {
+    const data = item.data();
+    const isCreatorOrReviewer = data.creatorId === user.uid || data.reviewerId === user.uid || user.isAdmin;
+    if (isCreatorOrReviewer && ["DRAFT", "CHANGES_REQUESTED", "SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS", "APPROVED"].includes(data.status)) {
+      const [questions, keys] = await Promise.all([
+        item.ref.collection("questions").orderBy("orderIndex").get(),
+        item.ref.collection("answer_keys").get(),
+      ]);
+      questionsByQuiz[item.id] = questions.docs.map((doc) => doc.data());
+      answerKeysByQuiz[item.id] = keys.docs.map((doc) => doc.data());
+    }
+    if (data.creatorId === user.uid && data.visibility === "PRIVATE") {
+      const invitation = await adminDb.collection("quiz_invitations").doc(item.id).get();
+      if (invitation.exists && typeof invitation.data()?.inviteCode === "string") inviteCodesByQuiz[item.id] = invitation.data()!.inviteCode as string;
+    }
+  }));
+  return res.json({ quizzes, questionsByQuiz, answerKeysByQuiz, inviteCodesByQuiz });
 }));
 
 quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
