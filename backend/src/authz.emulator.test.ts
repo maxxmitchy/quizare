@@ -149,6 +149,16 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     request(app).get("/v1/admin/users").set(auth(admin)),
   ]);
   assert.deepEqual(adminOnly.map((response) => response.status), [403, 403, 403, 200]);
+
+  const adminRecordsMatrix = await Promise.all([
+    request(app).get("/v1/admin/transactions").set(auth(participant)),
+    request(app).get("/v1/admin/transactions").set(auth(moderator)),
+    request(app).get("/v1/admin/transactions").set(auth(admin)),
+    request(app).get("/v1/admin/audit").set(auth(participant)),
+    request(app).get("/v1/admin/audit").set(auth(moderator)),
+    request(app).get("/v1/admin/audit").set(auth(admin)),
+  ]);
+  assert.deepEqual(adminRecordsMatrix.map((response) => response.status), [403, 403, 200, 403, 403, 200]);
   const unverifiedAdminResponse = await request(app).get("/v1/admin/users").set(auth(unverified));
   assert.equal(unverifiedAdminResponse.status, 403);
   assert.equal(unverifiedAdminResponse.body.error.code, "EMAIL_VERIFICATION_REQUIRED");
@@ -168,12 +178,25 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     request(app).get("/v1/community/reports").set(auth(admin)),
   ]);
   assert.deepEqual(reportsMatrix.map((response) => response.status), [403, 403, 403, 200]);
+  const reportId = `report_${suffix}`;
+  const reportDecisionDenied = await request(app).patch(`/v1/community/reports/${reportId}`)
+    .set(auth(moderator)).send({ status: "RESOLVED", note: "Moderator cannot resolve global reports." });
+  assert.equal(reportDecisionDenied.status, 403);
+  const reportDecisionAllowed = await request(app).patch(`/v1/community/reports/${reportId}`)
+    .set(auth(admin)).send({ status: "RESOLVED", note: "Administrator reviewed this report." });
+  assert.equal(reportDecisionAllowed.status, 200);
 
   const proposalSubmission = await request(app)
     .post("/v1/admin/categories/proposals")
     .set(auth(participant))
     .send({ name: `Member proposal ${suffix}`, description: "A valid category proposal submitted by an ordinary member." });
   assert.equal(proposalSubmission.status, 201);
+  const categoryDecisionDenied = await request(app).patch(`/v1/admin/categories/proposals/proposal_${suffix}`)
+    .set(auth(reviewer)).send({ decision: "APPROVED", note: "Reviewer is not a global moderator." });
+  assert.equal(categoryDecisionDenied.status, 403);
+  const categoryDecisionAllowed = await request(app).patch(`/v1/admin/categories/proposals/proposal_${suffix}`)
+    .set(auth(moderator)).send({ decision: "APPROVED", note: "Moderator decision fixture." });
+  assert.equal(categoryDecisionAllowed.status, 200);
 
   await seedQuiz(`quiz_private_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "DRAFT", false, "PRIVATE");
   const privateReadMatrix = await Promise.all([
