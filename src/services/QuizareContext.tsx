@@ -56,7 +56,7 @@ import type {
   UserRole,
 } from '../types/domain';
 import { checkRegistrationEligibility } from '../domain/registration';
-import { buildIdempotencyKey, calculateFeeBreakdown, SandboxPaymentAdapter } from '../domain/payments';
+import { calculateFeeBreakdown } from '../domain/payments';
 import { buildLeaderboard } from '../domain/scoring';
 import { evaluateFairPlayRisk } from '../domain/fairplay';
 import { canTransitionQuizStatus, type ActorRoleForTransition } from '../domain/workflow';
