@@ -62,7 +62,7 @@ communityRouter.post("/discussions", async (req, res, next) => {
       followersCount: 0, createdAt: FieldValue.serverTimestamp(), createdAtMs: now,
     });
     batch.create(adminDb.collection("audit_logs").doc(), {
-      actorId: user.uid, actorName, action: "DISCUSSION_CREATED", targetId: ref.id,
+      actorId: user.uid, actorName: authorName, action: "DISCUSSION_CREATED", targetId: ref.id,
       summary: `Published discussion: ${title}`, createdAt: FieldValue.serverTimestamp(),
     });
     await batch.commit();
