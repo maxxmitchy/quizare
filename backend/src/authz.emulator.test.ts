@@ -1,0 +1,236 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, test } from "node:test";
+import request from "supertest";
+import { adminAuth, adminDb } from "./firebase.js";
+import { createApp } from "./app.js";
+
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+if (!authHost || !process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error("Auth and Firestore emulators are required. Run through npm run test:authz.");
+}
+
+const app = createApp();
+const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
+const createdUids: string[] = [];
+const createdCollections = [
+  "users", "role_assignments", "audit_logs", "category_proposals", "categories",
+  "reports", "quizzes", "quiz_reviews", "quiz_moderation",
+];
+
+type Actor = { uid: string; email: string; password: string; token: string };
+
+async function signIn(email: string, password: string): Promise<string> {
+  const response = await fetch(
+    `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
+    },
+  );
+  const body = await response.json() as { idToken?: string; error?: { message?: string } };
+  if (!response.ok || !body.idToken) {
+    throw new Error(`Auth emulator sign-in failed: ${body.error?.message ?? response.status}`);
+  }
+  return body.idToken;
+}
+
+async function createActor(label: string, roles: string[] = [], extraClaims: Record<string, unknown> = {}): Promise<Actor> {
+  const email = `${label}-${suffix}@example.test`;
+  const password = `Quizare-Test-${suffix}-2026!`;
+  const user = await adminAuth.createUser({
+    email, password, emailVerified: true, displayName: label,
+  });
+  createdUids.push(user.uid);
+  await adminAuth.setCustomUserClaims(user.uid, {
+    ...extraClaims,
+    roles,
+    admin: roles.includes("ADMIN"),
+  });
+  await adminDb.collection("users").doc(user.uid).set({
+    uid: user.uid, displayName: label, handle: `${label.toLowerCase()}_${suffix}`,
+    bio: "", quizzesPlayed: 0, quizzesWon: 0, suspended: false,
+  });
+  return { uid: user.uid, email, password, token: await signIn(email, password) };
+}
+
+const auth = (actor: Actor) => ({ Authorization: `Bearer ${actor.token}` });
+
+async function seedQuiz(id: string, reviewerId: string, moderatorId: string, status: string, reviewerApproved = false) {
+  await adminDb.collection("quizzes").doc(id).set({
+    id, title: `Authorization fixture ${id}`, description: "A fixture used for role-boundary integration tests.",
+    categoryId: "cat_authz_test", categoryName: "Test", difficulty: "INTERMEDIATE",
+    visibility: "PUBLIC", status, creatorId: `creator_${suffix}`, reviewerId, moderatorId,
+    reviewerApproved, moderatorApproved: false,
+    startTimeMs: Date.now() + 72 * 60 * 60 * 1000,
+    registrationDeadlineMs: Date.now() + 48 * 60 * 60 * 1000,
+    questionTimerSeconds: 8, entryFeeMinor: 0, currency: "NGN",
+    questionCount: 1, registeredCount: 0, createdAtMs: Date.now(), updatedAtMs: Date.now(),
+  });
+}
+
+async function cleanup() {
+  await Promise.all(createdUids.map(async (uid) => {
+    try { await adminAuth.deleteUser(uid); } catch { /* already removed */ }
+  }));
+  for (const collectionName of createdCollections) {
+    const snapshot = await adminDb.collection(collectionName).get();
+    const owned = snapshot.docs.filter((doc) =>
+      createdUids.includes(doc.id) ||
+      createdUids.includes(String(doc.data().actorId ?? "")) ||
+      createdUids.includes(String(doc.data().proposedBy ?? "")) ||
+      createdUids.includes(String(doc.data().reporterId ?? "")) ||
+      createdUids.includes(String(doc.data().creatorId ?? "")) ||
+      createdUids.includes(String(doc.data().reviewerId ?? "")) ||
+      createdUids.includes(String(doc.data().moderatorId ?? "")) ||
+      doc.id.endsWith(suffix) || doc.id.includes(suffix)
+    );
+    for (let offset = 0; offset < owned.length; offset += 400) {
+      const batch = adminDb.batch();
+      owned.slice(offset, offset + 400).forEach((doc) => batch.delete(doc.ref));
+      await batch.commit();
+    }
+  }
+}
+
+after(async () => { await cleanup(); });
+
+test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle and suspension", async () => {
+  const participant = await createActor("participant");
+  const reviewer = await createActor("reviewer", ["REVIEWER"]);
+  const moderator = await createActor("moderator", ["MODERATOR"]);
+  const admin = await createActor("administrator", ["ADMIN"]);
+  const assignedReviewer = await createActor("assignedreviewer");
+  const assignedModerator = await createActor("assignedmoderator");
+  const target = await createActor("targetmember", [], { betaTester: true, roles: ["LEGACY"] });
+
+  await adminDb.collection("category_proposals").doc(`proposal_${suffix}`).set({
+    id: `proposal_${suffix}`, name: "Authorization test category",
+    description: "A proposal fixture for role authorization checks.", status: "PENDING",
+    proposedBy: participant.uid, createdAt: new Date(),
+  });
+  await adminDb.collection("reports").doc(`report_${suffix}`).set({
+    id: `report_${suffix}`, targetType: "DISCUSSION", targetId: `thread_${suffix}`,
+    reporterId: participant.uid, reporterName: "Participant", reason: "Test moderation access.",
+    status: "OPEN", createdAt: new Date(),
+  });
+  await adminDb.collection("categories").doc("cat_authz_test").set({
+    id: "cat_authz_test", name: "Authorization test", moderationStatus: "APPROVED",
+  });
+
+  const adminOnly = await Promise.all([
+    request(app).get("/v1/admin/users").set(auth(participant)),
+    request(app).get("/v1/admin/users").set(auth(reviewer)),
+    request(app).get("/v1/admin/users").set(auth(moderator)),
+    request(app).get("/v1/admin/users").set(auth(admin)),
+  ]);
+  assert.deepEqual(adminOnly.map((response) => response.status), [403, 403, 403, 200]);
+
+  const moderatorOrAdmin = await Promise.all([
+    request(app).get("/v1/admin/categories/proposals").set(auth(participant)),
+    request(app).get("/v1/admin/categories/proposals").set(auth(reviewer)),
+    request(app).get("/v1/admin/categories/proposals").set(auth(moderator)),
+    request(app).get("/v1/admin/categories/proposals").set(auth(admin)),
+  ]);
+  assert.deepEqual(moderatorOrAdmin.map((response) => response.status), [403, 403, 200, 200]);
+
+  const reportsMatrix = await Promise.all([
+    request(app).get("/v1/community/reports").set(auth(participant)),
+    request(app).get("/v1/community/reports").set(auth(reviewer)),
+    request(app).get("/v1/community/reports").set(auth(moderator)),
+    request(app).get("/v1/community/reports").set(auth(admin)),
+  ]);
+  assert.deepEqual(reportsMatrix.map((response) => response.status), [403, 403, 403, 200]);
+
+  const proposalSubmission = await request(app)
+    .post("/v1/admin/categories/proposals")
+    .set(auth(participant))
+    .send({ name: `Member proposal ${suffix}`, description: "A valid category proposal submitted by an ordinary member." });
+  assert.equal(proposalSubmission.status, 201);
+
+  await seedQuiz(`quiz_review_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "SUBMITTED_FOR_REVIEW");
+  const reviewMatrix = await Promise.all([
+    request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(participant)).send({ decision: "APPROVED", note: "Reviewed for role matrix." }),
+    request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(reviewer)).send({ decision: "APPROVED", note: "Reviewed for role matrix." }),
+    request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(moderator)).send({ decision: "APPROVED", note: "Reviewed for role matrix." }),
+    request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(assignedReviewer)).send({ decision: "APPROVED", note: "Reviewed for role matrix." }),
+  ]);
+  assert.deepEqual(reviewMatrix.map((response) => response.status), [403, 403, 403, 200]);
+
+  await seedQuiz(`quiz_assigned_mod_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "APPROVED", true);
+  await seedQuiz(`quiz_global_mod_${suffix}`, assignedReviewer.uid, assignedReviewer.uid, "APPROVED", true);
+  const moderationMatrix = await Promise.all([
+    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(participant)).send({ decision: "APPROVED", note: "" }),
+    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(reviewer)).send({ decision: "APPROVED", note: "" }),
+    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(moderator)).send({ decision: "APPROVED", note: "" }),
+    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(assignedModerator)).send({ decision: "APPROVED", note: "" }),
+  ]);
+  assert.deepEqual(moderationMatrix.map((response) => response.status), [403, 403, 200, 200]);
+
+  const resultReviewMatrix = await Promise.all([
+    request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(participant)),
+    request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(reviewer)),
+    request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(moderator)),
+    request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(admin)),
+  ]);
+  assert.deepEqual(resultReviewMatrix.map((response) => response.status), [403, 403, 200, 200]);
+
+  const forbiddenRoleChange = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
+    .set(auth(moderator)).send({ roles: ["REVIEWER"] });
+  assert.equal(forbiddenRoleChange.status, 403);
+
+  const promote = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
+    .set(auth(admin)).send({ roles: ["REVIEWER", "MODERATOR"] });
+  assert.equal(promote.status, 200);
+  let targetRecord = await adminAuth.getUser(target.uid);
+  assert.deepEqual(targetRecord.customClaims?.roles, ["LEGACY", "REVIEWER", "MODERATOR"]);
+  assert.equal(targetRecord.customClaims?.admin, false);
+  assert.equal(targetRecord.customClaims?.betaTester, true);
+
+  const promotedToken = await signIn(target.email, target.password);
+  const promotedIdentity = await request(app).get("/v1/me").set({ Authorization: `Bearer ${promotedToken}` });
+  assert.equal(promotedIdentity.status, 200);
+  assert.deepEqual(promotedIdentity.body.roles, ["LEGACY", "REVIEWER", "MODERATOR"]);
+
+  const revoke = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
+    .set(auth(admin)).send({ roles: [] });
+  assert.equal(revoke.status, 200);
+  targetRecord = await adminAuth.getUser(target.uid);
+  assert.deepEqual(targetRecord.customClaims?.roles, ["LEGACY"]);
+  assert.equal(targetRecord.customClaims?.admin, false);
+  const revokedToken = await signIn(target.email, target.password);
+  const revokedIdentity = await request(app).get("/v1/me").set({ Authorization: `Bearer ${revokedToken}` });
+  assert.equal(revokedIdentity.status, 200);
+  assert.deepEqual(revokedIdentity.body.roles, ["LEGACY"]);
+
+  const selfRevocation = await request(app).patch(`/v1/admin/users/${admin.uid}/roles`)
+    .set(auth(admin)).send({ roles: [] });
+  assert.equal(selfRevocation.status, 400);
+
+  const suspend = await request(app).patch(`/v1/admin/users/${target.uid}/suspension`)
+    .set(auth(admin)).send({ suspended: true, reason: "Emulator suspension test." });
+  assert.equal(suspend.status, 200);
+  const suspendedAccess = await request(app).get("/v1/me").set({ Authorization: `Bearer ${revokedToken}` });
+  assert.ok([401, 403].includes(suspendedAccess.status));
+  const suspendedProfile = await adminDb.collection("users").doc(target.uid).get();
+  assert.equal(suspendedProfile.data()?.suspended, true);
+
+  const suspendedRoleRevocation = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
+    .set(auth(admin)).send({ roles: [] });
+  assert.equal(suspendedRoleRevocation.status, 200, "privileges must remain revocable after suspension");
+
+  const reinstate = await request(app).patch(`/v1/admin/users/${target.uid}/suspension`)
+    .set(auth(admin)).send({ suspended: false });
+  assert.equal(reinstate.status, 200);
+  const reinstatedProfile = await adminDb.collection("users").doc(target.uid).get();
+  assert.equal(reinstatedProfile.data()?.suspended, false);
+  const reinstatedToken = await signIn(target.email, target.password);
+  const reinstatedIdentity = await request(app).get("/v1/me").set({ Authorization: `Bearer ${reinstatedToken}` });
+  assert.equal(reinstatedIdentity.status, 200);
+  assert.deepEqual(reinstatedIdentity.body.roles, ["LEGACY"]);
+
+  const invalidRole = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
+    .set(auth(admin)).send({ roles: ["SUPERADMIN"] });
+  assert.equal(invalidRole.status, 400);
+});
