@@ -183,7 +183,10 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 - [x] Move free competition registration, private invite validation, registration counts, and member registration history to atomic trusted API workflows; deny browser registration writes
 - [x] Move authenticated competition attempts to the trusted API: start/resume, randomized question order, server-owned timers, one-answer acceptance, server-side scoring, pending result records, focus-loss telemetry and completion audit
 - [x] Finalize verified leaderboards, rank/tie resolution, moderator review and prize calculations from persisted attempts; create non-disbursing prize allocations only from verified transaction contributions
-- [ ] Migrate discussions, reports, and remaining account activity workflows to trusted repositories
+- [x] Add trusted API endpoints for community discussion reads/creation, replies, per-member follows, report submission, and admin report review; write audit events for new discussions and report decisions
+- [x] Route authenticated frontend discussion/reply/follow/report actions through the trusted API while retaining isolated demo-persona behavior
+- [x] Deny browser writes to discussion, comment, and report documents; add Firestore rules and unauthenticated API regression coverage
+- [ ] Migrate remaining account activity, custom-category proposals/moderation, and user administration workflows to trusted repositories
 - [ ] Enforce server-side role checks and audited quiz lifecycle transitions
 - [ ] Implement Paystack initialization and signed webhook verification (HMAC SHA-512), idempotent reconciliation, and payment state transitions
 - [x] Implement server-authoritative question delivery (one question at a time, no answer keys) and server-side answer grading
@@ -203,6 +206,10 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 - [ ] Legal terms, gaming/skill-competition compliance review, and dispute SLA
 
 ---
+
+## Session Change Log
+
+- **2026-11-23 (Trusted community and reporting foundation):** Added an authenticated, verified-email community API for discussion creation, replies, per-user follow state, report submission, and administrator report review. Discussion creation and report decisions produce audit events. Authenticated frontend community actions now use the API; demo personas retain isolated local behavior. Firestore browser writes to discussions, comments, and reports are denied, with regression coverage added. **Not yet locally compiled or runtime-tested; API deployment remains blocked until billing/deployment is intentionally enabled.** GitHub Actions is intentionally not part of the current verification plan.
 
 ## Session Change Log
 
