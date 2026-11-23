@@ -166,9 +166,13 @@ resultsRouter.post("/quizzes/:quizId/tie-break", async (req, res, next) => {
     if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can resolve standings ties.");
     if (quiz.status !== "COMPLETED" || quiz.scoringConfig?.tieBreakerRule !== "MODERATOR_REVIEW") return fail(res, 409, "TIE_BREAK_UNAVAILABLE", "This competition is not awaiting a moderator tie-break.");
     const refs = attemptIds.map((id: string) => adminDb.collection("quiz_results").doc(id));
+    const quizRef = adminDb.collection("quizzes").doc(quizId);
     await adminDb.runTransaction(async (tx) => {
-      const docs = await Promise.all(refs.map((ref) => tx.get(ref)));
-      if (docs.some((doc) => !doc.exists || doc.data()?.quizId !== quizId || Number(doc.data()?.score) !== score || doc.data()?.completionStatus !== "VERIFIED")) {
+      const [currentQuiz, ...docs] = await Promise.all([tx.get(quizRef), ...refs.map((ref) => tx.get(ref))]);
+      if (!currentQuiz.exists || currentQuiz.data()?.status !== "COMPLETED") {
+        throw Object.assign(new Error("The competition has already been finalized or is no longer accepting tie-break decisions."), { status: 409, code: "RESULTS_LOCKED" });
+      }
+      if (docs.some((doc) => !doc.exists || doc.data()?.finalized === true || doc.data()?.quizId !== quizId || Number(doc.data()?.score) !== score || doc.data()?.completionStatus !== "VERIFIED")) {
         throw Object.assign(new Error("The supplied participants are not a valid verified tie group."), { status: 409, code: "TIE_GROUP_MISMATCH" });
       }
       const ordered = docs.map((doc) => doc.data()!.attemptId ?? doc.id);
