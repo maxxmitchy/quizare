@@ -50,7 +50,7 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 **Status:** `VERIFIED`  
 **Objective:** Establish project scaffolding, configurable brand tokens, dual-theme minimalist UI design system, and core documentation.
 
-- [x] Inspect workspace and provision Firebase project (`cryptic-ward-440ks`)
+- [x] Inspect workspace and provision the initial AI Studio sandbox Firebase project (`cryptic-ward-440ks`). This is retained as historical context only; the authoritative production project is now `quizare-prod`.
 - [x] Configure `BRAND_CONFIG` (`src/config/brand.ts`) and `metadata.json`
 - [x] Configure typography (`Plus Jakarta Sans`, `DM Sans`, `JetBrains Mono`) and Tailwind v4 `@custom-variant dark`
 - [x] Author mandatory documentation (`DEVELOPMENT_PLAN.md`, `README.md`, `ARCHITECTURE.md`, `FIREBASE_SETUP.md`, `SECURITY.md`, `TESTING.md`)
@@ -216,7 +216,7 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 - **2026-11-23 (Production API foundation):** Selected Cloud Run, Paystack-first, controlled beta. Added the isolated backend service, Dockerfile, Firebase Admin initialization, revocation-aware Firebase ID-token middleware, health and identity routes, API security middleware, tests, and deployment documentation. Local backend verification and Cloud Run deployment are pending.
 - **2026-11-23 (Guided Creator Studio implementation):** Replaced the former three-screen creator form with six stages—Basics, Competition, Questions, Rewards, People, and Publish—while preserving domain validation, independent review/moderation, private invite codes, prize split, and draft/submission actions. Committed to `main`; local verification and end-to-end testing pending.
 
-- **2026-11-22 (Initial Foundation):** Provisioned Firebase (`cryptic-ward-440ks`), established `BRAND_CONFIG`, typography & dual-theme design tokens, generated domain photography assets, and authored architectural & security specifications.
+- **2026-11-22 (Initial Foundation):** Provisioned the initial AI Studio sandbox Firebase project (`cryptic-ward-440ks`), established `BRAND_CONFIG`, typography & dual-theme design tokens, generated domain photography assets, and authored architectural & security specifications. The production target was subsequently established as `quizare-prod`.
 - **2026-11-22 (Phase 1 Functional Skeleton & Verification):** Implemented domain engine (`validation`, `registration`, `payments`, `scoring`, `fairplay`, `workflow`), hardened and deployed `firestore.rules`, built all 9 primary application views, passed `node:test`, `vitest`, `eslint firestore.rules`, `tsc --noEmit`, `vite build`, and verified desktop/mobile E2E journeys in headless Chromium (Round 1 critique fixes applied for default sandbox persona, honorific name formatting, mobile hero metadata wrapping, self-host registration button state, and distraction-free arena toast clearing).
 
 ---
