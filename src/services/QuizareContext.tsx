@@ -16,7 +16,6 @@ import {
   collection,
   onSnapshot,
   query,
-  serverTimestamp,
   where,
 } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
