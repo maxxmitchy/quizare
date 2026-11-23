@@ -16,7 +16,7 @@ const DashboardView = React.lazy(() => import('./components/DashboardView').then
 const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView').then((module) => ({ default: module.AdminConsoleView })));
 
 const QuizareShell: React.FC = () => {
-  const { activeView, theme, toggleTheme, toastMessage, navigate, currentUser } = useQuizare();
+  const { activeView, theme, toggleTheme, toastMessage, navigate, currentUser, isFirebaseAuthenticated } = useQuizare();
 
   return (
     <div className="min-h-screen flex w-full min-w-0 flex-col overflow-x-clip bg-[#FAFAFB] text-[#0F1115] dark:bg-[#090A0D] dark:text-[#F4F5F7]">
@@ -50,7 +50,7 @@ const QuizareShell: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
-              {currentUser && (currentUser.roles.includes('ADMIN') || currentUser.roles.includes('MODERATOR')) && (
+              {isFirebaseAuthenticated && currentUser && (currentUser.roles.includes('ADMIN') || currentUser.roles.includes('MODERATOR')) && (
                 <button
                   type="button"
                   onClick={() => navigate('admin')}
