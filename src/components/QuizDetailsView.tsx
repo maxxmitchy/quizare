@@ -210,7 +210,7 @@ export const QuizDetailsView: React.FC = () => {
               <div className="flex items-center justify-between font-medium text-neutral-900 dark:text-white">
                 <span className="inline-flex items-center gap-1.5">
                   <Trophy className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                  Current Net Prize Pool
+                  {quiz.entryFeeMinor > 0 ? 'Illustrative Prize Pool' : 'Current Prize Pool'}
                 </span>
                 <span>{formatMinorCurrency(netPoolMinor, quiz.currency)}</span>
               </div>
@@ -235,6 +235,12 @@ export const QuizDetailsView: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {quiz.entryFeeMinor > 0 && (
+              <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
+                Illustrative amounts only. Paid registration is not open yet, and no payments or prize contributions are being collected.
+              </p>
+            )}
 
             {/* Explicit Fee Transparency */}
             {quiz.entryFeeMinor > 0 && (
