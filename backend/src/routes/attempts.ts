@@ -298,11 +298,34 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       completionStatus: "PENDING_VERIFICATION",
       focusLossCount: Number(attempt.focusLossCount ?? 0),
     };
+    const resultRef = adminDb.collection("quiz_results").doc(attemptRef.id);
+    const memberRef = adminDb.collection("users").doc(uid);
     await adminDb.runTransaction(async (tx) => {
-      const current = await tx.get(attemptRef);
-      if (!current.exists) return;
-      tx.set(adminDb.collection("quiz_results").doc(attemptRef.id), resultRecord, { merge: true });
-      tx.update(attemptRef, { result: resultRecord, score: resultRecord.score, correctCount: resultRecord.correctCount, updatedAt: FieldValue.serverTimestamp() });
+      const [current, existingResult, member] = await Promise.all([
+        tx.get(attemptRef), tx.get(resultRef), tx.get(memberRef),
+      ]);
+      if (!current.exists || current.data()?.userId !== uid) return;
+      tx.set(resultRef, resultRecord, { merge: true });
+      tx.update(attemptRef, {
+        result: resultRecord,
+        score: resultRecord.score,
+        correctCount: resultRecord.correctCount,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      if (!existingResult.exists && member.exists) {
+        tx.update(memberRef, {
+          quizzesPlayed: FieldValue.increment(1),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        tx.create(adminDb.collection("audit_logs").doc(), {
+          actorId: uid,
+          actorName: resultRecord.userName,
+          action: "ATTEMPT_SUBMITTED",
+          targetId: String(attempt.quizId),
+          summary: `${resultRecord.userName} submitted a competition attempt for result verification.`,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+      }
     });
     return res.json({ ...result, complete: true, result: resultRecord, message: "Your answers have been submitted for result verification." });
   } catch (error) {
