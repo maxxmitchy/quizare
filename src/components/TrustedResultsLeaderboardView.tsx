@@ -15,6 +15,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const isAdmin = currentUser?.roles.includes("ADMIN") ?? false;
   const isModerator = Boolean(currentUser && quiz && (isAdmin || quiz.moderatorId === currentUser.uid));
   const [workspace, setWorkspace] = useState<ApiResultReviewWorkspace | null>(null);
+  const [remoteStatus, setRemoteStatus] = useState<string | null>(null);
   const [leaderboard, setLeaderboard] = useState<ApiLeaderboardEntry[]>([]);
   const [myResults, setMyResults] = useState<ApiModerationResult[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,15 +30,12 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      if (quiz.status === "RESULTS_FINALIZED") {
-        const board = await fetchVerifiedLeaderboard(quiz.id);
-        setLeaderboard(board.leaderboard);
-      } else {
-        setLeaderboard([]);
-      }
+      let status = quiz.status;
       if (isModerator) {
         const data = await fetchResultReviewWorkspace(quiz.id);
         setWorkspace(data);
+        status = data.quiz.status;
+        setRemoteStatus(status);
         setTieOrders((previous) => {
           const next = { ...previous };
           const groups = new Map<number, ApiModerationResult[]>();
@@ -51,8 +49,15 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
         });
       } else {
         setWorkspace(null);
+        setRemoteStatus(status);
         const results = await fetchMyResults();
         setMyResults(results.filter((item) => item.quizId === quiz.id));
+      }
+      if (status === "RESULTS_FINALIZED") {
+        const board = await fetchVerifiedLeaderboard(quiz.id);
+        setLeaderboard(board.leaderboard);
+      } else {
+        setLeaderboard([]);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load competition results.");
@@ -63,6 +68,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
+  const effectiveStatus = workspace?.quiz.status ?? remoteStatus ?? quiz?.status ?? "DRAFT";
   const unresolvedCount = workspace?.results.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus)).length ?? 0;
   const tieGroups = useMemo(() => {
     if (!workspace || workspace.quiz.tieBreakerRule !== "MODERATOR_REVIEW") return [];
@@ -96,12 +102,12 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />Back to competition</button>
         <div className="flex items-center gap-2 text-xs text-neutral-500">
-          {quiz.status === "RESULTS_FINALIZED" ? <><CheckCircle2 className="h-4 w-4 text-emerald-600" />Verified and published</> : <><Clock3 className="h-4 w-4" />Results awaiting verification</>}
+          {effectiveStatus === "RESULTS_FINALIZED" ? <><CheckCircle2 className="h-4 w-4 text-emerald-600" />Verified and published</> : <><Clock3 className="h-4 w-4" />Results awaiting verification</>}
         </div>
       </div>
 
       <header className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">{quiz.categoryName} · {quiz.status.replace(/_/g, " ")}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">{quiz.categoryName} · {effectiveStatus.replace(/_/g, " ")}</p>
         <h1 className="font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white sm:text-3xl">{quiz.title}</h1>
         <p className="max-w-2xl text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">Competition results are calculated and published by QUIZARE's trusted service. Human moderation resolves integrity reviews and configured tie-breaks before the leaderboard becomes public.</p>
       </header>
@@ -112,13 +118,13 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
         <div className="flex min-h-56 items-center justify-center gap-3 text-sm text-neutral-500"><LoaderCircle className="h-5 w-5 animate-spin" />Loading verified competition records…</div>
       ) : (
         <>
-          {isModerator && workspace && quiz.status !== "RESULTS_FINALIZED" && (
+          {isModerator && workspace && effectiveStatus !== "RESULTS_FINALIZED" && (
             <section className="space-y-5 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Moderator workspace</p><h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Result verification</h2><p className="mt-1 text-xs text-neutral-500">{workspace.results.length} submitted · {workspace.registrationsCount} registered · {workspace.attempts.filter((item) => item.status === "IN_PROGRESS").length} active attempts</p></div>
                 <span className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">{unresolvedCount} awaiting review</span>
               </div>
-              {quiz.status === "LIVE" && (
+              {effectiveStatus === "LIVE" && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
                   <p className="text-sm font-semibold text-amber-950 dark:text-amber-200">Competition is still live</p>
                   <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300">Close the competition after participants have finished. QUIZARE will prevent closure while any submitted attempt remains active.</p>
@@ -134,7 +140,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                         <div className="min-w-0"><p className="text-sm font-semibold text-neutral-950 dark:text-white">{result.userName} <span className="font-normal text-neutral-500">@{result.handle}</span></p><p className="mt-1 text-xs text-neutral-500">{result.correctCount}/{result.totalQuestions} correct · {result.score} points · {(result.totalResponseMs / 1000).toFixed(2)}s total · {result.focusLossCount} focus-loss events</p></div>
                         <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${result.completionStatus === "VERIFIED" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300" : result.completionStatus === "DISQUALIFIED" ? "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300"}`}>{result.completionStatus.replace(/_/g, " ")}</span>
                       </div>
-                      {result.completionStatus !== "VERIFIED" && result.completionStatus !== "DISQUALIFIED" && quiz.status === "COMPLETED" && (
+                      {result.completionStatus !== "VERIFIED" && result.completionStatus !== "DISQUALIFIED" && effectiveStatus === "COMPLETED" && (
                         <div className="mt-4 space-y-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
                           <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-300">Moderator review note</label>
                           <textarea value={reviewNotes[result.attemptId] ?? ""} onChange={(event) => setReviewNotes((previous) => ({ ...previous, [result.attemptId]: event.target.value }))} rows={2} maxLength={1000} placeholder="Record the evidence and reason for your decision…" className="w-full resize-y rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs text-neutral-900 outline-none focus:border-[#172D29] dark:border-neutral-700 dark:text-white dark:focus:border-[#F3B76B]" />
