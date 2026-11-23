@@ -60,7 +60,7 @@ const auth = (actor: Actor) => ({ Authorization: `Bearer ${actor.token}` });
 async function seedQuiz(id: string, reviewerId: string, moderatorId: string, status: string, reviewerApproved = false) {
   await adminDb.collection("quizzes").doc(id).set({
     id, title: `Authorization fixture ${id}`, description: "A fixture used for role-boundary integration tests.",
-    categoryId: "cat_authz_test", categoryName: "Test", difficulty: "INTERMEDIATE",
+    categoryId: `cat_authz_${suffix}`, categoryName: "Test", difficulty: "INTERMEDIATE",
     visibility: "PUBLIC", status, creatorId: `creator_${suffix}`, reviewerId, moderatorId,
     reviewerApproved, moderatorApproved: false,
     startTimeMs: Date.now() + 72 * 60 * 60 * 1000,
@@ -103,7 +103,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const admin = await createActor("administrator", ["ADMIN"]);
   const assignedReviewer = await createActor("assignedreviewer");
   const assignedModerator = await createActor("assignedmoderator");
-  const target = await createActor("targetmember", [], { betaTester: true, roles: ["LEGACY"] });
+  const target = await createActor("targetmember", ["LEGACY"], { betaTester: true });
 
   await adminDb.collection("category_proposals").doc(`proposal_${suffix}`).set({
     id: `proposal_${suffix}`, name: "Authorization test category",
@@ -115,7 +115,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     reporterId: participant.uid, reporterName: "Participant", reason: "Test moderation access.",
     status: "OPEN", createdAt: new Date(),
   });
-  await adminDb.collection("categories").doc("cat_authz_test").set({
+  await adminDb.collection("categories").doc(`cat_authz_${suffix}`).set({
     id: "cat_authz_test", name: "Authorization test", moderationStatus: "APPROVED",
   });
 
