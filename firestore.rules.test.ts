@@ -42,7 +42,7 @@ test('Dirty Dozen #8, #9, #10, #12: Answers are immutable, payouts/allocations a
   const rules = fs.readFileSync(rulesPath, 'utf8');
   assert.match(rules, /match \/quiz_answers\/\{answerId\}[\s\S]*allow update, delete: if false;/);
   assert.match(rules, /match \/payouts\/\{payoutId\}[\s\S]*allow create, update, delete: if isAdmin\(\);/);
-  assert.match(rules, /match \/audit_logs\/\{logId\}[\s\S]*allow update, delete: if false;/);
+  assert.match(rules, /match \/audit_logs\/\{logId\}[\s\S]*allow create, update, delete: if false;/);
 });
 
 
