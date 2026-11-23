@@ -1,5 +1,5 @@
 import { auth } from "./firebase";
-import type { QuestionFlag, Quiz, QuizAnswerKey, QuizQuestionPublic, QuizRegistration, UserProfile } from "../types/domain";
+import type { QuestionFlag, Quiz, QuizAnswerKey, QuizQuestionPublic, QuizRegistration, QuizStatus, UserProfile } from "../types/domain";
 
 const API_BASE = (import.meta.env.VITE_QUIZARE_API_URL as string | undefined)?.replace(/\/$/, "");
 
@@ -172,7 +172,7 @@ export interface ApiModerationResult {
 
 export interface ApiResultReviewWorkspace {
   quiz: {
-    id: string; title: string; status: string; moderatorId: string;
+    id: string; title: string; status: QuizStatus; moderatorId: string;
     questionCount: number; currency: string; tieBreakerRule: string;
   };
   attempts: { id: string; userId: string; status: string; focusLossCount: number; startedAtMs: number; completedAtMs?: number }[];
