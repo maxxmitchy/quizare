@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint:rules": "eslint firestore.rules",
-    "test:rules": "firebase emulators:exec --project demo-quizare --only firestore \"tsx --test tests/firestore.rules.emulator.test.ts && tsx --test firestore.rules.test.ts\""
+    "test:rules": "firebase emulators:exec --project demo-quizare --only firestore \"tsx --test tests/firestore.rules.emulator.test.ts && tsx --test firestore.rules.test.ts\"",
+    "test:authz": "FIREBASE_PROJECT_ID=demo-quizare firebase emulators:exec --project demo-quizare --only auth,firestore \"cd backend && npm run test:authz\""
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
