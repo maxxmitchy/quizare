@@ -96,7 +96,7 @@ export const CreatorWorkspace: React.FC = () => {
     }]);
   };
 
-  const handlePublishQuiz = (submitImmediately: boolean) => {
+  const handlePublishQuiz = async (submitImmediately: boolean) => {
     if (!currentUser) {
       setAuthModalOpen(true);
       return;
@@ -143,7 +143,7 @@ export const CreatorWorkspace: React.FC = () => {
     }
 
     setFormErrors([]);
-    const result = createQuizWithQuestions({
+    const result = await createQuizWithQuestions({
       quiz: {
         title: title.trim(), description: description.trim(), categoryId: finalCategoryId,
         categoryName: finalCategoryName, difficulty, visibility,
