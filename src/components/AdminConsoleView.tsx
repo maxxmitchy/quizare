@@ -2,13 +2,15 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Lock, Shield, Users, RefreshCw } from 'lucide-react';
 import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
-import type { AuditLogEntry, UserRole } from '../types/domain';
+import type { AuditLogEntry } from '../types/domain';
 import {
   fetchAdminUsers, updateMemberRoles, setMemberSuspension, fetchCategoryProposals,
   decideCategoryProposal, fetchAdminAuditHistory, type ApiAdminUser, type ApiCategoryProposal,
 } from '../services/quizareApi';
 
-const MANAGED_ROLES: UserRole[] = ['REVIEWER', 'MODERATOR', 'ADMIN'];
+type ManagedRole = ApiAdminUser['roles'][number];
+
+const MANAGED_ROLES: ManagedRole[] = ['REVIEWER', 'MODERATOR', 'ADMIN'];
 
 export const AdminConsoleView: React.FC = () => {
   const { currentUser, reports, transactions, resolveReport, setAuthModalOpen } = useQuizare();
@@ -46,7 +48,7 @@ export const AdminConsoleView: React.FC = () => {
     );
   }
 
-  const changeRole = async (member: ApiAdminUser, role: UserRole) => {
+  const changeRole = async (member: ApiAdminUser, role: ManagedRole) => {
     if (!MANAGED_ROLES.includes(role)) return;
     const next = (member.roles.includes(role) ? member.roles.filter((item) => item !== role) : [...member.roles, role]) as ApiAdminUser['roles'];
     try { await updateMemberRoles(member.uid, next); await refresh(); }
