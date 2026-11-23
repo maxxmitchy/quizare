@@ -25,7 +25,7 @@ const actor = (req: { firebaseUser?: { uid: string; name?: string; email?: strin
   isAdmin: req.firebaseUser?.admin === true,
 });
 
-const quizFromDoc = (data: FirebaseFirestore.DocumentData) => ({
+const quizFromDoc = (data: FirebaseFirestore.DocumentData): FirebaseFirestore.DocumentData => ({
   ...data,
   createdAtMs: data.createdAtMs ?? data.createdAt?.toMillis?.() ?? Date.now(),
   updatedAtMs: data.updatedAtMs ?? data.updatedAt?.toMillis?.() ?? Date.now(),
@@ -34,7 +34,7 @@ const quizFromDoc = (data: FirebaseFirestore.DocumentData) => ({
 quizzesRouter.post("/", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before creating a competition.");
-  const validation = validateCreateQuizInput(req.body);
+  const validation = validateCreateQuizInput(req.body, user.uid);
   if (!validation.ok) return fail(res, 400, "INVALID_QUIZ", validation.message);
   const input = validation.value;
   if (input.reviewerId === user.uid || input.moderatorId === user.uid) return fail(res, 400, "CONFLICT_OF_INTEREST", "Creators cannot appoint themselves as reviewer or moderator.");
@@ -130,7 +130,7 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
 
 quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
   const user = actor(req);
-  const snapshot = await adminDb.collection("quizzes").doc(req.params.quizId).get();
+  const snapshot = await adminDb.collection("quizzes").doc(String(req.params.quizId ?? "")).get();
   if (!snapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
   const quiz = quizFromDoc(snapshot.data()!);
   if (quiz.visibility === "PRIVATE" && ![quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(user.uid) && !user.isAdmin) {
@@ -149,7 +149,7 @@ quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
 quizzesRouter.post("/:quizId/submit", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before submitting a quiz.");
-  const ref = adminDb.collection("quizzes").doc(req.params.quizId);
+  const ref = adminDb.collection("quizzes").doc(String(req.params.quizId ?? ""));
   await adminDb.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
@@ -184,7 +184,7 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
   const flags = Array.isArray(req.body?.flags) ? req.body.flags.slice(0, 200).filter((flag: unknown) => typeof flag === "object" && flag !== null && typeof (flag as Record<string, unknown>).questionId === "string" && typeof (flag as Record<string, unknown>).reason === "string").map((flag: Record<string, unknown>) => ({ questionId: String(flag.questionId).slice(0, 128), flaggedBy: user.uid, reason: String(flag.reason).slice(0, 500), ...(typeof flag.suggestedEdit === "string" ? { suggestedEdit: flag.suggestedEdit.slice(0, 500) } : {}), resolved: flag.resolved === true })) : [];
   if (!["APPROVED", "CHANGES_REQUESTED"].includes(decision)) return fail(res, 400, "INVALID_REVIEW_DECISION", "Choose APPROVED or CHANGES_REQUESTED.");
   if (!note && decision === "CHANGES_REQUESTED") return fail(res, 400, "REVIEW_NOTE_REQUIRED", "Explain the changes required.");
-  const ref = adminDb.collection("quizzes").doc(req.params.quizId);
+  const ref = adminDb.collection("quizzes").doc(String(req.params.quizId ?? ""));
   await adminDb.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
@@ -213,7 +213,7 @@ quizzesRouter.post("/:quizId/moderation", asyncRoute(async (req, res) => {
   const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
   if (!["APPROVED", "REJECTED", "SUSPENDED", "ESCALATED"].includes(decision)) return fail(res, 400, "INVALID_MODERATION_DECISION", "Choose APPROVED, REJECTED, SUSPENDED or ESCALATED.");
   if (!note && ["REJECTED", "SUSPENDED", "ESCALATED"].includes(decision)) return fail(res, 400, "MODERATION_NOTE_REQUIRED", "A moderation note is required for this decision.");
-  const ref = adminDb.collection("quizzes").doc(req.params.quizId);
+  const ref = adminDb.collection("quizzes").doc(String(req.params.quizId ?? ""));
   await adminDb.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
