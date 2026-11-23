@@ -39,6 +39,29 @@ meRouter.get("/", (req, res) => {
 
 // A profile is provisioned on first authenticated read. Public profile data is
 // server-managed; account roles, counters and timestamps are never client inputs.
+meRouter.get("/activity", async (req, res, next) => {
+  try {
+    const snapshot = await adminDb.collection("audit_logs")
+      .where("actorId", "==", req.firebaseUser!.uid)
+      .orderBy("createdAt", "desc")
+      .limit(100)
+      .get();
+    const entries = snapshot.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        actorId: String(data.actorId ?? req.firebaseUser!.uid),
+        actorName: String(data.actorName ?? "QUIZARE member"),
+        action: String(data.action ?? "ACCOUNT_ACTIVITY"),
+        targetId: String(data.targetId ?? ""),
+        summary: String(data.summary ?? "Account activity recorded."),
+        createdAtMs: data.createdAt?.toMillis?.() ?? 0,
+      };
+    });
+    return res.status(200).json({ entries });
+  } catch (error) { next(error); }
+});
+
 meRouter.get("/profile", async (req, res, next) => {
   try {
     const user = req.firebaseUser!;
