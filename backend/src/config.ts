@@ -14,8 +14,11 @@ if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65_535) {
 const projectId = process.env.FIREBASE_PROJECT_ID?.trim() || "quizare-prod";
 const firestoreDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || "(default)";
 
-if (nodeEnv === "production" && !projectId) {
-  throw new Error("FIREBASE_PROJECT_ID is required in production.");
+if (nodeEnv === "production" && projectId !== "quizare-prod") {
+  throw new Error('Production API must connect to the authoritative "quizare-prod" Firebase project.');
+}
+if (nodeEnv === "production" && firestoreDatabaseId !== "(default)") {
+  throw new Error('Production API must use the "(default)" Firestore database in quizare-prod.');
 }
 
 const allowedOrigins = parseOrigins(process.env.CORS_ORIGINS);
