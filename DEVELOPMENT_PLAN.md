@@ -173,7 +173,11 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 **Objective:** Move sensitive competition authority, payment webhooks, and prize custody onto a dedicated Node.js/TypeScript API on Google Cloud Run, retaining Firebase Authentication and Firestore.
 
 - [x] Establish Cloud Run API scaffold: Node.js 22, TypeScript, Express, Dockerfile, health endpoints, Firebase Admin initialization, Firebase ID-token verification, exact-origin CORS, Helmet, bounded JSON, rate limiting, and generic error responses (local verification pending)
-- [ ] Add persistent Firestore repository services and migrate production workflows away from local React state
+- [x] Implement trusted Firestore-backed quiz lifecycle endpoints: atomic quiz/question/answer-key creation, private invitation secret, creator/reviewer/moderator workspace reads, submit-for-review, reviewer decision and moderator approval/open-registration
+- [x] Integrate authenticated frontend creator/reviewer/moderator actions with the Cloud Run API client; retain local-only demo persona flows
+- [x] Add authenticated eligible-member directory for independent reviewer/moderator selection
+- [x] Deny all browser writes to quiz documents, question pools, answer keys, review decisions, moderation decisions and invitation secrets; add emulator regression tests
+- [ ] Add broader Firestore repository services and migrate remaining production workflows (registration, discussions, reports, profiles, attempts and results) away from local React state
 - [ ] Enforce server-side role checks and audited quiz lifecycle transitions
 - [ ] Implement Paystack initialization and signed webhook verification (HMAC SHA-512), idempotent reconciliation, and payment state transitions
 - [ ] Implement server-authoritative question delivery (one question at a time, no answer keys) and server-side answer grading
@@ -196,6 +200,7 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 
 ## Session Change Log
 
+- **2026-11-23 (Persistent quiz lifecycle delivery):** Added Cloud Run API endpoints for atomic quiz creation with protected answer keys, creator/reviewer/moderator workspaces, reviewer decisions, moderation approval and registration opening. Added authenticated member directory, frontend API adapter, Firestore official-category seed command, backend domain tests, and tightened Firestore rules so browser clients cannot write quiz lifecycle records, question pools, answer keys, review/moderation decisions or invitation secrets. Local backend/frontend/emulator verification pending.
 - **2026-11-23 (Security baseline verified):** Firestore Emulator authorization suite passed 15/15 tests; rules lint, TypeScript, 4 domain tests, and production build passed. Replaced the previous timestamp helper with native `request.time.toMillis()` and corrected the emulator query import.
 - **2026-11-23 (Premium Discovery implementation):** Replaced the previous dense competition directory with a quiz-first experience: editorial hero, live listing pulse, Discover/Create/Discuss actions, searchable and filterable public tournaments, invite-only private challenge area, and community discussion preview. TypeScript, domain tests, and production build passed locally.
 - **2026-11-23 (Production API foundation):** Selected Cloud Run, Paystack-first, controlled beta. Added the isolated backend service, Dockerfile, Firebase Admin initialization, revocation-aware Firebase ID-token middleware, health and identity routes, API security middleware, tests, and deployment documentation. Local backend verification and Cloud Run deployment are pending.
