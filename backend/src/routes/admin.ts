@@ -205,7 +205,7 @@ adminRouter.patch("/categories/proposals/:proposalId", async (req, res, next) =>
       if (decision === "APPROVED") {
         const categoryRef = adminDb.collection("categories").doc(`cat_${proposalId}`);
         tx.create(categoryRef, {
-          id: categoryRef.id, name: data.name, nameLower: data.nameLower, description: data.description,
+          id: categoryRef.id, name: data.name, nameLower: clean(data.nameLower ?? data.name, 70).toLowerCase(), description: data.description,
           tags: data.tags ?? [], subcategories: [], isOfficial: false, moderationStatus: "APPROVED",
           createdBy: data.proposedBy, approvedBy: actor.uid, createdAt: FieldValue.serverTimestamp(),
         });
