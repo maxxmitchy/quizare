@@ -110,6 +110,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const reviewer = await createActor("reviewer", ["REVIEWER"]);
   const moderator = await createActor("moderator", ["MODERATOR"]);
   const admin = await createActor("administrator", ["ADMIN"]);
+  const secondAdmin = await createActor("secondadministrator", ["ADMIN"]);
   const assignedReviewer = await createActor("assignedreviewer");
   const assignedModerator = await createActor("assignedmoderator");
   const target = await createActor("targetmember", ["LEGACY"], { betaTester: true });
@@ -199,6 +200,10 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(admin)),
   ]);
   assert.deepEqual(resultReviewMatrix.map((response) => response.status), [403, 403, 403, 200, 200]);
+
+  const adminSuspensionBlocked = await request(app).patch(`/v1/admin/users/${secondAdmin.uid}/suspension`)
+    .set(auth(admin)).send({ suspended: true, reason: "Admin suspension attempt." });
+  assert.equal(adminSuspensionBlocked.status, 409);
 
   const forbiddenRoleChange = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
     .set(auth(moderator)).send({ roles: ["REVIEWER"] });
