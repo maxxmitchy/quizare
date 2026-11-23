@@ -68,7 +68,7 @@ export function validateCreateQuizInput(raw: unknown): Validation<CreateQuizInpu
   if (!isInt(q.startTimeMs, Date.now() + 86_400_000 + 1, Number.MAX_SAFE_INTEGER)) return { ok: false, message: "Quiz start time must be more than 24 hours in the future." };
   if (!isInt(q.questionTimerSeconds, 5, 10)) return { ok: false, message: "Question timer must be between 5 and 10 seconds." };
   if (!isInt(q.entryFeeMinor, 0, 10_000_000)) return { ok: false, message: "Entry fee is outside platform limits." };
-  if (!isText(q.currency, 3, 6)) return { ok: false, message: "A valid currency is required." };
+  if (!isText(q.currency, 3, 6) || !/^[A-Za-z]{3}$/.test(q.currency)) return { ok: false, message: "A valid three-letter currency code is required." };
   if (!validId(q.reviewerId) || !validId(q.moderatorId)) return { ok: false, message: "Independent reviewer and moderator assignments are required." };
   if (q.reviewerId === q.moderatorId) return { ok: false, message: "Reviewer and moderator must be different people." };
   if (!isRecord(q.prizeSplit) || !isInt(q.prizeSplit.firstPercent, 0, 100) || !isInt(q.prizeSplit.secondPercent, 0, 100) || !isInt(q.prizeSplit.thirdPercent, 0, 100)) return { ok: false, message: "Prize split must use whole percentages." };
@@ -77,17 +77,29 @@ export function validateCreateQuizInput(raw: unknown): Validation<CreateQuizInpu
   if (!isRecord(q.scoringConfig) || !isInt(q.scoringConfig.pointsPerCorrect, 1, 1000) || !isInt(q.scoringConfig.negativeMarking, 0, 1000) || !(["FASTEST_TOTAL_TIME", "EARLIEST_SUBMISSION", "MODERATOR_REVIEW"] as string[]).includes(String(q.scoringConfig.tieBreakerRule))) return { ok: false, message: "Invalid scoring configuration." };
   if (!Array.isArray(q.tags) || q.tags.length > 20 || !q.tags.every((tag) => isText(tag, 1, 40))) return { ok: false, message: "Quiz tags are invalid." };
   if (!Array.isArray(q.questions) || q.questions.length < 1 || q.questions.length > 200) return { ok: false, message: "A quiz must contain between 1 and 200 questions." };
+  const suppliedQuestionIds = new Set<string>();
   for (let i = 0; i < q.questions.length; i += 1) {
     const item = q.questions[i];
     if (!isRecord(item) || !isText(item.prompt, 5, 600)) return { ok: false, message: `Question ${i + 1}: prompt must be between 5 and 600 characters.` };
+    if (item.id !== undefined) {
+      if (!validId(item.id) || suppliedQuestionIds.has(item.id)) return { ok: false, message: `Question ${i + 1}: question identifier is invalid or duplicated.` };
+      suppliedQuestionIds.add(item.id);
+    }
+    if (item.categoryTag !== undefined && !isText(item.categoryTag, 0, 60)) return { ok: false, message: `Question ${i + 1}: category tag is invalid.` };
+    if (item.includeInPool !== undefined && typeof item.includeInPool !== "boolean") return { ok: false, message: `Question ${i + 1}: pool selection must be true or false.` };
+    if (item.imageUrl !== undefined) {
+      if (typeof item.imageUrl !== "string" || item.imageUrl.length > 2048) return { ok: false, message: `Question ${i + 1}: image URL is invalid.` };
+      try { const imageUrl = new URL(item.imageUrl); if (imageUrl.protocol !== "https:") return { ok: false, message: `Question ${i + 1}: image URL must use HTTPS.` }; }
+      catch { return { ok: false, message: `Question ${i + 1}: image URL is invalid.` }; }
+    }
     if (!Array.isArray(item.options) || item.options.length < 2 || item.options.length > 6 || !item.options.every((o) => isText(o, 1, 240)) || new Set(item.options.map((o) => String(o).trim().toLowerCase())).size !== item.options.length) return { ok: false, message: `Question ${i + 1}: provide 2–6 distinct non-empty options.` };
     if (!(["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"] as string[]).includes(String(item.difficulty))) return { ok: false, message: `Question ${i + 1}: invalid difficulty.` };
     if (!isInt(item.timerSeconds, 5, 10)) return { ok: false, message: `Question ${i + 1}: timer must be between 5 and 10 seconds.` };
     if (!isInt(item.correctOptionIndex, 0, item.options.length - 1)) return { ok: false, message: `Question ${i + 1}: correct answer must reference an existing option.` };
-    if (!isText(item.explanation, 1, 800)) return { ok: false, message: `Question ${i + 1}: explanation is required and must be 800 characters or fewer.` };
+    if (!isText(item.explanation, 0, 800)) return { ok: false, message: `Question ${i + 1}: explanation is required and must be 800 characters or fewer.` };
     if (!isText(item.sourceReference, 1, 280)) return { ok: false, message: `Question ${i + 1}: source reference is required.` };
   }
-  if (q.visibility === "PRIVATE" && !isText(q.inviteCode, 6, 24)) return { ok: false, message: "Private challenges require an invitation code." };
+  if (q.visibility === "PRIVATE" && (!isText(q.inviteCode, 6, 24) || !/^[A-Za-z0-9_-]+$/.test(q.inviteCode))) return { ok: false, message: "Private challenges require an invitation code." };
   const value = q as unknown as CreateQuizInput;
   return { ok: true, value };
 }
