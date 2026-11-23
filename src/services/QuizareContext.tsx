@@ -26,8 +26,6 @@ import type {
   Category,
   DiscussionComment,
   DiscussionThread,
-  FairPlayAttemptTelemetry,
-  FairPlayReviewCase,
   LeaderboardEntry,
   PaymentTransaction,
   QuestionFlag,
@@ -107,18 +105,6 @@ interface QuizareContextValue {
     targetStatus: QuizStatus;
     note: string;
   }) => Promise<{ ok: boolean; message: string }>;
-  completeLiveAttempt: (telemetry: FairPlayAttemptTelemetry) => {
-    ok: boolean;
-    leaderboard?: LeaderboardEntry[];
-    fairPlayCase?: FairPlayReviewCase;
-    answerKeys?: QuizAnswerKey[];
-  };
-  resolveFairPlayCase: (
-    attemptId: string,
-    decision: 'CLEARED_BY_MODERATOR' | 'DISQUALIFIED_BY_MODERATOR',
-    note: string
-  ) => void;
-  submitFairPlayAppeal: (attemptId: string, reason: string) => void;
   createDiscussionThread: (params: {
     scope: 'QUIZ' | 'CATEGORY';
     quizId?: string;
@@ -171,7 +157,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [registrations, setRegistrations] = useState<QuizRegistration[]>([]);
   const [transactions] = useState<PaymentTransaction[]>([]);
   const [leaderboardsByQuiz, setLeaderboardsByQuiz] = useState<Record<string, LeaderboardEntry[]>>({});
-  const [fairPlayCases, setFairPlayCases] = useState<FairPlayReviewCase[]>([]);
   const [discussions, setDiscussions] = useState<DiscussionThread[]>([]);
   const [comments, setComments] = useState<DiscussionComment[]>([]);
   const [followedDiscussionIds, setFollowedDiscussionIds] = useState<string[]>([]);
@@ -557,48 +542,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const completeLiveAttempt: QuizareContextValue['completeLiveAttempt'] = () => {
-    // The browser must never calculate or fabricate competition results.
-    return { ok: false };
-  };
-
-  const resolveFairPlayCase = (
-    attemptId: string,
-    decision: 'CLEARED_BY_MODERATOR' | 'DISQUALIFIED_BY_MODERATOR',
-    note: string
-  ) => {
-    if (!firebaseUser) { showToast('FairPlay decisions require the trusted moderation API.', 'error'); return; }
-    setFairPlayCases((prev) => prev.map((c) => c.attemptId === attemptId ? { ...c, status: decision, moderatorDecisionNote: note } : c));
-    appendAudit(`FAIRPLAY_${decision}`, attemptId, note || `Moderator resolved FairPlay flag.`);
-    showToast('FairPlay review decision saved.', 'success');
-  };
-
-  const submitFairPlayAppeal = (attemptId: string, reason: string) => {
-    if (!firebaseUser) { setAuthModalOpen(true); return; }
-    setFairPlayCases((prev) =>
-      prev.map((c) =>
-        c.attemptId === attemptId ? { ...c, status: 'APPEAL_SUBMITTED', appealNote: reason } : c
-      )
-    );
-    if (currentUser) {
-      setReports((prev) => [
-        {
-          id: `rep_${Date.now()}`,
-          targetType: 'FAIRPLAY_APPEAL',
-          targetId: attemptId,
-          targetLabel: `${currentUser.displayName} — FairPlay Appeal`,
-          reporterId: currentUser.uid,
-          reporterName: currentUser.displayName,
-          reason,
-          status: 'OPEN',
-          createdAtMs: Date.now(),
-        },
-        ...prev,
-      ]);
-    }
-    showToast('Appeal submitted to moderation team.', 'success');
-  };
-
   const createDiscussionThread: QuizareContextValue['createDiscussionThread'] = async (params) => {
     if (!firebaseUser || !currentUser) { setAuthModalOpen(true); return; }
     try {
@@ -711,7 +654,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         registrations,
         transactions,
         leaderboardsByQuiz,
-        fairPlayCases,
         discussions,
         comments,
         followedDiscussionIds,
@@ -723,9 +665,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         createQuizWithQuestions,
         submitReviewerAction,
         submitModeratorAction,
-        completeLiveAttempt,
-        resolveFairPlayCase,
-        submitFairPlayAppeal,
         createDiscussionThread,
         addDiscussionComment,
         toggleFollowDiscussion,
