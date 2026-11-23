@@ -33,10 +33,12 @@ describe("QUIZARE API foundation", () => {
   });
 
   it("protects persistent profile reads and updates with Firebase authentication", async () => {
+    const activity = await request(app).get("/v1/me/activity");
     const read = await request(app).get("/v1/me/profile");
     const update = await request(app).patch("/v1/me/profile").send({
       displayName: "Ada Okafor", handle: "ada_okafor", bio: "Learner",
     });
+    assert.equal(activity.status, 401);
     assert.equal(read.status, 401);
     assert.equal(update.status, 401);
   });
