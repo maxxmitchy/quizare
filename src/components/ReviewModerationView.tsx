@@ -10,7 +10,12 @@ import {
 import { formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
 import type { QuestionFlag } from '../types/domain';
-import { reviewParticipantResult } from '../services/quizareApi';
+
+type FairPlayQueueItem = {
+  quizId: string; attemptId: string; userName: string; riskScore: number;
+  status: string; signals: string[]; appealNote?: string; moderatorDecisionNote?: string;
+};
+import { fetchResultReviewWorkspace, reviewParticipantResult } from '../services/quizareApi';
 
 export const ReviewModerationView: React.FC = () => {
   const {
@@ -19,7 +24,6 @@ export const ReviewModerationView: React.FC = () => {
     quizzes,
     questionsByQuiz,
     fairPlayCases,
-    auditLogs,
     getAnswerKeysForAuthorizedActor,
     submitReviewerAction,
     submitModeratorAction,
@@ -32,6 +36,9 @@ export const ReviewModerationView: React.FC = () => {
   const [modNotes, setModNotes] = useState<Record<string, string>>({});
   const [flagReasons, setFlagReasons] = useState<Record<string, string>>({});
   const [flaggedItems, setFlaggedItems] = useState<Record<string, QuestionFlag[]>>({});
+  const [trustedFairPlayCases, setTrustedFairPlayCases] = useState<FairPlayQueueItem[]>([]);
+  const [fairPlayLoading, setFairPlayLoading] = useState(false);
+  const [fairPlayError, setFairPlayError] = useState('');
 
   const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
   const isGlobalModerator = isAdmin || (currentUser?.roles.includes('MODERATOR') ?? false);
@@ -42,9 +49,44 @@ export const ReviewModerationView: React.FC = () => {
   const moderationQueue = quizzes.filter((q) =>
     (q.moderatorId === currentUser?.uid || isGlobalModerator) && ['APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE', 'COMPLETED'].includes(q.status)
   );
-  const fairPlayQueue = isGlobalModerator
-    ? fairPlayCases
-    : fairPlayCases.filter((item) => moderationQueue.some((quiz) => quiz.id === item.quizId));
+  const demoFairPlayQueue: FairPlayQueueItem[] = fairPlayCases
+    .filter((item) => isGlobalModerator || moderationQueue.some((quiz) => quiz.id === item.quizId))
+    .map((item) => ({ ...item }));
+  const completedModerationQuizIds = moderationQueue
+    .filter((quiz) => ['COMPLETED'].includes(quiz.status))
+    .map((quiz) => quiz.id)
+    .sort()
+    .join(',');
+
+  useEffect(() => {
+    if (!isFirebaseAuthenticated) {
+      setTrustedFairPlayCases([]);
+      setFairPlayError('');
+      return;
+    }
+    const quizIds = completedModerationQuizIds ? completedModerationQuizIds.split(',') : [];
+    if (!quizIds.length) {
+      setTrustedFairPlayCases([]);
+      setFairPlayError('');
+      return;
+    }
+    let active = true;
+    setFairPlayLoading(true);
+    setFairPlayError('');
+    void Promise.all(quizIds.map(async (quizId) => {
+      const workspace = await fetchResultReviewWorkspace(quizId);
+      return workspace.fairPlayCases.map((item) => ({ ...item, quizId }));
+    })).then((groups) => {
+      if (active) setTrustedFairPlayCases(groups.flat());
+    }).catch((error: unknown) => {
+      if (active) setFairPlayError(error instanceof Error ? error.message : 'Unable to load trusted FairPlay evidence.');
+    }).finally(() => {
+      if (active) setFairPlayLoading(false);
+    });
+    return () => { active = false; };
+  }, [isFirebaseAuthenticated, completedModerationQuizIds]);
+
+  const fairPlayQueue = isFirebaseAuthenticated ? trustedFairPlayCases : demoFairPlayQueue;
 
   useEffect(() => {
     if (isGlobalModerator && !currentUser?.roles.includes('REVIEWER') && reviewQueue.length === 0) {
@@ -53,13 +95,18 @@ export const ReviewModerationView: React.FC = () => {
   }, [currentUser?.uid, isGlobalModerator, reviewQueue.length]);
 
   const handleFairPlayDecision = async (
-    item: (typeof fairPlayCases)[number],
+    item: FairPlayQueueItem,
     decision: 'CLEARED' | 'DISQUALIFIED',
     note: string,
   ) => {
     if (isFirebaseAuthenticated) {
       try {
         const result = await reviewParticipantResult(item.quizId, item.attemptId, decision, note);
+        setTrustedFairPlayCases((previous) => previous.map((entry) =>
+          entry.attemptId === item.attemptId
+            ? { ...entry, status: decision === 'CLEARED' ? 'CLEARED_BY_MODERATOR' : 'DISQUALIFIED_BY_MODERATOR', moderatorDecisionNote: note }
+            : entry
+        ));
         showToast(result.message, 'success');
       } catch (error) {
         showToast(error instanceof Error ? error.message : 'Unable to save the trusted FairPlay decision.', 'error');
@@ -371,6 +418,8 @@ export const ReviewModerationView: React.FC = () => {
             </span>
           </div>
 
+          {fairPlayError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{fairPlayError}</p>}
+          {fairPlayLoading && <p className="text-xs text-neutral-500">Loading trusted FairPlay evidence…</p>}
           {fairPlayQueue.map((fp) => (
             <div
               key={fp.attemptId}
@@ -425,26 +474,7 @@ export const ReviewModerationView: React.FC = () => {
             </div>
           ))}
 
-          {/* Administrator-only audit history; moderator decisions remain individually audited by the API. */}
-          {isAdmin && <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3">
-            <h3 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
-              Governance Audit Trail
-            </h3>
-            <div className="divide-y divide-neutral-100 dark:divide-neutral-800 text-xs">
-              {auditLogs.slice(0, 6).map((log) => (
-                <div key={log.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="font-semibold text-neutral-900 dark:text-white">{log.action}</span>
-                    <span className="mx-1.5 text-neutral-400">·</span>
-                    <span className="text-neutral-600 dark:text-neutral-300">{log.summary}</span>
-                  </div>
-                  <span className="text-neutral-400 tabular-nums">
-                    {log.actorName} · {new Date(log.createdAtMs).toLocaleTimeString()}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>}
+
         </section>
       )}
     </main>
