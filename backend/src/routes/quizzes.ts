@@ -203,11 +203,13 @@ quizzesRouter.post("/:quizId/moderation", asyncRoute(async (req, res) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
     const quiz = snap.data()!;
-    if (user.uid !== quiz.moderatorId || !quiz.reviewerApproved || quiz.status !== "APPROVED") throw Object.assign(new Error("Only the appointed moderator may decide after independent reviewer approval."), { status: 403, code: "MODERATION_FORBIDDEN" });
-    const targetStatus = decision === "APPROVED" ? "REGISTRATION_OPEN" : decision === "SUSPENDED" ? "SUSPENDED" : decision === "REJECTED" ? "CHANGES_REQUESTED" : "APPROVED";
+    if (user.uid !== quiz.moderatorId || !quiz.reviewerApproved) throw Object.assign(new Error("Only the appointed moderator may act after independent question approval."), { status: 403, code: "MODERATION_FORBIDDEN" });
+    if (["APPROVED", "REJECTED"].includes(decision) && quiz.status !== "APPROVED") throw Object.assign(new Error("Publication approval or rejection is only available after question review."), { status: 409, code: "INVALID_MODERATION_STAGE" });
+    if (decision === "SUSPENDED" && !["APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED", "LIVE", "COMPLETED"].includes(quiz.status)) throw Object.assign(new Error("This competition cannot be suspended from its current state."), { status: 409, code: "INVALID_MODERATION_STAGE" });
+    const targetStatus = decision === "APPROVED" ? "REGISTRATION_OPEN" : decision === "SUSPENDED" ? "SUSPENDED" : decision === "REJECTED" ? "CHANGES_REQUESTED" : quiz.status;
     if (decision === "APPROVED" && (quiz.registrationDeadlineMs <= Date.now() || quiz.startTimeMs <= Date.now())) throw Object.assign(new Error("The registration deadline has passed or the competition has already started."), { status: 409, code: "REGISTRATION_WINDOW_CLOSED" });
     tx.update(ref, {
-      status: targetStatus, moderatorApproved: decision === "APPROVED",
+      status: targetStatus, moderatorApproved: decision === "APPROVED" ? true : quiz.moderatorApproved,
       ...(decision === "REJECTED" ? { reviewerApproved: false } : {}),
       moderationNote: note, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now(),
     });
