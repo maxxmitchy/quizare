@@ -12,11 +12,9 @@ import {
 } from 'firebase/auth';
 import {
   collection,
-  doc,
   onSnapshot,
   query,
   serverTimestamp,
-  setDoc,
   where,
 } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
@@ -61,7 +59,7 @@ import { buildIdempotencyKey, calculateFeeBreakdown, SandboxPaymentAdapter } fro
 import { buildLeaderboard } from '../domain/scoring';
 import { evaluateFairPlayRisk } from '../domain/fairplay';
 import { canTransitionQuizStatus, type ActorRoleForTransition } from '../domain/workflow';
-import { createQuizThroughApi, fetchEligibleMembers, fetchMyQuizWorkspace, submitQuizModeration, submitQuizReview } from './quizareApi';
+import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, submitQuizModeration, submitQuizReview, updateMyProfile } from './quizareApi';
 
 export type AppView =
   | 'discover'
@@ -93,7 +91,7 @@ interface QuizareContextValue {
   requestPasswordReset: (email: string) => Promise<void>;
   signOutUser: () => Promise<void>;
   switchDemoPersona: (uid: string) => void;
-  updateCurrentUserProfile: (updates: { displayName: string; bio: string }) => void;
+  updateCurrentUserProfile: (updates: { displayName: string; handle: string; bio: string }) => Promise<{ ok: boolean; message: string }>;
   users: UserProfile[];
   categories: Category[];
   quizzes: Quiz[];
@@ -259,20 +257,30 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
 
       if (!active) return;
-      const profile: UserProfile = {
+      const fallbackProfile: UserProfile = {
         uid: fbUser.uid,
         displayName: fbUser.displayName || fbUser.email?.split('@')[0] || 'Competitor',
         handle: (fbUser.email?.split('@')[0] || 'competitor_user').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 40),
         email: fbUser.email || '',
-        bio: 'Competitive QUIZARE participant.',
+        bio: '',
         roles,
         quizzesPlayed: 0,
         quizzesWon: 0,
         totalEarningsMinor: 0,
         emailVerified: fbUser.emailVerified,
       };
-      setUsers([profile]);
-      setAuthReady(true);
+      try {
+        const persisted = await fetchMyProfile();
+        if (!active) return;
+        setUsers([{ ...fallbackProfile, ...persisted, email: persisted.email || fbUser.email || '',
+          roles: [...new Set<UserRole>([...roles, ...persisted.roles])],
+          totalEarningsMinor: persisted.totalEarningsMinor ?? 0 }]);
+      } catch (error) {
+        console.warn('Trusted member profile could not be loaded:', error);
+        if (!active) return;
+        setUsers([fallbackProfile]);
+      }
+      if (active) setAuthReady(true);
     });
     return () => {
       active = false;
