@@ -64,6 +64,10 @@ export interface ApiMemberProfile {
   suspended?: boolean;
 }
 
+export async function fetchMyActivity(): Promise<AuditLogEntry[]> {
+  return (await apiRequest<{ entries: AuditLogEntry[] }>("/v1/me/activity")).entries;
+}
+
 export async function fetchMyProfile(): Promise<ApiMemberProfile> {
   return apiRequest<ApiMemberProfile>("/v1/me/profile");
 }
