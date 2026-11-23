@@ -10,5 +10,14 @@
     "ui": {
       "enabled": false
     }
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "QUIZARE",
+        "supportEmail": "chinedumaduemezia6@gmail.com"
+      }
+    }
   }
 }
