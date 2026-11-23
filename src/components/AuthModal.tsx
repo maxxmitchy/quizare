@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyRound, LogOut, Moon, Shield, Sun, UserCheck, X } from 'lucide-react';
+import { KeyRound, LogOut, Moon, Shield, Sun, X } from 'lucide-react';
 import { useQuizare } from '../services/QuizareContext';
 import { BRAND_CONFIG } from '../config/brand';
 
@@ -9,7 +9,6 @@ export const AuthModal: React.FC = () => {
     setAuthModalOpen,
     currentUser,
     isFirebaseAuthenticated,
-    users,
     signInWithGoogle,
     signInWithEmail,
     registerWithEmail,
@@ -17,7 +16,6 @@ export const AuthModal: React.FC = () => {
     resendVerificationEmail,
     refreshEmailVerificationStatus,
     signOutUser,
-    switchDemoPersona,
     theme,
     toggleTheme,
     navigate,
@@ -54,7 +52,7 @@ export const AuthModal: React.FC = () => {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes('operation-not-allowed')) {
         setStatusError(
-          'Email/Password sign-in is not yet enabled in Firebase Console. Use Google Sign-In below or select a Sandbox Persona for local evaluation.'
+          'Email/Password sign-in is not yet enabled in Firebase Console. Use Google Sign-In below or contact support if sign-in remains unavailable.'
         );
       } else {
         setStatusError(msg);
@@ -90,7 +88,7 @@ export const AuthModal: React.FC = () => {
               {currentUser ? 'Account & Session' : `Sign in to ${BRAND_CONFIG.appName}`}
             </h2>
             <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-              Firebase Authentication · Role-based sandbox access
+              Secure Firebase Authentication
             </p>
           </div>
           <button
@@ -140,7 +138,7 @@ export const AuthModal: React.FC = () => {
                   @{currentUser.handle} · {currentUser.roles.join(', ')}
                 </p>
                 <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                  {isFirebaseAuthenticated ? 'Connected via Firebase Auth' : 'Sandbox evaluation session'}
+                  Connected via Firebase Authentication
                 </p>
                 {isFirebaseAuthenticated && currentUser.email && (
                   <p className={`mt-1 text-[11px] ${currentUser.emailVerified ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
@@ -200,43 +198,6 @@ export const AuthModal: React.FC = () => {
             )}
           </div>
         )}
-
-        {/* Sandbox Persona Switcher for testing Creator, Reviewer, Moderator, Admin roles */}
-        <div className="mt-4 space-y-2 border-b border-neutral-200 pb-4 dark:border-neutral-800">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
-              Sandbox Role Switcher (Local Testing)
-            </span>
-            <span className="text-[11px] text-neutral-500">No credentials required</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {users.slice(0, 4).map((u) => {
-              const selected = currentUser?.uid === u.uid && !isFirebaseAuthenticated;
-              return (
-                <button
-                  key={u.uid}
-                  type="button"
-                  onClick={() => switchDemoPersona(u.uid)}
-                  className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left transition-colors ${
-                    selected
-                      ? 'border-blue-600 bg-blue-50/60 dark:border-blue-500 dark:bg-blue-950/30'
-                      : 'border-neutral-200 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-neutral-900 dark:text-neutral-100">
-                      {u.displayName}
-                    </p>
-                    <p className="truncate text-[11px] text-neutral-500 dark:text-neutral-400">
-                      {u.roles.join(' · ')}
-                    </p>
-                  </div>
-                  {selected && <UserCheck className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
 
         {/* Firebase Authentication Controls */}
         <div className="mt-4 space-y-4">
