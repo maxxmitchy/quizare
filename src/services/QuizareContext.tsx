@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   getIdTokenResult,
   onAuthStateChanged,
   sendPasswordResetEmail,
@@ -89,6 +90,7 @@ interface QuizareContextValue {
   signInWithEmail: (email: string, password: string) => Promise<void>;
   registerWithEmail: (name: string, email: string, password: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
+  resendVerificationEmail: () => Promise<void>;
   signOutUser: () => Promise<void>;
   switchDemoPersona: (uid: string) => void;
   updateCurrentUserProfile: (updates: { displayName: string; handle: string; bio: string }) => Promise<{ ok: boolean; message: string }>;
@@ -393,6 +395,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const registerWithEmail = async (name: string, email: string, password: string) => {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     await updateProfile(cred.user, { displayName: name.trim().slice(0, 80) });
+    await sendEmailVerification(cred.user);
     setAuthModalOpen(false);
     showToast('Account created. Check your inbox to verify your email.', 'success');
   };
@@ -400,6 +403,16 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const requestPasswordReset = async (email: string) => {
     await sendPasswordResetEmail(auth, email);
     showToast('Password recovery email dispatched.', 'success');
+  };
+
+  const resendVerificationEmail = async () => {
+    if (!firebaseUser) throw new Error('Sign in to the account you want to verify.');
+    if (firebaseUser.emailVerified) {
+      showToast('Your email is already verified.', 'success');
+      return;
+    }
+    await sendEmailVerification(firebaseUser);
+    showToast('Verification email sent. Check your inbox and spam folder.', 'success');
   };
 
   const signOutUser = async () => {
@@ -907,6 +920,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         signInWithEmail,
         registerWithEmail,
         requestPasswordReset,
+    resendVerificationEmail,
         signOutUser,
         switchDemoPersona,
         updateCurrentUserProfile,
