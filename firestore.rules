@@ -328,13 +328,13 @@ service cloud.firestore {
 
       match /questions/{questionId} {
         // Public discovery never exposes question content before the live round.
+        // Participant question delivery is exclusively server-mediated: exposing
+        // the question subcollection would allow bulk downloading the live round.
         allow get: if isValidId(quizId) && isValidId(questionId) && (
-          isQuizCreator(quizId) || isQuizReviewer(quizId) || isAdmin() ||
-          (isQuizLive(quizId) && hasQuizRegistration(quizId, request.auth.uid))
+          isQuizCreator(quizId) || isQuizReviewer(quizId) || isAdmin()
         );
         allow list: if isValidId(quizId) && resource.data.quizId == quizId && (
-          isQuizCreator(quizId) || isQuizReviewer(quizId) || isAdmin() ||
-          (isQuizLive(quizId) && hasQuizRegistration(quizId, request.auth.uid))
+          isQuizCreator(quizId) || isQuizReviewer(quizId) || isAdmin()
         );
         // Question pools are written only by the trusted API.
         allow create, update, delete: if false;
