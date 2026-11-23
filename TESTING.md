@@ -19,7 +19,11 @@ QUIZARE is fully testable locally without live Paystack/Flutterwave keys or prod
    - Node.js 22 + TypeScript compile check.
    - API authentication and health-route tests.
    - Quiz payload, protected answer-key separation, independent governance, and registration cutoff domain tests.
-5. **End-to-End Browser Verification (Playwright):**
+5. **Firebase Auth + Firestore Authorization Integration (`npm run test:authz`):**
+   - Starts the local Auth Emulator (port 9099) and Firestore Emulator (port 8080) under the isolated `demo-quizare` project.
+   - Exercises administrator-only and moderator-only endpoints, assigned reviewer/moderator permissions, private quiz metadata and answer-key boundaries, custom-claim promotion/revocation, stale-token rejection, suspension/reinstatement, and email-verification enforcement.
+   - Creates and removes isolated test users and Firestore fixtures. Does not connect to or mutate `quizare-prod`.
+6. **End-to-End Browser Verification (Playwright):**
    - Desktop (`1440×900`) and Mobile (`390×844`) responsive audits
    - Discovery filtering -> authenticated free registration -> server-timed competition -> moderator verification -> published leaderboard
    - Creator Wizard -> persistent API quiz creation -> Reviewer/Moderator Approval
@@ -45,6 +49,9 @@ npm run test:rules
 
 # Production frontend bundle
 npm run build
+
+# Full trusted-role / claims / suspension integration against local emulators
+npm run test:authz
 
 # Trusted backend checks (backend currently has no committed package lock)
 cd backend
@@ -73,4 +80,4 @@ To seed the approved subject catalog for local API integration, configure Fireba
 npm run seed:categories
 ```
 
-For Firestore Security Rules regression tests, return to the repository root and run `npm run test:rules`. The emulator suite includes negative tests proving that browser clients cannot create or mutate quiz lifecycle documents, question pools, answer keys, review/moderation decisions, or invitation secrets.
+For Firestore Security Rules regression tests, return to the repository root and run `npm run test:rules`. For the backend role matrix and Firebase custom-claim lifecycle, run `npm run test:authz` from the repository root; this starts both local emulators and uses the isolated `demo-quizare` project. Neither command deploys rules, indexes, or the API to production.
