@@ -1,7 +1,7 @@
 import type { Category } from '../types/domain';
 
 // Built-in QUIZARE category taxonomy. This is product configuration, not seeded activity.
-export const OFFICIAL_CATEGORIES: Category[] = [] = [
+export const OFFICIAL_CATEGORIES: Category[] = [
   {
     id: 'cat-medical',
     name: 'Medical and Health Sciences',
