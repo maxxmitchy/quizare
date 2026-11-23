@@ -4,6 +4,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
+import { calculateAttemptScore } from "../domain/attempt-scoring.js";
 
 export const attemptsRouter = Router();
 attemptsRouter.use(requireAuth, requireVerifiedEmail);
@@ -263,30 +264,26 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
     const keySnapshots = await Promise.all((attempt.questionOrder as string[]).map((questionId: string) =>
       quizRef.collection("answer_keys").doc(questionId).get()
     ));
-    const keyMap = new Map(keySnapshots.filter((item) => item.exists).map((item) => [item.id, item.data()!]));
-    let score = 0;
-    let correctCount = 0;
-    let incorrectCount = 0;
-    let unansweredCount = 0;
-    let totalResponseMs = 0;
-    for (const answerSnapshot of allAnswerSnapshots) {
-      if (!answerSnapshot.exists) continue;
-      const answer = answerSnapshot.data()!;
-      const key = keyMap.get(String(answer.questionId));
-      if (!key) continue;
-      if (answer.timedOut === true || Number(answer.selectedOptionIndex) < 0) {
-        unansweredCount += 1;
-      } else {
-        totalResponseMs += Number(answer.responseMs ?? 0);
-        if (Number(answer.selectedOptionIndex) === Number(key.correctOptionIndex)) {
-          correctCount += 1;
-          score += Number(quiz.scoringConfig?.pointsPerCorrect ?? 10);
-        } else {
-          incorrectCount += 1;
-          score -= Number(quiz.scoringConfig?.negativeMarking ?? 0);
-        }
-      }
-    }
+    const scoring = calculateAttemptScore(
+      attempt.questionOrder as string[],
+      allAnswerSnapshots.filter((item) => item.exists).map((item) => {
+        const answer = item.data()!;
+        return {
+          questionId: String(answer.questionId),
+          selectedOptionIndex: Number(answer.selectedOptionIndex),
+          responseMs: Number(answer.responseMs ?? 0),
+          timedOut: answer.timedOut === true,
+        };
+      }),
+      keySnapshots.filter((item) => item.exists).map((item) => ({
+        questionId: item.id,
+        correctOptionIndex: Number(item.data()!.correctOptionIndex),
+      })),
+      {
+        pointsPerCorrect: Number(quiz.scoringConfig?.pointsPerCorrect ?? 10),
+        negativeMarking: Number(quiz.scoringConfig?.negativeMarking ?? 0),
+      },
+    );
     const completedAtMs = Number(attempt.completedAtMs ?? Date.now());
     const resultRecord = {
       attemptId: attemptRef.id,
@@ -294,12 +291,8 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       userId: uid,
       userName: String(profileSnapshot.data()?.displayName ?? req.firebaseUser?.name ?? "QUIZARE member"),
       handle: String(profileSnapshot.data()?.handle ?? ""),
-      score: Math.max(0, score),
-      correctCount,
-      incorrectCount,
-      unansweredCount,
+      ...scoring,
       totalQuestions: (attempt.questionOrder as string[]).length,
-      totalResponseMs,
       completedAtMs,
       finalized: false,
       completionStatus: "PENDING_VERIFICATION",
@@ -309,7 +302,7 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       const current = await tx.get(attemptRef);
       if (!current.exists) return;
       tx.set(adminDb.collection("quiz_results").doc(attemptRef.id), resultRecord, { merge: true });
-      tx.update(attemptRef, { result: resultRecord, score: resultRecord.score, correctCount, updatedAt: FieldValue.serverTimestamp() });
+      tx.update(attemptRef, { result: resultRecord, score: resultRecord.score, correctCount: resultRecord.correctCount, updatedAt: FieldValue.serverTimestamp() });
     });
     return res.json({ ...result, complete: true, result: resultRecord, message: "Your answers have been submitted for result verification." });
   } catch (error) {
