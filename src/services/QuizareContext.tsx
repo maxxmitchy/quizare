@@ -60,7 +60,7 @@ import { calculateFeeBreakdown } from '../domain/payments';
 import { buildLeaderboard } from '../domain/scoring';
 import { evaluateFairPlayRisk } from '../domain/fairplay';
 import { canTransitionQuizStatus, type ActorRoleForTransition } from '../domain/workflow';
-import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile } from './quizareApi';
+import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile } from './quizareApi';
 
 export type AppView =
   | 'discover'
@@ -351,6 +351,42 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       .catch((error: unknown) => {
         if (active) console.warn('Trusted quiz workspace is not available yet:', error);
       });
+    return () => { active = false; };
+  }, [authReady, firebaseUser]);
+
+  // Hydrate verified standings for authenticated members from the trusted results API.
+  useEffect(() => {
+    if (!authReady || !firebaseUser) return;
+    let active = true;
+    void fetchMyResults().then(async (results) => {
+      const finalizedQuizIds = [...new Set(results.filter((item) => item.finalized).map((item) => item.quizId))];
+      const boards = await Promise.all(finalizedQuizIds.map(async (quizId) => ({
+        quizId,
+        board: await fetchVerifiedLeaderboard(quizId),
+      })));
+      if (!active) return;
+      setLeaderboardsByQuiz((previous) => {
+        const next = { ...previous };
+        for (const { quizId, board } of boards) {
+          next[quizId] = board.leaderboard.map((entry) => ({
+            rank: entry.rank,
+            userId: entry.userId,
+            userName: entry.userName,
+            handle: entry.handle,
+            score: entry.score,
+            correctCount: entry.correctCount,
+            totalQuestions: entry.totalQuestions,
+            totalResponseMs: entry.totalResponseMs,
+            completedAtMs: entry.completedAtMs,
+            completionStatus: entry.completionStatus as LeaderboardEntry['completionStatus'],
+            prizeAllocationMinor: entry.prizeAllocationMinor,
+          }));
+        }
+        return next;
+      });
+    }).catch((error: unknown) => {
+      if (active) console.warn('Verified member results are not available yet:', error);
+    });
     return () => { active = false; };
   }, [authReady, firebaseUser]);
 
