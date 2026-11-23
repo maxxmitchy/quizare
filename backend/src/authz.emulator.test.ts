@@ -191,7 +191,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     .set(auth(participant))
     .send({ name: `Member proposal ${suffix}`, description: "A valid category proposal submitted by an ordinary member." });
   assert.equal(proposalSubmission.status, 201);
-  const categoryDecisionDenied = await request(app).patch(`/v1/admin/categories/proposals/proposal_${suffix}`)
+  const categoryDecisionDenied = await request(app).patch(`/v1/admin/categories/proposals/${proposalSubmission.body.proposal.id}`)
     .set(auth(reviewer)).send({ decision: "APPROVED", note: "Reviewer is not a global moderator." });
   assert.equal(categoryDecisionDenied.status, 403);
   const categoryDecisionAllowed = await request(app).patch(`/v1/admin/categories/proposals/proposal_${suffix}`)
