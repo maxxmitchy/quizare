@@ -177,7 +177,7 @@ export interface ApiResultReviewWorkspace {
   attempts: { id: string; userId: string; status: string; focusLossCount: number; startedAtMs: number; completedAtMs?: number }[];
   results: ApiModerationResult[];
   registrationsCount: number;
-  fairPlayCases: { id: string; attemptId: string; status: string; riskScore: number; signals: string[] }[];
+  fairPlayCases: { id: string; attemptId: string; userName: string; status: string; riskScore: number; signals: string[]; appealNote?: string; moderatorDecisionNote?: string }[];
   canFinalize: boolean;
 }
 
