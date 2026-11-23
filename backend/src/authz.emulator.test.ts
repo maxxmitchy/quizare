@@ -219,19 +219,22 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(participant)).send({ decision: "APPROVED", note: "Reviewed for role matrix." }),
     request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(reviewer)).send({ decision: "APPROVED", note: "Reviewed for role matrix." }),
     request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(moderator)).send({ decision: "APPROVED", note: "Reviewed for role matrix." }),
+    request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(admin)).send({ decision: "APPROVED", note: "Admin cannot replace independent review." }),
     request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(assignedReviewer)).send({ decision: "APPROVED", note: "Reviewed for role matrix." }),
   ]);
-  assert.deepEqual(reviewMatrix.map((response) => response.status), [403, 403, 403, 200]);
+  assert.deepEqual(reviewMatrix.map((response) => response.status), [403, 403, 403, 403, 200]);
 
   await seedQuiz(`quiz_assigned_mod_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "APPROVED", true);
   await seedQuiz(`quiz_global_mod_${suffix}`, assignedReviewer.uid, assignedReviewer.uid, "APPROVED", true);
+  await seedQuiz(`quiz_admin_mod_${suffix}`, assignedReviewer.uid, assignedReviewer.uid, "APPROVED", true);
   const moderationMatrix = await Promise.all([
     request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(participant)).send({ decision: "APPROVED", note: "" }),
     request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(reviewer)).send({ decision: "APPROVED", note: "" }),
     request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(assignedModerator)).send({ decision: "APPROVED", note: "" }),
     request(app).post(`/v1/quizzes/quiz_global_mod_${suffix}/moderation`).set(auth(moderator)).send({ decision: "APPROVED", note: "" }),
+    request(app).post(`/v1/quizzes/quiz_admin_mod_${suffix}/moderation`).set(auth(admin)).send({ decision: "APPROVED", note: "" }),
   ]);
-  assert.deepEqual(moderationMatrix.map((response) => response.status), [403, 403, 200, 200]);
+  assert.deepEqual(moderationMatrix.map((response) => response.status), [403, 403, 200, 200, 200]);
 
   const resultReviewMatrix = await Promise.all([
     request(app).get(`/v1/results/quizzes/quiz_assigned_mod_${suffix}/review`).set(auth(participant)),
