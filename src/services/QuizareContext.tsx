@@ -79,7 +79,6 @@ interface QuizareContextValue {
   registrations: QuizRegistration[];
   transactions: PaymentTransaction[];
   leaderboardsByQuiz: Record<string, LeaderboardEntry[]>;
-  fairPlayCases: FairPlayReviewCase[];
   discussions: DiscussionThread[];
   comments: DiscussionComment[];
   followedDiscussionIds: string[];
