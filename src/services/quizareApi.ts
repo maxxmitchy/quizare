@@ -149,6 +149,88 @@ export async function fetchMyRegistrations(): Promise<QuizRegistration[]> {
   return result.registrations;
 }
 
+export interface ApiModerationResult {
+  attemptId: string;
+  quizId: string;
+  userId: string;
+  userName: string;
+  handle: string;
+  score: number;
+  correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  totalQuestions: number;
+  totalResponseMs: number;
+  completedAtMs: number;
+  finalized: boolean;
+  completionStatus: string;
+  focusLossCount: number;
+  moderatorRank?: number;
+  moderatorDecisionNote?: string;
+}
+
+export interface ApiResultReviewWorkspace {
+  quiz: {
+    id: string; title: string; status: string; moderatorId: string;
+    questionCount: number; currency: string; tieBreakerRule: string;
+  };
+  attempts: { id: string; userId: string; status: string; focusLossCount: number; startedAtMs: number; completedAtMs?: number }[];
+  results: ApiModerationResult[];
+  registrationsCount: number;
+  fairPlayCases: { id: string; attemptId: string; status: string; riskScore: number; signals: string[] }[];
+  canFinalize: boolean;
+}
+
+export interface ApiLeaderboardEntry {
+  attemptId: string;
+  userId: string;
+  userName: string;
+  handle: string;
+  rank: number;
+  score: number;
+  correctCount: number;
+  totalQuestions: number;
+  totalResponseMs: number;
+  completedAtMs: number;
+  completionStatus: string;
+  prizeAllocationMinor: number;
+}
+
+export async function fetchResultReviewWorkspace(quizId: string): Promise<ApiResultReviewWorkspace> {
+  return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/review`);
+}
+
+export async function closeCompetitionForResults(quizId: string): Promise<{ message: string; status: string }> {
+  return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/close`, { method: "POST", body: "{}" });
+}
+
+export async function reviewParticipantResult(quizId: string, attemptId: string, decision: "CLEARED" | "DISQUALIFIED", note: string): Promise<{ message: string; completionStatus: string }> {
+  return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/attempts/${encodeURIComponent(attemptId)}/review`, {
+    method: "POST", body: JSON.stringify({ decision, note }),
+  });
+}
+
+export async function resolveCompetitionTie(quizId: string, score: number, attemptIds: string[], note: string): Promise<{ message: string }> {
+  return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/tie-break`, {
+    method: "POST", body: JSON.stringify({ score, attemptIds, note }),
+  });
+}
+
+export async function finalizeCompetitionResults(quizId: string): Promise<{ message: string; leaderboard: ApiLeaderboardEntry[]; prizePoolMinor: number }> {
+  return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/finalize`, { method: "POST", body: "{}" });
+}
+
+export async function fetchVerifiedLeaderboard(quizId: string): Promise<{
+  leaderboard: ApiLeaderboardEntry[]; participantCount: number; prizePoolMinor: number; currency: string; finalizedAt: string | null;
+}> {
+  return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/leaderboard`);
+}
+
+export async function fetchMyResults(): Promise<ApiModerationResult[]> {
+  const response = await apiRequest<{ results: ApiModerationResult[] }>("/v1/results/mine");
+  return response.results;
+}
+
 export interface ApiQuizWorkspace {
   quizzes: Quiz[];
   questionsByQuiz: Record<string, QuizQuestionPublic[]>;
