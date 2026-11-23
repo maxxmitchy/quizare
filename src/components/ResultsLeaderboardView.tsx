@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { TrustedResultsLeaderboardView } from './TrustedResultsLeaderboardView';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -11,7 +12,7 @@ import {
 import { formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
 
-export const ResultsLeaderboardView: React.FC = () => {
+export const DemoResultsLeaderboardView: React.FC = () => {
   const {
     selectedQuizId,
     quizzes,
@@ -266,4 +267,10 @@ export const ResultsLeaderboardView: React.FC = () => {
       </section>
     </main>
   );
+};
+
+
+export const ResultsLeaderboardView: React.FC = () => {
+  const { isFirebaseAuthenticated } = useQuizare();
+  return isFirebaseAuthenticated ? <TrustedResultsLeaderboardView /> : <DemoResultsLeaderboardView />;
 };
