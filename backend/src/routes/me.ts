@@ -63,6 +63,9 @@ meRouter.get("/profile", async (req, res, next) => {
           tx.update(ref, { handle: replacementHandle, updatedAt: FieldValue.serverTimestamp() });
           return { ...existing, handle: replacementHandle };
         }
+        if (existing.handle !== handle) {
+          tx.update(ref, { handle, updatedAt: FieldValue.serverTimestamp() });
+        }
         return { ...existing, handle };
       }
 
