@@ -29,10 +29,29 @@ Production startup intentionally fails when the Firebase project ID or trusted C
 ## Current endpoints
 
 - `GET /health/live` — process liveness for Cloud Run.
-- `GET /health/ready` — process configuration/readiness. Dependency probes will be added with the Firestore repository layer.
-- `GET /v1/me` — verifies a Firebase ID token (including revocation check) and returns the caller's verified UID, email verification state and custom role claims.
+- `GET /health/ready` — process configuration/readiness. Firestore dependency probes remain pending.
+- `GET /v1/me` — verifies a Firebase ID token (including revocation check) and returns the caller's verified identity.
+- `GET /v1/users/eligible` — lists registered, non-suspended member profiles for independent reviewer/moderator assignment.
+- `POST /v1/quizzes` — creates a persistent draft or submits a complete quiz, question pool, protected answer keys, private invitation secret and audit event in one atomic batch.
+- `GET /v1/quizzes/mine` — returns quizzes where the caller is creator, appointed reviewer or appointed moderator; question content and answer keys are limited to creator/reviewer roles.
+- `GET /v1/quizzes/:quizId` — returns an authorized quiz workspace; answer keys are never returned to ordinary participants or moderators.
+- `POST /v1/quizzes/:quizId/submit` — creator submits a saved draft or requested changes after question/key completeness checks.
+- `POST /v1/quizzes/:quizId/review` — appointed reviewer records approval or requested changes and question flags.
+- `POST /v1/quizzes/:quizId/moderation` — appointed moderator approves and opens registration, rejects, suspends or escalates after reviewer approval.
+
+The browser uses `VITE_QUIZARE_API_URL` to reach the service. Set it to `http://localhost:8080` for local API testing or the deployed Cloud Run URL in the frontend environment. Authenticated quiz creation and governance use this API; unauthenticated demo personas remain local-only.
 
 Protected routes require `Authorization: Bearer <Firebase ID token>`. Never send a Firebase Admin credential or Paystack secret to the browser.
+
+## Initial data setup
+
+Seed the 13 official subject categories once using an authenticated Google Cloud Application Default Credentials session:
+
+```bash
+npm run seed:categories
+```
+
+The script is idempotent and writes the official category catalog to the configured Firestore project. It does not create users or grant administrator roles.
 
 ## Quality gates
 
