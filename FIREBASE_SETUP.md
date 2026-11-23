@@ -12,13 +12,7 @@ QUIZARE's authoritative Firebase/Google Cloud project is:
 
 Do not use the legacy AI Studio project `cryptic-ward-440ks` or its named database for production.
 
-**Migration blocker:** the currently committed `firebase-applet-config.json` still points to the legacy project. It must be replaced with the exact SDK configuration for the existing `Quizare Web` app in `quizare-prod` before enabling real sign-in or publishing. Retrieve it with:
-
-```bash
-firebase apps:sdkconfig WEB 1:162299343645:web:87cc35ce224ba15c1c67f4
-```
-
-Replace the complete JSON file with that output, preserving the `firestoreDatabaseId` field set to `(default)`. Do not copy an API key, OAuth client ID, or app ID from the legacy project. This configuration is public web-app configuration, not an AI Studio secret.
+The committed `firebase-applet-config.json` now contains the SDK configuration for the existing `Quizare Web` app in `quizare-prod`, including the `(default)` Firestore database ID. The Firebase Web API key is public client configuration and is not an AI Studio secret. Keep it protected with appropriate API and website restrictions; never place Firebase Admin credentials in the frontend.
 
 ## 2. Authentication providers
 
