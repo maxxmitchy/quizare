@@ -173,7 +173,7 @@ service cloud.firestore {
         && isValidId(data.id)
         && isValidId(data.quizId)
         && isValidId(data.userId)
-        && data.status in ['IN_PROGRESS', 'SUBMITTED', 'FLAGGED_FOR_REVIEW', 'VERIFIED']
+        && data.status in ['IN_PROGRESS', 'SUBMITTED', 'FLAGGED_FOR_REVIEW', 'VERIFIED', 'DISQUALIFIED', 'ABANDONED']
         && data.focusLossCount is number && data.focusLossCount >= 0 && data.focusLossCount <= 1000
         && data.startedAt is timestamp
         && data.updatedAt is timestamp;
