@@ -46,7 +46,7 @@ const QuizareShell: React.FC = () => {
               <span aria-hidden="true">·</span>
               <span>{BRAND_CONFIG.tagline}</span>
               <span aria-hidden="true">·</span>
-              <span>Sandbox payment mode active</span>
+              <span>Payments disabled — no real charges</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
