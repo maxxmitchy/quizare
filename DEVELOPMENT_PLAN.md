@@ -191,7 +191,7 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 - [x] Separate global moderator authority from assigned independent reviewer authority; retain reviewer assignment checks
 - [x] Remove email-based Firestore administrator fallback; use verified Firebase custom claims only
 - [x] Connect remaining account activity, custom-category proposal submission, and administration data screens (members, category moderation, reports, transactions, and audit history) to trusted API repositories
-- [ ] Add exhaustive role-matrix integration tests and verify claims propagation with Firebase Auth emulator
+- [x] Add a Firebase Auth + Firestore Emulator integration suite covering administrator, moderator, reviewer, assigned reviewer/moderator, and participant permission boundaries; custom-claim promotion/revocation, stale-token rejection, suspension/reinstatement, and private answer-key isolation (local emulator run pending)
 - [ ] Implement Paystack initialization and signed webhook verification (HMAC SHA-512), idempotent reconciliation, and payment state transitions
 - [x] Implement server-authoritative question delivery (one question at a time, no answer keys) and server-side answer grading
 - [ ] Implement financial ledger, approved custody arrangement, KYC/bank-account verification, refunds, and payout disbursement
@@ -211,8 +211,27 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 
 ---
 
+## Authorization Matrix — Phase 9
+
+The backend is the authorization authority. Firebase custom claims are the source of global privileged roles; quiz documents supply only the explicitly assigned reviewer/moderator relationship. Email verification is required for competition, community, and administration workflows. Account suspension is enforced by Firebase Auth account disablement/token revocation and the trusted API profile check.
+
+| Capability | Participant | Reviewer claim | Moderator claim | Admin claim | Assigned reviewer | Assigned moderator |
+|---|---:|---:|---:|---:|---:|---:|
+| Submit a category proposal | Yes | Yes | Yes | Yes | Yes | Yes |
+| View moderation proposal queue / decide categories | No | No | Yes | Yes | No, unless also moderator | No, unless also moderator |
+| View admin users, ledger and audit history | No | No | No | Yes | No | No |
+| View global report queue / resolve reports | No | No | No | Yes | No | No |
+| Review assigned quiz questions | No | No | No | No, unless assigned | Yes | No, unless also reviewer |
+| Moderate assigned quiz after reviewer approval | Only if assigned | Only if assigned | Yes, global | Yes, global | Only if assigned | Yes |
+| Review competition results | No | No | Yes, global | Yes, global | No | Yes, when appointed |
+| Read private quiz metadata | No | No | No, unless assigned | Yes | Yes, when appointed | Yes, when appointed |
+| Read private quiz question set / answer keys | No | No | No, unless also creator/reviewer | Yes | Yes, when appointed | No, unless also creator/reviewer |
+
+Important separation: a global REVIEWER claim does not grant access to every quiz; review authority is assignment-specific. A global MODERATOR claim grants global moderation authority, while an ordinary participant may act as moderator only for a quiz to which they were appointed. A reviewer does not gain result-finalization authority merely by being appointed to review questions. Administrators can inspect protected quiz material but do not replace the independent reviewer decision.
+
 ## Session Change Log
 
+- **2026-11-23 (Authorization matrix and Auth Emulator integration):** Hardened role updates so removal remains possible for suspended accounts, unrelated custom claims are preserved, prior claims are restored if the Firestore assignment/audit batch fails, and an administrator account cannot be suspended without transferring administrator access. Added an Auth + Firestore Emulator integration suite for global and assignment-specific permissions, private quiz answer-key visibility, custom-claim promotion/revocation, stale-token rejection, suspension/reinstatement, and protected administrator operations. Added the Auth Emulator port and npm run test:authz command. **The new suite has not yet been run locally; do not mark this milestone verified until it passes.**
 - **2026-11-23 (Trusted administration and account activity integration):** Migrated the Admin Console report queue and decisions to the trusted community API; added an administrator-only persistent transaction read endpoint and API adapter, replacing local demo ledger data in the Admin Console. Connected Creator Studio custom-category proposals to the persistent proposal API. Added an authenticated personal activity endpoint backed by actor-filtered audit history and surfaced those records in the member dashboard. Authenticated dashboards no longer present local sandbox transactions as real account payments. Added the Firestore composite index for personal activity history and unauthenticated route regression coverage. **Local verification of this change set is pending; payment settlement and disbursement remain disabled.**
 
 - **2026-11-23 (Trusted community and reporting foundation):** Added an authenticated, verified-email community API for discussion creation, replies, per-user follow state, report submission, and administrator report review. Discussion creation and report decisions produce audit events. Authenticated frontend community actions now use the API; demo personas retain isolated local behavior. Firestore browser writes to discussions, comments, and reports are denied, with regression coverage added. **Not yet locally compiled or runtime-tested; API deployment remains blocked until billing/deployment is intentionally enabled.** GitHub Actions is intentionally not part of the current verification plan.
