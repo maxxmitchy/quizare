@@ -128,6 +128,83 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   return res.json({ quizzes, questionsByQuiz, answerKeysByQuiz, inviteCodesByQuiz });
 }));
 
+quizzesRouter.post("/:quizId/register", asyncRoute(async (req, res) => {
+  const user = actor(req);
+  if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before registering for a competition.");
+
+  const quizId = String(req.params.quizId ?? "");
+  const quizRef = adminDb.collection("quizzes").doc(quizId);
+  const registrationId = `reg_${quizId}_${user.uid}`;
+  const registrationRef = adminDb.collection("quiz_registrations").doc(registrationId);
+  const profileRef = adminDb.collection("users").doc(user.uid);
+  const invitationRef = adminDb.collection("quiz_invitations").doc(quizId);
+  const inviteCode = typeof req.body?.inviteCode === "string" ? req.body.inviteCode.trim().toUpperCase() : "";
+
+  const result = await adminDb.runTransaction(async (tx) => {
+    const [quizSnapshot, existingRegistration, profileSnapshot, invitationSnapshot] = await Promise.all([
+      tx.get(quizRef), tx.get(registrationRef), tx.get(profileRef), tx.get(invitationRef),
+    ]);
+    if (!quizSnapshot.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+    const quiz = quizSnapshot.data()!;
+    if (existingRegistration.exists) {
+      const existing = existingRegistration.data()!;
+      return {
+        registration: {
+          id: registrationId, quizId, userId: user.uid,
+          userName: typeof profileSnapshot.data()?.displayName === "string" ? profileSnapshot.data()!.displayName : user.displayName,
+          paymentStatus: existing.paymentStatus,
+          registeredAtMs: existing.createdAt?.toMillis?.() ?? Date.now(),
+        },
+        alreadyRegistered: true,
+        registeredCount: Number(quiz.registeredCount ?? 0),
+      };
+    }
+    if (!profileSnapshot.exists) throw Object.assign(new Error("Complete your member profile before registering."), { status: 422, code: "PROFILE_REQUIRED" });
+    if (profileSnapshot.data()?.suspended === true) throw Object.assign(new Error("This account is currently restricted from competitions."), { status: 403, code: "ACCOUNT_SUSPENDED" });
+    if (quiz.creatorId === user.uid) throw Object.assign(new Error("Hosts cannot register for their own competition."), { status: 403, code: "HOST_CANNOT_REGISTER" });
+    if (quiz.visibility === "PRIVATE") {
+      if (!inviteCode || !invitationSnapshot.exists || invitationSnapshot.data()?.inviteCode !== inviteCode) {
+        throw Object.assign(new Error("A valid private invitation code is required."), { status: 403, code: "INVITATION_INVALID" });
+      }
+    }
+    if (quiz.status !== "REGISTRATION_OPEN" || Number(quiz.registrationDeadlineMs) <= Date.now() || Number(quiz.startTimeMs) <= Date.now()) {
+      throw Object.assign(new Error("Registration is closed for this competition."), { status: 409, code: "REGISTRATION_CLOSED" });
+    }
+    if (Number(quiz.entryFeeMinor) > 0) {
+      throw Object.assign(new Error("Paid registration is not available yet. No payment has been taken."), { status: 409, code: "PAID_REGISTRATION_UNAVAILABLE" });
+    }
+    if (Number(quiz.entryFeeMinor) !== 0) {
+      throw Object.assign(new Error("This competition has an invalid entry fee."), { status: 422, code: "INVALID_ENTRY_FEE" });
+    }
+
+    const nowMs = Date.now();
+    const userName = typeof profileSnapshot.data()?.displayName === "string" ? profileSnapshot.data()!.displayName : user.displayName;
+    tx.create(registrationRef, {
+      id: registrationId,
+      quizId,
+      userId: user.uid,
+      paymentStatus: "FREE_CONFIRMED",
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    tx.update(quizRef, { registeredCount: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs });
+    tx.create(adminDb.collection("audit_logs").doc(), {
+      actorId: user.uid, actorName: userName, action: "REGISTRATION_CONFIRMED",
+      targetId: quizId, summary: `${userName} registered for "${String(quiz.title).slice(0, 100)}".`,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return {
+      registration: { id: registrationId, quizId, userId: user.uid, userName, paymentStatus: "FREE_CONFIRMED", registeredAtMs: nowMs },
+      alreadyRegistered: false,
+      registeredCount: Number(quiz.registeredCount ?? 0) + 1,
+    };
+  });
+
+  return res.status(result.alreadyRegistered ? 200 : 201).json({
+    ...result,
+    message: result.alreadyRegistered ? "You are already registered for this competition." : "Your free registration is confirmed.",
+  });
+}));
+
 quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
   const user = actor(req);
   const snapshot = await adminDb.collection("quizzes").doc(String(req.params.quizId ?? "")).get();
