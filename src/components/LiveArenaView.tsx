@@ -3,6 +3,7 @@ import { AlertCircle, Check, Clock, Lock, Shield, WifiOff } from 'lucide-react';
 import { buildFairPlaySessionQuestions } from '../domain/fairplay';
 import { useQuizare } from '../services/QuizareContext';
 import type { ParticipantAnswerRecord } from '../types/domain';
+import { TrustedLiveArenaView } from './TrustedLiveArenaView';
 
 interface PersistedAttemptState {
   attemptId: string;
@@ -15,7 +16,7 @@ interface PersistedAttemptState {
   focusLossEvents: { timestampMs: number }[];
 }
 
-export const LiveArenaView: React.FC = () => {
+export const DemoLiveArenaView: React.FC = () => {
   const {
     selectedQuizId,
     quizzes,
@@ -416,4 +417,10 @@ export const LiveArenaView: React.FC = () => {
       </footer>
     </main>
   );
+};
+
+
+export const LiveArenaView: React.FC = () => {
+  const { isFirebaseAuthenticated } = useQuizare();
+  return isFirebaseAuthenticated ? <TrustedLiveArenaView /> : <DemoLiveArenaView />;
 };
