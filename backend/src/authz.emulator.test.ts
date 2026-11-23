@@ -36,11 +36,11 @@ async function signIn(email: string, password: string): Promise<string> {
   return body.idToken;
 }
 
-async function createActor(label: string, roles: string[] = [], extraClaims: Record<string, unknown> = {}): Promise<Actor> {
+async function createActor(label: string, roles: string[] = [], extraClaims: Record<string, unknown> = {}, emailVerified = true): Promise<Actor> {
   const email = `${label}-${suffix}@example.test`;
   const password = `Quizare-Test-${suffix}-2026!`;
   const user = await adminAuth.createUser({
-    email, password, emailVerified: true, displayName: label,
+    email, password, emailVerified, displayName: label,
   });
   createdUids.push(user.uid);
   await adminAuth.setCustomUserClaims(user.uid, {
@@ -119,6 +119,7 @@ after(async () => { await cleanup(); });
 
 test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle and suspension", async () => {
   const participant = await createActor("participant");
+  const unverified = await createActor("unverified", [], {}, false);
   const reviewer = await createActor("reviewer", ["REVIEWER"]);
   const moderator = await createActor("moderator", ["MODERATOR"]);
   const admin = await createActor("administrator", ["ADMIN"]);
@@ -148,6 +149,9 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     request(app).get("/v1/admin/users").set(auth(admin)),
   ]);
   assert.deepEqual(adminOnly.map((response) => response.status), [403, 403, 403, 200]);
+  const unverifiedAdminResponse = await request(app).get("/v1/admin/users").set(auth(unverified));
+  assert.equal(unverifiedAdminResponse.status, 403);
+  assert.equal(unverifiedAdminResponse.body.error.code, "EMAIL_VERIFICATION_REQUIRED");
 
   const moderatorOrAdmin = await Promise.all([
     request(app).get("/v1/admin/categories/proposals").set(auth(participant)),
@@ -217,6 +221,10 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     .set(auth(admin)).send({ suspended: true, reason: "Admin suspension attempt." });
   assert.equal(adminSuspensionBlocked.status, 409);
 
+  const unverifiedPromotion = await request(app).patch(`/v1/admin/users/${unverified.uid}/roles`)
+    .set(auth(admin)).send({ roles: ["REVIEWER"] });
+  assert.equal(unverifiedPromotion.status, 422);
+
   const forbiddenRoleChange = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
     .set(auth(moderator)).send({ roles: ["REVIEWER"] });
   assert.equal(forbiddenRoleChange.status, 403);
@@ -224,6 +232,10 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const promote = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
     .set(auth(admin)).send({ roles: ["REVIEWER", "MODERATOR"] });
   assert.equal(promote.status, 200);
+  const persistentAssignment = await adminDb.collection("role_assignments").doc(target.uid).get();
+  assert.deepEqual(persistentAssignment.data()?.roles, ["REVIEWER", "MODERATOR"]);
+  const roleAudit = await adminDb.collection("audit_logs").where("targetId", "==", target.uid).get();
+  assert.ok(roleAudit.docs.some((entry) => entry.data().action === "USER_ROLES_UPDATED"));
   let targetRecord = await adminAuth.getUser(target.uid);
   assert.deepEqual(targetRecord.customClaims?.roles, ["LEGACY", "REVIEWER", "MODERATOR"]);
   assert.equal(targetRecord.customClaims?.admin, false);
