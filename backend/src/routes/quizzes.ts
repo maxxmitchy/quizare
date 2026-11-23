@@ -18,7 +18,7 @@ const asyncRoute = (handler: AsyncRouteHandler): RequestHandler => (req, res, ne
 const fail = (res: Response, status: number, code: string, message: string) =>
   res.status(status).json({ error: { code, message } });
 
-const actor = (req: { firebaseUser?: { uid: string; name?: string; email?: string; email_verified?: boolean; admin?: boolean } }) => ({
+const actor = (req: { firebaseUser?: { uid: string; name?: string; email?: string; email_verified?: boolean; admin?: boolean; roles?: string[] } }) => ({
   uid: req.firebaseUser?.uid ?? "",
   displayName: req.firebaseUser?.name || req.firebaseUser?.email?.split("@")[0] || "QUIZARE member",
   emailVerified: req.firebaseUser?.email_verified === true,
