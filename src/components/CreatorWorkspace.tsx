@@ -9,6 +9,7 @@ import { computeEnforcedRegistrationDeadline } from '../domain/registration';
 import { validateQuestionWithKey, validateQuizDraft } from '../domain/validation';
 import { useQuizare } from '../services/QuizareContext';
 import type { DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
+import { submitCategoryProposal } from '../services/quizareApi';
 
 interface EditableQuestionItem {
   id: string;
@@ -48,6 +49,7 @@ export const CreatorWorkspace: React.FC = () => {
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-medical');
   const [customCategoryName, setCustomCategoryName] = useState('');
   const [customCategoryDesc, setCustomCategoryDesc] = useState('');
+  const [categoryProposalBusy, setCategoryProposalBusy] = useState(false);
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('INTERMEDIATE');
   const [visibility, setVisibility] = useState<QuizVisibility>('PUBLIC');
   const [inviteCode] = useState(() => `QZ${Math.random().toString(36).slice(2, 7).toUpperCase()}`);
@@ -93,6 +95,21 @@ export const CreatorWorkspace: React.FC = () => {
   const prizeSum = firstPct + secondPct + thirdPct;
   const reviewer = users.find((user) => user.uid === reviewerId);
   const moderator = users.find((user) => user.uid === moderatorId);
+
+  const handleCategoryProposal = async () => {
+    if (!currentUser) { setAuthModalOpen(true); return; }
+    if (customCategoryName.trim().length < 3 || customCategoryDesc.trim().length < 15) {
+      showToast('Enter a category name and a description of at least 15 characters.', 'error');
+      return;
+    }
+    setCategoryProposalBusy(true);
+    try {
+      const proposal = await submitCategoryProposal({ name: customCategoryName.trim(), description: customCategoryDesc.trim() });
+      showToast(`“${proposal.name}” has been submitted for moderator review.`, 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to submit this category proposal.', 'error');
+    } finally { setCategoryProposalBusy(false); }
+  };
 
   const updateQuestion = (index: number, patch: Partial<EditableQuestionItem>) => {
     setQuestions((previous) => previous.map((question, i) => i === index ? { ...question, ...patch } : question));
@@ -286,7 +303,7 @@ export const CreatorWorkspace: React.FC = () => {
                     <label className={labelClass}>Subject area<select className={inputClass} value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
                     <label className={labelClass}>Difficulty<select className={inputClass} value={difficulty} onChange={(event) => setDifficulty(event.target.value as DifficultyLevel)}><option value="FOUNDATIONAL">Foundational</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option><option value="EXPERT">Expert</option></select></label>
                   </div>
-                  {categoryId === 'cat-custom' && <div className="grid gap-5 rounded-xl bg-neutral-50 p-4 dark:bg-white/[0.04] sm:grid-cols-2"><label className={labelClass}>Proposed subject name<input className={inputClass} value={customCategoryName} onChange={(event) => setCustomCategoryName(event.target.value)} placeholder="e.g. Actuarial Science" /></label><label className={labelClass}>Subject scope<input className={inputClass} value={customCategoryDesc} onChange={(event) => setCustomCategoryDesc(event.target.value)} placeholder="What does this category cover?" /></label></div>}
+                  {categoryId === 'cat-custom' && <div className="rounded-xl bg-neutral-50 p-4 dark:bg-white/[0.04]"><div className="grid gap-5 sm:grid-cols-2"><label className={labelClass}>Proposed subject name<input className={inputClass} value={customCategoryName} onChange={(event) => setCustomCategoryName(event.target.value)} maxLength={70} placeholder="e.g. Actuarial Science" /></label><label className={labelClass}>Subject scope<input className={inputClass} value={customCategoryDesc} onChange={(event) => setCustomCategoryDesc(event.target.value)} maxLength={300} placeholder="What does this category cover?" /></label></div><div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><p className="text-[10px] leading-relaxed text-neutral-500">Submit this discipline to the moderation queue. It becomes an official selectable category only after approval.</p><button type="button" onClick={() => void handleCategoryProposal()} disabled={categoryProposalBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-[#172D29] px-4 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{categoryProposalBusy ? 'Submitting…' : 'Submit category proposal'}</button></div></div>}
                 </div>
                 <StepFooter back={false} nextLabel="Continue to competition" />
               </>}
