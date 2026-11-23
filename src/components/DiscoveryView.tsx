@@ -237,12 +237,12 @@ export const DiscoveryView: React.FC = () => {
               <h2 className="mt-2 font-display text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Public tournaments</h2>
               <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">Open competitions across subjects and professions. Find a topic you know, or one you want to master.</p>
             </div>
-            <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
-              <label className="relative min-w-0 flex-1 sm:min-w-[250px]">
+            <div className="grid w-full min-w-0 grid-cols-5 gap-2 lg:w-[420px]">
+              <label className="relative col-span-4 min-w-0">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search topics, hosts, quizzes" aria-label="Search public tournaments" className="h-11 w-full rounded-xl border border-neutral-200 bg-white pl-10 pr-4 text-xs text-[#172D29] outline-none transition placeholder:text-neutral-400 focus:border-[#B7834B] focus:ring-2 focus:ring-[#F3B76B]/20 dark:border-white/10 dark:bg-[#111713] dark:text-white" />
+                <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search topics, hosts, quizzes" aria-label="Search public tournaments" className="h-11 w-full min-w-0 rounded-xl border border-neutral-200 bg-white pl-10 pr-3 text-xs text-[#172D29] outline-none transition placeholder:text-neutral-400 focus:border-[#B7834B] focus:ring-2 focus:ring-[#F3B76B]/20 dark:border-white/10 dark:bg-[#111713] dark:text-white" />
               </label>
-              <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:bg-[#111713] dark:hover:bg-white/[0.06]"><Filter className="h-3.5 w-3.5" /> Filters <ChevronDown className={`h-3.5 w-3.5 transition-transform ${filtersOpen ? 'rotate-180' : ''}`} /></button>
+              <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-label={filtersOpen ? "Hide tournament filters" : "Show tournament filters"} title="Filters" aria-expanded={filtersOpen} className="col-span-1 inline-flex h-11 w-full items-center justify-center rounded-xl border border-neutral-200 bg-white text-[#172D29] transition hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3B76B] dark:border-white/10 dark:bg-[#111713] dark:text-white dark:hover:bg-white/[0.06]"><Filter className="h-4 w-4" /></button>
             </div>
           </div>
 
