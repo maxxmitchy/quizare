@@ -73,7 +73,6 @@ export const QuizDetailsView: React.FC = () => {
     const res = await registerForQuiz(quiz.id, inviteCodeInput);
     setRegistrationSubmitting(false);
     if (res.ok) {
-      setCheckoutOpen(false);
       showToast(res.message, 'success');
     } else {
       showToast(res.message, 'error');
