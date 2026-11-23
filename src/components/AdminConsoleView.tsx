@@ -16,7 +16,6 @@ const MANAGED_ROLES: ManagedRole[] = ['REVIEWER', 'MODERATOR', 'ADMIN'];
 export const AdminConsoleView: React.FC = () => {
   const { currentUser, isFirebaseAuthenticated, setAuthModalOpen } = useQuizare();
   const currentUserId = currentUser?.uid ?? null;
-  const roleKey = currentUser?.roles.join(',') ?? '';
   const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
   const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
   const [tab, setTab] = useState<'users' | 'categories' | 'reports' | 'transactions' | 'audit'>('users');
