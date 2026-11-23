@@ -1,4 +1,4 @@
-import { Router, type Response } from "express";
+import { Router, type RequestHandler, type Response } from "express";
 import { FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
@@ -9,6 +9,8 @@ import {
 
 export const quizzesRouter = Router();
 quizzesRouter.use(requireAuth);
+
+const asyncRoute = (handler: RequestHandler): RequestHandler => (req, res, next) => { Promise.resolve(handler(req, res, next)).catch(next); };
 
 const fail = (res: Response, status: number, code: string, message: string) =>
   res.status(status).json({ error: { code, message } });
@@ -35,7 +37,7 @@ const quizFromDoc = (data: FirebaseFirestore.DocumentData) => ({
   updatedAtMs: data.updatedAtMs ?? data.updatedAt?.toMillis?.() ?? Date.now(),
 });
 
-quizzesRouter.post("/", async (req, res) => {
+quizzesRouter.post("/", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before creating a competition.");
   const validation = validateCreateQuizInput(req.body);
@@ -72,9 +74,9 @@ quizzesRouter.post("/", async (req, res) => {
   }
   await batch.commit();
   return res.status(201).json({ quiz: { ...quiz, ...(inviteCode ? { inviteCode } : {}) }, message: input.submitImmediately ? "Quiz submitted for independent review." : "Quiz draft saved." });
-});
+}));
 
-quizzesRouter.get("/mine", async (req, res) => {
+quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid) return fail(res, 401, "UNAUTHENTICATED", "Authentication is required.");
   const [created, reviewing, moderating] = await Promise.all([
@@ -85,9 +87,9 @@ quizzesRouter.get("/mine", async (req, res) => {
   const unique = new Map<string, FirebaseFirestore.DocumentData>();
   for (const snapshot of [created, reviewing, moderating]) for (const item of snapshot.docs) unique.set(item.id, quizFromDoc(item.data()));
   return res.json({ quizzes: Array.from(unique.values()).sort((a, b) => b.createdAtMs - a.createdAtMs) });
-});
+}));
 
-quizzesRouter.get("/:quizId", async (req, res) => {
+quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
   const user = actor(req);
   const snapshot = await adminDb.collection("quizzes").doc(req.params.quizId).get();
   if (!snapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
@@ -99,10 +101,13 @@ quizzesRouter.get("/:quizId", async (req, res) => {
   const questions = isStaff
     ? (await snapshot.ref.collection("questions").orderBy("orderIndex").get()).docs.map((d) => d.data())
     : [];
-  return res.json({ quiz, questions });
-});
+  const answerKeys = user.uid === quiz.creatorId || user.uid === quiz.reviewerId || user.isAdmin
+    ? (await snapshot.ref.collection("answer_keys").get()).docs.map((d) => d.data())
+    : [];
+  return res.json({ quiz, questions, answerKeys });
+}));
 
-quizzesRouter.post("/:quizId/submit", async (req, res) => {
+quizzesRouter.post("/:quizId/submit", asyncRoute(async (req, res) => {
   const user = actor(req);
   const ref = adminDb.collection("quizzes").doc(req.params.quizId);
   await adminDb.runTransaction(async (tx) => {
@@ -126,9 +131,9 @@ quizzesRouter.post("/:quizId/submit", async (req, res) => {
     });
   }).catch((error: unknown) => { throw error; });
   return res.json({ message: "Quiz submitted for independent review." });
-});
+}));
 
-quizzesRouter.post("/:quizId/review", async (req, res) => {
+quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
   const user = actor(req);
   const decision = req.body?.decision as ReviewDecision;
   const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
@@ -154,9 +159,9 @@ quizzesRouter.post("/:quizId/review", async (req, res) => {
     });
   });
   return res.json({ message: `Review decision recorded: ${decision}.` });
-});
+}));
 
-quizzesRouter.post("/:quizId/moderation", async (req, res) => {
+quizzesRouter.post("/:quizId/moderation", asyncRoute(async (req, res) => {
   const user = actor(req);
   const decision = req.body?.decision as ModerationDecision;
   const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
@@ -183,4 +188,4 @@ quizzesRouter.post("/:quizId/moderation", async (req, res) => {
     });
   });
   return res.json({ message: `Moderation decision recorded: ${decision}.` });
-});
+}));
