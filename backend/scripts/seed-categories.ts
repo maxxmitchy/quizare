@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 
