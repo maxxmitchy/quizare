@@ -8,7 +8,7 @@ QUIZARE is fully testable locally without live Paystack/Flutterwave keys or prod
 1. **Pure Domain Unit Tests (`src/domain/`):**
    - `domain.test.ts` (Node built-in `node:test` + `node:assert/strict` executed via `tsx`)
    - `domain.spec.ts` (Vitest test runner)
-   Covers: quiz & question validation, 5–10s timer enforcement, 24-hour registration deadline cutoff, payment fee math & state transitions, deterministic scoring, tie-breaking, remainder-safe integer minor-unit prize allocation, FairPlay timing/shuffle/focus-loss logic, and independent review/moderation workflow transitions.
+   Covers: quiz & question validation, 5–10s timer enforcement, 24-hour registration deadline cutoff, payment fee math & state transitions, deterministic scoring, tie-breaking, remainder-safe integer minor-unit prize allocation, server-side result ranking, moderator tie resolution, FairPlay timing/shuffle/focus-loss logic, and independent review/moderation workflow transitions.
 2. **Firestore Security Rules Audit & Spec (`security_spec.md`, `firestore.rules.test.ts`):**
    - ESLint security rules check via `@firebase/eslint-plugin-security-rules`.
    - Adversarial payload suite covering unauthorized reads, cross-user writes, shadow field injection, answer-key snooping, and late/duplicate answers.
@@ -21,7 +21,7 @@ QUIZARE is fully testable locally without live Paystack/Flutterwave keys or prod
    - Quiz payload, protected answer-key separation, independent governance, and registration cutoff domain tests.
 5. **End-to-End Browser Verification (Playwright):**
    - Desktop (`1440×900`) and Mobile (`390×844`) responsive audits
-   - Discovery filtering -> Quiz Details -> Sandbox Registration -> Live Timed Competition -> Results Leaderboard
+   - Discovery filtering -> authenticated free registration -> server-timed competition -> moderator verification -> published leaderboard
    - Creator Wizard -> persistent API quiz creation -> Reviewer/Moderator Approval
    - Discussions, Dashboards, Theme Switch, and Admin Console
 
@@ -29,26 +29,33 @@ QUIZARE is fully testable locally without live Paystack/Flutterwave keys or prod
 
 ## 2. Exact Commands
 
+Run these from the repository root after pulling `main`. Node.js 22 or newer is required.
+
 ```bash
-# 1. Install dependencies
-npm install
+# Install the locked frontend dependencies
+npm ci
 
-# 2. TypeScript compiler check
+# Frontend TypeScript check and unit tests
 npm run lint
-
-# 3. Run unit tests (Node test runner via tsx)
-npx tsx --test src/domain/domain.test.ts
-
-# 4. Run unit tests (Vitest)
 npm test
 
-# 5. Audit Firestore security rules
+# Firestore rules lint and emulator authorization suite
 npm run lint:rules
+npm run test:rules
 
-# 6. Build production bundle
+# Production frontend bundle
 npm run build
+
+# Trusted backend checks (backend currently has no committed package lock)
+cd backend
+npm install --no-audit --no-fund
+npm run typecheck
+npm test
+npm run build
+cd ..
 ```
 
+The Firestore emulator test requires the Firebase CLI and a working local Java runtime. These commands do not deploy rules, indexes, or the API to production and do not enable billing.
 
 ## 3. Trusted API Verification
 
