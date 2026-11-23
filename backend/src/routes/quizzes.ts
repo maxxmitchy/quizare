@@ -3,7 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import {
-  canModerateQuiz, canReviewQuiz, canSubmitQuiz, createQuizDocument,
+  canReviewQuiz, canSubmitQuiz, createQuizDocument,
   validateCreateQuizInput, type ModerationDecision, type ReviewDecision,
 } from "../domain/quiz-lifecycle.js";
 
@@ -152,6 +152,7 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
   const user = actor(req);
   const decision = req.body?.decision as ReviewDecision;
   const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
+  const flags = Array.isArray(req.body?.flags) ? req.body.flags.slice(0, 200).filter((flag: unknown) => typeof flag === "object" && flag !== null && typeof (flag as Record<string, unknown>).questionId === "string" && typeof (flag as Record<string, unknown>).reason === "string").map((flag: Record<string, unknown>) => ({ questionId: String(flag.questionId).slice(0, 128), flaggedBy: user.uid, reason: String(flag.reason).slice(0, 500), ...(typeof flag.suggestedEdit === "string" ? { suggestedEdit: flag.suggestedEdit.slice(0, 500) } : {}), resolved: flag.resolved === true })) : [];
   if (!["APPROVED", "CHANGES_REQUESTED"].includes(decision)) return fail(res, 400, "INVALID_REVIEW_DECISION", "Choose APPROVED or CHANGES_REQUESTED.");
   if (!note && decision === "CHANGES_REQUESTED") return fail(res, 400, "REVIEW_NOTE_REQUIRED", "Explain the changes required.");
   const ref = adminDb.collection("quizzes").doc(req.params.quizId);
@@ -162,7 +163,7 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
     if (!canReviewQuiz(quiz.status, quiz.reviewerId, user.uid)) throw Object.assign(new Error("Only the appointed independent reviewer can review this quiz."), { status: 403, code: "REVIEW_FORBIDDEN" });
     tx.update(ref, {
       status: decision, reviewerApproved: decision === "APPROVED",
-      reviewNote: note, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now(),
+      reviewNote: note, questionFlags: flags, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now(),
     });
     tx.set(adminDb.collection("quiz_reviews").doc(ref.id), {
       id: ref.id, quizId: ref.id, reviewerId: user.uid, decision,
@@ -188,7 +189,8 @@ quizzesRouter.post("/:quizId/moderation", asyncRoute(async (req, res) => {
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
     const quiz = snap.data()!;
     if (user.uid !== quiz.moderatorId || !quiz.reviewerApproved || quiz.status !== "APPROVED") throw Object.assign(new Error("Only the appointed moderator may decide after independent reviewer approval."), { status: 403, code: "MODERATION_FORBIDDEN" });
-    const targetStatus = decision === "APPROVED" ? "PUBLISHED" : decision === "SUSPENDED" ? "SUSPENDED" : decision === "REJECTED" ? "CHANGES_REQUESTED" : "APPROVED";
+    const targetStatus = decision === "APPROVED" ? "REGISTRATION_OPEN" : decision === "SUSPENDED" ? "SUSPENDED" : decision === "REJECTED" ? "CHANGES_REQUESTED" : "APPROVED";
+    if (decision === "APPROVED" && (quiz.registrationDeadlineMs <= Date.now() || quiz.startTimeMs <= Date.now())) throw Object.assign(new Error("The registration deadline has passed or the competition has already started."), { status: 409, code: "REGISTRATION_WINDOW_CLOSED" });
     tx.update(ref, {
       status: targetStatus, moderatorApproved: decision === "APPROVED",
       moderationNote: note, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now(),
