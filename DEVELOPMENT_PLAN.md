@@ -35,7 +35,7 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 
 - **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4 (dark & light modes), `lucide-react`, `motion`.
 - **Domain Layer (`src/domain/`):** Pure TypeScript modules for validation, registration deadlines, payment abstraction, deterministic scoring/tie-breaking, FairPlay analysis, and review/moderation workflow. Zero UI/Firebase coupling.
-- **Data Access (`src/services/`):** Firebase Auth + Cloud Firestore SDK (`firebase-applet-config.json`), explicit `OperationType` error handling, plus deterministic local/demo state adapter for unauthenticated browsing and local verification.
+- **Data Access (`src/services/`):** Firebase Auth + Cloud Firestore SDK (`firebase-applet-config.json`) and trusted API persistence. Production runtime state starts empty and hydrates only from authoritative Firebase/API records. Demo fixtures are not imported by production services; built-in quiz categories are isolated as product taxonomy configuration.
 - **Database & Security:** `firebase-blueprint.json` + Zero-Trust `firestore.rules` linted with `@firebase/eslint-plugin-security-rules`.
 
 *(See `ARCHITECTURE.md`, `FIREBASE_SETUP.md`, `SECURITY.md`, and `TESTING.md` for deep-dive specifications covering sections 4–22.)*
@@ -368,3 +368,16 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] Complete visual QA of the new Discovery experience in both themes and desktop/tablet/mobile breakpoints.
 
 **Status:** New homepage direction and targeted overflow fixes committed; local compilation and browser verification remain pending.
+
+
+## Production Runtime Data Integrity (Launch Gate)
+
+- [x] Remove seeded users, quizzes, questions, registrations, transactions, leaderboards, discussions, comments, reports, achievements, and audit entries from production runtime initialization.
+- [x] Remove sandbox persona switching and the unauthenticated client-side quiz arena/results paths.
+- [x] Require trusted API persistence for quiz creation, registration, review, moderation, community actions, and report handling.
+- [x] Discover public quizzes from the public Firestore query after Firebase Auth initialization, including for signed-out visitors.
+- [x] Keep the built-in category taxonomy separate from development/demo fixtures.
+- [ ] Verify locally on a clean browser profile and empty Firebase project: no invented users, quizzes, activity, standings, or reports appear.
+- [ ] Verify that API/Firestore failures show errors or empty states and never fall back to fabricated records.
+
+**Release rule:** Demo fixtures may be used by automated tests only. Never seed or display fabricated participants, attempts, rankings, transactions, discussions, or moderation history in a production-facing session.
