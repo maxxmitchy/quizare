@@ -11,10 +11,8 @@ import {
   doc,
   getDoc,
   getDocs,
-  query,
   serverTimestamp,
   setDoc,
-  where,
   type Firestore,
 } from 'firebase/firestore';
 
@@ -252,30 +250,19 @@ test('ordinary participant cannot manufacture audit log entries', async () => {
   );
 });
 
-test('registered participant can read questions once the quiz is live', async () => {
+test('registered participant cannot read live questions directly from Firestore', async () => {
   const db = userDb('participant_live');
-  await assertSucceeds(getDoc(doc(db, 'quizzes/quiz_live/questions/q1')));
+  await assertFails(getDoc(doc(db, 'quizzes/quiz_live/questions/q1')));
 });
 
-test('registered participant can list questions once the quiz is live', async () => {
+test('registered participant cannot bulk-list live questions from Firestore', async () => {
   const db = userDb('participant_live');
-  const questionQuery = query(collection(db, 'quizzes/quiz_live/questions'), where('quizId', '==', 'quiz_live'));
-  const snapshot = await assertSucceeds(getDocs(questionQuery));
-  if (snapshot.size !== 1) throw new Error(`Expected one question, received ${snapshot.size}`);
+  await assertFails(getDocs(collection(db, 'quizzes/quiz_live/questions')));
 });
 
-test('participant can create one free registration while registration is open', async () => {
+test('participant cannot create a free registration directly in Firestore', async () => {
   const db = userDb('free_user');
   const id = 'reg_quiz_open_free_free_user';
-  await assertSucceeds(
-    setDoc(doc(db, `quiz_registrations/${id}`), {
-      id,
-      quizId: 'quiz_open_free',
-      userId: 'free_user',
-      paymentStatus: 'FREE_CONFIRMED',
-      createdAt: serverTimestamp(),
-    })
-  );
   await assertFails(
     setDoc(doc(db, `quiz_registrations/${id}`), {
       id,
@@ -307,10 +294,10 @@ test('registered participant can create a pending transaction but cannot verify 
   );
 });
 
-test('registered participant can start an attempt and submit one answer', async () => {
+test('registered participant cannot create attempts or answers directly in Firestore', async () => {
   const db = userDb('answer_user');
   const attemptId = 'attempt_live_answer_user';
-  await assertSucceeds(
+  await assertFails(
     setDoc(doc(db, `quiz_attempts/${attemptId}`), {
       id: attemptId,
       quizId: 'quiz_live',
@@ -323,7 +310,7 @@ test('registered participant can start an attempt and submit one answer', async 
   );
 
   const answerId = `${attemptId}_q1`;
-  const answer = {
+  await assertFails(setDoc(doc(db, `quiz_answers/${answerId}`), {
     id: answerId,
     quizId: 'quiz_live',
     attemptId,
@@ -332,9 +319,7 @@ test('registered participant can start an attempt and submit one answer', async 
     selectedOptionIndex: 1,
     responseMs: 1200,
     submittedAt: serverTimestamp(),
-  };
-  await assertSucceeds(setDoc(doc(db, `quiz_answers/${answerId}`), answer));
-  await assertFails(setDoc(doc(db, `quiz_answers/${answerId}`), answer));
+  }));
 });
 
 
