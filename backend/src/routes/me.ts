@@ -43,10 +43,11 @@ meRouter.get("/profile", async (req, res, next) => {
   try {
     const user = req.firebaseUser!;
     const ref = adminDb.collection("users").doc(user.uid);
-    const snapshot = await ref.get();
-    if (!snapshot.exists) {
+    const profile = await adminDb.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      if (snapshot.exists) return snapshot.data()!;
       const displayName = (user.name || user.email?.split("@")[0] || "QUIZARE member").trim().slice(0, 80);
-      const profile = {
+      const initialProfile = {
         uid: user.uid,
         displayName: displayName.length >= 2 ? displayName : "QUIZARE member",
         handle: defaultHandle(user.email, user.uid),
@@ -56,18 +57,13 @@ meRouter.get("/profile", async (req, res, next) => {
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       };
-      await ref.create(profile);
-      return res.status(200).json({
-        ...profile,
-        createdAt: null,
-        updatedAt: null,
-        email: typeof user.email === "string" ? user.email : null,
-        emailVerified: user.email_verified === true,
-        ...roleResponse(user),
-      });
-    }
+      tx.create(ref, initialProfile);
+      return initialProfile;
+    });
     return res.status(200).json({
-      ...snapshot.data(),
+      ...profile,
+      createdAt: profile.createdAt?.toDate?.().toISOString?.() ?? null,
+      updatedAt: profile.updatedAt?.toDate?.().toISOString?.() ?? null,
       email: typeof user.email === "string" ? user.email : null,
       emailVerified: user.email_verified === true,
       ...roleResponse(user),
