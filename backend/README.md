@@ -62,7 +62,7 @@ Seed the 13 official subject categories once using an authenticated Google Cloud
 npm run seed:categories
 ```
 
-The script defaults to `quizare-prod/(default)`, can be overridden explicitly through the backend environment, is idempotent, and does not create users or grant administrator roles.
+The script is restricted to `quizare-prod/(default)`, is idempotent, and does not create users or grant administrator roles. It refuses to run if the environment targets another project or database.
 
 ## Quality gates
 
