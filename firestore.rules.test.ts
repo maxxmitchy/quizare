@@ -80,3 +80,11 @@ test('Attempt progression and answer submission are server-authoritative', () =>
   assert.match(attemptsBlock, /allow create, update, delete: if false;/);
   assert.match(answersBlock, /allow create, update, delete: if false;/);
 });
+
+
+test('Live participant question delivery is server-mediated and cannot bulk expose the round', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  const questionsBlock = rules.match(/match \/questions\/\{questionId\} \{[\s\S]*?\n      \}/)?.[0] ?? '';
+  assert.match(questionsBlock, /allow get: if[\s\S]*isQuizCreator\(quizId\) \|\| isQuizReviewer\(quizId\) \|\| isAdmin\(\)/);
+  assert.doesNotMatch(questionsBlock, /hasQuizRegistration\(quizId, request\.auth\.uid\)/);
+});
