@@ -43,6 +43,15 @@ describe("QUIZARE API foundation", () => {
     assert.deepEqual(response.body, { uid: "user-123", roles: ["REVIEWER"] });
   });
 
+  it("protects quiz workspace and member-directory routes with Firebase authentication", async () => {
+    const mine = await request(app).get("/v1/quizzes/mine");
+    const directory = await request(app).get("/v1/users/eligible");
+    const create = await request(app).post("/v1/quizzes").send({});
+    assert.equal(mine.status, 401);
+    assert.equal(directory.status, 401);
+    assert.equal(create.status, 401);
+  });
+
   it("does not return internal details for unknown routes", async () => {
     const response = await request(app).get("/v1/not-a-route");
     assert.equal(response.status, 404);
