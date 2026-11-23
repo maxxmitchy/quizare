@@ -326,6 +326,19 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
           summary: `${resultRecord.userName} submitted a competition attempt for result verification.`,
           createdAt: FieldValue.serverTimestamp(),
         });
+        if (resultRecord.focusLossCount >= 3) {
+          tx.create(adminDb.collection("fairplay_cases").doc(`fp_${attemptRef.id}`), {
+            id: `fp_${attemptRef.id}`,
+            attemptId: attemptRef.id,
+            quizId: attempt.quizId,
+            userId: uid,
+            userName: resultRecord.userName,
+            riskScore: Math.min(30, resultRecord.focusLossCount * 7),
+            signals: [`Repeated focus-loss events recorded (${resultRecord.focusLossCount}) during the timed competition.`],
+            status: "FLAGGED_FOR_REVIEW",
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
       }
     });
     return res.json({ ...result, complete: true, result: resultRecord, message: "Your answers have been submitted for result verification." });
