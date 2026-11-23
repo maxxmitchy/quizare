@@ -194,10 +194,11 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const resultReviewMatrix = await Promise.all([
     request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(participant)),
     request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(reviewer)),
+    request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(assignedReviewer)),
     request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(moderator)),
     request(app).get(`/v1/results/quizzes/quiz_global_mod_${suffix}/review`).set(auth(admin)),
   ]);
-  assert.deepEqual(resultReviewMatrix.map((response) => response.status), [403, 403, 200, 200]);
+  assert.deepEqual(resultReviewMatrix.map((response) => response.status), [403, 403, 403, 200, 200]);
 
   const forbiddenRoleChange = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
     .set(auth(moderator)).send({ roles: ["REVIEWER"] });
