@@ -120,7 +120,10 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
     const questionId = order[index];
     if (!questionId) return fail(res, 409, "QUESTION_SEQUENCE_INVALID", "The competition question sequence is unavailable.");
 
-    const questionRef = adminDb.collection("quizzes").doc(String(attempt.quizId)).collection("questions").doc(questionId);
+    const quizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
+    const quizSnapshot = await quizRef.get();
+    if (!quizSnapshot.exists || quizSnapshot.data()?.status !== "LIVE") return fail(res, 409, "COMPETITION_NOT_LIVE", "This competition is no longer live.");
+    const questionRef = quizRef.collection("questions").doc(questionId);
     const startedAtMs = await adminDb.runTransaction(async (tx) => {
       const current = await tx.get(attemptRef);
       if (!current.exists || current.data()?.userId !== uid || current.data()?.status !== "IN_PROGRESS") {
@@ -177,9 +180,11 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       const questionId = order[index];
       if (!questionId) throw Object.assign(new Error("There are no unanswered questions remaining."), { status: 409, code: "NO_ACTIVE_QUESTION" });
 
-      const questionRef = adminDb.collection("quizzes").doc(String(attempt.quizId)).collection("questions").doc(questionId);
+      const quizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
+      const questionRef = quizRef.collection("questions").doc(questionId);
       const answerRef = adminDb.collection("quiz_answers").doc(answerDocumentId(attemptRef.id, questionId));
-      const [questionSnapshot, answerSnapshot] = await Promise.all([tx.get(questionRef), tx.get(answerRef)]);
+      const [quizSnapshot, questionSnapshot, answerSnapshot] = await Promise.all([tx.get(quizRef), tx.get(questionRef), tx.get(answerRef)]);
+      if (!quizSnapshot.exists || quizSnapshot.data()?.status !== "LIVE") throw Object.assign(new Error("This competition is no longer live."), { status: 409, code: "COMPETITION_NOT_LIVE" });
       if (!questionSnapshot.exists) throw Object.assign(new Error("The active question is unavailable."), { status: 409, code: "QUESTION_UNAVAILABLE" });
       if (answerSnapshot.exists) throw Object.assign(new Error("An answer has already been recorded for this question."), { status: 409, code: "ANSWER_ALREADY_RECORDED" });
 
@@ -226,13 +231,11 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
     const latestAttempt = await attemptRef.get();
     const attempt = latestAttempt.data()!;
     const quizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
-    const [quizSnapshot, profileSnapshot, answerSnapshot] = await Promise.all([
+    const [quizSnapshot, profileSnapshot] = await Promise.all([
       quizRef.get(),
       adminDb.collection("users").doc(uid).get(),
-      attemptRef.collection("answers").get(),
     ]);
     const quiz = quizSnapshot.data()!;
-    const answerDocs = answerSnapshot.docs;
     // Answers are stored in the top-level protected collection. Fetch the exact
     // answer documents in the question order, without exposing answer keys.
     const allAnswerRefs = (attempt.questionOrder as string[]).map((questionId: string) =>
@@ -281,7 +284,8 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       totalResponseMs,
       completedAtMs,
       finalized: false,
-      completionStatus: Number(attempt.focusLossCount ?? 0) > 5 ? "UNDER_REVIEW" : "PENDING_VERIFICATION",
+      completionStatus: "PENDING_VERIFICATION",
+      focusLossCount: Number(attempt.focusLossCount ?? 0),
     };
     await adminDb.runTransaction(async (tx) => {
       const current = await tx.get(attemptRef);
