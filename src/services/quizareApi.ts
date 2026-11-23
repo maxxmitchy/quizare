@@ -101,6 +101,7 @@ export async function fetchAttemptQuestion(attemptId: string): Promise<{
   question?: ApiAttemptQuestion;
   startedAtMs?: number;
   expiresAtMs?: number;
+  serverNowMs?: number;
   result?: ApiAttemptResult | null;
 }> {
   return apiRequest(`/v1/attempts/${encodeURIComponent(attemptId)}/question`);
