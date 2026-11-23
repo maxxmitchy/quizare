@@ -183,61 +183,71 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
     const quizId = String(req.params.quizId ?? "");
-    const { ref: quizRef, snapshot, quiz } = await loadQuiz(quizId);
-    if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
-    if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can finalize results.");
-    if (quiz.status === "RESULTS_FINALIZED") {
-      const existing = await adminDb.collection("leaderboards").doc(quizId).get();
-      return res.json({ message: "Results are already finalized.", leaderboard: existing.data()?.entries ?? [] });
-    }
-    if (quiz.status !== "COMPLETED") return fail(res, 409, "COMPETITION_NOT_CLOSED", "Close the competition before finalizing results.");
-    const [resultSnapshots, verifiedTransactions, profileSnapshot] = await Promise.all([
-      adminDb.collection("quiz_results").where("quizId", "==", quizId).limit(450).get(),
-      adminDb.collection("transactions").where("quizId", "==", quizId).where("status", "==", "VERIFIED").limit(450).get(),
-      adminDb.collection("users").doc(uid).get(),
-    ]);
-    if (resultSnapshots.empty) return fail(res, 409, "NO_RESULTS", "There are no submitted participant results to finalize.");
-    if (resultSnapshots.size >= 450) return fail(res, 409, "RESULT_LIMIT_REACHED", "This competition exceeds the current finalization batch limit. Contact operations.");
-    const candidates = resultSnapshots.docs.map(toCandidate);
-    const unresolved = candidates.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus));
-    if (unresolved.length) return fail(res, 409, "RESULTS_AWAITING_REVIEW", `${unresolved.length} participant result(s) still require moderator review.`);
-    const ties = unresolvedModeratorTies(candidates, quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME");
-    if (ties.length) return fail(res, 409, "TIES_AWAITING_REVIEW", `${ties.length} score tie group(s) require an explicit moderator ordering.`);
-    const poolMinor = verifiedTransactions.docs.reduce((sum, item) => sum + Math.max(0, Number(item.data().netPrizeContributionMinor ?? 0)), 0);
-    const entries = buildFinalStandings(candidates, {
-      tieBreakerRule: quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME",
-      prizeSplit: quiz.prizeSplit ?? { firstPercent: 60, secondPercent: 25, thirdPercent: 15 },
-    }, poolMinor);
+    const quizRef = adminDb.collection("quizzes").doc(quizId);
     const leaderboardRef = adminDb.collection("leaderboards").doc(quizId);
-    const batch = adminDb.batch();
-    batch.set(leaderboardRef, {
-      id: quizId, quizId, status: "FINALIZED", entries,
-      participantCount: entries.length, disqualifiedCount: candidates.length - entries.length,
-      prizePoolMinor: poolMinor, currency: quiz.currency ?? "NGN",
-      finalizedBy: uid, finalizedAt: FieldValue.serverTimestamp(),
-      createdAt: FieldValue.serverTimestamp(),
-    });
-    for (const item of resultSnapshots.docs) {
-      batch.update(item.ref, { finalized: true, finalizedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-    }
-    for (const entry of entries.slice(0, 3)) {
-      if (entry.prizeAllocationMinor <= 0) continue;
-      const allocationRef = adminDb.collection("prize_allocations").doc(`prize_${quizId}_${entry.userId}`);
-      batch.set(allocationRef, {
-        id: allocationRef.id, quizId, userId: entry.userId, userName: entry.userName,
-        rank: entry.rank, amountMinor: entry.prizeAllocationMinor, currency: quiz.currency ?? "NGN",
-        status: "ALLOCATED", createdAt: FieldValue.serverTimestamp(),
+    const profileRef = adminDb.collection("users").doc(uid);
+    const resultQuery = adminDb.collection("quiz_results").where("quizId", "==", quizId).limit(450);
+    const transactionQuery = adminDb.collection("transactions").where("quizId", "==", quizId).where("status", "==", "VERIFIED").limit(450);
+
+    const finalized = await adminDb.runTransaction(async (tx) => {
+      const [quizSnapshot, resultSnapshots, verifiedTransactions, profileSnapshot, existingBoard] = await Promise.all([
+        tx.get(quizRef), tx.get(resultQuery), tx.get(transactionQuery), tx.get(profileRef), tx.get(leaderboardRef),
+      ]);
+      if (!quizSnapshot.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+      const quiz = quizSnapshot.data()!;
+      if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) throw Object.assign(new Error("Only the appointed competition moderator can finalize results."), { status: 403, code: "MODERATOR_REQUIRED" });
+      if (quiz.status === "RESULTS_FINALIZED" && existingBoard.exists) {
+        return { alreadyFinalized: true, leaderboard: existingBoard.data()?.entries ?? [], prizePoolMinor: Number(existingBoard.data()?.prizePoolMinor ?? 0) };
+      }
+      if (quiz.status !== "COMPLETED") throw Object.assign(new Error("Close the competition before finalizing results."), { status: 409, code: "COMPETITION_NOT_CLOSED" });
+      if (resultSnapshots.empty) throw Object.assign(new Error("There are no submitted participant results to finalize."), { status: 409, code: "NO_RESULTS" });
+      if (resultSnapshots.size >= 450) throw Object.assign(new Error("This competition exceeds the current finalization batch limit. Contact operations."), { status: 409, code: "RESULT_LIMIT_REACHED" });
+
+      const candidates = resultSnapshots.docs.map(toCandidate);
+      const unresolved = candidates.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus));
+      if (unresolved.length) throw Object.assign(new Error(`${unresolved.length} participant result(s) still require moderator review.`), { status: 409, code: "RESULTS_AWAITING_REVIEW" });
+      const tieRule = quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME";
+      const ties = unresolvedModeratorTies(candidates, tieRule);
+      if (ties.length) throw Object.assign(new Error(`${ties.length} score tie group(s) require an explicit moderator ordering.`), { status: 409, code: "TIES_AWAITING_REVIEW" });
+
+      const poolMinor = verifiedTransactions.docs.reduce((sum, item) => sum + Math.max(0, Number(item.data().netPrizeContributionMinor ?? 0)), 0);
+      const entries = buildFinalStandings(candidates, {
+        tieBreakerRule: tieRule,
+        prizeSplit: quiz.prizeSplit ?? { firstPercent: 60, secondPercent: 25, thirdPercent: 15 },
+      }, poolMinor);
+      tx.create(leaderboardRef, {
+        id: quizId, quizId, status: "FINALIZED", entries,
+        participantCount: entries.length, disqualifiedCount: candidates.length - entries.length,
+        prizePoolMinor: poolMinor, currency: quiz.currency ?? "NGN",
+        finalizedBy: uid, finalizedAt: FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
       });
-    }
-    batch.update(quizRef, { status: "RESULTS_FINALIZED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
-    batch.create(adminDb.collection("audit_logs").doc(), {
-      actorId: uid, actorName: String(profileSnapshot.data()?.displayName ?? "Competition Moderator"),
-      action: "RESULTS_FINALIZED", targetId: quizId,
-      summary: `Moderator finalized ${entries.length} participant result(s); verified prize pool: ${poolMinor} minor units.`,
-      createdAt: FieldValue.serverTimestamp(),
+      for (const item of resultSnapshots.docs) {
+        tx.update(item.ref, { finalized: true, finalizedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      }
+      for (const entry of entries.slice(0, 3)) {
+        if (entry.prizeAllocationMinor <= 0) continue;
+        const allocationRef = adminDb.collection("prize_allocations").doc(`prize_${quizId}_${entry.userId}`);
+        tx.create(allocationRef, {
+          id: allocationRef.id, quizId, userId: entry.userId, userName: entry.userName,
+          rank: entry.rank, amountMinor: entry.prizeAllocationMinor, currency: quiz.currency ?? "NGN",
+          status: "ALLOCATED", createdAt: FieldValue.serverTimestamp(),
+        });
+      }
+      tx.update(quizRef, { status: "RESULTS_FINALIZED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: uid, actorName: String(profileSnapshot.data()?.displayName ?? "Competition Moderator"),
+        action: "RESULTS_FINALIZED", targetId: quizId,
+        summary: `Moderator finalized ${entries.length} participant result(s); verified prize pool: ${poolMinor} minor units.`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return { alreadyFinalized: false, leaderboard: entries, prizePoolMinor: poolMinor };
     });
-    await batch.commit();
-    return res.json({ message: "Verified leaderboard published.", leaderboard: entries, prizePoolMinor: poolMinor });
+    return res.json({
+      message: finalized.alreadyFinalized ? "Results are already finalized." : "Verified leaderboard published.",
+      leaderboard: finalized.leaderboard,
+      prizePoolMinor: finalized.prizePoolMinor,
+    });
   } catch (error) { next(error); }
 });
 
