@@ -27,6 +27,9 @@ export const DashboardView: React.FC = () => {
   const [editingProfile, setEditingProfile] = useState(false);
   const [nameInput, setNameInput] = useState(currentUser?.displayName || '');
   const [bioInput, setBioInput] = useState(currentUser?.bio || '');
+  const [handleInput, setHandleInput] = useState(currentUser?.handle || '');
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   if (!currentUser) {
     return (
@@ -87,6 +90,8 @@ export const DashboardView: React.FC = () => {
             onClick={() => {
               setNameInput(currentUser.displayName);
               setBioInput(currentUser.bio);
+              setHandleInput(currentUser.handle);
+              setProfileError(null);
               setEditingProfile((e) => !e);
             }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-[#111318] dark:text-neutral-200"
@@ -110,10 +115,14 @@ export const DashboardView: React.FC = () => {
 
       {editingProfile && (
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            updateCurrentUserProfile({ displayName: nameInput, bio: bioInput });
-            setEditingProfile(false);
+            setProfileSaving(true);
+            setProfileError(null);
+            const result = await updateCurrentUserProfile({ displayName: nameInput, handle: handleInput, bio: bioInput });
+            setProfileSaving(false);
+            if (result.ok) setEditingProfile(false);
+            else setProfileError(result.message);
           }}
           className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3"
         >
@@ -135,6 +144,27 @@ export const DashboardView: React.FC = () => {
               />
             </div>
             <div>
+              <label htmlFor="profile-handle" className="block text-xs font-medium text-neutral-600 dark:text-neutral-400">
+                Username
+              </label>
+              <div className="mt-1 flex items-center rounded-lg border border-neutral-200 bg-white px-3 dark:border-neutral-800 dark:bg-neutral-950">
+                <span className="text-xs text-neutral-400">@</span>
+                <input
+                  id="profile-handle"
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={30}
+                  pattern="[A-Za-z0-9_]+"
+                  value={handleInput}
+                  onChange={(e) => setHandleInput(e.target.value)}
+                  className="w-full min-w-0 bg-transparent px-2 py-2 text-xs text-neutral-950 outline-none dark:text-white"
+                  aria-describedby="profile-handle-help"
+                />
+              </div>
+              <p id="profile-handle-help" className="mt-1 text-[11px] text-neutral-500">3–30 letters, numbers or underscores. Usernames are unique.</p>
+            </div>
+            <div>
               <label htmlFor="profile-bio" className="block text-xs font-medium text-neutral-600 dark:text-neutral-400">
                 Bio
               </label>
@@ -147,12 +177,19 @@ export const DashboardView: React.FC = () => {
               />
             </div>
           </div>
-          <button
-            type="submit"
-            className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
-          >
-            Save Profile
-          </button>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[11px] text-neutral-500">
+              {currentUser.email} · {currentUser.emailVerified ? 'Email verified' : 'Email not verified'}
+            </p>
+            <button
+              type="submit"
+              disabled={profileSaving}
+              className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#23443D] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#F3B76B] dark:text-[#172D29]"
+            >
+              {profileSaving ? 'Saving…' : 'Save Profile'}
+            </button>
+          </div>
+          {profileError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">{profileError}</p>}
         </form>
       )}
 
