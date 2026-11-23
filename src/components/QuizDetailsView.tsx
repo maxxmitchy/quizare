@@ -34,7 +34,6 @@ export const QuizDetailsView: React.FC = () => {
   } = useQuizare();
 
   const [inviteCodeInput, setInviteCodeInput] = useState('');
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [registrationSubmitting, setRegistrationSubmitting] = useState(false);
   const [newThreadTitle, setNewThreadTitle] = useState('');
   const [newThreadBody, setNewThreadBody] = useState('');
@@ -357,41 +356,7 @@ export const QuizDetailsView: React.FC = () => {
           </div>
 
           {/* Sandbox Payment Checkout Modal Drawer */}
-          {checkoutOpen && (
-            <div className="rounded-xl border border-blue-200 bg-white p-5 dark:border-blue-900 dark:bg-[#111318] space-y-4">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-blue-600 dark:text-blue-400">
-                  SANDBOX PAYMENT ADAPTER (DEVELOPMENT ONLY)
-                </p>
-                <h3 className="font-display text-base font-semibold text-neutral-950 dark:text-white">
-                  Confirm Sandbox Registration
-                </h3>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                  Production payments use Paystack / Flutterwave server-side webhook verification. No real money is charged here.
-                </p>
-              </div>
-              <div className="flex items-center justify-between text-sm font-semibold text-neutral-950 dark:text-white tabular-nums border-t border-neutral-100 pt-3 dark:border-neutral-800">
-                <span>Total Sandbox Charge</span>
-                <span>{formatMinorCurrency(fees.totalParticipantPaysMinor, quiz.currency)}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleConfirmRegistration}
-                  className="flex-1 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700"
-                >
-                  Simulate Verified Payment
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCheckoutOpen(false)}
-                  className="rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-600 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
+}
         </aside>
       </section>
 
