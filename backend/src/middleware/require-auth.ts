@@ -1,10 +1,8 @@
 import type { RequestHandler } from "express";
+import type { DecodedIdToken } from "firebase-admin/auth";
 import { adminAuth } from "../firebase.js";
 
-export type TokenVerifier = (token: string) => Promise<{
-  uid: string;
-  [claim: string]: unknown;
-}>;
+export type TokenVerifier = (token: string) => Promise<DecodedIdToken>;
 
 const defaultVerifier: TokenVerifier = (token) => adminAuth.verifyIdToken(token, true);
 
