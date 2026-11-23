@@ -41,7 +41,7 @@ service cloud.firestore {
     function isBootstrappedAdmin() {
       return isVerifiedUser() && (
         (('admin' in request.auth.token) && request.auth.token.admin == true) ||
-        request.auth.token.email == 'maduemeziachinedu6@gmail.com'
+        request.auth.token.email == 'chinedumaduemezia6@gmail.com'
       );
     }
 
@@ -269,25 +269,9 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isValidId(userId) && isSignedIn();
       allow list: if isBootstrappedAdmin();
-      allow create: if isValidId(userId)
-        && isOwner(userId)
-        && isValidUserPublic(incoming())
-        && incoming().uid == request.auth.uid
-        && incoming().quizzesPlayed == 0
-        && incoming().quizzesWon == 0
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isValidId(userId)
-        && isValidUserPublic(incoming())
-        && (
-          isAdmin() || (
-            isOwner(userId)
-            && incoming().uid == existing().uid
-            && incoming().createdAt == existing().createdAt
-            && incoming().updatedAt == request.time
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'bio', 'updatedAt'])
-          )
-        );
+      // Public profiles are provisioned and updated through the trusted API only.
+      // This prevents browser clients from racing username uniqueness or altering counters.
+      allow create, update: if false;
       allow delete: if isValidId(userId) && isAdmin();
 
       match /private/{docId} {
