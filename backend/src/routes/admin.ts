@@ -62,6 +62,7 @@ adminRouter.patch("/users/:uid/roles", async (req, res, next) => {
     const claimsRoles = [...new Set([...preservedRoles, ...nextRoles])];
     const nextClaims = { ...currentClaims, roles: claimsRoles, admin: nextRoles.includes("ADMIN") };
     await adminAuth.setCustomUserClaims(uid, nextClaims);
+    await adminAuth.revokeRefreshTokens(uid);
     const batch = adminDb.batch();
     const assignmentRef = adminDb.collection("role_assignments").doc(uid);
     batch.set(assignmentRef, {
@@ -104,11 +105,14 @@ adminRouter.post("/categories/proposals", async (req, res, next) => {
     const duplicate = await adminDb.collection("categories").where("nameLower", "==", name.toLowerCase()).limit(1).get();
     if (!duplicate.empty) return fail(res, 409, "CATEGORY_EXISTS", "An approved or pending category with this name already exists.");
     const ref = adminDb.collection("category_proposals").doc();
-    await ref.create({
+    const batch = adminDb.batch();
+    batch.create(ref, {
       id: ref.id, name, nameLower: name.toLowerCase(), description, tags, status: "PENDING",
       proposedBy: user.uid, proposedByName: actorName(user),
       createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
     });
+    batch.create(adminDb.collection("audit_logs").doc(), audit(user, "CATEGORY_PROPOSAL_SUBMITTED", ref.id, `Submitted category proposal “${name}”.`));
+    await batch.commit();
     return res.status(201).json({ proposal: { id: ref.id, name, description, tags, status: "PENDING" } });
   } catch (error) { next(error); }
 });
