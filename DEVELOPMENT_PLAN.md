@@ -224,7 +224,7 @@ The backend is the authorization authority. Firebase custom claims are the sourc
 | Review assigned quiz questions | No | No | No | No, unless assigned | Yes | No, unless also reviewer |
 | Moderate assigned quiz after reviewer approval | Only if appointed moderator | No, unless also appointed moderator | Yes, global | Yes, global | No, unless also appointed moderator | Yes |
 | Review competition results | No | No | Yes, global | Yes, global | No | Yes, when appointed |
-| Read private quiz metadata | No | No | No, unless assigned | Yes | Yes, when appointed | Yes, when appointed |
+| Read private quiz metadata | No | No | Yes, global | Yes | Yes, when appointed | Yes, when appointed |
 | Read private quiz question set / answer keys | No | No | No, unless also creator/reviewer | Yes | Yes, when appointed | No, unless also creator/reviewer |
 
 Important separation: a global REVIEWER claim does not grant access to every quiz; review authority is assignment-specific. A global MODERATOR claim grants global moderation authority, while an ordinary participant may act as moderator only for a quiz to which they were appointed. A reviewer does not gain result-finalization authority merely by being appointed to review questions. Administrators can inspect protected quiz material but do not replace the independent reviewer decision.
