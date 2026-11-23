@@ -336,3 +336,34 @@ test('registered participant can start an attempt and submit one answer', async 
   await assertSucceeds(setDoc(doc(db, `quiz_answers/${answerId}`), answer));
   await assertFails(setDoc(doc(db, `quiz_answers/${answerId}`), answer));
 });
+
+
+test('authenticated clients cannot create or mutate quiz lifecycle documents', async () => {
+  const db = userDb('quiz_creator');
+  await assertFails(setDoc(doc(db, 'quizzes/client_created'), quizFixture('client_created', 'DRAFT')));
+  await assertFails(setDoc(doc(db, 'quiz_reviews/client_review'), {
+    id: 'client_review', quizId: 'quiz_public_draft', reviewerId: 'quiz_reviewer',
+    decision: 'APPROVED', summaryNote: 'Client-forged approval.', updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(db, 'quiz_moderation/client_moderation'), {
+    id: 'client_moderation', quizId: 'quiz_public_draft', moderatorId: 'quiz_moderator',
+    decision: 'APPROVED', notes: 'Client-forged publication.', updatedAt: serverTimestamp(),
+  }));
+});
+
+test('authenticated clients cannot modify question pools, answer keys, or invitation secrets', async () => {
+  const db = userDb('quiz_creator');
+  await assertFails(setDoc(doc(db, 'quizzes/quiz_public_draft/questions/client_question'), {
+    id: 'client_question', quizId: 'quiz_public_draft',
+    prompt: 'Can a client insert a question?', options: ['Yes', 'No'],
+    difficulty: 'INTERMEDIATE', timerSeconds: 8, orderIndex: 1,
+  }));
+  await assertFails(setDoc(doc(db, 'quizzes/quiz_live/answer_keys/client_key'), {
+    questionId: 'client_key', quizId: 'quiz_live', correctOptionIndex: 0,
+    explanation: 'Forged answer key.', sourceReference: 'None',
+  }));
+  await assertFails(setDoc(doc(db, 'quiz_invitations/client_invite'), {
+    id: 'client_invite', quizId: 'quiz_public_draft', creatorId: 'quiz_creator',
+    inviteCode: 'CLIENT1', createdAt: serverTimestamp(),
+  }));
+});
