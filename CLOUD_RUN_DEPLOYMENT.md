@@ -75,3 +75,11 @@ Once billing is enabled by the owner and the project is confirmed in good standi
 - If production CORS origins are unknown, do not deploy.
 - If the deployed API URL has not been supplied to the frontend build, do not describe the beta as fully operational.
 - Do not enable payment collection or prize disbursement as part of this deployment; the agreed beta remains free-entry.
+
+
+## Readiness semantics
+
+- `GET /health/live` checks that the HTTP process is serving.
+- `GET /health/ready` performs a read-only lookup of `_system/health` using the Cloud Run runtime identity's Firebase Admin Firestore client. The document does not need to exist; the lookup verifies Firestore reachability and read permission without writing data.
+- A failed dependency probe returns HTTP 503 with a generic error and does not disclose provider or IAM details.
+- The local API test suite injects success/failure probes so it does not require production credentials. A successful local test does not prove production IAM is configured; verify the live endpoint after deployment.
