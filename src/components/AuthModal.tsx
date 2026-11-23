@@ -14,6 +14,7 @@ export const AuthModal: React.FC = () => {
     signInWithEmail,
     registerWithEmail,
     requestPasswordReset,
+    resendVerificationEmail,
     signOutUser,
     switchDemoPersona,
     theme,
@@ -140,6 +141,11 @@ export const AuthModal: React.FC = () => {
                 <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
                   {isFirebaseAuthenticated ? 'Connected via Firebase Auth' : 'Sandbox evaluation session'}
                 </p>
+                {isFirebaseAuthenticated && currentUser.email && (
+                  <p className={`mt-1 text-[11px] ${currentUser.emailVerified ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                    {currentUser.emailVerified ? 'Email verified' : 'Email verification required for competitions'}
+                  </p>
+                )}
               </div>
               <button
                 type="button"
@@ -150,6 +156,27 @@ export const AuthModal: React.FC = () => {
                 Sign out
               </button>
             </div>
+            {isFirebaseAuthenticated && currentUser && !currentUser.emailVerified && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={async () => {
+                  setStatusError(null);
+                  setSubmitting(true);
+                  try {
+                    await resendVerificationEmail();
+                    setStatusInfo('Verification email sent. Open the link in your inbox to unlock competition features.');
+                  } catch (error) {
+                    setStatusError(error instanceof Error ? error.message : 'Unable to send a verification email.');
+                  } finally {
+                    setSubmitting(false);
+                  }
+                }}
+                className="w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+              >
+                {submitting ? 'Sending…' : 'Resend verification email'}
+              </button>
+            )}
           </div>
         )}
 
