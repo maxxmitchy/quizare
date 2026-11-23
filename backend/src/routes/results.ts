@@ -76,7 +76,7 @@ resultsRouter.post("/quizzes/:quizId/close", async (req, res, next) => {
       const [quizSnapshot, activeAttempts, profile] = await Promise.all([tx.get(quizRef), tx.get(activeQuery), tx.get(profileRef)]);
       if (!quizSnapshot.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
       const quiz = quizSnapshot.data()!;
-      if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) throw Object.assign(new Error("Only the appointed moderator can close this competition."), { status: 403, code: "MODERATOR_REQUIRED" });
+      if (!isQuizModerator(quiz, uid, req.firebaseUser!)) throw Object.assign(new Error("Only the appointed moderator can close this competition."), { status: 403, code: "MODERATOR_REQUIRED" });
       if (quiz.status === "COMPLETED" || quiz.status === "RESULTS_FINALIZED") return { alreadyClosed: true, abandonedAttempts: 0 };
       if (quiz.status !== "LIVE") throw Object.assign(new Error("Only a live competition can be closed."), { status: 409, code: "COMPETITION_NOT_LIVE" });
       if (activeAttempts.size >= 450) throw Object.assign(new Error("This competition has too many active sessions for safe closure. Contact operations."), { status: 409, code: "ACTIVE_ATTEMPT_LIMIT" });
@@ -115,7 +115,7 @@ resultsRouter.post("/quizzes/:quizId/attempts/:attemptId/review", async (req, re
     if (!["CLEARED", "DISQUALIFIED"].includes(decision) || note.length < 8) return fail(res, 400, "INVALID_REVIEW", "Choose a valid decision and provide a review note of at least 8 characters.");
     const { snapshot, quiz } = await loadQuiz(quizId);
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
-    if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can review participant results.");
+    if (!isQuizModerator(quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can review participant results.");
     if (!["COMPLETED", "RESULTS_FINALIZED"].includes(String(quiz.status))) return fail(res, 409, "COMPETITION_NOT_CLOSED", "Close the competition before reviewing results.");
     const resultRef = adminDb.collection("quiz_results").doc(attemptId);
     const attemptRef = adminDb.collection("quiz_attempts").doc(attemptId);
@@ -164,7 +164,7 @@ resultsRouter.post("/quizzes/:quizId/tie-break", async (req, res, next) => {
     }
     const { snapshot, quiz } = await loadQuiz(quizId);
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
-    if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can resolve standings ties.");
+    if (!isQuizModerator(quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can resolve standings ties.");
     if (quiz.status !== "COMPLETED" || quiz.scoringConfig?.tieBreakerRule !== "MODERATOR_REVIEW") return fail(res, 409, "TIE_BREAK_UNAVAILABLE", "This competition is not awaiting a moderator tie-break.");
     const refs = attemptIds.map((id: string) => adminDb.collection("quiz_results").doc(id));
     const quizRef = adminDb.collection("quizzes").doc(quizId);
@@ -206,7 +206,7 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
       ]);
       if (!quizSnapshot.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
       const quiz = quizSnapshot.data()!;
-      if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) throw Object.assign(new Error("Only the appointed competition moderator can finalize results."), { status: 403, code: "MODERATOR_REQUIRED" });
+      if (!isQuizModerator(quiz, uid, req.firebaseUser!)) throw Object.assign(new Error("Only the appointed competition moderator can finalize results."), { status: 403, code: "MODERATOR_REQUIRED" });
       if (quiz.status === "RESULTS_FINALIZED" && existingBoard.exists) {
         return { alreadyFinalized: true, leaderboard: existingBoard.data()?.entries ?? [], prizePoolMinor: Number(existingBoard.data()?.prizePoolMinor ?? 0) };
       }
