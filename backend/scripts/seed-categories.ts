@@ -4,6 +4,9 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 
 const projectId = process.env.FIREBASE_PROJECT_ID?.trim() || "quizare-prod";
 const databaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || "(default)";
+if (projectId !== "quizare-prod" || databaseId !== "(default)") {
+  throw new Error('Category seeding is restricted to quizare-prod/(default). Check FIREBASE_PROJECT_ID and FIRESTORE_DATABASE_ID.');
+}
 const app = getApps()[0] ?? initializeApp({ projectId });
 const db = getFirestore(app, databaseId);
 
