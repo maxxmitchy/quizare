@@ -48,7 +48,10 @@ export default defineConfig(() => {
           codeSplitting: {
             groups: [
               { name: 'react-vendor', test: /node_modules\/(react|react-dom|scheduler)\// },
-              { name: 'firebase-vendor', test: /node_modules\/(firebase|@firebase|@firebaseutil)\// },
+              { name: 'firebase-firestore', test: /node_modules\/(?:@firebase\/firestore|firebase\/firestore)\// },
+              { name: 'firebase-auth', test: /node_modules\/(?:@firebase\/auth|firebase\/auth)\// },
+              { name: 'firebase-core', test: /node_modules\/(?:@firebase\/(?:app|component|logger|util)|firebase\/app)\// },
+              { name: 'firebase-vendor', test: /node_modules\/(?:firebase|@firebase)\// },
               { name: 'motion-vendor', test: /node_modules\/motion\// },
             ],
           },
