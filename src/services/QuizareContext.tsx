@@ -564,7 +564,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const decision = targetStatus === 'SUSPENDED' ? 'SUSPENDED' : targetStatus === 'CHANGES_REQUESTED' ? 'REJECTED' : 'APPROVED';
       try {
         const result = await submitQuizModeration({ quizId, decision, note });
-        const nextStatus: QuizStatus = decision === 'APPROVED' ? 'PUBLISHED' : decision === 'SUSPENDED' ? 'SUSPENDED' : decision === 'REJECTED' ? 'CHANGES_REQUESTED' : 'APPROVED';
+        const nextStatus: QuizStatus = decision === 'APPROVED' ? 'REGISTRATION_OPEN' : decision === 'SUSPENDED' ? 'SUSPENDED' : decision === 'REJECTED' ? 'CHANGES_REQUESTED' : 'APPROVED';
         setQuizzes((previous) => previous.map((item) => item.id === quizId ? {
           ...item, status: nextStatus, moderatorApproved: decision === 'APPROVED',
           moderationNote: note, updatedAtMs: Date.now(),
