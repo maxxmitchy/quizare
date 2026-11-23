@@ -1,5 +1,5 @@
 import { auth } from "./firebase";
-import type { QuestionFlag, Quiz, QuizAnswerKey, QuizQuestionPublic, UserProfile } from "../types/domain";
+import type { QuestionFlag, Quiz, QuizAnswerKey, QuizQuestionPublic, QuizRegistration, UserProfile } from "../types/domain";
 
 const API_BASE = (import.meta.env.VITE_QUIZARE_API_URL as string | undefined)?.replace(/\/$/, "");
 
@@ -51,6 +51,23 @@ export async function updateMyProfile(input: {
     method: "PATCH",
     body: JSON.stringify(input),
   });
+}
+
+export async function registerForCompetition(quizId: string, inviteCode?: string): Promise<{
+  registration: QuizRegistration;
+  alreadyRegistered: boolean;
+  registeredCount: number;
+  message: string;
+}> {
+  return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/register`, {
+    method: "POST",
+    body: JSON.stringify({ inviteCode }),
+  });
+}
+
+export async function fetchMyRegistrations(): Promise<QuizRegistration[]> {
+  const result = await apiRequest<{ registrations: QuizRegistration[] }>("/v1/registrations/mine");
+  return result.registrations;
 }
 
 export interface ApiQuizWorkspace {
