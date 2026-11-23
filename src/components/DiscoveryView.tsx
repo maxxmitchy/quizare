@@ -167,64 +167,56 @@ export const DiscoveryView: React.FC = () => {
     <main className="min-h-screen bg-[#F7F7F3] text-[#172D29] dark:bg-[#0B100E] dark:text-[#F4F1E9]">
       <div className="mx-auto max-w-[1320px] px-4 pb-16 pt-8 sm:px-6 lg:px-10 lg:pt-12">
 
-        {/* QUIZARE editorial cover: a distinctive front door into the competition culture. */}
-        <section className="relative isolate overflow-hidden rounded-[28px] border border-[#29463E] bg-[#172D29] text-white shadow-[0_28px_90px_-48px_rgba(23,45,41,0.7)]">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-            <div className="absolute -right-24 -top-28 h-[420px] w-[420px] rounded-full border border-white/[0.08]" />
-            <div className="absolute -right-10 -top-14 h-[300px] w-[300px] rounded-full border border-white/[0.08]" />
-            <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-[#F3B76B] via-[#F3B76B]/20 to-transparent" />
-            <div className="absolute -bottom-40 left-[38%] h-72 w-72 rounded-full bg-[#F3B76B]/10 blur-3xl" />
-          </div>
-          <div className="relative grid min-w-0 gap-8 p-5 sm:p-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(280px,0.85fr)] lg:gap-12 lg:p-12">
+        {/* QUIZARE editorial cover: open composition, with the featured challenge on its own cream surface. */}
+        <section className="relative isolate min-w-0 overflow-hidden text-[#172D29] dark:text-[#F4F1E9]">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-28 -z-10 h-[420px] w-[420px] rounded-full border border-[#172D29]/[0.06] dark:border-white/[0.06]" />
+          <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-14 -z-10 h-[300px] w-[300px] rounded-full border border-[#172D29]/[0.06] dark:border-white/[0.06]" />
+          <div className="grid min-w-0 items-center gap-9 py-3 sm:gap-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)] lg:gap-16 lg:py-8">
             <div className="min-w-0 self-center">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[9px] font-bold uppercase tracking-[0.2em] text-[#F3B76B] sm:text-[10px]">
-                <span>QUIZARE / THE KNOWLEDGE ARENA</span><span className="h-px w-8 bg-[#F3B76B]/60" /><span>Issue No. 001</span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[9px] font-bold uppercase tracking-[0.2em] text-[#9A672F] dark:text-[#F3B76B] sm:text-[10px]">
+                <span>QUIZARE / THE KNOWLEDGE ARENA</span><span className="h-px w-8 bg-[#B7834B]/60" /><span>Issue No. 001</span>
               </div>
-              <h1 className="mt-7 max-w-[760px] font-display text-[clamp(2.5rem,8vw,5.8rem)] font-semibold leading-[0.94] tracking-[-0.035em] text-balance">
-                Knowledge has a <span className="text-[#F3B76B]">competitive</span> side.
+              <h1 className="mt-7 max-w-[700px] font-display text-[clamp(2.8rem,7.2vw,5.6rem)] font-semibold leading-[1.04] tracking-[-0.025em] text-balance">
+                Knowledge has a <span className="text-[#B7834B] dark:text-[#F3B76B]">competitive side.</span>
               </h1>
-              <p className="mt-6 max-w-[36rem] text-sm leading-7 text-white/70 sm:text-base">
+              <p className="mt-6 max-w-[34rem] text-sm leading-8 text-[#626D66] dark:text-neutral-400 sm:text-base">
                 Not another question feed. A meeting place for curious minds, bold challengers and people who want to prove what they know.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <button type="button" onClick={() => document.getElementById('public-tournaments')?.scrollIntoView({ behavior: 'smooth' })} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F3B76B] px-5 text-sm font-bold text-[#172D29] transition hover:bg-[#F8C987] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:w-auto">
+                <button type="button" onClick={() => document.getElementById('public-tournaments')?.scrollIntoView({ behavior: 'smooth' })} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-5 text-sm font-bold text-white transition hover:bg-[#294A41] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7834B] dark:bg-[#F3B76B] dark:text-[#172D29] sm:w-auto">
                   Enter the arena <ArrowDownRight className="h-4 w-4" />
                 </button>
-                <button type="button" onClick={() => navigate('create')} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/[0.06] px-5 text-sm font-semibold text-white transition hover:bg-white/10 sm:w-auto">
+                <button type="button" onClick={() => navigate('create')} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#172D29]/20 bg-white/50 px-5 text-sm font-semibold text-[#172D29] transition hover:bg-white dark:border-white/15 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] sm:w-auto">
                   Stage your own challenge <ArrowUpRight className="h-4 w-4" />
                 </button>
               </div>
-              <div className="mt-8 grid grid-cols-3 gap-3 border-t border-white/10 pt-5">
-                <div className="min-w-0"><p className="font-display text-2xl font-semibold tracking-tight text-[#F3B76B] sm:text-3xl">{activeCount}</p><p className="mt-1 text-[9px] uppercase leading-4 tracking-[0.13em] text-white/50 sm:text-[10px]">Open arenas</p></div>
-                <div className="min-w-0"><p className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{closingSoon}</p><p className="mt-1 text-[9px] uppercase leading-4 tracking-[0.13em] text-white/50 sm:text-[10px]">Closing soon</p></div>
-                <div className="min-w-0"><p className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{approvedCategories.length}</p><p className="mt-1 text-[9px] uppercase leading-4 tracking-[0.13em] text-white/50 sm:text-[10px]">Disciplines</p></div>
+              <div className="mt-8 grid max-w-[530px] grid-cols-3 gap-3 border-t border-[#172D29]/15 pt-5 dark:border-white/10">
+                <div className="min-w-0"><p className="font-display text-2xl font-semibold tracking-tight text-[#B7834B] dark:text-[#F3B76B] sm:text-3xl">{activeCount}</p><p className="mt-1 text-[9px] uppercase leading-4 tracking-[0.13em] text-[#858E87] dark:text-white/50 sm:text-[10px]">Open arenas</p></div>
+                <div className="min-w-0"><p className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{closingSoon}</p><p className="mt-1 text-[9px] uppercase leading-4 tracking-[0.13em] text-[#858E87] dark:text-white/50 sm:text-[10px]">Closing soon</p></div>
+                <div className="min-w-0"><p className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{approvedCategories.length}</p><p className="mt-1 text-[9px] uppercase leading-4 tracking-[0.13em] text-[#858E87] dark:text-white/50 sm:text-[10px]">Disciplines</p></div>
               </div>
             </div>
-            <div className="min-w-0 self-center lg:pl-2">
-              <div className="flex items-center justify-between gap-3 text-[9px] font-bold uppercase tracking-[0.18em] text-white/45"><span>01 / The noticeboard</span><span className="inline-flex items-center gap-2 text-[#A8D6B6]"><span className="h-1.5 w-1.5 rounded-full bg-[#A8D6B6]" /> {featured ? 'Taking entries' : 'Awaiting challengers'}</span></div>
+            <div className="min-w-0 self-center lg:pl-1">
+              <div className="flex items-center justify-between gap-3 text-[9px] font-bold uppercase tracking-[0.18em] text-[#858E87] dark:text-white/45"><span>01 / The noticeboard</span><span className="inline-flex items-center gap-2 text-[#39745C] dark:text-[#A8D6B6]"><span className="h-1.5 w-1.5 rounded-full bg-[#5A9B76]" /> {featured ? 'Taking entries' : 'Awaiting challengers'}</span></div>
               {featured ? (
-                <button type="button" onClick={() => navigate('quiz-details', featured.id)} className="group mt-5 block w-full min-w-0 border-t border-white/15 pt-5 text-left text-white transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3B76B] focus-visible:ring-offset-4 focus-visible:ring-offset-[#172D29]">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]"><span className="h-1.5 w-1.5 rounded-full bg-[#F3B76B]" /> Featured challenge</span>
-                    <ArrowUpRight className="h-5 w-5 shrink-0 text-white/60 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:text-[#F3B76B]" />
+                <button type="button" onClick={() => navigate('quiz-details', featured.id)} className="group mt-4 block w-full min-w-0 overflow-hidden rounded-[24px] border border-[#E5D3B9] bg-[#F1E7D8] p-5 text-left text-[#172D29] shadow-[0_18px_55px_-38px_rgba(54,42,25,0.35)] transition hover:-translate-y-1 hover:shadow-[0_24px_65px_-38px_rgba(54,42,25,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7834B] sm:p-7">
+                  <div className="flex items-center justify-between gap-3"><span className="rounded-full bg-[#172D29] px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.13em] text-[#F3B76B]">Featured challenge</span><ArrowUpRight className="h-5 w-5 shrink-0 text-[#6D756D] transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" /></div>
+                  <p className="mt-8 text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A672F]">{featured.categoryName} / {featured.difficulty.toLowerCase()}</p>
+                  <h2 className="mt-3 break-words font-display text-2xl font-semibold leading-[1.16] tracking-[-0.02em] sm:text-3xl">{featured.title}</h2>
+                  <p className="mt-3 text-xs leading-7 text-[#626D66]">{featured.description}</p>
+                  <div className="mt-7 grid grid-cols-2 gap-3 border-t border-[#172D29]/10 pt-4">
+                    <div><p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#8A7460]">The stakes</p><p className="mt-1 text-sm font-semibold">{featured.entryFeeMinor > 0 ? formatMinorCurrency(getPrizePool(featured), featured.currency) : 'Open entry'}</p></div>
+                    <div><p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[#8A7460]">The format</p><p className="mt-1 text-sm font-semibold">{featured.questionCount} questions · {featured.questionTimerSeconds}s each</p></div>
                   </div>
-                  <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.18em] text-[#F3B76B]/80">{featured.categoryName} / {featured.difficulty.toLowerCase()}</p>
-                  <h2 className="mt-3 max-w-xl break-words font-display text-2xl font-semibold leading-[1.12] tracking-[-0.025em] sm:text-3xl">{featured.title}</h2>
-                  <p className="mt-3 max-w-xl text-xs leading-6 text-white/65">{featured.description}</p>
-                  <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
-                    <div><p className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/40">The stakes</p><p className="mt-1 text-sm font-semibold text-white">{featured.entryFeeMinor > 0 ? formatMinorCurrency(getPrizePool(featured), featured.currency) : 'Open entry'}</p></div>
-                    <div><p className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/40">The format</p><p className="mt-1 text-sm font-semibold text-white">{featured.questionCount} questions · {featured.questionTimerSeconds}s each</p></div>
-                  </div>
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4"><span className="text-[10px] font-semibold text-white/50">{statusLabel(featured, now)}</span><span className="text-xs font-bold text-[#F3B76B]">Explore challenge <ArrowRight className="ml-1 inline h-3.5 w-3.5 transition-transform group-hover:translate-x-1" /></span></div>
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#172D29]/10 pt-4"><span className="text-[10px] font-semibold text-[#6D756D]">{statusLabel(featured, now)}</span><span className="text-xs font-bold text-[#8A592A]">Explore challenge <ArrowRight className="ml-1 inline h-3.5 w-3.5 transition-transform group-hover:translate-x-1" /></span></div>
                 </button>
               ) : (
-                <div className="mt-3 rounded-[22px] border border-dashed border-white/20 bg-white/[0.04] p-7"><Sparkles className="h-7 w-7 text-[#F3B76B]" /><h2 className="mt-5 font-display text-2xl font-semibold">The next great challenge starts here.</h2><p className="mt-2 text-sm leading-6 text-white/60">Explore the disciplines or create the first arena for your community.</p></div>
+                <div className="mt-4 rounded-[24px] border border-dashed border-[#D8C8B2] bg-[#F1E7D8]/70 p-7 dark:border-white/15 dark:bg-white/[0.03]"><Sparkles className="h-7 w-7 text-[#B7834B] dark:text-[#F3B76B]" /><h2 className="mt-5 font-display text-2xl font-semibold">The next great challenge starts here.</h2><p className="mt-2 text-sm leading-7 text-[#626D66] dark:text-neutral-400">Explore the disciplines or create the first arena for your community.</p></div>
               )}
-              <p className="mt-3 text-right text-[9px] uppercase tracking-[0.16em] text-white/35">A good question changes the room.</p>
+              <p className="mt-3 text-right text-[9px] uppercase tracking-[0.16em] text-[#929A93] dark:text-white/35">A good question changes the room.</p>
             </div>
           </div>
         </section>
-
         <section className="mt-5 overflow-hidden rounded-2xl border border-[#E5D3B9] bg-[#F1E7D8] px-4 py-4 text-[#172D29] dark:border-white/10 dark:bg-[#18231E] dark:text-white sm:px-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#8A592A] dark:text-[#F3B76B]">Pick a direction</p><p className="mt-1 font-display text-lg font-semibold tracking-tight">What are you curious about?</p></div>
