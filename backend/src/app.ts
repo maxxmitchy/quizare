@@ -48,14 +48,15 @@ export const createApp = () => {
   });
 
   const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+    if (error instanceof SyntaxError) {
+      res.status(400).json({ error: { code: "INVALID_JSON", message: "The request body contains invalid JSON." } });
+      return;
+    }
+
     if (typeof error === "object" && error !== null && "status" in error && typeof error.status === "number") {
       const code = "code" in error && typeof error.code === "string" ? error.code : "REQUEST_REJECTED";
       const message = error instanceof Error ? error.message : "The request could not be completed.";
       res.status(error.status).json({ error: { code, message } });
-      return;
-    }
-    if (error instanceof SyntaxError) {
-      res.status(400).json({ error: { code: "INVALID_JSON", message: "The request body contains invalid JSON." } });
       return;
     }
     if (error instanceof Error && error.message === "Origin is not allowed by CORS.") {
