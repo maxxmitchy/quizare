@@ -2,10 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Lock, Shield, Users, RefreshCw } from 'lucide-react';
 import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
-import type { AuditLogEntry } from '../types/domain';
+import type { AuditLogEntry, ReportRecord } from '../types/domain';
 import {
   fetchAdminUsers, updateMemberRoles, setMemberSuspension, fetchCategoryProposals,
-  decideCategoryProposal, fetchAdminAuditHistory, type ApiAdminUser, type ApiCategoryProposal,
+  decideCategoryProposal, fetchAdminAuditHistory, fetchModerationReportsThroughApi, updateReportThroughApi,
+  fetchAdminTransactions, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction,
 } from '../services/quizareApi';
 
 type ManagedRole = ApiAdminUser['roles'][number];
@@ -13,21 +14,25 @@ type ManagedRole = ApiAdminUser['roles'][number];
 const MANAGED_ROLES: ManagedRole[] = ['REVIEWER', 'MODERATOR', 'ADMIN'];
 
 export const AdminConsoleView: React.FC = () => {
-  const { currentUser, reports, transactions, resolveReport, setAuthModalOpen } = useQuizare();
+  const { currentUser, setAuthModalOpen } = useQuizare();
   const [tab, setTab] = useState<'users' | 'categories' | 'reports' | 'transactions' | 'audit'>('users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
+  const [reports, setReports] = useState<ReportRecord[]>([]);
+  const [transactions, setTransactions] = useState<ApiAdminTransaction[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
     setBusy(true); setError('');
     try {
-      const [nextMembers, nextProposals, nextAudit] = await Promise.all([
+      const [nextMembers, nextProposals, nextAudit, nextReports, nextTransactions] = await Promise.all([
         fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(),
+        fetchModerationReportsThroughApi(), fetchAdminTransactions(),
       ]);
       setMembers(nextMembers); setProposals(nextProposals); setAudit(nextAudit);
+      setReports(nextReports); setTransactions(nextTransactions);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
     } finally { setBusy(false); }
@@ -67,6 +72,11 @@ export const AdminConsoleView: React.FC = () => {
     const note = window.prompt('Moderation note (optional):') ?? '';
     try { await decideCategoryProposal(proposal.id, decision, note); await refresh(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to save category decision.'); }
+  };
+
+  const resolveReport = async (reportId: string, status: 'RESOLVED' | 'DISMISSED') => {
+    try { await updateReportThroughApi(reportId, status); await refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to update moderation report.'); }
   };
 
   const tabs = [
@@ -114,9 +124,9 @@ export const AdminConsoleView: React.FC = () => {
         {!proposals.length && <p className="p-5 text-xs text-neutral-500">No category proposals have been submitted.</p>}
       </section>}
 
-      {tab === 'reports' && <section className="space-y-3">{reports.map((report) => <article key={report.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-neutral-200 bg-white p-4 text-xs dark:border-neutral-800 dark:bg-[#111318]"><div><p className="font-semibold text-neutral-950 dark:text-white">{report.targetType.replace(/_/g, ' ')} · {report.targetLabel}</p><p className="mt-1 text-neutral-500">Reported by {report.reporterName}: {report.reason}</p><p className="mt-1 text-neutral-400">Status: {report.status}</p></div>{report.status === 'OPEN' && <div className="flex gap-2"><button type="button" onClick={() => resolveReport(report.id, 'RESOLVED')} className="inline-flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 font-medium text-white"><CheckCircle2 className="h-3.5 w-3.5" /> Resolve</button><button type="button" onClick={() => resolveReport(report.id, 'DISMISSED')} className="inline-flex items-center gap-1 rounded border border-neutral-300 px-3 py-1.5 dark:border-neutral-700"><AlertCircle className="h-3.5 w-3.5" /> Dismiss</button></div>}</article>)}</section>}
+      {tab === 'reports' && <section className="space-y-3">{reports.map((report) => <article key={report.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-neutral-200 bg-white p-4 text-xs dark:border-neutral-800 dark:bg-[#111318]"><div><p className="font-semibold text-neutral-950 dark:text-white">{report.targetType.replace(/_/g, ' ')} · {report.targetLabel}</p><p className="mt-1 text-neutral-500">Reported by {report.reporterName}: {report.reason}</p><p className="mt-1 text-neutral-400">Status: {report.status}</p></div>{report.status === 'OPEN' && <div className="flex gap-2"><button type="button" onClick={() => resolveReport(report.id, 'RESOLVED')} className="inline-flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 font-medium text-white"><CheckCircle2 className="h-3.5 w-3.5" /> Resolve</button><button type="button" onClick={() => resolveReport(report.id, 'DISMISSED')} className="inline-flex items-center gap-1 rounded border border-neutral-300 px-3 py-1.5 dark:border-neutral-700"><AlertCircle className="h-3.5 w-3.5" /> Dismiss</button></div>}</article>)}{!reports.length && <p className="rounded-xl border border-dashed border-neutral-200 p-5 text-xs text-neutral-500 dark:border-neutral-800">No moderation reports have been submitted.</p>}</section>}
 
-      {tab === 'transactions' && <section className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{transactions.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-mono font-semibold">{item.reference}</p><p className="text-neutral-500">{item.provider} · {item.status}</p></div><div className="text-right"><p className="font-semibold">{formatMinorCurrency(item.totalChargedMinor, item.currency)}</p><p className="text-neutral-500">Pool {formatMinorCurrency(item.netPrizeContributionMinor, item.currency)}</p></div></article>)}</section>}
+      {tab === 'transactions' && <section className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{transactions.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-mono font-semibold">{item.reference}</p><p className="text-neutral-500">{item.provider} · {item.status} · {item.quizId || 'Unassigned competition'}</p></div><div className="text-right"><p className="font-semibold">{formatMinorCurrency(item.amountMinor, item.currency)}</p><p className="text-neutral-500">User {item.userId || 'Unknown'}</p></div></article>)}{!transactions.length && <p className="p-5 text-neutral-500">No trusted transaction records have been recorded yet. Payment settlement remains disabled.</p>}</section>}
 
       {tab === 'audit' && <section className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{audit.map((entry) => <article key={entry.id} className="flex flex-wrap items-center justify-between gap-2 p-4"><div><p className="font-semibold text-neutral-950 dark:text-white">{entry.action}</p><p className="mt-1 text-neutral-500">{entry.summary}</p></div><p className="text-neutral-400">{entry.actorName} · {new Date(entry.createdAtMs).toLocaleString()}</p></article>)}{!audit.length && <p className="p-5 text-neutral-500">No audit entries returned.</p>}</section>}
     </main>
