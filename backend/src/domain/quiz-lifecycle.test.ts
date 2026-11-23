@@ -41,6 +41,9 @@ describe("trusted quiz lifecycle domain", () => {
     const input = validInput();
     input.reviewerId = "creator-1";
     assert.equal(validateCreateQuizInput(input, "creator-1").ok, false);
+    input.reviewerId = "reviewer-1";
+    input.moderatorId = "creator-1";
+    assert.equal(validateCreateQuizInput(input, "creator-1").ok, false);
   });
 
   it("rejects a shared reviewer and moderator", () => {
