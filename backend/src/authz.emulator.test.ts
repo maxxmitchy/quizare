@@ -201,16 +201,18 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   await seedQuiz(`quiz_private_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "DRAFT", false, "PRIVATE");
   const privateReadMatrix = await Promise.all([
     request(app).get(`/v1/quizzes/quiz_private_${suffix}`).set(auth(participant)),
+    request(app).get(`/v1/quizzes/quiz_private_${suffix}`).set(auth(reviewer)),
+    request(app).get(`/v1/quizzes/quiz_private_${suffix}`).set(auth(moderator)),
     request(app).get(`/v1/quizzes/quiz_private_${suffix}`).set(auth(assignedReviewer)),
     request(app).get(`/v1/quizzes/quiz_private_${suffix}`).set(auth(assignedModerator)),
     request(app).get(`/v1/quizzes/quiz_private_${suffix}`).set(auth(admin)),
   ]);
-  assert.deepEqual(privateReadMatrix.map((response) => response.status), [404, 200, 200, 200]);
-  assert.equal(privateReadMatrix[1].body.questions.length, 1);
-  assert.equal(privateReadMatrix[1].body.answerKeys.length, 1);
-  assert.equal(privateReadMatrix[2].body.questions.length, 0);
-  assert.equal(privateReadMatrix[2].body.answerKeys.length, 0);
+  assert.deepEqual(privateReadMatrix.map((response) => response.status), [404, 404, 404, 200, 200, 200]);
+  assert.equal(privateReadMatrix[3].body.questions.length, 1);
   assert.equal(privateReadMatrix[3].body.answerKeys.length, 1);
+  assert.equal(privateReadMatrix[4].body.questions.length, 0);
+  assert.equal(privateReadMatrix[4].body.answerKeys.length, 0);
+  assert.equal(privateReadMatrix[5].body.answerKeys.length, 1);
 
   await seedQuiz(`quiz_review_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "SUBMITTED_FOR_REVIEW");
   const reviewMatrix = await Promise.all([
