@@ -45,12 +45,39 @@ meRouter.get("/profile", async (req, res, next) => {
     const ref = adminDb.collection("users").doc(user.uid);
     const profile = await adminDb.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
-      if (snapshot.exists) return snapshot.data()!;
+      if (snapshot.exists) {
+        const existing = snapshot.data()!;
+        const handle = typeof existing.handle === "string" ? existing.handle : defaultHandle(user.email, user.uid);
+        const handleRef = adminDb.collection("user_handles").doc(handle);
+        const handleSnapshot = await tx.get(handleRef);
+        if (!handleSnapshot.exists) {
+          tx.create(handleRef, { uid: user.uid, createdAt: FieldValue.serverTimestamp() });
+        } else if (handleSnapshot.data()?.uid !== user.uid) {
+          const replacementHandle = defaultHandle(user.email, user.uid);
+          const replacementRef = adminDb.collection("user_handles").doc(replacementHandle);
+          const replacementSnapshot = await tx.get(replacementRef);
+          if (replacementSnapshot.exists && replacementSnapshot.data()?.uid !== user.uid) {
+            throw new Error("Unable to provision a unique username. Please contact support.");
+          }
+          if (!replacementSnapshot.exists) tx.create(replacementRef, { uid: user.uid, createdAt: FieldValue.serverTimestamp() });
+          tx.update(ref, { handle: replacementHandle, updatedAt: FieldValue.serverTimestamp() });
+          return { ...existing, handle: replacementHandle };
+        }
+        return { ...existing, handle };
+      }
+
       const displayName = (user.name || user.email?.split("@")[0] || "QUIZARE member").trim().slice(0, 80);
+      const handle = defaultHandle(user.email, user.uid);
+      const handleRef = adminDb.collection("user_handles").doc(handle);
+      const handleSnapshot = await tx.get(handleRef);
+      if (handleSnapshot.exists && handleSnapshot.data()?.uid !== user.uid) {
+        throw new Error("Unable to provision a unique username. Please contact support.");
+      }
+      if (!handleSnapshot.exists) tx.create(handleRef, { uid: user.uid, createdAt: FieldValue.serverTimestamp() });
       const initialProfile = {
         uid: user.uid,
         displayName: displayName.length >= 2 ? displayName : "QUIZARE member",
-        handle: defaultHandle(user.email, user.uid),
+        handle,
         bio: "",
         quizzesPlayed: 0,
         quizzesWon: 0,
@@ -83,17 +110,26 @@ meRouter.patch("/profile", async (req, res, next) => {
     }
 
     const ref = adminDb.collection("users").doc(user.uid);
-    const handleQuery = adminDb.collection("users").where("handle", "==", validation.value.handle).limit(2);
+    const newHandleRef = adminDb.collection("user_handles").doc(validation.value.handle);
     const result = await adminDb.runTransaction(async (tx) => {
-      const [profileSnapshot, handleMatches] = await Promise.all([tx.get(ref), tx.get(handleQuery)]);
+      const [profileSnapshot, newHandleSnapshot] = await Promise.all([tx.get(ref), tx.get(newHandleRef)]);
       if (!profileSnapshot.exists) {
-        const error = Object.assign(new Error("Profile not found. Reload your account and try again."), { status: 404, code: "PROFILE_NOT_FOUND" });
-        throw error;
+        throw Object.assign(new Error("Profile not found. Reload your account and try again."), { status: 404, code: "PROFILE_NOT_FOUND" });
       }
-      const duplicate = handleMatches.docs.some((item) => item.id !== user.uid);
-      if (duplicate) {
-        const error = Object.assign(new Error("That username is already in use. Try another one."), { status: 409, code: "HANDLE_TAKEN" });
-        throw error;
+      if (newHandleSnapshot.exists && newHandleSnapshot.data()?.uid !== user.uid) {
+        throw Object.assign(new Error("That username is already in use. Try another one."), { status: 409, code: "HANDLE_TAKEN" });
+      }
+
+      const existing = profileSnapshot.data()!;
+      const oldHandle = typeof existing.handle === "string" ? existing.handle : "";
+      const oldHandleRef = oldHandle ? adminDb.collection("user_handles").doc(oldHandle) : null;
+      const oldHandleSnapshot = oldHandleRef ? await tx.get(oldHandleRef) : null;
+
+      if (!newHandleSnapshot.exists) {
+        tx.create(newHandleRef, { uid: user.uid, createdAt: FieldValue.serverTimestamp() });
+      }
+      if (oldHandleRef && oldHandle !== validation.value.handle && oldHandleSnapshot?.data()?.uid === user.uid) {
+        tx.delete(oldHandleRef);
       }
       tx.update(ref, {
         displayName: validation.value.displayName,
@@ -101,7 +137,7 @@ meRouter.patch("/profile", async (req, res, next) => {
         bio: validation.value.bio,
         updatedAt: FieldValue.serverTimestamp(),
       });
-      return { ...profileSnapshot.data(), ...validation.value };
+      return { ...existing, ...validation.value };
     });
 
     return res.status(200).json({
