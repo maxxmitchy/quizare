@@ -15,6 +15,7 @@ const MANAGED_ROLES: ManagedRole[] = ['REVIEWER', 'MODERATOR', 'ADMIN'];
 
 export const AdminConsoleView: React.FC = () => {
   const { currentUser, setAuthModalOpen } = useQuizare();
+  const roleKey = currentUser?.roles.join(',') ?? '';
   const [tab, setTab] = useState<'users' | 'categories' | 'reports' | 'transactions' | 'audit'>('users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
@@ -43,15 +44,15 @@ export const AdminConsoleView: React.FC = () => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
     } finally { setBusy(false); }
-  }, [currentUser?.uid, currentUser?.roles]);
+  }, [currentUser?.uid, roleKey]);
 
   useEffect(() => {
     if (currentUser?.roles.some((role) => role === 'ADMIN' || role === 'MODERATOR')) void refresh();
-  }, [currentUser?.uid, currentUser?.roles, refresh]);
+  }, [currentUser?.uid, roleKey, refresh]);
 
   useEffect(() => {
     if (currentUser?.roles.includes('MODERATOR') && !currentUser.roles.includes('ADMIN')) setTab('categories');
-  }, [currentUser?.uid, currentUser?.roles]);
+  }, [currentUser?.uid, roleKey]);
 
   const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
   const isModerator = currentUser?.roles.includes('MODERATOR') ?? false;
