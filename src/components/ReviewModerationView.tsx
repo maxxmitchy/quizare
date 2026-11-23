@@ -31,12 +31,13 @@ export const ReviewModerationView: React.FC = () => {
   const [flagReasons, setFlagReasons] = useState<Record<string, string>>({});
   const [flaggedItems, setFlaggedItems] = useState<Record<string, QuestionFlag[]>>({});
 
+  const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
   const reviewQueue = quizzes.filter((q) =>
-    ['SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS', 'CHANGES_REQUESTED'].includes(q.status)
+    (q.reviewerId === currentUser?.uid || isAdmin) && ['SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS'].includes(q.status)
   );
 
   const moderationQueue = quizzes.filter((q) =>
-    ['APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN', 'COMPLETED'].includes(q.status)
+    (q.moderatorId === currentUser?.uid || isAdmin) && ['APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE', 'COMPLETED'].includes(q.status)
   );
 
   const handleAddFlag = (quizId: string, questionId: string) => {
