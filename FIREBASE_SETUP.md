@@ -1,4 +1,4 @@
-# QUIZARE — Firebase Setup Guide (Spark Free Tier)
+# QUIZARE — Firebase Setup & Production Billing
 
 ## 1. Provisioned Project Details
 
@@ -56,3 +56,18 @@ When scaling live queries against Firestore, add these composite indexes in Fire
 | Firebase Admin SDK | IAM-backed Admin Firestore/Auth unavailable on Google-hosted Starter projects | Client SDK + Zero-Trust `firestore.rules` enforce ownership, validation, and RBAC |
 | Scheduled 24h Deadlines | No server cron jobs on Spark | Deterministic deadline math (`startTimeMs - 24h`) enforced in domain logic and Firestore rule time checks (`request.time`) |
 | Daily Read/Write Quotas | 50k reads / 20k writes per day on free tier | Minimal list queries, bounded subcollections, and local state caching |
+
+
+## 6. Production Runtime — Cloud Run
+
+The local/demo skeleton can be evaluated with Firebase's available free-tier services, but the production architecture uses a dedicated Cloud Run API with Firebase Admin SDK. Production server-side Firestore writes, payment webhooks, scheduled jobs and other privileged operations must not be implemented in the browser.
+
+Before deploying production services:
+
+1. Upgrade the Google Cloud/Firebase project to the Blaze plan and configure billing alerts.
+2. Confirm the Firestore database location and select a compatible Cloud Run region.
+3. Create a dedicated least-privilege Cloud Run runtime service account.
+4. Follow [backend/README.md](./backend/README.md) for API configuration and deployment.
+5. Keep Paystack secret keys in Secret Manager; never expose them in Vite environment variables or browser code.
+
+No billing upgrade or Cloud Run deployment is performed automatically by this repository.
