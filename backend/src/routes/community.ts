@@ -21,12 +21,12 @@ communityRouter.get("/discussions", async (_req, res, next) => {
   try {
     const [threads, comments, follows] = await Promise.all([
       adminDb.collection("discussions").orderBy("createdAt", "desc").limit(100).get(),
-      adminDb.collection("discussion_comments").orderBy("createdAt", "asc").limit(500).get(),
+      adminDb.collection("discussion_comments").orderBy("createdAt", "desc").limit(500).get(),
       adminDb.collection("discussion_follows").where("userId", "==", _req.firebaseUser!.uid).limit(500).get(),
     ]);
     return res.json({
       discussions: threads.docs.map((doc) => ({ ...doc.data(), id: doc.id, createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 })),
-      comments: comments.docs.map((doc) => ({ ...doc.data(), id: doc.id, createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 })),
+      comments: comments.docs.slice().reverse().map((doc) => ({ ...doc.data(), id: doc.id, createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 })),
       followedDiscussionIds: follows.docs.map((doc) => String(doc.data().discussionId)),
     });
   } catch (error) { next(error); }
@@ -54,16 +54,18 @@ communityRouter.post("/discussions", async (req, res, next) => {
     const ref = adminDb.collection("discussions").doc();
     const authorName = await profileName(user.uid, user.name ?? "");
     const now = Date.now();
-    await ref.create({
+    const batch = adminDb.batch();
+    batch.create(ref, {
       id: ref.id, scope, ...(scope === "QUIZ" ? { quizId } : {}), categoryId,
       categoryName: String(category.data()?.name ?? "General"), title, body,
       authorId: user.uid, authorName, isPinned: false, isAnnouncement: false,
       followersCount: 0, createdAt: FieldValue.serverTimestamp(), createdAtMs: now,
     });
-    await adminDb.collection("audit_logs").add({
+    batch.create(adminDb.collection("audit_logs").doc(), {
       actorId: user.uid, actorName, action: "DISCUSSION_CREATED", targetId: ref.id,
       summary: `Published discussion: ${title}`, createdAt: FieldValue.serverTimestamp(),
     });
+    await batch.commit();
     return res.status(201).json({ discussion: { id: ref.id, scope, ...(scope === "QUIZ" ? { quizId } : {}), categoryId, categoryName: String(category.data()?.name ?? "General"), title, body, authorId: user.uid, authorName, isPinned: false, isAnnouncement: false, followersCount: 0, createdAtMs: now } });
   } catch (error) { next(error); }
 });
@@ -123,7 +125,10 @@ communityRouter.post("/reports", async (req, res, next) => {
     if (!target.exists) return fail(res, 404, "REPORT_TARGET_NOT_FOUND", "The item you are reporting could not be found.");
     const ref = adminDb.collection("reports").doc();
     const reporterName = await profileName(user.uid, user.name ?? "");
-    await ref.create({ id: ref.id, targetType, targetId, targetLabel: targetLabel || String(target.data()?.title ?? target.data()?.body ?? targetId).slice(0, 160), reporterId: user.uid, reporterName, reason, status: "OPEN", createdAt: FieldValue.serverTimestamp(), createdAtMs: Date.now() });
+    const batch = adminDb.batch();
+    batch.create(ref, { id: ref.id, targetType, targetId, targetLabel: targetLabel || String(target.data()?.title ?? target.data()?.body ?? targetId).slice(0, 160), reporterId: user.uid, reporterName, reason, status: "OPEN", createdAt: FieldValue.serverTimestamp(), createdAtMs: Date.now() });
+    batch.create(adminDb.collection("audit_logs").doc(), { actorId: user.uid, actorName: reporterName, action: "REPORT_SUBMITTED", targetId: ref.id, summary: `Submitted a report for ${targetType.toLowerCase()} content.`, createdAt: FieldValue.serverTimestamp() });
+    await batch.commit();
     return res.status(201).json({ message: "Report submitted for moderation review.", reportId: ref.id });
   } catch (error) { next(error); }
 });
