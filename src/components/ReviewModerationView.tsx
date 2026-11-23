@@ -213,8 +213,8 @@ export const ReviewModerationView: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => {
-                          const res = submitReviewerAction({
+                        onClick={async () => {
+                          const res = await submitReviewerAction({
                             quizId: quiz.id,
                             decision: 'APPROVED',
                             note: reviewNotes[quiz.id] || 'All questions and citations verified.',
@@ -290,8 +290,8 @@ export const ReviewModerationView: React.FC = () => {
                 {quiz.status === 'APPROVED' && (
                   <button
                     type="button"
-                    onClick={() => {
-                      const res = submitModeratorAction({
+                    onClick={async () => {
+                      const res = await submitModeratorAction({
                         quizId: quiz.id,
                         targetStatus: 'REGISTRATION_OPEN',
                         note: modNotes[quiz.id] || 'Configuration and 24h cutoff verified.',
