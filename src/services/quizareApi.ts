@@ -344,6 +344,13 @@ export interface ApiCategoryProposal {
   status: "PENDING" | "APPROVED" | "REJECTED"; proposedByName?: string;
   decisionNote?: string;
 }
+export interface ApiAdminTransaction {
+  id: string; quizId: string; userId: string; provider: string; status: string;
+  reference: string; amountMinor: number; currency: string; createdAtMs: number;
+}
+export async function fetchAdminTransactions(): Promise<ApiAdminTransaction[]> {
+  return (await apiRequest<{ transactions: ApiAdminTransaction[] }>("/v1/admin/transactions")).transactions;
+}
 export async function fetchAdminUsers(): Promise<ApiAdminUser[]> {
   return (await apiRequest<{ users: ApiAdminUser[] }>("/v1/admin/users")).users;
 }
