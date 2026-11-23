@@ -411,58 +411,18 @@ service cloud.firestore {
     match /quiz_attempts/{attemptId} {
       allow get: if isValidId(attemptId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
-      allow create: if isValidId(attemptId)
-        && isVerifiedUser()
-        && isValidAttempt(incoming())
-        && incoming().id == attemptId
-        && incoming().userId == request.auth.uid
-        && incoming().status == 'IN_PROGRESS'
-        && incoming().focusLossCount == 0
-        && incoming().startedAt == request.time
-        && incoming().updatedAt == request.time
-        && isQuizLive(incoming().quizId)
-        && hasQuizRegistration(incoming().quizId, request.auth.uid);
-      allow update: if isValidId(attemptId)
-        && isSignedIn()
-        && isValidAttempt(incoming())
-        && (
-          isAdmin() || (
-            existing().userId == request.auth.uid
-            && existing().status == 'IN_PROGRESS'
-            && incoming().status in ['IN_PROGRESS', 'SUBMITTED']
-            && incoming().userId == existing().userId
-            && incoming().quizId == existing().quizId
-            && incoming().startedAt == existing().startedAt
-            && incoming().updatedAt == request.time
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'focusLossCount', 'updatedAt'])
-          )
-        );
-      allow delete: if false;
+      // Attempt creation, timers, progression and completion are server-authoritative.
+      allow create, update, delete: if false;
     }
+
 
     match /quiz_answers/{answerId} {
       allow get: if isValidId(answerId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
-      allow create: if isValidId(answerId)
-        && isVerifiedUser()
-        && isValidAnswer(incoming())
-        && incoming().id == answerId
-        && answerId == (incoming().attemptId + '_' + incoming().questionId)
-        && incoming().userId == request.auth.uid
-        && incoming().submittedAt == request.time
-        && exists(/databases/$(database)/documents/quiz_attempts/$(incoming().attemptId))
-        && get(/databases/$(database)/documents/quiz_attempts/$(incoming().attemptId)).data.userId == request.auth.uid
-        && get(/databases/$(database)/documents/quiz_attempts/$(incoming().attemptId)).data.quizId == incoming().quizId
-        && get(/databases/$(database)/documents/quiz_attempts/$(incoming().attemptId)).data.status == 'IN_PROGRESS'
-        && isQuizLive(incoming().quizId)
-        && hasQuizRegistration(incoming().quizId, request.auth.uid)
-        && exists(/databases/$(database)/documents/quizzes/$(incoming().quizId)/questions/$(incoming().questionId))
-        && (incoming().selectedOptionIndex == -1 ||
-          incoming().selectedOptionIndex < get(/databases/$(database)/documents/quizzes/$(incoming().quizId)/questions/$(incoming().questionId)).data.options.size())
-        && incoming().responseMs <=
-          get(/databases/$(database)/documents/quizzes/$(incoming().quizId)/questions/$(incoming().questionId)).data.timerSeconds * 1000;
-      allow update, delete: if false;
+      // Answer acceptance and timing validation are performed by the trusted API.
+      allow create, update, delete: if false;
     }
+
 
     match /quiz_results/{resultId} {
       allow get: if isValidId(resultId) && (existing().finalized == true || isOwner(existing().userId) || isAdmin());
