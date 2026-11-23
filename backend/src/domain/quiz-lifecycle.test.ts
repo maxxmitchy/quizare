@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { canModerateQuiz, canReviewQuiz, canSubmitQuiz, createQuizDocument, validateCreateQuizInput } from "./quiz-lifecycle.js";
+import { canModerateQuiz, canReviewQuiz, canSubmitQuiz, createQuizDocument, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
 
-const validInput = () => ({
+const validInput = (): CreateQuizInput => ({
   title: "A proper pharmacology challenge",
   description: "A reviewed competitive assessment for clinical professionals.",
   categoryId: "cat-medical",
@@ -34,13 +34,13 @@ const validInput = () => ({
 
 describe("trusted quiz lifecycle domain", () => {
   it("accepts a complete valid quiz draft", () => {
-    assert.equal(validateCreateQuizInput(validInput()).ok, true);
+    assert.equal(validateCreateQuizInput(validInput(), "creator-1").ok, true);
   });
 
   it("rejects creators appointing themselves", () => {
     const input = validInput();
     input.reviewerId = "creator-1";
-    assert.equal(validateCreateQuizInput(input).ok, false);
+    assert.equal(validateCreateQuizInput(input, "creator-1").ok, false);
   });
 
   it("rejects a shared reviewer and moderator", () => {
