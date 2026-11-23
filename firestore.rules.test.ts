@@ -16,10 +16,12 @@ test('firestore.rules exists and enforces rules_version 2 + default deny catch-a
   assert.match(rules, /match \/{document=\*\*\} \{\s+allow read, write: if false;/);
 });
 
-test('Dirty Dozen #1 & #2: Bootstrapped admin requires email_verified == true and no self-role escalation', () => {
+test('Privileged roles are custom-claim-only and legacy role documents are immutable', () => {
   const rules = fs.readFileSync(rulesPath, 'utf8');
-  assert.match(rules, /request\.auth\.token\.email_verified == true/);
-  assert.match(rules, /match \/user_roles\/\{userId\}[\s\S]*?allow create, update: if isValidId\(userId\) && isAdmin\(\)/);
+  assert.match(rules, /request\\.auth\\.token\\.email_verified == true/);
+  assert.match(rules, /request\\.auth\\.token\\.roles\\.hasAny\\(\\['ADMIN'\\]\\)/);
+  assert.match(rules, /match \\/user_roles\\/\\{userId\\}[\\s\\S]*?allow read, write: if false;/);
+  assert.doesNotMatch(rules, /request\\.auth\\.token\\.email ==/);
 });
 
 test('Dirty Dozen #3 & #4: PII subcollection and answer_keys strictly isolated from non-owners/participants', () => {
@@ -114,6 +116,13 @@ test('Trusted result lifecycle composite queries have declared Firestore indexes
   assert.equal(hasIndex('transactions', ['quizId', 'status']), true);
 });
 
+
+
+test('Category documents are read-only to browser clients and proposals are server moderated', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  const categories = rules.match(/match \/categories\/\{categoryId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  assert.match(categories, /allow create, update, delete: if false;/);
+});
 
 test('Community discussions, comments and reports are server-written and immutable to browser clients', () => {
   const rules = fs.readFileSync(rulesPath, 'utf8');
