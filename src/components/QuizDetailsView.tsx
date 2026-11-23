@@ -360,8 +360,6 @@ export const QuizDetailsView: React.FC = () => {
             </div>
           </div>
 
-          {/* Sandbox Payment Checkout Modal Drawer */}
-}
         </aside>
       </section>
 
