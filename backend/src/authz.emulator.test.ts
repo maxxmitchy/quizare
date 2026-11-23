@@ -163,8 +163,8 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const moderationMatrix = await Promise.all([
     request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(participant)).send({ decision: "APPROVED", note: "" }),
     request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(reviewer)).send({ decision: "APPROVED", note: "" }),
-    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(moderator)).send({ decision: "APPROVED", note: "" }),
     request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(assignedModerator)).send({ decision: "APPROVED", note: "" }),
+    request(app).post(`/v1/quizzes/quiz_global_mod_${suffix}/moderation`).set(auth(moderator)).send({ decision: "APPROVED", note: "" }),
   ]);
   assert.deepEqual(moderationMatrix.map((response) => response.status), [403, 403, 200, 200]);
 
@@ -187,6 +187,9 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.deepEqual(targetRecord.customClaims?.roles, ["LEGACY", "REVIEWER", "MODERATOR"]);
   assert.equal(targetRecord.customClaims?.admin, false);
   assert.equal(targetRecord.customClaims?.betaTester, true);
+
+  const staleTokenResponse = await request(app).get("/v1/me").set(auth(target));
+  assert.equal(staleTokenResponse.status, 401);
 
   const promotedToken = await signIn(target.email, target.password);
   const promotedIdentity = await request(app).get("/v1/me").set({ Authorization: `Bearer ${promotedToken}` });
