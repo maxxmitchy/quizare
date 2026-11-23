@@ -17,9 +17,10 @@ const hasRole = (user: Actor, role: ManagedRole) =>
   user.admin === true || (Array.isArray(user.roles) && user.roles.includes(role));
 const isAdmin = (user: Actor) => hasRole(user, "ADMIN");
 const isModerator = (user: Actor) => isAdmin(user) || hasRole(user, "MODERATOR");
-const hasAdminClaim = (user: { customClaims?: Record<string, unknown> }) =>
-  user.customClaims?.admin === true ||
-  (Array.isArray(user.customClaims?.roles) && user.customClaims.roles.includes("ADMIN"));
+const hasAdminClaim = (user: { customClaims?: Record<string, unknown> }): boolean => {
+  const claims = user.customClaims ?? {};
+  return claims.admin === true || (Array.isArray(claims.roles) && claims.roles.includes("ADMIN"));
+};
 
 async function hasAnotherAdministrator(excludedUid: string): Promise<boolean> {
   let pageToken: string | undefined;
