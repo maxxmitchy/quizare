@@ -57,7 +57,7 @@ const isInt = (value: unknown, min: number, max: number): value is number =>
 const validId = (value: unknown): value is string =>
   typeof value === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(value);
 
-export function validateCreateQuizInput(raw: unknown): Validation<CreateQuizInput> {
+export function validateCreateQuizInput(raw: unknown, creatorId?: string): Validation<CreateQuizInput> {
   if (!isRecord(raw)) return { ok: false, message: "A quiz payload is required." };
   const q = raw;
   if (!isText(q.title, 5, 120)) return { ok: false, message: "Quiz title must be between 5 and 120 characters." };
@@ -71,6 +71,7 @@ export function validateCreateQuizInput(raw: unknown): Validation<CreateQuizInpu
   if (!isText(q.currency, 3, 6) || !/^[A-Za-z]{3}$/.test(q.currency)) return { ok: false, message: "A valid three-letter currency code is required." };
   if (!validId(q.reviewerId) || !validId(q.moderatorId)) return { ok: false, message: "Independent reviewer and moderator assignments are required." };
   if (q.reviewerId === q.moderatorId) return { ok: false, message: "Reviewer and moderator must be different people." };
+  if (creatorId && (q.reviewerId === creatorId || q.moderatorId === creatorId)) return { ok: false, message: "Creators cannot appoint themselves as reviewer or moderator." };
   if (!isRecord(q.prizeSplit) || !isInt(q.prizeSplit.firstPercent, 0, 100) || !isInt(q.prizeSplit.secondPercent, 0, 100) || !isInt(q.prizeSplit.thirdPercent, 0, 100)) return { ok: false, message: "Prize split must use whole percentages." };
   const split = q.prizeSplit.firstPercent + q.prizeSplit.secondPercent + q.prizeSplit.thirdPercent;
   if (split !== 100 || q.prizeSplit.firstPercent < q.prizeSplit.secondPercent || q.prizeSplit.secondPercent < q.prizeSplit.thirdPercent) return { ok: false, message: "Prize split must total 100% and descend from first to third place." };
