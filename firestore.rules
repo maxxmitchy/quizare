@@ -431,50 +431,8 @@ service cloud.firestore {
           isBootstrappedAdmin()
         )
       );
-      allow create: if isValidId(quizId)
-        && isVerifiedUser()
-        && isValidQuiz(incoming())
-        && incoming().id == quizId
-        && incoming().creatorId == request.auth.uid
-        && incoming().status == 'DRAFT'
-        && incoming().registeredCount == 0
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isValidId(quizId)
-        && isSignedIn()
-        && isValidQuiz(incoming())
-        && incoming().id == existing().id
-        && incoming().creatorId == existing().creatorId
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && existing().status != 'COMPLETED'
-        && existing().status != 'RESULTS_FINALIZED'
-        && (
-          isAdmin() ||
-          (
-            request.auth.uid == existing().creatorId
-            && existing().status in ['DRAFT', 'CHANGES_REQUESTED']
-            && incoming().status in ['DRAFT', 'SUBMITTED_FOR_REVIEW']
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'title', 'description', 'categoryId', 'difficulty', 'visibility', 'status',
-              'reviewerId', 'moderatorId', 'startTimeMs', 'registrationDeadlineMs',
-              'questionTimerSeconds', 'entryFeeMinor', 'questionCount', 'updatedAt'
-            ])
-          ) ||
-          (
-            request.auth.uid == existing().reviewerId
-            && existing().status in ['SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS']
-            && incoming().status in ['REVIEW_IN_PROGRESS', 'CHANGES_REQUESTED', 'APPROVED']
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-          ) ||
-          (
-            request.auth.uid == existing().moderatorId
-            && existing().status in ['APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN']
-            && incoming().status in ['PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'SUSPENDED']
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-          )
-        );
-      allow delete: if isValidId(quizId) && isAdmin();
+      // All quiz creation, edits and lifecycle transitions are performed by the trusted API.
+      allow create, update, delete: if false;
 
       match /questions/{questionId} {
         // Public discovery never exposes question content before the live round.
@@ -486,12 +444,8 @@ service cloud.firestore {
           isQuizCreator(quizId) || isQuizReviewer(quizId) || isAdmin() ||
           (isQuizLive(quizId) && hasQuizRegistration(quizId, request.auth.uid))
         );
-        allow create, update: if isValidId(quizId) && isValidId(questionId)
-          && isValidQuestion(incoming())
-          && incoming().id == questionId
-          && incoming().quizId == quizId
-          && (isQuizCreator(quizId) || isAdmin());
-        allow delete: if isValidId(quizId) && isValidId(questionId) && (isQuizCreator(quizId) || isAdmin());
+        // Question pools are written only by the trusted API.
+        allow create, update, delete: if false;
       }
 
       // Answer keys MUST remain invisible to participants
@@ -500,12 +454,8 @@ service cloud.firestore {
           isQuizCreator(quizId) || isQuizReviewer(quizId) || isAdmin()
         );
         allow list: if isBootstrappedAdmin();
-        allow create, update: if isValidId(quizId) && isValidId(questionId)
-          && isValidAnswerKey(incoming())
-          && incoming().questionId == questionId
-          && incoming().quizId == quizId
-          && (isQuizCreator(quizId) || isAdmin());
-        allow delete: if isValidId(quizId) && isValidId(questionId) && (isQuizCreator(quizId) || isAdmin());
+        // Correct answers are written only by the trusted API.
+        allow create, update, delete: if false;
       }
     }
 
@@ -514,16 +464,8 @@ service cloud.firestore {
         existing().reviewerId == request.auth.uid || isQuizCreator(existing().quizId) || isAdmin()
       );
       allow list: if isSignedIn() && (resource.data.reviewerId == request.auth.uid || isBootstrappedAdmin());
-      allow create: if isValidId(reviewId) && isSignedIn() && isValidReview(incoming())
-        && incoming().id == reviewId
-        && (incoming().reviewerId == request.auth.uid || isAdmin())
-        && incoming().updatedAt == request.time;
-      allow update: if isValidId(reviewId) && isSignedIn() && isValidReview(incoming())
-        && incoming().id == existing().id
-        && incoming().quizId == existing().quizId
-        && (isAdmin() || (existing().reviewerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['decision', 'summaryNote', 'updatedAt'])))
-        && incoming().updatedAt == request.time;
-      allow delete: if isValidId(reviewId) && isAdmin();
+      // Review decisions are recorded by the trusted API only.
+      allow create, update, delete: if false;
     }
 
     match /quiz_moderation/{moderationId} {
@@ -531,16 +473,8 @@ service cloud.firestore {
         existing().moderatorId == request.auth.uid || isQuizCreator(existing().quizId) || isAdmin()
       );
       allow list: if isSignedIn() && (resource.data.moderatorId == request.auth.uid || isBootstrappedAdmin());
-      allow create: if isValidId(moderationId) && isSignedIn() && isValidModeration(incoming())
-        && incoming().id == moderationId
-        && (incoming().moderatorId == request.auth.uid || isAdmin())
-        && incoming().updatedAt == request.time;
-      allow update: if isValidId(moderationId) && isSignedIn() && isValidModeration(incoming())
-        && incoming().id == existing().id
-        && incoming().quizId == existing().quizId
-        && (isAdmin() || (existing().moderatorId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['decision', 'notes', 'updatedAt'])))
-        && incoming().updatedAt == request.time;
-      allow delete: if isValidId(moderationId) && isAdmin();
+      // Moderation decisions are recorded by the trusted API only.
+      allow create, update, delete: if false;
     }
 
     match /quiz_invitations/{inviteId} {
@@ -548,12 +482,8 @@ service cloud.firestore {
         existing().creatorId == request.auth.uid || isAdmin()
       );
       allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isBootstrappedAdmin());
-      allow create: if isValidId(inviteId) && isVerifiedUser() && isValidInvitation(incoming())
-        && incoming().id == inviteId
-        && incoming().creatorId == request.auth.uid
-        && incoming().createdAt == request.time;
-      allow update: if false;
-      allow delete: if isValidId(inviteId) && (existing().creatorId == request.auth.uid || isAdmin());
+      // Invitation secrets are issued and changed by the trusted API only.
+      allow create, update, delete: if false;
     }
 
     match /quiz_registrations/{registrationId} {
