@@ -41,11 +41,14 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
   let moderatorProfile: FirebaseFirestore.DocumentData | undefined;
   let categoryData: FirebaseFirestore.DocumentData | undefined;
   try {
-    const [reviewerSnapshot, moderatorSnapshot, categorySnapshot] = await Promise.all([
+    const [creatorSnapshot, reviewerSnapshot, moderatorSnapshot, categorySnapshot] = await Promise.all([
+      adminDb.collection("users").doc(user.uid).get(),
       adminDb.collection("users").doc(input.reviewerId).get(),
       adminDb.collection("users").doc(input.moderatorId).get(),
       adminDb.collection("categories").doc(input.categoryId).get(),
     ]);
+    if (!creatorSnapshot.exists) return fail(res, 422, "CREATOR_PROFILE_MISSING", "Complete your QUIZARE profile before creating a competition.");
+    if (creatorSnapshot.data()?.suspended === true) return fail(res, 403, "ACCOUNT_SUSPENDED", "Suspended accounts cannot create competitions.");
     if (!reviewerSnapshot.exists || !moderatorSnapshot.exists) return fail(res, 422, "ASSIGNEE_NOT_FOUND", "Reviewer and moderator must be registered QUIZARE members.");
     reviewerProfile = reviewerSnapshot.data();
     moderatorProfile = moderatorSnapshot.data();
@@ -148,7 +151,12 @@ quizzesRouter.post("/:quizId/submit", asyncRoute(async (req, res) => {
     if (!canSubmitQuiz(quiz.status, quiz.creatorId, user.uid)) throw Object.assign(new Error("Only the creator can submit a draft or requested changes."), { status: 403, code: "SUBMISSION_FORBIDDEN" });
     const questions = await tx.get(ref.collection("questions"));
     const keys = await tx.get(ref.collection("answer_keys"));
-    if (questions.empty || questions.size !== keys.size) throw Object.assign(new Error("Every question must have a protected answer key before submission."), { status: 422, code: "QUESTION_SET_INCOMPLETE" });
+    const category = await tx.get(adminDb.collection("categories").doc(String(quiz.categoryId)));
+    if (!category.exists || category.data()?.moderationStatus !== "APPROVED") throw Object.assign(new Error("The quiz category must be approved before independent review."), { status: 422, code: "CATEGORY_NOT_APPROVED" });
+    if (quiz.registrationDeadlineMs <= Date.now() || quiz.startTimeMs <= Date.now()) throw Object.assign(new Error("The registration deadline has passed or the competition has already started."), { status: 409, code: "REGISTRATION_WINDOW_CLOSED" });
+    const questionIds = new Set(questions.docs.map((item) => item.id));
+    const keysMatch = keys.size === questionIds.size && keys.docs.every((item) => questionIds.has(item.id));
+    if (questions.empty || questions.size !== Number(quiz.questionCount) || !keysMatch) throw Object.assign(new Error("Every question must have exactly one matching protected answer key before submission."), { status: 422, code: "QUESTION_SET_INCOMPLETE" });
     tx.update(ref, { status: "SUBMITTED_FOR_REVIEW", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
     tx.set(adminDb.collection("quiz_reviews").doc(ref.id), {
       id: ref.id, quizId: ref.id, reviewerId: quiz.reviewerId,
