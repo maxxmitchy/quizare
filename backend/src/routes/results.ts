@@ -11,8 +11,9 @@ resultsRouter.use(requireAuth, requireVerifiedEmail);
 const fail = (res: import("express").Response, status: number, code: string, message: string) =>
   res.status(status).json({ error: { code, message } });
 
-function isQuizModerator(quiz: FirebaseFirestore.DocumentData, uid: string, isAdmin: boolean) {
-  return isAdmin || quiz.moderatorId === uid;
+function isQuizModerator(quiz: FirebaseFirestore.DocumentData, uid: string, user: NonNullable<Express.Request["firebaseUser"]>) {
+  const roles = Array.isArray(user.roles) ? user.roles : [];
+  return user.admin === true || roles.includes("ADMIN") || roles.includes("MODERATOR") || quiz.moderatorId === uid;
 }
 
 async function loadQuiz(quizId: string) {
@@ -43,7 +44,7 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     const uid = req.firebaseUser!.uid;
     const { snapshot, quiz } = await loadQuiz(String(req.params.quizId ?? ""));
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
-    if (!isQuizModerator(quiz, uid, req.firebaseUser?.admin === true)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed competition moderator can review and finalize results.");
+    if (!isQuizModerator(quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed competition moderator can review and finalize results.");
     const [attempts, results, registrations, flaggedCases] = await Promise.all([
       adminDb.collection("quiz_attempts").where("quizId", "==", snapshot.id).limit(450).get(),
       adminDb.collection("quiz_results").where("quizId", "==", snapshot.id).limit(450).get(),
