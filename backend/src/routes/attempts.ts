@@ -88,7 +88,10 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     const now = Date.now();
     const questionOrder = shuffled(questions);
     await adminDb.runTransaction(async (tx) => {
-      const current = await tx.get(attemptRef);
+      const [current, currentQuiz] = await Promise.all([tx.get(attemptRef), tx.get(quizRef)]);
+      if (!currentQuiz.exists || currentQuiz.data()?.status !== "LIVE") {
+        throw Object.assign(new Error("This competition has closed and is no longer accepting new attempts."), { status: 409, code: "COMPETITION_NOT_LIVE" });
+      }
       if (current.exists) return;
       tx.create(attemptRef, {
         id: attemptId,
