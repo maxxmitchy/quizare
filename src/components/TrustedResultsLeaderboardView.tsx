@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Clock3, LoaderCircle, ShieldCheck, Trophy } from "lucide-react";
 import { formatMinorCurrency } from "../config/brand";
 import { useQuizare } from "../services/QuizareContext";
+import type { QuizStatus } from "../types/domain";
 import {
   closeCompetitionForResults, fetchMyResults, fetchResultReviewWorkspace, submitFairPlayAppealThroughApi,
   fetchVerifiedLeaderboard, finalizeCompetitionResults, resolveCompetitionTie,
@@ -15,7 +16,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const isAdmin = currentUser?.roles.includes("ADMIN") ?? false;
   const isModerator = Boolean(currentUser && quiz && (isAdmin || quiz.moderatorId === currentUser.uid));
   const [workspace, setWorkspace] = useState<ApiResultReviewWorkspace | null>(null);
-  const [remoteStatus, setRemoteStatus] = useState<string | null>(null);
+  const [remoteStatus, setRemoteStatus] = useState<QuizStatus | null>(null);
   const [leaderboard, setLeaderboard] = useState<ApiLeaderboardEntry[]>([]);
   const [myResults, setMyResults] = useState<ApiModerationResult[]>([]);
   const [loading, setLoading] = useState(true);
