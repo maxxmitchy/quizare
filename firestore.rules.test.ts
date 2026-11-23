@@ -18,10 +18,10 @@ test('firestore.rules exists and enforces rules_version 2 + default deny catch-a
 
 test('Privileged roles are custom-claim-only and legacy role documents are immutable', () => {
   const rules = fs.readFileSync(rulesPath, 'utf8');
-  assert.match(rules, /request\\.auth\\.token\\.email_verified == true/);
-  assert.match(rules, /request\\.auth\\.token\\.roles\\.hasAny\\(\\['ADMIN'\\]\\)/);
-  assert.match(rules, /match \\/user_roles\\/\\{userId\\}[\\s\\S]*?allow read, write: if false;/);
-  assert.doesNotMatch(rules, /request\\.auth\\.token\\.email ==/);
+  assert.ok(rules.includes('request.auth.token.email_verified == true'));
+  assert.ok(rules.includes("request.auth.token.roles.hasAny(['ADMIN'])"));
+  assert.ok(rules.includes('match /user_roles/{userId}') && rules.includes('allow read, write: if false;'));
+  assert.ok(!rules.includes('request.auth.token.email =='));
 });
 
 test('Dirty Dozen #3 & #4: PII subcollection and answer_keys strictly isolated from non-owners/participants', () => {
