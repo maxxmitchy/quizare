@@ -55,10 +55,10 @@ gcloud run deploy quizare-api \
   --region YOUR_CLOUD_RUN_REGION \
   --service-account YOUR_RUNTIME_SERVICE_ACCOUNT \
   --set-env-vars NODE_ENV=production,FIREBASE_PROJECT_ID=cryptic-ward-440ks,CORS_ORIGINS=https://YOUR_QUIZARE_WEB_ORIGIN \
-  --no-allow-unauthenticated
+  --allow-unauthenticated
 ``
 
-The Cloud Run service should be reachable by the browser through an authenticated application gateway or a deliberately public HTTPS endpoint protected by Firebase ID-token verification at the API layer. For the current browser client, configure Cloud Run ingress/access so the frontend can reach the service; do not rely on Cloud Run IAM authentication for end-user browser requests.
+The service has a public HTTPS endpoint so the browser can reach it. This does not make protected data public: every application route under /v1 must verify a Firebase ID token. Health endpoints intentionally remain public. Do not put sensitive operations on an unprotected route.
 
 5. Store future payment secrets in Secret Manager and expose them to the service only when the Paystack integration is implemented. Do not add secrets to environment files committed to Git.
 6. Configure uptime monitoring against `/health/live` and alert on 5xx rates and instance failures.
