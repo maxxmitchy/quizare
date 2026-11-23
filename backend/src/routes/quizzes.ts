@@ -130,10 +130,8 @@ quizzesRouter.post("/:quizId/submit", asyncRoute(async (req, res) => {
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
     const quiz = snap.data()!;
     if (!canSubmitQuiz(quiz.status, quiz.creatorId, user.uid)) throw Object.assign(new Error("Only the creator can submit a draft or requested changes."), { status: 403, code: "SUBMISSION_FORBIDDEN" });
-    const [questions, keys] = await Promise.all([
-      tx.get(ref.collection("questions")),
-      tx.get(ref.collection("answer_keys")),
-    ]);
+    const questions = await tx.get(ref.collection("questions"));
+    const keys = await tx.get(ref.collection("answer_keys"));
     if (questions.empty || questions.size !== keys.size) throw Object.assign(new Error("Every question must have a protected answer key before submission."), { status: 422, code: "QUESTION_SET_INCOMPLETE" });
     tx.update(ref, { status: "SUBMITTED_FOR_REVIEW", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
     tx.set(adminDb.collection("quiz_reviews").doc(ref.id), {
