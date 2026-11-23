@@ -124,6 +124,7 @@ quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
 
 quizzesRouter.post("/:quizId/submit", asyncRoute(async (req, res) => {
   const user = actor(req);
+  if (!user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before submitting a quiz.");
   const ref = adminDb.collection("quizzes").doc(req.params.quizId);
   await adminDb.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
@@ -148,6 +149,7 @@ quizzesRouter.post("/:quizId/submit", asyncRoute(async (req, res) => {
 
 quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
   const user = actor(req);
+  if (!user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before reviewing a competition.");
   const decision = req.body?.decision as ReviewDecision;
   const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
   const flags = Array.isArray(req.body?.flags) ? req.body.flags.slice(0, 200).filter((flag: unknown) => typeof flag === "object" && flag !== null && typeof (flag as Record<string, unknown>).questionId === "string" && typeof (flag as Record<string, unknown>).reason === "string").map((flag: Record<string, unknown>) => ({ questionId: String(flag.questionId).slice(0, 128), flaggedBy: user.uid, reason: String(flag.reason).slice(0, 500), ...(typeof flag.suggestedEdit === "string" ? { suggestedEdit: flag.suggestedEdit.slice(0, 500) } : {}), resolved: flag.resolved === true })) : [];
@@ -177,6 +179,7 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
 
 quizzesRouter.post("/:quizId/moderation", asyncRoute(async (req, res) => {
   const user = actor(req);
+  if (!user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before moderating a competition.");
   const decision = req.body?.decision as ModerationDecision;
   const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
   if (!["APPROVED", "REJECTED", "SUSPENDED", "ESCALATED"].includes(decision)) return fail(res, 400, "INVALID_MODERATION_DECISION", "Choose APPROVED, REJECTED, SUSPENDED or ESCALATED.");
@@ -191,6 +194,7 @@ quizzesRouter.post("/:quizId/moderation", asyncRoute(async (req, res) => {
     if (decision === "APPROVED" && (quiz.registrationDeadlineMs <= Date.now() || quiz.startTimeMs <= Date.now())) throw Object.assign(new Error("The registration deadline has passed or the competition has already started."), { status: 409, code: "REGISTRATION_WINDOW_CLOSED" });
     tx.update(ref, {
       status: targetStatus, moderatorApproved: decision === "APPROVED",
+      ...(decision === "REJECTED" ? { reviewerApproved: false } : {}),
       moderationNote: note, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now(),
     });
     tx.set(adminDb.collection("quiz_moderation").doc(ref.id), {
