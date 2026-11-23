@@ -55,9 +55,13 @@ describe("QUIZARE API foundation", () => {
   it("protects quiz workspace and member-directory routes with Firebase authentication", async () => {
     const mine = await request(app).get("/v1/quizzes/mine");
     const directory = await request(app).get("/v1/users/eligible");
+    const registrations = await request(app).get("/v1/registrations/mine");
+    const register = await request(app).post("/v1/quizzes/quiz_test/register").send({});
     const create = await request(app).post("/v1/quizzes").send({});
     assert.equal(mine.status, 401);
     assert.equal(directory.status, 401);
+    assert.equal(registrations.status, 401);
+    assert.equal(register.status, 401);
     assert.equal(create.status, 401);
   });
 
