@@ -389,7 +389,7 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [x] Separate liveness from readiness: `/health/live` confirms the HTTP process is serving; `/health/ready` now performs a read-only Firestore document lookup through Firebase Admin.
 - [x] Return HTTP 503 with a generic dependency error when Firestore readiness fails; do not expose IAM, credential, or provider details.
 - [x] Add injectable readiness probes and tests for both healthy and unavailable dependency outcomes.
-- [ ] Pull the latest `main` and run backend typecheck, tests, and build locally.
+- [x] Pull the latest `main` and run backend typecheck, tests, and build locally (29/29 backend tests passed; zero npm audit vulnerabilities).
 - [ ] Once billing is separately authorized, provision a least-privilege Cloud Run runtime identity, deploy, and verify the real readiness probe against `quizare-prod`.
 
-**Status:** Readiness implementation committed to `main`; local verification is pending. No billing account was linked, no APIs were enabled, and no Cloud Run resources were created.
+**Status:** Readiness implementation is committed and locally verified. The injected tests verify both successful and failed dependency probes; production IAM/Firestore connectivity remains unverified until a Cloud Run runtime identity is provisioned and deployed. No billing account was linked, no APIs were enabled, and no Cloud Run resources were created.
