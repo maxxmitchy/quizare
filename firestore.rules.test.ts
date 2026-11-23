@@ -98,3 +98,17 @@ test('Verified result and leaderboard reads are limited to owners or published r
   assert.match(leaderboardBlock, /existing\(\)\.status == 'FINALIZED'/);
   assert.match(leaderboardBlock, /allow create, update, delete: if isAdmin\(\);/);
 });
+
+
+test('Trusted result lifecycle composite queries have declared Firestore indexes', () => {
+  const indexes = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'firestore.indexes.json'), 'utf8')) as {
+    indexes: { collectionGroup: string; fields: { fieldPath: string; order?: string }[] }[];
+  };
+  const hasIndex = (collectionGroup: string, fields: string[]) =>
+    indexes.indexes.some((index) =>
+      index.collectionGroup === collectionGroup &&
+      fields.every((field) => index.fields.some((item) => item.fieldPath === field))
+    );
+  assert.equal(hasIndex('quiz_attempts', ['quizId', 'status']), true);
+  assert.equal(hasIndex('transactions', ['quizId', 'status']), true);
+});
