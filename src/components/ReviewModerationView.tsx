@@ -92,10 +92,10 @@ export const ReviewModerationView: React.FC = () => {
   const fairPlayQueue = isFirebaseAuthenticated ? trustedFairPlayCases : demoFairPlayQueue;
 
   useEffect(() => {
-    if (isGlobalModerator && !hasReviewerRole && reviewQueue.length === 0) {
+    if (moderationQueue.length > 0 && !hasReviewerRole && reviewQueue.length === 0) {
       setWorkspaceTab('moderator');
     }
-  }, [currentUser?.uid, isGlobalModerator, hasReviewerRole, reviewQueue.length]);
+  }, [currentUser?.uid, hasReviewerRole, moderationQueue.length, reviewQueue.length]);
 
   const handleFairPlayDecision = async (
     item: FairPlayQueueItem,
