@@ -225,6 +225,8 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
         tieBreakerRule: tieRule,
         prizeSplit: quiz.prizeSplit ?? { firstPercent: 60, secondPercent: 25, thirdPercent: 15 },
       }, poolMinor);
+      const winnerProfileRef = entries[0] ? adminDb.collection("users").doc(entries[0].userId) : null;
+      const winnerProfile = winnerProfileRef ? await tx.get(winnerProfileRef) : null;
       tx.create(leaderboardRef, {
         id: quizId, quizId, status: "FINALIZED", entries,
         participantCount: entries.length, disqualifiedCount: candidates.length - entries.length,
@@ -234,6 +236,9 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
       });
       for (const item of resultSnapshots.docs) {
         tx.update(item.ref, { finalized: true, finalizedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      }
+      if (winnerProfileRef && winnerProfile?.exists) {
+        tx.update(winnerProfileRef, { quizzesWon: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
       }
       for (const entry of entries.slice(0, 3)) {
         if (entry.prizeAllocationMinor <= 0) continue;
