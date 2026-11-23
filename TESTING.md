@@ -23,7 +23,14 @@ QUIZARE is fully testable locally without live Paystack/Flutterwave keys or prod
    - Starts the local Auth Emulator (port 9099) and Firestore Emulator (port 8080) under the isolated `demo-quizare` project.
    - Exercises administrator-only and moderator-only endpoints, assigned reviewer/moderator permissions, private quiz metadata and answer-key boundaries, custom-claim promotion/revocation, stale-token rejection, suspension/reinstatement, and email-verification enforcement.
    - Creates and removes isolated test users and Firestore fixtures. Does not connect to or mutate `quizare-prod`.
-6. **End-to-End Browser Verification (Playwright):**
+6. **Production Runtime Data Integrity:**
+   - Start with a clean browser profile and an empty test Firebase project.
+   - Confirm discovery contains no fabricated quizzes, users, or participant counts; empty states are shown until real public quiz documents exist.
+   - Confirm signed-out visitors can read only published public quizzes permitted by Firestore rules.
+   - Confirm sign-in does not introduce sample users, seeded registrations, synthetic leaderboard rows, fabricated FairPlay cases, discussions, reports, or audit entries.
+   - Confirm live attempts and results use only the trusted API; no client-generated competitor or leaderboard data is displayed.
+   - Confirm API/Firestore failures never fall back to demo records.
+7. **End-to-End Browser Verification (Playwright):**
    - Desktop (`1440×900`) and Mobile (`390×844`) responsive audits
    - Discovery filtering -> authenticated free registration -> server-timed competition -> moderator verification -> published leaderboard
    - Creator Wizard -> persistent API quiz creation -> Reviewer/Moderator Approval
