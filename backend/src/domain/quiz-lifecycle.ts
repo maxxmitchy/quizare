@@ -1,0 +1,141 @@
+import { randomUUID } from "node:crypto";
+
+export const QUIZ_STATUSES = [
+  "DRAFT", "SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS", "CHANGES_REQUESTED",
+  "APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED",
+  "LIVE", "COMPLETED", "RESULTS_FINALIZED", "SUSPENDED",
+] as const;
+export type QuizStatus = typeof QUIZ_STATUSES[number];
+export type ReviewDecision = "APPROVED" | "CHANGES_REQUESTED";
+export type ModerationDecision = "APPROVED" | "REJECTED" | "SUSPENDED" | "ESCALATED";
+
+export interface QuizQuestionInput {
+  id?: string;
+  prompt: string;
+  options: string[];
+  difficulty: "FOUNDATIONAL" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
+  timerSeconds: number;
+  categoryTag?: string;
+  imageUrl?: string;
+  includeInPool?: boolean;
+  correctOptionIndex: number;
+  explanation: string;
+  sourceReference: string;
+}
+
+export interface CreateQuizInput {
+  title: string;
+  description: string;
+  categoryId: string;
+  categoryName: string;
+  difficulty: "FOUNDATIONAL" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
+  visibility: "PUBLIC" | "PRIVATE";
+  startTimeMs: number;
+  questionTimerSeconds: number;
+  entryFeeMinor: number;
+  currency: string;
+  prizeSplit: { firstPercent: number; secondPercent: number; thirdPercent: number };
+  scoringConfig: { pointsPerCorrect: number; negativeMarking: number; tieBreakerRule: "FASTEST_TOTAL_TIME" | "EARLIEST_SUBMISSION" | "MODERATOR_REVIEW" };
+  tags: string[];
+  reviewerId: string;
+  reviewerName: string;
+  moderatorId: string;
+  moderatorName: string;
+  inviteCode?: string;
+  questions: QuizQuestionInput[];
+  submitImmediately?: boolean;
+}
+
+export interface Validation<T> { ok: true; value: T } | { ok: false; message: string };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isText = (value: unknown, min: number, max: number): value is string =>
+  typeof value === "string" && value.trim().length >= min && value.trim().length <= max;
+const isInt = (value: unknown, min: number, max: number): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
+const validId = (value: unknown): value is string =>
+  typeof value === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(value);
+
+export function validateCreateQuizInput(raw: unknown): Validation<CreateQuizInput> {
+  if (!isRecord(raw)) return { ok: false, message: "A quiz payload is required." };
+  const q = raw;
+  if (!isText(q.title, 5, 120)) return { ok: false, message: "Quiz title must be between 5 and 120 characters." };
+  if (!isText(q.description, 10, 1200)) return { ok: false, message: "Quiz description must be between 10 and 1,200 characters." };
+  if (!validId(q.categoryId) || !isText(q.categoryName, 2, 80)) return { ok: false, message: "A valid quiz category is required." };
+  if (!["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"].includes(String(q.difficulty))) return { ok: false, message: "Invalid difficulty." };
+  if (!["PUBLIC", "PRIVATE"].includes(String(q.visibility))) return { ok: false, message: "Invalid visibility." };
+  if (!isInt(q.startTimeMs, Date.now() + 86_400_000 + 1, Number.MAX_SAFE_INTEGER)) return { ok: false, message: "Quiz start time must be more than 24 hours in the future." };
+  if (!isInt(q.questionTimerSeconds, 5, 10)) return { ok: false, message: "Question timer must be between 5 and 10 seconds." };
+  if (!isInt(q.entryFeeMinor, 0, 10_000_000)) return { ok: false, message: "Entry fee is outside platform limits." };
+  if (!isText(q.currency, 3, 6)) return { ok: false, message: "A valid currency is required." };
+  if (!validId(q.reviewerId) || !validId(q.moderatorId)) return { ok: false, message: "Independent reviewer and moderator assignments are required." };
+  if (q.reviewerId === q.moderatorId) return { ok: false, message: "Reviewer and moderator must be different people." };
+  if (!isRecord(q.prizeSplit) || !isInt(q.prizeSplit.firstPercent, 0, 100) || !isInt(q.prizeSplit.secondPercent, 0, 100) || !isInt(q.prizeSplit.thirdPercent, 0, 100)) return { ok: false, message: "Prize split must use whole percentages." };
+  const split = q.prizeSplit.firstPercent + q.prizeSplit.secondPercent + q.prizeSplit.thirdPercent;
+  if (split !== 100 || q.prizeSplit.firstPercent < q.prizeSplit.secondPercent || q.prizeSplit.secondPercent < q.prizeSplit.thirdPercent) return { ok: false, message: "Prize split must total 100% and descend from first to third place." };
+  if (!isRecord(q.scoringConfig) || !isInt(q.scoringConfig.pointsPerCorrect, 1, 1000) || !isInt(q.scoringConfig.negativeMarking, 0, 1000) || !["FASTEST_TOTAL_TIME", "EARLIEST_SUBMISSION", "MODERATOR_REVIEW"].includes(String(q.scoringConfig.tieBreakerRule))) return { ok: false, message: "Invalid scoring configuration." };
+  if (!Array.isArray(q.tags) || q.tags.length > 20 || !q.tags.every((tag) => isText(tag, 1, 40))) return { ok: false, message: "Quiz tags are invalid." };
+  if (!Array.isArray(q.questions) || q.questions.length < 1 || q.questions.length > 200) return { ok: false, message: "A quiz must contain between 1 and 200 questions." };
+  for (let i = 0; i < q.questions.length; i += 1) {
+    const item = q.questions[i];
+    if (!isRecord(item) || !isText(item.prompt, 5, 600)) return { ok: false, message: `Question ${i + 1}: prompt must be between 5 and 600 characters.` };
+    if (!Array.isArray(item.options) || item.options.length < 2 || item.options.length > 6 || !item.options.every((o) => isText(o, 1, 240)) || new Set(item.options.map((o) => String(o).trim().toLowerCase())).size !== item.options.length) return { ok: false, message: `Question ${i + 1}: provide 2–6 distinct non-empty options.` };
+    if (!["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"].includes(String(item.difficulty))) return { ok: false, message: `Question ${i + 1}: invalid difficulty.` };
+    if (!isInt(item.timerSeconds, 5, 10)) return { ok: false, message: `Question ${i + 1}: timer must be between 5 and 10 seconds.` };
+    if (!isInt(item.correctOptionIndex, 0, item.options.length - 1)) return { ok: false, message: `Question ${i + 1}: correct answer must reference an existing option.` };
+    if (!isText(item.explanation, 1, 800)) return { ok: false, message: `Question ${i + 1}: explanation is required and must be 800 characters or fewer.` };
+    if (!isText(item.sourceReference, 1, 280)) return { ok: false, message: `Question ${i + 1}: source reference is required.` };
+  }
+  if (q.visibility === "PRIVATE" && !isText(q.inviteCode, 6, 24)) return { ok: false, message: "Private challenges require an invitation code." };
+  const value = q as unknown as CreateQuizInput;
+  return { ok: true, value };
+}
+
+export function createQuizDocument(input: CreateQuizInput, creator: { uid: string; displayName: string }, now: number) {
+  const id = `quiz_${randomUUID().replace(/-/g, "")}`;
+  const deadline = input.startTimeMs - 86_400_000;
+  const questions = input.questions.map((question, index) => {
+    const questionId = question.id && validId(question.id) ? question.id : `question_${randomUUID().replace(/-/g, "")}`;
+    return {
+      publicQuestion: {
+        id: questionId, quizId: id, prompt: question.prompt.trim(),
+        options: question.options.map((option) => option.trim()),
+        difficulty: question.difficulty, timerSeconds: question.timerSeconds,
+        orderIndex: index, categoryTag: question.categoryTag?.trim().slice(0, 60) || "General",
+        ...(question.imageUrl ? { imageUrl: question.imageUrl } : {}),
+        includeInPool: question.includeInPool !== false,
+      },
+      answerKey: {
+        questionId, quizId: id, correctOptionIndex: question.correctOptionIndex,
+        explanation: question.explanation.trim(), sourceReference: question.sourceReference.trim(),
+      },
+    };
+  });
+  const quiz = {
+    id, title: input.title.trim(), description: input.description.trim(),
+    categoryId: input.categoryId, categoryName: input.categoryName.trim(),
+    difficulty: input.difficulty, visibility: input.visibility,
+    status: input.submitImmediately ? "SUBMITTED_FOR_REVIEW" : "DRAFT",
+    creatorId: creator.uid, creatorName: creator.displayName,
+    reviewerId: input.reviewerId, reviewerName: input.reviewerName,
+    moderatorId: input.moderatorId, moderatorName: input.moderatorName,
+    startTimeMs: input.startTimeMs, registrationDeadlineMs: deadline,
+    questionTimerSeconds: input.questionTimerSeconds, entryFeeMinor: input.entryFeeMinor,
+    currency: input.currency.toUpperCase(), questionCount: questions.length,
+    registeredCount: 0, prizeSplit: input.prizeSplit, scoringConfig: input.scoringConfig,
+    tags: input.tags.map((tag) => tag.trim()), reviewerApproved: false,
+    moderatorApproved: false, questionFlags: [], createdAtMs: now, updatedAtMs: now,
+  };
+  return { quiz, questions, inviteCode: input.visibility === "PRIVATE" ? input.inviteCode : undefined };
+}
+
+export function canSubmitQuiz(status: QuizStatus, creatorId: string, actorId: string): boolean {
+  return creatorId === actorId && ["DRAFT", "CHANGES_REQUESTED"].includes(status);
+}
+export function canReviewQuiz(status: QuizStatus, reviewerId: string, actorId: string): boolean {
+  return reviewerId === actorId && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(status);
+}
+export function canModerateQuiz(status: QuizStatus, moderatorId: string, actorId: string, reviewerApproved: boolean): boolean {
+  return moderatorId === actorId && reviewerApproved && status === "APPROVED";
+}
