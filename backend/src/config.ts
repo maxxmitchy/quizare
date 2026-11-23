@@ -1,3 +1,5 @@
+import "dotenv/config";
+
 const parseOrigins = (value: string | undefined): string[] =>
   (value ?? "")
     .split(",")
@@ -5,6 +7,10 @@ const parseOrigins = (value: string | undefined): string[] =>
     .filter(Boolean);
 
 const nodeEnv = process.env.NODE_ENV ?? "development";
+const parsedPort = Number.parseInt(process.env.PORT ?? "8080", 10);
+if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65_535) {
+  throw new Error("PORT must be a valid TCP port between 1 and 65535.");
+}
 const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
 
 if (nodeEnv === "production" && !projectId) {
@@ -19,7 +25,7 @@ if (nodeEnv === "production" && allowedOrigins.length === 0) {
 export const config = Object.freeze({
   nodeEnv,
   isProduction: nodeEnv === "production",
-  port: Number.parseInt(process.env.PORT ?? "8080", 10),
+  port: parsedPort,
   projectId,
   allowedOrigins,
   jsonLimit: "32kb",
