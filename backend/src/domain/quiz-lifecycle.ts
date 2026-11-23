@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 export const QUIZ_STATUSES = [
   "DRAFT", "SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS", "CHANGES_REQUESTED",
@@ -99,7 +99,6 @@ export function validateCreateQuizInput(raw: unknown): Validation<CreateQuizInpu
     if (!isText(item.explanation, 0, 800)) return { ok: false, message: `Question ${i + 1}: explanation is required and must be 800 characters or fewer.` };
     if (!isText(item.sourceReference, 1, 280)) return { ok: false, message: `Question ${i + 1}: source reference is required.` };
   }
-  if (q.visibility === "PRIVATE" && (!isText(q.inviteCode, 6, 24) || !/^[A-Za-z0-9_-]+$/.test(q.inviteCode))) return { ok: false, message: "Private challenges require an invitation code." };
   const value = q as unknown as CreateQuizInput;
   return { ok: true, value };
 }
@@ -139,7 +138,8 @@ export function createQuizDocument(input: CreateQuizInput, creator: { uid: strin
     tags: input.tags.map((tag) => tag.trim()), reviewerApproved: false,
     moderatorApproved: false, questionFlags: [], createdAtMs: now, updatedAtMs: now,
   };
-  return { quiz, questions, inviteCode: input.visibility === "PRIVATE" ? input.inviteCode : undefined };
+  const inviteCode = input.visibility === "PRIVATE" ? randomBytes(9).toString("base64url").slice(0, 12).toUpperCase() : undefined;
+  return { quiz, questions, inviteCode };
 }
 
 export function canSubmitQuiz(status: QuizStatus, creatorId: string, actorId: string): boolean {
