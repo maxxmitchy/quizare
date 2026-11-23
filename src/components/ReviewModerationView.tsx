@@ -23,11 +23,9 @@ export const ReviewModerationView: React.FC = () => {
     isFirebaseAuthenticated,
     quizzes,
     questionsByQuiz,
-    fairPlayCases,
     getAnswerKeysForAuthorizedActor,
     submitReviewerAction,
     submitModeratorAction,
-    resolveFairPlayCase,
     showToast,
   } = useQuizare();
 
@@ -50,9 +48,6 @@ export const ReviewModerationView: React.FC = () => {
   const moderationQueue = quizzes.filter((q) =>
     (q.moderatorId === currentUser?.uid || isGlobalModerator) && ['APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE', 'COMPLETED'].includes(q.status)
   );
-  const demoFairPlayQueue: FairPlayQueueItem[] = fairPlayCases
-    .filter((item) => isGlobalModerator || moderationQueue.some((quiz) => quiz.id === item.quizId))
-    .map((item) => ({ ...item }));
   const completedModerationQuizIds = moderationQueue
     .filter((quiz) => ['COMPLETED'].includes(quiz.status))
     .map((quiz) => quiz.id)
@@ -89,7 +84,7 @@ export const ReviewModerationView: React.FC = () => {
     return () => { active = false; };
   }, [isFirebaseAuthenticated, completedModerationQuizIds]);
 
-  const fairPlayQueue = isFirebaseAuthenticated ? trustedFairPlayCases : demoFairPlayQueue;
+  const fairPlayQueue = trustedFairPlayCases;
 
   useEffect(() => {
     if (moderationQueue.length > 0 && !hasReviewerRole && reviewQueue.length === 0) {
@@ -102,25 +97,18 @@ export const ReviewModerationView: React.FC = () => {
     decision: 'CLEARED' | 'DISQUALIFIED',
     note: string,
   ) => {
-    if (isFirebaseAuthenticated) {
-      try {
-        const result = await reviewParticipantResult(item.quizId, item.attemptId, decision, note);
-        setTrustedFairPlayCases((previous) => previous.map((entry) =>
-          entry.attemptId === item.attemptId
-            ? { ...entry, status: decision === 'CLEARED' ? 'CLEARED_BY_MODERATOR' : 'DISQUALIFIED_BY_MODERATOR', moderatorDecisionNote: note }
-            : entry
-        ));
-        showToast(result.message, 'success');
-      } catch (error) {
-        showToast(error instanceof Error ? error.message : 'Unable to save the trusted FairPlay decision.', 'error');
-      }
-      return;
+    if (!isFirebaseAuthenticated) { showToast('Sign in with a moderator account to review FairPlay evidence.', 'error'); return; }
+    try {
+      const result = await reviewParticipantResult(item.quizId, item.attemptId, decision, note);
+      setTrustedFairPlayCases((previous) => previous.map((entry) =>
+        entry.attemptId === item.attemptId
+          ? { ...entry, status: decision === 'CLEARED' ? 'CLEARED_BY_MODERATOR' : 'DISQUALIFIED_BY_MODERATOR', moderatorDecisionNote: note }
+          : entry
+      ));
+      showToast(result.message, 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to save the trusted FairPlay decision.', 'error');
     }
-    resolveFairPlayCase(
-      item.attemptId,
-      decision === 'CLEARED' ? 'CLEARED_BY_MODERATOR' : 'DISQUALIFIED_BY_MODERATOR',
-      note,
-    );
   };
 
   const handleAddFlag = (quizId: string, questionId: string) => {
