@@ -296,7 +296,7 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       totalQuestions: (attempt.questionOrder as string[]).length,
       completedAtMs,
       finalized: false,
-      completionStatus: "PENDING_VERIFICATION",
+      completionStatus: Number(attempt.focusLossCount ?? 0) >= 3 ? "UNDER_REVIEW" : "PENDING_VERIFICATION",
       focusLossCount: Number(attempt.focusLossCount ?? 0),
     };
     const resultRef = adminDb.collection("quiz_results").doc(attemptRef.id);
