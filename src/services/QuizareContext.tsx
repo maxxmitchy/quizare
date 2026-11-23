@@ -263,15 +263,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const unsubQuizzes = onSnapshot(
       publicQuizzesQuery,
       (snapshot) => {
-        if (snapshot.empty) return;
         const remoteQuizzes: Quiz[] = snapshot.docs.map((d) => d.data() as Quiz);
-        setQuizzes((prev) => {
-          const map = new Map(prev.map((q) => [q.id, q]));
-          for (const rq of remoteQuizzes) {
-            if (rq.id && rq.title) map.set(rq.id, rq);
-          }
-          return Array.from(map.values());
-        });
+        setQuizzes(remoteQuizzes.filter((quiz) => quiz.id && quiz.title));
       },
       (err) => {
         handleFirestoreError(err, OperationType.LIST, 'quizzes');
