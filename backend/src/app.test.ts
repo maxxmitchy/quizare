@@ -48,7 +48,10 @@ describe("QUIZARE API foundation", () => {
     const follow = await request(app).post("/v1/community/discussions/thread_test/follow").send({});
     const report = await request(app).post("/v1/community/reports").send({ targetType: "DISCUSSION", targetId: "thread_test", reason: "This needs review." });
     const queue = await request(app).get("/v1/community/reports");
-    for (const response of [reads, create, reply, follow, report, queue]) assert.equal(response.status, 401);
+    const adminUsers = await request(app).get("/v1/admin/users");
+    const audit = await request(app).get("/v1/admin/audit");
+    const proposals = await request(app).post("/v1/admin/categories/proposals").send({ name: "Test category", description: "A category proposal for authorization coverage." });
+    for (const response of [reads, create, reply, follow, report, queue, adminUsers, audit, proposals]) assert.equal(response.status, 401);
   });
 
   it("returns only verified identity claims for a valid token", async () => {
@@ -56,7 +59,7 @@ describe("QUIZARE API foundation", () => {
     protectedApp.get("/me", createRequireAuth(async (token) => {
       assert.equal(token, "valid-test-token");
       return { uid: "user-123", email: "person@example.com", email_verified: true, roles: ["REVIEWER"] } as unknown as DecodedIdToken;
-    }), (req, res) => res.json({ uid: req.firebaseUser?.uid, roles: req.firebaseUser?.roles }));
+    }, false), (req, res) => res.json({ uid: req.firebaseUser?.uid, roles: req.firebaseUser?.roles }));
     const response = await request(protectedApp).get("/me").set("Authorization", "Bearer valid-test-token");
     assert.equal(response.status, 200);
     assert.deepEqual(response.body, { uid: "user-123", roles: ["REVIEWER"] });
