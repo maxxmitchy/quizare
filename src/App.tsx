@@ -50,7 +50,7 @@ const QuizareShell: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
-              {(currentUser?.roles.includes('ADMIN') || currentUser?.roles.includes('MODERATOR')) && (
+              {currentUser && (currentUser.roles.includes('ADMIN') || currentUser.roles.includes('MODERATOR')) && (
                 <button
                   type="button"
                   onClick={() => navigate('admin')}
