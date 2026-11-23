@@ -11,7 +11,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsx --test src/app.test.ts src/domain/quiz-lifecycle.test.ts src/domain/profile.test.ts src/domain/attempt-scoring.test.ts",
+    "test": "tsx --test src/app.test.ts src/domain/quiz-lifecycle.test.ts src/domain/profile.test.ts src/domain/attempt-scoring.test.ts src/domain/results.test.ts",
     "seed:categories": "tsx scripts/seed-categories.ts",
     "admin:bootstrap": "tsx scripts/bootstrap-admin.ts"
   },
