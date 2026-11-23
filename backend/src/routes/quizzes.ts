@@ -35,14 +35,27 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
   if (!validation.ok) return fail(res, 400, "INVALID_QUIZ", validation.message);
   const input = validation.value;
   if (input.reviewerId === user.uid || input.moderatorId === user.uid) return fail(res, 400, "CONFLICT_OF_INTEREST", "Creators cannot appoint themselves as reviewer or moderator.");
+  let reviewerProfile: FirebaseFirestore.DocumentData | undefined;
+  let moderatorProfile: FirebaseFirestore.DocumentData | undefined;
+  let categoryData: FirebaseFirestore.DocumentData | undefined;
   try {
-    const [reviewer, moderator] = await Promise.all([adminDb.collection("users").doc(input.reviewerId).get(), adminDb.collection("users").doc(input.moderatorId).get()]);
-    if (!reviewer.exists || !moderator.exists) return fail(res, 422, "ASSIGNEE_NOT_FOUND", "Reviewer and moderator must be registered QUIZARE members.");
+    const [reviewerSnapshot, moderatorSnapshot, categorySnapshot] = await Promise.all([
+      adminDb.collection("users").doc(input.reviewerId).get(),
+      adminDb.collection("users").doc(input.moderatorId).get(),
+      adminDb.collection("categories").doc(input.categoryId).get(),
+    ]);
+    if (!reviewerSnapshot.exists || !moderatorSnapshot.exists) return fail(res, 422, "ASSIGNEE_NOT_FOUND", "Reviewer and moderator must be registered QUIZARE members.");
+    reviewerProfile = reviewerSnapshot.data();
+    moderatorProfile = moderatorSnapshot.data();
+    if (reviewerProfile?.suspended === true || moderatorProfile?.suspended === true) return fail(res, 422, "ASSIGNEE_SUSPENDED", "Suspended members cannot be appointed to governance roles.");
+    if (!categorySnapshot.exists || categorySnapshot.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved category before saving this quiz.");
+    categoryData = categorySnapshot.data();
   } catch {
-    return fail(res, 503, "ASSIGNEE_LOOKUP_FAILED", "Unable to verify the appointed QUIZARE members. Please retry.");
+    return fail(res, 503, "REFERENCE_LOOKUP_FAILED", "Unable to verify quiz category and appointed members. Please retry.");
   }
-  const categorySnapshot = await adminDb.collection("categories").doc(input.categoryId).get();
-  if (!categorySnapshot.exists || categorySnapshot.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved category before saving this quiz.");
+  input.reviewerName = typeof reviewerProfile?.displayName === "string" ? reviewerProfile.displayName : "Independent Reviewer";
+  input.moderatorName = typeof moderatorProfile?.displayName === "string" ? moderatorProfile.displayName : "Competition Moderator";
+  if (input.categoryId !== "cat-custom" && typeof categoryData?.name === "string") input.categoryName = categoryData.name;
   const { quiz, questions, inviteCode } = createQuizDocument(input, user, Date.now());
   const batch = adminDb.batch();
   const quizRef = adminDb.collection("quizzes").doc(quiz.id);
