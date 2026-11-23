@@ -24,6 +24,35 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   return payload as T;
 }
 
+export interface ApiMemberProfile {
+  uid: string;
+  displayName: string;
+  handle: string;
+  bio: string;
+  email: string | null;
+  emailVerified: boolean;
+  roles: UserProfile["roles"];
+  quizzesPlayed: number;
+  quizzesWon: number;
+  totalEarningsMinor?: number;
+  suspended?: boolean;
+}
+
+export async function fetchMyProfile(): Promise<ApiMemberProfile> {
+  return apiRequest<ApiMemberProfile>("/v1/me/profile");
+}
+
+export async function updateMyProfile(input: {
+  displayName: string;
+  handle: string;
+  bio: string;
+}): Promise<ApiMemberProfile> {
+  return apiRequest<ApiMemberProfile>("/v1/me/profile", {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
 export interface ApiQuizWorkspace {
   quizzes: Quiz[];
   questionsByQuiz: Record<string, QuizQuestionPublic[]>;
