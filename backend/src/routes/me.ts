@@ -43,7 +43,7 @@ meRouter.get("/profile", async (req, res, next) => {
   try {
     const user = req.firebaseUser!;
     const ref = adminDb.collection("users").doc(user.uid);
-    const profile = await adminDb.runTransaction(async (tx) => {
+    await adminDb.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
       if (snapshot.exists) {
         const existing = snapshot.data()!;
@@ -85,8 +85,9 @@ meRouter.get("/profile", async (req, res, next) => {
         updatedAt: FieldValue.serverTimestamp(),
       };
       tx.create(ref, initialProfile);
-      return initialProfile;
     });
+    const profileSnapshot = await ref.get();
+    const profile = profileSnapshot.data()!;
     return res.status(200).json({
       ...profile,
       createdAt: profile.createdAt?.toDate?.().toISOString?.() ?? null,
