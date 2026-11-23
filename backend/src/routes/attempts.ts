@@ -33,17 +33,37 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     const attemptId = `att_${createHash("sha256").update(`${quizId}:${uid}`).digest("hex").slice(0, 40)}`;
     const attemptRef = adminDb.collection("quiz_attempts").doc(attemptId);
 
-    const [quizSnapshot, registrationSnapshot, profileSnapshot] = await Promise.all([
+    const [initialQuizSnapshot, registrationSnapshot, profileSnapshot] = await Promise.all([
       quizRef.get(), registrationRef.get(), profileRef.get(),
     ]);
-    if (!quizSnapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
+    if (!initialQuizSnapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
     if (!registrationSnapshot.exists || !["FREE_CONFIRMED", "VERIFIED_PAID"].includes(String(registrationSnapshot.data()?.paymentStatus))) {
       return fail(res, 403, "REGISTRATION_REQUIRED", "A confirmed registration is required to enter this competition.");
     }
     if (!profileSnapshot.exists || profileSnapshot.data()?.suspended === true) {
       return fail(res, 403, "ACCOUNT_UNAVAILABLE", "This account is not eligible to enter the competition.");
     }
-    const quiz = quizSnapshot.data()!;
+
+    let quizSnapshot = initialQuizSnapshot;
+    let quiz = quizSnapshot.data()!;
+    if (["REGISTRATION_OPEN", "REGISTRATION_CLOSED"].includes(String(quiz.status)) && Number(quiz.startTimeMs) <= Date.now()) {
+      await adminDb.runTransaction(async (tx) => {
+        const current = await tx.get(quizRef);
+        if (!current.exists) return;
+        const currentQuiz = current.data()!;
+        if (["REGISTRATION_OPEN", "REGISTRATION_CLOSED"].includes(String(currentQuiz.status)) && Number(currentQuiz.startTimeMs) <= Date.now()) {
+          tx.update(quizRef, { status: "LIVE", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
+          tx.create(adminDb.collection("audit_logs").doc(), {
+            actorId: uid, actorName: String(profileSnapshot.data()?.displayName ?? "QUIZARE member"),
+            action: "QUIZ_AUTO_STARTED", targetId: quizId,
+            summary: "Competition entered its scheduled live window.",
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+      });
+      quizSnapshot = await quizRef.get();
+      quiz = quizSnapshot.data()!;
+    }
     if (quiz.status !== "LIVE" || Number(quiz.startTimeMs) > Date.now()) {
       return fail(res, 409, "COMPETITION_NOT_LIVE", "This competition is not live yet.");
     }
