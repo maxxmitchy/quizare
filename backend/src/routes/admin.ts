@@ -17,6 +17,20 @@ const hasRole = (user: Actor, role: ManagedRole) =>
   user.admin === true || (Array.isArray(user.roles) && user.roles.includes(role));
 const isAdmin = (user: Actor) => hasRole(user, "ADMIN");
 const isModerator = (user: Actor) => isAdmin(user) || hasRole(user, "MODERATOR");
+const hasAdminClaim = (user: { customClaims?: Record<string, unknown> }) =>
+  user.customClaims?.admin === true ||
+  (Array.isArray(user.customClaims?.roles) && user.customClaims.roles.includes("ADMIN"));
+
+async function hasAnotherAdministrator(excludedUid: string): Promise<boolean> {
+  let pageToken: string | undefined;
+  do {
+    const page = await adminAuth.listUsers(1000, pageToken);
+    if (page.users.some((user) => user.uid !== excludedUid && hasAdminClaim(user))) return true;
+    pageToken = page.pageToken;
+  } while (pageToken);
+  return false;
+}
+
 const actorName = (user: Actor) => clean(user.name || user.email?.split("@")[0] || "QUIZARE administrator", 80);
 const audit = (actor: Actor, action: string, targetId: string, summary: string) => ({
   actorId: actor.uid, actorName: actorName(actor), action, targetId, summary,
@@ -78,20 +92,38 @@ adminRouter.patch("/users/:uid/roles", async (req, res, next) => {
     }
     const nextRoles = [...new Set(req.body.roles as ManagedRole[])];
     const target = await adminAuth.getUser(uid);
-    if (target.disabled || !target.emailVerified) return fail(res, 422, "ACCOUNT_NOT_ELIGIBLE", "Only active, email-verified accounts can hold privileged roles.");
     const currentClaims = target.customClaims ?? {};
-    const preservedRoles = Array.isArray(currentClaims.roles) ? currentClaims.roles.filter((role): role is string => typeof role === "string" && !roles.includes(role as ManagedRole)) : [];
+    const currentRoles = Array.isArray(currentClaims.roles) ? currentClaims.roles.filter((role): role is string => typeof role === "string") : [];
+    const wasAdmin = currentClaims.admin === true || currentRoles.includes("ADMIN");
+    const willAdmin = nextRoles.includes("ADMIN");
+    if (nextRoles.length > 0 && (target.disabled || !target.emailVerified)) {
+      return fail(res, 422, "ACCOUNT_NOT_ELIGIBLE", "Only active, email-verified accounts can hold privileged roles.");
+    }
+    if (wasAdmin && !willAdmin && !(await hasAnotherAdministrator(uid))) {
+      return fail(res, 409, "LAST_ADMIN_PROTECTED", "Assign administrator access to another eligible account before revoking the final administrator.");
+    }
+    const preservedRoles = currentRoles.filter((role) => !roles.includes(role as ManagedRole));
     const claimsRoles = [...new Set([...preservedRoles, ...nextRoles])];
-    const nextClaims = { ...currentClaims, roles: claimsRoles, admin: nextRoles.includes("ADMIN") };
-    await adminAuth.setCustomUserClaims(uid, nextClaims);
-    await adminAuth.revokeRefreshTokens(uid);
+    const nextClaims = { ...currentClaims, roles: claimsRoles, admin: willAdmin };
     const batch = adminDb.batch();
     const assignmentRef = adminDb.collection("role_assignments").doc(uid);
     batch.set(assignmentRef, {
       uid, roles: nextRoles, updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
     });
     batch.create(adminDb.collection("audit_logs").doc(), audit(actor, "USER_ROLES_UPDATED", uid, `Updated privileged roles for ${uid}: ${nextRoles.join(", ") || "none"}.`));
-    await batch.commit();
+    try {
+      await adminAuth.setCustomUserClaims(uid, nextClaims);
+      await adminAuth.revokeRefreshTokens(uid);
+      await batch.commit();
+    } catch (error) {
+      try {
+        await adminAuth.setCustomUserClaims(uid, currentClaims);
+        await adminAuth.revokeRefreshTokens(uid);
+      } catch (rollbackError) {
+        console.error("Role assignment rollback failed; manual reconciliation required.", { uid, rollbackError });
+      }
+      throw error;
+    }
     return res.json({ uid, roles: nextRoles, message: "Role assignments updated. The member must refresh their Firebase ID token." });
   } catch (error) { next(error); }
 });
@@ -106,7 +138,7 @@ adminRouter.patch("/users/:uid/suspension", async (req, res, next) => {
     if (!uid || uid === actor.uid) return fail(res, 400, "SELF_SUSPENSION_BLOCKED", "Administrators cannot suspend or reinstate their own account.");
     if (typeof suspended !== "boolean" || (suspended && reason.length < 8)) return fail(res, 400, "INVALID_SUSPENSION", "Provide a suspension state and a reason of at least eight characters when suspending.");
     const target = await adminAuth.getUser(uid);
-    if (suspended && target.customClaims?.admin === true) return fail(res, 409, "ADMIN_SUSPENSION_REQUIRES_TRANSFER", "Transfer administrator access before suspending this administrator.");
+    if (suspended && hasAdminClaim(target)) return fail(res, 409, "ADMIN_SUSPENSION_REQUIRES_TRANSFER", "Transfer administrator access before suspending this administrator.");
     await adminAuth.updateUser(uid, { disabled: suspended });
     if (suspended) await adminAuth.revokeRefreshTokens(uid);
     const batch = adminDb.batch();
