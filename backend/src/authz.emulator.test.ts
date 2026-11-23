@@ -57,16 +57,25 @@ async function createActor(label: string, roles: string[] = [], extraClaims: Rec
 
 const auth = (actor: Actor) => ({ Authorization: `Bearer ${actor.token}` });
 
-async function seedQuiz(id: string, reviewerId: string, moderatorId: string, status: string, reviewerApproved = false) {
-  await adminDb.collection("quizzes").doc(id).set({
+async function seedQuiz(id: string, reviewerId: string, moderatorId: string, status: string, reviewerApproved = false, visibility: "PUBLIC" | "PRIVATE" = "PUBLIC") {
+  const quizRef = adminDb.collection("quizzes").doc(id);
+  await quizRef.set({
     id, title: `Authorization fixture ${id}`, description: "A fixture used for role-boundary integration tests.",
     categoryId: `cat_authz_${suffix}`, categoryName: "Test", difficulty: "INTERMEDIATE",
-    visibility: "PUBLIC", status, creatorId: `creator_${suffix}`, reviewerId, moderatorId,
+    visibility, status, creatorId: `creator_${suffix}`, reviewerId, moderatorId,
     reviewerApproved, moderatorApproved: false,
     startTimeMs: Date.now() + 72 * 60 * 60 * 1000,
     registrationDeadlineMs: Date.now() + 48 * 60 * 60 * 1000,
     questionTimerSeconds: 8, entryFeeMinor: 0, currency: "NGN",
     questionCount: 1, registeredCount: 0, createdAtMs: Date.now(), updatedAtMs: Date.now(),
+  });
+  await quizRef.collection("questions").doc("question_one").set({
+    id: "question_one", quizId: id, prompt: "Which option is correct?", options: ["A", "B", "C", "D"],
+    difficulty: "INTERMEDIATE", timerSeconds: 8, orderIndex: 0,
+  });
+  await quizRef.collection("answer_keys").doc("question_one").set({
+    questionId: "question_one", quizId: id, correctOptionIndex: 1,
+    explanation: "Fixture explanation.", sourceReference: "Fixture source",
   });
 }
 
@@ -148,6 +157,20 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     .set(auth(participant))
     .send({ name: `Member proposal ${suffix}`, description: "A valid category proposal submitted by an ordinary member." });
   assert.equal(proposalSubmission.status, 201);
+
+  await seedQuiz(`quiz_private_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "DRAFT", false, "PRIVATE");
+  const privateReadMatrix = await Promise.all([
+    request(app).get(`/v1/quizzes/quiz_private_${suffix}`).set(auth(participant)),
+    request(app).get(`/v1/quizzes/quiz_private_${suffix}`).set(auth(assignedReviewer)),
+    request(app).get(`/v1/quizzes/quiz_private_${suffix}`).set(auth(assignedModerator)),
+    request(app).get(`/v1/quizzes/quiz_private_${suffix}`).set(auth(admin)),
+  ]);
+  assert.deepEqual(privateReadMatrix.map((response) => response.status), [404, 200, 200, 200]);
+  assert.equal(privateReadMatrix[1].body.questions.length, 1);
+  assert.equal(privateReadMatrix[1].body.answerKeys.length, 1);
+  assert.equal(privateReadMatrix[2].body.questions.length, 0);
+  assert.equal(privateReadMatrix[2].body.answerKeys.length, 0);
+  assert.equal(privateReadMatrix[3].body.answerKeys.length, 1);
 
   await seedQuiz(`quiz_review_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "SUBMITTED_FOR_REVIEW");
   const reviewMatrix = await Promise.all([
