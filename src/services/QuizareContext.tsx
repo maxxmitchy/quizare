@@ -380,7 +380,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const signInWithGoogle = async () => {
     const cred = await signInWithPopup(auth, googleProvider);
-    await fetchMyProfile();
     setAuthModalOpen(false);
     showToast(`Signed in as ${cred.user.displayName || cred.user.email}`, 'success');
   };
