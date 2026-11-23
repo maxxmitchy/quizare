@@ -3,7 +3,8 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { config } from "./config.js";
-import { healthRouter } from "./routes/health.js";
+import { adminDb } from "./firebase.js";
+import { createHealthRouter, type FirestoreReadinessProbe } from "./routes/health.js";
 import { meRouter } from "./routes/me.js";
 import { quizzesRouter } from "./routes/quizzes.js";
 import { usersRouter } from "./routes/users.js";
@@ -13,7 +14,17 @@ import { resultsRouter } from "./routes/results.js";
 import { communityRouter } from "./routes/community.js";
 import { adminRouter } from "./routes/admin.js";
 
-export const createApp = () => {
+export type AppDependencies = {
+  firestoreReadinessProbe?: FirestoreReadinessProbe;
+};
+
+const defaultFirestoreReadinessProbe: FirestoreReadinessProbe = async () => {
+  // A read-only point lookup verifies Firestore reachability and the runtime
+  // identity's read permission without creating or mutating a health document.
+  await adminDb.doc("_system/health").get();
+};
+
+export const createApp = (dependencies: AppDependencies = {}) => {
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
@@ -35,7 +46,7 @@ export const createApp = () => {
   app.use(express.json({ limit: config.jsonLimit, strict: true }));
 
   app.get("/", (_req, res) => res.status(200).json({ service: "quizare-api", version: "v1" }));
-  app.use("/health", healthRouter);
+  app.use("/health", createHealthRouter(dependencies.firestoreReadinessProbe ?? defaultFirestoreReadinessProbe));
 
   app.use("/v1", rateLimit({
     windowMs: config.rateLimitWindowMs,
