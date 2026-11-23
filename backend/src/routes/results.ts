@@ -73,10 +73,10 @@ resultsRouter.post("/quizzes/:quizId/close", async (req, res, next) => {
     if (quiz.status === "COMPLETED" || quiz.status === "RESULTS_FINALIZED") return res.json({ message: "Competition is already closed.", status: quiz.status });
     if (quiz.status !== "LIVE") return fail(res, 409, "COMPETITION_NOT_LIVE", "Only a live competition can be closed.");
     const [activeAttempts, profile] = await Promise.all([
-      adminDb.collection("quiz_attempts").where("quizId", "==", snapshot.id).where("status", "==", "IN_PROGRESS").limit(10).get(),
+      adminDb.collection("quiz_attempts").where("quizId", "==", snapshot.id).where("status", "==", "IN_PROGRESS").limit(1).get(),
       adminDb.collection("users").doc(uid).get(),
     ]);
-    if (!activeAttempts.empty) return fail(res, 409, "ATTEMPTS_STILL_ACTIVE", `${activeAttempts.size} participant attempt(s) are still in progress. Allow them to finish before closing.`);
+    if (!activeAttempts.empty) return fail(res, 409, "ATTEMPTS_STILL_ACTIVE", "At least one participant attempt is still in progress. Allow all active participants to finish before closing.");
     await ref.update({ status: "COMPLETED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
     await adminDb.collection("audit_logs").add({
       actorId: uid, actorName: String(profile.data()?.displayName ?? "Competition Moderator"),
@@ -103,8 +103,9 @@ resultsRouter.post("/quizzes/:quizId/attempts/:attemptId/review", async (req, re
     const resultRef = adminDb.collection("quiz_results").doc(attemptId);
     const attemptRef = adminDb.collection("quiz_attempts").doc(attemptId);
     const profileRef = adminDb.collection("users").doc(uid);
+    const fairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${attemptId}`);
     const result = await adminDb.runTransaction(async (tx) => {
-      const [resultSnapshot, attemptSnapshot, profileSnapshot] = await Promise.all([tx.get(resultRef), tx.get(attemptRef), tx.get(profileRef)]);
+      const [resultSnapshot, attemptSnapshot, profileSnapshot, fairPlaySnapshot] = await Promise.all([tx.get(resultRef), tx.get(attemptRef), tx.get(profileRef), tx.get(fairPlayRef)]);
       if (!resultSnapshot.exists || !attemptSnapshot.exists || attemptSnapshot.data()?.quizId !== quizId || resultSnapshot.data()?.quizId !== quizId) {
         throw Object.assign(new Error("Participant result not found for this competition."), { status: 404, code: "RESULT_NOT_FOUND" });
       }
@@ -114,6 +115,14 @@ resultsRouter.post("/quizzes/:quizId/attempts/:attemptId/review", async (req, re
       const status = decision === "CLEARED" ? "VERIFIED" : "DISQUALIFIED";
       tx.update(resultRef, { completionStatus: status, moderatorDecision: decision, moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       tx.update(attemptRef, { status: decision === "CLEARED" ? "VERIFIED" : "DISQUALIFIED", updatedAt: FieldValue.serverTimestamp() });
+      if (fairPlaySnapshot.exists) {
+        tx.update(fairPlayRef, {
+          status: decision === "CLEARED" ? "CLEARED_BY_MODERATOR" : "DISQUALIFIED_BY_MODERATOR",
+          moderatorDecisionNote: note,
+          resolvedBy: uid,
+          resolvedAt: FieldValue.serverTimestamp(),
+        });
+      }
       tx.create(adminDb.collection("audit_logs").doc(), {
         actorId: uid, actorName: String(profileSnapshot.data()?.displayName ?? "Competition Moderator"),
         action: `RESULT_${decision}`, targetId: attemptId,
@@ -231,6 +240,38 @@ resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
     const board = await adminDb.collection("leaderboards").doc(quizId).get();
     if (!board.exists || board.data()?.status !== "FINALIZED") return fail(res, 404, "LEADERBOARD_NOT_FOUND", "Verified leaderboard not found.");
     return res.json({ leaderboard: board.data()!.entries, participantCount: board.data()!.participantCount, prizePoolMinor: board.data()!.prizePoolMinor, currency: board.data()!.currency, finalizedAt: board.data()!.finalizedAt?.toDate?.().toISOString?.() ?? null });
+  } catch (error) { next(error); }
+});
+
+resultsRouter.post("/attempts/:attemptId/appeal", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const attemptId = String(req.params.attemptId ?? "");
+    const reason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 1000) : "";
+    if (reason.length < 12) return fail(res, 400, "INVALID_APPEAL", "Please provide at least 12 characters explaining your appeal.");
+    const resultRef = adminDb.collection("quiz_results").doc(attemptId);
+    const fairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${attemptId}`);
+    const profileRef = adminDb.collection("users").doc(uid);
+    await adminDb.runTransaction(async (tx) => {
+      const [resultSnapshot, fairPlaySnapshot, profileSnapshot] = await Promise.all([tx.get(resultRef), tx.get(fairPlayRef), tx.get(profileRef)]);
+      if (!resultSnapshot.exists || resultSnapshot.data()?.userId !== uid || !fairPlaySnapshot.exists) {
+        throw Object.assign(new Error("No appealable FairPlay review was found for this attempt."), { status: 404, code: "APPEAL_NOT_FOUND" });
+      }
+      if (resultSnapshot.data()?.finalized === true || fairPlaySnapshot.data()?.status !== "FLAGGED_FOR_REVIEW") {
+        throw Object.assign(new Error("This review is no longer accepting appeals."), { status: 409, code: "APPEAL_CLOSED" });
+      }
+      tx.update(fairPlayRef, { status: "APPEAL_SUBMITTED", appealNote: reason, appealedAt: FieldValue.serverTimestamp() });
+      tx.update(resultRef, { appealNote: reason, updatedAt: FieldValue.serverTimestamp() });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: uid,
+        actorName: String(profileSnapshot.data()?.displayName ?? "QUIZARE member"),
+        action: "FAIRPLAY_APPEAL_SUBMITTED",
+        targetId: attemptId,
+        summary: "Participant submitted an appeal against an advisory FairPlay review.",
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    });
+    return res.json({ message: "Your appeal has been sent to the competition moderator." });
   } catch (error) { next(error); }
 });
 
