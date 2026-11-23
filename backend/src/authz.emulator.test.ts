@@ -256,6 +256,20 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     .set(auth(admin)).send({ suspended: true, reason: "Admin suspension attempt." });
   assert.equal(adminSuspensionBlocked.status, 409);
 
+  const demoteSecondAdmin = await request(app).patch(`/v1/admin/users/${secondAdmin.uid}/roles`)
+    .set(auth(admin)).send({ roles: ["MODERATOR"] });
+  assert.equal(demoteSecondAdmin.status, 200);
+  const demotedAdminRecord = await adminAuth.getUser(secondAdmin.uid);
+  assert.deepEqual(demotedAdminRecord.customClaims?.roles, ["MODERATOR"]);
+  assert.equal(demotedAdminRecord.customClaims?.admin, false);
+  const demotedAdminToken = await signIn(secondAdmin.email, secondAdmin.password);
+  const demotedAdminIdentity = await request(app).get("/v1/me").set({ Authorization: `Bearer ${demotedAdminToken}` });
+  assert.equal(demotedAdminIdentity.status, 200);
+  assert.equal(demotedAdminIdentity.body.admin, false);
+  assert.deepEqual(demotedAdminIdentity.body.roles, ["MODERATOR"]);
+  const demotedAdminAccess = await request(app).get("/v1/admin/users").set({ Authorization: `Bearer ${demotedAdminToken}` });
+  assert.equal(demotedAdminAccess.status, 403);
+
   const unverifiedPromotion = await request(app).patch(`/v1/admin/users/${unverified.uid}/roles`)
     .set(auth(admin)).send({ roles: ["REVIEWER"] });
   assert.equal(unverifiedPromotion.status, 422);
