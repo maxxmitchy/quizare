@@ -68,8 +68,8 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(result.quiz.registrationDeadlineMs, input.startTimeMs - 86_400_000);
     assert.equal(result.quiz.status, "SUBMITTED_FOR_REVIEW");
     assert.equal(result.questions.length, 1);
-    assert.equal("correctOptionIndex" in result.questions[0].publicQuestion, false);
-    assert.equal(result.questions[0].answerKey.correctOptionIndex, 0);
+    assert.equal("correctOptionIndex" in result.questions[0]!.publicQuestion, false);
+    assert.equal(result.questions[0]!.answerKey.correctOptionIndex, 0);
   });
 
   it("allows only the creator to submit drafts and requested changes", () => {
