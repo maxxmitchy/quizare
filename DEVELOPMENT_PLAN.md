@@ -222,7 +222,7 @@ The backend is the authorization authority. Firebase custom claims are the sourc
 | View admin users, ledger and audit history | No | No | No | Yes | No | No |
 | View global report queue / resolve reports | No | No | No | Yes | No | No |
 | Review assigned quiz questions | No | No | No | No, unless assigned | Yes | No, unless also reviewer |
-| Moderate assigned quiz after reviewer approval | Only if assigned | Only if assigned | Yes, global | Yes, global | Only if assigned | Yes |
+| Moderate assigned quiz after reviewer approval | Only if appointed moderator | No, unless also appointed moderator | Yes, global | Yes, global | No, unless also appointed moderator | Yes |
 | Review competition results | No | No | Yes, global | Yes, global | No | Yes, when appointed |
 | Read private quiz metadata | No | No | No, unless assigned | Yes | Yes, when appointed | Yes, when appointed |
 | Read private quiz question set / answer keys | No | No | No, unless also creator/reviewer | Yes | Yes, when appointed | No, unless also creator/reviewer |
