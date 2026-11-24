@@ -670,3 +670,20 @@ The Question Store is a reusable, centrally moderated repository:
 - [ ] Add editorial version history and usage analytics without mutating already-published quiz snapshots.
 
 **Status:** Cursor pagination, batch moderation, UI controls and emulator test coverage are committed to `main`. The implementation has not yet been verified by a fresh local test run. The existing protected answer-key subcollection and independent quiz snapshot/review lifecycle remain unchanged.
+
+### Competitive Experience 2.0 — official participant record — 24 November 2026
+
+- [x] Align the results workspace's moderator visibility with backend authorization by recognizing the persistent MODERATOR role as well as administrators and the appointed competition moderator.
+- [x] Identify the signed-in participant directly on the official podium and full standings.
+- [x] Add a dedicated personal-placement summary sourced only from the finalized verified leaderboard.
+- [x] Add a trusted personal-history endpoint that returns only the authenticated user's finalized VERIFIED results, newest first, capped at 100 records.
+- [x] Add a Firestore composite index for the verified personal-history query.
+- [x] Replace profile history derived from in-memory leaderboard context with the trusted verified-history endpoint.
+- [x] Add transparent profile analytics for average score, aggregate answer accuracy and personal best, calculated only from the latest 100 verified finishes.
+- [x] Add emulator coverage proving the personal-history endpoint excludes pending/unfinalized results and other participants' records.
+- [ ] Pull and run frontend typecheck, frontend tests, backend typecheck/tests, Auth/Firestore authorization tests, Firestore rules tests and production build.
+- [ ] Deploy the new Firestore composite index before using the verified-history endpoint in production.
+- [ ] Verify the profile and results screens with authenticated accounts that have no results, pending results, verified results and placements outside the podium.
+
+**Status:** Implementation is committed to `main`. Automated verification and production index deployment are pending. The analytics are descriptive summaries of the latest 100 verified finishes, not a new ranking or progression system. Existing scoring, official placement, FairPlay review, prizes and progression activation rules are unchanged.
+
