@@ -70,7 +70,10 @@ describe("QUIZARE API foundation", () => {
     const transactions = await request(app).get("/v1/admin/transactions");
     const audit = await request(app).get("/v1/admin/audit");
     const proposals = await request(app).post("/v1/admin/categories/proposals").send({ name: "Test category", description: "A category proposal for authorization coverage." });
-    for (const response of [reads, create, reply, follow, report, queue, adminUsers, transactions, audit, proposals]) assert.equal(response.status, 401);
+    const progression = await request(app).get("/v1/progression/me");
+    const rulesets = await request(app).get("/v1/progression/admin/rulesets");
+    const createRuleset = await request(app).post("/v1/progression/admin/rulesets").send({});
+    for (const response of [reads, create, reply, follow, report, queue, adminUsers, transactions, audit, proposals, progression, rulesets, createRuleset]) assert.equal(response.status, 401);
   });
 
   it("returns only verified identity claims for a valid token", async () => {
