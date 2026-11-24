@@ -36,9 +36,8 @@ export function canAccessProtectedView(
   }
 
   if (view === "review") {
-    const hasGlobalRole = actor.roles.some((role) =>
-      ["REVIEWER", "MODERATOR", "ADMIN"].includes(role),
-    );
+    const globalReviewRoles = new Set<UserRole>(["REVIEWER", "MODERATOR", "ADMIN"]);
+    const hasGlobalRole = actor.roles.some((role) => globalReviewRoles.has(role));
     const hasAssignment = actor.quizzes.some(
       (quiz) => quiz.reviewerId === actor.uid || quiz.moderatorId === actor.uid,
     );
@@ -47,7 +46,8 @@ export function canAccessProtectedView(
     }
   }
 
-  if (view === "admin" && !actor.roles.some((role) => ["MODERATOR", "ADMIN"].includes(role))) {
+  const governanceRoles = new Set<UserRole>(["MODERATOR", "ADMIN"]);
+  if (view === "admin" && !actor.roles.some((role) => governanceRoles.has(role))) {
     return { allowed: false, reason: "ROLE_REQUIRED" };
   }
 
