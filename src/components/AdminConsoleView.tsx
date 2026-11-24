@@ -33,6 +33,7 @@ export const AdminConsoleView: React.FC = () => {
   const [progressionAccount, setProgressionAccount] = useState<ApiProgressionAccount | null>(null);
   const [adjustmentPoints, setAdjustmentPoints] = useState('');
   const [adjustmentReason, setAdjustmentReason] = useState('');
+  const [adjustmentRequestKey, setAdjustmentRequestKey] = useState('');
   const [progressionMessage, setProgressionMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -144,9 +145,11 @@ export const AdminConsoleView: React.FC = () => {
       return;
     }
     try {
-      await adjustProgressionPoints(progressionAccountUid.trim(), pointsDelta, adjustmentReason.trim());
+      const requestKey = adjustmentRequestKey || crypto.randomUUID();
+      setAdjustmentRequestKey(requestKey);
+      await adjustProgressionPoints(progressionAccountUid.trim(), pointsDelta, adjustmentReason.trim(), requestKey);
       setProgressionMessage('Points adjustment recorded in the append-only ledger.');
-      setAdjustmentPoints(''); setAdjustmentReason('');
+      setAdjustmentPoints(''); setAdjustmentReason(''); setAdjustmentRequestKey('');
       setProgressionAccount(await fetchProgressionAccount(progressionAccountUid.trim()));
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to adjust participant points.'); }
   };
