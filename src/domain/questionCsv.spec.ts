@@ -59,7 +59,7 @@ describe('AI question CSV import', () => {
 
   it('supports escaped quotes and multiline quoted fields', () => {
     const multiline = row.replace('"Which option, if any, is correct?"', '"Which ""quoted"" option\nis correct?"');
-    const result = parseQuestionCsv(\`${header}\r\n${multiline}\`);
+    const result = parseQuestionCsv(`${header}\r\n${multiline}`);
     expect(result.errors).toEqual([]);
     expect(result.questions[0]?.prompt).toBe('Which "quoted" option\nis correct?');
   });
@@ -67,8 +67,8 @@ describe('AI question CSV import', () => {
   it('rejects quotes embedded in unquoted fields and text after a closing quote', () => {
     const embedded = row.replace('Alpha', 'Al"pha');
     const trailing = row.replace('"Which option, if any, is correct?"', '"Which option, if any, is correct?"oops');
-    expect(() => parseQuestionCsv(\`${header}\n${embedded}\`)).toThrow('quote inside an unquoted field');
-    expect(() => parseQuestionCsv(\`${header}\n${trailing}\`)).toThrow('after a closing quote');
+    expect(() => parseQuestionCsv(`${header}\n${embedded}`)).toThrow('quote inside an unquoted field');
+    expect(() => parseQuestionCsv(`${header}\n${trailing}`)).toThrow('after a closing quote');
   });
 
   it('rejects an unclosed quoted field', () => {
