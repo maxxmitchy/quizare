@@ -25,7 +25,6 @@ const publicQuestion = (id: string, data: FirebaseFirestore.DocumentData) => ({
   categoryName: String(data.categoryName ?? ""),
   topicTag: String(data.topicTag ?? ""),
   sourceReference: String(data.sourceReference ?? ""),
-  explanation: String(data.explanation ?? ""),
   status: String(data.status ?? ""),
   reviewNote: String(data.reviewNote ?? ""),
   createdBy: String(data.createdBy ?? ""),
