@@ -1,7 +1,7 @@
 # QUIZARE — Competitive Game Systems Specification
 
 **Status:** Product rules specification; implementation must not begin until open balancing decisions are approved.  
-**Companion:** GAME_EPointsERIENCE_BLUEPRINT.md
+**Companion:** GAME_EXPERIENCE_BLUEPRINT.md
 
 This document defines how long-term game systems relate to the existing trusted competition engine.
 
