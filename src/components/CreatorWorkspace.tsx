@@ -283,6 +283,22 @@ export const CreatorWorkspace: React.FC = () => {
     return errors;
   };
 
+  const focusValidationError = (error: string) => {
+    const section = error.split(':', 1)[0];
+    const stepBySection: Record<string, 1 | 2 | 3 | 4 | 5> = {
+      Basics: 1, Competition: 2, Questions: 3, Rewards: 4, People: 5,
+    };
+    const targetStep = stepBySection[section] ?? 1;
+    const questionMatch = error.match(/(?:item|Question)\s+(\d+)/i);
+    if (targetStep === 3 && questionMatch) {
+      const question = questions[Number(questionMatch[1]) - 1];
+      if (question) setExpandedQuestionIds((previous) => new Set([...previous, question.id]));
+    }
+    setTab('wizard');
+    setWizardStep(targetStep);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const nextStep = () => {
     const errors = validateWizardStep(wizardStep);
     if (errors.length) { setFormErrors(errors); showToast('Complete this section before continuing.', 'error'); return; }
@@ -395,7 +411,7 @@ export const CreatorWorkspace: React.FC = () => {
             </aside>
 
             <section className="min-w-0 rounded-[24px] border border-neutral-200 bg-white p-5 shadow-sm shadow-neutral-900/[0.02] dark:border-white/[0.08] dark:bg-[#111713] sm:p-8">
-              {formErrors.length > 0 && <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900/50 dark:bg-red-950/20"><div className="flex items-center gap-2 text-xs font-semibold text-red-700 dark:text-red-300"><AlertCircle className="h-4 w-4" /> A few things need your attention</div><ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-red-700 dark:text-red-300">{formErrors.map((error, index) => <li key={index}>{error}</li>)}</ul></div>}
+              {formErrors.length > 0 && <div role="alert" aria-live="assertive" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900/50 dark:bg-red-950/20"><div className="flex items-center gap-2 text-xs font-semibold text-red-700 dark:text-red-300"><AlertCircle className="h-4 w-4" /> {formErrors.length} item{formErrors.length === 1 ? '' : 's'} need your attention</div><p className="mt-1 text-[10px] text-red-600 dark:text-red-300">Select an issue to open the section where you can correct it.</p><ul className="mt-2 space-y-1.5 text-xs text-red-700 dark:text-red-300">{formErrors.map((error, index) => <li key={index}><button type="button" onClick={() => focusValidationError(error)} className="w-full rounded-lg px-2 py-1 text-left underline decoration-red-300 underline-offset-2 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-400 dark:hover:bg-red-900/30">{error} <span aria-hidden="true">↗</span></button></li>)}</ul></div>}
 
               {wizardStep === 1 && <>
                 <StepHeading eyebrow="01 / The foundation" title="What are we competing in?" description="Give your challenge a clear identity. A good title and scope help the right people find it." />
