@@ -34,6 +34,29 @@ describe('AI question CSV import', () => {
     expect(result.errors.join(' ')).toContain('correct_option');
   });
 
+  it('rejects reordered, duplicated or additional columns', () => {
+    const reordered = header.split(',').reverse().join(',');
+    expect(parseQuestionCsv(`${reordered}\n${row}`).errors.join(' ')).toContain('schema and order exactly');
+    const duplicated = `${header},prompt`;
+    expect(parseQuestionCsv(`${duplicated}\n${row},duplicate`).errors.join(' ')).toContain('Duplicate CSV columns');
+    const extra = `${header},unexpected\n${row},extra`;
+    expect(parseQuestionCsv(extra).errors.join(' ')).toContain('schema and order exactly');
+  });
+
+  it('rejects gaps in answer option columns instead of shifting answer letters', () => {
+    const invalid = row.replace('Alpha,Beta,Gamma,Delta', 'Alpha,,Gamma,Delta');
+    const result = parseQuestionCsv(`${header}\n${invalid}`);
+    expect(result.questions).toHaveLength(0);
+    expect(result.errors.join(' ')).toContain('without gaps');
+  });
+
+  it('rejects rows with missing or extra columns', () => {
+    const missing = row.split(',').slice(0, -1).join(',');
+    const extra = `${row},unexpected`;
+    expect(parseQuestionCsv(`${header}\n${missing}`).errors.join(' ')).toContain('expected exactly');
+    expect(parseQuestionCsv(`${header}\n${extra}`).errors.join(' ')).toContain('expected exactly');
+  });
+
   it('rejects an unclosed quoted field', () => {
     expect(() => parseQuestionCsv(`${header}\n"broken,Alpha,Beta,Gamma,Delta,,,A,explanation,source,ADVANCED,topic,`)).toThrow('unclosed quoted field');
   });
