@@ -1,9 +1,9 @@
-# QUIZARE — Competitive Game Systems Specification
+# QUIZARE — Progress and Recognition Systems Specification
 
-**Status:** Product rules specification; implementation must not begin until open balancing decisions are approved.  
+**Status:** Backend progression foundation specification; activation remains blocked until product rules are approved.  
 **Companion:** GAME_EXPERIENCE_BLUEPRINT.md
 
-This document defines how long-term game systems relate to the existing trusted competition engine.
+This document defines how participation progress and recognition relate to the existing trusted quiz and competition services.
 
 ## 1. System boundaries
 
@@ -20,7 +20,7 @@ No client-side code is authoritative for any of these records.
 
 ## 2. Assessment periods
 
-A assessment period is a configured competitive period with:
+An assessment period is a configured competitive period with:
 - Stable assessment period ID and display name.
 - Start/end timestamps and timezone/display policy.
 - Lifecycle: scheduled, active, closing, finalized, archived.
@@ -37,7 +37,7 @@ Required behavior:
 - Prevent double-counting a quiz or competition/result.
 - Snapshot or reproducibly calculate final standings.
 - Keep assessment period records after archive.
-- Never reset lifetime Points, level or permanent achievements when a assessment period ends.
+- Never reset lifetime Points, level or permanent achievements when an assessment period ends.
 
 ## 3. Points ledger
 
@@ -61,7 +61,7 @@ Rules:
 - Points amount table is not approved; no numeric reward should be hardcoded until signed off.
 
 Candidate Points events for balancing:
-- First eligible completed match.
+- First eligible completed quiz.
 - Eligible completed quiz or competition participation.
 - Verified accuracy milestone.
 - Participation milestone across distinct quizzes and competitions.
@@ -87,14 +87,14 @@ Each achievement definition requires:
 - Stable achievement ID.
 - Name, description and icon/art reference.
 - Trigger event and exact criteria.
-- One-time/repeatable/assessment periodal classification.
+- One-time/repeatable/assessment-period classification.
 - Evaluation version.
 - Award timestamp and source event.
 - Revocation/reversal policy if its source result is invalidated.
 
-Candidate categories: first match, participation milestones, accuracy milestones, discipline breadth, comeback/improvement and assessment periodal participation. Final achievements and thresholds remain to be approved.
+Candidate categories: first completed quiz, participation milestones, accuracy milestones, discipline breadth, comeback/improvement and assessment-period participation. Final achievements and thresholds remain to be approved.
 
-Milestones are recognition only. They do not alter match scoring or assessment period points unless a separately approved rule explicitly says otherwise.
+Milestones are recognition only. They do not alter quiz scoring or assessment period points unless a separately approved rule explicitly says otherwise.
 
 ## 6. Participant profile
 
