@@ -549,3 +549,23 @@ Build a trusted, backend-authoritative progression foundation with an append-onl
 **Status: PLANNED — product direction captured**
 
 Create a centrally managed, searchable library of reviewed, publication-ready questions. Quiz creators should search/filter by subject, topic, difficulty, question type and other approved metadata, preview each question and add selected questions to a quiz in batches rather than authoring each item manually. Admins manage the library over time, with an initial long-term target of approximately 5,000 quality-controlled questions across multiple topics. The library needs editorial workflow, source/provenance, versioning, duplicate detection, taxonomy, review status, rights/licensing controls, quality checks, usage analytics and safe updates that do not silently alter questions in already published quizzes. This is a future phase, not part of the current progression work.
+
+
+### Progression foundation — 24 November 2026
+
+- [x] Add pure backend validation for versioned progression rulesets, point event values, sequential level thresholds and milestone definitions.
+- [x] Add deterministic level calculation and stable award identifiers.
+- [x] Add trusted participant progression endpoint for points, levels, milestones and recent ledger history.
+- [x] Add administrator controls for draft rulesets, explicit activation, disable, participant ledger inspection and reasoned idempotent adjustments.
+- [x] Add finalized-quiz processing for verified leaderboard entries, with transactional participant counters, points ledger entries, milestone evaluation and per-quiz idempotency.
+- [x] Attempt progression processing after official result finalization; failures do not alter official result finality and can be retried from Administration → Progression.
+- [x] Add draft assessment-period records without inventing standings formulas.
+- [x] Connect private Profile progress display and Administration → Progression controls to trusted API data.
+- [x] Add domain tests and Auth/Firestore emulator coverage for role enforcement, award processing and duplicate retries.
+- [ ] Pull and run all local verification commands; correct any compile, unit, rules or emulator failures.
+- [ ] Verify administrator ruleset drafting/activation, participant progress display, finalized quiz processing and safe retries with emulator accounts.
+- [ ] Approve exact point values, level thresholds, milestone catalogue, anti-farming caps/cooldowns and assessment-period formula before activating real progression.
+- [ ] Complete source-award reversal/reconciliation workflow before general launch.
+
+**Status:** The progression foundation and UI are committed to main; local verification is pending. Progression is disabled by default and no ruleset or award values are active. Assessment periods remain draft-only and have no standings formula. Existing quiz scores and official rankings remain authoritative and separate.
+
