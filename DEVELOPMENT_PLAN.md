@@ -153,7 +153,7 @@ QUIZARE is a professional quiz and assessment platform where anyone can host ver
 - [x] Remove the Community navigation, discussion view, reply/follow workflows, report queue, frontend context actions and community API mount
 - [x] Add the trusted Question Store API, searchable approved library, contribution workflow, protected answer keys, moderator review decisions, duplicate-prompt guard and quiz-builder import
 - [x] Preserve source question IDs when approved library questions are copied into a quiz snapshot
-- [ ] Add edit-and-resubmit flow for questions returned for changes
+- [x] Add edit-and-resubmit flow for questions returned for changes
 - [ ] Add robust pagination and richer repository search for large question libraries
 - [ ] Run local frontend, backend, Firestore rules and browser verification
 
