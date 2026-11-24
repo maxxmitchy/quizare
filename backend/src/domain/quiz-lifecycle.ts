@@ -17,6 +17,7 @@ export interface QuizQuestionInput {
   timerSeconds: number;
   categoryTag?: string;
   imageUrl?: string;
+  sourceBankId?: string;
   includeInPool?: boolean;
   correctOptionIndex: number;
   explanation: string;
@@ -86,6 +87,7 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
       if (!validId(item.id) || suppliedQuestionIds.has(item.id)) return { ok: false, message: `Question ${i + 1}: question identifier is invalid or duplicated.` };
       suppliedQuestionIds.add(item.id);
     }
+    if (item.sourceBankId !== undefined && !validId(item.sourceBankId)) return { ok: false, message: `Question ${i + 1}: source bank reference is invalid.` };
     if (item.categoryTag !== undefined && !isText(item.categoryTag, 0, 60)) return { ok: false, message: `Question ${i + 1}: category tag is invalid.` };
     if (item.includeInPool !== undefined && typeof item.includeInPool !== "boolean") return { ok: false, message: `Question ${i + 1}: pool selection must be true or false.` };
     if (item.imageUrl !== undefined) {
@@ -116,6 +118,7 @@ export function createQuizDocument(input: CreateQuizInput, creator: { uid: strin
         difficulty: question.difficulty, timerSeconds: question.timerSeconds,
         orderIndex: index, categoryTag: question.categoryTag?.trim().slice(0, 60) || "General",
         ...(question.imageUrl ? { imageUrl: question.imageUrl } : {}),
+        ...(question.sourceBankId ? { sourceBankId: question.sourceBankId } : {}),
         includeInPool: question.includeInPool !== false,
       },
       answerKey: {
