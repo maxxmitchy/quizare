@@ -455,7 +455,7 @@ export interface ApiMyProgression {
   quizzesWon: number;
   level: ApiProgressionLevel | null;
   milestones: ApiProgressionRecord[];
-  milestoneProgress: ApiMilestoneProgress[];
+  milestoneProgress?: ApiMilestoneProgress[];
   ledger: ApiProgressionRecord[];
 }
 export async function fetchMyProgression(): Promise<ApiMyProgression> {
