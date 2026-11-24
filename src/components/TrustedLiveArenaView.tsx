@@ -15,7 +15,7 @@ type Result = {
   unansweredCount: number; totalQuestions: number; completionStatus: string;
 };
 
-const panel = "rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]";
+const panel = "rounded-2xl border border-white/10 bg-[#13251E]";
 
 export const TrustedLiveArenaView: React.FC = () => {
   const { selectedQuizId, quizzes, navigate } = useQuizare();
@@ -135,7 +135,7 @@ export const TrustedLiveArenaView: React.FC = () => {
           </div>
           <div className="p-5 sm:p-8">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {stats.slice(1).map(([label, value]) => <div key={label} className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-900"><p className="text-[10px] font-semibold text-white/45">{label}</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums text-neutral-950 dark:text-white">{value}</p></div>)}
+              {stats.slice(1).map(([label, value]) => <div key={label} className="rounded-xl border border-white/10 bg-white/[0.04] p-4"><p className="text-[10px] font-semibold text-white/45">{label}</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums text-white">{value}</p></div>)}
               <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-900"><p className="text-[10px] text-white/45">Questions</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums text-neutral-950 dark:text-white">{result.totalQuestions}</p></div>
             </div>
             <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#F3B76B]/40 bg-[#F3B76B]/10 p-4"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#9A672B]" /><div><p className="text-xs font-semibold text-[#68451F] dark:text-[#F3B76B]">FairPlay verification</p><p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">Status: {result.completionStatus.replace(/_/g, " ").toLowerCase()}. Tournament standings remain pending until the review process is complete.</p></div></div>
@@ -151,13 +151,13 @@ export const TrustedLiveArenaView: React.FC = () => {
 
   if (phase === "loading" || !question) return (
     <main className="grid min-h-screen place-items-center bg-[#FBFAF6] p-6 dark:bg-[#090A0D]">
-      <div className="text-center"><div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-[#172D29] border-r-transparent dark:border-[#F3B76B] dark:border-r-transparent" /><p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500">Quiz details</p><h1 className="mt-2 font-display text-2xl font-semibold text-neutral-950 dark:text-white">Preparing your quiz</h1><p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Your secure quiz session is being loaded from the server.</p></div>
+      <div className="text-center"><div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-[#172D29] border-r-transparent dark:border-[#F3B76B] dark:border-r-transparent" /><p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500">Quiz details</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Preparing your quiz</h1><p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Your secure quiz session is being loaded from the server.</p></div>
     </main>
   );
 
   if (phase === "error") return (
     <main className="grid min-h-screen place-items-center bg-[#FBFAF6] p-6 dark:bg-[#090A0D]">
-      <section className={`w-full max-w-md p-6 sm:p-8 ${panel}`}><p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#9A672B]">Quiz connection</p><h1 className="mt-2 font-display text-2xl font-semibold text-neutral-950 dark:text-white">Unable to continue</h1><p role="alert" className="mt-3 text-sm leading-6 text-red-700 dark:text-red-300">{error}</p><button type="button" onClick={() => setRetry((value) => value + 1)} className="mt-6 w-full rounded-xl bg-[#172D29] px-4 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Reconnect to quiz</button><button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 py-3 text-sm dark:border-neutral-700 dark:text-neutral-200"><ArrowLeft className="h-4 w-4" />Return to quiz details</button></section>
+      <section className={`w-full max-w-md p-6 sm:p-8 ${panel}`}><p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#9A672B]">Quiz connection</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Unable to continue</h1><p role="alert" className="mt-3 text-sm leading-6 text-red-700 dark:text-red-300">{error}</p><button type="button" onClick={() => setRetry((value) => value + 1)} className="mt-6 w-full rounded-xl bg-[#172D29] px-4 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Reconnect to quiz</button><button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 py-3 text-sm dark:border-neutral-700 dark:text-neutral-200"><ArrowLeft className="h-4 w-4" />Return to quiz details</button></section>
     </main>
   );
 
