@@ -1,16 +1,16 @@
 # QUIZARE — Product Screen Design Specification
 
 **Companion:** GAME_EXPERIENCE_BLUEPRINT.md  
-**Direction:** Competitive quiz game with assessment periods, levels, Points, achievements, participant profiles, quizzes and competitions and leaderboards.  
+**Direction:** Professional quiz and assessment platform with restrained game-inspired interactions, participation progress and fair competition.  
 **Scope:** Transform the complete experience while preserving existing capabilities and backend contracts unless a separately approved product change is required.
 
 ## 1. Discover — the discovery hub
 
-The Discover is the first screen, not a conventional marketing homepage.
+Discover is the first screen, not a conventional marketing homepage.
 
 **Hierarchy**
 1. Compact main navigation: brand, Discover, My Dashboard, Rankings; auth-aware Create; role-aware Governance; participant/account control.
-2. One concise assessment periodal/event banner, only when current assessment period data exists.
+2. One concise assessment-period banner, only when current assessment period data exists.
 3. One discipline selector.
 4. One compact search and advanced-filter control.
 5. Compact lifecycle selector for supported states.
@@ -21,15 +21,15 @@ The Discover is the first screen, not a conventional marketing homepage.
 - Start time or registration deadline, as appropriate.
 - Authoritative participant count only if available.
 - Eligibility and action: View Details, Register, Enter Quiz, View Results.
-- Use artwork and a strong visual state to make quizzes and competitions feel like playable events.
+- Use artwork and a strong visual state to make quizzes and competitions feel engaging and easy to understand.
 
 Do not show duplicate subject controls, repeated category rows, long page explanations, invented countdowns or fake participant totals.
 
 **Discover states:** first visit, returning participant, no competitions, no results for filters, loading, network error, assessment period transition, signed-out visitor and suspended account where relevant.
 
-## 2. Quiz or Competition Details — pre-match
+## 2. Quiz Details — before participation
 
-Treat each quiz or competition as an event lobby.
+Treat each quiz or competition as an quiz overview.
 
 Show:
 - Quiz or Competition title, discipline, host and lifecycle state.
@@ -43,7 +43,7 @@ Show:
 
 The lobby must not expose answer keys, private invite secrets or restricted participant data.
 
-## 3. Live Discover — gameplay
+## 3. Live Quiz — participation
 
 This is the actual quiz screen. Preserve existing server-authoritative timer, answer lock, randomized question order/options, reconnect handling and FairPlay telemetry.
 
@@ -55,7 +55,7 @@ Visual hierarchy:
 5. Submission/locked/expired feedback.
 6. Minimal connection and integrity status.
 
-Do not show global navigation, unrelated discussions, Points popups, leaderboard shifts or distracting animations during a live match. Transitions must not interfere with server timer semantics. Respect reduced-motion settings.
+Do not show global navigation, unrelated discussions, Points popups, leaderboard shifts or distracting animations during a live quiz. Transitions must not interfere with server timer semantics. Respect reduced-motion settings.
 
 ## 4. Quiz Results — post-game
 
@@ -81,9 +81,9 @@ Show scope, date/assessment period, final/provisional state, rank, participant i
 
 Points and level must never be displayed as quiz or competition score. Assessment period ranking must not silently use Points unless explicitly approved as the assessment period formula.
 
-## 6. My Dashboard — Dashboard
+## 6. My Dashboard
 
-A signed-in participant's dashboard (`My Dashboard`):
+A signed-in participant dashboard (`My Dashboard`):
 - Next action / next registered competition.
 - Current assessment period and assessment period standing, when available.
 - Participant level and Points progress, when implemented.
