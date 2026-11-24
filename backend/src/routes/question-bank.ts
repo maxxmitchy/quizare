@@ -1,0 +1,154 @@
+import { Router } from "express";
+import { FieldValue } from "firebase-admin/firestore";
+import { adminDb } from "../firebase.js";
+import { requireAuth } from "../middleware/require-auth.js";
+import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+
+export const questionBankRouter = Router();
+questionBankRouter.use(requireAuth, requireVerifiedEmail);
+
+const fail = (res: import("express").Response, status: number, code: string, message: string) =>
+  res.status(status).json({ error: { code, message } });
+const clean = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const actor = (req: import("express").Request) => req.firebaseUser!;
+const hasRole = (user: NonNullable<import("express").Request["firebaseUser"]>, role: string) =>
+  user.admin === true || (Array.isArray(user.roles) && user.roles.includes(role));
+const isModerator = (user: NonNullable<import("express").Request["firebaseUser"]>) =>
+  hasRole(user, "MODERATOR") || hasRole(user, "ADMIN");
+
+const publicQuestion = (id: string, data: FirebaseFirestore.DocumentData) => ({
+  id,
+  prompt: String(data.prompt ?? ""),
+  options: Array.isArray(data.options) ? data.options : [],
+  difficulty: data.difficulty,
+  categoryId: String(data.categoryId ?? ""),
+  categoryName: String(data.categoryName ?? ""),
+  topicTag: String(data.topicTag ?? ""),
+  sourceReference: String(data.sourceReference ?? ""),
+  explanation: String(data.explanation ?? ""),
+  status: String(data.status ?? ""),
+  createdBy: String(data.createdBy ?? ""),
+  createdByName: String(data.createdByName ?? "QUIZARE member"),
+  reviewedAtMs: data.reviewedAt?.toMillis?.() ?? null,
+  createdAtMs: data.createdAt?.toMillis?.() ?? 0,
+});
+
+questionBankRouter.get("/", async (req, res, next) => {
+  try {
+    const user = actor(req);
+    const status = clean(req.query.status, 24).toUpperCase();
+    const snapshot = await adminDb.collection("question_bank").orderBy("updatedAt", "desc").limit(300).get();
+    const search = clean(req.query.q, 120).toLocaleLowerCase();
+    const categoryId = clean(req.query.categoryId, 100);
+    const difficulty = clean(req.query.difficulty, 24);
+    const ownOnly = req.query.mine === "true";
+    const rows = snapshot.docs
+      .filter((doc) => {
+        const data = doc.data();
+        const own = data.createdBy === user.uid;
+        if (ownOnly && !own) return false;
+        if (!isModerator(user) && !own && data.status !== "APPROVED") return false;
+        if (status && (isModerator(user) || own) && data.status !== status) return false;
+        if (categoryId && data.categoryId !== categoryId) return false;
+        if (difficulty && data.difficulty !== difficulty) return false;
+        if (search && ![data.prompt, data.topicTag, data.categoryName, ...(Array.isArray(data.options) ? data.options : [])]
+          .some((value) => String(value ?? "").toLocaleLowerCase().includes(search))) return false;
+        return true;
+      })
+      .slice(0, 100)
+      .map((doc) => publicQuestion(doc.id, doc.data()));
+    return res.json({ questions: rows });
+  } catch (error) { next(error); }
+});
+
+questionBankRouter.post("/", async (req, res, next) => {
+  try {
+    const user = actor(req);
+    const prompt = clean(req.body?.prompt, 1000);
+    const options = Array.isArray(req.body?.options) ? req.body.options.map((value: unknown) => clean(value, 300)) : [];
+    const correctOptionIndex = req.body?.correctOptionIndex;
+    const explanation = clean(req.body?.explanation, 1200);
+    const sourceReference = clean(req.body?.sourceReference, 500);
+    const categoryId = clean(req.body?.categoryId, 100);
+    const topicTag = clean(req.body?.topicTag, 100);
+    const difficulty = req.body?.difficulty;
+    if (prompt.length < 12 || options.length !== 4 || options.some((value: string) => value.length < 1) ||
+      new Set(options.map((value: string) => value.toLocaleLowerCase())).size !== 4 ||
+      !Number.isInteger(correctOptionIndex) || correctOptionIndex < 0 || correctOptionIndex > 3 ||
+      explanation.length < 12 || sourceReference.length < 3 || !categoryId || !topicTag ||
+      !["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"].includes(difficulty)) {
+      return fail(res, 400, "INVALID_QUESTION", "Provide a clear question, four distinct options, one correct answer, explanation, source, discipline, topic and difficulty.");
+    }
+    const [profile, category] = await Promise.all([
+      adminDb.collection("users").doc(user.uid).get(),
+      adminDb.collection("categories").doc(categoryId).get(),
+    ]);
+    if (!profile.exists || profile.data()?.suspended === true) return fail(res, 403, "ACCOUNT_NOT_ELIGIBLE", "An active QUIZARE profile is required to contribute questions.");
+    if (!category.exists || category.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved discipline.");
+    const ref = adminDb.collection("question_bank").doc();
+    const batch = adminDb.batch();
+    batch.create(ref, {
+      id: ref.id, prompt, options, difficulty, categoryId,
+      categoryName: clean(category.data()?.name, 100), topicTag,
+      sourceReference, explanation, status: "PENDING_REVIEW",
+      createdBy: user.uid, createdByName: clean(user.name || profile.data()?.displayName, 80) || "QUIZARE member",
+      createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    });
+    batch.create(ref.collection("answer_key").doc("protected"), {
+      questionId: ref.id, correctOptionIndex, createdAt: FieldValue.serverTimestamp(),
+    });
+    batch.create(adminDb.collection("audit_logs").doc(), {
+      actorId: user.uid, actorName: clean(user.name, 80), action: "QUESTION_BANK_SUBMITTED",
+      targetId: ref.id, summary: "Submitted a question to the central question store.", createdAt: FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+    return res.status(201).json({ id: ref.id, status: "PENDING_REVIEW", message: "Question submitted for independent moderation." });
+  } catch (error) { next(error); }
+});
+
+questionBankRouter.get("/:questionId/quiz-payload", async (req, res, next) => {
+  try {
+    const user = actor(req);
+    const questionId = clean(req.params.questionId, 128);
+    const ref = adminDb.collection("question_bank").doc(questionId);
+    const snapshot = await ref.get();
+    if (!snapshot.exists) return fail(res, 404, "QUESTION_NOT_FOUND", "This question is no longer available.");
+    const data = snapshot.data()!;
+    if (data.status !== "APPROVED") return fail(res, 409, "QUESTION_NOT_APPROVED", "Only approved questions can be added to a quiz.");
+    if (data.createdBy !== user.uid && !hasRole(user, "CREATOR") && !hasRole(user, "ADMIN") && !hasRole(user, "MODERATOR")) {
+      return fail(res, 403, "CREATOR_REQUIRED", "Quiz creator access is required.");
+    }
+    const key = await ref.collection("answer_key").doc("protected").get();
+    if (!key.exists || !Number.isInteger(key.data()?.correctOptionIndex)) return fail(res, 409, "QUESTION_KEY_MISSING", "This question is missing its protected answer key and cannot be reused.");
+    return res.json({ question: publicQuestion(snapshot.id, data), answerKey: { correctOptionIndex: key.data()!.correctOptionIndex, explanation: data.explanation, sourceReference: data.sourceReference } });
+  } catch (error) { next(error); }
+});
+
+questionBankRouter.post("/:questionId/review", async (req, res, next) => {
+  try {
+    const user = actor(req);
+    if (!isModerator(user)) return fail(res, 403, "MODERATOR_REQUIRED", "Only a moderator can approve or reject repository questions.");
+    const questionId = clean(req.params.questionId, 128);
+    const decision = req.body?.decision;
+    const note = clean(req.body?.note, 800);
+    if (!["APPROVED", "REJECTED", "CHANGES_REQUESTED"].includes(decision) || note.length < 8) {
+      return fail(res, 400, "INVALID_REVIEW", "Choose an approval decision and provide a review note of at least eight characters.");
+    }
+    const ref = adminDb.collection("question_bank").doc(questionId);
+    const result = await adminDb.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists) throw Object.assign(new Error("Question not found."), { status: 404, code: "QUESTION_NOT_FOUND" });
+      if (snapshot.data()?.status !== "PENDING_REVIEW" && snapshot.data()?.status !== "CHANGES_REQUESTED") {
+        throw Object.assign(new Error("Only pending questions can be reviewed."), { status: 409, code: "QUESTION_NOT_PENDING" });
+      }
+      const status = decision === "CHANGES_REQUESTED" ? "CHANGES_REQUESTED" : decision;
+      tx.update(ref, { status, reviewNote: note, reviewedBy: user.uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: user.uid, actorName: clean(user.name, 80), action: "QUESTION_BANK_REVIEWED",
+        targetId: questionId, summary: `Question repository decision: ${status}. ${note}`, createdAt: FieldValue.serverTimestamp(),
+      });
+      return status;
+    });
+    return res.json({ id: questionId, status: result, message: `Question marked ${result.toLocaleLowerCase().replaceAll("_", " ")}.` });
+  } catch (error) { next(error); }
+});
