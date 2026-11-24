@@ -1,8 +1,8 @@
-# QUIZARE — Competitive Knowledge Arena
+# QUIZARE — Professional Quiz & Assessment Platform
 
-**LEARN. CHALLENGE. COMPETE. DISCUSS. WIN.**
+**LEARN. PARTICIPATE. IMPROVE. DISCUSS.**
 
-QUIZARE is a minimalist, mobile-first competitive quiz platform where users can host verified competitions, invite public or private participants, configure transparent entry fees and prize splits, compete in timed 5–10 second FairPlay arenas, and reward the top three performers.
+QUIZARE is a modern, mobile-first quiz and assessment platform with engaging, game-inspired interactions where users can host verified competitions, invite public or private participants, configure transparent entry fees and prize splits, compete in timed 5–10 second FairPlay arenas, and reward the top three performers.
 
 ---
 
@@ -65,8 +65,8 @@ npm run build
 ## Project Documentation
 
 - [`DEVELOPMENT_PLAN.md`](./DEVELOPMENT_PLAN.md) — Permanent phased development roadmap and live status log
-- [`docs/GAME_EXPERIENCE_BLUEPRINT.md`](./docs/GAME_EXPERIENCE_BLUEPRINT.md) — Product-wide game experience principles and visual direction
-- [`docs/SCREEN_DESIGN_SPEC.md`](./docs/SCREEN_DESIGN_SPEC.md) — Complete screen-by-screen redesign specification
+- [`docs/GAME_EXPERIENCE_BLUEPRINT.md`](./docs/GAME_EXPERIENCE_BLUEPRINT.md) — Product-wide product experience principles and visual direction
+- [`docs/SCREEN_DESIGN_SPEC.md`](./docs/SCREEN_DESIGN_SPEC.md) — Professional screen-by-screen experience specification
 - [`docs/ROUTE_ACCESS_POLICY.md`](./docs/ROUTE_ACCESS_POLICY.md) — Route access, role/assignment authorization and sign-out policy
 - [`docs/GAME_SYSTEMS_SPEC.md`](./docs/GAME_SYSTEMS_SPEC.md) — Seasons, XP ledger, levels, achievements, player identity and leaderboard boundaries
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — System architecture, data boundaries, and Spark free-tier boundaries
