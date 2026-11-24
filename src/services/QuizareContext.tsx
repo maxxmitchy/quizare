@@ -415,6 +415,17 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
         return;
       }
+      if (view === 'live-arena') {
+        const targetQuizId = quizId ?? selectedQuizId;
+        const hasRegistration = registrations.some(
+          (registration) => registration.quizId === targetQuizId && registration.userId === currentUser?.uid,
+        );
+        if (!targetQuizId || !hasRegistration) {
+          showToast('Register for this competition before entering the Live Arena.', 'error');
+          setActiveView('quiz-details');
+          return;
+        }
+      }
     }
     if (quizId) setSelectedQuizId(quizId);
     if (view === 'live-arena') setToastMessage(null);
