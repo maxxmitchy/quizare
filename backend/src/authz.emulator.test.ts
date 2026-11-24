@@ -15,7 +15,7 @@ const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
   "users", "role_assignments", "audit_logs", "category_proposals", "categories", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "assessment_periods",
-  "reports", "quizzes", "quiz_reviews", "quiz_moderation",
+  "reports", "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation",
 ];
 
 type Actor = { uid: string; email: string; password: string; token: string };
