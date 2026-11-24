@@ -228,6 +228,26 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const stableProgressionAccount = await adminDb.collection("progression_accounts").doc(participant.uid).get();
   assert.equal(stableProgressionAccount.data()?.totalPoints, 13);
 
+  const participantLedger = await adminDb.collection("progression_ledger").where("uid", "==", participant.uid).get();
+  const completionAward = participantLedger.docs.find((entry) => entry.data().event === "QUIZ_COMPLETED");
+  assert.ok(completionAward, "the finalized quiz should create a completion award");
+  const reversalPath = `/v1/progression/admin/ledger/${completionAward.id}/reversal`;
+  const reversalDenied = await request(app).post(reversalPath).set(auth(participant)).set("Idempotency-Key", `reverse_${suffix}`).send({ reason: "Correct a verified quiz result." });
+  assert.equal(reversalDenied.status, 403);
+  const reversal = await request(app).post(reversalPath).set(auth(admin)).set("Idempotency-Key", `reverse_${suffix}`).send({ reason: "Correct a verified quiz result." });
+  assert.equal(reversal.status, 200);
+  assert.equal(reversal.body.alreadyApplied, false);
+  const reversalRetry = await request(app).post(reversalPath).set(auth(admin)).set("Idempotency-Key", `reverse_${suffix}`).send({ reason: "Correct a verified quiz result." });
+  assert.equal(reversalRetry.status, 200);
+  assert.equal(reversalRetry.body.alreadyApplied, true);
+  const reversalConflict = await request(app).post(reversalPath).set(auth(admin)).set("Idempotency-Key", `other_reverse_${suffix}`).send({ reason: "A different correction reason." });
+  assert.equal(reversalConflict.status, 409);
+  const reversalEntry = await adminDb.collection("progression_ledger").doc(`reversal_${completionAward.id}`).get();
+  assert.equal(reversalEntry.data()?.pointsDelta, -5);
+  assert.equal(reversalEntry.data()?.reversalOf, completionAward.id);
+  const reversedAccount = await adminDb.collection("progression_accounts").doc(participant.uid).get();
+  assert.equal(reversedAccount.data()?.totalPoints, 8);
+
 
   const adminRecordsMatrix = await Promise.all([
     request(app).get("/v1/admin/transactions").set(auth(participant)),
