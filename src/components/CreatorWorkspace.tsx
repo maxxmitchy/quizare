@@ -117,7 +117,12 @@ export const CreatorWorkspace: React.FC = () => {
   };
 
   const importBankQuestion = (question: QuizQuestionPublic, answerKey: QuizAnswerKey) => {
-    const prerequisiteErrors = [...validateWizardStep(1), ...validateWizardStep(2)];
+    const prerequisiteErrors: string[] = [];
+    if (title.trim().length < 5 || title.trim().length > 120) prerequisiteErrors.push('Basics: title must be 5–120 characters.');
+    if (description.trim().length < 10 || description.trim().length > 1200) prerequisiteErrors.push('Basics: description must be 10–1,200 characters.');
+    if (!categoryId) prerequisiteErrors.push('Basics: choose a subject area.');
+    if (categoryId === 'cat-custom' && (customCategoryName.trim().length < 3 || customCategoryDesc.trim().length < 15)) prerequisiteErrors.push('Basics: complete the proposed category name and description.');
+    if (!Number.isFinite(startTimeMs) || startTimeMs <= Date.now() + 24 * 60 * 60 * 1000) prerequisiteErrors.push('Competition: choose a start time more than 24 hours from now.');
     if (prerequisiteErrors.length) {
       setFormErrors(prerequisiteErrors);
       setTab('wizard');
