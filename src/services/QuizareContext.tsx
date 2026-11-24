@@ -25,8 +25,6 @@ import type {
   AchievementRecord,
   AuditLogEntry,
   Category,
-  DiscussionComment,
-  DiscussionThread,
   LeaderboardEntry,
   PaymentTransaction,
   QuestionFlag,
@@ -35,11 +33,10 @@ import type {
   QuizQuestionPublic,
   QuizRegistration,
   QuizStatus,
-  ReportRecord,
   UserProfile,
   UserRole,
 } from '../types/domain';
-import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile, fetchCommunityWorkspace, createDiscussionThroughApi, addDiscussionCommentThroughApi, toggleDiscussionFollowThroughApi, createReportThroughApi, fetchModerationReportsThroughApi, updateReportThroughApi, isTrustedApiConfigured } from './quizareApi';
+import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
 
 export type AppView =
   | 'home'
@@ -49,7 +46,6 @@ export type AppView =
   | 'results'
   | 'create'
   | 'review'
-  | 'discussions'
   | 'dashboard'
   | 'profile'
   | 'admin';
@@ -82,10 +78,6 @@ interface QuizareContextValue {
   registrations: QuizRegistration[];
   transactions: PaymentTransaction[];
   leaderboardsByQuiz: Record<string, LeaderboardEntry[]>;
-  discussions: DiscussionThread[];
-  comments: DiscussionComment[];
-  followedDiscussionIds: string[];
-  reports: ReportRecord[];
   achievements: AchievementRecord[];
   auditLogs: AuditLogEntry[];
   getAnswerKeysForAuthorizedActor: (quizId: string) => QuizAnswerKey[];
@@ -107,23 +99,6 @@ interface QuizareContextValue {
     targetStatus: QuizStatus;
     note: string;
   }) => Promise<{ ok: boolean; message: string }>;
-  createDiscussionThread: (params: {
-    scope: 'QUIZ' | 'CATEGORY';
-    quizId?: string;
-    categoryId: string;
-    title: string;
-    body: string;
-    isAnnouncement?: boolean;
-  }) => Promise<void>;
-  addDiscussionComment: (discussionId: string, body: string) => Promise<void>;
-  toggleFollowDiscussion: (discussionId: string) => Promise<void>;
-  createReport: (params: {
-    targetType: ReportRecord['targetType'];
-    targetId: string;
-    targetLabel: string;
-    reason: string;
-  }) => Promise<void>;
-  resolveReport: (reportId: string, status: 'RESOLVED' | 'DISMISSED') => Promise<void>;
   toastMessage: { text: string; tone: 'neutral' | 'success' | 'error' } | null;
   showToast: (text: string, tone?: 'neutral' | 'success' | 'error') => void;
 }
@@ -155,10 +130,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [registrations, setRegistrations] = useState<QuizRegistration[]>([]);
   const [transactions] = useState<PaymentTransaction[]>([]);
   const [leaderboardsByQuiz, setLeaderboardsByQuiz] = useState<Record<string, LeaderboardEntry[]>>({});
-  const [discussions, setDiscussions] = useState<DiscussionThread[]>([]);
-  const [comments, setComments] = useState<DiscussionComment[]>([]);
-  const [followedDiscussionIds, setFollowedDiscussionIds] = useState<string[]>([]);
-  const [reports, setReports] = useState<ReportRecord[]>([]);
   const [achievements] = useState<AchievementRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
 
@@ -192,10 +163,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setQuestionsByQuiz({});
         setAnswerKeysByQuiz({});
         setLeaderboardsByQuiz({});
-        setDiscussions([]);
-        setComments([]);
-        setFollowedDiscussionIds([]);
-        setReports([]);
         setAuditLogs([]);
         setActiveView('home');
         setSelectedQuizId('');
@@ -329,21 +296,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       .catch((error: unknown) => {
         if (active) console.warn('Trusted quiz workspace is not available yet:', error);
       });
-    return () => { active = false; };
-  }, [authReady, firebaseUser]);
-
-  // Hydrate trusted community content and moderation reports for authenticated users.
-  useEffect(() => {
-    if (!authReady || !firebaseUser || !isTrustedApiConfigured) return;
-    let active = true;
-    void fetchCommunityWorkspace().then((workspace) => {
-      if (!active) return;
-      setDiscussions(workspace.discussions);
-      setComments(workspace.comments);
-      setFollowedDiscussionIds(workspace.followedDiscussionIds);
-    }).catch((error: unknown) => { if (active) console.warn('Community workspace could not be loaded:', error); });
-    void fetchModerationReportsThroughApi().then((remoteReports) => { if (active) setReports(remoteReports); })
-      .catch(() => { /* The moderation queue is intentionally admin-only. */ });
     return () => { active = false; };
   }, [authReady, firebaseUser]);
 
