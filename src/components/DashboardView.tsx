@@ -7,11 +7,12 @@ import {
   Shield,
   Trophy,
   User,
+  Sparkles,
 } from 'lucide-react';
 import { formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
 import type { AuditLogEntry } from '../types/domain';
-import { fetchMyActivity } from '../services/quizareApi';
+import { fetchMyActivity, fetchMyProgression, type ApiMyProgression } from '../services/quizareApi';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -20,7 +21,6 @@ export const DashboardView: React.FC = () => {
     quizzes,
     registrations,
     transactions,
-    achievements,
     leaderboardsByQuiz,
     setAuthModalOpen,
     updateCurrentUserProfile,
@@ -36,6 +36,9 @@ export const DashboardView: React.FC = () => {
   const [activity, setActivity] = useState<AuditLogEntry[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityError, setActivityError] = useState('');
+  const [progression, setProgression] = useState<ApiMyProgression | null>(null);
+  const [progressionLoading, setProgressionLoading] = useState(false);
+  const [progressionError, setProgressionError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -52,6 +55,26 @@ export const DashboardView: React.FC = () => {
       if (active) setActivityError(error instanceof Error ? error.message : 'Unable to load account activity.');
     }).finally(() => {
       if (active) setActivityLoading(false);
+    });
+    return () => { active = false; };
+  }, [currentUser?.uid, isFirebaseAuthenticated]);
+
+  useEffect(() => {
+    let active = true;
+    if (!currentUser || !isFirebaseAuthenticated) {
+      setProgression(null);
+      setProgressionLoading(false);
+      setProgressionError('');
+      return () => { active = false; };
+    }
+    setProgressionLoading(true);
+    setProgressionError('');
+    void fetchMyProgression().then((value) => {
+      if (active) setProgression(value);
+    }).catch((error: unknown) => {
+      if (active) setProgressionError(error instanceof Error ? error.message : 'Unable to load progression.');
+    }).finally(() => {
+      if (active) setProgressionLoading(false);
     });
     return () => { active = false; };
   }, [currentUser?.uid, isFirebaseAuthenticated]);
@@ -86,7 +109,6 @@ export const DashboardView: React.FC = () => {
 
   const myCreated = quizzes.filter((q) => q.creatorId === currentUser.uid);
   const myTransactions = transactions.filter((t) => t.userId === currentUser.uid);
-  const myAchievements = achievements.filter((a) => a.userId === currentUser.uid);
 
   const completedEntries = Object.entries(leaderboardsByQuiz)
     .map(([quizId, rows]) => {
@@ -255,6 +277,52 @@ export const DashboardView: React.FC = () => {
         </section>
       )}
 
+      {/* Trusted progression snapshot: never infer awards from local UI state. */}
+      <section className="overflow-hidden rounded-2xl border border-[#172D29]/10 bg-white dark:border-neutral-800 dark:bg-[#111318]">
+        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex items-center gap-3">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/20 text-[#8A592A] dark:text-[#F3B76B]">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#9A672B] dark:text-[#F3B76B]">Your progression</p>
+              <h2 className="mt-0.5 font-display text-lg font-semibold text-neutral-950 dark:text-white">Every verified finish builds your record</h2>
+            </div>
+          </div>
+          <button type="button" onClick={() => navigate('profile')} className="inline-flex items-center gap-1.5 self-start rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-900 sm:self-auto">
+            View profile <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+        <div className="border-t border-neutral-100 px-5 py-4 dark:border-neutral-800 sm:px-6">
+          {progressionLoading ? (
+            <p className="text-xs text-neutral-500">Syncing your verified progress…</p>
+          ) : progressionError ? (
+            <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{progressionError} Your official quiz results remain available below.</p>
+          ) : !isFirebaseAuthenticated ? (
+            <p className="text-xs leading-5 text-neutral-500">Sign in with your verified QUIZARE account to sync persistent points, levels and milestones. Your quiz results remain separate from progression.</p>
+          ) : !progression?.enabled ? (
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs leading-5 text-neutral-500">Progression awards are not active yet. No points or levels are being invented; verified quiz results remain your competitive record.</p>
+              <span className="inline-flex w-fit items-center rounded-full border border-neutral-200 px-2.5 py-1 text-[10px] font-semibold text-neutral-500 dark:border-neutral-700">Not active</span>
+            </div>
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-[0.8fr_1.2fr] sm:items-center">
+              <div className="flex items-end gap-6">
+                <div><p className="text-[10px] uppercase tracking-wider text-neutral-500">Lifetime points</p><p className="mt-1 font-display text-3xl font-semibold tabular-nums text-neutral-950 dark:text-white">{progression.totalPoints.toLocaleString()}</p></div>
+                {progression.level && <div className="pb-1"><p className="text-[10px] uppercase tracking-wider text-neutral-500">Current level</p><p className="mt-1 text-sm font-semibold text-[#172D29] dark:text-[#F3B76B]">{progression.level.level} · {progression.level.title}</p></div>}
+              </div>
+              <div>
+                {progression.level && progression.level.nextLevel !== null ? <>
+                  <div className="mb-1.5 flex justify-between gap-3 text-[10px] text-neutral-500"><span>{progression.level.pointsIntoLevel.toLocaleString()} points in this level</span><span>{progression.level.pointsToNextLevel?.toLocaleString()} to next</span></div>
+                  <div className="h-2.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div className="h-full rounded-full bg-[#F3B76B] transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${progression.level.progressPercent}%` }} /></div>
+                </> : <p className="text-xs text-neutral-500">{progression.level ? 'You have reached the highest configured level.' : 'Points are recorded; level thresholds are not configured.'}</p>}
+                <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-neutral-500"><span className="rounded-full bg-neutral-100 px-2.5 py-1 dark:bg-neutral-900">{progression.quizzesCompleted} verified finishes</span><span className="rounded-full bg-neutral-100 px-2.5 py-1 dark:bg-neutral-900">{progression.quizzesWon} wins</span><span className="rounded-full bg-neutral-100 px-2.5 py-1 dark:bg-neutral-900">{progression.milestones.length} milestones</span></div>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* Compact Summary Row (Tabular) */}
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-4 tabular-nums">
         <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]">
@@ -328,7 +396,7 @@ export const DashboardView: React.FC = () => {
             </h2>
             <Trophy className="h-4 w-4 text-neutral-400" />
           </div>
-          {completedEntries.length === 0 && myAchievements.length === 0 ? (
+          {completedEntries.length === 0 && progression?.milestones.length !== undefined && progression.milestones.length === 0 ? (
             <p className="text-xs text-neutral-500">
               Complete a live competition to record verified leaderboard rankings and achievements.
             </p>
@@ -355,12 +423,10 @@ export const DashboardView: React.FC = () => {
                 </button>
               ))}
 
-              {myAchievements.map((ach) => (
-                <div key={ach.id} className="flex items-center gap-2.5 text-xs text-neutral-700 dark:text-neutral-300">
-                  <Award className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                  <span>
-                    <strong>{ach.title}</strong> — {ach.description}
-                  </span>
+              {progression?.enabled && progression.milestones.map((milestone) => (
+                <div key={milestone.id} className="flex items-center gap-2.5 text-xs text-neutral-700 dark:text-neutral-300">
+                  <Award className="h-4 w-4 text-[#C58B3A] shrink-0" />
+                  <span><strong>{milestone.title ?? 'Earned milestone'}</strong>{milestone.description ? ` — ${milestone.description}` : ''}</span>
                 </div>
               ))}
             </div>
