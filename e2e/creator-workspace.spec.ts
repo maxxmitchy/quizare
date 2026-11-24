@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 
 const authEmulator = 'http://127.0.0.1:9099';
 const apiKey = 'demo-api-key';
@@ -29,19 +31,15 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   expect(signup.ok(), 'Firebase Auth emulator should create the test account').toBeTruthy();
   const account = await signup.json() as { localId: string; idToken: string };
 
-  const verified = await request.post(
-    `${authEmulator}/identitytoolkit.googleapis.com/v1/accounts:update?key=${apiKey}`,
-    { data: { idToken: account.idToken, emailVerified: true, returnSecureToken: true } },
-  );
-  expect(verified.ok(), 'Firebase Auth emulator should verify the test account').toBeTruthy();
-  const verificationResponse = await verified.json() as { email?: string; emailVerified?: boolean };
-  console.log('Auth Emulator verification result:', {
-    email: verificationResponse.email,
-    emailVerified: verificationResponse.emailVerified,
-  });
+  // The Identity Toolkit accounts:update endpoint does not administratively set
+  // emailVerified. Use the Admin SDK against the Auth Emulator for test setup.
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
+  const adminApp = initializeApp({ projectId: 'demo-quizare' }, 'quizare-e2e-auth');
+  const adminAuth = getAuth(adminApp);
+  const verifiedAccount = await adminAuth.updateUser(account.localId, { emailVerified: true });
   expect(
-    verificationResponse.emailVerified,
-    'Auth Emulator must confirm the test account is verified before browser sign-in',
+    verifiedAccount.emailVerified,
+    'Auth Emulator Admin SDK must confirm the test account is verified before browser sign-in',
   ).toBe(true);
 
   await page.goto('/');
