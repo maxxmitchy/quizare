@@ -49,6 +49,11 @@ export interface CreateQuizInput {
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; message: string };
 
+export function resolveQuestionTimerSeconds(questionOverride: unknown, competitionDefault: unknown): number {
+  const candidate = Number(questionOverride ?? competitionDefault ?? 8);
+  return Math.min(10, Math.max(5, Number.isFinite(candidate) ? candidate : 8));
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value: unknown, min: number, max: number): value is string =>
