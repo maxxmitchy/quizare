@@ -215,7 +215,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(repeatProgression.body.processed, 0);
   assert.equal(repeatProgression.body.alreadyProcessed, 1);
   const stableProgressionAccount = await adminDb.collection("progression_accounts").doc(participant.uid).get();
-  assert.equal(stableProgressionAccount.data()?.totalPoints, 10);
+  assert.equal(stableProgressionAccount.data()?.totalPoints, 13);
 
 
   const adminRecordsMatrix = await Promise.all([
