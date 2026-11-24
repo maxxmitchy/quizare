@@ -267,7 +267,17 @@ export async function resolveCompetitionTie(quizId: string, score: number, attem
 }
 
 export async function finalizeCompetitionResults(quizId: string): Promise<{ message: string; leaderboard: ApiLeaderboardEntry[]; prizePoolMinor: number }> {
-  return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/finalize`, { method: "POST", body: "{}" });
+  const finalized = await apiRequest<{ message: string; leaderboard: ApiLeaderboardEntry[]; prizePoolMinor: number }>(
+    `/v1/results/quizzes/${encodeURIComponent(quizId)}/finalize`, { method: "POST", body: "{}" }
+  );
+  // Result finality is independent of progression. If progression is disabled this is a no-op;
+  // if processing fails transiently, an authorized moderator can safely retry it from Admin > Progression.
+  try {
+    await apiRequest(`/v1/progression/admin/process-quiz/${encodeURIComponent(quizId)}`, { method: "POST", body: "{}" });
+  } catch {
+    // Never roll back or misreport finalized quiz results because an optional progression job failed.
+  }
+  return finalized;
 }
 
 export async function fetchVerifiedLeaderboard(quizId: string): Promise<{
