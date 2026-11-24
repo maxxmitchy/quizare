@@ -476,3 +476,7 @@ export async function processFinalizedQuizProgression(quizId: string): Promise<{
 export async function fetchProgressionAdminStatus(): Promise<{ enabled: boolean; activeRulesetId: string | null }> {
   return apiRequest("/v1/progression/admin/status");
 }
+
+export async function enableProgression(): Promise<void> {
+  await apiRequest("/v1/progression/admin/enable", { method: "POST", body: JSON.stringify({ confirm: true }) });
+}
