@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
 import { AuthModal } from './components/AuthModal';
 import { canAccessProtectedView } from './domain/view-access';
+const HomeView = React.lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
 const DiscoveryView = React.lazy(() => import('./components/DiscoveryView').then((module) => ({ default: module.DiscoveryView })));
 const QuizDetailsView = React.lazy(() => import('./components/QuizDetailsView').then((module) => ({ default: module.QuizDetailsView })));
 const LiveArenaView = React.lazy(() => import('./components/LiveArenaView').then((module) => ({ default: module.LiveArenaView })));
@@ -61,6 +62,7 @@ const QuizareShell: React.FC = () => {
             </main>
           ) : (
             <>
+          {activeView === 'home' && <HomeView />}
           {activeView === 'discover' && <DiscoveryView />}
           {activeView === 'quiz-details' && <QuizDetailsView />}
           {activeView === 'live-arena' && <LiveArenaView />}
