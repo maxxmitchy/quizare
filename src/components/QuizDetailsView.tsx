@@ -105,7 +105,7 @@ export const QuizDetailsView: React.FC = () => {
         Back to competitions
       </button>
 
-      <div className="rounded-3xl border border-[#172D29]/10 bg-[#172D29] px-6 py-7 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:px-9 sm:py-9"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">TOURNAMENT LOBBY</p><p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Review the match format, confirm your eligibility and get ready to compete.</p></div>
+      <div className="rounded-3xl border border-[#172D29]/10 bg-[#172D29] px-6 py-7 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:px-9 sm:py-9"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">QUIZ DETAILS</p><p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Review the quiz format, confirm your eligibility and prepare to participate.</p></div>
 
       {/* Main Split Header */}
       <section className="grid grid-cols-1 gap-8 lg:grid-cols-12">
