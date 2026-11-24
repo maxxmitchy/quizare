@@ -24,7 +24,7 @@ import {
 import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
 import { calculateFeeBreakdown } from '../domain/payments';
 import { useQuizare } from '../services/QuizareContext';
-import type { DifficultyLevel, Quiz } from '../types/domain';
+import type { DifficultyProgress level, Quiz } from '../types/domain';
 
 type StatusFilter = 'ALL' | 'REGISTRATION_OPEN' | 'CLOSING_SOON' | 'RESULTS_FINALIZED';
 
@@ -84,7 +84,7 @@ const QuizCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void; featured
           </div>
           <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-3 text-white">
             <div>
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-white/65">{featured ? 'Featured tournament' : 'Tournament'}</p>
+              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-white/65">{featured ? 'Featured quiz or competition' : 'Quiz or Competition'}</p>
               <p className="mt-1 text-sm font-semibold">{quiz.difficulty.charAt(0) + quiz.difficulty.slice(1).toLowerCase()} level</p>
             </div>
             <span className="rounded-full border border-white/20 bg-black/25 px-2.5 py-1 text-[10px] text-white/90 backdrop-blur">{quiz.questionCount} questions</span>
@@ -124,7 +124,7 @@ export const DiscoveryView: React.FC = () => {
   const { quizzes, categories, discussions, registrations, currentUser, navigate } = useQuizare();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('ALL');
-  const [difficulty, setDifficulty] = useState<'ALL' | DifficultyLevel>('ALL');
+  const [difficulty, setDifficulty] = useState<'ALL' | DifficultyProgress level>('ALL');
   const [fee, setFee] = useState<'ALL' | 'FREE' | 'PAID'>('ALL');
   const [status, setStatus] = useState<StatusFilter>('ALL');
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -178,10 +178,10 @@ export const DiscoveryView: React.FC = () => {
                 Your next match <span className="text-[#B7834B] dark:text-[#F3B76B]">starts here.</span>
               </h1>
               <p className="mt-6 max-w-[34rem] text-sm leading-8 text-[#626D66] dark:text-neutral-400 sm:text-base">
-                Choose a discipline, enter a tournament, and put your knowledge to the test. Every competition is a chance to build your record.
+                Choose a discipline, enter a quiz or competition, and put your knowledge to the test. Every competition is a chance to build your record.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <button type="button" onClick={() => document.getElementById('public-tournaments')?.scrollIntoView({ behavior: 'smooth' })} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-5 text-sm font-bold text-white transition hover:bg-[#294A41] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7834B] dark:bg-[#F3B76B] dark:text-[#172D29] sm:w-auto">
+                <button type="button" onClick={() => document.getElementById('public-quizzes and competitions')?.scrollIntoView({ behavior: 'smooth' })} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-5 text-sm font-bold text-white transition hover:bg-[#294A41] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7834B] dark:bg-[#F3B76B] dark:text-[#172D29] sm:w-auto">
                   Enter the arena <ArrowDownRight className="h-4 w-4" />
                 </button>
                 <button type="button" onClick={() => navigate('create')} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#172D29]/20 bg-white/50 px-5 text-sm font-semibold text-[#172D29] transition hover:bg-white dark:border-white/15 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] sm:w-auto">
@@ -193,7 +193,7 @@ export const DiscoveryView: React.FC = () => {
               <div className="flex items-center justify-between gap-3 text-[9px] font-bold uppercase tracking-[0.18em] text-[#858E87] dark:text-white/45"><span>FEATURED TOURNAMENT</span><span className="inline-flex items-center gap-2 text-[#39745C] dark:text-[#A8D6B6]"><span className="h-1.5 w-1.5 rounded-full bg-[#5A9B76]" /> {featured ? 'Taking entries' : 'Awaiting challengers'}</span></div>
               {featured ? (
                 <button type="button" onClick={() => navigate('quiz-details', featured.id)} className="group mt-4 block w-full min-w-0 overflow-hidden rounded-[24px] border border-[#E5D3B9] bg-[#F1E7D8] p-5 text-left text-[#172D29] shadow-[0_18px_55px_-38px_rgba(54,42,25,0.35)] transition hover:-translate-y-1 hover:shadow-[0_24px_65px_-38px_rgba(54,42,25,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7834B] sm:p-7">
-                  <div className="flex items-center justify-between gap-3"><span className="rounded-full bg-[#172D29] px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.13em] text-[#F3B76B]">Featured tournament</span><ArrowUpRight className="h-5 w-5 shrink-0 text-[#6D756D] transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" /></div>
+                  <div className="flex items-center justify-between gap-3"><span className="rounded-full bg-[#172D29] px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.13em] text-[#F3B76B]">Featured quiz or competition</span><ArrowUpRight className="h-5 w-5 shrink-0 text-[#6D756D] transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" /></div>
                   <p className="mt-8 text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A672F]">{featured.categoryName} / {featured.difficulty.toLowerCase()}</p>
                   <h2 className="mt-3 break-words font-display text-2xl font-semibold leading-[1.16] tracking-[-0.02em] sm:text-3xl">{featured.title}</h2>
                   <p className="mt-3 text-xs leading-7 text-[#626D66]">{featured.description}</p>
@@ -211,19 +211,19 @@ export const DiscoveryView: React.FC = () => {
           </div>
         </section>
 
-        <section id="public-tournaments" className="scroll-mt-24 pt-14">
+        <section id="public-quizzes and competitions" className="scroll-mt-24 pt-14">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9A672F] dark:text-[#F3B76B]">OPEN COMPETITIONS</p>
               <h2 className="mt-2 font-display text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Find your next competition</h2>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">Browse verified public tournaments, choose your discipline and find a competition that fits your level.</p>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">Browse verified public quizzes and competitions, choose your discipline and find a competition that fits your level.</p>
             </div>
             <div className="grid w-full min-w-0 grid-cols-5 gap-2 lg:w-[420px]">
               <label className="relative col-span-4 min-w-0">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search topics, hosts, quizzes" aria-label="Search public tournaments" className="h-11 w-full min-w-0 rounded-xl border border-neutral-200 bg-white pl-10 pr-3 text-xs text-[#172D29] outline-none transition placeholder:text-neutral-400 focus:border-[#B7834B] focus:ring-2 focus:ring-[#F3B76B]/20 dark:border-white/10 dark:bg-[#111713] dark:text-white" />
+                <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search topics, hosts, quizzes" aria-label="Search public quizzes and competitions" className="h-11 w-full min-w-0 rounded-xl border border-neutral-200 bg-white pl-10 pr-3 text-xs text-[#172D29] outline-none transition placeholder:text-neutral-400 focus:border-[#B7834B] focus:ring-2 focus:ring-[#F3B76B]/20 dark:border-white/10 dark:bg-[#111713] dark:text-white" />
               </label>
-              <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-label={filtersOpen ? "Hide tournament filters" : "Show tournament filters"} title="Filters" aria-expanded={filtersOpen} className="col-span-1 inline-flex h-11 w-full items-center justify-center rounded-xl border border-neutral-200 bg-white text-[#172D29] transition hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3B76B] dark:border-white/10 dark:bg-[#111713] dark:text-white dark:hover:bg-white/[0.06]"><Filter className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-label={filtersOpen ? "Hide quiz or competition filters" : "Show quiz or competition filters"} title="Filters" aria-expanded={filtersOpen} className="col-span-1 inline-flex h-11 w-full items-center justify-center rounded-xl border border-neutral-200 bg-white text-[#172D29] transition hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3B76B] dark:border-white/10 dark:bg-[#111713] dark:text-white dark:hover:bg-white/[0.06]"><Filter className="h-4 w-4" /></button>
             </div>
           </div>
 
@@ -245,7 +245,7 @@ export const DiscoveryView: React.FC = () => {
           </div>
 
           {filtersOpen && <div className="mt-3 grid gap-3 rounded-2xl border border-neutral-200 bg-white p-4 sm:grid-cols-3 dark:border-white/10 dark:bg-[#111713]">
-            <label className="text-[11px] font-medium text-neutral-500">Difficulty<select value={difficulty} onChange={(event) => setDifficulty(event.target.value as typeof difficulty)} className="mt-2 h-10 w-full rounded-lg border border-neutral-200 bg-transparent px-3 text-xs text-[#172D29] dark:border-white/10 dark:text-white"><option value="ALL">All levels</option><option value="FOUNDATIONAL">Foundational</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option><option value="EXPERT">Expert</option></select></label>
+            <label className="text-[11px] font-medium text-neutral-500">Difficulty<select value={difficulty} onChange={(event) => setDifficulty(event.target.value as typeof difficulty)} className="mt-2 h-10 w-full rounded-lg border border-neutral-200 bg-transparent px-3 text-xs text-[#172D29] dark:border-white/10 dark:text-white"><option value="ALL">All levels</option><option value="FOUNDATIONAL">Foundational</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option><option value="EPointsERT">Expert</option></select></label>
             <label className="text-[11px] font-medium text-neutral-500">Entry<select value={fee} onChange={(event) => setFee(event.target.value as typeof fee)} className="mt-2 h-10 w-full rounded-lg border border-neutral-200 bg-transparent px-3 text-xs text-[#172D29] dark:border-white/10 dark:text-white"><option value="ALL">Free and paid</option><option value="FREE">Free only</option><option value="PAID">Paid only</option></select></label>
             
           </div>}
@@ -254,7 +254,7 @@ export const DiscoveryView: React.FC = () => {
             {publicQuizzes.map((quiz, index) => <QuizCard key={quiz.id} quiz={quiz} now={now} featured={quiz.id === featured?.id && index === 0} onOpen={() => navigate('quiz-details', quiz.id)} />)}
           </div> : <div className="mt-6 rounded-[22px] border border-dashed border-neutral-300 bg-white px-6 py-12 text-center dark:border-white/10 dark:bg-[#111713]">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3B76B]/20 text-[#8A592A]"><Search className="h-5 w-5" /></div>
-            <h3 className="mt-4 font-display text-lg font-semibold">No tournaments found</h3>
+            <h3 className="mt-4 font-display text-lg font-semibold">No quizzes and competitions found</h3>
             <p className="mt-2 text-xs text-neutral-500">Try another subject or clear your filters to see all public competitions.</p>
             <button type="button" onClick={resetFilters} className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Clear filters <X className="h-3.5 w-3.5" /></button>
           </div>}
