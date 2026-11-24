@@ -123,6 +123,8 @@ export const CreatorWorkspace: React.FC = () => {
     if (!categoryId) prerequisiteErrors.push('Basics: choose a subject area.');
     if (categoryId === 'cat-custom' && (customCategoryName.trim().length < 3 || customCategoryDesc.trim().length < 15)) prerequisiteErrors.push('Basics: complete the proposed category name and description.');
     if (!Number.isFinite(startTimeMs) || startTimeMs <= Date.now() + 24 * 60 * 60 * 1000) prerequisiteErrors.push('Competition: choose a start time more than 24 hours from now.');
+    if (![5, 6, 7, 8, 9, 10].includes(questionTimerSeconds)) prerequisiteErrors.push('Competition: choose a default timer from 5 to 10 seconds.');
+    if (!Number.isFinite(entryFeeMinor) || entryFeeMinor < 0 || entryFeeMinor > 10_000_000) prerequisiteErrors.push('Competition: enter a valid entry fee.');
     if (prerequisiteErrors.length) {
       setFormErrors(prerequisiteErrors);
       setTab('wizard');
