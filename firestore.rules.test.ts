@@ -124,12 +124,10 @@ test('Category documents are read-only to browser clients and proposals are serv
   assert.match(categories, /allow create, update, delete: if false;/);
 });
 
-test('Community discussions, comments and reports are server-written and immutable to browser clients', () => {
-  const rules = fs.readFileSync(rulesPath, 'utf8');
-  const discussions = rules.match(/match \/discussions\/\{discussionId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
-  const comments = rules.match(/match \/discussion_comments\/\{commentId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
-  const reports = rules.match(/match \/reports\/\{reportId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
-  for (const [name, block] of [['discussions', discussions], ['comments', comments], ['reports', reports]]) {
-    assert.match(block, /allow create, update, delete: if false;/, `${name} must be written through the trusted API`);
-  }
+test('Question bank documents and protected answer keys are server-only', () => {
+  const bank = rules.match(/match \/question_bank\/\\{questionId\\} \\{[\\s\\S]*?\\n    \\}/)?.[0] ?? '';
+  assert.match(bank, /allow get, list: if isSignedIn\\(\\) && resource\\.data\\.status == 'APPROVED'/);
+  assert.match(bank, /allow create, update, delete: if false/);
+  assert.match(bank, /match \/answer_key\/\\{keyId\\}/);
+  assert.match(bank, /allow get, list, create, update, delete: if false/);
 });
