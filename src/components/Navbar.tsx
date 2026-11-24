@@ -117,7 +117,7 @@ export const Navbar: React.FC = () => {
       {mobileOpen && (
         <div className="border-t border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#0F1116] md:hidden">
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const isActive = activeView === item.id;
               return (
                 <button
