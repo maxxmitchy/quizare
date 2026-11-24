@@ -175,7 +175,7 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
           <button disabled={busy} type="button" onClick={() => void decideBulk("REJECTED")} className="rounded-lg border border-red-200 px-3 py-2 text-[10px] font-semibold text-red-700 dark:border-red-900/40 dark:text-red-300">Reject selected</button>
           <button disabled={busy} type="button" onClick={() => void decideBulk("APPROVED")} className="rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Approve selected</button>
         </div>
-      </div>
+      </div>}
 
       {busy && questions.length === 0 ? <div className="rounded-2xl border border-neutral-200 bg-white p-10 text-center text-xs text-neutral-500 dark:border-white/10 dark:bg-[#111713]">Loading question library…</div> : questions.length === 0 ? <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-10 text-center dark:border-white/10 dark:bg-[#111713]"><BookOpen className="mx-auto h-7 w-7 text-[#B7834B]" /><h3 className="mt-3 text-sm font-semibold">No questions here yet</h3><p className="mt-1 text-xs text-neutral-500">Try another filter or contribute the first question in this area.</p></div> : <div className="space-y-3">{questions.map((item) => <article key={item.id} className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713]">
         <div className="flex items-center justify-between gap-3">
