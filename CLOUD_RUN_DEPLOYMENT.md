@@ -43,9 +43,14 @@ Cloud Run deployment requires billing to be enabled on the user-managed Google C
 
 Once billing is enabled by the owner and the project is confirmed in good standing:
 
-1. Create a dedicated runtime service account for the API. Grant only the permissions the backend needs for Firestore and Firebase Authentication; do not use a downloaded service-account key.
-2. Enable the required Cloud Run, Cloud Build, Artifact Registry, and logging APIs only after billing approval.
-3. From the repository root, build and deploy the backend source:
+1. Create a dedicated runtime service account for the API (for example, `quizare-api-runtime@quizare-prod.iam.gserviceaccount.com`). Do not use a downloaded service-account key.
+2. Grant the runtime identity the following project roles, and no broader project-owner/editor role:
+   - `roles/datastore.user` for the Firestore reads/writes used by the API.
+   - `roles/firebaseauth.admin` because the API's protected administrator workflows use Firebase Admin Auth to look up accounts, update disabled state, manage custom claims, and revoke refresh tokens.
+   - `roles/serviceusage.serviceUsageConsumer` if required by the project's service-usage/quota configuration.
+   Review the effective permissions after deployment; these are server-side permissions and must never be granted to frontend users.
+3. Enable the required Cloud Run, Cloud Build, Artifact Registry, and logging APIs only after billing approval.
+4. From the repository root, build and deploy the backend source:
    ```bash
    gcloud run deploy quizare-api \
      --source backend \
@@ -63,10 +68,10 @@ Once billing is enabled by the owner and the project is confirmed in good standi
      --set-env-vars NODE_ENV=production,FIREBASE_PROJECT_ID=quizare-prod,FIRESTORE_DATABASE_ID='(default)',CORS_ORIGINS=https://quizare-prod.web.app
    ```
    The API is publicly invokable at the transport layer because browser clients call it directly; application routes still enforce Firebase ID-token authentication and authorization. Do not remove those checks.
-4. Capture the HTTPS service URL returned by the deployment. Do not guess or hard-code a URL.
-5. Set `VITE_QUIZARE_API_URL` to that exact URL in the frontend build environment, rebuild, and deploy Firebase Hosting.
-6. Verify `/`, `/health/live`, and `/health/ready`; then run live authentication, authorization, quiz governance, registration, attempt, scoring, and results acceptance tests against production.
-7. Review Cloud Run request-based billing, minimum instances set to zero, maximum instances set to three, logs, and budget alerts. These controls reduce idle usage but are not a hard spending cap.
+5. Capture the HTTPS service URL returned by the deployment. Do not guess or hard-code a URL.
+6. Set `VITE_QUIZARE_API_URL` to that exact URL in the frontend build environment, rebuild, and deploy Firebase Hosting.
+7. Verify `/`, `/health/live`, and `/health/ready`; then run live authentication, authorization, quiz governance, registration, attempt, scoring, and results acceptance tests against production.
+8. Review Cloud Run request-based billing, minimum instances set to zero, maximum instances set to three, logs, and budget alerts. These controls reduce idle usage but are not a hard spending cap.
 
 ## Stop conditions
 
