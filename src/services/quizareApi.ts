@@ -403,3 +403,39 @@ export async function submitCategoryProposal(input: { name: string; description:
 export async function fetchMyCategoryProposals(): Promise<ApiCategoryProposal[]> {
   return (await apiRequest<{ proposals: ApiCategoryProposal[] }>("/v1/admin/categories/proposals/mine")).proposals;
 }
+
+export interface ApiProgressionLevel {
+  level: number;
+  title: string;
+  pointsRequired: number;
+  nextLevel: number | null;
+  nextLevelPointsRequired: number | null;
+  pointsIntoLevel: number;
+  pointsToNextLevel: number | null;
+  progressPercent: number;
+}
+export interface ApiProgressionRecord {
+  id: string;
+  uid?: string;
+  pointsDelta?: number;
+  event?: string;
+  sourceId?: string;
+  createdAtMs?: number;
+  milestoneId?: string;
+  title?: string;
+  description?: string;
+  threshold?: number;
+  earnedAt?: string;
+}
+export interface ApiMyProgression {
+  enabled: boolean;
+  totalPoints: number;
+  quizzesCompleted: number;
+  quizzesWon: number;
+  level: ApiProgressionLevel | null;
+  milestones: ApiProgressionRecord[];
+  ledger: ApiProgressionRecord[];
+}
+export async function fetchMyProgression(): Promise<ApiMyProgression> {
+  return apiRequest<ApiMyProgression>("/v1/progression/me");
+}
