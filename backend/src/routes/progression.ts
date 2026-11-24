@@ -198,13 +198,13 @@ progressionRouter.post("/admin/assessment-periods", async (req, res, next) => {
 progressionRouter.post("/admin/process-quiz/:quizId", async (req, res, next) => {
   try {
     const actor = req.firebaseUser!;
-    if (!isModerator(actor)) return fail(res, 403, "MODERATOR_REQUIRED", "Moderator or administrator access is required.");
     const quizId = clean(req.params.quizId, 128);
     const [quiz, board] = await Promise.all([
       adminDb.collection("quizzes").doc(quizId).get(),
       adminDb.collection("leaderboards").doc(quizId).get(),
     ]);
     if (!quiz.exists || quiz.data()?.status !== "RESULTS_FINALIZED" || !board.exists || board.data()?.status !== "FINALIZED") return fail(res, 409, "RESULTS_NOT_FINALIZED", "Progression can only process a finalized quiz with a verified leaderboard.");
+    if (!isModerator(actor) && quiz.data()?.moderatorId !== actor.uid) return fail(res, 403, "MODERATOR_REQUIRED", "The appointed quiz moderator or a platform moderator is required to process progression.");
     const jobRef = adminDb.collection("progression_jobs").doc(quizId);
     const job = await adminDb.runTransaction(async (tx) => {
       const [existingJob, global] = await Promise.all([tx.get(jobRef), tx.get(configRef())]);
