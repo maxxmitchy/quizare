@@ -1,0 +1,24 @@
+import { expect, test } from '@playwright/test';
+
+test('homepage primary action opens the discovery lobby', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Know more\. Play sharper\. Rise higher\./ })).toBeVisible();
+  await page.getByRole('button', { name: /Explore challenges/i }).click();
+  await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Discover', exact: true })).toBeVisible();
+});
+
+test('mobile navigation opens, navigates, and closes after selection', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
+  await expect(openMenu).toBeVisible();
+  await openMenu.click();
+
+  const mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
+  await expect(mobileNavigation).toBeVisible();
+  await mobileNavigation.getByRole('button', { name: 'Discover', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeVisible();
+});
