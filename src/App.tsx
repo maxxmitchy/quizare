@@ -5,6 +5,7 @@ import { QuizareProvider, useQuizare } from './services/QuizareContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
 import { AuthModal } from './components/AuthModal';
+import { canAccessProtectedView } from './domain/view-access';
 const DiscoveryView = React.lazy(() => import('./components/DiscoveryView').then((module) => ({ default: module.DiscoveryView })));
 const QuizDetailsView = React.lazy(() => import('./components/QuizDetailsView').then((module) => ({ default: module.QuizDetailsView })));
 const LiveArenaView = React.lazy(() => import('./components/LiveArenaView').then((module) => ({ default: module.LiveArenaView })));
@@ -16,7 +17,23 @@ const DashboardView = React.lazy(() => import('./components/DashboardView').then
 const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView').then((module) => ({ default: module.AdminConsoleView })));
 
 const QuizareShell: React.FC = () => {
-  const { activeView, theme, toggleTheme, toastMessage } = useQuizare();
+  const { activeView, theme, toggleTheme, toastMessage, authReady, isFirebaseAuthenticated, currentUser, quizzes, registrations, selectedQuizId, setAuthModalOpen, navigate } = useQuizare();
+
+  const protectedViews = ['create', 'review', 'dashboard', 'admin', 'live-arena'] as const;
+  const isProtectedView = (protectedViews as readonly string[]).includes(activeView);
+  const access = isProtectedView && authReady
+    ? canAccessProtectedView(activeView as (typeof protectedViews)[number], {
+        authenticated: isFirebaseAuthenticated,
+        emailVerified: Boolean(currentUser?.emailVerified),
+        uid: currentUser?.uid ?? null,
+        roles: currentUser?.roles ?? [],
+        quizzes,
+      })
+    : null;
+  const hasLiveRegistration = activeView !== 'live-arena' || registrations.some(
+    (registration) => registration.quizId === selectedQuizId && registration.userId === currentUser?.uid,
+  );
+  const blockedView = isProtectedView && (!authReady || access?.allowed !== true || !hasLiveRegistration);
 
   return (
     <div className="min-h-screen flex w-full min-w-0 flex-col overflow-x-clip bg-[#FAFAFB] text-[#0F1115] dark:bg-[#090A0D] dark:text-[#F4F5F7]">
@@ -24,7 +41,25 @@ const QuizareShell: React.FC = () => {
 
       <Suspense fallback={<div className="flex min-h-[55vh] flex-1 items-center justify-center text-sm text-neutral-500 dark:text-neutral-400"><span className="inline-flex items-center gap-3"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Loading your arena…</span></div>}>
         <div className="min-w-0 w-full flex-1">
-          {activeView === 'discover' && <DiscoveryView />}
+          {blockedView ? (
+            <main className="mx-auto flex min-h-[60vh] max-w-[720px] flex-col items-center justify-center px-5 py-16 text-center">
+              <div className="rounded-2xl border border-[#F3B76B]/30 bg-[#F3B76B]/10 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#8A592A]">QUIZARE access check</div>
+              <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight text-[#172D29] dark:text-white">
+                {!authReady ? 'Checking your access…' : access?.reason === 'AUTH_REQUIRED' ? 'Sign in to continue' : access?.reason === 'EMAIL_VERIFICATION_REQUIRED' ? 'Verify your email to continue' : 'This area is not available to your account'}
+              </h1>
+              <p className="mt-2 max-w-md text-sm leading-6 text-neutral-500 dark:text-neutral-400">
+                {!authReady ? 'We are confirming your account and permissions.' : activeView === 'live-arena' && !hasLiveRegistration ? 'You need a valid registration for this competition before entering the live match.' : 'Your account does not currently have permission to open this workspace.'}
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                {authReady && (!isFirebaseAuthenticated || access?.reason === 'EMAIL_VERIFICATION_REQUIRED') && (
+                  <button type="button" onClick={() => setAuthModalOpen(true)} className="rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in / verify email</button>
+                )}
+                <button type="button" onClick={() => navigate('discover')} className="rounded-xl border border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">Return to Arena</button>
+              </div>
+            </main>
+          ) : (
+            <>
+          {activeView === 'discover' && <DiscoveryView />
           {activeView === 'quiz-details' && <QuizDetailsView />}
           {activeView === 'live-arena' && <LiveArenaView />}
           {activeView === 'results' && <ResultsLeaderboardView />}
@@ -33,6 +68,8 @@ const QuizareShell: React.FC = () => {
           {activeView === 'discussions' && <DiscussionsView />}
           {activeView === 'dashboard' && <DashboardView />}
           {activeView === 'admin' && <AdminConsoleView />}
+            </>
+          )}
         </div>
       </Suspense>
 
