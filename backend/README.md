@@ -49,6 +49,9 @@ Production startup intentionally fails when the trusted CORS origins are missing
 - `POST /v1/quizzes/:quizId/submit` — creator submits a saved draft or requested changes after question/key completeness checks.
 - `POST /v1/quizzes/:quizId/review` — appointed reviewer records approval or requested changes and question flags.
 - `POST /v1/quizzes/:quizId/moderation` — appointed moderator approves and opens registration, rejects, suspends or escalates after reviewer approval.
+- `GET /v1/progression/me` — returns the authenticated participant’s trusted progression summary, recent points ledger and earned milestones.
+- `/v1/progression/admin/*` — administrator-only ruleset drafts/activation, enable/disable, participant ledger inspection and reasoned adjustments; moderator-authorized finalized-quiz processing is idempotent.
+- `GET/POST /v1/progression/admin/assessment-periods` — create and inspect draft assessment periods; no standings are calculated until an aggregation formula is approved.
 
 The browser uses `VITE_QUIZARE_API_URL` to reach the service. Set it to `http://localhost:8080` for local API testing or the deployed Cloud Run URL in the frontend build environment. Authenticated quiz creation and governance use this API; unauthenticated demo personas remain local-only.
 
