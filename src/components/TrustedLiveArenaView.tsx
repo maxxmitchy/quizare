@@ -140,7 +140,7 @@ export const TrustedLiveArenaView: React.FC = () => {
             </div>
             <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#F3B76B]/40 bg-[#F3B76B]/10 p-4"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#9A672B]" /><div><p className="text-xs font-semibold text-[#68451F] dark:text-[#F3B76B]">FairPlay verification</p><p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">Status: {result.completionStatus.replace(/_/g, " ").toLowerCase()}. Tournament standings remain pending until the review process is complete.</p></div></div>
             <div className="mt-6 grid gap-2 sm:grid-cols-2">
-              <button type="button" onClick={() => navigate("results", quiz.id)} className="rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white hover:bg-[#254B40] dark:bg-[#F3B76B] dark:text-[#172D29]">View match results</button>
+              <button type="button" onClick={() => navigate("results", quiz.id)} className="rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white hover:bg-[#254B40] dark:bg-[#F3B76B] dark:text-[#172D29]">View quiz results</button>
               <button type="button" onClick={() => navigate("discover")} className="rounded-xl border border-neutral-200 px-5 py-3 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-900">Return to Discover</button>
             </div>
           </div>
@@ -151,7 +151,7 @@ export const TrustedLiveArenaView: React.FC = () => {
 
   if (phase === "loading" || !question) return (
     <main className="grid min-h-screen place-items-center bg-[#FBFAF6] p-6 dark:bg-[#090A0D]">
-      <div className="text-center"><div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-[#172D29] border-r-transparent dark:border-[#F3B76B] dark:border-r-transparent" /><p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500">Tournament lobby</p><h1 className="mt-2 font-display text-2xl font-semibold text-neutral-950 dark:text-white">Preparing your match</h1><p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Your secure session is being loaded from the competition server.</p></div>
+      <div className="text-center"><div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-[#172D29] border-r-transparent dark:border-[#F3B76B] dark:border-r-transparent" /><p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500">Quiz details</p><h1 className="mt-2 font-display text-2xl font-semibold text-neutral-950 dark:text-white">Preparing your quiz</h1><p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Your secure quiz session is being loaded from the server.</p></div>
     </main>
   );
 
@@ -170,7 +170,7 @@ export const TrustedLiveArenaView: React.FC = () => {
     <main data-testid="trusted-live-arena" data-state={phase} className="min-h-screen bg-[#FBFAF6] px-4 py-5 dark:bg-[#090A0D] sm:px-6 sm:py-7">
       <div className="mx-auto flex min-h-[calc(100vh-3.5rem)] w-full max-w-4xl flex-col">
         <header className="flex items-center justify-between gap-4 border-b border-neutral-200 pb-5 dark:border-neutral-800">
-          <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9A672B]">QUIZARE · LIVE MATCH</p><h1 className="mt-1 truncate font-display text-sm font-semibold text-neutral-950 dark:text-white sm:text-base">{quiz.title}</h1></div>
+          <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9A672B]">QUIZARE · LIVE QUIZ</p><h1 className="mt-1 truncate font-display text-sm font-semibold text-neutral-950 dark:text-white sm:text-base">{quiz.title}</h1></div>
           <div className="flex shrink-0 items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[10px] font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"><Wifi className="h-3.5 w-3.5" />SECURE SESSION</div>
         </header>
         <section className="mt-7 flex items-center justify-between gap-4">
