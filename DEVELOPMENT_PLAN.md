@@ -506,3 +506,15 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] Complete Arena cards, Lobby, match, results, rankings and player hub/profile visual redesign.
 
 **Checkpoint status:** First implementation slice committed directly to `main`; verification is pending. No XP, season points, levels or achievements have been fabricated or activated.
+
+### Core match journey implementation — 24 November 2026
+
+- [x] **Tournament Lobby:** introduce a clear pre-match identity and preparation message; strengthen match briefing and registration panels without removing invite-code handling, eligibility checks, registration actions, fee transparency or discussion threads.
+- [x] **Live Arena:** apply the premium QUIZARE match visual language; emphasize question progress, server-synchronized timer, accessible answer cards and FairPlay/session status. Preserve server-authoritative attempt creation, answer submission, timeout behavior, reconnect recovery and focus-loss telemetry.
+- [x] **Match completion:** present the server-returned score and answer summary with an explicit pending-verification message; provide direct paths to results and back to the Arena. Do not imply final rank or progression awards.
+- [x] **Results and tournament rankings:** clarify official standings and finality, improve podium rank distinction and score legibility, and preserve moderator review, tie resolution, FairPlay appeals and server-finalization actions.
+- [ ] Pull the implementation and run frontend TypeScript, frontend unit tests, backend tests, Firestore rules/emulator tests, Auth+Firestore authorization tests and production build.
+- [ ] Verify Lobby → free registration → Live Arena → submitted result → pending/official standings with real configured API data.
+- [ ] Verify 320px, 375px, 390px, tablet and desktop layouts, keyboard navigation, focus visibility and reduced-motion behavior.
+
+**Status:** The core visual implementation is committed directly to `main`. Compilation, automated regression and browser journey verification remain pending. No scoring rules, result authority, season formula, XP, levels, achievements, paid entry or prize settlement were changed or activated.
