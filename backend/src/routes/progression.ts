@@ -41,6 +41,14 @@ progressionRouter.get("/me", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+progressionRouter.get("/admin/status", async (req, res, next) => {
+  try {
+    if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const global = await configRef().get();
+    return res.json({ enabled: global.data()?.enabled === true, activeRulesetId: global.data()?.activeRulesetId ?? null });
+  } catch (error) { next(error); }
+});
+
 progressionRouter.get("/admin/rulesets", async (req, res, next) => {
   try {
     if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
