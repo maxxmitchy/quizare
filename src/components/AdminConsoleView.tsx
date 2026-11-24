@@ -43,12 +43,13 @@ export const AdminConsoleView: React.FC = () => {
         setMembers([]); setAudit([]); setReports([]); setTransactions([]);
         return;
       }
-      const [nextMembers, nextProposals, nextAudit, nextReports, nextTransactions] = await Promise.all([
+      const [nextMembers, nextProposals, nextAudit, nextReports, nextTransactions, nextRulesets, progressionStatus] = await Promise.all([
         fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(),
-        fetchModerationReportsThroughApi(), fetchAdminTransactions(),
+        fetchModerationReportsThroughApi(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(),
       ]);
       setMembers(nextMembers); setProposals(nextProposals); setAudit(nextAudit);
-      setReports(nextReports); setTransactions(nextTransactions);
+      setReports(nextReports); setTransactions(nextTransactions); setRulesets(nextRulesets);
+      setProgressionEnabled(progressionStatus.enabled); setProgressionActiveRulesetId(progressionStatus.activeRulesetId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
     } finally { setBusy(false); }
