@@ -218,17 +218,28 @@ progressionRouter.post("/admin/process-quiz/:quizId", async (req, res, next) => 
       if (!uid) continue;
       const accountRef = adminDb.collection("progression_accounts").doc(uid);
       const processedRef = adminDb.collection("progression_processed_events").doc(`quiz_${quizId}_${uid}`);
+      const utcDay = new Date().toISOString().slice(0, 10);
+      const dailyRef = adminDb.collection("progression_daily_totals").doc(`${uid}_${utcDay}`);
       const events: ProgressionEvent[] = ["QUIZ_COMPLETED", ...(Number(entry.rank) === 1 ? ["QUIZ_WON" as const] : [])];
       const awardRefs = events.map((event) => adminDb.collection("progression_ledger").doc(progressionAwardId(quizId, uid, String(ruleset.version), event)));
       const didProcess = await adminDb.runTransaction(async (tx) => {
-        const [account, marker, ...snapshots] = await Promise.all([tx.get(accountRef), tx.get(processedRef), ...awardRefs.map((ref) => tx.get(ref))]);
+        const [account, marker, dailySnapshot, ...snapshots] = await Promise.all([tx.get(accountRef), tx.get(processedRef), tx.get(dailyRef), ...awardRefs.map((ref) => tx.get(ref))]);
         if (marker.exists) return false;
         const awards = snapshots.slice(0, awardRefs.length);
         const current = account.data() ?? {};
         const nextCompleted = Number(current.quizzesCompleted ?? 0) + 1;
         const nextWon = Number(current.quizzesWon ?? 0) + (Number(entry.rank) === 1 ? 1 : 0);
         let totalPoints = Number(current.totalPoints ?? 0);
-        const awardWrites = events.map((event, index) => ({ event, points: Number(ruleset.pointsByEvent?.[event] ?? 0), exists: awards[index]?.exists === true, ref: awardRefs[index]! }));
+        const dailyBefore = Number(dailySnapshot.data()?.pointsAwarded ?? 0);
+        let dailyRemaining = Math.max(0, Number(ruleset.caps?.dailyPoints ?? 0) - dailyBefore);
+        let quizRemaining = Math.max(0, Number(ruleset.caps?.perQuizPoints ?? 0));
+        const awardWrites = events.map((event, index) => {
+          const requested = Number(ruleset.pointsByEvent?.[event] ?? 0);
+          const granted = Math.min(requested, quizRemaining, dailyRemaining);
+          quizRemaining -= granted;
+          dailyRemaining -= granted;
+          return { event, points: granted, exists: awards[index]?.exists === true, ref: awardRefs[index]! };
+        });
         const milestoneDefs = Array.isArray(ruleset.milestones) ? ruleset.milestones as Array<{ id: string; title: string; description: string; event: string; threshold: number }> : [];
         const milestoneRefs = milestoneDefs.map((item) => adminDb.collection("progression_milestones").doc(`${uid}_${item.id}`));
         const milestoneSnapshots = await Promise.all(milestoneRefs.map((ref) => tx.get(ref)));
@@ -245,7 +256,9 @@ progressionRouter.post("/admin/process-quiz/:quizId", async (req, res, next) => 
           const count = item.event === "QUIZZES_WON" ? nextWon : nextCompleted;
           if (count >= item.threshold && !milestoneSnapshots[index]?.exists) tx.create(milestoneRefs[index]!, { uid, milestoneId: item.id, title: item.title, description: item.description, threshold: item.threshold, event: item.event, earnedFromQuizId: quizId, earnedAt: FieldValue.serverTimestamp(), rulesetVersion: String(ruleset.version) });
         });
+        const pointsGranted = awardWrites.reduce((sum, item) => sum + (item.exists ? 0 : item.points), 0);
         tx.set(accountRef, { uid, totalPoints, quizzesCompleted: nextCompleted, quizzesWon: nextWon, level: level ? { level: level.level, title: level.title } : null, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        if (pointsGranted > 0) tx.set(dailyRef, { uid, dayUtc: utcDay, pointsAwarded: dailyBefore + pointsGranted, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
         tx.create(processedRef, { uid, quizId, rulesetVersion: String(ruleset.version), processedAt: FieldValue.serverTimestamp() });
         return true;
       });
