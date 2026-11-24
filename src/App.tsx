@@ -33,6 +33,7 @@ const QuizareShell: React.FC = () => {
   const hasLiveRegistration = activeView !== 'live-arena' || registrations.some(
     (registration) => registration.quizId === selectedQuizId && registration.userId === currentUser?.uid,
   );
+  const accessReason = access?.allowed === false ? access.reason : null;
   const blockedView = isProtectedView && (!authReady || access?.allowed !== true || !hasLiveRegistration);
 
   return (
@@ -45,13 +46,13 @@ const QuizareShell: React.FC = () => {
             <main className="mx-auto flex min-h-[60vh] max-w-[720px] flex-col items-center justify-center px-5 py-16 text-center">
               <div className="rounded-2xl border border-[#F3B76B]/30 bg-[#F3B76B]/10 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#8A592A]">QUIZARE access check</div>
               <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight text-[#172D29] dark:text-white">
-                {!authReady ? 'Checking your access…' : access?.reason === 'AUTH_REQUIRED' ? 'Sign in to continue' : access?.reason === 'EMAIL_VERIFICATION_REQUIRED' ? 'Verify your email to continue' : 'This area is not available to your account'}
+                {!authReady ? 'Checking your access…' : accessReason === 'AUTH_REQUIRED' ? 'Sign in to continue' : accessReason === 'EMAIL_VERIFICATION_REQUIRED' ? 'Verify your email to continue' : 'This area is not available to your account'}
               </h1>
               <p className="mt-2 max-w-md text-sm leading-6 text-neutral-500 dark:text-neutral-400">
                 {!authReady ? 'We are confirming your account and permissions.' : activeView === 'live-arena' && !hasLiveRegistration ? 'You need a valid registration for this competition before entering the live match.' : 'Your account does not currently have permission to open this workspace.'}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
-                {authReady && (!isFirebaseAuthenticated || access?.reason === 'EMAIL_VERIFICATION_REQUIRED') && (
+                {authReady && (!isFirebaseAuthenticated || accessReason === 'EMAIL_VERIFICATION_REQUIRED') && (
                   <button type="button" onClick={() => setAuthModalOpen(true)} className="rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in / verify email</button>
                 )}
                 <button type="button" onClick={() => navigate('discover')} className="rounded-xl border border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">Return to Arena</button>
