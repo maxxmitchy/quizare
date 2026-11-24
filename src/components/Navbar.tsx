@@ -49,7 +49,7 @@ export const Navbar: React.FC = () => {
 
   return (
     <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-[#FAFAFB]/90 backdrop-blur-md dark:border-neutral-800/80 dark:bg-[#090A0D]/90">
-      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-8 px-4 py-3.5 sm:px-6">
+      <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-5 px-4 py-3.5 sm:px-6">
         {/* Zone 1: Single-element Brand wordmark */}
         <button
           type="button"
@@ -60,7 +60,7 @@ export const Navbar: React.FC = () => {
         </button>
 
         {/* Zone 2: 5 concise single-line text navigation links */}
-        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7 text-sm">
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-4 text-sm xl:gap-6">
           {visibleNavItems.map((item) => {
             const isActive =
               activeView === item.id ||
