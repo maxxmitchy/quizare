@@ -462,3 +462,7 @@ export async function disableProgression(): Promise<void> {
 export async function processFinalizedQuizProgression(quizId: string): Promise<{ processed: number; alreadyProcessed: number; skipped?: boolean; message: string }> {
   return apiRequest(`/v1/progression/admin/process-quiz/${encodeURIComponent(quizId)}`, { method: "POST", body: "{}" });
 }
+
+export async function fetchProgressionAdminStatus(): Promise<{ enabled: boolean; activeRulesetId: string | null }> {
+  return apiRequest("/v1/progression/admin/status");
+}
