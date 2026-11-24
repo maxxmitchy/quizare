@@ -14,7 +14,7 @@ export interface QuizQuestionInput {
   prompt: string;
   options: string[];
   difficulty: "FOUNDATIONAL" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
-  timerSeconds: number;
+  timerSeconds?: number;
   categoryTag?: string;
   imageUrl?: string;
   sourceBankId?: string;
@@ -97,7 +97,7 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
     }
     if (!Array.isArray(item.options) || item.options.length < 2 || item.options.length > 6 || !item.options.every((o) => isText(o, 1, 240)) || new Set(item.options.map((o) => String(o).trim().toLowerCase())).size !== item.options.length) return { ok: false, message: `Question ${i + 1}: provide 2–6 distinct non-empty options.` };
     if (!(["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"] as string[]).includes(String(item.difficulty))) return { ok: false, message: `Question ${i + 1}: invalid difficulty.` };
-    if (!isInt(item.timerSeconds, 5, 10)) return { ok: false, message: `Question ${i + 1}: timer must be between 5 and 10 seconds.` };
+    if (item.timerSeconds !== undefined && !isInt(item.timerSeconds, 5, 10)) return { ok: false, message: `Question ${i + 1}: timer override must be between 5 and 10 seconds.` };
     if (!isInt(item.correctOptionIndex, 0, item.options.length - 1)) return { ok: false, message: `Question ${i + 1}: correct answer must reference an existing option.` };
     if (!isText(item.explanation, 0, 800)) return { ok: false, message: `Question ${i + 1}: explanation is required and must be 800 characters or fewer.` };
     if (!isText(item.sourceReference, 1, 280)) return { ok: false, message: `Question ${i + 1}: source reference is required.` };
@@ -115,7 +115,7 @@ export function createQuizDocument(input: CreateQuizInput, creator: { uid: strin
       publicQuestion: {
         id: questionId, quizId: id, prompt: question.prompt.trim(),
         options: question.options.map((option) => option.trim()),
-        difficulty: question.difficulty, timerSeconds: question.timerSeconds,
+        difficulty: question.difficulty, ...(question.timerSeconds !== undefined ? { timerSeconds: question.timerSeconds } : {}),
         orderIndex: index, categoryTag: question.categoryTag?.trim().slice(0, 60) || "General",
         ...(question.imageUrl ? { imageUrl: question.imageUrl } : {}),
         ...(question.sourceBankId ? { sourceBankId: question.sourceBankId } : {}),
