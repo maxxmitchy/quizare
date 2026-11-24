@@ -64,7 +64,8 @@ describe("QUIZARE API foundation", () => {
     const submit = await request(app).post("/v1/question-bank").send({});
     const importQuestion = await request(app).get("/v1/question-bank/question_test/quiz-payload");
     const review = await request(app).post("/v1/question-bank/question_test/review").send({ decision: "APPROVED", note: "Reviewed carefully." });
-    for (const response of [list, submit, importQuestion, review]) assert.equal(response.status, 401);
+    const revise = await request(app).patch("/v1/question-bank/question_test").send({});
+    for (const response of [list, submit, importQuestion, review, revise]) assert.equal(response.status, 401);
   });
 
   it("returns only verified identity claims for a valid token", async () => {
