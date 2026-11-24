@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, ArrowUpRight, CheckCircle2, Clock3, Flame, LockKeyhole, Play, ShieldCheck, Sparkles, Trophy, Users } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CheckCircle2, Clock3, Flame, Play, ShieldCheck, Sparkles, Trophy, Users } from 'lucide-react';
 import { formatMinorCurrency } from '../config/brand';
 import { calculateFeeBreakdown } from '../domain/payments';
 import { useQuizare } from '../services/QuizareContext';
@@ -126,7 +126,7 @@ export const HomeView: React.FC = () => {
 
       <section className="mx-auto max-w-[1240px] px-5 py-16 sm:px-8 lg:px-10">
         <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#9A672F] dark:text-[#F3B76B]">Knowledge has no single lane</p><h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight">Choose your discipline.</h2></div><span className="text-[10px] text-neutral-500">{approvedCategories.length} available</span></div>
-        <div className="mt-6 flex flex-wrap gap-2">{approvedCategories.slice(0, 12).map((category) => <button key={category.id} type="button" onClick={() => navigate('discover')} className="rounded-full border border-[#172D29]/15 bg-white px-4 py-2.5 text-xs font-bold transition hover:border-[#B7834B] hover:bg-[#F3B76B]/10 dark:border-white/10 dark:bg-[#111713]">{category.name}<ArrowUpRight className="ml-1 inline h-3 w-3 text-[#A66D31]" /></button>)}</div>
+        <div className="mt-6 flex flex-wrap gap-2">{approvedCategories.slice(0, 12).map((category) => <span key={category.id} className="rounded-full border border-[#172D29]/15 bg-white px-4 py-2.5 text-xs font-bold dark:border-white/10 dark:bg-[#111713]">{category.name}</span>)}</div>
       </section>
 
       <section className="bg-[#172D29] text-white">
