@@ -1,10 +1,10 @@
 # QUIZARE — Product Experience Blueprint
 
-**Product direction: Professional quiz and assessment platform with engaging, game-inspired interactions**  
+**Product direction: Professional quiz and assessment platform with a strong, engaging gaming experience**  
 **Primary identity:** A professional quiz and assessment platform for knowledge, participation, learning and fair competition.  
 **Core promise:** Choose a discipline. Enter a competition. Prove your knowledge. Build your competitive legacy.
 
-QUIZARE is a professional quiz and assessment platform. Game-inspired interaction patterns make participation more engaging, but gaming is not the product identity. Existing quiz, quiz or competition, review, moderation, account and backend capabilities remain the functional foundation.
+QUIZARE combines professional-grade quiz and assessment governance with a deliberately engaging competitive game experience. The game loop—challenges, timed participation, progression, achievements, rankings and satisfying feedback—is a core interaction layer. Professional credibility, fair play and trusted outcomes remain non-negotiable.
 
 ## 1. Product pillars
 
@@ -13,7 +13,7 @@ QUIZARE is a professional quiz and assessment platform. Game-inspired interactio
 3. **Long-term progression.** Points, levels, achievements and assessment periods reward continued participation.
 4. **Skill and fairness.** Quiz or Competition outcomes are based on the existing server-authoritative quiz scoring and tie-break rules—not lifetime Points, profile level or cosmetic status.
 5. **Instant orientation.** The interface should communicate what is live, what is next and what the participant can do without lengthy reading.
-6. **Engaging interaction design.** Details, match, result, ranking and profile screens should feel like parts of one game, not disconnected website pages.
+6. **A complete game loop.** Discovery, challenges, timed play, results, progression, achievements and rankings should feel like one connected game experience, not disconnected website pages.
 7. **No duplicate controls.** A discipline selector appears once in a context; search and status filters do not repeat it.
 8. **Preserve functionality.** This is a full experience redesign, not permission to remove or weaken current workflows or APIs.
 
