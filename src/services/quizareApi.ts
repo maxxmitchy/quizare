@@ -490,10 +490,10 @@ export interface ApiProgressionAccount {
 export async function fetchProgressionAccount(uid: string): Promise<ApiProgressionAccount> {
   return apiRequest(`/v1/progression/admin/accounts/${encodeURIComponent(uid)}`);
 }
-export async function adjustProgressionPoints(uid: string, pointsDelta: number, reason: string): Promise<{ message: string; alreadyApplied: boolean }> {
+export async function adjustProgressionPoints(uid: string, pointsDelta: number, reason: string, idempotencyKey: string): Promise<{ message: string; alreadyApplied: boolean }> {
   return apiRequest(`/v1/progression/admin/accounts/${encodeURIComponent(uid)}/adjustments`, {
     method: "POST",
-    headers: { "Idempotency-Key": crypto.randomUUID() },
+    headers: { "Idempotency-Key": idempotencyKey },
     body: JSON.stringify({ pointsDelta, reason }),
   });
 }
