@@ -172,17 +172,17 @@ export const DiscoveryView: React.FC = () => {
           <div className="grid min-w-0 items-center gap-9 py-3 sm:gap-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)] lg:gap-16 lg:py-8">
             <div className="min-w-0 self-center">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[9px] font-bold uppercase tracking-[0.2em] text-[#9A672F] dark:text-[#F3B76B] sm:text-[10px]">
-                <span>QUIZARE / COMPETITIVE ARENA</span><span className="h-px w-8 bg-[#B7834B]/60" /><span>Choose your next challenge</span>
+                <span>QUIZARE / QUIZ DISCOVERY</span><span className="h-px w-8 bg-[#B7834B]/60" /><span>Choose your next challenge</span>
               </div>
               <h1 className="mt-7 max-w-[700px] font-display text-[clamp(2.8rem,7.2vw,5.6rem)] font-semibold leading-[1.04] tracking-[-0.025em] text-balance">
-                Your next match <span className="text-[#B7834B] dark:text-[#F3B76B]">starts here.</span>
+                Your next quiz <span className="text-[#B7834B] dark:text-[#F3B76B]">starts here.</span>
               </h1>
               <p className="mt-6 max-w-[34rem] text-sm leading-8 text-[#626D66] dark:text-neutral-400 sm:text-base">
                 Choose a discipline, enter a tournament, and put your knowledge to the test. Every competition is a chance to build your record.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <button type="button" onClick={() => document.getElementById('public-tournaments')?.scrollIntoView({ behavior: 'smooth' })} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-5 text-sm font-bold text-white transition hover:bg-[#294A41] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7834B] dark:bg-[#F3B76B] dark:text-[#172D29] sm:w-auto">
-                  Enter the arena <ArrowDownRight className="h-4 w-4" />
+                  Explore quizzes <ArrowDownRight className="h-4 w-4" />
                 </button>
                 <button type="button" onClick={() => navigate('create')} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#172D29]/20 bg-white/50 px-5 text-sm font-semibold text-[#172D29] transition hover:bg-white dark:border-white/15 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] sm:w-auto">
                   Create a competition <ArrowUpRight className="h-4 w-4" />
@@ -204,7 +204,7 @@ export const DiscoveryView: React.FC = () => {
                   <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#172D29]/10 pt-4"><span className="text-[10px] font-semibold text-[#6D756D]">{statusLabel(featured, now)}</span><span className="text-xs font-bold text-[#8A592A]">Explore challenge <ArrowRight className="ml-1 inline h-3.5 w-3.5 transition-transform group-hover:translate-x-1" /></span></div>
                 </button>
               ) : (
-                <div className="mt-4 rounded-[24px] border border-dashed border-[#D8C8B2] bg-[#F1E7D8]/70 p-7 dark:border-white/15 dark:bg-white/[0.03]"><Sparkles className="h-7 w-7 text-[#B7834B] dark:text-[#F3B76B]" /><h2 className="mt-5 font-display text-2xl font-semibold">The next great challenge starts here.</h2><p className="mt-2 text-sm leading-7 text-[#626D66] dark:text-neutral-400">Explore the disciplines or create the first arena for your community.</p></div>
+                <div className="mt-4 rounded-[24px] border border-dashed border-[#D8C8B2] bg-[#F1E7D8]/70 p-7 dark:border-white/15 dark:bg-white/[0.03]"><Sparkles className="h-7 w-7 text-[#B7834B] dark:text-[#F3B76B]" /><h2 className="mt-5 font-display text-2xl font-semibold">The next great challenge starts here.</h2><p className="mt-2 text-sm leading-7 text-[#626D66] dark:text-neutral-400">Explore the disciplines or publish the first quiz for your community.</p></div>
               )}
               <p className="mt-3 text-right text-[9px] uppercase tracking-[0.16em] text-[#929A93] dark:text-white/35">A good question changes the room.</p>
             </div>
