@@ -83,6 +83,7 @@ async function cleanup() {
   await Promise.all(createdUids.map(async (uid) => {
     try { await adminAuth.deleteUser(uid); } catch { /* already removed */ }
   }));
+  await adminDb.collection("progression_config").doc("global").delete().catch(() => {});
   for (const collectionName of createdCollections) {
     const snapshot = await adminDb.collection(collectionName).get();
     const owned = snapshot.docs.filter((doc) =>
