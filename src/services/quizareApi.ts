@@ -126,7 +126,6 @@ export async function fetchAttemptQuestion(attemptId: string): Promise<{
   startedAtMs?: number;
   expiresAtMs?: number;
   serverNowMs?: number;
-  result?: ApiAttemptResult | null;
 }> {
   return apiRequest(`/v1/attempts/${encodeURIComponent(attemptId)}/question`);
 }
@@ -135,7 +134,6 @@ export async function submitAttemptAnswer(attemptId: string, selectedOptionIndex
   accepted: boolean;
   nextQuestionIndex: number;
   complete: boolean;
-  result?: ApiAttemptResult;
   message: string;
 }> {
   return apiRequest(`/v1/attempts/${encodeURIComponent(attemptId)}/answer`, {
