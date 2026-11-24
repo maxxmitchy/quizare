@@ -20,6 +20,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db, firebaseProjectId, firestoreDatabase, googleProvider } from './firebase';
 import { OFFICIAL_CATEGORIES } from '../data/categories';
+import { canAccessProtectedView } from '../domain/view-access';
 import type {
   AchievementRecord,
   AuditLogEntry,
@@ -183,6 +184,18 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setAuthReady(false);
       setFirebaseUser(fbUser);
       if (!fbUser) {
+        setUsers([]);
+        setRegistrations([]);
+        setQuestionsByQuiz({});
+        setAnswerKeysByQuiz({});
+        setLeaderboardsByQuiz({});
+        setDiscussions([]);
+        setComments([]);
+        setFollowedDiscussionIds([]);
+        setReports([]);
+        setAuditLogs([]);
+        setActiveView('discover');
+        setSelectedQuizId('');
         setAuthReady(true);
         return;
       }
@@ -375,6 +388,33 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
 
   const navigate = (view: AppView, quizId?: string) => {
+    const protectedViews = ['create', 'review', 'dashboard', 'admin', 'live-arena'] as const;
+    if ((protectedViews as readonly string[]).includes(view)) {
+      if (!authReady) {
+        showToast('Checking your account access. Please try again in a moment.', 'neutral');
+        return;
+      }
+      const access = canAccessProtectedView(view as (typeof protectedViews)[number], {
+        authenticated: Boolean(firebaseUser),
+        emailVerified: Boolean(firebaseUser?.emailVerified),
+        uid: currentUser?.uid ?? null,
+        roles: currentUser?.roles ?? [],
+        quizzes,
+      });
+      if (!access.allowed) {
+        if (access.reason === 'AUTH_REQUIRED') {
+          setAuthModalOpen(true);
+          showToast('Sign in to access this area.', 'error');
+        } else if (access.reason === 'EMAIL_VERIFICATION_REQUIRED') {
+          setAuthModalOpen(true);
+          showToast('Verify your email before creating a quiz.', 'error');
+        } else {
+          showToast('You do not have permission to access this workspace.', 'error');
+          setActiveView('discover');
+        }
+        return;
+      }
+    }
     if (quizId) setSelectedQuizId(quizId);
     if (view === 'live-arena') setToastMessage(null);
     setActiveView(view);
@@ -447,9 +487,10 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const signOutUser = async () => {
-    if (firebaseUser) {
-      await signOut(auth);
-    }
+    if (firebaseUser) await signOut(auth);
+    setActiveView('discover');
+    setSelectedQuizId('');
+    setAuthModalOpen(false);
     showToast('Signed out.', 'neutral');
   };
 
