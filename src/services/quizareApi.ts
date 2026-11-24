@@ -272,6 +272,11 @@ export async function fetchMyResults(): Promise<ApiModerationResult[]> {
   return response.results;
 }
 
+export async function fetchMyVerifiedResults(): Promise<ApiModerationResult[]> {
+  const response = await apiRequest<{ results: ApiModerationResult[] }>("/v1/results/mine/verified");
+  return response.results;
+}
+
 
 export interface ApiQuestionBankItem {
   id: string;
