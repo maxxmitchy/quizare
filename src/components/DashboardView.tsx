@@ -97,15 +97,16 @@ export const DashboardView: React.FC = () => {
     .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
   return (
-    <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 space-y-8">
+    <main className="mx-auto max-w-[1100px] space-y-7 bg-[#FBFAF6] px-4 py-7 dark:bg-transparent sm:px-6 sm:py-9">
       {/* Header & Admin Entry */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200 pb-6 dark:border-neutral-800">
+      <div className="flex flex-col gap-5 overflow-hidden rounded-3xl border border-[#172D29]/10 bg-[#172D29] px-6 py-7 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:flex-row sm:items-end sm:justify-between sm:px-9 sm:py-9">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">MY GAME · PLAYER HUB</p>
+          <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
             Welcome back, {currentUser.displayName}
           </h1>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-            @{currentUser.handle} · Roles: {currentUser.roles.join(', ')}
+          <p className="mt-1 text-xs text-white/65">
+            @{currentUser.handle} · Your competition activity and verified record
           </p>
         </div>
 
@@ -119,17 +120,21 @@ export const DashboardView: React.FC = () => {
               setProfileError(null);
               setEditingProfile((e) => !e);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3.5 py-2 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-[#111318] dark:text-neutral-200"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-white/10"
           >
             <User className="h-3.5 w-3.5" />
             Edit Profile
+          </button>
+
+          <button type="button" onClick={() => navigate('profile')} className="inline-flex items-center gap-1.5 rounded-xl bg-[#F3B76B] px-3.5 py-2.5 text-xs font-semibold text-[#172D29] hover:bg-[#f7c987]">
+            <User className="h-3.5 w-3.5" />Player Profile
           </button>
 
           {isFirebaseAuthenticated && (currentUser.roles.includes('ADMIN') || currentUser.roles.includes('MODERATOR')) && (
             <button
               type="button"
               onClick={() => navigate('admin')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-950 px-3.5 py-2 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-white/10"
             >
               <Shield className="h-3.5 w-3.5" />
               {currentUser.roles.includes('ADMIN') ? 'Admin Console' : 'Moderator Workspace'}
@@ -223,9 +228,9 @@ export const DashboardView: React.FC = () => {
 
       {/* Next Recommended Action */}
       {nextQuiz && (
-        <section className="rounded-xl border border-blue-200 bg-blue-50/40 p-5 dark:border-blue-900 dark:bg-blue-950/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <section className="flex flex-col gap-4 rounded-2xl border border-[#F3B76B]/40 bg-[#F3B76B]/10 p-5 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/[0.06] sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-blue-700 dark:text-blue-400">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#9A672B] dark:text-[#F3B76B]">
               {registeredQuizzes.some((r) => r.id === nextQuiz.id)
                 ? 'Next Registered Competition'
                 : 'Recommended Next Action'}
@@ -305,7 +310,7 @@ export const DashboardView: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => navigate('live-arena', q.id)}
+                    onClick={() => navigate(q.status === 'LIVE' ? 'live-arena' : 'quiz-details', q.id)}
                     className="rounded-md border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 shrink-0"
                   >
                     Enter Arena
