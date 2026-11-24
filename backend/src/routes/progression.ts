@@ -4,7 +4,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import { calculateMilestoneProgress, calculateProgressionLevel, progressionAwardId, validateProgressionRuleset, type MilestoneDefinition, type ProgressionEvent } from "../domain/progression.js";
-import { normalizeCreatedItems, runIndexedQueryWithFallback } from "../domain/firestore-queries.js";
+import { collectAllQueryPages, normalizeCreatedItems, runIndexedQueryWithFallback } from "../domain/firestore-queries.js";
 
 export const progressionRouter = Router();
 progressionRouter.use(requireAuth, requireVerifiedEmail);
@@ -23,7 +23,18 @@ progressionRouter.get("/me", async (req, res, next) => {
       adminDb.collection("progression_accounts").doc(uid).get(),
       runIndexedQueryWithFallback(
         () => adminDb.collection("progression_ledger").where("uid", "==", uid).orderBy("createdAt", "desc").limit(50).get(),
-        () => adminDb.collection("progression_ledger").where("uid", "==", uid).limit(500).get(),
+        async () => {
+          const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+            let query = adminDb.collection("progression_ledger").where("uid", "==", uid).limit(500);
+            if (cursor) query = query.startAfter(cursor);
+            const snapshot = await query.get();
+            return {
+              items: snapshot.docs,
+              nextCursor: snapshot.size === 500 ? snapshot.docs[snapshot.docs.length - 1] ?? null : null,
+            };
+          });
+          return { docs };
+        },
       ),
       adminDb.collection("progression_milestones").where("uid", "==", uid).limit(100).get(),
       configRef().get(),
@@ -173,7 +184,18 @@ progressionRouter.get("/admin/accounts/:uid", async (req, res, next) => {
       adminDb.collection("progression_accounts").doc(uid).get(),
       runIndexedQueryWithFallback(
         () => adminDb.collection("progression_ledger").where("uid", "==", uid).orderBy("createdAt", "desc").limit(100).get(),
-        () => adminDb.collection("progression_ledger").where("uid", "==", uid).limit(500).get(),
+        async () => {
+          const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+            let query = adminDb.collection("progression_ledger").where("uid", "==", uid).limit(500);
+            if (cursor) query = query.startAfter(cursor);
+            const snapshot = await query.get();
+            return {
+              items: snapshot.docs,
+              nextCursor: snapshot.size === 500 ? snapshot.docs[snapshot.docs.length - 1] ?? null : null,
+            };
+          });
+          return { docs };
+        },
       ),
       adminDb.collection("progression_milestones").where("uid", "==", uid).limit(100).get(),
     ]);
