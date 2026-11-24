@@ -1,6 +1,6 @@
 # QUIZARE — Progress and Recognition Systems Specification
 
-**Status:** Backend progression foundation specification; activation remains blocked until product rules are approved.  
+**Status:** Backend progression foundation implemented; activation remains blocked until product rules are approved. Progression is a core engagement system in QUIZARE's competitive game experience.  
 **Companion:** GAME_EXPERIENCE_BLUEPRINT.md
 
 This document defines how participation progress and recognition relate to the existing trusted quiz and competition services.
