@@ -95,101 +95,45 @@ export const QuizDetailsView: React.FC = () => {
   };
 
   return (
-    <main className="mx-auto max-w-[1100px] space-y-7 bg-[#FBFAF6] px-4 py-7 dark:bg-transparent sm:px-6 sm:py-9">
-      <button
-        type="button"
-        onClick={() => navigate('discover')}
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Back to competitions
-      </button>
+    <main className="mx-auto max-w-[1100px] space-y-5 bg-[#FBFAF6] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7">
+      <div className="flex items-center justify-between gap-3">
+        <button type="button" onClick={() => navigate('discover')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-500 hover:text-[#172D29] dark:hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />Challenges</button>
+        <span className="rounded-full bg-[#E6EDE7] px-3 py-1.5 text-[9px] font-black uppercase tracking-wider text-[#31584D] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]">{quiz.status === 'LIVE' ? 'Live now' : quiz.status === 'REGISTRATION_OPEN' ? 'Registration open' : quiz.status.replace(/_/g, ' ').toLowerCase()}</span>
+      </div>
 
-      <div className="rounded-3xl border border-[#172D29]/10 bg-[#172D29] px-6 py-7 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:px-9 sm:py-9"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">QUIZ DETAILS</p><p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Review the quiz format, confirm your eligibility and prepare to participate.</p></div>
-
-      {/* Main Split Header */}
-      <section className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <div className="min-w-0 space-y-5 lg:col-span-7">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
-            <span className="font-medium text-neutral-800 dark:text-neutral-200">{quiz.categoryName}</span>
-            <span aria-hidden="true">·</span>
-            <span>{quiz.difficulty.charAt(0) + quiz.difficulty.slice(1).toLowerCase()}</span>
-            <span aria-hidden="true">·</span>
-            <span>{quiz.visibility === 'PRIVATE' ? 'Private Invitation' : 'Public Competition'}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-medium text-emerald-700 dark:text-emerald-400">
-              {quiz.reviewerApproved && quiz.moderatorApproved ? 'Reviewed & Moderated' : quiz.status.replace(/_/g, ' ')}
-            </span>
-          </div>
-
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-neutral-950 dark:text-white text-balance sm:text-4xl">
-            {quiz.title}
-          </h1>
-
-          <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
-            {quiz.description}
-          </p>
-
-          {/* Governance & Rules Table */}
-          <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-[#111318] sm:p-6 space-y-4">
-            <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
-              Quiz overview & participation rules
-            </h2>
-            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
-              <div className="flex items-start gap-2.5">
-                <Calendar className="h-4 w-4 text-neutral-400 shrink-0 mt-0.5" />
-                <div>
-                  <dt className="text-neutral-500 dark:text-neutral-400">Scheduled Start</dt>
-                  <dd className="font-medium text-neutral-900 dark:text-white tabular-nums">
-                    {new Date(quiz.startTimeMs).toLocaleString()}
-                  </dd>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <Clock className="h-4 w-4 text-neutral-400 shrink-0 mt-0.5" />
-                <div>
-                  <dt className="text-neutral-500 dark:text-neutral-400">24h Registration Cutoff</dt>
-                  <dd className="font-medium text-neutral-900 dark:text-white tabular-nums">
-                    {new Date(quiz.registrationDeadlineMs).toLocaleString()}
-                  </dd>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                <div>
-                  <dt className="text-neutral-500 dark:text-neutral-400">Independent Reviewer</dt>
-                  <dd className="font-medium text-neutral-900 dark:text-white">
-                    {quiz.reviewerName} ({quiz.reviewerApproved ? 'Approved' : 'Pending'})
-                  </dd>
-                </div>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <ShieldCheck className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-                <div>
-                  <dt className="text-neutral-500 dark:text-neutral-400">Moderator</dt>
-                  <dd className="font-medium text-neutral-900 dark:text-white">
-                    {quiz.moderatorName} ({quiz.moderatorApproved ? 'Verified' : 'Pending'})
-                  </dd>
-                </div>
-              </div>
-            </dl>
-            <div className="border-t border-neutral-100 pt-3 text-xs text-neutral-600 dark:border-neutral-800 dark:text-neutral-400 flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
-              <span>Host: {quiz.creatorName}</span>
-              <span>·</span>
-              <span>{quiz.questionCount} questions</span>
-              <span>·</span>
-              <span>{quiz.questionTimerSeconds}s per question (no pause)</span>
-              <span>·</span>
-              <span>{quiz.scoringConfig.pointsPerCorrect} pts / correct</span>
-              <span>·</span>
-              <span>Tie-break: {quiz.scoringConfig.tieBreakerRule.replace(/_/g, ' ').toLowerCase()}</span>
-            </div>
+      <section className="grid gap-5 lg:grid-cols-[1fr_320px] lg:items-start">
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#9A672F] dark:text-[#F3B76B]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>
+          <h1 className="mt-2 font-display text-3xl font-bold leading-tight tracking-tight text-[#172D29] dark:text-white sm:text-4xl">{quiz.title}</h1>
+          <p className="mt-3 max-w-2xl line-clamp-2 text-sm leading-6 text-neutral-500 dark:text-neutral-400">{quiz.description}</p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <span className="rounded-xl bg-white px-3 py-2 text-[11px] font-semibold text-neutral-700 dark:bg-[#111713] dark:text-neutral-200">{quiz.questionCount} questions</span>
+            <span className="rounded-xl bg-white px-3 py-2 text-[11px] font-semibold text-neutral-700 dark:bg-[#111713] dark:text-neutral-200">{quiz.questionTimerSeconds}s each</span>
+            <span className="rounded-xl bg-white px-3 py-2 text-[11px] font-semibold text-neutral-700 dark:bg-[#111713] dark:text-neutral-200">{quiz.scoringConfig.pointsPerCorrect} pts / correct</span>
+            {quiz.reviewerApproved && quiz.moderatorApproved && <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" />Verified</span>}
           </div>
         </div>
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713]">
+          <div className="grid grid-cols-2 gap-3">
+            <div><p className="text-[9px] font-bold uppercase tracking-wider text-neutral-400">Starts</p><p className="mt-1 text-xs font-semibold text-neutral-900 dark:text-white">{new Date(quiz.startTimeMs).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}</p><p className="text-[10px] text-neutral-500">{new Date(quiz.startTimeMs).toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit' })}</p></div>
+            <div><p className="text-[9px] font-bold uppercase tracking-wider text-neutral-400">Players</p><p className="mt-1 font-display text-xl font-bold tabular-nums text-neutral-900 dark:text-white">{quiz.registeredCount.toLocaleString()}</p></div>
+          </div>
+          <details className="mt-3 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+            <summary className="cursor-pointer text-[11px] font-bold text-[#8A592A] dark:text-[#F3B76B]">Rules & verification</summary>
+            <dl className="mt-3 grid gap-2 text-[11px]">
+              <div><dt className="text-neutral-400">Registration closes</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{new Date(quiz.registrationDeadlineMs).toLocaleString()}</dd></div>
+              <div><dt className="text-neutral-400">Host</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.creatorName}</dd></div>
+              <div><dt className="text-neutral-400">Independent reviewer</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.reviewerName} · {quiz.reviewerApproved ? 'Approved' : 'Pending'}</dd></div>
+              <div><dt className="text-neutral-400">Moderator</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.moderatorName} · {quiz.moderatorApproved ? 'Approved' : 'Pending'}</dd></div>
+              <div><dt className="text-neutral-400">Tie-break</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.scoringConfig.tieBreakerRule.replace(/_/g, ' ').toLowerCase()}</dd></div>
+            </dl>
+          </details>
+        </div>
+      </section>
 
         {/* Registration & Transparent Prize Pool Panel */}
         <aside className="min-w-0 space-y-5 lg:col-span-5">
-          <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-[#111318] sm:p-6 space-y-5">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-[#111318] sm:p-5 space-y-4">
             <div className="flex items-baseline justify-between border-b border-neutral-100 pb-4 dark:border-neutral-800">
               <div>
                 <span className="text-xs text-neutral-500 dark:text-neutral-400">Entry fee</span>
@@ -208,64 +152,20 @@ export const QuizDetailsView: React.FC = () => {
               </div>
             </div>
 
-            {/* Prize Pool Breakdown */}
-            <div className="space-y-2.5 text-xs tabular-nums">
-              <div className="flex items-center justify-between font-medium text-neutral-900 dark:text-white">
-                <span className="inline-flex items-center gap-1.5">
-                  <Trophy className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                  {quiz.entryFeeMinor > 0 ? 'Illustrative Prize Pool' : 'Current Prize Pool'}
-                </span>
-                <span>{formatMinorCurrency(netPoolMinor, quiz.currency)}</span>
-              </div>
-              <div className="grid grid-cols-1 gap-2 pt-1 text-center sm:grid-cols-3">
-                <div className="rounded-lg border border-neutral-100 bg-neutral-50 p-2 dark:border-neutral-800 dark:bg-neutral-900">
-                  <span className="block text-[11px] text-neutral-500">1st ({quiz.prizeSplit.firstPercent}%)</span>
-                  <span className="font-semibold text-neutral-900 dark:text-white">
-                    {formatMinorCurrency(firstPrize, quiz.currency)}
-                  </span>
-                </div>
-                <div className="rounded-lg border border-neutral-100 bg-neutral-50 p-2 dark:border-neutral-800 dark:bg-neutral-900">
-                  <span className="block text-[11px] text-neutral-500">2nd ({quiz.prizeSplit.secondPercent}%)</span>
-                  <span className="font-semibold text-neutral-900 dark:text-white">
-                    {formatMinorCurrency(secondPrize, quiz.currency)}
-                  </span>
-                </div>
-                <div className="rounded-lg border border-neutral-100 bg-neutral-50 p-2 dark:border-neutral-800 dark:bg-neutral-900">
-                  <span className="block text-[11px] text-neutral-500">3rd ({quiz.prizeSplit.thirdPercent}%)</span>
-                  <span className="font-semibold text-neutral-900 dark:text-white">
-                    {formatMinorCurrency(thirdPrize, quiz.currency)}
-                  </span>
-                </div>
-              </div>
+            <div className="flex items-center justify-between rounded-xl bg-[#F3B76B]/15 px-3 py-2.5 dark:bg-[#F3B76B]/10">
+              <span className="text-[11px] font-semibold text-[#68451F] dark:text-[#F3B76B]">Prize pool</span>
+              <strong className="font-display text-lg text-[#172D29] dark:text-white">{formatMinorCurrency(netPoolMinor, quiz.currency)}</strong>
             </div>
-
-            {quiz.entryFeeMinor > 0 && (
-              <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
-                Illustrative amounts only. Paid registration is not open yet, and no payments or prize contributions are being collected.
-              </p>
-            )}
-
-            {/* Explicit Fee Transparency */}
-            {quiz.entryFeeMinor > 0 && (
-              <div className="space-y-1.5 border-t border-neutral-100 pt-3 text-xs text-neutral-600 dark:border-neutral-800 dark:text-neutral-400 tabular-nums">
-                <div className="flex justify-between">
-                  <span>Prize pool contribution (95%)</span>
-                  <span>{formatMinorCurrency(fees.netPrizeContributionMinor, quiz.currency)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Platform fee (5% explicit)</span>
-                  <span>{formatMinorCurrency(fees.platformFeeMinor, quiz.currency)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Gateway processing fee (1.5%)</span>
-                  <span>{formatMinorCurrency(fees.processingFeeMinor, quiz.currency)}</span>
-                </div>
-                <div className="flex justify-between border-t border-neutral-100 pt-1.5 font-semibold text-neutral-950 dark:border-neutral-800 dark:text-white">
-                  <span>Total checkout</span>
-                  <span>{formatMinorCurrency(fees.totalParticipantPaysMinor, quiz.currency)}</span>
-                </div>
+            {quiz.entryFeeMinor > 0 && <p className="text-[10px] leading-4 text-amber-700 dark:text-amber-400">Illustrative only. Paid entry is not enabled; no payments are collected.</p>}
+            <details className="border-t border-neutral-100 pt-3 dark:border-neutral-800">
+              <summary className="cursor-pointer text-[11px] font-bold text-neutral-500">Prize split & fee details</summary>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[10px]">
+                <div className="rounded-lg bg-neutral-50 p-2 dark:bg-neutral-900"><span className="block text-neutral-400">1st</span><strong>{formatMinorCurrency(firstPrize, quiz.currency)}</strong></div>
+                <div className="rounded-lg bg-neutral-50 p-2 dark:bg-neutral-900"><span className="block text-neutral-400">2nd</span><strong>{formatMinorCurrency(secondPrize, quiz.currency)}</strong></div>
+                <div className="rounded-lg bg-neutral-50 p-2 dark:bg-neutral-900"><span className="block text-neutral-400">3rd</span><strong>{formatMinorCurrency(thirdPrize, quiz.currency)}</strong></div>
               </div>
-            )}
+              {quiz.entryFeeMinor > 0 && <div className="mt-3 space-y-1.5 text-[10px] text-neutral-500"><div className="flex justify-between"><span>Prize contribution</span><span>{formatMinorCurrency(fees.netPrizeContributionMinor, quiz.currency)}</span></div><div className="flex justify-between"><span>Platform fee</span><span>{formatMinorCurrency(fees.platformFeeMinor, quiz.currency)}</span></div><div className="flex justify-between"><span>Processing fee</span><span>{formatMinorCurrency(fees.processingFeeMinor, quiz.currency)}</span></div><div className="flex justify-between border-t border-neutral-100 pt-1.5 font-bold text-neutral-800 dark:border-neutral-800 dark:text-neutral-100"><span>Total</span><span>{formatMinorCurrency(fees.totalParticipantPaysMinor, quiz.currency)}</span></div></div>}
+            </details>
 
             {/* Private invite code field if needed */}
             {quiz.visibility === 'PRIVATE' && !isRegistered && (
@@ -384,6 +284,8 @@ export const QuizDetailsView: React.FC = () => {
       </section>
 
       {/* Scoped Quiz Discussion Area */}
+      <details className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#111713]">
+        <summary className="cursor-pointer text-xs font-bold text-neutral-700 dark:text-neutral-200">Discussion · {quizThreads.length{"}"} threads</summary>
       <section className="space-y-6 border-t border-neutral-200 pt-8 dark:border-neutral-800">
         <div className="flex items-center justify-between">
           <div>
@@ -517,6 +419,7 @@ export const QuizDetailsView: React.FC = () => {
           </form>
         </div>
       </section>
+      </details>
     </main>
   );
 };
