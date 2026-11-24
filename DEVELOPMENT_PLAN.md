@@ -1,7 +1,7 @@
 # QUIZARE — Master Development Roadmap
 
 > **Working Product Name:** `QUIZARE` (configurable via `src/config/brand.ts`)  
-> **Philosophy:** LEARN. PARTICIPATE. IMPROVE. DISCUSS.  
+> **Philosophy:** LEARN. PARTICIPATE. IMPROVE.  
 > **Target Environment:** React + TypeScript + Vite + Tailwind CSS + Firebase Authentication/Firestore + trusted Node.js API on Google Cloud Run (Blaze billing required for production server operations)
 
 ---
@@ -85,7 +85,7 @@ QUIZARE is a professional quiz and assessment platform where anyone can host ver
 **Objective:** Support all 13 educational categories (including custom categories), rich filtering, and transparent quiz listings.
 
 - [x] Seed 13 categories with subcategories, tags, and collections
-- [x] Build Homepage with Featured Competition, Upcoming, Closing Soon, Popular, Recently Published, Category Tabs, and Community Preview
+- [x] Build Homepage with Featured Competition, Upcoming, Closing Soon, Popular, Recently Published, Category Tabs, and quiz-first challenge previews
 - [x] Implement multi-facet filters (Category, Difficulty, Free/Paid, Public/Private, Status, Search)
 - [x] Display accurate host, schedule, 24h registration cutoff, verified participant count, expected prize pool, question count, timer, and review status
 
@@ -145,7 +145,7 @@ QUIZARE is a professional quiz and assessment platform where anyone can host ver
 
 ### Phase 7 — Quiz Workspaces & Administration
 **Status:** `IN PROGRESS`  
-**Objective:** Keep the product focused on quiz discovery, creation, independent review, competition delivery and trusted administration. Community discussions are removed from the active product scope.
+**Objective:** Keep the product focused on quiz discovery, creation, independent review, competition delivery and trusted administration. Community question library are removed from the active product scope.
 
 - [x] Build User Dashboard (next action priority, upcoming quizzes, invitations, results, achievements and history)
 - [x] Build Creator Studio (drafts, status pipeline, registration stats, reviewer/moderator feedback and prize overview)
@@ -332,7 +332,7 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - Top three reward positions with transparent prize allocation.
 - Independent reviewer and moderator; creator cannot approve their own quiz.
 - Public quizzes and competitions and private invite-only challenges.
-- Discussions remain useful to learning and competition, without exposing live answer keys.
+- Question Store remain useful to learning and competition, without exposing live answer keys.
 
 **Implementation sequence**
 1. Finish and runtime-verify the security baseline.
