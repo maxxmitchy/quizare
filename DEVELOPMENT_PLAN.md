@@ -687,3 +687,17 @@ The Question Store is a reusable, centrally moderated repository:
 
 **Status:** Implementation is committed to `main`. Automated verification and production index deployment are pending. The analytics are descriptive summaries of the latest 100 verified finishes, not a new ranking or progression system. Existing scoring, official placement, FairPlay review, prizes and progression activation rules are unchanged.
 
+### Live Arena 2.0 — answer and connection feedback — 24 November 2026
+
+- [x] Visually distinguish the participant's selected answer while the trusted API confirms submission.
+- [x] Keep all answer choices locked during server confirmation and show which response is being recorded.
+- [x] Make timed-out submissions explicit rather than implying a selected option.
+- [x] Replace the static secure-session indicator with live online/offline device connectivity state.
+- [x] Warn participants that the authoritative server timer continues while their device is offline.
+- [x] Expose the remaining-time bar as an accessible progress indicator.
+- [ ] Run frontend typecheck/tests, production build and Playwright after this change.
+- [ ] Verify reconnect behavior with a real authenticated test account under temporary network interruption; the current E2E suite does not cover authenticated gameplay.
+- [ ] Add authenticated end-to-end coverage for answer acceptance, timeout, reconnect/resume, duplicate submission and final result delivery.
+
+**Status:** UI changes are committed to `main`; verification and authenticated gameplay testing are pending. The server remains authoritative for question deadlines, answer acceptance, scoring and result finalization. No client-side offline answer queue or timer authority has been introduced.
+
