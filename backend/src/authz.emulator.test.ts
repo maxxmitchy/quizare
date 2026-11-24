@@ -89,6 +89,7 @@ async function cleanup() {
     const owned = snapshot.docs.filter((doc) =>
       createdUids.includes(doc.id) ||
       createdUids.includes(String(doc.data().actorId ?? "")) ||
+      createdUids.includes(String(doc.data().uid ?? "")) ||
       createdUids.includes(String(doc.data().proposedBy ?? "")) ||
       createdUids.includes(String(doc.data().reporterId ?? "")) ||
       createdUids.includes(String(doc.data().creatorId ?? "")) ||
