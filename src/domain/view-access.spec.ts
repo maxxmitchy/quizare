@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { canAccessProtectedView } from "./view-access";
+
+const participant = {
+  authenticated: true,
+  emailVerified: true,
+  uid: "member-1",
+  roles: ["PARTICIPANT", "CREATOR"] as const,
+  quizzes: [],
+};
+
+describe("protected app view access", () => {
+  it("blocks anonymous visitors from creator and member workspaces", () => {
+    expect(canAccessProtectedView("create", { ...participant, authenticated: false }).allowed).toBe(false);
+    expect(canAccessProtectedView("dashboard", { ...participant, authenticated: false }).allowed).toBe(false);
+  });
+
+  it("requires verified email before opening the creator wizard", () => {
+    expect(canAccessProtectedView("create", { ...participant, emailVerified: false })).toEqual({
+      allowed: false,
+      reason: "EMAIL_VERIFICATION_REQUIRED",
+    });
+  });
+
+  it("allows a verified participant to create a quiz", () => {
+    expect(canAccessProtectedView("create", participant)).toEqual({ allowed: true });
+  });
+
+  it("allows an assigned reviewer without a global reviewer claim", () => {
+    expect(canAccessProtectedView("review", {
+      ...participant,
+      quizzes: [{ reviewerId: "member-1" }],
+    })).toEqual({ allowed: true });
+  });
+
+  it("blocks an unassigned participant from reviewer workspace", () => {
+    expect(canAccessProtectedView("review", participant)).toEqual({
+      allowed: false,
+      reason: "ROLE_REQUIRED",
+    });
+  });
+
+  it("allows a global moderator into governance but not an ordinary participant", () => {
+    expect(canAccessProtectedView("admin", { ...participant, roles: ["PARTICIPANT", "MODERATOR"] })).toEqual({ allowed: true });
+    expect(canAccessProtectedView("admin", participant)).toEqual({ allowed: false, reason: "ROLE_REQUIRED" });
+  });
+});
