@@ -114,7 +114,7 @@ export const QuizDetailsView: React.FC = () => {
         <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713]">
           <div className="grid grid-cols-2 gap-3">
             <div><p className="text-[9px] font-bold uppercase tracking-wider text-neutral-400">Starts</p><p className="mt-1 text-xs font-semibold text-neutral-900 dark:text-white">{new Date(quiz.startTimeMs).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}</p><p className="text-[10px] text-neutral-500">{new Date(quiz.startTimeMs).toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit' })}</p></div>
-            <div><p className="text-[9px] font-bold uppercase tracking-wider text-neutral-400">Players</p><p className="mt-1 font-display text-xl font-bold tabular-nums text-neutral-900 dark:text-white">{quiz.registeredCount.toLocaleString()}</p></div>
+            <div><p className="text-[9px] font-bold uppercase tracking-wider text-neutral-400">Hosted by</p><p className="mt-1 text-xs font-semibold text-neutral-900 dark:text-white">{quiz.creatorName}</p></div>
           </div>
           <details className="mt-3 border-t border-neutral-100 pt-3 dark:border-neutral-800">
             <summary className="cursor-pointer text-[11px] font-bold text-[#8A592A] dark:text-[#F3B76B]">Rules & verification</summary>
