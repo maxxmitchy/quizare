@@ -29,6 +29,24 @@ export async function runIndexedQueryWithFallback<T>(
   }
 }
 
+/**
+ * Reads every page from a single-field/equality fallback query.
+ * The caller must use a stable cursor (normally the last document snapshot)
+ * and return null when the final page is reached. No partial result is returned.
+ */
+export async function collectAllQueryPages<T>(
+  fetchPage: (cursor: T | null) => Promise<{ items: T[]; nextCursor: T | null }>,
+): Promise<T[]> {
+  const collected: T[] = [];
+  let cursor: T | null = null;
+  while (true) {
+    const page = await fetchPage(cursor);
+    collected.push(...page.items);
+    if (page.items.length === 0 || page.nextCursor === null) return collected;
+    cursor = page.nextCursor;
+  }
+}
+
 export type UserResultRow = {
   attemptId: string;
   completedAtMs?: unknown;
@@ -70,4 +88,19 @@ export function normalizeCreatedItems<T extends TimestampedRow>(
       return b.id.localeCompare(a.id);
     })
     .slice(0, Math.max(0, limit));
+}
+
+/**
+ * Financial fallback is deliberately bounded. If the complete matching set
+ * cannot be proven to fit, callers must abort finalization rather than
+ * calculate a prize pool from a truncated query.
+ */
+export function requireCompleteFinancialFallback<T>(items: T[], maxItems: number): T[] {
+  if (items.length > maxItems) {
+    throw Object.assign(
+      new Error("The verified transaction set exceeds the safe fallback limit. Wait for the Firestore index to finish building and retry."),
+      { status: 503, code: "FINANCIAL_INDEX_REQUIRED" },
+    );
+  }
+  return items;
 }
