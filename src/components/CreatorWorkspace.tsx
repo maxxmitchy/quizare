@@ -442,13 +442,15 @@ export const CreatorWorkspace: React.FC = () => {
                       try {
                         const parsed = parseQuestionCsv(await file.text());
                         const errors = [...parsed.errors];
-                        if (questions.length + parsed.questions.length > 200) errors.push('Import would exceed the 200-question quiz limit.');
+                        const hasOnlyEmptyStarter = questions.length === 1 && !questions[0].prompt.trim() && questions[0].options.every((option) => !option.trim()) && !questions[0].sourceReference.trim() && !questions[0].explanation.trim();
+                        const existingQuestionCount = hasOnlyEmptyStarter ? 0 : questions.length;
+                        if (existingQuestionCount + parsed.questions.length > 200) errors.push('Import would exceed the 200-question quiz limit.');
                         if (errors.length || !parsed.questions.length) { setCsvImportErrors(errors.length ? errors : ['No valid questions were found.']); setCsvImportCount(0); return; }
                         const imported = parsed.questions.map((item, index) => ({
                           id: `csv_${Date.now().toString(36)}_${index + 1}`, ...item,
                           includeInPool: true,
                         }));
-                        setQuestions((previous) => [...previous, ...imported]);
+                        setQuestions((previous) => hasOnlyEmptyStarter && previous.length === 1 && previous[0].id === questions[0].id ? imported : [...previous, ...imported]);
                         setExpandedQuestionIds(new Set());
                         setQuestionSearch('');
                         setCsvImportErrors([]); setCsvImportCount(imported.length);
