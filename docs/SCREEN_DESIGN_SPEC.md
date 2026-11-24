@@ -1,6 +1,6 @@
 # QUIZARE — Product Screen Design Specification
 
-**Companion:** GAME_EPointsERIENCE_BLUEPRINT.md  
+**Companion:** GAME_EXPERIENCE_BLUEPRINT.md  
 **Direction:** Competitive quiz game with assessment periods, levels, Points, achievements, participant profiles, quizzes and competitions and leaderboards.  
 **Scope:** Transform the complete experience while preserving existing capabilities and backend contracts unless a separately approved product change is required.
 
