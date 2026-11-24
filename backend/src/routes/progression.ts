@@ -20,7 +20,7 @@ progressionRouter.get("/me", async (req, res, next) => {
     const uid = req.firebaseUser!.uid;
     const [account, ledger, milestones, config] = await Promise.all([
       adminDb.collection("progression_accounts").doc(uid).get(),
-      adminDb.collection("progression_ledger").where("uid", "==", uid).limit(50).get(),
+      adminDb.collection("progression_ledger").where("uid", "==", uid).orderBy("createdAt", "desc").limit(50).get(),
       adminDb.collection("progression_milestones").where("uid", "==", uid).limit(100).get(),
       configRef().get(),
     ]);
@@ -150,7 +150,7 @@ progressionRouter.get("/admin/accounts/:uid", async (req, res, next) => {
     const uid = clean(req.params.uid, 128);
     const [account, ledger, milestones] = await Promise.all([
       adminDb.collection("progression_accounts").doc(uid).get(),
-      adminDb.collection("progression_ledger").where("uid", "==", uid).limit(100).get(),
+      adminDb.collection("progression_ledger").where("uid", "==", uid).orderBy("createdAt", "desc").limit(100).get(),
       adminDb.collection("progression_milestones").where("uid", "==", uid).limit(100).get(),
     ]);
     return res.json({ uid, account: account.data() ?? { totalPoints: 0, quizzesCompleted: 0, quizzesWon: 0 }, ledger: ledger.docs.map((doc) => ({ id: doc.id, ...doc.data() })), milestones: milestones.docs.map((doc) => ({ id: doc.id, ...doc.data() })) });
