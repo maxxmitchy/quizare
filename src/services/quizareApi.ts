@@ -284,6 +284,7 @@ export interface ApiQuestionBankItem {
   sourceReference: string;
   explanation: string;
   status: "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "CHANGES_REQUESTED" | "ARCHIVED";
+  reviewNote?: string;
   createdBy: string;
   createdByName: string;
   reviewedAtMs: number | null;
@@ -307,6 +308,14 @@ export async function submitQuestionBankItem(input: {
   difficulty: "FOUNDATIONAL" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
 }): Promise<{ id: string; status: string; message: string }> {
   return apiRequest("/v1/question-bank", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function updateQuestionBankItem(id: string, input: {
+  prompt: string; options: string[]; correctOptionIndex: number; explanation: string;
+  sourceReference: string; categoryId: string; topicTag: string;
+  difficulty: "FOUNDATIONAL" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
+}): Promise<{ id: string; status: string; message: string }> {
+  return apiRequest(`/v1/question-bank/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) });
 }
 
 export async function fetchQuestionBankQuizPayload(id: string): Promise<{
