@@ -33,8 +33,8 @@ npm install
 ```
 
 ### 3. Configure Environment
-Copy `.env.example` if needed for custom server extensions. Firebase web configuration is provisioned in `firebase-applet-config.json`.
-To enable Email/Password sign-in alongside Google Sign-In, see `FIREBASE_SETUP.md`.
+Copy `.env.example` to `.env.local` and set your Firebase Web SDK variables (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_APP_ID`) plus `VITE_QUIZARE_API_URL` when running against the backend API.
+Production builds fail automatically if any required `VITE_FIREBASE_*` variable is missing or left as a placeholder. Never commit `.env` or `.env.local`. See `FIREBASE_SETUP.md` for full frontend, backend, and Firebase Console setup.
 
 ### 4. Run Development Server
 ```bash

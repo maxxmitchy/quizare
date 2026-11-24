@@ -54,7 +54,7 @@ npm test
 npm run lint:rules
 npm run test:rules
 
-# Production frontend bundle
+# Production frontend bundle (requires VITE_FIREBASE_* in .env.local or build environment)
 npm run build
 
 # Trusted backend checks

@@ -35,7 +35,7 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 
 - **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4 (dark & light modes), `lucide-react`, `motion`.
 - **Domain Layer (`src/domain/`):** Pure TypeScript modules for validation, registration deadlines, payment abstraction, deterministic scoring/tie-breaking, FairPlay analysis, and review/moderation workflow. Zero UI/Firebase coupling.
-- **Data Access (`src/services/`):** Firebase Auth + Cloud Firestore SDK (`firebase-applet-config.json`) and trusted API persistence. Production runtime state starts empty and hydrates only from authoritative Firebase/API records. Demo fixtures are not imported by production services; built-in quiz categories are isolated as product taxonomy configuration.
+- **Data Access (`src/services/`):** Firebase Auth + Cloud Firestore SDK (configured via validated `VITE_FIREBASE_*` environment variables in `src/config/firebaseEnv.ts`) and trusted API persistence. Production runtime state starts empty and hydrates only from authoritative Firebase/API records. Demo fixtures are not imported by production services; built-in quiz categories are isolated as product taxonomy configuration.
 - **Database & Security:** `firebase-blueprint.json` + Zero-Trust `firestore.rules` linted with `@firebase/eslint-plugin-security-rules`.
 
 *(See `ARCHITECTURE.md`, `FIREBASE_SETUP.md`, `SECURITY.md`, and `TESTING.md` for deep-dive specifications covering sections 4–22.)*

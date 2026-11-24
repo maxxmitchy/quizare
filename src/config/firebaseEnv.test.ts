@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  getValidatedFirebaseClientConfig,
+  REQUIRED_FIREBASE_ENV_KEYS,
+} from './firebaseEnv';
+
+const VALID_ENV = {
+  VITE_FIREBASE_API_KEY: 'test-public-firebase-web-key',
+  VITE_FIREBASE_AUTH_DOMAIN: 'quizare-prod.firebaseapp.com',
+  VITE_FIREBASE_PROJECT_ID: 'quizare-prod',
+  VITE_FIREBASE_STORAGE_BUCKET: 'quizare-prod.firebasestorage.app',
+  VITE_FIREBASE_APP_ID: '1:162299343645:web:87cc35ce224ba15c1c67f4',
+  VITE_QUIZARE_API_URL: 'https://quizare-api.example.run.app/',
+};
+
+test('parses valid Firebase client environment variables and defaults database to (default)', () => {
+  const result = getValidatedFirebaseClientConfig(VALID_ENV);
+  assert.deepEqual(result.firebaseConfig, {
+    apiKey: 'test-public-firebase-web-key',
+    authDomain: 'quizare-prod.firebaseapp.com',
+    projectId: 'quizare-prod',
+    storageBucket: 'quizare-prod.firebasestorage.app',
+    appId: '1:162299343645:web:87cc35ce224ba15c1c67f4',
+  });
+  assert.equal(result.firestoreDatabaseId, '(default)');
+  assert.equal(result.apiBaseUrl, 'https://quizare-api.example.run.app');
+});
+
+test('fails when any required VITE_FIREBASE_* variable is missing or blank', () => {
+  for (const key of REQUIRED_FIREBASE_ENV_KEYS) {
+    const partial: Record<string, unknown> = { ...VALID_ENV, [key]: '   ' };
+    assert.throws(
+      () => getValidatedFirebaseClientConfig(partial),
+      new RegExp(key),
+      `Expected missing ${key} to throw`
+    );
+  }
+});
+
+test('rejects placeholder values from .env.example', () => {
+  assert.throws(
+    () =>
+      getValidatedFirebaseClientConfig({
+        ...VALID_ENV,
+        VITE_FIREBASE_API_KEY: 'your_api_key',
+        VITE_FIREBASE_APP_ID: 'your_app_id',
+      }),
+    /VITE_FIREBASE_API_KEY, VITE_FIREBASE_APP_ID/
+  );
+});
+
+test('rejects invalid VITE_QUIZARE_API_URL values while allowing blank', () => {
+  assert.equal(
+    getValidatedFirebaseClientConfig({ ...VALID_ENV, VITE_QUIZARE_API_URL: '' }).apiBaseUrl,
+    undefined
+  );
+  assert.throws(
+    () => getValidatedFirebaseClientConfig({ ...VALID_ENV, VITE_QUIZARE_API_URL: 'not-a-url' }),
+    /VITE_QUIZARE_API_URL/
+  );
+});
+
+test('src/services/firebase.ts has no hardcoded firebase-applet-config.json dependency', () => {
+  const firebaseSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/services/firebase.ts'),
+    'utf8'
+  );
+  assert.equal(firebaseSource.includes('firebase-applet-config.json'), false);
+  assert.match(firebaseSource, /getValidatedFirebaseClientConfig/);
+});

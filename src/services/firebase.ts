@@ -1,11 +1,18 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+import { getValidatedFirebaseClientConfig } from '../config/firebaseEnv';
+
+const { firebaseConfig, firestoreDatabaseId } = getValidatedFirebaseClientConfig(
+  import.meta.env as unknown as Record<string, unknown>
+);
 
 const app = initializeApp(firebaseConfig);
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db =
+  firestoreDatabaseId === '(default)'
+    ? getFirestore(app)
+    : getFirestore(app, firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 

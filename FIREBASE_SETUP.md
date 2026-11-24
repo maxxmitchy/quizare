@@ -1,6 +1,6 @@
 # QUIZARE — Firebase Setup & Production Billing
 
-## 1. Authoritative production project
+## 1. Authoritative production project & environment configuration
 
 QUIZARE's authoritative Firebase/Google Cloud project is:
 
@@ -8,17 +8,41 @@ QUIZARE's authoritative Firebase/Google Cloud project is:
 - **Project number:** `162299343645`
 - **Firestore database ID:** `(default)`
 - **Firestore location:** `europe-west3`
-- **Client config file:** `/firebase-applet-config.json`, loaded by `src/services/firebase.ts`
 
 Do not use the legacy AI Studio project `cryptic-ward-440ks` or its named database for production.
 
-The committed `firebase-applet-config.json` now contains the SDK configuration for the existing `Quizare Web` app in `quizare-prod`, including the `(default)` Firestore database ID. The Firebase Web API key is public client configuration and is not an AI Studio secret. Keep it protected with appropriate API and website restrictions; never place Firebase Admin credentials in the frontend.
+### Frontend environment variables (`.env.local` / build environment)
 
-## 2. Authentication providers
+`src/services/firebase.ts` loads the public Firebase Web SDK config exclusively through `src/config/firebaseEnv.ts` using Vite environment variables:
+
+- `VITE_FIREBASE_API_KEY`
+- `VITE_FIREBASE_AUTH_DOMAIN` (`quizare-prod.firebaseapp.com`)
+- `VITE_FIREBASE_PROJECT_ID` (`quizare-prod`)
+- `VITE_FIREBASE_STORAGE_BUCKET` (`quizare-prod.firebasestorage.app`)
+- `VITE_FIREBASE_APP_ID`
+- `VITE_QUIZARE_API_URL` (Cloud Run API URL in production; `http://localhost:8080` locally; leave blank if running discovery without the API)
+
+`vite build` validates these required `VITE_FIREBASE_*` variables at build time and fails if any are missing or left as template placeholders (`.env.example`).
+
+- **Git hygiene:** Keep `.env.example` tracked with placeholders only; `.env` and `.env.local` are ignored in `.gitignore` and must never be committed.
+- **Production builds:** Configure real `VITE_FIREBASE_*` and `VITE_QUIZARE_API_URL` values in your Firebase Hosting / CI build environment.
+- **Backend separation:** Keep backend variables (`FIREBASE_PROJECT_ID=quizare-prod`, `FIRESTORE_DATABASE_ID=(default)`, `CORS_ORIGINS=https://quizare-prod.web.app`, `PORT=8080`) in `backend/.env` locally or Cloud Run environment configuration. Never expose Firebase Admin credentials, service-account keys, or server secrets in `VITE_*` variables.
+
+---
+
+## 2. Authentication providers & verification action links
 
 The `quizare-prod` Firebase Authentication project has Email/Password and Google sign-in configured. Before publishing, add the exact AI Studio preview and final hosting domains under **Firebase Console → Authentication → Settings → Authorized domains**. Do not add wildcard domains.
 
-The application requires verified email for trusted competition workflows. Test both Google and Email/Password sign-in, email verification, password reset, and sign-out on the final hosting domain.
+The application requires verified email for trusted competition workflows (`sendEmailVerification` in `src/services/QuizareContext.tsx`). Test both Google and Email/Password sign-in, email verification, password reset, and sign-out on the final hosting domain.
+
+### Diagnosing an email verification link with an empty `apiKey=`
+
+Moving `VITE_FIREBASE_API_KEY` into `.env` improves configuration hygiene, but Firebase constructs the emailed verification link (`https://quizare-prod.firebaseapp.com/__/auth/action?mode=verifyEmail&oobCode=...&apiKey=...`) **server-side in Identity Toolkit**, not in client JavaScript. If an emailed verification link arrives with `&apiKey=` blank:
+
+1. Check **Firebase Console → Authentication → Templates → Email address verification → Customize action URL** and confirm it has not been saved with a custom/malformed URL lacking the standard Firebase query parameters (reset to the default action URL if needed).
+2. Check **Google Cloud Console → APIs & Services → Credentials** and **Firebase Console → Project Settings → General** for project `quizare-prod` (`162299343645`) to ensure the Web App (`Quizare Web`) is associated with an active, enabled Browser API key whose API restrictions include **Identity Toolkit API** (and **Token Service API** if restricted).
+3. Confirm the built frontend actually received a valid `VITE_FIREBASE_API_KEY` (guaranteed by the `vite build` validation check).
 
 ## 3. Local project selection
 
@@ -33,7 +57,7 @@ Confirm that `production` resolves to `quizare-prod` before any deploy command. 
 
 ## 4. Deploy Firestore rules and indexes
 
-After verifying that the checked-out `firebase-applet-config.json` and local Firebase alias both point to `quizare-prod`, deploy:
+After verifying that your `VITE_FIREBASE_PROJECT_ID` environment variable and local Firebase alias (`.firebaserc`) both point to `quizare-prod`, deploy:
 
 ```bash
 firebase deploy --only firestore:rules,firestore:indexes --project quizare-prod
