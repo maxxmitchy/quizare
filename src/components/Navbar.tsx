@@ -28,10 +28,10 @@ export const Navbar: React.FC = () => {
   }
 
   const canReview = Boolean(currentUser && (
-    currentUser.roles.some((role) => ['REVIEWER', 'MODERATOR', 'ADMIN'].includes(role)) ||
+    currentUser.roles.some((role) => role === 'REVIEWER' || role === 'MODERATOR' || role === 'ADMIN') ||
     quizzes.some((quiz) => quiz.reviewerId === currentUser.uid || quiz.moderatorId === currentUser.uid)
   ));
-  const canGovern = Boolean(currentUser?.roles.some((role) => ['MODERATOR', 'ADMIN'].includes(role)));
+  const canGovern = Boolean(currentUser?.roles.some((role) => role === 'MODERATOR' || role === 'ADMIN'));
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (item.id === 'create') return Boolean(currentUser);
     if (item.id === 'review') return canReview;
