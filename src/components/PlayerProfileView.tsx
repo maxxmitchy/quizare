@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Award, CalendarDays, CheckCircle2, Edit3, ShieldCheck, Trophy, UserRound } from "lucide-react";
+import { ArrowLeft, Award, CalendarDays, Edit3, ShieldCheck, Trophy, UserRound } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
 import { fetchMyProgression, type ApiMyProgression } from "../services/quizareApi";
 
