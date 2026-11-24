@@ -194,6 +194,22 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(participantProgression.body.level.level, 1);
   assert.equal(participantProgression.body.milestones.length, 2);
 
+
+  const accountInspectionDenied = await request(app).get(`/v1/progression/admin/accounts/${participant.uid}`).set(auth(participant));
+  assert.equal(accountInspectionDenied.status, 403);
+  const accountInspection = await request(app).get(`/v1/progression/admin/accounts/${participant.uid}`).set(auth(admin));
+  assert.equal(accountInspection.status, 200);
+  const adjustmentPath = `/v1/progression/admin/accounts/${participant.uid}/adjustments`;
+  const adjustment = await request(app).post(adjustmentPath).set(auth(admin)).set("Idempotency-Key", `adjust_${suffix}`).send({ pointsDelta: 3, reason: "Verified administrative correction." });
+  assert.equal(adjustment.status, 200);
+  assert.equal(adjustment.body.alreadyApplied, false);
+  const adjustmentRetry = await request(app).post(adjustmentPath).set(auth(admin)).set("Idempotency-Key", `adjust_${suffix}`).send({ pointsDelta: 3, reason: "Verified administrative correction." });
+  assert.equal(adjustmentRetry.status, 200);
+  assert.equal(adjustmentRetry.body.alreadyApplied, true);
+  const adjustmentConflict = await request(app).post(adjustmentPath).set(auth(admin)).set("Idempotency-Key", `adjust_${suffix}`).send({ pointsDelta: 4, reason: "Different correction requested." });
+  assert.equal(adjustmentConflict.status, 409);
+  const adjustedAccount = await adminDb.collection("progression_accounts").doc(participant.uid).get();
+  assert.equal(adjustedAccount.data()?.totalPoints, 13);
   const repeatProgression = await request(app).post(`/v1/progression/admin/process-quiz/${progressionQuizId}`).set(auth(moderator)).send({});
   assert.equal(repeatProgression.status, 200);
   assert.equal(repeatProgression.body.processed, 0);
