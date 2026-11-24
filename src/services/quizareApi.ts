@@ -282,7 +282,6 @@ export interface ApiQuestionBankItem {
   categoryName: string;
   topicTag: string;
   sourceReference: string;
-  explanation: string;
   status: "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "CHANGES_REQUESTED" | "ARCHIVED";
   reviewNote?: string;
   createdBy: string;
