@@ -100,6 +100,7 @@ export const QuizDetailsView: React.FC = () => {
       </div>
 
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+        <div className="space-y-5">
         <div className="min-w-0 space-y-5">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#9A672F] dark:text-[#F3B76B]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>
           <h1 className="mt-2 font-display text-3xl font-bold leading-tight tracking-tight text-[#172D29] dark:text-white sm:text-4xl">{quiz.title}</h1>
