@@ -33,6 +33,9 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
+  const scopes: Array<"APPROVED" | "MINE" | "PENDING_REVIEW"> =
+    isModerator ? ["APPROVED", "MINE", "PENDING_REVIEW"] : ["APPROVED", "MINE"];
+
   const load = useCallback(async () => {
     setBusy(true);
     try {
@@ -136,7 +139,7 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
       </form>}
 
       <div className="flex flex-wrap gap-2">
-        {(["APPROVED", "MINE", ...(isModerator ? ["PENDING_REVIEW"] : [])] as const).map((value) => <button key={value} type="button" onClick={() => setScope(value)} className={`rounded-full border px-3 py-2 text-[10px] font-semibold ${scope === value ? "border-[#172D29] bg-[#172D29] text-white dark:border-[#F3B76B] dark:bg-[#F3B76B] dark:text-[#172D29]" : "border-neutral-200 bg-white text-neutral-500 dark:border-white/10 dark:bg-white/[0.03]"}`}>{value === "APPROVED" ? "Approved library" : value === "MINE" ? "My submissions" : "Review queue"}</button>)}
+        {scopes.map((value) => <button key={value} type="button" onClick={() => setScope(value)} className={`rounded-full border px-3 py-2 text-[10px] font-semibold ${scope === value ? "border-[#172D29] bg-[#172D29] text-white dark:border-[#F3B76B] dark:bg-[#F3B76B] dark:text-[#172D29]" : "border-neutral-200 bg-white text-neutral-500 dark:border-white/10 dark:bg-white/[0.03]"}`}>{value === "APPROVED" ? "Approved library" : value === "MINE" ? "My submissions" : "Review queue"}</button>)}
       </div>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_220px_180px]">
         <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /><input value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void load(); }} placeholder="Search questions, topics or options" className={`${field} pl-9`} /></div>
