@@ -358,7 +358,7 @@ resultsRouter.get("/mine/verified", async (req, res, next) => {
           .orderBy("completedAtMs", "desc")
           .limit(100)
           .get();
-        return snapshot.docs.map(mapUserResult);
+        return snapshot.docs.map(mapUserResult).filter((item) => item.finalized === true);
       },
       async () => {
         const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
@@ -370,7 +370,7 @@ resultsRouter.get("/mine/verified", async (req, res, next) => {
             nextCursor: snapshot.size === 500 ? snapshot.docs[snapshot.docs.length - 1] ?? null : null,
           };
         });
-        return normalizeResultsForUser(docs.map(mapUserResult), { verifiedOnly: true, limit: 100 });
+        return normalizeResultsForUser(docs.map(mapUserResult).filter((item) => item.finalized === true), { verifiedOnly: true, limit: 100 });
       },
     );
     return res.json({ results });
@@ -387,7 +387,7 @@ resultsRouter.get("/mine", async (req, res, next) => {
           .orderBy("completedAtMs", "desc")
           .limit(100)
           .get();
-        return snapshot.docs.map(mapUserResult);
+        return snapshot.docs.map(mapUserResult).filter((item) => item.finalized === true);
       },
       async () => {
         const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
@@ -399,7 +399,7 @@ resultsRouter.get("/mine", async (req, res, next) => {
             nextCursor: snapshot.size === 500 ? snapshot.docs[snapshot.docs.length - 1] ?? null : null,
           };
         });
-        return normalizeResultsForUser(docs.map(mapUserResult), { verifiedOnly: false, limit: 100 });
+        return normalizeResultsForUser(docs.map(mapUserResult).filter((item) => item.finalized === true), { verifiedOnly: false, limit: 100 });
       },
     );
     return res.json({ results });

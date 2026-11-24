@@ -5,6 +5,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
+import { canParticipantViewResult } from "../domain/result-visibility.js";
 import { resolveQuestionTimerSeconds } from "../domain/quiz-lifecycle.js";
 
 export const attemptsRouter = Router();
@@ -76,7 +77,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     if (existingAttempt.exists) {
       const data = existingAttempt.data()!;
       if (data.status === "SUBMITTED") {
-        return res.json({ attemptId, status: data.status, currentQuestionIndex: data.currentQuestionIndex, questionCount: data.questionOrder?.length ?? 0, result: data.result ?? null });
+        return res.json({ attemptId, status: data.status, currentQuestionIndex: data.currentQuestionIndex, questionCount: data.questionOrder?.length ?? 0 });
       }
       if (data.status !== "IN_PROGRESS") return fail(res, 409, "ATTEMPT_CLOSED", "This competition attempt is already closed.");
       return res.json({ attemptId, status: data.status, currentQuestionIndex: data.currentQuestionIndex, questionCount: data.questionOrder?.length ?? 0, resumed: true });
@@ -139,7 +140,7 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
     const attemptSnapshot = await attemptRef.get();
     if (!attemptSnapshot.exists || attemptSnapshot.data()?.userId !== uid) return fail(res, 404, "ATTEMPT_NOT_FOUND", "Competition attempt not found.");
     const attempt = attemptSnapshot.data()!;
-    if (attempt.status !== "IN_PROGRESS") return res.json({ complete: true, status: attempt.status, result: attempt.result ?? null });
+    if (attempt.status !== "IN_PROGRESS") return res.json({ complete: true, status: attempt.status });
     const order = Array.isArray(attempt.questionOrder) ? attempt.questionOrder as string[] : [];
     const index = Number(attempt.currentQuestionIndex ?? 0);
     const questionId = order[index];
@@ -347,7 +348,7 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
         }
       }
     });
-    return res.json({ ...result, complete: true, result: resultRecord, message: "Your answers have been submitted for result verification." });
+    return res.json({ accepted: true, nextQuestionIndex: result.nextQuestionIndex, complete: true, message: "Your answers have been submitted for result verification." });
   } catch (error) {
     next(error);
   }
@@ -377,8 +378,12 @@ attemptsRouter.get("/:attemptId/result", async (req, res, next) => {
     const attemptSnapshot = await adminDb.collection("quiz_attempts").doc(String(req.params.attemptId ?? "")).get();
     if (!attemptSnapshot.exists || attemptSnapshot.data()?.userId !== uid) return fail(res, 404, "ATTEMPT_NOT_FOUND", "Competition attempt not found.");
     const attempt = attemptSnapshot.data()!;
-    if (attempt.status !== "SUBMITTED" || !attempt.result) return fail(res, 409, "RESULT_NOT_READY", "Your result is not ready yet.");
-    return res.json({ result: attempt.result });
+    const quizSnapshot = await adminDb.collection("quizzes").doc(String(attempt.quizId)).get();
+    const resultSnapshot = await adminDb.collection("quiz_results").doc(attemptSnapshot.id).get();
+    if (!resultSnapshot.exists || !canParticipantViewResult(quizSnapshot.data()?.status, resultSnapshot.data()?.finalized)) {
+      return fail(res, 409, "RESULTS_NOT_PUBLISHED", "Competition results have not been officially published.");
+    }
+    return res.json({ result: { ...resultSnapshot.data(), attemptId: resultSnapshot.id } });
   } catch (error) {
     next(error);
   }

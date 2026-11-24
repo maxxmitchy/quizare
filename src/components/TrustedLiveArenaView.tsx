@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Clock3, ShieldCheck, Wifi } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
 import {
-  fetchAttemptQuestion, fetchAttemptResult, recordAttemptFocusLoss,
+  fetchAttemptQuestion, recordAttemptFocusLoss,
   startCompetitionAttempt, submitAttemptAnswer,
 } from "../services/quizareApi";
 
@@ -10,12 +10,8 @@ type Question = {
   id: string; prompt: string; options: string[]; categoryTag: string;
   timerSeconds: number; questionIndex: number; questionCount: number;
 };
-type Result = {
-  score: number; correctCount: number; incorrectCount: number;
-  unansweredCount: number; totalQuestions: number; completionStatus: string;
-};
-
 const panel = "rounded-2xl border border-white/10 bg-[#13251E]";
+const QUESTION_TRANSITION_MS = 2_000;
 
 export const TrustedLiveArenaView: React.FC = () => {
   const { selectedQuizId, quizzes, navigate } = useQuizare();
@@ -27,8 +23,9 @@ export const TrustedLiveArenaView: React.FC = () => {
   const [remainingMs, setRemainingMs] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
-  const [phase, setPhase] = useState<"loading" | "active" | "submitting" | "complete" | "error">("loading");
-  const [result, setResult] = useState<Result | null>(null);
+  const [phase, setPhase] = useState<"loading" | "active" | "submitting" | "transition" | "complete" | "error">("loading");
+  const [transitionEndsAtMs, setTransitionEndsAtMs] = useState<number | null>(null);
+  const [transitionRemainingMs, setTransitionRemainingMs] = useState(QUESTION_TRANSITION_MS);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const submittingRef = useRef(false);
@@ -36,8 +33,6 @@ export const TrustedLiveArenaView: React.FC = () => {
   const loadQuestion = useCallback(async (id: string) => {
     const response = await fetchAttemptQuestion(id);
     if (response.complete) {
-      const finalResult = response.result ?? await fetchAttemptResult(id);
-      setResult(finalResult);
       setPhase("complete");
       return;
     }
@@ -61,8 +56,7 @@ export const TrustedLiveArenaView: React.FC = () => {
       if (!active) return;
       setAttemptId(started.attemptId);
       if (started.status === "SUBMITTED") {
-        const finalResult = await fetchAttemptResult(started.attemptId);
-        if (active) { setResult(finalResult); setPhase("complete"); }
+        if (active) setPhase("complete");
       } else {
         await loadQuestion(started.attemptId);
       }
@@ -83,21 +77,38 @@ export const TrustedLiveArenaView: React.FC = () => {
     setError(null);
     try {
       const response = await submitAttemptAnswer(attemptId, choice);
-      if (response.complete && response.result) {
-        setResult(response.result);
+      if (response.complete) {
         setPhase("complete");
       } else {
-        await loadQuestion(attemptId);
+        setTransitionEndsAtMs(Date.now() + QUESTION_TRANSITION_MS);
+        setTransitionRemainingMs(QUESTION_TRANSITION_MS);
+        setPhase("transition");
       }
     } catch (cause) {
-      try { await loadQuestion(attemptId); }
-      catch {
-        submittingRef.current = false;
-        setError(cause instanceof Error ? cause.message : "The answer could not be confirmed. Check your connection and retry.");
-        setPhase("error");
-      }
+      // The request may have reached the server even if its response was lost.
+      // Delay the next question fetch so its server-authoritative timer starts
+      // only after the transition has finished.
+      setError(cause instanceof Error ? cause.message : "Your response is being confirmed.");
+      setTransitionEndsAtMs(Date.now() + QUESTION_TRANSITION_MS);
+      setTransitionRemainingMs(QUESTION_TRANSITION_MS);
+      setPhase("transition");
     }
   }, [attemptId, phase, loadQuestion]);
+
+  useEffect(() => {
+    if (phase !== "transition" || transitionEndsAtMs === null || !attemptId) return;
+    const tick = () => {
+      const left = Math.max(0, transitionEndsAtMs - Date.now());
+      setTransitionRemainingMs(left);
+      if (left <= 0) {
+        setPhase("loading");
+        void loadQuestion(attemptId);
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 100);
+    return () => window.clearInterval(timer);
+  }, [phase, transitionEndsAtMs, attemptId, loadQuestion]);
 
   useEffect(() => {
     if (phase !== "active" || expiresAtMs === null) return;
@@ -132,32 +143,32 @@ export const TrustedLiveArenaView: React.FC = () => {
 
   if (!quiz) return <main className="grid min-h-screen place-items-center p-6 text-sm text-neutral-500">Competition not found.</main>;
 
-  if (phase === "complete" && result) {
-    const stats: [string, number][] = [
-      ["Score", result.score], ["Correct", result.correctCount],
-      ["Incorrect", result.incorrectCount], ["Missed", result.unansweredCount],
-    ];
+  if (phase === "complete") {
     return (
-      <main className="min-h-screen bg-[#0B1511] px-4 py-10 text-white sm:px-6">
-        <section className={`mx-auto max-w-2xl ${panel} overflow-hidden shadow-sm`}>
-          <div className="bg-[#172D29] px-6 py-8 text-center text-white dark:bg-[#13241F] sm:px-10">
-            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#F3B76B] text-[#172D29]"><Check className="h-7 w-7" /></div>
-            <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">Quiz submitted</p>
-            <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">Well played.</h1>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-white/70">Submitted. Official placement follows verification.</p>
-            <p className="mt-6 font-display text-5xl font-semibold tabular-nums">{result.score}<span className="ml-2 text-sm font-medium text-white/60">PTS</span></p>
+      <main className="grid min-h-screen place-items-center bg-[#0B1511] px-4 py-10 text-white">
+        <section className={`w-full max-w-xl p-7 text-center sm:p-10 ${panel}`}>
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#F3B76B] text-[#172D29]"><Check className="h-7 w-7" /></div>
+          <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">Test submitted</p>
+          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">You have completed the test.</h1>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-white/65">Your responses have been securely submitted. Scores, answers and standings will remain hidden until the competition results are officially published.</p>
+          <div className="mt-7 grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={() => navigate("results", quiz.id)} className="rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-semibold text-[#172D29]">Check published results</button>
+            <button type="button" onClick={() => navigate("discover")} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/5">Return to Discover</button>
           </div>
-          <div className="p-5 sm:p-8">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {stats.slice(1).map(([label, value]) => <div key={label} className="rounded-xl border border-white/10 bg-white/[0.04] p-4"><p className="text-[10px] font-semibold text-white/45">{label}</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums text-white">{value}</p></div>)}
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4"><p className="text-[10px] text-white/45">Questions</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums text-white">{result.totalQuestions}</p></div>
-            </div>
-            <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#F3B76B]/40 bg-[#F3B76B]/10 p-4"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#9A672B]" /><div><p className="text-xs font-semibold text-[#68451F] dark:text-[#F3B76B]">FairPlay verification</p><p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">{result.completionStatus.replace(/_/g, " ").toLowerCase()}. Standings pending.</p></div></div>
-            <div className="mt-6 grid gap-2 sm:grid-cols-2">
-              <button type="button" onClick={() => navigate("results", quiz.id)} className="rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white hover:bg-[#254B40] dark:bg-[#F3B76B] dark:text-[#172D29]">View quiz results</button>
-              <button type="button" onClick={() => navigate("discover")} className="rounded-xl border border-neutral-200 px-5 py-3 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-900">Return to Discover</button>
-            </div>
-          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (phase === "transition") {
+    const seconds = Math.max(0, Math.ceil(transitionRemainingMs / 1000));
+    return (
+      <main data-testid="trusted-live-arena-transition" data-state="transition" className="grid min-h-screen place-items-center bg-[#0B1511] px-4 py-10 text-white">
+        <section className={`w-full max-w-md p-8 text-center ${panel}`}>
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#F3B76B]">QUIZARE · LIVE QUIZ</p>
+          <h1 className="mt-5 font-display text-2xl font-semibold">Get ready.</h1>
+          <p className="mt-2 text-sm text-white/60">Next question incoming</p>
+          <div aria-live="off" data-testid="arena-transition-timer" className="mx-auto mt-6 grid h-24 w-24 place-items-center rounded-full border-4 border-[#F3B76B] bg-[#15251E] font-mono text-4xl font-bold tabular-nums text-[#F3B76B]">{seconds}</div>
         </section>
       </main>
     );
