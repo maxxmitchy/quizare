@@ -55,10 +55,11 @@ progressionRouter.post("/admin/rulesets", async (req, res, next) => {
     if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
     const validation = validateProgressionRuleset(req.body);
     if (!validation.ok) return fail(res, 400, "INVALID_RULESET", validation.message);
-    const duplicate = await adminDb.collection("progression_rulesets").where("version", "==", validation.value.version).limit(1).get();
-    if (!duplicate.empty) return fail(res, 409, "RULESET_VERSION_EXISTS", "That progression ruleset version already exists.");
-    const ref = adminDb.collection("progression_rulesets").doc();
+    const rulesetId = `ruleset_${validation.value.version}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const ref = adminDb.collection("progression_rulesets").doc(rulesetId);
     await adminDb.runTransaction(async (tx) => {
+      const existing = await tx.get(ref);
+      if (existing.exists) throw Object.assign(new Error("That progression ruleset version already exists."), { status: 409, code: "RULESET_VERSION_EXISTS" });
       tx.create(ref, { ...validation.value, status: "DRAFT", createdBy: actor.uid, createdAt: FieldValue.serverTimestamp(), createdAtMs: Date.now() });
       tx.create(adminDb.collection("audit_logs").doc(), {
         actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_RULESET_CREATED", targetId: ref.id,
@@ -207,25 +208,26 @@ progressionRouter.post("/admin/process-quiz/:quizId", async (req, res, next) => 
       const events: ProgressionEvent[] = ["QUIZ_COMPLETED", ...(Number(entry.rank) === 1 ? ["QUIZ_WON" as const] : [])];
       const awardRefs = events.map((event) => adminDb.collection("progression_ledger").doc(progressionAwardId(quizId, uid, String(ruleset.version), event)));
       await adminDb.runTransaction(async (tx) => {
-        const [account, marker, ...awards] = await Promise.all([tx.get(accountRef), tx.get(processedRef), ...awardRefs.map((ref) => tx.get(ref))]);
+        const [account, marker, ...snapshots] = await Promise.all([tx.get(accountRef), tx.get(processedRef), ...awardRefs.map((ref) => tx.get(ref))]);
         if (marker.exists) { alreadyProcessed += 1; return; }
+        const awards = snapshots.slice(0, awardRefs.length);
         const current = account.data() ?? {};
         const nextCompleted = Number(current.quizzesCompleted ?? 0) + 1;
         const nextWon = Number(current.quizzesWon ?? 0) + (Number(entry.rank) === 1 ? 1 : 0);
         let totalPoints = Number(current.totalPoints ?? 0);
-        events.forEach((event, index) => {
-          const points = Number(ruleset.pointsByEvent?.[event] ?? 0);
-          if (points > 0 && !awards[index]?.exists) {
-            totalPoints += points;
-            tx.create(awardRefs[index]!, { uid, pointsDelta: points, event, sourceId: quizId, idempotencyKey: awardRefs[index]!.id, ruleVersion: String(ruleset.version), createdAt: FieldValue.serverTimestamp() });
-          }
-        });
-        if (!Number.isSafeInteger(totalPoints) || totalPoints < 0) throw new Error("Progression balance is invalid.");
-        const levels = Array.isArray(ruleset.levels) ? ruleset.levels as Array<{ level: number; title: string; pointsRequired: number }> : [];
-        const level = calculateProgressionLevel(totalPoints, levels);
+        const awardWrites = events.map((event, index) => ({ event, points: Number(ruleset.pointsByEvent?.[event] ?? 0), exists: awards[index]?.exists === true, ref: awardRefs[index]! }));
         const milestoneDefs = Array.isArray(ruleset.milestones) ? ruleset.milestones as Array<{ id: string; title: string; description: string; event: string; threshold: number }> : [];
         const milestoneRefs = milestoneDefs.map((item) => adminDb.collection("progression_milestones").doc(`${uid}_${item.id}`));
         const milestoneSnapshots = await Promise.all(milestoneRefs.map((ref) => tx.get(ref)));
+        for (const item of awardWrites) {
+          if (item.points > 0 && !item.exists) {
+            totalPoints += item.points;
+            tx.create(item.ref, { uid, pointsDelta: item.points, event: item.event, sourceId: quizId, idempotencyKey: item.ref.id, ruleVersion: String(ruleset.version), createdAt: FieldValue.serverTimestamp() });
+          }
+        }
+        if (!Number.isSafeInteger(totalPoints) || totalPoints < 0) throw new Error("Progression balance is invalid.");
+        const levels = Array.isArray(ruleset.levels) ? ruleset.levels as Array<{ level: number; title: string; pointsRequired: number }> : [];
+        const level = calculateProgressionLevel(totalPoints, levels);
         milestoneDefs.forEach((item, index) => {
           const count = item.event === "QUIZZES_WON" ? nextWon : nextCompleted;
           if (count >= item.threshold && !milestoneSnapshots[index]?.exists) tx.create(milestoneRefs[index]!, { uid, milestoneId: item.id, title: item.title, description: item.description, threshold: item.threshold, event: item.event, earnedFromQuizId: quizId, earnedAt: FieldValue.serverTimestamp(), rulesetVersion: String(ruleset.version) });
