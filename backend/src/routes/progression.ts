@@ -225,22 +225,24 @@ progressionRouter.post("/admin/process-quiz/:quizId", async (req, res, next) => 
     if (!quiz.exists || quiz.data()?.status !== "RESULTS_FINALIZED" || !board.exists || board.data()?.status !== "FINALIZED") return fail(res, 409, "RESULTS_NOT_FINALIZED", "Progression can only process a finalized quiz with a verified leaderboard.");
     if (!isModerator(actor) && quiz.data()?.moderatorId !== actor.uid) return fail(res, 403, "MODERATOR_REQUIRED", "The appointed quiz moderator or a platform moderator is required to process progression.");
     const jobRef = adminDb.collection("progression_jobs").doc(quizId);
+    const requestedProcessingDayUtc = new Date().toISOString().slice(0, 10);
     const job = await adminDb.runTransaction(async (tx) => {
       const [existingJob, global] = await Promise.all([tx.get(jobRef), tx.get(configRef())]);
-      if (existingJob.exists) return { rulesetId: String(existingJob.data()?.rulesetId ?? ""), version: String(existingJob.data()?.rulesetVersion ?? "") };
+      if (existingJob.exists) return { rulesetId: String(existingJob.data()?.rulesetId ?? ""), version: String(existingJob.data()?.rulesetVersion ?? ""), processingDayUtc: String(existingJob.data()?.processingDayUtc ?? requestedProcessingDayUtc) };
       if (global.data()?.enabled !== true || typeof global.data()?.activeRulesetId !== "string") return null;
       const rulesetRef = adminDb.collection("progression_rulesets").doc(global.data()!.activeRulesetId);
       const rulesetSnapshot = await tx.get(rulesetRef);
       if (!rulesetSnapshot.exists || rulesetSnapshot.data()?.status !== "ACTIVE") throw Object.assign(new Error("The active progression ruleset is unavailable."), { status: 409, code: "ACTIVE_RULESET_MISSING" });
       const version = String(rulesetSnapshot.data()?.version ?? "");
-      tx.create(jobRef, { quizId, rulesetId: rulesetRef.id, rulesetVersion: version, createdAt: FieldValue.serverTimestamp() });
-      return { rulesetId: rulesetRef.id, version };
+      tx.create(jobRef, { quizId, rulesetId: rulesetRef.id, rulesetVersion: version, processingDayUtc: requestedProcessingDayUtc, createdAt: FieldValue.serverTimestamp() });
+      return { rulesetId: rulesetRef.id, version, processingDayUtc: requestedProcessingDayUtc };
     });
     if (!job) return res.json({ processed: 0, skipped: true, message: "Progression is disabled; no awards were created." });
     const rulesetSnapshot = await adminDb.collection("progression_rulesets").doc(job.rulesetId).get();
     if (!rulesetSnapshot.exists) return fail(res, 409, "PINNED_RULESET_MISSING", "The ruleset pinned to this finalized quiz is unavailable.");
     const ruleset = rulesetSnapshot.data()!;
     const entries = Array.isArray(board.data()?.entries) ? board.data()!.entries as Array<Record<string, unknown>> : [];
+    const utcDay = job.processingDayUtc;
     let processed = 0;
     let alreadyProcessed = 0;
     for (const entry of entries) {
@@ -248,7 +250,6 @@ progressionRouter.post("/admin/process-quiz/:quizId", async (req, res, next) => 
       if (!uid) continue;
       const accountRef = adminDb.collection("progression_accounts").doc(uid);
       const processedRef = adminDb.collection("progression_processed_events").doc(`quiz_${quizId}_${uid}`);
-      const utcDay = new Date().toISOString().slice(0, 10);
       const dailyRef = adminDb.collection("progression_daily_totals").doc(`${uid}_${utcDay}`);
       const events: ProgressionEvent[] = ["QUIZ_COMPLETED", ...(Number(entry.rank) === 1 ? ["QUIZ_WON" as const] : [])];
       const awardRefs = events.map((event) => adminDb.collection("progression_ledger").doc(progressionAwardId(quizId, uid, String(ruleset.version), event)));
