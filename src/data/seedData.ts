@@ -2,8 +2,6 @@ import type {
   AchievementRecord,
   AuditLogEntry,
   Category,
-  DiscussionComment,
-  DiscussionThread,
   FairPlayReviewCase,
   LeaderboardEntry,
   PaymentTransaction,
@@ -11,7 +9,6 @@ import type {
   QuizAnswerKey,
   QuizQuestionPublic,
   QuizRegistration,
-  ReportRecord,
   UserProfile,
 } from '../types/domain';
 
@@ -1012,86 +1009,6 @@ export const SEED_FAIRPLAY_CASES: FairPlayReviewCase[] = [
     ],
     status: 'FLAGGED_FOR_REVIEW',
     appealNote: 'Mobile cellular drop switched browser to background briefly during Q2.',
-  },
-];
-
-export const SEED_DISCUSSIONS: DiscussionThread[] = [
-  {
-    id: 'disc-med-1',
-    scope: 'QUIZ',
-    quizId: 'quiz-cardio-2026',
-    categoryId: 'cat-medical',
-    categoryName: 'Medical and Health Sciences',
-    title: 'Recommended syllabus & reference editions before Saturday’s Grand Prix',
-    body: 'Questions strictly align with Goodman & Gilman 14th Ed. and current ESC Heart Failure guidelines. No obscure eponymous syndromes will appear.',
-    authorId: 'user-ada',
-    authorName: 'Dr. Adaora Okafor',
-    isPinned: true,
-    isAnnouncement: true,
-    followersCount: 39,
-    createdAtMs: BASE_TIME - 2 * DAY_MS,
-  },
-  {
-    id: 'disc-econ-channel',
-    scope: 'CATEGORY',
-    categoryId: 'cat-economics',
-    categoryName: 'Economics',
-    title: 'Comparing symmetric vs asymmetric interest rate corridors in emerging markets',
-    body: 'Share empirical examples of central banks widening standing facility spreads during FX volatility episodes.',
-    authorId: 'user-tunde',
-    authorName: 'Tunde Balogun',
-    isPinned: false,
-    followersCount: 24,
-    createdAtMs: BASE_TIME - 18 * HOUR_MS,
-  },
-  {
-    id: 'disc-hist-postquiz',
-    scope: 'QUIZ',
-    quizId: 'quiz-completed-classic',
-    categoryId: 'cat-history',
-    categoryName: 'History',
-    title: 'Post-quiz breakdown: Maldivian cowries and regional West African trade',
-    body: 'Great round! Notice how Q4 tested the Indian Ocean origin of Cypraea moneta rather than West African distribution nodes.',
-    authorId: 'user-tunde',
-    authorName: 'Tunde Balogun',
-    isPinned: true,
-    followersCount: 51,
-    createdAtMs: BASE_TIME - 2 * DAY_MS,
-  },
-];
-
-export const SEED_COMMENTS: DiscussionComment[] = [
-  {
-    id: 'cmt-1',
-    discussionId: 'disc-med-1',
-    authorId: 'user-tunde',
-    authorName: 'Tunde Balogun',
-    authorRole: 'Reviewer',
-    body: 'Independent review complete: timing of 8 seconds per item feels tight but completely fair for single-step recall and mechanism vignettes.',
-    createdAtMs: BASE_TIME - 20 * HOUR_MS,
-  },
-  {
-    id: 'cmt-2',
-    discussionId: 'disc-econ-channel',
-    authorId: 'user-zainab',
-    authorName: 'Zainab Musa',
-    authorRole: 'Moderator',
-    body: 'Worth noting the CBN asymmetric corridor adjustments between 2020 and 2024 as a concrete case study.',
-    createdAtMs: BASE_TIME - 10 * HOUR_MS,
-  },
-];
-
-export const SEED_REPORTS: ReportRecord[] = [
-  {
-    id: 'rep-1',
-    targetType: 'FAIRPLAY_APPEAL',
-    targetId: 'att-hist-flagged-09',
-    targetLabel: 'Ibrahim Danjuma — West African Economic History',
-    reporterId: 'user-sample-99',
-    reporterName: 'Ibrahim Danjuma',
-    reason: 'Requested moderator review of mobile network drop during question 2.',
-    status: 'OPEN',
-    createdAtMs: BASE_TIME - 14 * HOUR_MS,
   },
 ];
 
