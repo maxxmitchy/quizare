@@ -311,6 +311,20 @@ resultsRouter.post("/attempts/:attemptId/appeal", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+resultsRouter.get("/mine/verified", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const results = await adminDb.collection("quiz_results")
+      .where("userId", "==", uid)
+      .where("completionStatus", "==", "VERIFIED")
+      .where("finalized", "==", true)
+      .orderBy("completedAtMs", "desc")
+      .limit(100)
+      .get();
+    return res.json({ results: results.docs.map((item) => ({ ...item.data(), attemptId: item.id })) });
+  } catch (error) { next(error); }
+});
+
 resultsRouter.get("/mine", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
