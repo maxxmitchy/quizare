@@ -563,50 +563,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const createDiscussionThread: QuizareContextValue['createDiscussionThread'] = async (params) => {
-    if (!firebaseUser || !currentUser) { setAuthModalOpen(true); return; }
-    try {
-      const thread = await createDiscussionThroughApi(params);
-      setDiscussions((previous) => [thread, ...previous.filter((item) => item.id !== thread.id)]);
-      showToast('Discussion published.', 'success');
-    } catch (error) { showToast(error instanceof Error ? error.message : 'Discussion could not be published.', 'error'); }
-  };
-
-  const addDiscussionComment = async (discussionId: string, body: string) => {
-    if (!firebaseUser || !currentUser) { setAuthModalOpen(true); return; }
-    try {
-      const comment = await addDiscussionCommentThroughApi(discussionId, body);
-      setComments((previous) => [...previous, comment]);
-    } catch (error) { showToast(error instanceof Error ? error.message : 'Reply could not be posted.', 'error'); }
-  };
-
-  const toggleFollowDiscussion = async (discussionId: string) => {
-    if (!firebaseUser || !currentUser) { setAuthModalOpen(true); return; }
-    try {
-      const result = await toggleDiscussionFollowThroughApi(discussionId);
-      setFollowedDiscussionIds((previous) => result.following ? [...new Set([...previous, discussionId])] : previous.filter((id) => id !== discussionId));
-      setDiscussions((previous) => previous.map((item) => item.id === discussionId ? { ...item, followersCount: result.followersCount } : item));
-    } catch (error) { showToast(error instanceof Error ? error.message : 'Follow status could not be updated.', 'error'); }
-  };
-
-  const createReport: QuizareContextValue['createReport'] = async (params) => {
-    if (!firebaseUser || !currentUser) { setAuthModalOpen(true); return; }
-    try {
-      await createReportThroughApi(params);
-      showToast('Report submitted for moderation review.', 'success');
-    } catch (error) { showToast(error instanceof Error ? error.message : 'Report could not be submitted.', 'error'); }
-  };
-
-  const resolveReport = async (reportId: string, status: 'RESOLVED' | 'DISMISSED') => {
-    if (!firebaseUser || !currentUser) { setAuthModalOpen(true); return; }
-    try {
-      await updateReportThroughApi(reportId, status);
-      setReports((previous) => previous.map((report) => report.id === reportId ? { ...report, status } : report));
-      showToast(`Report marked ${status.toLowerCase()}.`, 'success');
-    } catch (error) { showToast(error instanceof Error ? error.message : 'Report could not be updated.', 'error'); }
-  };
-
-<QuizareContext.Provider
+  return (\n    <QuizareContext.Provider
       value={{
         theme,
         toggleTheme,
