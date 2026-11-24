@@ -1,14 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Filter, LockKeyhole, Search, ShieldCheck, Sparkles, Timer, Trophy } from 'lucide-react';
+import { ArrowRight, Filter, LockKeyhole, Search, Sparkles, Trophy } from 'lucide-react';
 import { formatMinorCurrency } from '../config/brand';
 import { calculateFeeBreakdown } from '../domain/payments';
 import { useQuizare } from '../services/QuizareContext';
 import type { DifficultyLevel, Quiz } from '../types/domain';
 
 type StatusFilter = 'ALL' | 'REGISTRATION_OPEN' | 'CLOSING_SOON' | 'RESULTS_FINALIZED';
-
-const formatDate = (value: number) =>
-  new Intl.DateTimeFormat('en-NG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(value));
 
 const formatRemaining = (target: number, now: number) => {
   const remaining = target - now;
@@ -76,7 +73,7 @@ const QuizCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> = ({ q
 };
 
 export const DiscoveryView: React.FC = () => {
-  const { quizzes, categories, discussions, registrations, currentUser, navigate } = useQuizare();
+  const { quizzes, categories, registrations, currentUser, navigate } = useQuizare();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('ALL');
   const [difficulty, setDifficulty] = useState<'ALL' | DifficultyLevel>('ALL');
