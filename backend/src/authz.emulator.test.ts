@@ -14,7 +14,7 @@ const app = createApp();
 const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
-  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "assessment_periods",
+  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods",
   "reports", "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation",
 ];
 
@@ -161,6 +161,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     name: "Emulator progression rules",
     version: `authz_${suffix}`,
     pointsByEvent: { QUIZ_COMPLETED: 5, QUIZ_WON: 10 },
+    caps: { perQuizPoints: 100, dailyPoints: 300 },
     levels: [{ level: 1, title: "Starter", pointsRequired: 0 }, { level: 2, title: "Contributor", pointsRequired: 100 }],
     milestones: [
       { id: `first_quiz_${suffix}`, title: "First quiz", description: "Complete one eligible quiz.", event: "QUIZZES_COMPLETED", threshold: 1 },
