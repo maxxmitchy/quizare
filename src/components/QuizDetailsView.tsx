@@ -279,7 +279,6 @@ export const QuizDetailsView: React.FC = () => {
           </div>
 
         </aside>
-      </section>
 
       {/* Scoped Quiz Discussion Area */}
       <details className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#111713]">
