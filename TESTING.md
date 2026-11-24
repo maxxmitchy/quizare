@@ -1,90 +1,73 @@
 # QUIZARE — Testing & Verification Guide
 
-## 1. Local Debian / WSL Test Environment
+## Test layers
 
-QUIZARE is fully testable locally without live Paystack/Flutterwave keys or production payment credentials.
+1. **Frontend TypeScript and unit tests**
+   - `npm run lint`
+   - `npm test`
+2. **Firestore security rules**
+   - `npm run lint:rules`
+   - `npm run test:rules` (local Firestore emulator; isolated `demo-quizare` project)
+3. **Trusted backend**
+   - `cd backend && npm run typecheck && npm test`
+4. **Auth and authorization integration**
+   - `npm run test:authz` starts local Auth and Firestore emulators with the isolated `demo-quizare` project.
+5. **Browser and responsive end-to-end tests**
+   - Playwright Chromium, driven by `playwright.config.ts`.
+   - The web server runs inside Firebase Auth and Firestore emulators.
+   - E2E mode is explicitly enabled and accepts only the `demo-quizare` project.
+   - No service-account secret or production credentials are used.
+   - Responsive checks cover 320, 360, 390, 768, 1024, 1280, and 1440 CSS pixels.
+   - Browser diagnostics (trace, screenshot, video and HTML report) are retained for failed runs/CI artifacts.
 
-### Test Layers
-1. **Pure Domain Unit Tests (`src/domain/`):**
-   - `domain.test.ts` (Node built-in `node:test` + `node:assert/strict` executed via `tsx`)
-   - `domain.spec.ts` (Vitest test runner)
-   Covers: quiz & question validation, 5–10s timer enforcement, 24-hour registration deadline cutoff, payment fee math & state transitions, deterministic scoring, tie-breaking, remainder-safe integer minor-unit prize allocation, server-side result ranking, moderator tie resolution, FairPlay timing/shuffle/focus-loss logic, and independent review/moderation workflow transitions.
-2. **Firestore Security Rules Audit & Spec (`security_spec.md`, `firestore.rules.test.ts`):**
-   - ESLint security rules check via `@firebase/eslint-plugin-security-rules`.
-   - Adversarial payload suite covering unauthorized reads, cross-user writes, shadow field injection, answer-key snooping, and late/duplicate answers.
-3. **TypeScript & Production Bundle Verification:**
-   - `npm run lint` (`tsc --noEmit`)
-   - `npm run build` (`vite build`)
-4. **Trusted API Verification (`backend/`):**
-   - Node.js 22 + TypeScript compile check.
-   - API authentication and health-route tests.
-   - Quiz payload, protected answer-key separation, independent governance, and registration cutoff domain tests.
-5. **Firebase Auth + Firestore Authorization Integration (`npm run test:authz`):**
-   - Starts the local Auth Emulator (port 9099) and Firestore Emulator (port 8080) under the isolated `demo-quizare` project.
-   - Exercises administrator-only and moderator-only endpoints, assigned reviewer/moderator permissions, private quiz metadata and answer-key boundaries, custom-claim promotion/revocation, stale-token rejection, suspension/reinstatement, and email-verification enforcement.
-   - Creates and removes isolated test users and Firestore fixtures. Does not connect to or mutate `quizare-prod`.
-6. **Production Runtime Data Integrity:**
-   - Start with a clean browser profile and an empty test Firebase project.
-   - Confirm discovery contains no fabricated quizzes, users, or participant counts; empty states are shown until real public quiz documents exist.
-   - Confirm signed-out visitors can read only published public quizzes permitted by Firestore rules.
-   - Confirm sign-in does not introduce sample users, seeded registrations, synthetic leaderboard rows, fabricated FairPlay cases, discussions, reports, or audit entries.
-   - Confirm live attempts and results use only the trusted API; no client-generated competitor or leaderboard data is displayed.
-   - Confirm API/Firestore failures never fall back to demo records.
-7. **End-to-End Browser Verification (Playwright):**
-   - Desktop (`1440×900`) and Mobile (`390×844`) responsive audits
-   - Discovery filtering -> authenticated free registration -> server-timed competition -> moderator verification -> published leaderboard
-   - Creator Wizard -> persistent API quiz creation -> Reviewer/Moderator Approval
-   - Discussions, Dashboards, Theme Switch, and Admin Console
+## Local setup
 
----
-
-## 2. Exact Commands
-
-Run these from the repository root after pulling `main`. Node.js 22 or newer is required.
+Requirements: Node.js 22+, npm, Java 21+ (Firebase emulators), and the repository dependencies.
 
 ```bash
-# Install the locked frontend dependencies
 npm ci
+cd backend && npm ci && cd ..
 
-# Frontend TypeScript check and unit tests
+# Install Playwright as an ephemeral development tool.
+# This deliberately does not modify package.json or package-lock.json.
+npm run test:e2e:install
+npm run test:e2e:browser
+
+# Standard verification
 npm run lint
 npm test
-
-# Firestore rules lint and emulator authorization suite
 npm run lint:rules
 npm run test:rules
-
-# Production frontend bundle (requires VITE_FIREBASE_* in .env.local or build environment)
-npm run build
-
-# Trusted backend checks
-cd backend
-npm ci --no-audit --no-fund
-npm run typecheck
-npm test
-npm run build
-cd ..
-
-# Full trusted-role / claims / suspension integration against local emulators
 npm run test:authz
+cd backend && npm run typecheck && npm test && cd ..
+
+# Browser journeys and responsive viewport suite
+npm run test:e2e
 ```
 
-The Firestore and Auth emulator tests require the Firebase CLI and a working local Java runtime. These commands do not deploy rules, indexes, or the API to production and do not enable billing.
+The Playwright package is currently installed ephemerally because the repository lockfile has not yet been regenerated for a permanent dependency. CI installs the pinned runner with `--no-save --package-lock=false`; once a network-enabled dependency-lock update is available, promote it to a normal devDependency and remove the ephemeral install step.
 
-## 3. Trusted API Verification
+## Emulator safety boundary
 
-```bash
-cd backend
-npm ci --no-audit --no-fund
-npm run typecheck
-npm test
-npm run build
-```
+The browser suite launches:
 
-To seed the approved subject catalog for local API integration, configure Firebase Application Default Credentials and run:
+- Auth Emulator: `127.0.0.1:9099`
+- Firestore Emulator: `127.0.0.1:8080`
+- App/API: `127.0.0.1:3000`
 
-```bash
-npm run seed:categories
-```
+The test server requires both `QUIZARE_E2E=true` and `FIREBASE_PROJECT_ID=demo-quizare`. The frontend requires `VITE_QUIZARE_E2E=true` and `VITE_FIREBASE_PROJECT_ID=demo-quizare`. The frontend config rejects the emulator project unless the explicit E2E flag is present; it also rejects emulator mode in production builds. The backend rejects E2E mode unless both emulator hosts are configured and the project is exactly `demo-quizare`.
 
-For Firestore Security Rules regression tests, return to the repository root and run `npm run test:rules`. For the backend role matrix and Firebase custom-claim lifecycle, run `npm run test:authz` from the repository root; this starts both local emulators and uses the isolated `demo-quizare` project. Neither command deploys rules, indexes, or the API to production.
+Do not point E2E variables at `quizare-prod`. Never place production service-account credentials in browser-test environment variables. The suite does not deploy Firebase rules, indexes, hosting, or backend services.
+
+## Current browser coverage
+
+- Homepage loads with its real empty-state counts and primary CTA.
+- Primary CTA opens the discovery lobby.
+- Mobile navigation opens, navigates to Discover, and closes.
+- Homepage and discovery are checked for horizontal overflow at seven viewport widths.
+
+Role-based authoring, reviewer/moderator workflows, registration, live attempts and finalized results still need deterministic emulator fixtures and dedicated browser specs. They are not represented as completed coverage until those tests exist and pass.
+
+## CI
+
+GitHub Actions runs TypeScript, frontend/backend unit tests, Firestore rules checks, Auth/Firestore authorization integration, production build, and Playwright Chromium tests. The Playwright report and failure diagnostics are uploaded as workflow artifacts.
