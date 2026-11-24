@@ -11,10 +11,11 @@ function getShortDisplayName(displayName: string): string {
 
 const NAV_ITEMS: { id: AppView; label: string }[] = [
   { id: 'discover', label: 'Arena' },
+  { id: 'results', label: 'Rankings' },
   { id: 'create', label: 'Create' },
   { id: 'review', label: 'Review' },
   { id: 'discussions', label: 'Community' },
-  { id: 'dashboard', label: 'My Activity' },
+  { id: 'dashboard', label: 'My Game' },
   { id: 'admin', label: 'Governance' },
 ];
 
@@ -62,7 +63,7 @@ export const Navbar: React.FC = () => {
           {visibleNavItems.map((item) => {
             const isActive =
               activeView === item.id ||
-              (item.id === 'discover' && (activeView === 'quiz-details' || activeView === 'results')) ||
+              (item.id === 'discover' && activeView === 'quiz-details') ||
               (item.id === 'dashboard' && activeView === 'admin');
             return (
               <button
@@ -118,7 +119,7 @@ export const Navbar: React.FC = () => {
         <div className="border-t border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#0F1116] md:hidden">
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
             {visibleNavItems.map((item) => {
-              const isActive = activeView === item.id;
+              const isActive = activeView === item.id || (item.id === 'discover' && activeView === 'quiz-details');
               return (
                 <button
                   key={item.id}
