@@ -14,6 +14,7 @@ import { resultsRouter } from "./routes/results.js";
 import { communityRouter } from "./routes/community.js";
 import { adminRouter } from "./routes/admin.js";
 import { progressionRouter } from "./routes/progression.js";
+import { questionBankRouter } from "./routes/question-bank.js";
 
 export type AppDependencies = {
   firestoreReadinessProbe?: FirestoreReadinessProbe;
@@ -146,6 +147,7 @@ export function mountQuizareApi(
   app.use("/v1/community", communityRouter);
   app.use("/v1/admin", adminRouter);
   app.use("/v1/progression", progressionRouter);
+  app.use("/v1/question-bank", questionBankRouter);
 
   const apiNotFoundHandler: RequestHandler = (_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "The requested API route does not exist." } });
