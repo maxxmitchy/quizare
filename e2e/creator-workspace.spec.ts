@@ -136,6 +136,9 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   await expect(page.getByText(/already exist in this quiz/)).toBeVisible();
   await expect(page.getByText('100 questions added', { exact: true })).toBeVisible();
 
+  // Make the first question invalid so the validation summary has an item to link to.
+  await page.getByLabel('Question prompt').fill('');
+
   // A validation summary entry should take the creator directly to the invalid question.
   await page.getByRole('button', { name: 'Continue to rewards' }).click();
   const validationLink = page.getByRole('button', { name: /Questions: item 1/ });
