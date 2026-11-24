@@ -115,7 +115,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
       <header className="overflow-hidden rounded-3xl border border-[#172D29]/10 bg-[#172D29] px-6 py-7 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:px-9 sm:py-9">
         <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">{quiz.categoryName} · {effectiveStatus.replace(/_/g, " ")}</p>
         <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">{quiz.title}</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70">Official match record · Results are server-calculated and published after integrity review and configured tie-breaks.</p>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70">Official quiz record · Results are server-calculated and published after integrity review and configured tie-breaks.</p>
       </header>
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</div>}
