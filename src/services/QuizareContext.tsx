@@ -563,7 +563,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  return (\n    <QuizareContext.Provider
+  return (
+    <QuizareContext.Provider
       value={{
         theme,
         toggleTheme,
