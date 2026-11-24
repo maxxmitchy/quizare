@@ -104,7 +104,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   if (!quiz) return <main className="mx-auto max-w-4xl p-8 text-sm text-neutral-500">Competition not found.</main>;
 
   return (
-    <main className="mx-auto max-w-[1100px] space-y-7 bg-[#FBFAF6] px-4 py-7 dark:bg-transparent sm:px-6 sm:py-9">
+    <main className="mx-auto max-w-[1100px] space-y-5 bg-[#FBFAF6] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />Back to competition</button>
         <div className="flex items-center gap-2 text-xs text-neutral-500">
@@ -112,10 +112,9 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
         </div>
       </div>
 
-      <header className="overflow-hidden rounded-3xl border border-[#172D29]/10 bg-[#172D29] px-6 py-7 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:px-9 sm:py-9">
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">{quiz.categoryName} · {effectiveStatus.replace(/_/g, " ")}</p>
-        <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">{quiz.title}</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70">Official quiz record · Results are server-calculated and published after integrity review and configured tie-breaks.</p>
+      <header className="overflow-hidden rounded-[24px] border border-[#172D29]/10 bg-[#172D29] px-5 py-5 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:px-7 sm:py-6">
+        <div className="flex flex-wrap items-center gap-2 text-[9px] font-black uppercase tracking-[0.16em] text-[#F3B76B]"><span>{quiz.categoryName}</span><span className="text-white/30">·</span><span>{effectiveStatus === "RESULTS_FINALIZED" ? "Official results" : "Under review"}</span></div>
+        <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">{quiz.title}</h1>
       </header>
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</div>}
