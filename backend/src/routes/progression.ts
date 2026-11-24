@@ -1,0 +1,241 @@
+import { Router } from "express";
+import { FieldValue } from "firebase-admin/firestore";
+import { requireAuth } from "../middleware/require-auth.js";
+import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+import { adminDb } from "../firebase.js";
+import { calculateProgressionLevel, progressionAwardId, validateProgressionRuleset, type ProgressionEvent } from "../domain/progression.js";
+
+export const progressionRouter = Router();
+progressionRouter.use(requireAuth, requireVerifiedEmail);
+type Actor = NonNullable<Express.Request["firebaseUser"]>;
+const fail = (res: import("express").Response, status: number, code: string, message: string) => res.status(status).json({ error: { code, message } });
+const clean = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const isAdmin = (user: Actor) => user.admin === true || (Array.isArray(user.roles) && user.roles.includes("ADMIN"));
+const isModerator = (user: Actor) => isAdmin(user) || (Array.isArray(user.roles) && user.roles.includes("MODERATOR"));
+const actorName = (user: Actor) => clean(user.name || user.email?.split("@")[0] || "QUIZARE administrator", 80);
+const configRef = () => adminDb.collection("progression_config").doc("global");
+
+progressionRouter.get("/me", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const [account, ledger, milestones, config] = await Promise.all([
+      adminDb.collection("progression_accounts").doc(uid).get(),
+      adminDb.collection("progression_ledger").where("uid", "==", uid).limit(50).get(),
+      adminDb.collection("progression_milestones").where("uid", "==", uid).limit(100).get(),
+      configRef().get(),
+    ]);
+    const data = account.data() ?? { uid, totalPoints: 0, quizzesCompleted: 0, quizzesWon: 0 };
+    const activeRulesetId = config.data()?.activeRulesetId;
+    const rulesetSnapshot = typeof activeRulesetId === "string" ? await adminDb.collection("progression_rulesets").doc(activeRulesetId).get() : null;
+    const ruleset = rulesetSnapshot?.data();
+    const level = ruleset ? calculateProgressionLevel(Number(data.totalPoints ?? 0), Array.isArray(ruleset.levels) ? ruleset.levels : []) : null;
+    return res.json({
+      enabled: config.data()?.enabled === true && Boolean(ruleset),
+      totalPoints: Number(data.totalPoints ?? 0),
+      quizzesCompleted: Number(data.quizzesCompleted ?? 0),
+      quizzesWon: Number(data.quizzesWon ?? 0),
+      level,
+      milestones: milestones.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
+      ledger: ledger.docs.map((doc) => ({ id: doc.id, ...doc.data(), createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 })).sort((a, b) => b.createdAtMs - a.createdAtMs),
+    });
+  } catch (error) { next(error); }
+});
+
+progressionRouter.get("/admin/rulesets", async (req, res, next) => {
+  try {
+    if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const snapshot = await adminDb.collection("progression_rulesets").limit(100).get();
+    return res.json({ rulesets: snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) });
+  } catch (error) { next(error); }
+});
+
+progressionRouter.post("/admin/rulesets", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const validation = validateProgressionRuleset(req.body);
+    if (!validation.ok) return fail(res, 400, "INVALID_RULESET", validation.message);
+    const duplicate = await adminDb.collection("progression_rulesets").where("version", "==", validation.value.version).limit(1).get();
+    if (!duplicate.empty) return fail(res, 409, "RULESET_VERSION_EXISTS", "That progression ruleset version already exists.");
+    const ref = adminDb.collection("progression_rulesets").doc();
+    await adminDb.runTransaction(async (tx) => {
+      tx.create(ref, { ...validation.value, status: "DRAFT", createdBy: actor.uid, createdAt: FieldValue.serverTimestamp(), createdAtMs: Date.now() });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_RULESET_CREATED", targetId: ref.id,
+        summary: `Created draft progression ruleset ${validation.value.name} (${validation.value.version}).`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    });
+    return res.status(201).json({ id: ref.id, status: "DRAFT", message: "Draft ruleset saved. It has not been activated and awards remain disabled." });
+  } catch (error) { next(error); }
+});
+
+progressionRouter.post("/admin/rulesets/:rulesetId/activate", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    if (req.body?.confirm !== true) return fail(res, 400, "EXPLICIT_CONFIRMATION_REQUIRED", "Explicit confirmation is required to activate progression.");
+    const rulesetId = clean(req.params.rulesetId, 128);
+    const ref = adminDb.collection("progression_rulesets").doc(rulesetId);
+    const globalRef = configRef();
+    await adminDb.runTransaction(async (tx) => {
+      const [rulesetSnapshot, globalSnapshot] = await Promise.all([tx.get(ref), tx.get(globalRef)]);
+      if (!rulesetSnapshot.exists) throw Object.assign(new Error("Progression ruleset not found."), { status: 404, code: "RULESET_NOT_FOUND" });
+      const ruleset = rulesetSnapshot.data()!;
+      const validation = validateProgressionRuleset(ruleset);
+      if (!validation.ok || !Object.prototype.hasOwnProperty.call(ruleset.pointsByEvent ?? {}, "QUIZ_COMPLETED") || !Object.prototype.hasOwnProperty.call(ruleset.pointsByEvent ?? {}, "QUIZ_WON")) {
+        throw Object.assign(new Error("Complete and valid event awards, level thresholds and milestone definitions are required before activation."), { status: 409, code: "RULESET_INCOMPLETE" });
+      }
+      if (ruleset.status !== "DRAFT" && ruleset.status !== "ACTIVE") throw Object.assign(new Error("Only a draft ruleset can be activated."), { status: 409, code: "RULESET_NOT_DRAFT" });
+      const previousId = globalSnapshot.data()?.activeRulesetId;
+      const previousRef = typeof previousId === "string" && previousId !== rulesetId ? adminDb.collection("progression_rulesets").doc(previousId) : null;
+      const previous = previousRef ? await tx.get(previousRef) : null;
+      if (previousRef && previous?.exists) tx.update(previousRef, { status: "ARCHIVED", archivedAt: FieldValue.serverTimestamp() });
+      tx.update(ref, { status: "ACTIVE", activatedBy: actor.uid, activatedAt: FieldValue.serverTimestamp() });
+      tx.set(globalRef, { enabled: true, activeRulesetId: rulesetId, updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_ACTIVATED", targetId: rulesetId,
+        summary: `Activated progression ruleset ${ruleset.version}; previous ruleset: ${String(previousId ?? "none")}.`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    });
+    return res.json({ rulesetId, enabled: true, message: "Progression ruleset activated." });
+  } catch (error) { next(error); }
+});
+
+progressionRouter.post("/admin/disable", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    await adminDb.runTransaction(async (tx) => {
+      const global = await tx.get(configRef());
+      tx.set(configRef(), { enabled: false, activeRulesetId: global.data()?.activeRulesetId ?? null, updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      tx.create(adminDb.collection("audit_logs").doc(), { actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_DISABLED", targetId: "global", summary: "Disabled new progression awards. Historical ledger entries remain unchanged.", createdAt: FieldValue.serverTimestamp() });
+    });
+    return res.json({ enabled: false, message: "Progression awards disabled. Historical records were preserved." });
+  } catch (error) { next(error); }
+});
+
+progressionRouter.get("/admin/accounts/:uid", async (req, res, next) => {
+  try {
+    if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const uid = clean(req.params.uid, 128);
+    const [account, ledger, milestones] = await Promise.all([
+      adminDb.collection("progression_accounts").doc(uid).get(),
+      adminDb.collection("progression_ledger").where("uid", "==", uid).limit(100).get(),
+      adminDb.collection("progression_milestones").where("uid", "==", uid).limit(100).get(),
+    ]);
+    return res.json({ uid, account: account.data() ?? { totalPoints: 0, quizzesCompleted: 0, quizzesWon: 0 }, ledger: ledger.docs.map((doc) => ({ id: doc.id, ...doc.data() })), milestones: milestones.docs.map((doc) => ({ id: doc.id, ...doc.data() })) });
+  } catch (error) { next(error); }
+});
+
+progressionRouter.post("/admin/accounts/:uid/adjustments", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const uid = clean(req.params.uid, 128);
+    const delta = req.body?.pointsDelta;
+    const reason = clean(req.body?.reason, 500);
+    const idempotencyKey = clean(req.header("Idempotency-Key"), 100);
+    if (!uid || !Number.isSafeInteger(delta) || delta === 0 || Math.abs(Number(delta)) > 100_000 || reason.length < 8 || !/^[a-zA-Z0-9_-]{8,100}$/.test(idempotencyKey)) {
+      return fail(res, 400, "INVALID_ADJUSTMENT", "Provide a non-zero whole-number pointsDelta, an explanation of at least eight characters and a valid Idempotency-Key header.");
+    }
+    const accountRef = adminDb.collection("progression_accounts").doc(uid);
+    const ledgerRef = adminDb.collection("progression_ledger").doc(`adjust_${uid}_${idempotencyKey}`);
+    let alreadyApplied = false;
+    await adminDb.runTransaction(async (tx) => {
+      const [account, existing] = await Promise.all([tx.get(accountRef), tx.get(ledgerRef)]);
+      if (existing.exists) { alreadyApplied = true; return; }
+      const total = Number(account.data()?.totalPoints ?? 0) + Number(delta);
+      if (!Number.isSafeInteger(total) || total < 0) throw Object.assign(new Error("This adjustment would make the participant's points balance negative or unsafe."), { status: 409, code: "INVALID_RESULTING_BALANCE" });
+      tx.create(ledgerRef, { uid, pointsDelta: Number(delta), event: "ADMIN_ADJUSTMENT", sourceId: ledgerRef.id, idempotencyKey, reason, actorId: actor.uid, ruleVersion: "ADMIN_ADJUSTMENT_V1", createdAt: FieldValue.serverTimestamp() });
+      tx.set(accountRef, { uid, totalPoints: total, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      tx.create(adminDb.collection("audit_logs").doc(), { actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_POINTS_ADJUSTED", targetId: uid, summary: `Adjusted points by ${delta}. Reason: ${reason}`, createdAt: FieldValue.serverTimestamp() });
+    });
+    return res.json({ uid, alreadyApplied, message: alreadyApplied ? "This adjustment was already applied." : "Points adjustment recorded." });
+  } catch (error) { next(error); }
+});
+
+progressionRouter.get("/admin/assessment-periods", async (req, res, next) => {
+  try {
+    if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const snapshot = await adminDb.collection("assessment_periods").limit(100).get();
+    return res.json({ periods: snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) });
+  } catch (error) { next(error); }
+});
+
+progressionRouter.post("/admin/assessment-periods", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const name = clean(req.body?.name, 80);
+    const startAtMs = req.body?.startAtMs;
+    const endAtMs = req.body?.endAtMs;
+    const timezone = clean(req.body?.timezone, 80);
+    if (name.length < 3 || !Number.isSafeInteger(startAtMs) || !Number.isSafeInteger(endAtMs) || Number(endAtMs) <= Number(startAtMs) || !timezone) return fail(res, 400, "INVALID_ASSESSMENT_PERIOD", "Provide a name, valid start/end timestamps and an IANA timezone.");
+    try { new Intl.DateTimeFormat("en", { timeZone: timezone }); } catch { return fail(res, 400, "INVALID_TIMEZONE", "Provide a valid IANA timezone."); }
+    const ref = adminDb.collection("assessment_periods").doc();
+    await ref.create({ id: ref.id, name, startAtMs, endAtMs, timezone, status: "DRAFT", standingsFormula: null, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp() });
+    await adminDb.collection("audit_logs").add({ actorId: actor.uid, actorName: actorName(actor), action: "ASSESSMENT_PERIOD_CREATED", targetId: ref.id, summary: `Created draft assessment period ${name}; standings remain inactive until a formula is approved.`, createdAt: FieldValue.serverTimestamp() });
+    return res.status(201).json({ id: ref.id, status: "DRAFT", message: "Draft assessment period created. Standings are not active without an approved aggregation formula." });
+  } catch (error) { next(error); }
+});
+
+progressionRouter.post("/admin/process-quiz/:quizId", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!isModerator(actor)) return fail(res, 403, "MODERATOR_REQUIRED", "Moderator or administrator access is required.");
+    const quizId = clean(req.params.quizId, 128);
+    const [quiz, board, global] = await Promise.all([
+      adminDb.collection("quizzes").doc(quizId).get(),
+      adminDb.collection("leaderboards").doc(quizId).get(),
+      configRef().get(),
+    ]);
+    if (!quiz.exists || quiz.data()?.status !== "RESULTS_FINALIZED" || !board.exists || board.data()?.status !== "FINALIZED") return fail(res, 409, "RESULTS_NOT_FINALIZED", "Progression can only process a finalized quiz with a verified leaderboard.");
+    if (global.data()?.enabled !== true || typeof global.data()?.activeRulesetId !== "string") return res.json({ processed: 0, skipped: true, message: "Progression is disabled; no awards were created." });
+    const rulesetSnapshot = await adminDb.collection("progression_rulesets").doc(global.data()!.activeRulesetId).get();
+    if (!rulesetSnapshot.exists || rulesetSnapshot.data()?.status !== "ACTIVE") return fail(res, 409, "ACTIVE_RULESET_MISSING", "The active progression ruleset is unavailable.");
+    const ruleset = rulesetSnapshot.data()!;
+    const entries = Array.isArray(board.data()?.entries) ? board.data()!.entries as Array<Record<string, unknown>> : [];
+    let processed = 0;
+    let alreadyProcessed = 0;
+    for (const entry of entries) {
+      const uid = clean(entry.userId, 128);
+      if (!uid) continue;
+      const accountRef = adminDb.collection("progression_accounts").doc(uid);
+      const processedRef = adminDb.collection("progression_processed_events").doc(`quiz_${quizId}_${uid}`);
+      const events: ProgressionEvent[] = ["QUIZ_COMPLETED", ...(Number(entry.rank) === 1 ? ["QUIZ_WON" as const] : [])];
+      const awardRefs = events.map((event) => adminDb.collection("progression_ledger").doc(progressionAwardId(quizId, uid, String(ruleset.version), event)));
+      await adminDb.runTransaction(async (tx) => {
+        const [account, marker, ...awards] = await Promise.all([tx.get(accountRef), tx.get(processedRef), ...awardRefs.map((ref) => tx.get(ref))]);
+        if (marker.exists) { alreadyProcessed += 1; return; }
+        const current = account.data() ?? {};
+        const nextCompleted = Number(current.quizzesCompleted ?? 0) + 1;
+        const nextWon = Number(current.quizzesWon ?? 0) + (Number(entry.rank) === 1 ? 1 : 0);
+        let totalPoints = Number(current.totalPoints ?? 0);
+        events.forEach((event, index) => {
+          const points = Number(ruleset.pointsByEvent?.[event] ?? 0);
+          if (points > 0 && !awards[index]?.exists) {
+            totalPoints += points;
+            tx.create(awardRefs[index]!, { uid, pointsDelta: points, event, sourceId: quizId, idempotencyKey: awardRefs[index]!.id, ruleVersion: String(ruleset.version), createdAt: FieldValue.serverTimestamp() });
+          }
+        });
+        if (!Number.isSafeInteger(totalPoints) || totalPoints < 0) throw new Error("Progression balance is invalid.");
+        const levels = Array.isArray(ruleset.levels) ? ruleset.levels as Array<{ level: number; title: string; pointsRequired: number }> : [];
+        const level = calculateProgressionLevel(totalPoints, levels);
+        const milestoneDefs = Array.isArray(ruleset.milestones) ? ruleset.milestones as Array<{ id: string; title: string; description: string; event: string; threshold: number }> : [];
+        const milestoneRefs = milestoneDefs.map((item) => adminDb.collection("progression_milestones").doc(`${uid}_${item.id}`));
+        const milestoneSnapshots = await Promise.all(milestoneRefs.map((ref) => tx.get(ref)));
+        milestoneDefs.forEach((item, index) => {
+          const count = item.event === "QUIZZES_WON" ? nextWon : nextCompleted;
+          if (count >= item.threshold && !milestoneSnapshots[index]?.exists) tx.create(milestoneRefs[index]!, { uid, milestoneId: item.id, title: item.title, description: item.description, threshold: item.threshold, event: item.event, earnedFromQuizId: quizId, earnedAt: FieldValue.serverTimestamp(), rulesetVersion: String(ruleset.version) });
+        });
+        tx.set(accountRef, { uid, totalPoints, quizzesCompleted: nextCompleted, quizzesWon: nextWon, level: level ? { level: level.level, title: level.title } : null, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        tx.create(processedRef, { uid, quizId, rulesetVersion: String(ruleset.version), processedAt: FieldValue.serverTimestamp() });
+      });
+      processed += 1;
+    }
+    await adminDb.collection("audit_logs").add({ actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_QUIZ_PROCESSED", targetId: quizId, summary: `Processed progression for ${processed} participant(s); ${alreadyProcessed} were already processed.`, createdAt: FieldValue.serverTimestamp() });
+    return res.json({ processed, alreadyProcessed, rulesetVersion: String(ruleset.version), message: "Finalized quiz progression processing completed." });
+  } catch (error) { next(error); }
+});
