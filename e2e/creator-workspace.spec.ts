@@ -78,6 +78,11 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   expect(collapsedEditor.horizontalOverflow, 'question editor should not widen the viewport').toBeLessThanOrEqual(1);
   expect(collapsedEditor.questionEditors, '100 imported questions should not render 100 expanded editors').toBe(0);
 
+  await page.getByLabel('Find a question').fill('question 100');
+  await expect(page.getByText('Showing 1 of 100')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Which statement is correct for imported question 100/ })).toBeVisible();
+  await page.getByLabel('Find a question').clear();
+
   await page.getByRole('button', { name: /Which statement is correct for imported question 1/ }).click();
   await expect(page.getByLabel('Question prompt')).toBeVisible();
   await expect(page.getByLabel('Timer').first()).toHaveValue('6');
