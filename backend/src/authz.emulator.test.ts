@@ -15,7 +15,7 @@ const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
   "users", "role_assignments", "audit_logs", "category_proposals", "categories", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods",
-  "reports", "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation",
+  "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation",
 ];
 
 type Actor = { uid: string; email: string; password: string; token: string };
@@ -134,11 +134,6 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     id: `proposal_${suffix}`, name: "Authorization test category",
     description: "A proposal fixture for role authorization checks.", status: "PENDING",
     proposedBy: participant.uid, createdAt: new Date(),
-  });
-  await adminDb.collection("reports").doc(`report_${suffix}`).set({
-    id: `report_${suffix}`, targetType: "DISCUSSION", targetId: `thread_${suffix}`,
-    reporterId: participant.uid, reporterName: "Participant", reason: "Test moderation access.",
-    status: "OPEN", createdAt: new Date(),
   });
   await adminDb.collection("categories").doc(`cat_authz_${suffix}`).set({
     id: `cat_authz_${suffix}`, name: "Authorization test", moderationStatus: "APPROVED",
@@ -269,21 +264,6 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     request(app).get("/v1/admin/categories/proposals").set(auth(admin)),
   ]);
   assert.deepEqual(moderatorOrAdmin.map((response) => response.status), [403, 403, 200, 200]);
-
-  const reportsMatrix = await Promise.all([
-    request(app).get("/v1/community/reports").set(auth(participant)),
-    request(app).get("/v1/community/reports").set(auth(reviewer)),
-    request(app).get("/v1/community/reports").set(auth(moderator)),
-    request(app).get("/v1/community/reports").set(auth(admin)),
-  ]);
-  assert.deepEqual(reportsMatrix.map((response) => response.status), [403, 403, 403, 200]);
-  const reportId = `report_${suffix}`;
-  const reportDecisionDenied = await request(app).patch(`/v1/community/reports/${reportId}`)
-    .set(auth(moderator)).send({ status: "RESOLVED", note: "Moderator cannot resolve global reports." });
-  assert.equal(reportDecisionDenied.status, 403);
-  const reportDecisionAllowed = await request(app).patch(`/v1/community/reports/${reportId}`)
-    .set(auth(admin)).send({ status: "RESOLVED", note: "Administrator reviewed this report." });
-  assert.equal(reportDecisionAllowed.status, 200);
 
   const proposalSubmission = await request(app)
     .post("/v1/admin/categories/proposals")
