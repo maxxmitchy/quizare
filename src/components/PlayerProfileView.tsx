@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Award, CalendarDays, Edit3, ShieldCheck, Trophy, UserRound } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
-import { fetchMyProgression, fetchMyResults, type ApiModerationResult, type ApiMyProgression } from "../services/quizareApi";
+import { fetchMyProgression, fetchMyVerifiedResults, type ApiModerationResult, type ApiMyProgression } from "../services/quizareApi";
 
 export const PlayerProfileView: React.FC = () => {
   const { currentUser, quizzes, updateCurrentUserProfile, navigate, showToast } = useQuizare();
@@ -34,7 +34,7 @@ export const PlayerProfileView: React.FC = () => {
     if (!currentUser) { setVerifiedResults([]); return () => { active = false; }; }
     setResultsLoading(true);
     setResultsError("");
-    void fetchMyResults().then((items) => {
+    void fetchMyVerifiedResults().then((items) => {
       if (active) setVerifiedResults(items
         .filter((item) => item.finalized && item.completionStatus === "VERIFIED")
         .sort((a, b) => b.completedAtMs - a.completedAtMs));
@@ -93,9 +93,9 @@ export const PlayerProfileView: React.FC = () => {
       </section>
 
       <section className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Average score</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? averageScore : "—"}</p><p className="mt-1 text-[10px] text-neutral-500">Across verified finishes</p></div>
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Average score</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? averageScore : "—"}</p><p className="mt-1 text-[10px] text-neutral-500">Across your latest 100 verified finishes</p></div>
         <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Answer accuracy</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? `${accuracyPercent}%` : "—"}</p><p className="mt-1 text-[10px] text-neutral-500">{totalCorrect} correct of {totalQuestions} questions</p></div>
-        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Personal best</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? bestScore : "—"}</p><p className="mt-1 text-[10px] text-neutral-500">Highest verified quiz score</p></div>
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Personal best</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? bestScore : "—"}</p><p className="mt-1 text-[10px] text-neutral-500">Highest score in your latest 100 verified finishes</p></div>
       </section>
 
       {editing && <form onSubmit={save} className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
