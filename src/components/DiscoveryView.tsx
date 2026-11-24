@@ -167,5 +167,3 @@ export const DiscoveryView: React.FC = () => {
     </main>
   );
 };
-
-};
