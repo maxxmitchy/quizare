@@ -6,7 +6,7 @@ import type { AuditLogEntry, ReportRecord } from '../types/domain';
 import {
   fetchAdminUsers, updateMemberRoles, setMemberSuspension, fetchCategoryProposals,
   decideCategoryProposal, fetchAdminAuditHistory, fetchModerationReportsThroughApi, updateReportThroughApi,
-  fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, enableProgression, processFinalizedQuizProgression, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset,
+  fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, enableProgression, processFinalizedQuizProgression, fetchProgressionAccount, adjustProgressionPoints, type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset,
 } from '../services/quizareApi';
 
 type ManagedRole = ApiAdminUser['roles'][number];
@@ -29,6 +29,10 @@ export const AdminConsoleView: React.FC = () => {
   const [progressionActiveRulesetId, setProgressionActiveRulesetId] = useState<string | null>(null);
   const [rulesetJson, setRulesetJson] = useState('');
   const [processQuizId, setProcessQuizId] = useState('');
+  const [progressionAccountUid, setProgressionAccountUid] = useState('');
+  const [progressionAccount, setProgressionAccount] = useState<ApiProgressionAccount | null>(null);
+  const [adjustmentPoints, setAdjustmentPoints] = useState('');
+  const [adjustmentReason, setAdjustmentReason] = useState('');
   const [progressionMessage, setProgressionMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -128,6 +132,25 @@ export const AdminConsoleView: React.FC = () => {
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to disable progression.'); }
   };
 
+  const inspectProgressionAccount = async () => {
+    try { setProgressionAccount(await fetchProgressionAccount(progressionAccountUid.trim())); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load participant progression.'); }
+  };
+
+  const submitPointsAdjustment = async () => {
+    const pointsDelta = Number(adjustmentPoints);
+    if (!Number.isSafeInteger(pointsDelta) || pointsDelta === 0 || adjustmentReason.trim().length < 8) {
+      setError('Enter a non-zero whole-number adjustment and a reason of at least eight characters.');
+      return;
+    }
+    try {
+      await adjustProgressionPoints(progressionAccountUid.trim(), pointsDelta, adjustmentReason.trim());
+      setProgressionMessage('Points adjustment recorded in the append-only ledger.');
+      setAdjustmentPoints(''); setAdjustmentReason('');
+      setProgressionAccount(await fetchProgressionAccount(progressionAccountUid.trim()));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to adjust participant points.'); }
+  };
+
   const processQuiz = async () => {
     try {
       const result = await processFinalizedQuizProgression(processQuizId.trim());
@@ -208,6 +231,16 @@ export const AdminConsoleView: React.FC = () => {
           <div className="border-b border-neutral-200 px-5 py-4 text-sm font-semibold dark:border-neutral-800">Ruleset history</div>
           {rulesets.map((ruleset) => <article key={ruleset.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 p-4 text-xs last:border-0 dark:border-neutral-800"><div><p className="font-semibold text-neutral-950 dark:text-white">{ruleset.name} <span className="font-normal text-neutral-500">· {ruleset.version}</span></p><p className="mt-1 text-neutral-500">Status: {ruleset.status}</p></div>{ruleset.status === 'DRAFT' && <button type="button" onClick={() => void activateRuleset(ruleset)} className="rounded-lg border border-[#172D29]/20 px-3 py-2 text-xs font-semibold text-[#172D29] dark:border-[#F3B76B]/30 dark:text-[#F3B76B]">Review & activate</button>}</article>)}
           {!rulesets.length && <p className="p-5 text-xs text-neutral-500">No progression rulesets have been created.</p>}
+        </div>
+        <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
+          <h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Participant progression record</h2>
+          <p className="mt-1 text-xs text-neutral-500">Inspect the trusted balance and append a reasoned correction. Adjustments cannot reduce a balance below zero.</p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row"><input value={progressionAccountUid} onChange={(event) => setProgressionAccountUid(event.target.value)} placeholder="Participant UID" className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" /><button type="button" disabled={!progressionAccountUid.trim()} onClick={() => void inspectProgressionAccount()} className="rounded-lg border border-neutral-300 px-4 py-2.5 text-xs font-semibold dark:border-neutral-700">Inspect record</button></div>
+          {progressionAccount && <div className="mt-4 space-y-3">
+            <div className="grid grid-cols-3 gap-2 text-xs"><div className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><p className="text-neutral-500">Points</p><p className="mt-1 font-semibold">{progressionAccount.account.totalPoints.toLocaleString()}</p></div><div className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><p className="text-neutral-500">Completed</p><p className="mt-1 font-semibold">{progressionAccount.account.quizzesCompleted}</p></div><div className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><p className="text-neutral-500">Wins</p><p className="mt-1 font-semibold">{progressionAccount.account.quizzesWon}</p></div></div>
+            <div className="space-y-1">{progressionAccount.ledger.slice(0,8).map((item) => <div key={item.id} className="flex justify-between gap-3 border-b border-neutral-100 py-2 text-xs dark:border-neutral-800"><span className="text-neutral-600 dark:text-neutral-300">{item.event.replaceAll('_',' ')}{item.reason ? ` · ${item.reason}` : ''}</span><strong>{item.pointsDelta > 0 ? '+' : ''}{item.pointsDelta}</strong></div>)}</div>
+            <div className="grid gap-2 sm:grid-cols-[0.5fr_1fr_auto]"><input value={adjustmentPoints} onChange={(event) => setAdjustmentPoints(event.target.value)} type="number" step="1" placeholder="+/- points" className="rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" /><input value={adjustmentReason} onChange={(event) => setAdjustmentReason(event.target.value)} placeholder="Reason for adjustment (min 8 characters)" className="rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" /><button type="button" onClick={() => void submitPointsAdjustment()} className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Record adjustment</button></div>
+          </div>}
         </div>
         <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
           <h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Process a finalized quiz</h2>
