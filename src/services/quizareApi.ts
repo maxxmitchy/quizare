@@ -497,3 +497,11 @@ export async function adjustProgressionPoints(uid: string, pointsDelta: number, 
     body: JSON.stringify({ pointsDelta, reason }),
   });
 }
+
+export async function reverseProgressionAward(entryId: string, reason: string, idempotencyKey: string): Promise<{ sourceEntryId: string; alreadyApplied: boolean; message: string }> {
+  return apiRequest(`/v1/progression/admin/ledger/${encodeURIComponent(entryId)}/reversal`, {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify({ reason }),
+  });
+}
