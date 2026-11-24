@@ -23,7 +23,7 @@ Discover is the first screen, not a conventional marketing homepage.
 - Eligibility and action: View Details, Register, Enter Quiz, View Results.
 - Use artwork and a strong visual state to make quizzes and competitions feel engaging and easy to understand.
 
-Do not show duplicate subject controls, repeated category rows, long page explanations, invented countdowns or fake participant totals.
+Do not show duplicate subject controls, repeated category rows, long page explanations, invented countdowns or fake participant totals. The Discover screen is a challenge lobby: compact title, featured live/open challenge, discipline chips, search/filter and scannable challenge cards. No marketing-style hero, long introduction, community feed or promotional sections competing with the challenges.
 
 **Discover states:** first visit, returning participant, no competitions, no results for filters, loading, network error, assessment period transition, signed-out visitor and suspended account where relevant.
 
@@ -93,7 +93,7 @@ A signed-in participant dashboard (`My Dashboard`):
 - Recent activity and history.
 - Fast entry to profile and rankings.
 
-Prioritize the next action, not a large analytics dashboard. Empty states should guide a new participant to the Discover.
+The dashboard is a game hub, not an account report. Prioritize the next challenge, a compact level/Points strip when enabled, upcoming challenges and recent finishes. Move payment ledger, audit activity and secondary account details out of the primary participant home. Empty states should guide a new participant to Discover.
 
 ## 7. Profile
 
@@ -148,7 +148,7 @@ Keep existing discussions and moderation functions. Community should support the
 
 ## 12. Shared UX requirements
 
-- One clear primary action per screen.
+- One clear primary action per screen. Keep default participant screens concise: one heading, minimal supporting copy and only essential facts; use collapsed disclosures for secondary rules and operational detail.
 - Compact copy, no redundant headings/filters.
 - Responsive desktop/tablet/mobile layouts.
 - Keyboard accessibility, clear focus, sufficient contrast and touch targets.
