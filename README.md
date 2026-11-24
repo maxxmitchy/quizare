@@ -2,7 +2,7 @@
 
 **LEARN. PARTICIPATE. IMPROVE. DISCUSS.**
 
-QUIZARE is a modern, mobile-first quiz and assessment platform with engaging, game-inspired interactions where users can host verified competitions, invite public or private participants, configure transparent entry fees and prize splits, compete in timed 5–10 second FairPlay arenas, and reward the top three performers.
+QUIZARE is a modern, mobile-first quiz and assessment platform with engaging, game-inspired interactions where users can host verified competitions, invite public or private participants, configure transparent entry fees and prize splits, compete in timed 5–10 second FairPlay timed quizzes, and reward the top three performers.
 
 ---
 
@@ -13,7 +13,7 @@ QUIZARE is a modern, mobile-first quiz and assessment platform with engaging, ga
 - **Quiz Creation & Question Editor:** Multi-step creator wizard with custom categories, public/private invite codes, 24h deadline enforcement, configurable scoring & prize split (50/30/20 default), and a full question editor (4+ options, single answer key, explanations, sources, difficulty, timer, pool toggle).
 - **Independent Review & Moderation:** Separate Reviewer Workbench (question accuracy, source verification, flagging) and Moderator Workbench (config & conflict-of-interest checks, FairPlay flag resolution, audit logs).
 - **Registration & Payment Abstraction:** 24-hour automatic cutoff logic, explicit fee disclosure, and a modular `PaymentProviderAdapter` with a clearly labeled **Sandbox Adapter** for local testing alongside Paystack/Flutterwave interfaces.
-- **Live Competition Arena:** Distraction-free focus interface with 5–10s countdown timer, lock-on-submit, automatic 0s missed-question handling, keyboard shortcuts (`1–4`), and network reconnection resilience.
+- **Live Quiz experience:** Distraction-free focus interface with 5–10s countdown timer, lock-on-submit, automatic 0s missed-question handling, keyboard shortcuts (`1–4`), and network reconnection resilience.
 - **FAIRPLAY Anti-Cheating Framework:** Deterministic seeded question/option randomization, timing anomaly detection, proportionate focus-loss telemetry, and human moderator review/appeal workflow.
 - **Scoring, Tie-Breaking & Prize Ledger:** Server-parity scoring math, tie-breaking rules, and remainder-safe integer minor-unit prize distribution.
 - **Discussions, User Dashboard, Creator Dashboard & Admin Console:** Scoped quiz discussions, category channels, user next-action dashboard, creator pipeline, and role-based admin controls.
@@ -68,7 +68,9 @@ npm run build
 - [`docs/GAME_EXPERIENCE_BLUEPRINT.md`](./docs/GAME_EXPERIENCE_BLUEPRINT.md) — Product-wide product experience principles and visual direction
 - [`docs/SCREEN_DESIGN_SPEC.md`](./docs/SCREEN_DESIGN_SPEC.md) — Professional screen-by-screen experience specification
 - [`docs/ROUTE_ACCESS_POLICY.md`](./docs/ROUTE_ACCESS_POLICY.md) — Route access, role/assignment authorization and sign-out policy
-- [`docs/GAME_SYSTEMS_SPEC.md`](./docs/GAME_SYSTEMS_SPEC.md) — Seasons, XP ledger, levels, achievements, player identity and leaderboard boundaries
+- [`docs/GAME_SYSTEMS_SPEC.md`](./docs/GAME_SYSTEMS_SPEC.md) — Points ledger, progress levels, milestones, assessment periods and ranking boundaries
+- [`docs/PROGRESSION_IMPLEMENTATION_SPEC.md`](./docs/PROGRESSION_IMPLEMENTATION_SPEC.md) — Backend-authoritative progression architecture and activation gates
+- [`docs/MASTER_QUESTION_LIBRARY_BLUEPRINT.md`](./docs/MASTER_QUESTION_LIBRARY_BLUEPRINT.md) — Future searchable, reviewed master question library
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — System architecture, data boundaries, and Spark free-tier boundaries
 - [`FIREBASE_SETUP.md`](./FIREBASE_SETUP.md) — Firebase Auth, Firestore collections, indexes, and Spark limits
 - [`SECURITY.md`](./SECURITY.md) — Security model, Zero-Trust Firestore rules, and anti-cheat privacy stance
