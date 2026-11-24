@@ -51,6 +51,14 @@
           "order": "ASCENDING"
         },
         {
+          "fieldPath": "completionStatus",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "finalized",
+          "order": "ASCENDING"
+        },
+        {
           "fieldPath": "completedAtMs",
           "order": "DESCENDING"
         }
