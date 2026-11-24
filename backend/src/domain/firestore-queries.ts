@@ -37,8 +37,8 @@ export async function runIndexedQueryWithFallback<T>(
 export async function collectAllQueryPages<TItem, TCursor>(
   fetchPage: (cursor: TCursor | null) => Promise<{ items: TItem[]; nextCursor: TCursor | null }>,
 ): Promise<TItem[]> {
-  const collected: T[] = [];
-  let cursor: T | null = null;
+  const collected: TItem[] = [];
+  let cursor: TCursor | null = null;
   while (true) {
     const page = await fetchPage(cursor);
     collected.push(...page.items);
