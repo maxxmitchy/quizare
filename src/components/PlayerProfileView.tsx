@@ -11,14 +11,14 @@ export const PlayerProfileView: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  if (!currentUser) return <main className="mx-auto max-w-3xl px-4 py-16 text-center"><h1 className="font-display text-2xl font-semibold text-neutral-950 dark:text-white">Sign in to view your player profile</h1><button type="button" onClick={() => navigate("discover")} className="mt-5 rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Return to Arena</button></main>;
+  if (!currentUser) return <main className="mx-auto max-w-3xl px-4 py-16 text-center"><h1 className="font-display text-2xl font-semibold text-neutral-950 dark:text-white">Sign in to view your profile</h1><button type="button" onClick={() => navigate("discover")} className="mt-5 rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Return to Discover</button></main>;
 
   const results = Object.entries(leaderboardsByQuiz).flatMap(([quizId, entries]) => {
     const entry = entries.find((item) => item.userId === currentUser.uid);
     const quiz = quizzes.find((item) => item.id === quizId);
     return entry && quiz ? [{ quiz, entry }] : [];
   }).sort((a, b) => b.entry.completedAtMs - a.entry.completedAtMs);
-  const earnedAchievements = achievements.filter((item) => item.userId === currentUser.uid);
+  const earnedMilestones = achievements.filter((item) => item.userId === currentUser.uid);
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -28,13 +28,13 @@ export const PlayerProfileView: React.FC = () => {
     setSaving(false);
     if (result.ok) {
       setEditing(false);
-      showToast("Player profile updated.", "success");
+      showToast("Profile updated.", "success");
     } else setError(result.message);
   };
 
   return (
     <main className="mx-auto max-w-[1050px] space-y-7 bg-[#FBFAF6] px-4 py-7 dark:bg-transparent sm:px-6 sm:py-9">
-      <button type="button" onClick={() => navigate("dashboard")} className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-neutral-950 dark:hover:text-white"><ArrowLeft className="h-4 w-4" />Back to My Game</button>
+      <button type="button" onClick={() => navigate("dashboard")} className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-neutral-950 dark:hover:text-white"><ArrowLeft className="h-4 w-4" />Back to My Dashboard</button>
       <section className="overflow-hidden rounded-3xl border border-[#172D29]/10 bg-[#172D29] text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F]">
         <div className="flex flex-col gap-6 px-6 py-8 sm:flex-row sm:items-end sm:justify-between sm:px-9 sm:py-10">
           <div className="flex items-center gap-4">
@@ -47,19 +47,19 @@ export const PlayerProfileView: React.FC = () => {
           <div className="px-6 py-4"><p className="text-[10px] uppercase tracking-wider text-white/55">Competitions played</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{currentUser.quizzesPlayed}</p></div>
           <div className="border-l border-white/10 px-6 py-4"><p className="text-[10px] uppercase tracking-wider text-white/55">Wins</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{currentUser.quizzesWon}</p></div>
           <div className="border-t border-white/10 px-6 py-4 sm:border-l sm:border-t-0"><p className="text-[10px] uppercase tracking-wider text-white/55">Verified finishes</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{results.length}</p></div>
-          <div className="border-l border-t border-white/10 px-6 py-4 sm:border-t-0"><p className="text-[10px] uppercase tracking-wider text-white/55">Achievements</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{earnedAchievements.length}</p></div>
+          <div className="border-l border-t border-white/10 px-6 py-4 sm:border-t-0"><p className="text-[10px] uppercase tracking-wider text-white/55">Milestones</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{earnedMilestones.length}</p></div>
         </div>
       </section>
 
       {editing && <form onSubmit={save} className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
-        <div><h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Player identity</h2><p className="mt-1 text-xs text-neutral-500">These details are saved to your trusted QUIZARE account profile.</p></div>
+        <div><h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Profile details</h2><p className="mt-1 text-xs text-neutral-500">These details are saved to your trusted QUIZARE account profile.</p></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Display name<input required minLength={2} maxLength={80} value={displayName} onChange={(event) => setDisplayName(event.target.value)} className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-700 dark:text-white" /></label>
           <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Username<input required minLength={3} maxLength={30} pattern="[A-Za-z0-9_]+" value={handle} onChange={(event) => setHandle(event.target.value)} className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-700 dark:text-white" /></label>
           <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300 sm:col-span-2">Bio<textarea maxLength={280} rows={3} value={bio} onChange={(event) => setBio(event.target.value)} className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-700 dark:text-white" /></label>
         </div>
         {error && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{error}</p>}
-        <div className="flex justify-end"><button type="submit" disabled={saving} className="rounded-xl bg-[#172D29] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save player profile"}</button></div>
+        <div className="flex justify-end"><button type="submit" disabled={saving} className="rounded-xl bg-[#172D29] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save profile"}</button></div>
       </form>}
 
       <section className="grid gap-5 lg:grid-cols-[1.3fr_0.7fr]">
@@ -70,15 +70,15 @@ export const PlayerProfileView: React.FC = () => {
         <div className="space-y-5">
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
             <div className="flex items-center gap-2"><UserRound className="h-4 w-4 text-[#9A672B] dark:text-[#F3B76B]" /><h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">About this player</h2></div>
-            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-neutral-600 dark:text-neutral-300">{currentUser.bio || "Add a short introduction to your player profile."}</p>
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-neutral-600 dark:text-neutral-300">{currentUser.bio || "Add a short introduction to your profile."}</p>
             <div className="mt-4 flex items-center gap-2 border-t border-neutral-100 pt-3 text-[11px] text-neutral-500 dark:border-neutral-800"><ShieldCheck className="h-3.5 w-3.5" />{currentUser.emailVerified ? "Email verified" : "Email verification pending"}</div>
             <p className="mt-2 text-[10px] text-neutral-400">Account roles: {currentUser.roles.join(" · ")}</p>
           </section>
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
-            <div className="flex items-center gap-2"><Award className="h-4 w-4 text-[#9A672B] dark:text-[#F3B76B]" /><h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">Achievements</h2></div>
-            {earnedAchievements.length ? <div className="mt-3 space-y-3">{earnedAchievements.map((item) => <div key={item.id} className="flex gap-2 text-xs text-neutral-600 dark:text-neutral-300"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /><span><strong>{item.title}</strong><span className="block mt-0.5 text-neutral-500">{item.description}</span></span></div>)}</div> : <p className="mt-3 text-xs leading-5 text-neutral-500">Achievement awards are not yet enabled. They will appear here once their criteria and trusted award system are implemented.</p>}
+            <div className="flex items-center gap-2"><Award className="h-4 w-4 text-[#9A672B] dark:text-[#F3B76B]" /><h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">Milestones</h2></div>
+            {earnedMilestones.length ? <div className="mt-3 space-y-3">{earnedMilestones.map((item) => <div key={item.id} className="flex gap-2 text-xs text-neutral-600 dark:text-neutral-300"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /><span><strong>{item.title}</strong><span className="block mt-0.5 text-neutral-500">{item.description}</span></span></div>)}</div> : <p className="mt-3 text-xs leading-5 text-neutral-500">Milestone awards are not yet enabled. They will appear here once their criteria and trusted award system are implemented.</p>}
           </section>
-          <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]"><div className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-[#9A672B] dark:text-[#F3B76B]" /><h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">Progression</h2></div><p className="mt-3 text-xs leading-5 text-neutral-500">Levels, XP and season standings will be displayed when the server-backed progression and season rules are active. Your verified match results remain the competitive record.</p></section>
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]"><div className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-[#9A672B] dark:text-[#F3B76B]" /><h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">Progression</h2></div><p className="mt-3 text-xs leading-5 text-neutral-500">Progress levels, points and assessment-period standings will be displayed when the server-backed progression and season rules are active. Your verified quiz results remain the competitive record.</p></section>
         </div>
       </section>
     </main>
