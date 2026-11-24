@@ -4,7 +4,7 @@
 **Status:** Backend foundation implemented on `main`; local verification pending. Award rules and activation remain product-owner decisions.
 
 ## 1. Purpose
-Provide meaningful, persistent feedback that encourages continued participation without making QUIZARE a game product. Participant-facing concepts are Points, Progress and Milestones. Quiz scores and official rankings remain separate.
+Provide meaningful, persistent progression that powers QUIZARE's engaging game experience while preserving professional assessment integrity. Points, levels and milestones support the participation loop; quiz scores and official rankings remain separate and authoritative.
 
 ## 2. Authority and boundaries
 The trusted backend is the sole writer of progression records. The frontend may display server-returned summaries but cannot grant, edit, reverse or calculate authoritative awards.
