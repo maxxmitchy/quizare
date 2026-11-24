@@ -1,10 +1,10 @@
 import { getApps, initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { connectAuthEmulator, getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import { getValidatedFirebaseClientConfig } from '../config/firebaseEnv';
 
 const validatedConfig = getValidatedFirebaseClientConfig(
-  import.meta.env as unknown as Record<string, unknown>
+  { ...(import.meta.env as unknown as Record<string, unknown>), MODE: import.meta.env.MODE }
 );
 const { firebaseConfig, firestoreDatabaseId } = validatedConfig;
 
@@ -26,6 +26,13 @@ export const db =
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
+if (validatedConfig.useEmulators) {
+  // This branch is reachable only when the explicit E2E flag and demo project
+  // are both present; production configuration cannot select this project.
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+}
+
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',
@@ -45,10 +52,7 @@ export interface FirestoreErrorInfo {
     emailVerified?: boolean | null;
     isAnonymous?: boolean | null;
     tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
+    providerInfo?: { providerId?: string | null; email?: string | null }[];
   };
 }
 
@@ -65,11 +69,10 @@ export function handleFirestoreError(
       emailVerified: auth.currentUser?.emailVerified,
       isAnonymous: auth.currentUser?.isAnonymous,
       tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
+      providerInfo: auth.currentUser?.providerData?.map((provider) => ({
+        providerId: provider.providerId,
+        email: provider.email,
+      })) || [],
     },
     operationType,
     path,
@@ -79,7 +82,6 @@ export function handleFirestoreError(
 }
 
 let connectionTested = false;
-
 export async function testConnection(): Promise<void> {
   if (connectionTested) return;
   connectionTested = true;
@@ -91,5 +93,4 @@ export async function testConnection(): Promise<void> {
     }
   }
 }
-
 void testConnection();
