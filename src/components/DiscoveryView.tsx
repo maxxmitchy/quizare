@@ -253,8 +253,8 @@ export const DiscoveryView: React.FC = () => {
             <div className="relative overflow-hidden rounded-[20px] border border-dashed border-[#172D29]/20 bg-white px-5 py-12 text-center dark:border-white/15 dark:bg-[#111713] sm:py-16">
               <div className="absolute -right-12 -top-16 h-48 w-48 rounded-full border border-[#172D29]/[0.05] dark:border-white/[0.04]" />
               <div className="relative mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#F3B76B]/20 text-[#A66C2D] dark:text-[#F3B76B]"><Trophy className="h-7 w-7" strokeWidth={1.5} /></div>
-              <h3 className="relative mt-4 font-display text-lg font-extrabold text-[#172D29] dark:text-white">{hasActiveFilters ? 'No challenges match those filters' : 'No challenges in the lobby just yet'}</h3>
-              <p className="relative mx-auto mt-1.5 max-w-sm text-xs leading-5 text-neutral-500">{hasActiveFilters ? 'Try another discipline or adjust your search to see more competitions.' : 'New competitions will appear here as soon as they open for participation.'}</p>
+              <h3 className="relative mt-4 font-display text-lg font-extrabold text-[#172D29] dark:text-white">{hasActiveFilters ? 'No challenges match those filters' : featured ? 'You’ve found the featured challenge' : 'No challenges in the lobby just yet'}</h3>
+              <p className="relative mx-auto mt-1.5 max-w-sm text-xs leading-5 text-neutral-500">{hasActiveFilters ? 'Try another discipline or adjust your search to see more competitions.' : featured ? 'That’s the current featured competition. More challenges will appear here as they open.' : 'New competitions will appear here as soon as they open for participation.'}</p>
               {hasActiveFilters && <button type="button" onClick={resetFilters} className="relative mt-5 inline-flex items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-[10px] font-extrabold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Clear filters <ArrowRight className="h-3.5 w-3.5" /></button>}
             </div>
           )}
