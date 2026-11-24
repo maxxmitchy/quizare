@@ -161,7 +161,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     name: "Emulator progression rules",
     version: `authz_${suffix}`,
     pointsByEvent: { QUIZ_COMPLETED: 5, QUIZ_WON: 10 },
-    caps: { perQuizPoints: 100, dailyPoints: 300 },
+    caps: { perQuizPoints: 10, dailyPoints: 10 },
     levels: [{ level: 1, title: "Starter", pointsRequired: 0 }, { level: 2, title: "Contributor", pointsRequired: 100 }],
     milestones: [
       { id: `first_quiz_${suffix}`, title: "First quiz", description: "Complete one eligible quiz.", event: "QUIZZES_COMPLETED", threshold: 1 },
@@ -180,7 +180,9 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(processProgression.status, 200);
   assert.equal(processProgression.body.processed, 1);
   const progressionAccount = await adminDb.collection("progression_accounts").doc(participant.uid).get();
-  assert.equal(progressionAccount.data()?.totalPoints, 15);
+  assert.equal(progressionAccount.data()?.totalPoints, 10);
+  const dailyAwardTotal = await adminDb.collection("progression_daily_totals").where("uid", "==", participant.uid).get();
+  assert.equal(dailyAwardTotal.docs[0]?.data().pointsAwarded, 10);
   assert.equal(progressionAccount.data()?.quizzesCompleted, 1);
   assert.equal(progressionAccount.data()?.quizzesWon, 1);
   const earnedMilestones = await adminDb.collection("progression_milestones").where("uid", "==", participant.uid).get();
@@ -190,7 +192,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(repeatProgression.body.processed, 0);
   assert.equal(repeatProgression.body.alreadyProcessed, 1);
   const stableProgressionAccount = await adminDb.collection("progression_accounts").doc(participant.uid).get();
-  assert.equal(stableProgressionAccount.data()?.totalPoints, 15);
+  assert.equal(stableProgressionAccount.data()?.totalPoints, 10);
 
 
   const adminRecordsMatrix = await Promise.all([
