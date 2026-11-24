@@ -53,29 +53,49 @@ function parseCsvRows(input: string): string[][] {
   let row: string[] = [];
   let field = '';
   let quoted = false;
+  let quoteClosed = false;
   const source = input.replace(/^\uFEFF/, '');
+
+  const finishRow = () => {
+    row.push(field);
+    if (row.some((value) => value.trim())) rows.push(row);
+    row = [];
+    field = '';
+    quoteClosed = false;
+  };
+
   for (let i = 0; i < source.length; i += 1) {
     const char = source[i]!;
     if (quoted) {
       if (char === '"') {
         if (source[i + 1] === '"') { field += '"'; i += 1; }
-        else quoted = false;
+        else { quoted = false; quoteClosed = true; }
       } else field += char;
-    } else if (char === '"' && field.length === 0) quoted = true;
-    else if (char === ',') { row.push(field); field = ''; }
-    else if (char === '\n' || char === '\r') {
+      continue;
+    }
+
+    if (quoteClosed && char !== ',' && char !== '\n' && char !== '\r') {
+      throw new Error('CSV contains unexpected characters after a closing quote.');
+    }
+    if (char === '"') {
+      if (field.length !== 0 || quoteClosed) {
+        throw new Error('CSV contains a quote inside an unquoted field.');
+      }
+      quoted = true;
+    } else if (char === ',') {
+      row.push(field);
+      field = '';
+      quoteClosed = false;
+    } else if (char === '\n' || char === '\r') {
       if (char === '\r' && source[i + 1] === '\n') i += 1;
-      row.push(field); field = '';
-      if (row.some((value) => value.trim())) rows.push(row);
-      row = [];
+      finishRow();
     } else field += char;
   }
+
   if (quoted) throw new Error('CSV contains an unclosed quoted field.');
-  row.push(field);
-  if (row.some((value) => value.trim())) rows.push(row);
+  finishRow();
   return rows;
 }
-
 export function parseQuestionCsv(input: string): CsvImportResult {
   const rows = parseCsvRows(input);
   if (rows.length < 2) return { questions: [], errors: ['The CSV must contain a header and at least one question row.'] };
