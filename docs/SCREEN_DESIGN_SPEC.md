@@ -1,7 +1,7 @@
 # QUIZARE — Product Screen Design Specification
 
 **Companion:** GAME_EXPERIENCE_BLUEPRINT.md  
-**Direction:** Professional quiz and assessment platform with restrained game-inspired interactions, participation progress and fair competition.  
+**Direction:** Professional quiz and assessment platform with a strong gaming experience: engaging challenges, timed play, progression, achievements, rankings and satisfying feedback, all grounded in fair competition.  
 **Scope:** Transform the complete experience while preserving existing capabilities and backend contracts unless a separately approved product change is required.
 
 ## 1. Discover — the discovery hub
