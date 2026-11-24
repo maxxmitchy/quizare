@@ -3,10 +3,9 @@ import type { QuestionFlag, Quiz, QuizAnswerKey, QuizQuestionPublic, QuizRegistr
 
 const API_BASE = quizareApiBaseUrl;
 
-export const isTrustedApiConfigured = Boolean(API_BASE);
+export const isTrustedApiConfigured = true;
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  if (!API_BASE) throw new Error("The trusted QUIZARE API is not configured. Set VITE_QUIZARE_API_URL before using production workflows.");
   const user = auth.currentUser;
   if (!user) throw new Error("Sign in with a QUIZARE account to continue.");
   const token = await user.getIdToken();
@@ -21,6 +20,11 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
       },
     });
   } catch {
+    if (!API_BASE) {
+      throw new Error(
+        "The trusted QUIZARE API on this origin could not be reached. Refresh the page and try again."
+      );
+    }
     let apiOrigin = API_BASE;
     try {
       apiOrigin = new URL(API_BASE).origin;

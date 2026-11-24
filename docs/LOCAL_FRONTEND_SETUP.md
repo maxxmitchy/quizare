@@ -27,7 +27,7 @@ VITE_FIREBASE_APP_ID=<the Web app appId>
 
 Use the exact `apiKey` and `appId` shown for that Web app. Do not use a service-account key or Admin SDK credential here. These VITE variables are included in browser code and are public Firebase client configuration, not secrets.
 
-Leave `VITE_QUIZARE_API_URL=` empty for now. The trusted API is not deployed because Cloud Run billing/deployment remains intentionally deferred. With the URL empty, Firebase Authentication and public quiz discovery can be exercised, but trusted API-backed operations (profile provisioning, quiz authoring, registration, review, moderation, community and results) are not available.
+Leave `VITE_QUIZARE_API_URL=` empty. Both development (`npm run dev`, powered by `tsx server.ts`) and production (`npm start`, powered by `node server.ts`) serve the React frontend and trusted `/v1/*` API from the same origin. Only set `VITE_QUIZARE_API_URL` if you intentionally run a separate standalone API origin.
 
 Restart the Vite dev server after changing `.env.local`. Then run:
 

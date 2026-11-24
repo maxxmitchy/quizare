@@ -3,8 +3,22 @@ import "dotenv/config";
 const parseOrigins = (value: string | undefined): string[] =>
   (value ?? "")
     .split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean);
+
+const parseOptionalOrigin = (value: string | undefined): string | undefined => {
+  const trimmed = value?.trim();
+  if (!trimmed || trimmed === "MY_APP_URL") return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.origin;
+    }
+  } catch {
+    // Ignore non-URL runtime placeholders.
+  }
+  return undefined;
+};
 
 const nodeEnv = process.env.NODE_ENV ?? "development";
 const parsedPort = Number.parseInt(process.env.PORT ?? "8080", 10);
@@ -21,8 +35,16 @@ if (nodeEnv === "production" && firestoreDatabaseId !== "(default)") {
   throw new Error('Production API must use the "(default)" Firestore database in quizare-prod.');
 }
 
-const allowedOrigins = parseOrigins(process.env.CORS_ORIGINS);
-if (nodeEnv === "production" && allowedOrigins.length === 0) {
+const appOrigin = parseOptionalOrigin(process.env.APP_URL);
+const allowedOrigins = [
+  ...new Set([
+    ...parseOrigins(process.env.CORS_ORIGINS),
+    ...(appOrigin ? [appOrigin] : []),
+  ]),
+];
+const sameOriginMode = process.env.QUIZARE_SAME_ORIGIN_MODE === "true";
+
+if (nodeEnv === "production" && !sameOriginMode && allowedOrigins.length === 0) {
   throw new Error("CORS_ORIGINS must contain at least one trusted web origin in production.");
 }
 
@@ -33,6 +55,7 @@ export const config = Object.freeze({
   projectId,
   firestoreDatabaseId,
   allowedOrigins,
+  sameOriginMode,
   jsonLimit: "32kb",
   rateLimitWindowMs: 60_000,
   rateLimitMax: 120,

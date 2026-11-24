@@ -33,7 +33,7 @@ npm install
 ```
 
 ### 3. Configure Environment
-Copy `.env.example` to `.env.local` and set your Firebase Web SDK variables (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_APP_ID`) plus `VITE_QUIZARE_API_URL` when running against the backend API.
+Copy `.env.example` to `.env.local` and set your Firebase Web SDK variables (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_APP_ID`). Leave `VITE_QUIZARE_API_URL` blank to use the same-origin `/v1/*` API served by `server.ts`.
 Production builds fail automatically if any required `VITE_FIREBASE_*` variable is missing or left as a placeholder. Never commit `.env` or `.env.local`. See `FIREBASE_SETUP.md` for full frontend, backend, and Firebase Console setup.
 
 ### 4. Run Development Server

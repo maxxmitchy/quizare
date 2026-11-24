@@ -1,11 +1,11 @@
-import { getApps, initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
 import { config } from "./config.js";
+import { initializeQuizareAdmin } from "./firebase-init.js";
 
-const app = getApps()[0] ?? initializeApp({
-  ...(config.projectId ? { projectId: config.projectId } : {}),
+const { adminAuth, adminDb, credentialMode } = initializeQuizareAdmin({
+  env: process.env,
+  projectId: config.projectId,
+  firestoreDatabaseId: config.firestoreDatabaseId,
+  nodeEnv: config.nodeEnv,
 });
 
-export const adminAuth = getAuth(app);
-export const adminDb = getFirestore(app, config.firestoreDatabaseId);
+export { adminAuth, adminDb, credentialMode };

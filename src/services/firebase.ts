@@ -18,7 +18,7 @@ const app = existingDefaultApp ?? initializeApp(firebaseConfig);
 
 export const firebaseProjectId = firebaseConfig.projectId;
 export const firestoreDatabase = firestoreDatabaseId;
-export const quizareApiBaseUrl = validatedConfig.apiBaseUrl;
+export const quizareApiBaseUrl = validatedConfig.apiBaseUrl ?? '';
 export const db =
   firestoreDatabaseId === '(default)'
     ? getFirestore(app)
