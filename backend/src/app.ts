@@ -11,7 +11,6 @@ import { usersRouter } from "./routes/users.js";
 import { registrationsRouter } from "./routes/registrations.js";
 import { attemptsRouter } from "./routes/attempts.js";
 import { resultsRouter } from "./routes/results.js";
-import { communityRouter } from "./routes/community.js";
 import { adminRouter } from "./routes/admin.js";
 import { progressionRouter } from "./routes/progression.js";
 import { questionBankRouter } from "./routes/question-bank.js";
@@ -144,7 +143,6 @@ export function mountQuizareApi(
   app.use("/v1/registrations", registrationsRouter);
   app.use("/v1/attempts", attemptsRouter);
   app.use("/v1/results", resultsRouter);
-  app.use("/v1/community", communityRouter);
   app.use("/v1/admin", adminRouter);
   app.use("/v1/progression", progressionRouter);
   app.use("/v1/question-bank", questionBankRouter);
