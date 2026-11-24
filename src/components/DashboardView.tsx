@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
+  Calendar,
   Trophy,
   User,
   Shield,
 } from 'lucide-react';
+import { formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
 import { fetchMyProgression, type ApiMyProgression } from '../services/quizareApi';
 
