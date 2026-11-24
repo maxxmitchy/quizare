@@ -53,10 +53,13 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
     await page.getByRole('button', { name: 'Create', exact: true }).click();
   }
 
+  const competitionStep = page.getByRole('button', { name: /Competition Set the format/ });
+  await expect(competitionStep).toBeDisabled();
   await page.getByLabel('Challenge title').fill('Creator Studio 100 Question QA');
   await page.getByLabel('Description and scope').fill('A browser-driven quality assurance challenge for validating large question imports and responsive editing.');
   await page.getByRole('button', { name: 'Continue to competition' }).click();
   await expect(page.getByRole('heading', { name: 'Set the competition rules.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Questions Build the quiz/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Continue to questions' }).click();
   await expect(page.getByRole('heading', { name: 'Build a great question set.' })).toBeVisible();
 
