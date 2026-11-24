@@ -15,7 +15,7 @@ const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
   "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods",
-  "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation",
+  "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results",
 ];
 
 type Actor = { uid: string; email: string; password: string; token: string };
@@ -121,6 +121,25 @@ after(async () => { await cleanup(); });
 
 test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle and suspension", async () => {
   const participant = await createActor("participant");
+  const otherParticipant = await createActor("otherparticipant");
+  await Promise.all([
+    adminDb.collection("quiz_results").doc("verified_" + suffix).set({
+      userId: participant.uid, quizId: "history_quiz", score: 80, correctCount: 8,
+      totalQuestions: 10, completedAtMs: 2000, completionStatus: "VERIFIED", finalized: true,
+    }),
+    adminDb.collection("quiz_results").doc("pending_" + suffix).set({
+      userId: participant.uid, quizId: "pending_quiz", score: 90, correctCount: 9,
+      totalQuestions: 10, completedAtMs: 3000, completionStatus: "UNDER_REVIEW", finalized: false,
+    }),
+    adminDb.collection("quiz_results").doc("other_" + suffix).set({
+      userId: otherParticipant.uid, quizId: "other_quiz", score: 100, correctCount: 10,
+      totalQuestions: 10, completedAtMs: 4000, completionStatus: "VERIFIED", finalized: true,
+    }),
+  ]);
+  const verifiedHistory = await request(app).get("/v1/results/mine/verified").set(auth(participant));
+  assert.equal(verifiedHistory.status, 200);
+  assert.deepEqual(verifiedHistory.body.results.map((item: { attemptId: string }) => item.attemptId), ["verified_" + suffix]);
+
   const unverified = await createActor("unverified", [], {}, false);
   const reviewer = await createActor("reviewer", ["REVIEWER"]);
   const moderator = await createActor("moderator", ["MODERATOR"]);
