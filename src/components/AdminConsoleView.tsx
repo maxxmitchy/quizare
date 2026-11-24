@@ -6,7 +6,7 @@ import type { AuditLogEntry, ReportRecord } from '../types/domain';
 import {
   fetchAdminUsers, updateMemberRoles, setMemberSuspension, fetchCategoryProposals,
   decideCategoryProposal, fetchAdminAuditHistory, fetchModerationReportsThroughApi, updateReportThroughApi,
-  fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, processFinalizedQuizProgression, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset,
+  fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, enableProgression, processFinalizedQuizProgression, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset,
 } from '../services/quizareApi';
 
 type ManagedRole = ApiAdminUser['roles'][number];
@@ -26,6 +26,7 @@ export const AdminConsoleView: React.FC = () => {
   const [transactions, setTransactions] = useState<ApiAdminTransaction[]>([]);
   const [rulesets, setRulesets] = useState<ApiProgressionRuleset[]>([]);
   const [progressionEnabled, setProgressionEnabled] = useState(false);
+  const [progressionActiveRulesetId, setProgressionActiveRulesetId] = useState<string | null>(null);
   const [rulesetJson, setRulesetJson] = useState('');
   const [processQuizId, setProcessQuizId] = useState('');
   const [progressionMessage, setProgressionMessage] = useState('');
@@ -114,6 +115,12 @@ export const AdminConsoleView: React.FC = () => {
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to activate progression ruleset.'); }
   };
 
+  const turnOnProgression = async () => {
+    if (!window.confirm('Re-enable progression using the currently active ruleset? New finalized quizzes will receive its configured awards.')) return;
+    try { await enableProgression(); setProgressionMessage('Progression awards enabled.'); await refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to enable progression.'); }
+  };
+
   const turnOffProgression = async () => {
     if (!window.confirm('Disable new progression awards? Existing points and milestones will be preserved.')) return;
     try { await disableProgression(); setProgressionMessage('Progression awards disabled. Historical records were preserved.'); await refresh(); }
@@ -187,7 +194,7 @@ export const AdminConsoleView: React.FC = () => {
       {tab === 'progression' && isAdmin && <section className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]">
           <div><p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Progression processing</p><p className="mt-1 text-sm font-semibold text-neutral-950 dark:text-white">{progressionEnabled ? 'Enabled' : 'Disabled'}</p><p className="mt-1 text-[11px] text-neutral-500">Awards are created only from finalized quiz results. Existing records are never erased when disabled.</p></div>
-          {progressionEnabled && <button type="button" onClick={() => void turnOffProgression()} className="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-900 dark:text-red-300">Disable awards</button>}
+          {progressionEnabled ? <button type="button" onClick={() => void turnOffProgression()} className="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-900 dark:text-red-300">Disable awards</button> : progressionActiveRulesetId ? <button type="button" onClick={() => void turnOnProgression()} className="rounded-lg border border-emerald-300 px-3 py-2 text-xs font-semibold text-emerald-700 dark:border-emerald-900 dark:text-emerald-300">Enable awards</button> : null}
         </div>
         {progressionMessage && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-xs text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">{progressionMessage}</p>}
         <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
