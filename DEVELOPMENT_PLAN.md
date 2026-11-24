@@ -1,7 +1,7 @@
 # QUIZARE — Master Development Roadmap
 
 > **Working Product Name:** `QUIZARE` (configurable via `src/config/brand.ts`)  
-> **Philosophy:** LEARN. CHALLENGE. COMPETE. DISCUSS. WIN.  
+> **Philosophy:** LEARN. PARTICIPATE. IMPROVE. DISCUSS.  
 > **Target Environment:** React + TypeScript + Vite + Tailwind CSS + Firebase Authentication/Firestore + trusted Node.js API on Google Cloud Run (Blaze billing required for production server operations)
 
 ---
@@ -18,7 +18,7 @@
 
 ## 1. Product Vision & Scope
 
-QUIZARE is a competitive knowledge arena where anyone can host verified quizzes, invite public or private participants, configure transparent entry fees and prize splits, compete under 5–10 second timed FairPlay conditions, and reward the top three performers after independent question review and competition moderation.
+QUIZARE is a professional quiz and assessment platform where anyone can host verified quizzes, invite public or private participants, configure transparent entry fees and prize splits, compete under 5–10 second timed FairPlay conditions, and reward the top three performers after independent question review and competition moderation.
 
 ## 2. Product Requirements & Core Invariants
 
@@ -443,7 +443,7 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 **Status:** IN PROGRESS  
 **Objective:** Transform QUIZARE from a conventional website layout into a coherent competitive arena experience while preserving every existing product capability.
 
-- [x] Define the game experience blueprint, visual language, navigation principles and functional invariants in docs/GAME_EPointsERIENCE_BLUEPRINT.md.
+- [x] Define the game experience blueprint, visual language, navigation principles and functional invariants in docs/GAME_EXPERIENCE_BLUEPRINT.md.
 - [x] Specify the complete screen journey in docs/SCREEN_DESIGN_SPEC.md.
 - [x] Define route-level access policy, role/assignment rules and sign-out requirements in docs/ROUTE_ACCESS_POLICY.md.
 - [x] Add a centralized protected-view access policy and unit tests.
@@ -468,7 +468,7 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 **Product direction:** Competitive quiz game with assessment periods, levels, Points, achievements, participant profiles, quizzes and competitions and leaderboards.
 
 ### Approved design documents
-- [x] `docs/GAME_EPointsERIENCE_BLUEPRINT.md` — overall competitive game identity, participant loop, visual direction and delivery stages.
+- [x] `docs/GAME_EXPERIENCE_BLUEPRINT.md` — overall competitive game identity, participant loop, visual direction and delivery stages.
 - [x] `docs/SCREEN_DESIGN_SPEC.md` — Discover, Details, Live Quiz, Results, Rankings, Dashboard, Profile, Assessment period, Creator and Governance screens.
 - [x] `docs/GAME_SYSTEMS_SPEC.md` — assessment period model, Points ledger, level curve, achievements, profile privacy and leaderboard separation.
 - [x] `docs/ROUTE_ACCESS_POLICY.md` — route/view access, role/assignment policy and sign-out behavior.
@@ -532,3 +532,20 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] Verify verified quiz history and achievements render only from authoritative records; check empty states and responsive layouts.
 
 **Status:** My Dashboard and the private Profile experience are committed to `main`. Automated and authenticated runtime verification remain pending. No Points ledger, level curve, assessment period aggregation, public profile directory, achievements evaluator, payment or prize functionality has been activated.
+
+
+## Product Direction Update — Professional Assessment Platform
+
+QUIZARE is a professional quiz and assessment platform. Game-inspired interaction patterns are used only to make participation engaging; gaming is not the product identity. Use familiar product language: Discover, My Dashboard, Quiz Details, Live Quiz, Quiz Results, Rankings, Profile, Points, Progress and Milestones. Competition and rankings remain appropriate where they describe real participant activities. Avoid Arena, Player, Match, Lobby, XP and arcade/game-world metaphors in participant-facing copy. Internal API/domain identifiers may remain unchanged to avoid breaking contracts.
+
+## Next Major Phase — Progression Foundation
+
+**Status: IN PROGRESS — architecture and implementation planning**
+
+Build a trusted, backend-authoritative progression foundation with an append-only points ledger, idempotent source-event processing, reversals, versioned level thresholds, milestone definitions/evaluation, assessment-period records and auditable administrative controls. Do not activate awards, levels or assessment-period standings until the product owner approves the exact rules and balancing table. Quiz scoring and official placements remain separate and unchanged.
+
+## Future Major Capability — Master Question Library
+
+**Status: PLANNED — product direction captured**
+
+Create a centrally managed, searchable library of reviewed, publication-ready questions. Quiz creators should search/filter by subject, topic, difficulty, question type and other approved metadata, preview each question and add selected questions to a quiz in batches rather than authoring each item manually. Admins manage the library over time, with an initial long-term target of approximately 5,000 quality-controlled questions across multiple topics. The library needs editorial workflow, source/provenance, versioning, duplicate detection, taxonomy, review status, rights/licensing controls, quality checks, usage analytics and safe updates that do not silently alter questions in already published quizzes. This is a future phase, not part of the current progression work.
