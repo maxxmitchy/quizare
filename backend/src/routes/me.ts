@@ -3,7 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { validateProfileInput } from "../domain/profile.js";
-import { normalizeCreatedItems, runIndexedQueryWithFallback } from "../domain/firestore-queries.js";
+import { collectAllQueryPages, normalizeCreatedItems, runIndexedQueryWithFallback } from "../domain/firestore-queries.js";
 
 export const meRouter = Router();
 meRouter.use(requireAuth);
@@ -49,10 +49,18 @@ meRouter.get("/activity", async (req, res, next) => {
         .orderBy("createdAt", "desc")
         .limit(100)
         .get(),
-      () => adminDb.collection("audit_logs")
-        .where("actorId", "==", uid)
-        .limit(500)
-        .get(),
+      async () => {
+        const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+          let query = adminDb.collection("audit_logs").where("actorId", "==", uid).limit(500);
+          if (cursor) query = query.startAfter(cursor);
+          const page = await query.get();
+          return {
+            items: page.docs,
+            nextCursor: page.size === 500 ? page.docs[page.docs.length - 1] ?? null : null,
+          };
+        });
+        return { docs };
+      },
     );
     const entries = normalizeCreatedItems(snapshot.docs.map((doc) => {
       const data = doc.data();
