@@ -95,7 +95,7 @@ export const QuizDetailsView: React.FC = () => {
   };
 
   return (
-    <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 space-y-8">
+    <main className="mx-auto max-w-[1100px] space-y-7 bg-[#FBFAF6] px-4 py-7 dark:bg-transparent sm:px-6 sm:py-9">
       <button
         type="button"
         onClick={() => navigate('discover')}
@@ -105,9 +105,11 @@ export const QuizDetailsView: React.FC = () => {
         Back to competitions
       </button>
 
+      <div className="rounded-3xl border border-[#172D29]/10 bg-[#172D29] px-6 py-7 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:px-9 sm:py-9"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">TOURNAMENT LOBBY</p><p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">Review the match format, confirm your eligibility and get ready to compete.</p></div>
+
       {/* Main Split Header */}
       <section className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <div className="lg:col-span-7 space-y-5">
+        <div className="min-w-0 space-y-5 lg:col-span-7">
           <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
             <span className="font-medium text-neutral-800 dark:text-neutral-200">{quiz.categoryName}</span>
             <span aria-hidden="true">·</span>
@@ -120,7 +122,7 @@ export const QuizDetailsView: React.FC = () => {
             </span>
           </div>
 
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-neutral-950 dark:text-white text-balance">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-neutral-950 dark:text-white text-balance sm:text-4xl">
             {quiz.title}
           </h1>
 
@@ -129,9 +131,9 @@ export const QuizDetailsView: React.FC = () => {
           </p>
 
           {/* Governance & Rules Table */}
-          <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-4">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-[#111318] sm:p-6 space-y-4">
             <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
-              Competition Specification & Governance
+              Match briefing & competition rules
             </h2>
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
               <div className="flex items-start gap-2.5">
@@ -186,8 +188,8 @@ export const QuizDetailsView: React.FC = () => {
         </div>
 
         {/* Registration & Transparent Prize Pool Panel */}
-        <aside className="lg:col-span-5 space-y-5">
-          <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-5">
+        <aside className="min-w-0 space-y-5 lg:col-span-5">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-[#111318] sm:p-6 space-y-5">
             <div className="flex items-baseline justify-between border-b border-neutral-100 pb-4 dark:border-neutral-800">
               <div>
                 <span className="text-xs text-neutral-500 dark:text-neutral-400">Entry fee</span>
@@ -382,11 +384,11 @@ export const QuizDetailsView: React.FC = () => {
       </section>
 
       {/* Scoped Quiz Discussion Area */}
-      <section className="border-t border-neutral-200 pt-8 dark:border-neutral-800 space-y-6">
+      <section className="space-y-6 border-t border-neutral-200 pt-8 dark:border-neutral-800">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">
-              Quiz Discussion & Announcements
+              Lobby discussion & announcements
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               Answer keys are never exposed in discussion threads.
