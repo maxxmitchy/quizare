@@ -4,7 +4,7 @@
 **Primary identity:** A professional quiz and assessment platform for knowledge, participation, learning and fair competition.  
 **Core promise:** Choose a discipline. Enter a competition. Prove your knowledge. Build your competitive legacy.
 
-This is not a conventional quiz website with gamification widgets added to it. Game-inspired interaction patterns support the product; they do not define its identity. Existing quiz, quiz or competition, review, moderation, account and backend capabilities remain the functional foundation.
+QUIZARE is a professional quiz and assessment platform. Game-inspired interaction patterns make participation more engaging, but gaming is not the product identity. Existing quiz, quiz or competition, review, moderation, account and backend capabilities remain the functional foundation.
 
 ## 1. Product pillars
 
@@ -13,19 +13,19 @@ This is not a conventional quiz website with gamification widgets added to it. G
 3. **Long-term progression.** Points, levels, achievements and assessment periods reward continued participation.
 4. **Skill and fairness.** Quiz or Competition outcomes are based on the existing server-authoritative quiz scoring and tie-break rules—not lifetime Points, profile level or cosmetic status.
 5. **Instant orientation.** The interface should communicate what is live, what is next and what the participant can do without lengthy reading.
-6. **Game-native UI.** Details, match, result, ranking and profile screens should feel like parts of one game, not disconnected website pages.
+6. **Engaging interaction design.** Details, match, result, ranking and profile screens should feel like parts of one game, not disconnected website pages.
 7. **No duplicate controls.** A discipline selector appears once in a context; search and status filters do not repeat it.
 8. **Preserve functionality.** This is a full experience redesign, not permission to remove or weaken current workflows or APIs.
 
 ## 2. Core participant journey
 
-**Discover → Choose discipline → Enter quiz details → Register / prepare → Play match → Receive verified result → Earn progression → Review rankings → Return for the next competition.**
+**Discover → Choose discipline → Enter quiz details → Register / prepare → Take quiz → Receive verified result → See progress → Review rankings → Return for the next competition.**
 
 The loop must work for a first-time visitor and a returning participant:
 - Visitors can explore public competitions and understand how to join.
 - Registration and personal participation require authentication and current eligibility.
-- Returning participants land on a personalized participant hub with the next relevant action.
-- The game always distinguishes an upcoming event, an open registration, a live match and a completed/finalized result.
+- Returning participants land on a personalized dashboard with the next relevant action.
+- The platform always distinguishes an upcoming event, an open registration, a live match and a completed/finalized result.
 
 ## 3. Product navigation model
 
@@ -38,7 +38,7 @@ The loop must work for a first-time visitor and a returning participant:
 - **Governance:** creator pipeline, reviewer, moderator and administrator workspaces, shown only to authorized users.
 - **Community:** existing discussion features.
 
-Account controls, including Sign out, must be obvious on desktop and mobile. The live match hides unrelated global navigation.
+Account controls, including Sign out, must be obvious on desktop and mobile. The live quiz hides unrelated global navigation.
 
 ### Product language
 - Discover: central hub.
@@ -94,7 +94,7 @@ Milestones are explicit, criteria-based milestones, for example first completed 
 Do not fabricate achievements or show locked/unlocked states without persisted criteria and data.
 
 ### Streaks and daily engagement
-Streaks are optional supporting mechanics, not the central competition. If introduced, define timezone, qualifying event, grace behavior and missed-day rules. No punitive mechanics, manipulative notifications or streak loss pressure. Do not introduce streaks before product rules are approved.
+Streaks are optional engagement features, not the core product experience. If introduced, define timezone, qualifying event, grace behavior and missed-day rules. No punitive mechanics, manipulative notifications or streak loss pressure. Do not introduce streaks before product rules are approved.
 
 ## 5. Competitive integrity and leaderboard separation
 
@@ -125,10 +125,10 @@ No lifetime Points or level can be used as a substitute for quiz or competition 
 - Quiet neutral borders and secondary text.
 
 ### Feel
-Premium professional platform, professional and approachable, with playful interaction details but no arcade identity. Use distinctive competition artwork, clear match-state treatments, participant identity, podiums, progression bars and meaningful transitions. Keep motion short, purposeful and reduced-motion aware.
+Premium professional platform: clear, approachable and polished, with restrained playful interaction details but no arcade identity. Use distinctive competition artwork, clear match-state treatments, participant identity, podiums, progression bars and meaningful transitions. Keep motion short, purposeful and reduced-motion aware.
 
 ### Screen behavior
-- Discover: game lobby and quiz discovery, not a marketing landing page.
+- Discover: discovery hub and quiz discovery, not a marketing landing page.
 - Quiz or Competition card: compact, scannable and action-oriented.
 - Details: pre-match preparation.
 - Live Discover: focused gameplay; no unrelated navigation or progression popups.
