@@ -18,17 +18,12 @@ export interface ValidatedFirebaseClientConfig {
   };
   firestoreDatabaseId: string;
   apiBaseUrl?: string;
+  useEmulators: boolean;
 }
 
 const PLACEHOLDER_VALUES = new Set([
-  'your_api_key',
-  'your_app_id',
-  'my_api_key',
-  'my_gemini_api_key',
-  'my_app_url',
-  'replace_me',
-  'changeme',
-  'placeholder',
+  'your_api_key', 'your_app_id', 'my_api_key', 'my_gemini_api_key',
+  'my_app_url', 'replace_me', 'changeme', 'placeholder',
 ]);
 
 function isMissingOrPlaceholder(rawValue: unknown): boolean {
@@ -36,46 +31,44 @@ function isMissingOrPlaceholder(rawValue: unknown): boolean {
   const trimmed = rawValue.trim();
   if (!trimmed) return true;
   const normalized = trimmed.toLowerCase();
-  if (PLACEHOLDER_VALUES.has(normalized)) return true;
-  if (normalized.startsWith('<') && normalized.endsWith('>')) return true;
-  return false;
+  return PLACEHOLDER_VALUES.has(normalized) || (normalized.startsWith('<') && normalized.endsWith('>'));
 }
 
 function readOptionalTrimmed(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  return trimmed || undefined;
+  return value.trim() || undefined;
 }
 
 export function getValidatedFirebaseClientConfig(
   env: Record<string, unknown>
 ): ValidatedFirebaseClientConfig {
-  const invalidKeys = REQUIRED_FIREBASE_ENV_KEYS.filter((key) =>
-    isMissingOrPlaceholder(env[key])
-  );
-
+  const invalidKeys = REQUIRED_FIREBASE_ENV_KEYS.filter((key) => isMissingOrPlaceholder(env[key]));
   if (invalidKeys.length > 0) {
     throw new Error(
       `Missing or placeholder Firebase frontend configuration: ${invalidKeys.join(', ')}. ` +
-        'Copy .env.example to .env.local for local development or configure these VITE_FIREBASE_* variables in your build environment.'
+      'Copy .env.example to .env.local for local development or configure these VITE_FIREBASE_* variables in your build environment.'
     );
   }
 
+  const useEmulators = env.VITE_QUIZARE_E2E === 'true';
   const apiKey = String(env.VITE_FIREBASE_API_KEY).trim();
   const authDomain = String(env.VITE_FIREBASE_AUTH_DOMAIN).trim();
   const projectId = String(env.VITE_FIREBASE_PROJECT_ID).trim();
-  if (projectId !== 'quizare-prod') {
+  const expectedProjectId = useEmulators ? 'demo-quizare' : 'quizare-prod';
+
+  if (projectId !== expectedProjectId) {
     throw new Error(
-      `Invalid VITE_FIREBASE_PROJECT_ID: QUIZARE is configured for quizare-prod, not "${projectId}". Check the AI Studio or local environment variables.`
+      `Invalid VITE_FIREBASE_PROJECT_ID: ${useEmulators ? 'E2E mode requires demo-quizare' : 'QUIZARE is configured for quizare-prod'}, not "${projectId}".`
     );
   }
+  if (useEmulators && env.MODE === 'production') {
+    throw new Error('E2E Firebase emulators cannot be enabled in a production build.');
+  }
+
   const storageBucket = String(env.VITE_FIREBASE_STORAGE_BUCKET).trim();
   const appId = String(env.VITE_FIREBASE_APP_ID).trim();
-
   if (!authDomain.includes('.') && authDomain !== 'localhost') {
-    throw new Error(
-      'Invalid VITE_FIREBASE_AUTH_DOMAIN: expected a Firebase auth domain (e.g., quizare-prod.firebaseapp.com).'
-    );
+    throw new Error('Invalid VITE_FIREBASE_AUTH_DOMAIN: expected a Firebase auth domain.');
   }
 
   const apiBaseUrl = readOptionalTrimmed(env.VITE_QUIZARE_API_URL);
@@ -84,29 +77,18 @@ export function getValidatedFirebaseClientConfig(
     try {
       parsed = new URL(apiBaseUrl);
     } catch {
-      throw new Error(
-        'Invalid VITE_QUIZARE_API_URL: must be a full http:// or https:// URL when configured.'
-      );
+      throw new Error('Invalid VITE_QUIZARE_API_URL: must be a full http:// or https:// URL when configured.');
     }
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      throw new Error(
-        'Invalid VITE_QUIZARE_API_URL: protocol must be http: or https:.'
-      );
+      throw new Error('Invalid VITE_QUIZARE_API_URL: protocol must be http: or https:.');
     }
   }
 
-  const firestoreDatabaseId =
-    readOptionalTrimmed(env.VITE_FIREBASE_FIRESTORE_DATABASE_ID) || '(default)';
-
+  const firestoreDatabaseId = readOptionalTrimmed(env.VITE_FIREBASE_FIRESTORE_DATABASE_ID) || '(default)';
   return {
-    firebaseConfig: {
-      apiKey,
-      authDomain,
-      projectId,
-      storageBucket,
-      appId,
-    },
+    firebaseConfig: { apiKey, authDomain, projectId, storageBucket, appId },
     firestoreDatabaseId,
+    useEmulators,
     ...(apiBaseUrl ? { apiBaseUrl: apiBaseUrl.replace(/\/$/, '') } : {}),
   };
 }
