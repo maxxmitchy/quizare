@@ -421,3 +421,17 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] Verify the full browser journey: verify email, return to QUIZARE, refresh verification status if needed, and confirm the profile/dashboard opens.
 
 **Status:** UX correction committed directly to `main`; local checks and browser verification are pending. Profile editing and other trusted API-backed features still require the Cloud Run API, which remains deferred.
+
+### Cloud Run deployment preparation — 24 November 2026
+
+- [x] Reconfirm production target: `quizare-prod`, `europe-west3`, Firestore `(default)`, Cloud Run service `quizare-api`.
+- [x] Harden the multi-stage backend image to use the committed npm lockfile with `npm ci` in build and runtime stages.
+- [x] Document a dedicated Cloud Run runtime identity and the API's Firestore/Firebase Authentication permission requirements.
+- [x] Preserve scale-to-zero configuration (`min 0`, bounded maximum instances) in the deployment runbook.
+- [ ] Build the container locally and run it with production-shaped environment variables and local ADC; verify root, liveness, and readiness endpoints.
+- [ ] Confirm the final production frontend origin and the API's exact CORS allowlist.
+- [ ] Obtain separate owner approval before linking a billing account or enabling billable Google Cloud APIs.
+- [ ] After billing approval, create the runtime identity, deploy the service, capture its actual HTTPS URL, and verify Firestore readiness.
+- [ ] Set `VITE_QUIZARE_API_URL` to the deployed URL, rebuild/deploy Hosting, and run production acceptance journeys.
+
+**Status:** Deployment preparation is underway. Dockerfile and runbook hardening are committed to `main`; no billing account was linked, no APIs were enabled, and no Cloud Run resources were created. Production deployment remains blocked by the previously stated no-billing decision.
