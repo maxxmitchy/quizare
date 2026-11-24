@@ -19,9 +19,9 @@ Keep separate:
 - Administrative adjustments and audit records.
 
 ## 3. Points ledger
-Use an append-only ledger. Each entry includes immutable entry ID, participant UID, signed integer points delta, event type and trusted source record ID, idempotency key, rule version/configuration ID, creation timestamp, actor/service identity, and optional reversal reference/reason.
+Use an append-only ledger. Each entry includes immutable entry ID, participant UID, signed integer points delta, event type and trusted source record ID, idempotency key, rule version/configuration ID, creation timestamp, actor/service identity, and optional reversal reference/reason. Every active ruleset must define both per-quiz and UTC daily points caps; award processing enforces both transactionally.
 
-A retry with the same idempotency key must return the existing award, not create another. Corrections use compensating reversal entries; never rewrite historical entries. Administrative adjustments require a reason, authorization and audit event.
+A retry with the same idempotency key must return the existing award, not create another. Each finalized quiz is pinned to the ruleset version selected when its progression job first begins, so a later ruleset activation cannot change the policy halfway through a retry. Corrections use compensating reversal entries; never rewrite historical entries. Administrative adjustments require a reason, authorization and audit event.
 
 ## 4. Award processing
 Awards may only be considered after the backend verifies an eligible source event, such as a finalized and eligible quiz result. Exact eligible events, values, caps, cooldowns, repeat rules and disqualification behavior are not approved yet.
