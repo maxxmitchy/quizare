@@ -452,7 +452,7 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [x] Clear private in-memory workspace state and return to Arena on Firebase sign-out.
 - [x] Expose Sign out in desktop and mobile navigation.
 - [x] Add a creator-wizard access fallback and access-aware desktop/mobile navigation; assigned reviewer/moderator visibility is based on global role or known quiz assignment.
-- [ ] Redesign Arena discovery to remove duplicated subject selection and redundant filter rows.
+- [x] Begin Arena redesign: competitive-first hero, tournament language, and remove the duplicate discipline-chip strip so discipline selection appears once.
 - [ ] Redesign tournament details as a focused Lobby without changing registration behavior.
 - [ ] Redesign Live Arena, Results, Player Hub and Rankings as one coherent game journey.
 - [ ] Redesign Creator and Governance workspaces while preserving their existing workflows.
@@ -474,8 +474,8 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [x] `docs/ROUTE_ACCESS_POLICY.md` — route/view access, role/assignment policy and sign-out behavior.
 
 ### Implementation stages
-- [ ] A. Verify route access, sign-out, role/assignment and suspended-account states end-to-end.
-- [ ] B. Redesign Arena as the game hub; remove duplicated subject selection and redundant filters.
+- [x] Add a render-boundary access check for protected views and live-match registration, in addition to navigation-time checks. End-to-end browser verification remains open.
+- [ ] B. Complete the Arena game hub redesign and verify responsive states (initial competitive-first layout and duplicate discipline strip removal are committed).
 - [ ] C. Redesign Tournament Lobby, Live Arena and Results as one match journey.
 - [ ] D. Redesign tournament and season Rankings with clear score/XP separation.
 - [ ] E. Build Player Hub and persistent Player Profile experience.
@@ -494,3 +494,15 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] All-time leaderboard metric or decision to omit it.
 
 **Non-negotiable invariants:** Tournament score/rank remains based on the trusted competition scoring engine. XP/level/achievements never change match outcomes. Season standings use a separately approved formula over eligible finalized results. All progression writes are backend-authoritative, idempotent and auditable. No fake progression data or invented season state.
+
+
+### Implementation checkpoint — 24 November 2026
+
+- [x] `src/App.tsx`: enforce protected-view policy again at the render boundary so changing `activeView` through a non-navigation path cannot expose a protected workspace. Live Arena also requires a registration matching the selected quiz and signed-in member.
+- [x] `src/components/Navbar.tsx`: add a Rankings destination and rename the member destination to My Game; preserve role-aware Creator, Review and Governance navigation and desktop/mobile sign-out.
+- [x] `src/components/DiscoveryView.tsx`: shift the Arena hero toward tournament participation and remove the duplicate top-level discipline selector; the tournament list retains one discipline selector.
+- [ ] Local typecheck, frontend tests, backend tests, Firestore/Auth emulator suites and production build after pulling these commits.
+- [ ] Browser verification of anonymous, participant, creator, reviewer, moderator and administrator view-entry journeys.
+- [ ] Complete Arena cards, Lobby, match, results, rankings and player hub/profile visual redesign.
+
+**Checkpoint status:** First implementation slice committed directly to `main`; verification is pending. No XP, season points, levels or achievements have been fabricated or activated.
