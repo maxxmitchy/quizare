@@ -304,6 +304,8 @@ export const CreatorWorkspace: React.FC = () => {
     return errors;
   };
 
+  const finalReviewErrors = validateWizardStep(6);
+
   const focusValidationError = (error: string) => {
     const section = error.split(':', 1)[0];
     const stepBySection: Record<string, 1 | 2 | 3 | 4 | 5> = {
@@ -544,6 +546,11 @@ export const CreatorWorkspace: React.FC = () => {
 
               {wizardStep === 6 && <>
                 <StepHeading eyebrow="06 / Final review" title="Ready to bring your challenge to life?" description="Check the details below. You can go back to any step to make changes before saving or submitting." />
+                <div className={`mb-5 rounded-xl border p-4 ${finalReviewErrors.length ? 'border-red-200 bg-red-50 dark:border-red-900/50 dark:bg-red-950/20' : 'border-[#D9E8DC] bg-[#F1F7F2] dark:border-[#39745C]/30 dark:bg-[#39745C]/10'}`}>
+                  <div className="flex items-center gap-2 text-xs font-semibold"><ShieldCheck className="h-4 w-4" /> {finalReviewErrors.length ? `${finalReviewErrors.length} checks need attention` : 'All required checks passed'}</div>
+                  <p className="mt-1 text-[10px] leading-relaxed text-neutral-600 dark:text-neutral-400">{finalReviewErrors.length ? 'Resolve each item before saving or submitting. Select an issue to return to the relevant section.' : 'Your challenge meets the current form requirements. Remember to verify all question sources before submission.'}</p>
+                  {finalReviewErrors.length > 0 && <ul className="mt-2 space-y-1">{finalReviewErrors.map((error, index) => <li key={index}><button type="button" onClick={() => focusValidationError(error)} className="text-left text-[10px] font-medium text-red-700 underline decoration-red-300 underline-offset-2 dark:text-red-300">{error} ↗</button></li>)}</ul>}
+                </div>
                 <div className="space-y-3">
                   <div className="rounded-2xl bg-[#F7F7F3] p-5 dark:bg-white/[0.04]"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-[#9A672F] dark:text-[#F3B76B]">{selectedCategory?.name || customCategoryName || 'Challenge'} · {difficulty.toLowerCase()}</p><h3 className="mt-2 font-display text-xl font-semibold">{title || 'Untitled challenge'}</h3><p className="mt-2 max-w-xl text-xs leading-relaxed text-neutral-500">{description || 'Add a description in Basics.'}</p></div><span className="rounded-full bg-white px-3 py-1.5 text-[10px] font-semibold dark:bg-white/10">{visibility === 'PUBLIC' ? 'Public' : 'Private'}</span></div></div>
                   <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Competition</p><p className="mt-2 text-sm font-semibold">{questions.length} questions · {questionTimerSeconds}s timer</p><p className="mt-1 text-xs text-neutral-500">Starts {Number.isFinite(startTimeMs) ? new Date(startTimeMs).toLocaleString() : 'Date not set'}</p><p className="mt-1 text-xs text-neutral-500">Entry: {entryFeeMinor === 0 ? 'Free' : formatMinorCurrency(entryFeeMinor)}</p><p className="mt-1 text-xs text-neutral-500">Registration closes {Number.isFinite(deadlineMs) ? new Date(deadlineMs).toLocaleString() : '—'}</p></div><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Rewards and oversight</p><p className="mt-2 text-sm font-semibold">{firstPct}% / {secondPct}% / {thirdPct}% prize split</p><p className="mt-1 text-xs text-neutral-500">{pointsPerCorrect} points per correct answer</p><p className="mt-1 text-xs text-neutral-500">Reviewer: {reviewer?.displayName || 'Not assigned'}</p><p className="mt-1 text-xs text-neutral-500">Moderator: {moderator?.displayName || 'Not assigned'}</p></div></div>
