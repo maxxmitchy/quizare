@@ -1,9 +1,12 @@
-import { createApp } from "./app.js";
+import { createApp, getFirebaseAdminStartupInfo } from "./app.js";
 import { config } from "./config.js";
 
 const app = createApp();
 const server = app.listen(config.port, "0.0.0.0", () => {
-  console.info(`QUIZARE API listening on port ${config.port} (${config.nodeEnv}).`);
+  const startupInfo = getFirebaseAdminStartupInfo();
+  console.info(
+    `QUIZARE API listening on port ${config.port} (${config.nodeEnv}) [firebaseAdminMode=${startupInfo.credentialMode}, projectId=${startupInfo.projectId}].`
+  );
 });
 
 const shutdown = (signal: string) => {

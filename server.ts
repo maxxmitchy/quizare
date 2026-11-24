@@ -11,23 +11,31 @@ const rootDir = import.meta.dirname;
 const isProduction = process.env.NODE_ENV === "production";
 const distDir = path.resolve(rootDir, "dist");
 
-async function loadBackendApi(): Promise<{ mountQuizareApi: MountApiFn }> {
+type BackendAppModule = {
+  mountQuizareApi: MountApiFn;
+  getFirebaseAdminStartupInfo: () => {
+    credentialMode: "service_account" | "adc";
+    projectId: string;
+  };
+};
+
+async function loadBackendApi(): Promise<BackendAppModule> {
   const compiledAppPath = path.resolve(rootDir, "backend/dist/app.js");
   if (isProduction && fs.existsSync(compiledAppPath)) {
-    return (await import("./backend/dist/app.js")) as { mountQuizareApi: MountApiFn };
+    return (await import("./backend/dist/app.js")) as BackendAppModule;
   }
 
   try {
-    return (await import("./backend/src/app.ts")) as { mountQuizareApi: MountApiFn };
+    return (await import("./backend/src/app.ts")) as BackendAppModule;
   } catch (error) {
     if (fs.existsSync(compiledAppPath)) {
-      return (await import("./backend/dist/app.js")) as { mountQuizareApi: MountApiFn };
+      return (await import("./backend/dist/app.js")) as BackendAppModule;
     }
     throw error;
   }
 }
 
-const { mountQuizareApi } = await loadBackendApi();
+const { mountQuizareApi, getFirebaseAdminStartupInfo } = await loadBackendApi();
 
 let viteServer: { close: () => Promise<void> } | null = null;
 
@@ -54,8 +62,9 @@ const port = resolveServerPort(process.argv.slice(2), process.env);
 const host = resolveServerHost(process.argv.slice(2), process.env);
 
 const server = app.listen(port, host, () => {
+  const startupInfo = getFirebaseAdminStartupInfo();
   console.info(
-    `QUIZARE full-stack server listening on http://${host}:${port} (${isProduction ? "production" : "development"}).`
+    `QUIZARE full-stack server listening on http://${host}:${port} (${isProduction ? "production" : "development"}) [firebaseAdminMode=${startupInfo.credentialMode}, projectId=${startupInfo.projectId}].`
   );
 });
 

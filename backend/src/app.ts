@@ -3,7 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { config } from "./config.js";
-import { adminDb } from "./firebase.js";
+import { adminDb, credentialMode } from "./firebase.js";
 import { createHealthRouter, type FirestoreReadinessProbe } from "./routes/health.js";
 import { meRouter } from "./routes/me.js";
 import { quizzesRouter } from "./routes/quizzes.js";
@@ -173,4 +173,14 @@ export const createApp = (dependencies: AppDependencies = {}) => {
 
   return app;
 };
+
+export function getFirebaseAdminStartupInfo(): {
+  credentialMode: "service_account" | "adc";
+  projectId: string;
+} {
+  return {
+    credentialMode,
+    projectId: config.projectId,
+  };
+}
 

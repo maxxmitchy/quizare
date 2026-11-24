@@ -136,6 +136,15 @@ describe("Firebase Admin credential resolution and initialization", () => {
     assert.deepEqual(resolved, { mode: "adc", projectId: "quizare-prod" });
   });
 
+  it("allows ADC in production only when FIREBASE_USE_ADC=true is explicitly configured", () => {
+    const resolved = resolveAdminInitConfig({
+      env: { FIREBASE_USE_ADC: "true" },
+      projectId: "quizare-prod",
+      nodeEnv: "production",
+    });
+    assert.deepEqual(resolved, { mode: "adc", projectId: "quizare-prod" });
+  });
+
   it("initializes Firebase Admin Auth and Firestore (default) from FIREBASE_SERVICE_ACCOUNT_JSON", () => {
     const secretJson = createSyntheticServiceAccount();
     const services = initializeQuizareAdmin({
