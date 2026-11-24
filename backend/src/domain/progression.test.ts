@@ -25,7 +25,7 @@ describe("progression domain", () => {
     assert.equal(earned[1]?.earned, false);
   });
   it("caps locked milestone progress at one hundred percent", () => {
-    const result = calculateMilestoneProgress([valid.milestones[0]], { quizzesCompleted: 9, quizzesWon: 0 }, []);
+    const result = calculateMilestoneProgress([{ id: "first_quiz", title: "First quiz", description: "Complete your first eligible quiz.", event: "QUIZZES_COMPLETED", threshold: 1 }], { quizzesCompleted: 9, quizzesWon: 0 }, []);
     assert.equal(result[0]?.progressPercent, 100);
     assert.equal(result[0]?.earned, false);
   });
