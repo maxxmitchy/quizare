@@ -13,10 +13,10 @@ A hidden navigation item is not authorization. A React view check is not authori
 
 | View / action | Anonymous | Signed-in participant | Creator | Reviewer | Moderator | Admin |
 |---|---|---|---|---|---|---|
-| Arena / Discover | Allow | Allow | Allow | Allow | Allow | Allow |
+| Discover / Discover | Allow | Allow | Allow | Allow | Allow | Allow |
 | Public quiz details | Public eligible metadata | Allow | Allow | Allow | Allow | Allow |
 | Register | Sign-in required | Verified + eligible | Verified + eligible | Verified + eligible | Verified + eligible | Verified + eligible |
-| Live Arena | Deny | Own eligible registered attempt | Same participant rules | Same | Same | Same |
+| Live Discover | Deny | Own eligible registered attempt | Same participant rules | Same | Same | Same |
 | Results | Public/finalized only | Own + public finalized | Same | Same | Same | Same |
 | Create wizard | Deny | Allow after required verification | Allow | Allow | Allow | Allow |
 | Creator pipeline | Deny | Own records only | Own records only | Own records only | Own + explicitly authorized scope | Authorized admin scope |
@@ -24,7 +24,7 @@ A hidden navigation item is not authorization. A React view check is not authori
 | Moderator workspace | Deny | Deny | Deny unless assigned | Deny unless assigned | Assigned/global scope | Global moderation scope |
 | Discussions browse | Public where supported | Allow | Allow | Allow | Allow | Allow |
 | Post/reply/follow/report | Deny | Allow | Allow | Allow | Allow | Allow |
-| My Game / Player Profile | Deny | Own account | Own account | Own account | Own account | Own account + explicit admin tools |
+| My Dashboard / Profile | Deny | Own account | Own account | Own account | Own account | Own account + explicit admin tools |
 | Governance console | Deny | Deny | Deny | Deny | Moderator capabilities | Admin capabilities |
 
 Role interpretation:
@@ -41,12 +41,12 @@ Centralize access policy in one well-tested policy function. Do not scatter inco
 The guard must:
 1. Wait for Firebase auth and trusted profile/claims hydration.
 2. Deny access while auth is unresolved; protected content must not flash.
-3. Require authentication for Create, My Game and Player Profile.
+3. Require authentication for Create, My Dashboard and Profile.
 4. Require verified email before entering Create if all quiz API operations already require verified email.
 5. Require a global claim or actual assigned resource for reviewer/moderator views.
 6. Require ADMIN or MODERATOR for governance console, then restrict tabs/actions individually.
-7. Preserve public Arena and eligible public details.
-8. Redirect unauthorized visitors to Arena and show a concise sign-in/access message.
+7. Preserve public Discover and eligible public details.
+8. Redirect unauthorized visitors to Discover and show a concise sign-in/access message.
 9. Return to requested destination after sign-in only if still authorized.
 10. Re-check after sign-out, token refresh, role revocation and suspension.
 
@@ -55,8 +55,8 @@ The guard must:
 - CreatorWorkspace must not render wizard or draft data unless route policy is satisfied.
 - ReviewModerationView distinguishes assigned reviewer access from moderator access; global role checks alone are insufficient.
 - AdminConsoleView retains per-capability checks for every tab/action.
-- My Game and Player Profile remain scoped to the signed-in UID; public profile discovery is not implemented by this route.
-- LiveArenaView verifies eligible registration/attempt before rendering or submitting.
+- My Dashboard and Profile remain scoped to the signed-in UID; public profile discovery is not implemented by this route.
+- LiveDiscoverView verifies eligible registration/attempt before rendering or submitting.
 - Auth and navigation controls do not expose privileged actions.
 
 ## 5. Backend and data enforcement
@@ -68,7 +68,7 @@ API tests must cover 401 unauthenticated, 403 unauthorized/suspended and authori
 ## 6. Sign-out requirements
 
 - Sign out is visible from Account on desktop and mobile.
-- It calls Firebase Auth signOut, clears user-specific in-memory workspace state and returns to public Arena.
+- It calls Firebase Auth signOut, clears user-specific in-memory workspace state and returns to public Discover.
 - Protected views cannot remain visible or be reached through stale state after sign-out.
 - Show concise confirmation and expose Sign in again.
 - Test the complete sign-out lifecycle.
