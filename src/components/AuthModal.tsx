@@ -148,6 +148,16 @@ export const AuthModal: React.FC = () => {
               </div>
               <button
                 type="button"
+                onClick={() => {
+                  setAuthModalOpen(false);
+                  navigate('dashboard');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
+              >
+                View Profile
+              </button>
+              <button
+                type="button"
                 onClick={signOutUser}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
               >
@@ -199,8 +209,10 @@ export const AuthModal: React.FC = () => {
           </div>
         )}
 
-        {/* Firebase Authentication Controls */}
-        <div className="mt-4 space-y-4">
+        {!currentUser && (
+          <>
+            {/* Firebase Authentication Controls */}
+            <div className="mt-4 space-y-4">
           <button
             type="button"
             disabled={submitting}
@@ -333,7 +345,9 @@ export const AuthModal: React.FC = () => {
                     : 'Send Recovery Email'}
             </button>
           </form>
-        </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
