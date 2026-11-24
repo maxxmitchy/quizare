@@ -128,11 +128,11 @@ QUIZARE is a competitive knowledge arena where anyone can host verified quizzes,
 
 ---
 
-### Phase 6 — Live Competition Arena, FairPlay & Scoring Engine
+### Phase 6 — Live Competition Discover, FairPlay & Scoring Engine
 **Status:** `VERIFIED`  
 **Objective:** Build the distraction-free timed competition interface, FairPlay integrity framework, scoring calculator, tie-breaker, and verified leaderboard.
 
-- [x] Build distraction-free `LiveArenaView` (5–10s prominent countdown, progress bar, lock-on-submit, 0s auto-lock & missed state, no back-navigation, no pause, offline/reconnect queue)
+- [x] Build distraction-free `LiveDiscoverView` (5–10s prominent countdown, progress bar, lock-on-submit, 0s auto-lock & missed state, no back-navigation, no pause, offline/reconnect queue)
 - [x] Implement `src/domain/fairplay.ts` (deterministic per-session question/option shuffling, response timing telemetry, repeated focus-loss recorder without auto-disqualification, duplicate session detection, post-competition risk score for moderator review + appeal support)
 - [x] Implement `src/domain/scoring.ts` (consistent scoring, tie-breaking rules, unresolved tie escalation, remainder-safe 50/30/20 minor-unit allocation)
 - [x] Build `ResultsLeaderboardView` with 1st/2nd/3rd podium, verified standings, and post-quiz question explanations
@@ -244,7 +244,7 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - **2026-11-23 (Persistent member profile foundation):** Added authenticated API profile provisioning/editing, transactional username ownership, profile validation tests, email verification resend, and a persistent profile editor. Browser clients can no longer create or edit public profile documents; Firebase custom claims remain the only source of privileged roles. Local verification pending.
 - **2026-11-23 (Persistent quiz lifecycle delivery):** Added Cloud Run API endpoints for atomic quiz creation with protected answer keys, creator/reviewer/moderator workspaces, reviewer decisions, moderation approval and registration opening. Added authenticated member directory, frontend API adapter, Firestore official-category seed command, backend domain tests, and tightened Firestore rules so browser clients cannot write quiz lifecycle records, question pools, answer keys, review/moderation decisions or invitation secrets. Local backend/frontend/emulator verification pending.
 - **2026-11-23 (Security baseline verified):** Firestore Emulator authorization suite passed 15/15 tests; rules lint, TypeScript, 4 domain tests, and production build passed. Replaced the previous timestamp helper with native `request.time.toMillis()` and corrected the emulator query import.
-- **2026-11-23 (Premium Discovery implementation):** Replaced the previous dense competition directory with a quiz-first experience: editorial hero, live listing pulse, Discover/Create/Discuss actions, searchable and filterable public tournaments, invite-only private challenge area, and community discussion preview. TypeScript, domain tests, and production build passed locally.
+- **2026-11-23 (Premium Discovery implementation):** Replaced the previous dense competition directory with a quiz-first experience: editorial hero, live listing pulse, Discover/Create/Discuss actions, searchable and filterable public quizzes and competitions, invite-only private challenge area, and community discussion preview. TypeScript, domain tests, and production build passed locally.
 - **2026-11-23 (Production API foundation):** Selected Cloud Run, Paystack-first, controlled beta. Added the isolated backend service, Dockerfile, Firebase Admin initialization, revocation-aware Firebase ID-token middleware, health and identity routes, API security middleware, tests, and deployment documentation. Local backend verification and Cloud Run deployment are pending.
 - **2026-11-23 (Guided Creator Studio implementation):** Replaced the former three-screen creator form with six stages—Basics, Competition, Questions, Rewards, People, and Publish—while preserving domain validation, independent review/moderation, private invite codes, prize split, and draft/submission actions. Committed to `main`; local verification and end-to-end testing pending.
 
@@ -308,7 +308,7 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 **Experience principles**
 - Quiz discovery is the primary product experience; avoid turning the homepage into a generic analytics dashboard.
 - The first actions are **Discover**, **Create**, and **Join**.
-- Separate **Public Tournaments** from **Private Challenges** so users immediately understand the difference.
+- Separate **Public Quiz or Competitions** from **Private Challenges** so users immediately understand the difference.
 - Maintain the dual light/dark themes, Plus Jakarta Sans / DM Sans / JetBrains Mono typography, generous whitespace, restrained hairlines, clear hierarchy, and mobile-first behavior.
 - Keep the primary navigation concise and consistent across desktop and mobile.
 - Support quizzes across multiple education and professional fields, not only pharmacy or healthcare.
@@ -327,12 +327,12 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - Registration closes 24 hours before the scheduled start.
 - Top three reward positions with transparent prize allocation.
 - Independent reviewer and moderator; creator cannot approve their own quiz.
-- Public tournaments and private invite-only challenges.
+- Public quizzes and competitions and private invite-only challenges.
 - Discussions remain useful to learning and competition, without exposing live answer keys.
 
 **Implementation sequence**
 1. Finish and runtime-verify the security baseline.
-2. [IN PROGRESS] Rework Discovery into a premium quiz-first home with clear Public Tournaments / Private Challenges lanes and strong Discover / Create actions. Initial implementation is committed; local type/build and responsive journey verification are pending.
+2. [IN PROGRESS] Rework Discovery into a premium quiz-first home with clear Public Quiz or Competitions / Private Challenges lanes and strong Discover / Create actions. Initial implementation is committed; local type/build and responsive journey verification are pending.
 3. [IN PROGRESS] Replace the dense creator form/workspace with the six-step guided creation flow. Initial implementation is committed; local type/build and full creation-journey verification are pending.
 4. Refine quiz detail, transparent checkout, registration states, and invitation handling.
 5. Polish the live arena, results, leaderboard, and answer explanations.
@@ -360,7 +360,7 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 ### Discovery redesign and overflow correction — November 2026
 
 - [x] Replace the generic welcome hero with an editorial QUIZARE front cover: distinctive positioning, live arena signals, and a real featured challenge noticeboard.
-- [x] Add a subject-discovery rail that lets visitors choose a discipline and jump directly into matching tournaments.
+- [x] Add a subject-discovery rail that lets visitors choose a discipline and jump directly into matching quizzes and competitions.
 - [x] Correct the private-challenge panel's mobile intrinsic sizing: `min-w-0`, `max-w-full`, responsive type, contained overflow, and stacked action controls.
 - [x] Constrain the application shell and root viewport so oversized descendants cannot widen the page.
 - [ ] Verify the reported 362px viewport and 320px/375px/390px widths in a real browser.
@@ -443,18 +443,18 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 **Status:** IN PROGRESS  
 **Objective:** Transform QUIZARE from a conventional website layout into a coherent competitive arena experience while preserving every existing product capability.
 
-- [x] Define the game experience blueprint, visual language, navigation principles and functional invariants in docs/GAME_EXPERIENCE_BLUEPRINT.md.
+- [x] Define the game experience blueprint, visual language, navigation principles and functional invariants in docs/GAME_EPointsERIENCE_BLUEPRINT.md.
 - [x] Specify the complete screen journey in docs/SCREEN_DESIGN_SPEC.md.
 - [x] Define route-level access policy, role/assignment rules and sign-out requirements in docs/ROUTE_ACCESS_POLICY.md.
 - [x] Add a centralized protected-view access policy and unit tests.
 - [x] Block anonymous access to creator, member, live-arena and governance views through centralized navigation policy.
 - [x] Require verified email before entering the quiz creation wizard.
-- [x] Clear private in-memory workspace state and return to Arena on Firebase sign-out.
+- [x] Clear private in-memory workspace state and return to Discover on Firebase sign-out.
 - [x] Expose Sign out in desktop and mobile navigation.
 - [x] Add a creator-wizard access fallback and access-aware desktop/mobile navigation; assigned reviewer/moderator visibility is based on global role or known quiz assignment.
-- [x] Begin Arena redesign: competitive-first hero, tournament language, and remove the duplicate discipline-chip strip so discipline selection appears once.
-- [ ] Redesign tournament details as a focused Lobby without changing registration behavior.
-- [ ] Redesign Live Arena, Results, Player Hub and Rankings as one coherent game journey.
+- [x] Begin Discover redesign: competitive-first hero, quiz or competition language, and remove the duplicate discipline-chip strip so discipline selection appears once.
+- [ ] Redesign quiz or competition details as a focused Details without changing registration behavior.
+- [ ] Redesign Live Discover, Results, Dashboard and Rankings as one coherent game journey.
 - [ ] Redesign Creator and Governance workspaces while preserving their existing workflows.
 - [ ] Run full typecheck, build, unit, security and browser regression suites at desktop and mobile breakpoints.
 
@@ -465,70 +465,70 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 
 ## Phase 10 — Competitive Game Experience Transformation
 **Status:** DESIGN SPECIFIED / IMPLEMENTATION IN PROGRESS  
-**Product direction:** Competitive quiz game with seasons, levels, XP, achievements, player profiles, tournaments and leaderboards.
+**Product direction:** Competitive quiz game with assessment periods, levels, Points, achievements, participant profiles, quizzes and competitions and leaderboards.
 
 ### Approved design documents
-- [x] `docs/GAME_EXPERIENCE_BLUEPRINT.md` — overall competitive game identity, player loop, visual direction and delivery stages.
-- [x] `docs/SCREEN_DESIGN_SPEC.md` — Arena, Lobby, Live Match, Results, Rankings, Player Hub, Profile, Season, Creator and Governance screens.
-- [x] `docs/GAME_SYSTEMS_SPEC.md` — season model, XP ledger, level curve, achievements, profile privacy and leaderboard separation.
+- [x] `docs/GAME_EPointsERIENCE_BLUEPRINT.md` — overall competitive game identity, participant loop, visual direction and delivery stages.
+- [x] `docs/SCREEN_DESIGN_SPEC.md` — Discover, Details, Live Quiz, Results, Rankings, Dashboard, Profile, Assessment period, Creator and Governance screens.
+- [x] `docs/GAME_SYSTEMS_SPEC.md` — assessment period model, Points ledger, level curve, achievements, profile privacy and leaderboard separation.
 - [x] `docs/ROUTE_ACCESS_POLICY.md` — route/view access, role/assignment policy and sign-out behavior.
 
 ### Implementation stages
 - [x] Add a render-boundary access check for protected views and live-match registration, in addition to navigation-time checks. End-to-end browser verification remains open.
-- [ ] B. Complete the Arena game hub redesign and verify responsive states (initial competitive-first layout and duplicate discipline strip removal are committed).
-- [ ] C. Redesign Tournament Lobby, Live Arena and Results as one match journey.
-- [ ] D. Redesign tournament and season Rankings with clear score/XP separation.
-- [ ] E. Build Player Hub and persistent Player Profile experience.
-- [ ] F. Implement season, XP, level and achievement backend systems only after the balancing decisions below are approved.
+- [ ] B. Complete the Discover discovery hub redesign and verify responsive states (initial competitive-first layout and duplicate discipline strip removal are committed).
+- [ ] C. Redesign Quiz or Competition Details, Live Discover and Results as one match journey.
+- [ ] D. Redesign quiz or competition and assessment period Rankings with clear score/Points separation.
+- [ ] E. Build Dashboard and persistent Profile experience.
+- [ ] F. Implement assessment period, Points, level and achievement backend systems only after the balancing decisions below are approved.
 - [ ] G. Redesign Creator Studio, Reviewer, Moderator, Admin and Community surfaces without changing their existing capabilities.
 - [ ] H. Run full desktop/mobile visual, accessibility, authorization, security and regression verification.
 
 ### Game-system decisions required before backend activation
-- [ ] Season cadence, dates and naming.
-- [ ] Season points aggregation formula and tie-breaks.
-- [ ] XP award events, values, caps and anti-farming controls.
-- [ ] Level thresholds and level titles.
-- [ ] Achievement catalog and exact criteria.
+- [ ] Assessment period cadence, dates and naming.
+- [ ] Assessment period points aggregation formula and tie-breaks.
+- [ ] Points award events, values, caps and anti-farming controls.
+- [ ] Progress level thresholds and level titles.
+- [ ] Milestone catalog and exact criteria.
 - [ ] Streak decision and qualifying-day rules.
-- [ ] Player profile public/private visibility defaults.
+- [ ] Participant profile public/private visibility defaults.
 - [ ] All-time leaderboard metric or decision to omit it.
 
-**Non-negotiable invariants:** Tournament score/rank remains based on the trusted competition scoring engine. XP/level/achievements never change match outcomes. Season standings use a separately approved formula over eligible finalized results. All progression writes are backend-authoritative, idempotent and auditable. No fake progression data or invented season state.
+**Non-negotiable invariants:** Quiz or Competition score/rank remains based on the trusted competition scoring engine. Points/level/achievements never change match outcomes. Assessment period standings use a separately approved formula over eligible finalized results. All progression writes are backend-authoritative, idempotent and auditable. No fake progression data or invented assessment period state.
 
 
 ### Implementation checkpoint — 24 November 2026
 
-- [x] `src/App.tsx`: enforce protected-view policy again at the render boundary so changing `activeView` through a non-navigation path cannot expose a protected workspace. Live Arena also requires a registration matching the selected quiz and signed-in member.
-- [x] `src/components/Navbar.tsx`: add a Rankings destination and rename the member destination to My Game; preserve role-aware Creator, Review and Governance navigation and desktop/mobile sign-out.
-- [x] `src/components/DiscoveryView.tsx`: shift the Arena hero toward tournament participation and remove the duplicate top-level discipline selector; the tournament list retains one discipline selector.
+- [x] `src/App.tsx`: enforce protected-view policy again at the render boundary so changing `activeView` through a non-navigation path cannot expose a protected workspace. Live Discover also requires a registration matching the selected quiz and signed-in member.
+- [x] `src/components/Navbar.tsx`: add a Rankings destination and rename the member destination to My Dashboard; preserve role-aware Creator, Review and Governance navigation and desktop/mobile sign-out.
+- [x] `src/components/DiscoveryView.tsx`: shift the Discover hero toward quiz or competition participation and remove the duplicate top-level discipline selector; the quiz or competition list retains one discipline selector.
 - [ ] Local typecheck, frontend tests, backend tests, Firestore/Auth emulator suites and production build after pulling these commits.
 - [ ] Browser verification of anonymous, participant, creator, reviewer, moderator and administrator view-entry journeys.
-- [ ] Complete Arena cards, Lobby, match, results, rankings and player hub/profile visual redesign.
+- [ ] Complete Discover cards, Details, match, results, rankings and participant hub/profile visual redesign.
 
-**Checkpoint status:** First implementation slice committed directly to `main`; verification is pending. No XP, season points, levels or achievements have been fabricated or activated.
+**Checkpoint status:** First implementation slice committed directly to `main`; verification is pending. No Points, assessment period points, levels or achievements have been fabricated or activated.
 
 ### Core match journey implementation — 24 November 2026
 
-- [x] **Tournament Lobby:** introduce a clear pre-match identity and preparation message; strengthen match briefing and registration panels without removing invite-code handling, eligibility checks, registration actions, fee transparency or discussion threads.
-- [x] **Live Arena:** apply the premium QUIZARE match visual language; emphasize question progress, server-synchronized timer, accessible answer cards and FairPlay/session status. Preserve server-authoritative attempt creation, answer submission, timeout behavior, reconnect recovery and focus-loss telemetry.
-- [x] **Match completion:** present the server-returned score and answer summary with an explicit pending-verification message; provide direct paths to results and back to the Arena. Do not imply final rank or progression awards.
-- [x] **Results and tournament rankings:** clarify official standings and finality, improve podium rank distinction and score legibility, and preserve moderator review, tie resolution, FairPlay appeals and server-finalization actions.
+- [x] **Quiz or Competition Details:** introduce a clear pre-match identity and preparation message; strengthen match briefing and registration panels without removing invite-code handling, eligibility checks, registration actions, fee transparency or discussion threads.
+- [x] **Live Discover:** apply the premium QUIZARE match visual language; emphasize question progress, server-synchronized timer, accessible answer cards and FairPlay/session status. Preserve server-authoritative attempt creation, answer submission, timeout behavior, reconnect recovery and focus-loss telemetry.
+- [x] **Quiz completion:** present the server-returned score and answer summary with an explicit pending-verification message; provide direct paths to results and back to the Discover. Do not imply final rank or progression awards.
+- [x] **Results and quiz or competition rankings:** clarify official standings and finality, improve podium rank distinction and score legibility, and preserve moderator review, tie resolution, FairPlay appeals and server-finalization actions.
 - [ ] Pull the implementation and run frontend TypeScript, frontend unit tests, backend tests, Firestore rules/emulator tests, Auth+Firestore authorization tests and production build.
-- [ ] Verify Lobby → free registration → Live Arena → submitted result → pending/official standings with real configured API data.
+- [ ] Verify Details → free registration → Live Discover → submitted result → pending/official standings with real configured API data.
 - [ ] Verify 320px, 375px, 390px, tablet and desktop layouts, keyboard navigation, focus visibility and reduced-motion behavior.
 
-**Status:** The core visual implementation is committed directly to `main`. Compilation, automated regression and browser journey verification remain pending. No scoring rules, result authority, season formula, XP, levels, achievements, paid entry or prize settlement were changed or activated.
+**Status:** The core visual implementation is committed directly to `main`. Compilation, automated regression and browser journey verification remain pending. No scoring rules, result authority, assessment period formula, Points, levels, achievements, paid entry or prize settlement were changed or activated.
 
-### Player Hub and Profile implementation — 24 November 2026
+### Dashboard and Profile implementation — 24 November 2026
 
-- [x] **My Game / Player Hub:** restyle the signed-in dashboard as the player's home, with next-action priority, registered competitions, verified results, account activity and creator/governance entry points retained.
-- [x] **Lifecycle-aware competition actions:** registered events open their Lobby before the match and enter Live Arena only when the competition is actually LIVE.
-- [x] **Player Profile:** add a dedicated authenticated profile screen with persistent display name, handle and bio editing through the existing trusted profile API; show account-backed play/win counts and only server-published verified match history.
-- [x] **Achievements and progression honesty:** display only persisted achievement records. Clearly explain that XP, levels and seasons are not active yet rather than fabricating progress.
+- [x] **My Dashboard:** restyle the signed-in dashboard as the participant's home, with next-action priority, registered competitions, verified results, account activity and creator/governance entry points retained.
+- [x] **Lifecycle-aware competition actions:** registered events open their Details before the match and enter Live Discover only when the competition is actually LIVE.
+- [x] **Profile:** add a dedicated authenticated profile screen with persistent display name, handle and bio editing through the existing trusted profile API; show account-backed play/win counts and only server-published verified quiz history.
+- [x] **Milestones and progression honesty:** display only persisted achievement records. Clearly explain that Points, levels and assessment periods are not active yet rather than fabricating progress.
 - [x] **Route protection:** add `profile` to the centralized protected-view policy and render-boundary guard; add policy tests for anonymous denial and authenticated participant access.
 - [x] **Documentation:** update screen design and route access specifications. The current profile is private to its owner; public profile discovery is intentionally not implemented.
 - [ ] Pull and run lint, frontend tests, backend tests, Firestore rules tests, authz tests and production build.
 - [ ] Verify profile fetch/edit/reload persistence with a real authenticated account and verify profile access is blocked after sign-out.
-- [ ] Verify verified match history and achievements render only from authoritative records; check empty states and responsive layouts.
+- [ ] Verify verified quiz history and achievements render only from authoritative records; check empty states and responsive layouts.
 
-**Status:** My Game and the private Player Profile experience are committed to `main`. Automated and authenticated runtime verification remain pending. No XP ledger, level curve, season aggregation, public profile directory, achievements evaluator, payment or prize functionality has been activated.
+**Status:** My Dashboard and the private Profile experience are committed to `main`. Automated and authenticated runtime verification remain pending. No Points ledger, level curve, assessment period aggregation, public profile directory, achievements evaluator, payment or prize functionality has been activated.
