@@ -60,7 +60,6 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   await page.getByRole('button', { name: 'Continue to questions' }).click();
   await expect(page.getByRole('heading', { name: 'Build a great question set.' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Remove question 1' }).click();
   await page.getByLabel('Upload question CSV').setInputFiles({
     name: 'creator-studio-100-questions.csv',
     mimeType: 'text/csv',
