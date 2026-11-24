@@ -16,7 +16,7 @@ const DashboardView = React.lazy(() => import('./components/DashboardView').then
 const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView').then((module) => ({ default: module.AdminConsoleView })));
 
 const QuizareShell: React.FC = () => {
-  const { activeView, theme, toggleTheme, toastMessage, navigate, currentUser, isFirebaseAuthenticated } = useQuizare();
+  const { activeView, theme, toggleTheme, toastMessage } = useQuizare();
 
   return (
     <div className="min-h-screen flex w-full min-w-0 flex-col overflow-x-clip bg-[#FAFAFB] text-[#0F1115] dark:bg-[#090A0D] dark:text-[#F4F5F7]">
