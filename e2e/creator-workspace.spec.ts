@@ -47,8 +47,13 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   await page.getByRole('button', { name: 'Sign in with Email' }).click();
   if ((page.viewportSize()?.width ?? 1440) < 768) {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
-    await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Create', exact: true }).click();
+    const mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
+    // Sign out is rendered only after the auth listener has hydrated the signed-in user.
+    await expect(mobileNavigation.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await mobileNavigation.getByRole('button', { name: 'Create', exact: true }).click();
   } else {
+    // Wait for the authenticated navbar state, not just the Firebase sign-in request.
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
   }
