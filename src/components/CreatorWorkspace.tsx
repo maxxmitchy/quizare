@@ -431,14 +431,14 @@ export const CreatorWorkspace: React.FC = () => {
                 <div className="mb-5 rounded-2xl border border-[#E7D6BE] bg-[#FFFCF6] p-4 dark:border-white/10 dark:bg-white/[0.03]">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><p className="text-xs font-semibold">Generate questions with AI</p><p className="mt-1 text-[10px] leading-relaxed text-neutral-500">Copy the prompt, customize it in your preferred AI tool, download its CSV response, then upload it here.</p></div>
-                    <button type="button" onClick={() => { navigator.clipboard?.writeText(QUESTION_AI_PROMPT); showToast('AI question-generation prompt copied.', 'success'); }} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#172D29] px-3 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Copy className="h-3.5 w-3.5" /> Copy AI prompt</button>
+                    <button type="button" onClick={async () => { try { if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.'); await navigator.clipboard.writeText(QUESTION_AI_PROMPT); showToast('AI question-generation prompt copied.', 'success'); } catch { showToast('Could not access the clipboard. Open the prompt below and copy it manually.', 'error'); } }} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#172D29] px-3 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Copy className="h-3.5 w-3.5" /> Copy AI prompt</button>
                   </div>
                   <details className="mt-3"><summary className="cursor-pointer text-[10px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">View prompt and CSV column requirements</summary><pre className="mt-3 max-h-56 overflow-auto whitespace-pre-wrap rounded-lg bg-white p-3 text-[10px] leading-relaxed text-neutral-600 dark:bg-[#0D1410] dark:text-neutral-300">{QUESTION_AI_PROMPT}</pre></details>
                   <div className="mt-4 flex flex-wrap items-center gap-3">
                     <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-neutral-300 px-3 text-[10px] font-semibold dark:border-white/10"><FileText className="h-3.5 w-3.5" /> Upload question CSV<input className="sr-only" type="file" accept=".csv,text/csv" onChange={async (event) => {
                       const file = event.target.files?.[0]; event.target.value = '';
                       if (!file) return;
-                      if (file.size > 2_000_000) { setCsvImportErrors(['CSV file must be 2 MB or smaller.']); return; }
+                      if (file.size > 2_000_000) { setCsvImportErrors(['CSV file must be 2 MB or smaller.']); setCsvImportCount(0); return; }
                       try {
                         const parsed = parseQuestionCsv(await file.text());
                         const errors = [...parsed.errors];
@@ -455,7 +455,7 @@ export const CreatorWorkspace: React.FC = () => {
                         setQuestionSearch('');
                         setCsvImportErrors([]); setCsvImportCount(imported.length);
                         showToast(`${imported.length} questions imported. Review them before continuing.`, 'success');
-                      } catch (error) { setCsvImportErrors([error instanceof Error ? error.message : 'Unable to read this CSV file.']); }
+                      } catch (error) { setCsvImportErrors([error instanceof Error ? error.message : 'Unable to read this CSV file.']); setCsvImportCount(0); }
                     }} /></label>
                     <span className="text-[10px] text-neutral-500">CSV only · max 2 MB · up to 200 questions total</span>
                     {csvImportCount > 0 && <span className="text-[10px] font-semibold text-[#39745C]">{csvImportCount} imported</span>}
