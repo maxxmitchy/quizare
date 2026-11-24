@@ -40,6 +40,13 @@ test('fails when any required VITE_FIREBASE_* variable is missing or blank', () 
   }
 });
 
+test('rejects Firebase configuration for a non-production project', () => {
+  assert.throws(
+    () => getValidatedFirebaseClientConfig({ ...VALID_ENV, VITE_FIREBASE_PROJECT_ID: 'cryptic-ward-440ks' }),
+    /QUIZARE is configured for quizare-prod/
+  );
+});
+
 test('rejects placeholder values from .env.example', () => {
   assert.throws(
     () =>

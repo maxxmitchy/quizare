@@ -18,7 +18,7 @@ import {
   query,
   where,
 } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
+import { auth, db, firebaseProjectId, firestoreDatabase, googleProvider } from './firebase';
 import { OFFICIAL_CATEGORIES } from '../data/categories';
 import type {
   AchievementRecord,
@@ -38,7 +38,7 @@ import type {
   UserProfile,
   UserRole,
 } from '../types/domain';
-import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile, fetchCommunityWorkspace, createDiscussionThroughApi, addDiscussionCommentThroughApi, toggleDiscussionFollowThroughApi, createReportThroughApi, fetchModerationReportsThroughApi, updateReportThroughApi } from './quizareApi';
+import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile, fetchCommunityWorkspace, createDiscussionThroughApi, addDiscussionCommentThroughApi, toggleDiscussionFollowThroughApi, createReportThroughApi, fetchModerationReportsThroughApi, updateReportThroughApi, isTrustedApiConfigured } from './quizareApi';
 
 export type AppView =
   | 'discover'
@@ -220,6 +220,12 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         totalEarningsMinor: 0,
         emailVerified: fbUser.emailVerified,
       };
+      if (!isTrustedApiConfigured) {
+        setUsers([fallbackProfile]);
+        setAuthReady(true);
+        return;
+      }
+
       try {
         const persisted = await fetchMyProfile();
         if (!active) return;
@@ -258,7 +264,14 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         });
       },
       (err) => {
-        handleFirestoreError(err, OperationType.LIST, 'quizzes');
+        console.error('Public quiz discovery failed. Check that this preview is connected to the intended Firebase project and that its deployed Firestore rules match the repository.', {
+          projectId: firebaseProjectId,
+          databaseId: firestoreDatabase,
+          operationType: 'list',
+          path: 'quizzes',
+          authState: !firebaseUser ? 'signed-out' : firebaseUser.emailVerified ? 'verified' : 'unverified',
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     );
 
@@ -267,7 +280,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Load the authenticated member's private and assigned quiz workspace from the trusted API.
   useEffect(() => {
-    if (!authReady || !firebaseUser) return;
+    if (!authReady || !firebaseUser || !isTrustedApiConfigured) return;
     let active = true;
     void fetchMyRegistrations()
       .then((remoteRegistrations) => { if (active) setRegistrations(remoteRegistrations); })
@@ -305,7 +318,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Hydrate trusted community content and moderation reports for authenticated users.
   useEffect(() => {
-    if (!authReady || !firebaseUser) return;
+    if (!authReady || !firebaseUser || !isTrustedApiConfigured) return;
     let active = true;
     void fetchCommunityWorkspace().then((workspace) => {
       if (!active) return;
@@ -320,7 +333,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Hydrate verified standings for authenticated members from the trusted results API.
   useEffect(() => {
-    if (!authReady || !firebaseUser) return;
+    if (!authReady || !firebaseUser || !isTrustedApiConfigured) return;
     let active = true;
     void fetchMyResults().then(async (results) => {
       const finalizedQuizIds = [...new Set(results.filter((item) => item.finalized).map((item) => item.quizId))];

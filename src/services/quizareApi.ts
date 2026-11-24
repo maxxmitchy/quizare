@@ -1,21 +1,36 @@
-import { auth } from "./firebase";
+import { auth, quizareApiBaseUrl } from "./firebase";
 import type { QuestionFlag, Quiz, QuizAnswerKey, QuizQuestionPublic, QuizRegistration, QuizStatus, UserProfile, DiscussionComment, DiscussionThread, ReportRecord, AuditLogEntry } from "../types/domain";
 
-const API_BASE = (import.meta.env.VITE_QUIZARE_API_URL as string | undefined)?.replace(/\/$/, "");
+const API_BASE = quizareApiBaseUrl;
+
+export const isTrustedApiConfigured = Boolean(API_BASE);
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!API_BASE) throw new Error("The trusted QUIZARE API is not configured. Set VITE_QUIZARE_API_URL before using production workflows.");
   const user = auth.currentUser;
   if (!user) throw new Error("Sign in with a QUIZARE account to continue.");
   const token = await user.getIdToken();
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      ...(init.headers ?? {}),
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        ...(init.headers ?? {}),
+      },
+    });
+  } catch {
+    let apiOrigin = API_BASE;
+    try {
+      apiOrigin = new URL(API_BASE).origin;
+    } catch {
+      // The environment validator already checks this value; retain a safe fallback.
+    }
+    throw new Error(
+      `The trusted QUIZARE API at ${apiOrigin} could not be reached. Check that the API is deployed, the URL is correct, and its CORS allowlist includes this app's origin.`
+    );
+  }
   const payload = await response.json().catch(() => ({})) as {
     error?: { message?: string };
     message?: string;

@@ -64,6 +64,11 @@ export function getValidatedFirebaseClientConfig(
   const apiKey = String(env.VITE_FIREBASE_API_KEY).trim();
   const authDomain = String(env.VITE_FIREBASE_AUTH_DOMAIN).trim();
   const projectId = String(env.VITE_FIREBASE_PROJECT_ID).trim();
+  if (projectId !== 'quizare-prod') {
+    throw new Error(
+      `Invalid VITE_FIREBASE_PROJECT_ID: QUIZARE is configured for quizare-prod, not "${projectId}". Check the AI Studio or local environment variables.`
+    );
+  }
   const storageBucket = String(env.VITE_FIREBASE_STORAGE_BUCKET).trim();
   const appId = String(env.VITE_FIREBASE_APP_ID).trim();
 

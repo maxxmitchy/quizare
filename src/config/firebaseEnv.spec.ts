@@ -29,6 +29,13 @@ describe('Firebase frontend environment validation', () => {
     }
   });
 
+  it('rejects a Firebase project other than the authoritative production project', () => {
+    expect(() => getValidatedFirebaseClientConfig({
+      ...VALID_ENV,
+      VITE_FIREBASE_PROJECT_ID: 'cryptic-ward-440ks',
+    })).toThrow(/QUIZARE is configured for quizare-prod/);
+  });
+
   it('rejects placeholder template values', () => {
     expect(() =>
       getValidatedFirebaseClientConfig({

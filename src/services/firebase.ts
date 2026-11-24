@@ -1,14 +1,24 @@
-import { initializeApp } from 'firebase/app';
+import { getApps, initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import { getValidatedFirebaseClientConfig } from '../config/firebaseEnv';
 
-const { firebaseConfig, firestoreDatabaseId } = getValidatedFirebaseClientConfig(
+const validatedConfig = getValidatedFirebaseClientConfig(
   import.meta.env as unknown as Record<string, unknown>
 );
+const { firebaseConfig, firestoreDatabaseId } = validatedConfig;
 
-const app = initializeApp(firebaseConfig);
+const existingDefaultApp = getApps().find((candidate) => candidate.name === '[DEFAULT]');
+if (existingDefaultApp && existingDefaultApp.options.projectId !== firebaseConfig.projectId) {
+  throw new Error(
+    `Firebase app is already initialized for project "${existingDefaultApp.options.projectId}"; QUIZARE expects "${firebaseConfig.projectId}".`
+  );
+}
+const app = existingDefaultApp ?? initializeApp(firebaseConfig);
 
+export const firebaseProjectId = firebaseConfig.projectId;
+export const firestoreDatabase = firestoreDatabaseId;
+export const quizareApiBaseUrl = validatedConfig.apiBaseUrl;
 export const db =
   firestoreDatabaseId === '(default)'
     ? getFirestore(app)

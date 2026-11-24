@@ -11,6 +11,8 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
+  where,
   serverTimestamp,
   setDoc,
   type Firestore,
@@ -57,6 +59,7 @@ const seed = async () => {
     const db = context.firestore();
 
     await setDoc(doc(db, 'quizzes/quiz_public_draft'), quizFixture('quiz_public_draft', 'PUBLISHED'));
+    await setDoc(doc(db, 'quizzes/quiz_private'), quizFixture('quiz_private', 'PUBLISHED', { visibility: 'PRIVATE' }));
     await setDoc(doc(db, 'quizzes/quiz_open_paid'), quizFixture('quiz_open_paid', 'REGISTRATION_OPEN'));
     await setDoc(
       doc(db, 'quizzes/quiz_open_free'),
@@ -140,6 +143,28 @@ beforeEach(async () => {
 
 after(async () => {
   await env?.cleanup();
+});
+
+test('signed-out visitors can list only public quizzes', async () => {
+  const db = env.unauthenticatedContext().firestore();
+  const snapshot = await assertSucceeds(
+    getDocs(query(collection(db, 'quizzes'), where('visibility', '==', 'PUBLIC')))
+  );
+  assert.ok(snapshot.docs.length > 0);
+  assert.ok(snapshot.docs.every((item) => item.data().visibility === 'PUBLIC'));
+});
+
+test('unverified signed-in members can discover public quizzes without gaining private quiz access', async () => {
+  const db = env.authenticatedContext('unverified_member', {
+    email: 'unverified@example.com',
+    email_verified: false,
+  }).firestore();
+  const snapshot = await assertSucceeds(
+    getDocs(query(collection(db, 'quizzes'), where('visibility', '==', 'PUBLIC')))
+  );
+  assert.ok(snapshot.docs.length > 0);
+  assert.ok(snapshot.docs.every((item) => item.data().visibility === 'PUBLIC'));
+  await assertFails(getDoc(doc(db, 'quizzes/quiz_private')));
 });
 
 test('unregistered participant cannot read public quiz questions before the live round', async () => {

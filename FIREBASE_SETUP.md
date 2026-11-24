@@ -108,3 +108,29 @@ The trusted API is a separate service from the Vite frontend. AI Studio's fronte
 Billing and Cloud Run deployment are intentionally deferred. When authorized, deploy the backend in `europe-west3`, set `NODE_ENV=production`, `FIREBASE_PROJECT_ID=quizare-prod`, `FIRESTORE_DATABASE_ID=(default)`, and exact `CORS_ORIGINS`. Then set `VITE_QUIZARE_API_URL` in the frontend build environment to the resulting HTTPS API URL.
 
 No service account, billing upgrade, Cloud Run deployment, or payment credentials are provisioned by these instructions.
+
+## 9. AI Studio preview and environment verification
+
+The AI Studio preview must receive the same five public Firebase variables as local Vite development. Configure them in the preview's environment/secrets configuration (not in source code):
+
+- `VITE_FIREBASE_API_KEY`: the Web API key for the existing `Quizare Web` app in `quizare-prod`
+- `VITE_FIREBASE_AUTH_DOMAIN=quizare-prod.firebaseapp.com`
+- `VITE_FIREBASE_PROJECT_ID=quizare-prod`
+- `VITE_FIREBASE_STORAGE_BUCKET=quizare-prod.firebasestorage.app`
+- `VITE_FIREBASE_APP_ID`: the Web App ID for `Quizare Web`
+
+The application now rejects any Firebase project ID other than `quizare-prod` and reports the selected project/database (but never the API key or member email) when public quiz discovery fails. Restart the preview after changing environment variables.
+
+For local development, copy `.env.example` to `.env.local`, replace the API key and app ID placeholders with the values from Firebase Console → Project settings → General → Your apps → Quizare Web, and restart Vite. Keep `VITE_QUIZARE_API_URL` blank until the trusted API is deployed. With it blank, the app supports Firebase-backed public discovery and Firebase Authentication; trusted profile, creation, registration, community, and results workflows remain unavailable and are intentionally not called during startup.
+
+Configure the same five Firebase values as GitHub Actions repository **Variables** (Settings → Secrets and variables → Actions → Variables) so the production-build CI step can validate its environment. These are public client configuration values, not service-account secrets. Never place Firebase Admin credentials or private keys in any `VITE_*` variable.
+
+### Public quiz discovery permission failure
+
+The repository rules intentionally allow the query `where('visibility', '==', 'PUBLIC')` for signed-out and unverified visitors; this does not grant access to private quizzes, question pools, or answer keys. Emulator regression tests cover both signed-out and unverified discovery. If the preview still receives `Missing or insufficient permissions`, compare the logged Firebase project/database with `quizare-prod/(default)`, then deploy the repository rules to the production project only after reviewing the target:
+
+```bash
+firebase deploy --only firestore:rules --project quizare-prod
+```
+
+Do not weaken the rules or use a different Firebase project to bypass the error. A successful local emulator test does not prove the production rules have been deployed.

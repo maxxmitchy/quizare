@@ -393,3 +393,20 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] Once billing is separately authorized, provision a least-privilege Cloud Run runtime identity, deploy, and verify the real readiness probe against `quizare-prod`.
 
 **Status:** Readiness implementation is committed and locally verified. The injected tests verify both successful and failed dependency probes; production IAM/Firestore connectivity remains unverified until a Cloud Run runtime identity is provisioned and deployed. No billing account was linked, no APIs were enabled, and no Cloud Run resources were created.
+
+
+### Firebase environment and discovery hardening — 24 November 2026
+
+- [x] Remove the obsolete committed `firebase-applet-config.json`; the validated Vite environment is the single frontend Firebase configuration source.
+- [x] Enforce the authoritative `quizare-prod` project ID at frontend initialization and reuse the existing default Firebase app safely during hot reload.
+- [x] Share one validated API base URL between Firebase configuration and the trusted API adapter; report network/CORS/service reachability failures with actionable guidance.
+- [x] Skip startup calls to the trusted API while its URL is intentionally unset; authenticated users retain a clearly limited preview instead of generating repeated expected network warnings.
+- [x] Make public Firestore discovery permission failures diagnostic (project, database, auth verification state) without throwing an uncaught error or exposing API keys/member email addresses.
+- [x] Add Firestore Emulator tests proving public quiz discovery works for signed-out and unverified users while private quiz reads remain denied.
+- [x] Document AI Studio/local/GitHub Actions environment configuration and the production rules deployment check.
+- [ ] Pull this commit and run frontend TypeScript, unit tests, Firestore rules lint/emulator tests, and production build locally.
+- [ ] Confirm the AI Studio preview logs `quizare-prod/(default)` and can list public quizzes after the matching Firestore rules are deployed.
+- [ ] Verify the email verification action link separately; frontend environment changes do not repair a malformed server-generated Firebase email action link.
+- [ ] Keep Cloud Run deployment and billing disabled until separately approved.
+
+**Status:** Code and regression coverage committed to `main`; local verification and live Firebase/AI Studio confirmation remain pending. No production Firestore rules deployment, Hosting deployment, Cloud Run deployment, or billing change was performed.
