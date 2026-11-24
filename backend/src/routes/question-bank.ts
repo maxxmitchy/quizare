@@ -85,10 +85,15 @@ questionBankRouter.post("/", async (req, res, next) => {
     ]);
     if (!profile.exists || profile.data()?.suspended === true) return fail(res, 403, "ACCOUNT_NOT_ELIGIBLE", "An active QUIZARE profile is required to contribute questions.");
     if (!category.exists || category.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved discipline.");
+    const normalizedPrompt = prompt.toLocaleLowerCase().replace(/\\s+/g, " ").trim();
+    const possibleDuplicates = await adminDb.collection("question_bank").where("normalizedPrompt", "==", normalizedPrompt).limit(5).get();
+    if (possibleDuplicates.docs.some((doc) => ["PENDING_REVIEW", "CHANGES_REQUESTED", "APPROVED"].includes(String(doc.data().status)))) {
+      return fail(res, 409, "DUPLICATE_QUESTION", "A matching question is already in the store or awaiting review. Search the library before contributing another copy.");
+    }
     const ref = adminDb.collection("question_bank").doc();
     const batch = adminDb.batch();
     batch.create(ref, {
-      id: ref.id, prompt, options, difficulty, categoryId,
+      id: ref.id, prompt, normalizedPrompt, options, difficulty, categoryId,
       categoryName: clean(category.data()?.name, 100), topicTag,
       sourceReference, explanation, status: "PENDING_REVIEW",
       createdBy: user.uid, createdByName: clean(user.name || profile.data()?.displayName, 80) || "QUIZARE member",
