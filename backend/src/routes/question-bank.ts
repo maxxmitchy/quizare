@@ -247,8 +247,13 @@ questionBankRouter.post("/bulk-review", async (req, res, next) => {
   try {
     const user = actor(req);
     if (!isModerator(user)) return fail(res, 403, "MODERATOR_REQUIRED", "Only a moderator can review question-store submissions.");
-    const ids = Array.isArray(req.body?.questionIds)
-      ? [...new Set(req.body.questionIds.filter((value: unknown): value is string => typeof value === "string").map((value: string) => value.trim()).filter(Boolean))]
+    const ids: string[] = Array.isArray(req.body?.questionIds)
+      ? Array.from(new Set<string>(
+          (req.body.questionIds as unknown[])
+            .filter((value): value is string => typeof value === "string")
+            .map((value) => value.trim())
+            .filter((value) => value.length > 0),
+        ))
       : [];
     const decision = req.body?.decision;
     const note = clean(req.body?.note, 800);
