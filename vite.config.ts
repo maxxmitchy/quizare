@@ -18,7 +18,7 @@ export default defineConfig(({mode}) => {
         name: 'validate-firebase-env-on-build',
         apply: 'build',
         buildStart(): void {
-          getValidatedFirebaseClientConfig(env);
+          getValidatedFirebaseClientConfig({ ...env, MODE: mode });
         },
       },
       // Copies src/assets into dist/ so root-relative URLs like
