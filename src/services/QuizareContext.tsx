@@ -437,7 +437,13 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setUsers((previous) => previous.map((user) => user.uid === firebaseUser.uid
       ? { ...user, emailVerified: firebaseUser.emailVerified }
       : user));
-    showToast(firebaseUser.emailVerified ? 'Your email is verified. Competition access is unlocked.' : 'We have not received email verification yet.', firebaseUser.emailVerified ? 'success' : 'neutral');
+    if (firebaseUser.emailVerified) {
+      setAuthModalOpen(false);
+      navigate('dashboard');
+      showToast('Email verified. Welcome to your QUIZARE profile.', 'success');
+      return;
+    }
+    showToast('We have not received email verification yet.', 'neutral');
   };
 
   const signOutUser = async () => {
