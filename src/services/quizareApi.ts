@@ -439,3 +439,26 @@ export interface ApiMyProgression {
 export async function fetchMyProgression(): Promise<ApiMyProgression> {
   return apiRequest<ApiMyProgression>("/v1/progression/me");
 }
+
+export interface ApiProgressionRuleset {
+  id: string;
+  name: string;
+  version: string;
+  status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+  createdAtMs?: number;
+}
+export async function fetchProgressionRulesets(): Promise<ApiProgressionRuleset[]> {
+  return (await apiRequest<{ rulesets: ApiProgressionRuleset[] }>("/v1/progression/admin/rulesets")).rulesets;
+}
+export async function createProgressionRuleset(input: unknown): Promise<{ id: string; status: string; message: string }> {
+  return apiRequest("/v1/progression/admin/rulesets", { method: "POST", body: JSON.stringify(input) });
+}
+export async function activateProgressionRuleset(rulesetId: string): Promise<void> {
+  await apiRequest(`/v1/progression/admin/rulesets/${encodeURIComponent(rulesetId)}/activate`, { method: "POST", body: JSON.stringify({ confirm: true }) });
+}
+export async function disableProgression(): Promise<void> {
+  await apiRequest("/v1/progression/admin/disable", { method: "POST", body: "{}" });
+}
+export async function processFinalizedQuizProgression(quizId: string): Promise<{ processed: number; alreadyProcessed: number; skipped?: boolean; message: string }> {
+  return apiRequest(`/v1/progression/admin/process-quiz/${encodeURIComponent(quizId)}`, { method: "POST", body: "{}" });
+}
