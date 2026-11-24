@@ -435,3 +435,27 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] Set `VITE_QUIZARE_API_URL` to the deployed URL, rebuild/deploy Hosting, and run production acceptance journeys.
 
 **Status:** Deployment preparation is underway. Dockerfile and runbook hardening are committed to `main`; no billing account was linked, no APIs were enabled, and no Cloud Run resources were created. Production deployment remains blocked by the previously stated no-billing decision.
+
+
+---
+
+## Phase 10 — Game Experience Transformation & Access Hardening
+**Status:** IN PROGRESS  
+**Objective:** Transform QUIZARE from a conventional website layout into a coherent competitive arena experience while preserving every existing product capability.
+
+- [x] Define the game experience blueprint, visual language, navigation principles and functional invariants in docs/GAME_EXPERIENCE_BLUEPRINT.md.
+- [x] Specify the complete screen journey in docs/SCREEN_DESIGN_SPEC.md.
+- [x] Define route-level access policy, role/assignment rules and sign-out requirements in docs/ROUTE_ACCESS_POLICY.md.
+- [x] Add a centralized protected-view access policy and unit tests.
+- [x] Block anonymous access to creator, member, live-arena and governance views through centralized navigation policy.
+- [x] Require verified email before entering the quiz creation wizard.
+- [x] Clear private in-memory workspace state and return to Arena on Firebase sign-out.
+- [x] Expose Sign out in desktop and mobile navigation.
+- [ ] Add component-level access-state fallbacks and verify assigned reviewer/moderator access.
+- [ ] Redesign Arena discovery to remove duplicated subject selection and redundant filter rows.
+- [ ] Redesign tournament details as a focused Lobby without changing registration behavior.
+- [ ] Redesign Live Arena, Results, Player Hub and Rankings as one coherent game journey.
+- [ ] Redesign Creator and Governance workspaces while preserving their existing workflows.
+- [ ] Run full typecheck, build, unit, security and browser regression suites at desktop and mobile breakpoints.
+
+**Acceptance criteria:** No protected view flashes for anonymous users; every sensitive operation remains backend-authorized; sign-out is obvious and clears private state; no duplicated subject controls; all existing functions remain available to the correct users.
