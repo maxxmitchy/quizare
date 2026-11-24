@@ -45,20 +45,45 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   await page.getByLabel('Email Address').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in with Email' }).click();
-  if ((page.viewportSize()?.width ?? 1440) < 768) {
+
+  const isMobile = (page.viewportSize()?.width ?? 1440) < 768;
+  let mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
+  if (isMobile) {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
-    const mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
-    // Sign out is rendered only after the auth listener has hydrated the signed-in user.
-    await expect(mobileNavigation.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    // The mobile menu is the authenticated-state signal at narrow viewports.
+    await expect(mobileNavigation.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
     await mobileNavigation.getByRole('button', { name: 'Create', exact: true }).click();
   } else {
-    // Wait for the authenticated navbar state, not just the Firebase sign-in request.
-    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
+    // Wait for the auth listener and profile hydration, which may outlast the sign-in request.
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Create', exact: true }).click();
   }
 
+  // The Auth emulator marks the account verified through REST before browser sign-in.
+  // Firebase's client User can still have a cached emailVerified=false until reload().
+  const accountDialog = page.getByRole('dialog', { name: 'Account & Session' });
+  if (await accountDialog.isVisible().catch(() => false)) {
+    const refreshVerification = accountDialog.getByRole('button', { name: "I've verified — refresh" });
+    if (await refreshVerification.isVisible().catch(() => false)) {
+      await refreshVerification.click();
+      await expect(accountDialog).toBeHidden();
+    } else {
+      await accountDialog.getByRole('button', { name: 'Close account modal' }).click();
+    }
+  }
+
+  // Refreshing verification may route to the dashboard; enter Creator Studio from there.
   const stepsNavigation = page.getByRole('navigation', { name: 'Challenge creation steps' });
+  if (!(await stepsNavigation.isVisible().catch(() => false))) {
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Open navigation menu' }).click();
+      mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
+      await mobileNavigation.getByRole('button', { name: 'Create', exact: true }).click();
+    } else {
+      await page.getByRole('button', { name: 'Create', exact: true }).click();
+    }
+  }
   const competitionStep = stepsNavigation.getByRole('button', { name: /^Competition/ });
   await expect(competitionStep).toBeDisabled();
   await page.getByLabel('Challenge title').fill('Creator Studio 100 Question QA');
