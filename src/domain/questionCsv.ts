@@ -130,7 +130,7 @@ export function parseQuestionCsv(input: string): CsvImportResult {
     if (correctOptionIndex < 0 || correctOptionIndex >= options.length) rowErrors.push('correct_option must be A–F and match a populated option');
     if (!value('explanation') || value('explanation').length > 800) rowErrors.push('explanation is required (maximum 800 characters)');
     if (!value('source_reference') || value('source_reference').length > 280) rowErrors.push('source_reference is required (maximum 280 characters)');
-    if (rawDifficulty && !['FOUNDATIONAL', 'INTERMEDIATE', 'ADVANCED', 'EXPERT'].includes(rawDifficulty)) rowErrors.push('difficulty must be FOUNDATIONAL, INTERMEDIATE, ADVANCED or EXPERT');
+    if (!rawDifficulty || !['FOUNDATIONAL', 'INTERMEDIATE', 'ADVANCED', 'EXPERT'].includes(rawDifficulty)) rowErrors.push('difficulty is required and must be FOUNDATIONAL, INTERMEDIATE, ADVANCED or EXPERT');
     if (rawTimer && (!Number.isInteger(timerSeconds) || timerSeconds! < 5 || timerSeconds! > 10)) rowErrors.push('timer_seconds must be blank or an integer from 5 to 10');
     if (rowErrors.length) errors.push(`Row ${line}: ${rowErrors.join('; ')}.`);
     else questions.push({
