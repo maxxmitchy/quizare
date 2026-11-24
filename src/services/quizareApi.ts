@@ -290,15 +290,20 @@ export interface ApiQuestionBankItem {
   createdAtMs: number;
 }
 
+export interface ApiQuestionBankPage {
+  questions: ApiQuestionBankItem[];
+  nextCursor: string | null;
+  pageSize: number;
+}
+
 export async function fetchQuestionBank(params: {
-  q?: string; categoryId?: string; difficulty?: string; status?: string; mine?: boolean;
-} = {}): Promise<ApiQuestionBankItem[]> {
+  q?: string; categoryId?: string; difficulty?: string; status?: string; mine?: boolean; cursor?: string;
+} = {}): Promise<ApiQuestionBankPage> {
   const query = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== "") query.set(key, String(value));
   });
-  const result = await apiRequest<{ questions: ApiQuestionBankItem[] }>(`/v1/question-bank?${query.toString()}`);
-  return result.questions;
+  return apiRequest<ApiQuestionBankPage>(`/v1/question-bank?${query.toString()}`);
 }
 
 export async function submitQuestionBankItem(input: {
@@ -327,6 +332,13 @@ export async function fetchQuestionBankQuizPayload(id: string): Promise<{
 export async function reviewQuestionBankItem(id: string, decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED", note: string): Promise<{ id: string; status: string; message: string }> {
   return apiRequest(`/v1/question-bank/${encodeURIComponent(id)}/review`, {
     method: "POST", body: JSON.stringify({ decision, note }),
+  });
+}
+
+export async function bulkReviewQuestionBankItems(questionIds: string[], decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED", note: string): Promise<{ reviewedCount: number; status: string; message: string }> {
+  return apiRequest("/v1/question-bank/bulk-review", {
+    method: "POST",
+    body: JSON.stringify({ questionIds, decision, note }),
   });
 }
 
