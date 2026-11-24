@@ -83,7 +83,7 @@ XP and level must never be displayed as tournament score. Season ranking must no
 
 ## 6. My Game — Player Hub
 
-A signed-in player's game home:
+A signed-in player's game home (`My Game`):
 - Next action / next registered competition.
 - Current season and season standing, when available.
 - Player level and XP progress, when implemented.
@@ -97,14 +97,14 @@ Prioritize the next action, not a large analytics dashboard. Empty states should
 
 ## 7. Player Profile
 
-A persistent identity page containing:
-- Display name, avatar and member identity.
+A private, authenticated player identity page containing:
+- Display name, avatar treatment and member identity.
 - Level and lifetime XP, when backed by the progression system.
 - Current season summary.
 - Achievements with earned dates and criteria.
 - Tournament history and verified placements.
 - Discipline participation/record where supported.
-- Public/private profile settings only if the product supports them.
+- Public/private profile settings only if the product supports them. The current Player Profile route is private to its owner; public profile discovery is not implemented.
 
 Do not expose email, private account information, private competition participation or moderation records on a public profile.
 
