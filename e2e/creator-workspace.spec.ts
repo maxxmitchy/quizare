@@ -88,4 +88,20 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   await page.getByRole('button', { name: /Which statement is correct for imported question 1/ }).click();
   await expect(page.getByLabel('Question prompt')).toBeVisible();
   await expect(page.getByLabel('Timer').first()).toHaveValue('6');
+
+  // Re-importing an already-present prompt must fail atomically rather than append a duplicate.
+  await page.getByLabel('Upload question CSV').setInputFiles({
+    name: 'duplicate-question.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(makeQuestionCsv(1)),
+  });
+  await expect(page.getByText(/already exist in this quiz/)).toBeVisible();
+  await expect(page.getByText('100 questions added', { exact: true })).toBeVisible();
+
+  // A validation summary entry should take the creator directly to the invalid question.
+  await page.getByRole('button', { name: 'Continue to rewards' }).click();
+  const validationLink = page.getByRole('button', { name: /Questions: item 1/ });
+  await expect(validationLink).toBeVisible();
+  await validationLink.click();
+  await expect(page.getByLabel('Question prompt')).toBeVisible();
 });
