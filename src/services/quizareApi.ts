@@ -437,6 +437,17 @@ export interface ApiProgressionRecord {
   threshold?: number;
   earnedAt?: string;
 }
+export interface ApiMilestoneProgress {
+  id: string;
+  title: string;
+  description: string;
+  event: "QUIZZES_COMPLETED" | "QUIZZES_WON";
+  threshold: number;
+  currentValue: number;
+  progressPercent: number;
+  earned: boolean;
+  earnedAtMs: number | null;
+}
 export interface ApiMyProgression {
   enabled: boolean;
   totalPoints: number;
@@ -444,6 +455,7 @@ export interface ApiMyProgression {
   quizzesWon: number;
   level: ApiProgressionLevel | null;
   milestones: ApiProgressionRecord[];
+  milestoneProgress: ApiMilestoneProgress[];
   ledger: ApiProgressionRecord[];
 }
 export async function fetchMyProgression(): Promise<ApiMyProgression> {
