@@ -18,16 +18,9 @@ export const DashboardView: React.FC = () => {
     registrations,
     leaderboardsByQuiz,
     setAuthModalOpen,
-    updateCurrentUserProfile,
     navigate,
   } = useQuizare();
 
-  const [editingProfile, setEditingProfile] = useState(false);
-  const [nameInput, setNameInput] = useState(currentUser?.displayName || '');
-  const [bioInput, setBioInput] = useState(currentUser?.bio || '');
-  const [handleInput, setHandleInput] = useState(currentUser?.handle || '');
-  const [profileSaving, setProfileSaving] = useState(false);
-  const [profileError, setProfileError] = useState<string | null>(null);
   const [progression, setProgression] = useState<ApiMyProgression | null>(null);
   const [progressionLoading, setProgressionLoading] = useState(false);
   const [progressionError, setProgressionError] = useState('');
@@ -118,89 +111,6 @@ export const DashboardView: React.FC = () => {
           )}
         </div>
       </div>
-
-      {editingProfile && (
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setProfileSaving(true);
-            setProfileError(null);
-            const result = await updateCurrentUserProfile({ displayName: nameInput, handle: handleInput, bio: bioInput });
-            setProfileSaving(false);
-            if (result.ok) setEditingProfile(false);
-            else setProfileError(result.message);
-          }}
-          className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3"
-        >
-          <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
-            Profile Details
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="profile-name" className="block text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                Display Name
-              </label>
-              <input
-                id="profile-name"
-                type="text"
-                required
-                minLength={2}
-                maxLength={80}
-                value={nameInput}
-                onChange={(e) => setNameInput(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-              />
-            </div>
-            <div>
-              <label htmlFor="profile-handle" className="block text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                Username
-              </label>
-              <div className="mt-1 flex items-center rounded-lg border border-neutral-200 bg-white px-3 dark:border-neutral-800 dark:bg-neutral-950">
-                <span className="text-xs text-neutral-400">@</span>
-                <input
-                  id="profile-handle"
-                  type="text"
-                  required
-                  minLength={3}
-                  maxLength={30}
-                  pattern="[A-Za-z0-9_]+"
-                  value={handleInput}
-                  onChange={(e) => setHandleInput(e.target.value)}
-                  className="w-full min-w-0 bg-transparent px-2 py-2 text-xs text-neutral-950 outline-none dark:text-white"
-                  aria-describedby="profile-handle-help"
-                />
-              </div>
-              <p id="profile-handle-help" className="mt-1 text-[11px] text-neutral-500">3–30 letters, numbers or underscores. Usernames are unique.</p>
-            </div>
-            <div>
-              <label htmlFor="profile-bio" className="block text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                Bio
-              </label>
-              <input
-                id="profile-bio"
-                type="text"
-                maxLength={280}
-                value={bioInput}
-                onChange={(e) => setBioInput(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-950 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-              />
-            </div>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-[11px] text-neutral-500">
-              {currentUser.email} · {currentUser.emailVerified ? 'Email verified' : 'Email not verified'}
-            </p>
-            <button
-              type="submit"
-              disabled={profileSaving}
-              className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#23443D] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#F3B76B] dark:text-[#172D29]"
-            >
-              {profileSaving ? 'Saving…' : 'Save Profile'}
-            </button>
-          </div>
-          {profileError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">{profileError}</p>}
-        </form>
-      )}
 
       {/* Next Recommended Action */}
       {nextQuiz && (
