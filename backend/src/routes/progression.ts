@@ -209,9 +209,11 @@ progressionRouter.post("/admin/ledger/:entryId/reversal", async (req, res, next)
       if (!["QUIZ_COMPLETED", "QUIZ_WON"].includes(String(sourceData.event)) || !Number.isSafeInteger(sourceData.pointsDelta) || Number(sourceData.pointsDelta) <= 0 || sourceData.reversalOf) {
         throw Object.assign(new Error("Only unreversed positive quiz awards can be reversed through this workflow."), { status: 409, code: "LEDGER_ENTRY_NOT_REVERSIBLE" });
       }
+      const uid = clean(sourceData.uid, 128);
+      if (!uid) throw Object.assign(new Error("The source ledger entry has no participant."), { status: 409, code: "INVALID_SOURCE_ENTRY" });
       const [existing, account] = await Promise.all([
         tx.get(reversalRef),
-        tx.get(adminDb.collection("progression_accounts").doc(String(sourceData.uid))),
+        tx.get(adminDb.collection("progression_accounts").doc(uid)),
       ]);
       if (existing.exists) {
         const previous = existing.data()!;
@@ -221,8 +223,6 @@ progressionRouter.post("/admin/ledger/:entryId/reversal", async (req, res, next)
         alreadyApplied = true;
         return;
       }
-      const uid = String(sourceData.uid ?? "");
-      if (!uid) throw Object.assign(new Error("The source ledger entry has no participant."), { status: 409, code: "INVALID_SOURCE_ENTRY" });
       const delta = -Number(sourceData.pointsDelta);
       const total = Number(account.data()?.totalPoints ?? 0) + delta;
       if (!Number.isSafeInteger(total) || total < 0) throw Object.assign(new Error("The reversal would make the participant's points balance negative or unsafe."), { status: 409, code: "INVALID_RESULTING_BALANCE" });
