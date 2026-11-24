@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { LogOut, Menu, X } from 'lucide-react';
 import { BRAND_CONFIG } from '../config/brand';
 import { useQuizare, type AppView } from '../services/QuizareContext';
 
@@ -18,7 +18,7 @@ const NAV_ITEMS: { id: AppView; label: string }[] = [
 ];
 
 export const Navbar: React.FC = () => {
-  const { activeView, navigate, currentUser, setAuthModalOpen } = useQuizare();
+  const { activeView, navigate, currentUser, setAuthModalOpen, signOutUser } = useQuizare();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // Distraction-free competition arena hides chrome navigation
@@ -77,6 +77,17 @@ export const Navbar: React.FC = () => {
             {currentUser ? getShortDisplayName(currentUser.displayName) : 'Sign in'}
           </button>
 
+          {currentUser && (
+            <button
+              type="button"
+              onClick={() => void signOutUser()}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-900"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign out
+            </button>
+          )}
+
           <button
             type="button"
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -109,6 +120,19 @@ export const Navbar: React.FC = () => {
                 </button>
               );
             })}
+            {currentUser && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  void signOutUser();
+                }}
+                className="mt-1 flex min-h-[44px] items-center gap-2 rounded-lg px-3 text-sm font-medium text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30"
+              >
+                <LogOut className="h-4 w-4" />
+                Sign out
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
