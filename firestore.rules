@@ -183,41 +183,6 @@ service cloud.firestore {
         && data.submittedAt is timestamp;
     }
 
-    function isValidDiscussion(data) {
-      return data.keys().hasAll(['id', 'scope', 'categoryId', 'title', 'authorId', 'isPinned', 'createdAt'])
-        && data.keys().hasOnly(['id', 'scope', 'quizId', 'categoryId', 'title', 'authorId', 'isPinned', 'createdAt'])
-        && isValidId(data.id)
-        && data.scope in ['QUIZ', 'CATEGORY']
-        && (!('quizId' in data) || isValidId(data.quizId))
-        && isValidId(data.categoryId)
-        && data.title is string && data.title.size() >= 4 && data.title.size() <= 160
-        && isValidId(data.authorId)
-        && data.isPinned is bool
-        && data.createdAt is timestamp;
-    }
-
-    function isValidComment(data) {
-      return data.keys().hasAll(['id', 'discussionId', 'authorId', 'body', 'createdAt'])
-        && data.keys().hasOnly(['id', 'discussionId', 'authorId', 'body', 'createdAt'])
-        && isValidId(data.id)
-        && isValidId(data.discussionId)
-        && isValidId(data.authorId)
-        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2000
-        && data.createdAt is timestamp;
-    }
-
-    function isValidReport(data) {
-      return data.keys().hasAll(['id', 'targetType', 'targetId', 'reporterId', 'reason', 'status', 'createdAt'])
-        && data.keys().hasOnly(['id', 'targetType', 'targetId', 'reporterId', 'reason', 'status', 'createdAt'])
-        && isValidId(data.id)
-        && data.targetType in ['DISCUSSION', 'COMMENT', 'QUIZ', 'FAIRPLAY_APPEAL']
-        && isValidId(data.targetId)
-        && isValidId(data.reporterId)
-        && data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 600
-        && data.status in ['OPEN', 'UNDER_REVIEW', 'RESOLVED', 'DISMISSED']
-        && data.createdAt is timestamp;
-    }
-
     function isValidNotification(data) {
       return data.keys().hasAll(['id', 'userId', 'title', 'body', 'read', 'createdAt'])
         && data.keys().hasOnly(['id', 'userId', 'title', 'body', 'read', 'createdAt'])
@@ -436,25 +401,15 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
-            match /discussions/{discussionId} {
-      allow get: if isValidId(discussionId);
-      allow list: if resource.data.scope in ['QUIZ', 'CATEGORY'];
-      // All community writes are mediated by the trusted API.
+    // Question repository reads and all mutations are mediated by the trusted API.
+    // In particular, the protected answer key is never available to browser clients.
+    match /question_bank/{questionId} {
+      allow get, list: if isSignedIn() && resource.data.status == 'APPROVED';
       allow create, update, delete: if false;
-    }
 
-            match /discussion_comments/{commentId} {
-      allow get: if isValidId(commentId);
-      allow list: if resource.data.discussionId is string;
-      // All community writes are mediated by the trusted API.
-      allow create, update, delete: if false;
-    }
-
-            match /reports/{reportId} {
-      allow get: if isValidId(reportId) && isSignedIn() && (existing().reporterId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
-      // Report submission and moderation are audited trusted-API operations.
-      allow create, update, delete: if false;
+      match /answer_key/{keyId} {
+        allow get, list, create, update, delete: if false;
+      }
     }
 
     match /achievements/{achievementId} {
