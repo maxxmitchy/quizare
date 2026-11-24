@@ -68,6 +68,7 @@ npm run build
 - [`docs/GAME_EXPERIENCE_BLUEPRINT.md`](./docs/GAME_EXPERIENCE_BLUEPRINT.md) — Product-wide game experience principles and visual direction
 - [`docs/SCREEN_DESIGN_SPEC.md`](./docs/SCREEN_DESIGN_SPEC.md) — Complete screen-by-screen redesign specification
 - [`docs/ROUTE_ACCESS_POLICY.md`](./docs/ROUTE_ACCESS_POLICY.md) — Route access, role/assignment authorization and sign-out policy
+- [`docs/GAME_SYSTEMS_SPEC.md`](./docs/GAME_SYSTEMS_SPEC.md) — Seasons, XP ledger, levels, achievements, player identity and leaderboard boundaries
 - [`ARCHITECTURE.md`](./ARCHITECTURE.md) — System architecture, data boundaries, and Spark free-tier boundaries
 - [`FIREBASE_SETUP.md`](./FIREBASE_SETUP.md) — Firebase Auth, Firestore collections, indexes, and Spark limits
 - [`SECURITY.md`](./SECURITY.md) — Security model, Zero-Trust Firestore rules, and anti-cheat privacy stance
