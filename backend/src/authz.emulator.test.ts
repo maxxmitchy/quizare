@@ -161,9 +161,8 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(moderatorBulkReview.body.reviewedCount, 3);
   const reviewedQuestionDocs = await Promise.all(questionBankIds.map((id) => adminDb.collection("question_bank").doc(id).get()));
   assert.deepEqual(reviewedQuestionDocs.map((doc) => doc.data()?.status), ["APPROVED", "APPROVED", "APPROVED"]);
-  const bulkAudit = await adminDb.collection("audit_logs").where("actorId", "==", moderator.uid)
-    .where("targetId", "in", questionBankIds).get();
-  assert.equal(bulkAudit.size, 3);
+  const bulkAudit = await adminDb.collection("audit_logs").where("actorId", "==", moderator.uid).get();
+  assert.equal(bulkAudit.docs.filter((entry) => questionBankIds.includes(String(entry.data().targetId))).length, 3);
 
   const pageQuestionIds = Array.from({ length: 30 }, (_, index) => "question_bank_cursor_" + suffix + "_" + index);
   await Promise.all(pageQuestionIds.map((id, index) => adminDb.collection("question_bank").doc(id).set({
