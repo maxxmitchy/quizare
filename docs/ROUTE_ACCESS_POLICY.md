@@ -24,7 +24,7 @@ A hidden navigation item is not authorization. A React view check is not authori
 | Moderator workspace | Deny | Deny | Deny unless assigned | Deny unless assigned | Assigned/global scope | Global moderation scope |
 | Discussions browse | Public where supported | Allow | Allow | Allow | Allow | Allow |
 | Post/reply/follow/report | Deny | Allow | Allow | Allow | Allow | Allow |
-| Player dashboard/profile | Deny | Own account | Own account | Own account | Own account | Own + explicit admin tools |
+| My Game / Player Profile | Deny | Own account | Own account | Own account | Own account | Own account + explicit admin tools |
 | Governance console | Deny | Deny | Deny | Deny | Moderator capabilities | Admin capabilities |
 
 Role interpretation:
@@ -41,7 +41,7 @@ Centralize access policy in one well-tested policy function. Do not scatter inco
 The guard must:
 1. Wait for Firebase auth and trusted profile/claims hydration.
 2. Deny access while auth is unresolved; protected content must not flash.
-3. Require authentication for Create and Dashboard.
+3. Require authentication for Create, My Game and Player Profile.
 4. Require verified email before entering Create if all quiz API operations already require verified email.
 5. Require a global claim or actual assigned resource for reviewer/moderator views.
 6. Require ADMIN or MODERATOR for governance console, then restrict tabs/actions individually.
@@ -55,7 +55,7 @@ The guard must:
 - CreatorWorkspace must not render wizard or draft data unless route policy is satisfied.
 - ReviewModerationView distinguishes assigned reviewer access from moderator access; global role checks alone are insufficient.
 - AdminConsoleView retains per-capability checks for every tab/action.
-- Dashboard remains scoped to signed-in UID.
+- My Game and Player Profile remain scoped to the signed-in UID; public profile discovery is not implemented by this route.
 - LiveArenaView verifies eligible registration/attempt before rendering or submitting.
 - Auth and navigation controls do not expose privileged actions.
 
