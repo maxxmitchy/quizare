@@ -1,7 +1,7 @@
 # QUIZARE — Progression System Implementation Specification
 
 **Product identity:** Professional quiz and assessment platform.
-**Status:** Foundation design. Award rules and activation require product approval.
+**Status:** Backend foundation implemented on `main`; local verification pending. Award rules and activation remain product-owner decisions.
 
 ## 1. Purpose
 Provide meaningful, persistent feedback that encourages continued participation without making QUIZARE a game product. Participant-facing concepts are Points, Progress and Milestones. Quiz scores and official rankings remain separate.
@@ -69,3 +69,29 @@ All writes are backend-authorized and role-checked. Do not expose raw ledger mut
 7. Whether assessment-period rewards exist.
 
 No values or defaults are to be invented by implementation.
+
+
+## 11. Implemented backend surface
+
+The trusted API now provides:
+- `GET /v1/progression/me` — the signed-in participant's server-derived points, level, milestones and recent ledger entries.
+- `GET /v1/progression/admin/status` and `GET /v1/progression/admin/rulesets` — administrator-only activation status and ruleset history.
+- `POST /v1/progression/admin/rulesets` — validates and stores a draft ruleset.
+- `POST /v1/progression/admin/rulesets/:id/activate` — explicit-confirmation activation of a complete ruleset; only one ruleset is active at a time.
+- `POST /v1/progression/admin/disable` — stops new awards without deleting historical records.
+- `GET /v1/progression/admin/accounts/:uid` and `POST /v1/progression/admin/accounts/:uid/adjustments` — inspect participant records and make reasoned, idempotent adjustments.
+- `POST /v1/progression/admin/process-quiz/:quizId` — processes verified leaderboard entries from a finalized quiz. It is safe to retry and only increments each participant once for a quiz.
+- `GET/POST /v1/progression/admin/assessment-periods` — create and inspect draft assessment periods. They cannot generate standings until a formula is approved and implemented.
+
+The result-finalization client now attempts progression processing after official result finalization. A progression failure does not undo or misreport official results; an authorized moderator can retry from Administration → Progression.
+
+The Admin Console includes draft ruleset creation, explicit activation, disabling and finalized-quiz processing. The private participant profile reads its progression summary from the trusted API.
+
+## 12. Current activation state and known boundaries
+
+- Progression remains disabled by default. No production ruleset or award values have been created.
+- No default points, level curve or milestone catalogue is being silently applied. The JSON editor's example is only a draft illustration.
+- Assessment periods are currently draft metadata only. Standings aggregation, tie-breaks, corrections and rewards are not implemented.
+- Administrative adjustments are append-only ledger entries with an idempotency key and reason. A dedicated source-award reversal workflow remains to be completed before general launch.
+- The current award events are finalized quiz completion and first-place quiz win. Disqualified entries are excluded because they are absent from the verified final leaderboard.
+- Anti-farming caps/cooldowns and corrections for finalized results need an approved policy and follow-up implementation before enabling real awards.
