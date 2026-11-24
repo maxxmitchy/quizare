@@ -603,3 +603,16 @@ The prior dashboard-oriented styling did not meet the agreed gaming experience: 
 - [ ] Browser-check the homepage at narrow mobile, tablet and desktop widths, including empty/loading data, navigation and reduced-motion behavior.
 
 **Status:** Homepage implementation committed directly to `main`. Local verification and browser review remain pending.
+
+
+### Achievement collection and participant progression feedback — 24 November 2026
+
+- [x] Extend the trusted participant progression response with the active ruleset's approved milestone catalogue, each milestone's authoritative counter, progress percentage, earned state and earned timestamp.
+- [x] Add deterministic backend milestone-progress calculation and unit coverage for locked, earned and capped progress.
+- [x] Replace the profile's duplicate earned-milestone lists with a compact achievement collection showing unlocked and locked milestones with actual progress.
+- [x] Extend the participant dashboard's progression strip with the nearest configured milestone and latest trusted points-ledger change.
+- [x] Keep the collection empty/inactive when progression is disabled; do not invent badge definitions, point values, level thresholds or unlocks.
+- [ ] Run frontend typecheck, frontend tests, backend typecheck/tests and production build.
+- [ ] Verify with an approved active ruleset and emulator account that locked milestones advance, earned milestones stay unlocked, and timestamps come from persisted records.
+
+**Status:** Implementation committed to `main`; progression remains disabled unless an administrator has explicitly activated an approved ruleset. Assessment-period standings remain draft-only.
