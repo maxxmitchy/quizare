@@ -10,6 +10,7 @@ function getShortDisplayName(displayName: string): string {
 }
 
 const NAV_ITEMS: { id: AppView; label: string }[] = [
+  { id: 'home', label: 'Home' },
   { id: 'discover', label: 'Discover' },
   { id: 'results', label: 'Rankings' },
   { id: 'create', label: 'Create' },
@@ -52,7 +53,7 @@ export const Navbar: React.FC = () => {
         {/* Zone 1: Single-element Brand wordmark */}
         <button
           type="button"
-          onClick={() => handleNav('discover')}
+          onClick={() => handleNav('home')}
           className="font-display text-lg font-bold tracking-tight text-neutral-950 dark:text-white whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
         >
           {BRAND_CONFIG.appName}
@@ -63,7 +64,7 @@ export const Navbar: React.FC = () => {
           {visibleNavItems.map((item) => {
             const isActive =
               activeView === item.id ||
-              (item.id === 'discover' && activeView === 'quiz-details') ||
+              ((item.id === 'discover' && activeView === 'quiz-details') || (item.id === 'home' && activeView === 'home')) ||
               (item.id === 'dashboard' && activeView === 'admin');
             return (
               <button
