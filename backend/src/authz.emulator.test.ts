@@ -210,6 +210,17 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(adjustmentConflict.status, 409);
   const adjustedAccount = await adminDb.collection("progression_accounts").doc(participant.uid).get();
   assert.equal(adjustedAccount.data()?.totalPoints, 13);
+  const disableProgression = await request(app).post("/v1/progression/admin/disable").set(auth(admin)).send({});
+  assert.equal(disableProgression.status, 200);
+  const disabledProgression = await request(app).get("/v1/progression/me").set(auth(participant));
+  assert.equal(disabledProgression.body.enabled, false);
+  const reenableDenied = await request(app).post("/v1/progression/admin/enable").set(auth(participant)).send({ confirm: true });
+  assert.equal(reenableDenied.status, 403);
+  const reenableProgression = await request(app).post("/v1/progression/admin/enable").set(auth(admin)).send({ confirm: true });
+  assert.equal(reenableProgression.status, 200);
+  const enabledProgression = await request(app).get("/v1/progression/me").set(auth(participant));
+  assert.equal(enabledProgression.body.enabled, true);
+
   const repeatProgression = await request(app).post(`/v1/progression/admin/process-quiz/${progressionQuizId}`).set(auth(moderator)).send({});
   assert.equal(repeatProgression.status, 200);
   assert.equal(repeatProgression.body.processed, 0);
