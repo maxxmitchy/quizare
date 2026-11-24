@@ -1,0 +1,55 @@
+# QUIZARE — Master Question Library Blueprint
+
+**Status:** Future product capability — captured for roadmap planning, not yet implemented.
+
+## Product goal
+Provide a centrally managed library of reviewed, publication-ready questions that quiz creators can search and add to their own quizzes in batches. This should replace repetitive manual question authoring for common topics while preserving creator control over quiz composition.
+
+The long-term initial target is approximately **5,000 high-quality questions** across a broad range of subjects. This is a quality target, not a requirement to publish 5,000 questions before the library can launch.
+
+## Creator experience
+1. A creator opens question selection while preparing a quiz.
+2. They search by natural-language query and browse by subject, topic, subtopic, difficulty, question format and tags.
+3. They preview the complete question, options, explanation and source/provenance.
+4. They select one or many questions and add them to the quiz in one action.
+5. They reorder selected questions and configure quiz-specific settings without modifying the canonical library record.
+6. The quiz snapshot preserves the exact approved question version used at publication.
+
+## Editorial and administrative management
+Administrators and authorized editors can create, import, edit, retire and archive questions; manage taxonomy; assign reviewers; require source evidence; detect duplicates; validate answer-key completeness and question quality; track revisions; inspect usage and quality metrics; and bulk import/export through a validation and review queue. Imports must never auto-publish unreviewed content.
+
+## Required question record
+- Stable question ID and version.
+- Stem and question type.
+- Options and correct answer key, with strict authorization.
+- Explanation/rationale.
+- Subject, topic, subtopic, difficulty and tags.
+- Source/provenance, author/editor and rights/licence metadata.
+- Review state, reviewer decisions, notes and timestamps.
+- Publication state, effective dates and retirement metadata.
+- Created/updated timestamps and audit references.
+
+## Integrity rules
+- Only approved, published versions are available for creator selection.
+- Answer keys are never exposed to unauthorized clients.
+- Adding a library question to a quiz creates a versioned snapshot; later library edits do not silently rewrite published or in-progress quizzes.
+- Retired questions remain available to historical quizzes through retained versions.
+- Imports are staged, validated, deduplicated and reviewed before publication.
+- Copyright and licensing status must be explicit; do not ingest arbitrary copyrighted question banks without permission.
+- AI-assisted drafting may help editors, but cannot bypass independent review or provenance checks.
+- Search must remain responsive at 5,000+ questions through pagination and indexed filters.
+
+## Suggested rollout
+1. Taxonomy and question schema.
+2. Admin authoring and bulk import workspace.
+3. Review and approval workflow.
+4. Search, filter, preview and batch selection in quiz creation.
+5. Versioned quiz snapshots and retirement behavior.
+6. Quality analytics, duplicate detection and library growth operations.
+
+## Acceptance criteria
+- A creator can find and add a useful set of questions in minutes, not one at a time.
+- Every selectable question is approved and traceable to provenance.
+- No client can read protected answer keys outside authorized workflows.
+- Published quiz content is stable when the master library changes.
+- Admins can safely grow and curate the library without duplicates or unreviewed publication.
