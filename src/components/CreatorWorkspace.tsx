@@ -38,7 +38,7 @@ const labelClass = 'block text-xs font-semibold text-neutral-700 dark:text-neutr
 
 export const CreatorWorkspace: React.FC = () => {
   const {
-    currentUser, users, categories, quizzes, createQuizWithQuestions,
+    currentUser, authReady, users, categories, quizzes, createQuizWithQuestions,
     setAuthModalOpen, navigate, showToast,
   } = useQuizare();
 
@@ -233,6 +233,30 @@ export const CreatorWorkspace: React.FC = () => {
       <button type="button" onClick={onNext} disabled={disabled} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#172D29] px-5 text-xs font-semibold text-white transition hover:bg-[#294A41] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29] dark:hover:bg-[#F8C987]">{nextLabel}<ArrowRight className="h-4 w-4" /></button>
     </div>
   );
+
+  if (!authReady) {
+    return <main className="flex min-h-[55vh] items-center justify-center text-sm text-neutral-500">Checking account access…</main>;
+  }
+
+  if (!currentUser) {
+    return (
+      <main className="mx-auto flex min-h-[55vh] max-w-xl flex-col items-center justify-center gap-4 px-5 text-center">
+        <h1 className="font-display text-2xl font-semibold text-[#172D29] dark:text-white">Sign in to enter Creator Studio</h1>
+        <p className="text-sm text-neutral-500">Quiz creation is available to signed-in QUIZARE members.</p>
+        <button type="button" onClick={() => setAuthModalOpen(true)} className="rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in</button>
+      </main>
+    );
+  }
+
+  if (!currentUser.emailVerified) {
+    return (
+      <main className="mx-auto flex min-h-[55vh] max-w-xl flex-col items-center justify-center gap-4 px-5 text-center">
+        <h1 className="font-display text-2xl font-semibold text-[#172D29] dark:text-white">Verify your email first</h1>
+        <p className="text-sm text-neutral-500">Email verification is required before you can create and submit a competition.</p>
+        <button type="button" onClick={() => setAuthModalOpen(true)} className="rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Open account</button>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-[#F7F7F3] px-4 py-8 text-[#172D29] dark:bg-[#0B100E] dark:text-[#F4F1E9] sm:px-6 lg:py-12">
