@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowLeft, Award, CalendarDays, CheckCircle2, Edit3, ShieldCheck, Trophy, UserRound } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
+import { fetchMyProgression, type ApiMyProgression } from "../services/quizareApi";
 
 export const PlayerProfileView: React.FC = () => {
   const { currentUser, quizzes, leaderboardsByQuiz, achievements, updateCurrentUserProfile, navigate, showToast } = useQuizare();
@@ -10,6 +11,20 @@ export const PlayerProfileView: React.FC = () => {
   const [bio, setBio] = useState(currentUser?.bio ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [progression, setProgression] = useState<ApiMyProgression | null>(null);
+  const [progressionLoading, setProgressionLoading] = useState(false);
+  const [progressionError, setProgressionError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    if (!currentUser) { setProgression(null); return () => { active = false; }; }
+    setProgressionLoading(true);
+    setProgressionError("");
+    void fetchMyProgression().then((value) => { if (active) setProgression(value); })
+      .catch((reason: unknown) => { if (active) setProgressionError(reason instanceof Error ? reason.message : "Unable to load progress."); })
+      .finally(() => { if (active) setProgressionLoading(false); });
+    return () => { active = false; };
+  }, [currentUser?.uid]);
 
   if (!currentUser) return <main className="mx-auto max-w-3xl px-4 py-16 text-center"><h1 className="font-display text-2xl font-semibold text-neutral-950 dark:text-white">Sign in to view your profile</h1><button type="button" onClick={() => navigate("discover")} className="mt-5 rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Return to Discover</button></main>;
 
@@ -78,7 +93,16 @@ export const PlayerProfileView: React.FC = () => {
             <div className="flex items-center gap-2"><Award className="h-4 w-4 text-[#9A672B] dark:text-[#F3B76B]" /><h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">Milestones</h2></div>
             {earnedMilestones.length ? <div className="mt-3 space-y-3">{earnedMilestones.map((item) => <div key={item.id} className="flex gap-2 text-xs text-neutral-600 dark:text-neutral-300"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /><span><strong>{item.title}</strong><span className="block mt-0.5 text-neutral-500">{item.description}</span></span></div>)}</div> : <p className="mt-3 text-xs leading-5 text-neutral-500">Milestone awards are not yet enabled. They will appear here once their criteria and trusted award system are implemented.</p>}
           </section>
-          <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]"><div className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-[#9A672B] dark:text-[#F3B76B]" /><h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">Progression</h2></div><p className="mt-3 text-xs leading-5 text-neutral-500">Progress levels, points and assessment-period standings will be displayed when the server-backed progression and season rules are active. Your verified quiz results remain the competitive record.</p></section>
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
+            <div className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-[#9A672B] dark:text-[#F3B76B]" /><h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">Progress & points</h2></div>
+            {progressionLoading ? <p className="mt-3 text-xs text-neutral-500">Loading your progress…</p> : progressionError ? <p role="alert" className="mt-3 text-xs text-red-600 dark:text-red-300">{progressionError}</p> : progression?.enabled ? <div className="mt-4 space-y-4">
+              <div className="flex items-end justify-between"><div><p className="text-[10px] uppercase tracking-wider text-neutral-500">Lifetime points</p><p className="mt-1 font-display text-3xl font-semibold tabular-nums text-neutral-950 dark:text-white">{progression.totalPoints.toLocaleString()}</p></div>{progression.level && <div className="text-right"><p className="text-[10px] uppercase tracking-wider text-neutral-500">Current level</p><p className="mt-1 text-sm font-semibold text-[#172D29] dark:text-[#F3B76B]">{progression.level.level} · {progression.level.title}</p></div>}</div>
+              {progression.level && progression.level.nextLevel !== null && <div><div className="mb-1.5 flex justify-between text-[10px] text-neutral-500"><span>{progression.level.pointsIntoLevel.toLocaleString()} points into this level</span><span>{progression.level.pointsToNextLevel?.toLocaleString()} to next</span></div><div className="h-2 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div className="h-full rounded-full bg-[#F3B76B]" style={{ width: `${progression.level.progressPercent}%` }} /></div></div>}
+              <div className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900"><p className="text-[10px] text-neutral-500">Quizzes completed</p><p className="mt-1 text-lg font-semibold tabular-nums text-neutral-900 dark:text-white">{progression.quizzesCompleted}</p></div><div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900"><p className="text-[10px] text-neutral-500">Quiz wins</p><p className="mt-1 text-lg font-semibold tabular-nums text-neutral-900 dark:text-white">{progression.quizzesWon}</p></div></div>
+              {progression.milestones.length > 0 && <div><p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Earned milestones</p><div className="mt-2 space-y-2">{progression.milestones.map((item) => <div key={item.id} className="flex items-start gap-2 text-xs text-neutral-700 dark:text-neutral-300"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /><span><strong>{item.title}</strong><span className="block text-neutral-500">{item.description}</span></span></div>)}</div></div>}
+              {progression.ledger.length > 0 && <div><p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Recent points activity</p><div className="mt-2 space-y-2">{progression.ledger.slice(0,5).map((item) => <div key={item.id} className="flex justify-between gap-3 text-xs"><span className="text-neutral-600 dark:text-neutral-300">{String(item.event ?? "Points update").replaceAll("_"," ").toLowerCase()}</span><strong className={Number(item.pointsDelta) >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600"}>{Number(item.pointsDelta) > 0 ? "+" : ""}{Number(item.pointsDelta).toLocaleString()}</strong></div>)}</div></div>}
+            </div> : <p className="mt-3 text-xs leading-5 text-neutral-500">Points and levels are not active yet. Your verified quiz results remain your official performance record. Assessment-period standings will appear once their scoring policy is approved.</p>}
+          </section>
         </div>
       </section>
     </main>
