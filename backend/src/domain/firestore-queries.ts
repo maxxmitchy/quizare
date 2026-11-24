@@ -34,9 +34,9 @@ export async function runIndexedQueryWithFallback<T>(
  * The caller must use a stable cursor (normally the last document snapshot)
  * and return null when the final page is reached. No partial result is returned.
  */
-export async function collectAllQueryPages<T>(
-  fetchPage: (cursor: T | null) => Promise<{ items: T[]; nextCursor: T | null }>,
-): Promise<T[]> {
+export async function collectAllQueryPages<TItem, TCursor>(
+  fetchPage: (cursor: TCursor | null) => Promise<{ items: TItem[]; nextCursor: TCursor | null }>,
+): Promise<TItem[]> {
   const collected: T[] = [];
   let cursor: T | null = null;
   while (true) {
