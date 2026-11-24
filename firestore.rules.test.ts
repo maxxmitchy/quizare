@@ -114,6 +114,9 @@ test('Trusted result lifecycle composite queries have declared Firestore indexes
     );
   assert.equal(hasIndex('quiz_attempts', ['quizId', 'status']), true);
   assert.equal(hasIndex('transactions', ['quizId', 'status']), true);
+  assert.equal(hasIndex('quiz_results', ['userId', 'completedAtMs']), true);
+  assert.equal(hasIndex('quiz_results', ['userId', 'completionStatus', 'finalized', 'completedAtMs']), true);
+  assert.equal(hasIndex('progression_ledger', ['uid', 'createdAt']), true);
 });
 
 

@@ -3,6 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { validateProfileInput } from "../domain/profile.js";
+import { normalizeCreatedItems, runIndexedQueryWithFallback } from "../domain/firestore-queries.js";
 
 export const meRouter = Router();
 meRouter.use(requireAuth);
@@ -41,23 +42,30 @@ meRouter.get("/", (req, res) => {
 // server-managed; account roles, counters and timestamps are never client inputs.
 meRouter.get("/activity", async (req, res, next) => {
   try {
-    const snapshot = await adminDb.collection("audit_logs")
-      .where("actorId", "==", req.firebaseUser!.uid)
-      .orderBy("createdAt", "desc")
-      .limit(100)
-      .get();
-    const entries = snapshot.docs.map((doc) => {
+    const uid = req.firebaseUser!.uid;
+    const snapshot = await runIndexedQueryWithFallback(
+      () => adminDb.collection("audit_logs")
+        .where("actorId", "==", uid)
+        .orderBy("createdAt", "desc")
+        .limit(100)
+        .get(),
+      () => adminDb.collection("audit_logs")
+        .where("actorId", "==", uid)
+        .limit(500)
+        .get(),
+    );
+    const entries = normalizeCreatedItems(snapshot.docs.map((doc) => {
       const data = doc.data();
       return {
         id: doc.id,
-        actorId: String(data.actorId ?? req.firebaseUser!.uid),
+        actorId: String(data.actorId ?? uid),
         actorName: String(data.actorName ?? "QUIZARE member"),
         action: String(data.action ?? "ACCOUNT_ACTIVITY"),
         targetId: String(data.targetId ?? ""),
         summary: String(data.summary ?? "Account activity recorded."),
         createdAtMs: data.createdAt?.toMillis?.() ?? 0,
       };
-    });
+    }), 100);
     return res.status(200).json({ entries });
   } catch (error) { next(error); }
 });

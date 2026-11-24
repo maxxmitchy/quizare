@@ -108,7 +108,7 @@ export const QuizDetailsView: React.FC = () => {
       </div>
 
         {/* Registration & Transparent Prize Pool Panel */}
-        <aside className="min-w-0 space-y-5 lg:col-span-5">
+        <aside className="min-w-0 space-y-5">
           <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-[#111318] sm:p-5 space-y-4">
             <div className="flex items-baseline justify-between border-b border-neutral-100 pb-4 dark:border-neutral-800">
               <div>

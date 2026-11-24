@@ -4,6 +4,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import { calculateMilestoneProgress, calculateProgressionLevel, progressionAwardId, validateProgressionRuleset, type MilestoneDefinition, type ProgressionEvent } from "../domain/progression.js";
+import { normalizeCreatedItems, runIndexedQueryWithFallback } from "../domain/firestore-queries.js";
 
 export const progressionRouter = Router();
 progressionRouter.use(requireAuth, requireVerifiedEmail);
@@ -20,7 +21,10 @@ progressionRouter.get("/me", async (req, res, next) => {
     const uid = req.firebaseUser!.uid;
     const [account, ledger, milestones, config] = await Promise.all([
       adminDb.collection("progression_accounts").doc(uid).get(),
-      adminDb.collection("progression_ledger").where("uid", "==", uid).orderBy("createdAt", "desc").limit(50).get(),
+      runIndexedQueryWithFallback(
+        () => adminDb.collection("progression_ledger").where("uid", "==", uid).orderBy("createdAt", "desc").limit(50).get(),
+        () => adminDb.collection("progression_ledger").where("uid", "==", uid).limit(500).get(),
+      ),
       adminDb.collection("progression_milestones").where("uid", "==", uid).limit(100).get(),
       configRef().get(),
     ]);
@@ -50,7 +54,10 @@ progressionRouter.get("/me", async (req, res, next) => {
       level,
       milestones: milestones.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
       milestoneProgress,
-      ledger: ledger.docs.map((doc) => ({ id: doc.id, ...doc.data(), createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 })).sort((a, b) => b.createdAtMs - a.createdAtMs),
+      ledger: normalizeCreatedItems(
+        ledger.docs.map((doc) => ({ id: doc.id, ...doc.data(), createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 })),
+        50,
+      ),
     });
   } catch (error) { next(error); }
 });
@@ -164,10 +171,21 @@ progressionRouter.get("/admin/accounts/:uid", async (req, res, next) => {
     const uid = clean(req.params.uid, 128);
     const [account, ledger, milestones] = await Promise.all([
       adminDb.collection("progression_accounts").doc(uid).get(),
-      adminDb.collection("progression_ledger").where("uid", "==", uid).orderBy("createdAt", "desc").limit(100).get(),
+      runIndexedQueryWithFallback(
+        () => adminDb.collection("progression_ledger").where("uid", "==", uid).orderBy("createdAt", "desc").limit(100).get(),
+        () => adminDb.collection("progression_ledger").where("uid", "==", uid).limit(500).get(),
+      ),
       adminDb.collection("progression_milestones").where("uid", "==", uid).limit(100).get(),
     ]);
-    return res.json({ uid, account: account.data() ?? { totalPoints: 0, quizzesCompleted: 0, quizzesWon: 0 }, ledger: ledger.docs.map((doc) => ({ id: doc.id, ...doc.data() })), milestones: milestones.docs.map((doc) => ({ id: doc.id, ...doc.data() })) });
+    return res.json({
+      uid,
+      account: account.data() ?? { totalPoints: 0, quizzesCompleted: 0, quizzesWon: 0 },
+      ledger: normalizeCreatedItems(
+        ledger.docs.map((doc) => ({ id: doc.id, ...doc.data(), createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 })),
+        100,
+      ),
+      milestones: milestones.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
+    });
   } catch (error) { next(error); }
 });
 

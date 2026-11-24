@@ -151,7 +151,7 @@ questionBankRouter.post("/", async (req, res, next) => {
     ]);
     if (!profile.exists || profile.data()?.suspended === true) return fail(res, 403, "ACCOUNT_NOT_ELIGIBLE", "An active QUIZARE profile is required to contribute questions.");
     if (!category.exists || category.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved discipline.");
-    const normalizedPrompt = prompt.toLocaleLowerCase().replace(/\\s+/g, " ").trim();
+    const normalizedPrompt = prompt.toLocaleLowerCase().replace(/\s+/g, " ").trim();
     const possibleDuplicates = await adminDb.collection("question_bank").where("normalizedPrompt", "==", normalizedPrompt).limit(5).get();
     if (possibleDuplicates.docs.some((doc) => ["PENDING_REVIEW", "CHANGES_REQUESTED", "APPROVED"].includes(String(doc.data().status)))) {
       return fail(res, 409, "DUPLICATE_QUESTION", "A matching question is already in the store or awaiting review. Search the library before contributing another copy.");
@@ -217,7 +217,7 @@ questionBankRouter.patch("/:questionId", async (req, res, next) => {
     }
     const [category, duplicates] = await Promise.all([
       adminDb.collection("categories").doc(categoryId).get(),
-      adminDb.collection("question_bank").where("normalizedPrompt", "==", prompt.toLocaleLowerCase().replace(/\\s+/g, " ").trim()).limit(5).get(),
+      adminDb.collection("question_bank").where("normalizedPrompt", "==", prompt.toLocaleLowerCase().replace(/\s+/g, " ").trim()).limit(5).get(),
     ]);
     if (!category.exists || category.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved discipline.");
     if (duplicates.docs.some((doc) => doc.id !== questionId && ["PENDING_REVIEW", "CHANGES_REQUESTED", "APPROVED"].includes(String(doc.data().status)))) {
@@ -228,7 +228,7 @@ questionBankRouter.patch("/:questionId", async (req, res, next) => {
       const key = await tx.get(keyRef);
       if (!key.exists) throw Object.assign(new Error("Protected answer key is missing."), { status: 409, code: "QUESTION_KEY_MISSING" });
       tx.update(ref, {
-        prompt, normalizedPrompt: prompt.toLocaleLowerCase().replace(/\\s+/g, " ").trim(), options,
+        prompt, normalizedPrompt: prompt.toLocaleLowerCase().replace(/\s+/g, " ").trim(), options,
         difficulty, categoryId, categoryName: clean(category.data()?.name, 100), topicTag,
         sourceReference, explanation, status: "PENDING_REVIEW", reviewNote: "",
         reviewedBy: null, reviewedAt: null, updatedAt: FieldValue.serverTimestamp(),

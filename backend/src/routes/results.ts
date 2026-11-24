@@ -4,6 +4,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import { buildFinalStandings, unresolvedModeratorTies, type ResultCandidate } from "../domain/results.js";
+import { normalizeResultsForUser, runIndexedQueryWithFallback, type UserResultRow } from "../domain/firestore-queries.js";
 
 export const resultsRouter = Router();
 resultsRouter.use(requireAuth, requireVerifiedEmail);
@@ -71,32 +72,43 @@ resultsRouter.post("/quizzes/:quizId/close", async (req, res, next) => {
     const quizId = String(req.params.quizId ?? "");
     const quizRef = adminDb.collection("quizzes").doc(quizId);
     const profileRef = adminDb.collection("users").doc(uid);
-    const activeQuery = adminDb.collection("quiz_attempts").where("quizId", "==", quizId).where("status", "==", "IN_PROGRESS").limit(450);
-    const closed = await adminDb.runTransaction(async (tx) => {
-      const [quizSnapshot, activeAttempts, profile] = await Promise.all([tx.get(quizRef), tx.get(activeQuery), tx.get(profileRef)]);
-      if (!quizSnapshot.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
-      const quiz = quizSnapshot.data()!;
-      if (!isQuizModerator(quiz, uid, req.firebaseUser!)) throw Object.assign(new Error("Only the appointed moderator can close this competition."), { status: 403, code: "MODERATOR_REQUIRED" });
-      if (quiz.status === "COMPLETED" || quiz.status === "RESULTS_FINALIZED") return { alreadyClosed: true, abandonedAttempts: 0 };
-      if (quiz.status !== "LIVE") throw Object.assign(new Error("Only a live competition can be closed."), { status: 409, code: "COMPETITION_NOT_LIVE" });
-      if (activeAttempts.size >= 450) throw Object.assign(new Error("This competition has too many active sessions for safe closure. Contact operations."), { status: 409, code: "ACTIVE_ATTEMPT_LIMIT" });
-      const now = Date.now();
-      const staleAfterMs = Math.max(5 * 60_000, Number(quiz.questionCount ?? 1) * 10_000 + 5 * 60_000);
-      const staleAttempts = activeAttempts.docs.filter((item) => now - Number(item.data().startedAtMs ?? now) > staleAfterMs);
-      const stillActive = activeAttempts.docs.filter((item) => !staleAttempts.some((stale) => stale.id === item.id));
-      if (stillActive.length) throw Object.assign(new Error(`${stillActive.length} participant attempt(s) are still active. Allow them to finish before closing.`), { status: 409, code: "ATTEMPTS_STILL_ACTIVE" });
-      for (const item of staleAttempts) {
-        tx.update(item.ref, { status: "ABANDONED", abandonedAtMs: now, updatedAt: FieldValue.serverTimestamp() });
-      }
-      tx.update(quizRef, { status: "COMPLETED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
-      tx.create(adminDb.collection("audit_logs").doc(), {
-        actorId: uid, actorName: String(profile.data()?.displayName ?? "Competition Moderator"),
-        action: "COMPETITION_CLOSED", targetId: quizId,
-        summary: `Moderator closed the live competition for result verification. ${staleAttempts.length} stale incomplete session(s) were marked abandoned.`,
-        createdAt: FieldValue.serverTimestamp(),
+    const runCloseTransaction = (useCompositeIndex: boolean) => {
+      const activeQuery = useCompositeIndex
+        ? adminDb.collection("quiz_attempts").where("quizId", "==", quizId).where("status", "==", "IN_PROGRESS").limit(450)
+        : adminDb.collection("quiz_attempts").where("quizId", "==", quizId).limit(450);
+      return adminDb.runTransaction(async (tx) => {
+        const [quizSnapshot, attemptSnapshots, profile] = await Promise.all([tx.get(quizRef), tx.get(activeQuery), tx.get(profileRef)]);
+        if (!quizSnapshot.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+        const quiz = quizSnapshot.data()!;
+        if (!isQuizModerator(quiz, uid, req.firebaseUser!)) throw Object.assign(new Error("Only the appointed moderator can close this competition."), { status: 403, code: "MODERATOR_REQUIRED" });
+        if (quiz.status === "COMPLETED" || quiz.status === "RESULTS_FINALIZED") return { alreadyClosed: true, abandonedAttempts: 0 };
+        if (quiz.status !== "LIVE") throw Object.assign(new Error("Only a live competition can be closed."), { status: 409, code: "COMPETITION_NOT_LIVE" });
+        const activeDocs = useCompositeIndex
+          ? attemptSnapshots.docs
+          : attemptSnapshots.docs.filter((item) => item.data().status === "IN_PROGRESS");
+        if (attemptSnapshots.size >= 450) throw Object.assign(new Error("This competition has too many active sessions for safe closure. Contact operations."), { status: 409, code: "ACTIVE_ATTEMPT_LIMIT" });
+        const now = Date.now();
+        const staleAfterMs = Math.max(5 * 60_000, Number(quiz.questionCount ?? 1) * 10_000 + 5 * 60_000);
+        const staleAttempts = activeDocs.filter((item) => now - Number(item.data().startedAtMs ?? now) > staleAfterMs);
+        const stillActive = activeDocs.filter((item) => !staleAttempts.some((stale) => stale.id === item.id));
+        if (stillActive.length) throw Object.assign(new Error(`${stillActive.length} participant attempt(s) are still active. Allow them to finish before closing.`), { status: 409, code: "ATTEMPTS_STILL_ACTIVE" });
+        for (const item of staleAttempts) {
+          tx.update(item.ref, { status: "ABANDONED", abandonedAtMs: now, updatedAt: FieldValue.serverTimestamp() });
+        }
+        tx.update(quizRef, { status: "COMPLETED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
+        tx.create(adminDb.collection("audit_logs").doc(), {
+          actorId: uid, actorName: String(profile.data()?.displayName ?? "Competition Moderator"),
+          action: "COMPETITION_CLOSED", targetId: quizId,
+          summary: `Moderator closed the live competition for result verification. ${staleAttempts.length} stale incomplete session(s) were marked abandoned.`,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        return { alreadyClosed: false, abandonedAttempts: staleAttempts.length };
       });
-      return { alreadyClosed: false, abandonedAttempts: staleAttempts.length };
-    });
+    };
+    const closed = await runIndexedQueryWithFallback(
+      () => runCloseTransaction(true),
+      () => runCloseTransaction(false),
+    );
     return res.json({
       message: closed.alreadyClosed ? "Competition is already closed." : "Competition closed. Results are ready for moderator verification.",
       status: "COMPLETED",
@@ -198,67 +210,79 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
     const leaderboardRef = adminDb.collection("leaderboards").doc(quizId);
     const profileRef = adminDb.collection("users").doc(uid);
     const resultQuery = adminDb.collection("quiz_results").where("quizId", "==", quizId).limit(450);
-    const transactionQuery = adminDb.collection("transactions").where("quizId", "==", quizId).where("status", "==", "VERIFIED").limit(450);
 
-    const finalized = await adminDb.runTransaction(async (tx) => {
-      const [quizSnapshot, resultSnapshots, verifiedTransactions, profileSnapshot, existingBoard] = await Promise.all([
-        tx.get(quizRef), tx.get(resultQuery), tx.get(transactionQuery), tx.get(profileRef), tx.get(leaderboardRef),
-      ]);
-      if (!quizSnapshot.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
-      const quiz = quizSnapshot.data()!;
-      if (!isQuizModerator(quiz, uid, req.firebaseUser!)) throw Object.assign(new Error("Only the appointed competition moderator can finalize results."), { status: 403, code: "MODERATOR_REQUIRED" });
-      if (quiz.status === "RESULTS_FINALIZED" && existingBoard.exists) {
-        return { alreadyFinalized: true, leaderboard: existingBoard.data()?.entries ?? [], prizePoolMinor: Number(existingBoard.data()?.prizePoolMinor ?? 0) };
-      }
-      if (quiz.status !== "COMPLETED") throw Object.assign(new Error("Close the competition before finalizing results."), { status: 409, code: "COMPETITION_NOT_CLOSED" });
-      if (resultSnapshots.empty) throw Object.assign(new Error("There are no submitted participant results to finalize."), { status: 409, code: "NO_RESULTS" });
-      if (resultSnapshots.size >= 450) throw Object.assign(new Error("This competition exceeds the current finalization batch limit. Contact operations."), { status: 409, code: "RESULT_LIMIT_REACHED" });
+    const runFinalizeTransaction = (useCompositeIndex: boolean) => {
+      const transactionQuery = useCompositeIndex
+        ? adminDb.collection("transactions").where("quizId", "==", quizId).where("status", "==", "VERIFIED").limit(450)
+        : adminDb.collection("transactions").where("quizId", "==", quizId).limit(450);
+      return adminDb.runTransaction(async (tx) => {
+        const [quizSnapshot, resultSnapshots, transactionSnapshots, profileSnapshot, existingBoard] = await Promise.all([
+          tx.get(quizRef), tx.get(resultQuery), tx.get(transactionQuery), tx.get(profileRef), tx.get(leaderboardRef),
+        ]);
+        if (!quizSnapshot.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+        const quiz = quizSnapshot.data()!;
+        if (!isQuizModerator(quiz, uid, req.firebaseUser!)) throw Object.assign(new Error("Only the appointed competition moderator can finalize results."), { status: 403, code: "MODERATOR_REQUIRED" });
+        if (quiz.status === "RESULTS_FINALIZED" && existingBoard.exists) {
+          return { alreadyFinalized: true, leaderboard: existingBoard.data()?.entries ?? [], prizePoolMinor: Number(existingBoard.data()?.prizePoolMinor ?? 0) };
+        }
+        if (quiz.status !== "COMPLETED") throw Object.assign(new Error("Close the competition before finalizing results."), { status: 409, code: "COMPETITION_NOT_CLOSED" });
+        if (resultSnapshots.empty) throw Object.assign(new Error("There are no submitted participant results to finalize."), { status: 409, code: "NO_RESULTS" });
+        if (resultSnapshots.size >= 450) throw Object.assign(new Error("This competition exceeds the current finalization batch limit. Contact operations."), { status: 409, code: "RESULT_LIMIT_REACHED" });
 
-      const candidates = resultSnapshots.docs.map(toCandidate);
-      const unresolved = candidates.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus));
-      if (unresolved.length) throw Object.assign(new Error(`${unresolved.length} participant result(s) still require moderator review.`), { status: 409, code: "RESULTS_AWAITING_REVIEW" });
-      const tieRule = quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME";
-      const ties = unresolvedModeratorTies(candidates, tieRule);
-      if (ties.length) throw Object.assign(new Error(`${ties.length} score tie group(s) require an explicit moderator ordering.`), { status: 409, code: "TIES_AWAITING_REVIEW" });
+        const candidates = resultSnapshots.docs.map(toCandidate);
+        const unresolved = candidates.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus));
+        if (unresolved.length) throw Object.assign(new Error(`${unresolved.length} participant result(s) still require moderator review.`), { status: 409, code: "RESULTS_AWAITING_REVIEW" });
+        const tieRule = quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME";
+        const ties = unresolvedModeratorTies(candidates, tieRule);
+        if (ties.length) throw Object.assign(new Error(`${ties.length} score tie group(s) require an explicit moderator ordering.`), { status: 409, code: "TIES_AWAITING_REVIEW" });
 
-      const poolMinor = verifiedTransactions.docs.reduce((sum, item) => sum + Math.max(0, Number(item.data().netPrizeContributionMinor ?? 0)), 0);
-      const entries = buildFinalStandings(candidates, {
-        tieBreakerRule: tieRule,
-        prizeSplit: quiz.prizeSplit ?? { firstPercent: 60, secondPercent: 25, thirdPercent: 15 },
-      }, poolMinor);
-      const winnerProfileRef = entries[0] ? adminDb.collection("users").doc(entries[0].userId) : null;
-      const winnerProfile = winnerProfileRef ? await tx.get(winnerProfileRef) : null;
-      tx.create(leaderboardRef, {
-        id: quizId, quizId, status: "FINALIZED", entries,
-        participantCount: entries.length, disqualifiedCount: candidates.length - entries.length,
-        prizePoolMinor: poolMinor, currency: quiz.currency ?? "NGN",
-        finalizedBy: uid, finalizedAt: FieldValue.serverTimestamp(),
-        createdAt: FieldValue.serverTimestamp(),
-      });
-      for (const item of resultSnapshots.docs) {
-        tx.update(item.ref, { finalized: true, finalizedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-      }
-      if (winnerProfileRef && winnerProfile?.exists) {
-        tx.update(winnerProfileRef, { quizzesWon: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
-      }
-      for (const entry of entries.slice(0, 3)) {
-        if (entry.prizeAllocationMinor <= 0) continue;
-        const allocationRef = adminDb.collection("prize_allocations").doc(`prize_${quizId}_${entry.userId}`);
-        tx.create(allocationRef, {
-          id: allocationRef.id, quizId, userId: entry.userId, userName: entry.userName,
-          rank: entry.rank, amountMinor: entry.prizeAllocationMinor, currency: quiz.currency ?? "NGN",
-          status: "ALLOCATED", createdAt: FieldValue.serverTimestamp(),
+        const verifiedTransactions = useCompositeIndex
+          ? transactionSnapshots.docs
+          : transactionSnapshots.docs.filter((item) => item.data().status === "VERIFIED");
+        const poolMinor = verifiedTransactions.reduce((sum, item) => sum + Math.max(0, Number(item.data().netPrizeContributionMinor ?? 0)), 0);
+        const entries = buildFinalStandings(candidates, {
+          tieBreakerRule: tieRule,
+          prizeSplit: quiz.prizeSplit ?? { firstPercent: 60, secondPercent: 25, thirdPercent: 15 },
+        }, poolMinor);
+        const winnerProfileRef = entries[0] ? adminDb.collection("users").doc(entries[0].userId) : null;
+        const winnerProfile = winnerProfileRef ? await tx.get(winnerProfileRef) : null;
+        tx.create(leaderboardRef, {
+          id: quizId, quizId, status: "FINALIZED", entries,
+          participantCount: entries.length, disqualifiedCount: candidates.length - entries.length,
+          prizePoolMinor: poolMinor, currency: quiz.currency ?? "NGN",
+          finalizedBy: uid, finalizedAt: FieldValue.serverTimestamp(),
+          createdAt: FieldValue.serverTimestamp(),
         });
-      }
-      tx.update(quizRef, { status: "RESULTS_FINALIZED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
-      tx.create(adminDb.collection("audit_logs").doc(), {
-        actorId: uid, actorName: String(profileSnapshot.data()?.displayName ?? "Competition Moderator"),
-        action: "RESULTS_FINALIZED", targetId: quizId,
-        summary: `Moderator finalized ${entries.length} participant result(s); verified prize pool: ${poolMinor} minor units.`,
-        createdAt: FieldValue.serverTimestamp(),
+        for (const item of resultSnapshots.docs) {
+          tx.update(item.ref, { finalized: true, finalizedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+        }
+        if (winnerProfileRef && winnerProfile?.exists) {
+          tx.update(winnerProfileRef, { quizzesWon: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
+        }
+        for (const entry of entries.slice(0, 3)) {
+          if (entry.prizeAllocationMinor <= 0) continue;
+          const allocationRef = adminDb.collection("prize_allocations").doc(`prize_${quizId}_${entry.userId}`);
+          tx.create(allocationRef, {
+            id: allocationRef.id, quizId, userId: entry.userId, userName: entry.userName,
+            rank: entry.rank, amountMinor: entry.prizeAllocationMinor, currency: quiz.currency ?? "NGN",
+            status: "ALLOCATED", createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+        tx.update(quizRef, { status: "RESULTS_FINALIZED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
+        tx.create(adminDb.collection("audit_logs").doc(), {
+          actorId: uid, actorName: String(profileSnapshot.data()?.displayName ?? "Competition Moderator"),
+          action: "RESULTS_FINALIZED", targetId: quizId,
+          summary: `Moderator finalized ${entries.length} participant result(s); verified prize pool: ${poolMinor} minor units.`,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        return { alreadyFinalized: false, leaderboard: entries, prizePoolMinor: poolMinor };
       });
-      return { alreadyFinalized: false, leaderboard: entries, prizePoolMinor: poolMinor };
-    });
+    };
+
+    const finalized = await runIndexedQueryWithFallback(
+      () => runFinalizeTransaction(true),
+      () => runFinalizeTransaction(false),
+    );
     return res.json({
       message: finalized.alreadyFinalized ? "Results are already finalized." : "Verified leaderboard published.",
       leaderboard: finalized.leaderboard,
@@ -311,24 +335,57 @@ resultsRouter.post("/attempts/:attemptId/appeal", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+const mapUserResult = (item: FirebaseFirestore.QueryDocumentSnapshot): UserResultRow => ({
+  ...item.data(),
+  attemptId: item.id,
+});
+
 resultsRouter.get("/mine/verified", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const results = await adminDb.collection("quiz_results")
-      .where("userId", "==", uid)
-      .where("completionStatus", "==", "VERIFIED")
-      .where("finalized", "==", true)
-      .orderBy("completedAtMs", "desc")
-      .limit(100)
-      .get();
-    return res.json({ results: results.docs.map((item) => ({ ...item.data(), attemptId: item.id })) });
+    const results = await runIndexedQueryWithFallback(
+      async () => {
+        const snapshot = await adminDb.collection("quiz_results")
+          .where("userId", "==", uid)
+          .where("completionStatus", "==", "VERIFIED")
+          .where("finalized", "==", true)
+          .orderBy("completedAtMs", "desc")
+          .limit(100)
+          .get();
+        return snapshot.docs.map(mapUserResult);
+      },
+      async () => {
+        const snapshot = await adminDb.collection("quiz_results")
+          .where("userId", "==", uid)
+          .limit(500)
+          .get();
+        return normalizeResultsForUser(snapshot.docs.map(mapUserResult), { verifiedOnly: true, limit: 100 });
+      },
+    );
+    return res.json({ results });
   } catch (error) { next(error); }
 });
 
 resultsRouter.get("/mine", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const results = await adminDb.collection("quiz_results").where("userId", "==", uid).orderBy("completedAtMs", "desc").limit(100).get();
-    return res.json({ results: results.docs.map((item) => ({ ...item.data(), attemptId: item.id })) });
+    const results = await runIndexedQueryWithFallback(
+      async () => {
+        const snapshot = await adminDb.collection("quiz_results")
+          .where("userId", "==", uid)
+          .orderBy("completedAtMs", "desc")
+          .limit(100)
+          .get();
+        return snapshot.docs.map(mapUserResult);
+      },
+      async () => {
+        const snapshot = await adminDb.collection("quiz_results")
+          .where("userId", "==", uid)
+          .limit(500)
+          .get();
+        return normalizeResultsForUser(snapshot.docs.map(mapUserResult), { verifiedOnly: false, limit: 100 });
+      },
+    );
+    return res.json({ results });
   } catch (error) { next(error); }
 });
