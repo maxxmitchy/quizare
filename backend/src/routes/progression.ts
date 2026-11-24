@@ -208,8 +208,10 @@ progressionRouter.post("/admin/assessment-periods", async (req, res, next) => {
     if (name.length < 3 || !Number.isSafeInteger(startAtMs) || !Number.isSafeInteger(endAtMs) || Number(endAtMs) <= Number(startAtMs) || !timezone) return fail(res, 400, "INVALID_ASSESSMENT_PERIOD", "Provide a name, valid start/end timestamps and an IANA timezone.");
     try { new Intl.DateTimeFormat("en", { timeZone: timezone }); } catch { return fail(res, 400, "INVALID_TIMEZONE", "Provide a valid IANA timezone."); }
     const ref = adminDb.collection("assessment_periods").doc();
-    await ref.create({ id: ref.id, name, startAtMs, endAtMs, timezone, status: "DRAFT", standingsFormula: null, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp() });
-    await adminDb.collection("audit_logs").add({ actorId: actor.uid, actorName: actorName(actor), action: "ASSESSMENT_PERIOD_CREATED", targetId: ref.id, summary: `Created draft assessment period ${name}; standings remain inactive until a formula is approved.`, createdAt: FieldValue.serverTimestamp() });
+    await adminDb.runTransaction(async (tx) => {
+      tx.create(ref, { id: ref.id, name, startAtMs, endAtMs, timezone, status: "DRAFT", standingsFormula: null, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp() });
+      tx.create(adminDb.collection("audit_logs").doc(), { actorId: actor.uid, actorName: actorName(actor), action: "ASSESSMENT_PERIOD_CREATED", targetId: ref.id, summary: `Created draft assessment period ${name}; standings remain inactive until a formula is approved.`, createdAt: FieldValue.serverTimestamp() });
+    });
     return res.status(201).json({ id: ref.id, status: "DRAFT", message: "Draft assessment period created. Standings are not active without an approved aggregation formula." });
   } catch (error) { next(error); }
 });
