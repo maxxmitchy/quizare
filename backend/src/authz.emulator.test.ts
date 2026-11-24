@@ -153,7 +153,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const invalidBulk = await request(app).post("/v1/question-bank/bulk-review")
     .set(auth(moderator)).send({ questionIds: [...questionBankIds, "missing_question"], decision: "APPROVED", note: "Atomic bulk review fixture." });
   assert.equal(invalidBulk.status, 409);
-  const unchangedAfterConflict = await adminDb.collection("question_bank").doc(questionBankIds[0]).get();
+  const unchangedAfterConflict = await adminDb.collection("question_bank").doc(questionBankIds[0]!).get();
   assert.equal(unchangedAfterConflict.data()?.status, "PENDING_REVIEW");
   const moderatorBulkReview = await request(app).post("/v1/question-bank/bulk-review")
     .set(auth(moderator)).send({ questionIds: questionBankIds, decision: "APPROVED", note: "Reviewed against the approved source." });
