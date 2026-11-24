@@ -651,3 +651,22 @@ The Question Store is a reusable, centrally moderated repository:
 - The library currently returns a bounded recent result set; cursor pagination and full-text indexing remain future work.
 
 **Implementation status:** Backend and frontend changes are committed directly to `main`. Local typecheck, backend tests, Firestore emulator rules tests and browser verification are still required before this phase can be called verified.
+
+### Question Store 2.0 — paginated discovery and batch moderation — 24 November 2026
+
+- [x] Replace the fixed recent-300 / first-100 response with stable cursor pagination, 25 results per page, ordered by update timestamp and document ID.
+- [x] Preserve approved-library, contributor-owned submission and moderator review-queue visibility boundaries while paging.
+- [x] Preserve discipline, difficulty, status and text filtering across page requests.
+- [x] Add an opaque continuation cursor with malformed-cursor validation.
+- [x] Add moderator batch review for up to 50 selected questions, with one shared reasoned decision.
+- [x] Make bulk moderation atomic: every selected record must still exist and be awaiting review or the complete operation is rejected.
+- [x] Write an individual audit event for each question changed by a bulk decision.
+- [x] Add Question Store UI pagination and selected-question moderation controls.
+- [x] Add Auth/Firestore emulator coverage for participant denial, atomic conflict behavior, moderator approval, per-question audit records, cursor continuation and malformed cursors.
+- [ ] Pull and run frontend typecheck/tests, backend typecheck/tests, Auth/Firestore authorization emulator tests, Firestore rules tests, production build and Playwright.
+- [ ] Verify browsing and moderation with real moderator/contributor accounts, including filter changes between pages and stale selected records.
+- [ ] Design and implement a dedicated search index/tokenization strategy before the library grows toward the 5,000-question target; current text search remains a bounded-page scan and is not semantic search.
+- [ ] Add bulk import/export with a reviewed schema, preview, row-level validation, duplicate reporting and safe failure handling.
+- [ ] Add editorial version history and usage analytics without mutating already-published quiz snapshots.
+
+**Status:** Cursor pagination, batch moderation, UI controls and emulator test coverage are committed to `main`. The implementation has not yet been verified by a fresh local test run. The existing protected answer-key subcollection and independent quiz snapshot/review lifecycle remain unchanged.
