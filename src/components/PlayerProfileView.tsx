@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { ArrowLeft, Award, CalendarDays, CheckCircle2, Edit3, ShieldCheck, Trophy, UserRound } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
 
-export const PlayerProfileView: React.FC = () => {
+export const ParticipantProfileView: React.FC = () => {
   const { currentUser, quizzes, leaderboardsByQuiz, achievements, updateCurrentUserProfile, navigate, showToast } = useQuizare();
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState(currentUser?.displayName ?? "");
@@ -11,7 +11,7 @@ export const PlayerProfileView: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  if (!currentUser) return <main className="mx-auto max-w-3xl px-4 py-16 text-center"><h1 className="font-display text-2xl font-semibold text-neutral-950 dark:text-white">Sign in to view your player profile</h1><button type="button" onClick={() => navigate("discover")} className="mt-5 rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Return to Arena</button></main>;
+  if (!currentUser) return <main className="mx-auto max-w-3xl px-4 py-16 text-center"><h1 className="font-display text-2xl font-semibold text-neutral-950 dark:text-white">Sign in to view your participant profile</h1><button type="button" onClick={() => navigate("discover")} className="mt-5 rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Return to Discover</button></main>;
 
   const results = Object.entries(leaderboardsByQuiz).flatMap(([quizId, entries]) => {
     const entry = entries.find((item) => item.userId === currentUser.uid);
@@ -28,18 +28,18 @@ export const PlayerProfileView: React.FC = () => {
     setSaving(false);
     if (result.ok) {
       setEditing(false);
-      showToast("Player profile updated.", "success");
+      showToast("Participant profile updated.", "success");
     } else setError(result.message);
   };
 
   return (
     <main className="mx-auto max-w-[1050px] space-y-7 bg-[#FBFAF6] px-4 py-7 dark:bg-transparent sm:px-6 sm:py-9">
-      <button type="button" onClick={() => navigate("dashboard")} className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-neutral-950 dark:hover:text-white"><ArrowLeft className="h-4 w-4" />Back to My Game</button>
+      <button type="button" onClick={() => navigate("dashboard")} className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-neutral-950 dark:hover:text-white"><ArrowLeft className="h-4 w-4" />Back to My Dashboard</button>
       <section className="overflow-hidden rounded-3xl border border-[#172D29]/10 bg-[#172D29] text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F]">
         <div className="flex flex-col gap-6 px-6 py-8 sm:flex-row sm:items-end sm:justify-between sm:px-9 sm:py-10">
           <div className="flex items-center gap-4">
             <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[#F3B76B] font-display text-2xl font-bold text-[#172D29]">{currentUser.displayName.trim().charAt(0).toUpperCase() || "Q"}</div>
-            <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">PLAYER PROFILE</p><h1 className="mt-1 truncate font-display text-2xl font-semibold sm:text-3xl">{currentUser.displayName}</h1><p className="mt-1 text-sm text-white/65">@{currentUser.handle}</p></div>
+            <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">MY PROFILE</p><h1 className="mt-1 truncate font-display text-2xl font-semibold sm:text-3xl">{currentUser.displayName}</h1><p className="mt-1 text-sm text-white/65">@{currentUser.handle}</p></div>
           </div>
           <button type="button" onClick={() => { setDisplayName(currentUser.displayName); setHandle(currentUser.handle); setBio(currentUser.bio); setError(""); setEditing((value) => !value); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/10"><Edit3 className="h-3.5 w-3.5" />{editing ? "Close editor" : "Edit profile"}</button>
         </div>
@@ -52,25 +52,25 @@ export const PlayerProfileView: React.FC = () => {
       </section>
 
       {editing && <form onSubmit={save} className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
-        <div><h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Player identity</h2><p className="mt-1 text-xs text-neutral-500">These details are saved to your trusted QUIZARE account profile.</p></div>
+        <div><h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Participant identity</h2><p className="mt-1 text-xs text-neutral-500">These details are saved to your trusted QUIZARE account profile.</p></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Display name<input required minLength={2} maxLength={80} value={displayName} onChange={(event) => setDisplayName(event.target.value)} className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-700 dark:text-white" /></label>
           <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Username<input required minLength={3} maxLength={30} pattern="[A-Za-z0-9_]+" value={handle} onChange={(event) => setHandle(event.target.value)} className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-700 dark:text-white" /></label>
           <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300 sm:col-span-2">Bio<textarea maxLength={280} rows={3} value={bio} onChange={(event) => setBio(event.target.value)} className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-700 dark:text-white" /></label>
         </div>
         {error && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{error}</p>}
-        <div className="flex justify-end"><button type="submit" disabled={saving} className="rounded-xl bg-[#172D29] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save player profile"}</button></div>
+        <div className="flex justify-end"><button type="submit" disabled={saving} className="rounded-xl bg-[#172D29] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save participant profile"}</button></div>
       </form>}
 
       <section className="grid gap-5 lg:grid-cols-[1.3fr_0.7fr]">
         <div className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
-          <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A672B] dark:text-[#F3B76B]">Competitive record</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Verified match history</h2></div><Trophy className="h-5 w-5 text-[#C58B3A]" /></div>
+          <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A672B] dark:text-[#F3B76B]">Participation record</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Verified quiz history</h2></div><Trophy className="h-5 w-5 text-[#C58B3A]" /></div>
           {results.length ? <div className="mt-5 divide-y divide-neutral-100 dark:divide-neutral-800">{results.map(({ quiz, entry }) => <button key={quiz.id} type="button" onClick={() => navigate("results", quiz.id)} className="flex w-full items-center gap-3 py-4 text-left first:pt-0 last:pb-0"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/20 font-display font-semibold text-[#172D29] dark:text-[#F3B76B]">#{entry.rank}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-neutral-950 dark:text-white">{quiz.title}</span><span className="mt-1 block text-[11px] text-neutral-500">{quiz.categoryName} · {entry.correctCount}/{entry.totalQuestions} correct · {new Date(entry.completedAtMs).toLocaleDateString()}</span></span><span className="shrink-0 font-display text-lg font-semibold tabular-nums text-neutral-950 dark:text-white">{entry.score}<span className="ml-1 text-[9px] font-medium text-neutral-500">PTS</span></span></button>)}</div> : <div className="mt-5 rounded-xl border border-dashed border-neutral-200 px-5 py-8 text-center dark:border-neutral-700"><Trophy className="mx-auto h-6 w-6 text-neutral-400" /><p className="mt-3 text-sm font-semibold text-neutral-800 dark:text-neutral-200">Your record starts here</p><p className="mt-1 text-xs text-neutral-500">Verified tournament finishes will appear here after official results are published.</p><button type="button" onClick={() => navigate("discover")} className="mt-4 rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Explore competitions</button></div>}
         </div>
         <div className="space-y-5">
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
-            <div className="flex items-center gap-2"><UserRound className="h-4 w-4 text-[#9A672B] dark:text-[#F3B76B]" /><h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">About this player</h2></div>
-            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-neutral-600 dark:text-neutral-300">{currentUser.bio || "Add a short introduction to your player profile."}</p>
+            <div className="flex items-center gap-2"><UserRound className="h-4 w-4 text-[#9A672B] dark:text-[#F3B76B]" /><h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">About this participant</h2></div>
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-neutral-600 dark:text-neutral-300">{currentUser.bio || "Add a short introduction to your participant profile."}</p>
             <div className="mt-4 flex items-center gap-2 border-t border-neutral-100 pt-3 text-[11px] text-neutral-500 dark:border-neutral-800"><ShieldCheck className="h-3.5 w-3.5" />{currentUser.emailVerified ? "Email verified" : "Email verification pending"}</div>
             <p className="mt-2 text-[10px] text-neutral-400">Account roles: {currentUser.roles.join(" · ")}</p>
           </section>
