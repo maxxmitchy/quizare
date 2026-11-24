@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { calculateProgressionLevel, progressionAwardId, validateProgressionRuleset } from "./progression.js";
-const valid = { name: "Beta progression", version: "v1", pointsByEvent: { QUIZ_COMPLETED: 0, QUIZ_WON: 0 }, levels: [{ level: 1, title: "Starter", pointsRequired: 0 }, { level: 2, title: "Contributor", pointsRequired: 100 }, { level: 3, title: "Expert", pointsRequired: 300 }], milestones: [{ id: "first_quiz", title: "First quiz", description: "Complete your first eligible quiz.", event: "QUIZZES_COMPLETED", threshold: 1 }] };
+const valid = { name: "Beta progression", version: "v1", pointsByEvent: { QUIZ_COMPLETED: 0, QUIZ_WON: 0 }, caps: { perQuizPoints: 100, dailyPoints: 300 }, levels: [{ level: 1, title: "Starter", pointsRequired: 0 }, { level: 2, title: "Contributor", pointsRequired: 100 }, { level: 3, title: "Expert", pointsRequired: 300 }], milestones: [{ id: "first_quiz", title: "First quiz", description: "Complete your first eligible quiz.", event: "QUIZZES_COMPLETED", threshold: 1 }] };
 describe("progression domain", () => {
   it("accepts an explicit zero-value draft ruleset", () => { const result = validateProgressionRuleset(valid); assert.equal(result.ok, true); });
   it("rejects unsupported event names and invalid values", () => { assert.equal(validateProgressionRuleset({ ...valid, pointsByEvent: { UNKNOWN: 10 } }).ok, false); assert.equal(validateProgressionRuleset({ ...valid, pointsByEvent: { QUIZ_COMPLETED: -1 } }).ok, false); });
+  it("requires non-negative anti-farming caps", () => { assert.equal(validateProgressionRuleset({ ...valid, caps: { perQuizPoints: -1, dailyPoints: 100 } }).ok, false); });
   it("requires sequential levels starting at zero with increasing thresholds", () => { assert.equal(validateProgressionRuleset({ ...valid, levels: [{ level: 2, title: "Starter", pointsRequired: 0 }] }).ok, false); assert.equal(validateProgressionRuleset({ ...valid, levels: [{ level: 1, title: "Starter", pointsRequired: 10 }] }).ok, false); });
   it("rejects duplicate milestone IDs", () => { assert.equal(validateProgressionRuleset({ ...valid, milestones: [valid.milestones[0], valid.milestones[0]] }).ok, false); });
   it("calculates level and progress deterministically", () => { assert.deepEqual(calculateProgressionLevel(150, valid.levels), { level: 2, title: "Contributor", pointsRequired: 100, nextLevel: 3, nextLevelPointsRequired: 300, pointsIntoLevel: 50, pointsToNextLevel: 150, progressPercent: 25 }); });
