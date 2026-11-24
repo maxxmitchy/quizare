@@ -57,7 +57,7 @@ export const Navbar: React.FC = () => {
                 onClick={() => handleNav(item.id)}
                 className={`whitespace-nowrap shrink-0 py-1 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded ${
                   isActive
-                    ? 'text-neutral-950 dark:text-white underline decoration-blue-600 decoration-2 underline-offset-8'
+                    ? 'text-[#172D29] dark:text-white underline decoration-[#172D29] dark:decoration-[#F3B76B] decoration-2 underline-offset-8'
                     : 'text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white'
                 }`}
               >
