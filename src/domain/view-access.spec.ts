@@ -14,6 +14,7 @@ describe("protected app view access", () => {
   it("blocks anonymous visitors from creator and member workspaces", () => {
     expect(canAccessProtectedView("create", { ...participant, authenticated: false }).allowed).toBe(false);
     expect(canAccessProtectedView("dashboard", { ...participant, authenticated: false }).allowed).toBe(false);
+    expect(canAccessProtectedView("profile", { ...participant, authenticated: false }).allowed).toBe(false);
   });
 
   it("requires verified email before opening the creator wizard", () => {
@@ -21,6 +22,10 @@ describe("protected app view access", () => {
       allowed: false,
       reason: "EMAIL_VERIFICATION_REQUIRED",
     });
+  });
+
+  it("allows an authenticated participant to view their own player profile", () => {
+    expect(canAccessProtectedView("profile", participant)).toEqual({ allowed: true });
   });
 
   it("allows a verified participant to create a quiz", () => {
