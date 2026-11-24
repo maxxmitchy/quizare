@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { BookOpen, Check, ChevronDown, CirclePlus, Search, ShieldCheck, Upload, X } from "lucide-react";
+import { BookOpen, Check, ChevronDown, CirclePlus, Pencil, Search, Upload, X } from "lucide-react";
 import type { Category, DifficultyLevel, QuizAnswerKey, QuizQuestionPublic } from "../types/domain";
-import { fetchQuestionBank, fetchQuestionBankQuizPayload, reviewQuestionBankItem, submitQuestionBankItem, type ApiQuestionBankItem } from "../services/quizareApi";
+import { fetchQuestionBank, fetchQuestionBankQuizPayload, reviewQuestionBankItem, submitQuestionBankItem, updateQuestionBankItem, type ApiQuestionBankItem } from "../services/quizareApi";
 
 type Props = {
   categories: Category[];
@@ -20,7 +20,7 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
   const [difficulty, setDifficulty] = useState("");
   const [scope, setScope] = useState<"APPROVED" | "MINE" | "PENDING_REVIEW">("APPROVED");
   const [busy, setBusy] = useState(false);
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);\n  const [editingId, setEditingId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [options, setOptions] = useState(["", "", "", ""]);
   const [correctOptionIndex, setCorrectOptionIndex] = useState(0);
@@ -64,6 +64,19 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Question could not be submitted.", "error");
     } finally { setBusy(false); }
+  };
+
+  const editQuestion = async (item: ApiQuestionBankItem) => {
+    try {
+      const payload = await fetchQuestionBankQuizPayload(item.id);
+      setEditingId(item.id); setPrompt(payload.question.prompt); setOptions(payload.question.options);
+      setCorrectOptionIndex(payload.answerKey.correctOptionIndex); setExplanation(payload.answerKey.explanation);
+      setSourceReference(payload.answerKey.sourceReference); setTopicTag(payload.question.topicTag);
+      setNewCategoryId(payload.question.categoryId); setNewDifficulty(payload.question.difficulty);
+      setFormOpen(true);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "This submission could not be opened for editing.", "error");
+    }
   };
 
   const importQuestion = async (item: ApiQuestionBankItem) => {
@@ -115,12 +128,12 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
       </header>
 
       {formOpen && <form onSubmit={(event) => void submit(event)} className="rounded-2xl border border-[#D9B27D]/50 bg-[#FBF7EF] p-4 dark:bg-[#171A14] sm:p-5">
-        <div className="mb-4 flex items-center gap-2"><Upload className="h-4 w-4 text-[#9A672F]" /><h3 className="text-sm font-semibold">Submit a question for review</h3></div>
+        <div className="mb-4 flex items-center gap-2"><Upload className="h-4 w-4 text-[#9A672F]" /><h3 className="text-sm font-semibold">{editingId ? "Revise returned question" : "Submit a question for review"}</h3></div>
         <label className="block text-xs font-semibold">Question prompt<textarea required minLength={12} maxLength={1000} rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} className={`${field} mt-1`} /></label>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">{options.map((option, index) => <div key={index} className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-white p-2 dark:border-white/10 dark:bg-black/20"><input type="radio" name="bank-correct-answer" checked={correctOptionIndex === index} onChange={() => setCorrectOptionIndex(index)} aria-label={`Mark option ${index + 1} correct`} /><input required value={option} onChange={(e) => setOptions((old) => old.map((value, i) => i === index ? e.target.value : value))} placeholder={`Option ${String.fromCharCode(65 + index)}`} className="min-w-0 flex-1 bg-transparent px-1 py-2 text-xs outline-none" /></div>)}</div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-xs font-semibold">Discipline<select required value={newCategoryId} onChange={(e) => setNewCategoryId(e.target.value)} className={`${field} mt-1`}>{categories.filter((category) => category.moderationStatus === "APPROVED").map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label className="text-xs font-semibold">Topic<input required minLength={2} maxLength={100} value={topicTag} onChange={(e) => setTopicTag(e.target.value)} className={`${field} mt-1`} placeholder="e.g. Pharmacology" /></label><label className="text-xs font-semibold">Difficulty<select value={newDifficulty} onChange={(e) => setNewDifficulty(e.target.value as DifficultyLevel)} className={`${field} mt-1`}>{difficulties.map((item) => <option key={item} value={item}>{item.replace("_", " ")}</option>)}</select></label><label className="text-xs font-semibold">Source reference<input required minLength={3} maxLength={500} value={sourceReference} onChange={(e) => setSourceReference(e.target.value)} className={`${field} mt-1`} placeholder="Textbook, DOI, guideline or URL" /></label></div>
         <label className="mt-4 block text-xs font-semibold">Explanation<textarea required minLength={12} maxLength={1200} rows={2} value={explanation} onChange={(e) => setExplanation(e.target.value)} className={`${field} mt-1`} /></label>
-        <div className="mt-4 flex justify-end"><button disabled={busy} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">Submit for review</button></div>
+        <div className="mt-4 flex justify-end"><button disabled={busy} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{editingId ? "Resubmit for review" : "Submit for review"}</button></div>
       </form>}
 
       <div className="flex flex-wrap gap-2">
@@ -138,7 +151,7 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
         <button type="button" onClick={() => setExpandedId((id) => id === item.id ? null : item.id)} className="mt-3 flex w-full items-start justify-between gap-3 text-left"><span className="text-sm font-semibold leading-6">{item.prompt}</span><ChevronDown className={`mt-1 h-4 w-4 shrink-0 transition ${expandedId === item.id ? "rotate-180" : ""}`} /></button>
         {expandedId === item.id && <div className="mt-3 grid gap-2 sm:grid-cols-2">{item.options.map((option, index) => <div key={index} className="rounded-lg bg-neutral-50 px-3 py-2 text-xs text-neutral-600 dark:bg-white/[0.04] dark:text-neutral-300"><span className="mr-2 font-bold text-neutral-400">{String.fromCharCode(65 + index)}.</span>{option}</div>)}<p className="sm:col-span-2 text-[10px] leading-5 text-neutral-500">Source: {item.sourceReference}<br />Contributed by {item.createdByName}</p></div>}
         {scope === "APPROVED" && item.status === "APPROVED" && <div className="mt-3 flex justify-end"><button type="button" onClick={() => void importQuestion(item)} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#172D29] px-3 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><CirclePlus className="h-3.5 w-3.5" /> Add to quiz</button></div>}
-        {scope === "PENDING_REVIEW" && isModerator && <div className="mt-3 space-y-2 border-t border-neutral-100 pt-3 dark:border-white/10"><textarea value={reviewNotes[item.id] ?? ""} onChange={(e) => setReviewNotes((old) => ({ ...old, [item.id]: e.target.value }))} rows={2} placeholder="Review note (minimum 8 characters)" className={field} /><div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => void decide(item, "CHANGES_REQUESTED")} className="rounded-lg border border-neutral-200 px-3 py-2 text-[10px] font-semibold dark:border-white/10">Request changes</button><button type="button" onClick={() => void decide(item, "REJECTED")} className="rounded-lg border border-red-200 px-3 py-2 text-[10px] font-semibold text-red-700 dark:border-red-900/40 dark:text-red-300">Reject</button><button type="button" onClick={() => void decide(item, "APPROVED")} className="inline-flex items-center gap-1 rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Check className="h-3 w-3" /> Approve</button></div></div>}
+        {scope === "MINE" && item.status === "CHANGES_REQUESTED" && <div className="mt-3 rounded-xl bg-[#F3B76B]/10 p-3"><p className="text-[10px] leading-5 text-neutral-600 dark:text-neutral-300">{item.reviewNote || "The moderator requested changes before this question can be published."}</p><button type="button" onClick={() => void editQuestion(item)} className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#B7834B]/40 px-3 text-[10px] font-semibold text-[#8A592A] dark:text-[#F3B76B]"><Pencil className="h-3 w-3" /> Edit and resubmit</button></div>}{scope === "PENDING_REVIEW" && isModerator && <div className="mt-3 space-y-2 border-t border-neutral-100 pt-3 dark:border-white/10"><textarea value={reviewNotes[item.id] ?? ""} onChange={(e) => setReviewNotes((old) => ({ ...old, [item.id]: e.target.value }))} rows={2} placeholder="Review note (minimum 8 characters)" className={field} /><div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => void decide(item, "CHANGES_REQUESTED")} className="rounded-lg border border-neutral-200 px-3 py-2 text-[10px] font-semibold dark:border-white/10">Request changes</button><button type="button" onClick={() => void decide(item, "REJECTED")} className="rounded-lg border border-red-200 px-3 py-2 text-[10px] font-semibold text-red-700 dark:border-red-900/40 dark:text-red-300">Reject</button><button type="button" onClick={() => void decide(item, "APPROVED")} className="inline-flex items-center gap-1 rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Check className="h-3 w-3" /> Approve</button></div></div>}
       </article>)}</div>}
     </section>
   );
