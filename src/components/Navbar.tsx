@@ -15,7 +15,6 @@ const NAV_ITEMS: { id: AppView; label: string }[] = [
   { id: 'results', label: 'Rankings' },
   { id: 'create', label: 'Create' },
   { id: 'review', label: 'Review' },
-  { id: 'discussions', label: 'Community' },
   { id: 'dashboard', label: 'My Dashboard' },
   { id: 'admin', label: 'Governance' },
 ];
