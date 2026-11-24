@@ -145,7 +145,7 @@ QUIZARE is a professional quiz and assessment platform where anyone can host ver
 
 ### Phase 7 — Quiz Workspaces & Administration
 **Status:** `IN PROGRESS`  
-**Objective:** Keep the product focused on quiz discovery, creation, independent review, competition delivery and trusted administration. Community question library are removed from the active product scope.
+**Objective:** Keep the product focused on quiz discovery, creation, independent review, competition delivery and trusted administration. The discussion/community area is retired; the Question Store remains an active quiz-authoring capability.
 
 - [x] Build User Dashboard (next action priority, upcoming quizzes, invitations, results, achievements and history)
 - [x] Build Creator Studio (drafts, status pipeline, registration stats, reviewer/moderator feedback and prize overview)
@@ -163,14 +163,16 @@ QUIZARE is a professional quiz and assessment platform where anyone can host ver
 ---
 
 ### Phase 8 — Automated Testing, Security Audit & Performance Verification
-**Status:** `VERIFIED`  
-**Objective:** Verify domain logic, Firestore rules, TypeScript compilation, build output, and headless Chromium E2E journeys.
+**Status:** `IN PROGRESS`  
+**Objective:** Establish repeatable unit, security, emulator integration, and real-browser responsive verification. Browser coverage is not complete until the suite is executed successfully in CI and locally.
 
-- [x] Run `npx tsx --test src/domain/domain.test.ts firestore.rules.test.ts`
-- [x] Run `npm test` (`vitest run`)
-- [x] Run `npm run lint:rules` (`eslint firestore.rules`)
-- [x] Run `npm run lint` and `npm run build`
-- [x] Execute Playwright headless Chromium verification across Desktop (1440×900) and Mobile (390×844)
+- [x] Maintain frontend unit tests, TypeScript checks, Firestore rules lint and emulator tests
+- [x] Add explicit frontend/backend E2E mode guards that only permit the isolated `demo-quizare` Firebase project
+- [x] Add Playwright Chromium configuration, homepage/discovery navigation checks, and responsive overflow checks at 320, 360, 390, 768, 1024, 1280 and 1440 CSS pixels
+- [x] Add GitHub Actions workflow for frontend/backend checks, Firebase emulator suites, production build and Playwright diagnostics
+- [ ] Regenerate and commit the package lockfile after promoting Playwright to a permanent devDependency
+- [ ] Run the new Playwright suite successfully in CI and locally; fix all observed browser failures
+- [ ] Expand authenticated browser journeys with deterministic user/role/quiz fixtures
 
 ---
 
@@ -187,9 +189,6 @@ QUIZARE is a professional quiz and assessment platform where anyone can host ver
 - [x] Move free competition registration, private invite validation, registration counts, and member registration history to atomic trusted API workflows; deny browser registration writes
 - [x] Move authenticated competition attempts to the trusted API: start/resume, randomized question order, server-owned timers, one-answer acceptance, server-side scoring, pending result records, focus-loss telemetry and completion audit
 - [x] Finalize verified leaderboards, rank/tie resolution, moderator review and prize calculations from persisted attempts; create non-disbursing prize allocations only from verified transaction contributions
-- [x] Add trusted API endpoints for community discussion reads/creation, replies, per-member follows, report submission, and admin report review; write audit events for new discussions and report decisions
-- [x] Route authenticated frontend discussion/reply/follow/report actions through the trusted API while retaining isolated demo-persona behavior
-- [x] Deny browser writes to discussion, comment, and report documents; add Firestore rules and unauthenticated API regression coverage
 - [x] Add trusted admin APIs for custom-claim role assignment/revocation, account suspension/reinstatement, category proposals/moderation, and backend audit history
 - [x] Enforce backend account suspension checks on authenticated API requests; revoke refresh tokens on suspension
 - [x] Separate global moderator authority from assigned independent reviewer authority; retain reviewer assignment checks
@@ -217,7 +216,7 @@ QUIZARE is a professional quiz and assessment platform where anyone can host ver
 
 ## Authorization Matrix — Phase 9
 
-The backend is the authorization authority. Firebase custom claims are the source of global privileged roles; quiz documents supply only the explicitly assigned reviewer/moderator relationship. Email verification is required for competition, community, and administration workflows. Account suspension is enforced by Firebase Auth account disablement/token revocation and the trusted API profile check.
+The backend is the authorization authority. Firebase custom claims are the source of global privileged roles; quiz documents supply only the explicitly assigned reviewer/moderator relationship. Email verification is required for competition and administration workflows. Account suspension is enforced by Firebase Auth account disablement/token revocation and the trusted API profile check.
 
 | Capability | Participant | Reviewer claim | Moderator claim | Admin claim | Assigned reviewer | Assigned moderator |
 |---|---:|---:|---:|---:|---:|---:|
@@ -340,7 +339,7 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 3. [IN PROGRESS] Replace the dense creator form/workspace with the six-step guided creation flow. Initial implementation is committed; local type/build and full creation-journey verification are pending.
 4. Refine quiz detail, transparent checkout, registration states, and invitation handling.
 5. Polish the live arena, results, leaderboard, and answer explanations.
-6. Unify reviewer, moderator, discussions, dashboard, and admin experiences.
+6. Unify reviewer, moderator, Question Store, dashboard, and admin experiences.
 7. Complete responsive, accessibility, interaction, and Playwright regression coverage.
 
 **Release quality gate:** A feature is not `VERIFIED` on compilation alone. Verify the intended user journey, role boundaries, failure/empty/loading states, responsive behavior, and relevant automated tests.
@@ -376,9 +375,9 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 
 ## Production Runtime Data Integrity (Launch Gate)
 
-- [x] Remove seeded users, quizzes, questions, registrations, transactions, leaderboards, discussions, comments, reports, achievements, and audit entries from production runtime initialization.
+- [x] Remove seeded users, quizzes, questions, registrations, transactions, leaderboards, retired community data, achievements, and audit entries from production runtime initialization.
 - [x] Remove sandbox persona switching and the unauthenticated client-side quiz arena/results paths.
-- [x] Require trusted API persistence for quiz creation, registration, review, moderation, community actions, and report handling.
+- [x] Require trusted API persistence for quiz creation, registration, review, moderation, Question Store and quiz workflows.
 - [x] Discover public quizzes from the public Firestore query after Firebase Auth initialization, including for signed-out visitors.
 - [x] Keep the built-in category taxonomy separate from development/demo fixtures.
 - [ ] Verify locally on a clean browser profile and empty Firebase project: no invented users, quizzes, activity, standings, or reports appear.
