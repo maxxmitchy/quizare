@@ -280,7 +280,7 @@ export const CreatorWorkspace: React.FC = () => {
             <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.05em] sm:text-4xl">Create a challenge</h1>
             <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">Turn what you know into a competition worth joining. We'll guide you through every decision.</p>
           </div>
-          <div className="flex w-fit items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/10 dark:bg-[#111713]">
+          <div className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/10 dark:bg-[#111713]">
             <button type="button" onClick={() => setTab('wizard')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
             <button type="button" onClick={() => setTab('pipeline')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'pipeline' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>My quizzes <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
             <button type="button" onClick={() => setTab('store')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'store' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Question Store</button>
