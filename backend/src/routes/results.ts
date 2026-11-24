@@ -314,7 +314,7 @@ resultsRouter.post("/attempts/:attemptId/appeal", async (req, res, next) => {
 resultsRouter.get("/mine", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const results = await adminDb.collection("quiz_results").where("userId", "==", uid).limit(100).get();
+    const results = await adminDb.collection("quiz_results").where("userId", "==", uid).orderBy("completedAtMs", "desc").limit(100).get();
     return res.json({ results: results.docs.map((item) => ({ ...item.data(), attemptId: item.id })) });
   } catch (error) { next(error); }
 });
