@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { canAccessProtectedView } from "./view-access";
+import type { UserRole } from "../types/domain";
 
 const participant = {
   authenticated: true,
   emailVerified: true,
   uid: "member-1",
-  roles: ["PARTICIPANT", "CREATOR"] as const,
+  roles: ["PARTICIPANT", "CREATOR"] as UserRole[],
   quizzes: [],
 };
 
@@ -41,7 +42,7 @@ describe("protected app view access", () => {
   });
 
   it("allows a global moderator into governance but not an ordinary participant", () => {
-    expect(canAccessProtectedView("admin", { ...participant, roles: ["PARTICIPANT", "MODERATOR"] })).toEqual({ allowed: true });
+    expect(canAccessProtectedView("admin", { ...participant, roles: ["PARTICIPANT", "MODERATOR"] as UserRole[] })).toEqual({ allowed: true });
     expect(canAccessProtectedView("admin", participant)).toEqual({ allowed: false, reason: "ROLE_REQUIRED" });
   });
 });
