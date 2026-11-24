@@ -4,7 +4,7 @@ import { useQuizare } from "../services/QuizareContext";
 import { fetchMyProgression, type ApiMyProgression } from "../services/quizareApi";
 
 export const PlayerProfileView: React.FC = () => {
-  const { currentUser, quizzes, leaderboardsByQuiz, achievements, updateCurrentUserProfile, navigate, showToast } = useQuizare();
+  const { currentUser, quizzes, leaderboardsByQuiz, updateCurrentUserProfile, navigate, showToast } = useQuizare();
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState(currentUser?.displayName ?? "");
   const [handle, setHandle] = useState(currentUser?.handle ?? "");
@@ -33,7 +33,6 @@ export const PlayerProfileView: React.FC = () => {
     const quiz = quizzes.find((item) => item.id === quizId);
     return entry && quiz ? [{ quiz, entry }] : [];
   }).sort((a, b) => b.entry.completedAtMs - a.entry.completedAtMs);
-  const earnedMilestones = achievements.filter((item) => item.userId === currentUser.uid);
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -62,7 +61,7 @@ export const PlayerProfileView: React.FC = () => {
           <div className="px-6 py-4"><p className="text-[10px] uppercase tracking-wider text-white/55">Competitions played</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{currentUser.quizzesPlayed}</p></div>
           <div className="border-l border-white/10 px-6 py-4"><p className="text-[10px] uppercase tracking-wider text-white/55">Wins</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{currentUser.quizzesWon}</p></div>
           <div className="border-t border-white/10 px-6 py-4 sm:border-l sm:border-t-0"><p className="text-[10px] uppercase tracking-wider text-white/55">Verified finishes</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{results.length}</p></div>
-          <div className="border-l border-t border-white/10 px-6 py-4 sm:border-t-0"><p className="text-[10px] uppercase tracking-wider text-white/55">Milestones</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{progression?.milestones.length ?? earnedMilestones.length}</p></div>
+          <div className="border-l border-t border-white/10 px-6 py-4 sm:border-t-0"><p className="text-[10px] uppercase tracking-wider text-white/55">Milestones</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{progression?.milestones.length ?? 0}</p></div>
         </div>
       </section>
 
@@ -91,7 +90,7 @@ export const PlayerProfileView: React.FC = () => {
           </section>
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
             <div className="flex items-center gap-2"><Award className="h-4 w-4 text-[#9A672B] dark:text-[#F3B76B]" /><h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">Milestones</h2></div>
-            {earnedMilestones.length ? <div className="mt-3 space-y-3">{earnedMilestones.map((item) => <div key={item.id} className="flex gap-2 text-xs text-neutral-600 dark:text-neutral-300"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /><span><strong>{item.title}</strong><span className="block mt-0.5 text-neutral-500">{item.description}</span></span></div>)}</div> : <p className="mt-3 text-xs leading-5 text-neutral-500">Milestone awards are not yet enabled. They will appear here once their criteria and trusted award system are implemented.</p>}
+            {progressionLoading ? <p className="mt-3 text-xs text-neutral-500">Loading your milestones…</p> : progressionError ? <p role="alert" className="mt-3 text-xs text-red-600 dark:text-red-300">{progressionError}</p> : progression?.enabled && progression.milestones.length > 0 ? <div className="mt-3 space-y-3">{progression.milestones.map((item) => <div key={item.id} className="flex gap-2 text-xs text-neutral-600 dark:text-neutral-300"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /><span><strong>{item.title}</strong><span className="block mt-0.5 text-neutral-500">{item.description}</span></span></div>)}</div> : <p className="mt-3 text-xs leading-5 text-neutral-500">{progression?.enabled ? "You have not earned any milestones yet." : "Milestone awards are not active. Official quiz results remain your performance record."}</p>}
           </section>
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
             <div className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-[#9A672B] dark:text-[#F3B76B]" /><h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">Progress & points</h2></div>
