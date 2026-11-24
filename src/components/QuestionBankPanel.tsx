@@ -20,7 +20,8 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
   const [difficulty, setDifficulty] = useState("");
   const [scope, setScope] = useState<"APPROVED" | "MINE" | "PENDING_REVIEW">("APPROVED");
   const [busy, setBusy] = useState(false);
-  const [formOpen, setFormOpen] = useState(false);\n  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [options, setOptions] = useState(["", "", "", ""]);
   const [correctOptionIndex, setCorrectOptionIndex] = useState(0);
@@ -52,13 +53,11 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
     event.preventDefault();
     setBusy(true);
     try {
-      const result = await submitQuestionBankItem({
-        prompt, options, correctOptionIndex, explanation, sourceReference,
-        categoryId: newCategoryId, topicTag, difficulty: newDifficulty,
-      });
+      const input = { prompt, options, correctOptionIndex, explanation, sourceReference, categoryId: newCategoryId, topicTag, difficulty: newDifficulty };
+      const result = editingId ? await updateQuestionBankItem(editingId, input) : await submitQuestionBankItem(input);
       showToast(result.message, "success");
       setPrompt(""); setOptions(["", "", "", ""]); setCorrectOptionIndex(0);
-      setExplanation(""); setSourceReference(""); setTopicTag(""); setFormOpen(false);
+      setExplanation(""); setSourceReference(""); setTopicTag(""); setFormOpen(false); setEditingId(null);
       setScope("MINE");
       await load();
     } catch (error) {
