@@ -14,7 +14,7 @@ const app = createApp();
 const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
-  "users", "role_assignments", "audit_logs", "category_proposals", "categories",
+  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "assessment_periods",
   "reports", "quizzes", "quiz_reviews", "quiz_moderation",
 ];
 
@@ -149,6 +149,46 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     request(app).get("/v1/admin/users").set(auth(admin)),
   ]);
   assert.deepEqual(adminOnly.map((response) => response.status), [403, 403, 403, 200]);
+  const progressionAdminMatrix = await Promise.all([
+    request(app).get("/v1/progression/admin/rulesets").set(auth(participant)),
+    request(app).get("/v1/progression/admin/rulesets").set(auth(moderator)),
+    request(app).get("/v1/progression/admin/rulesets").set(auth(admin)),
+  ]);
+  assert.deepEqual(progressionAdminMatrix.map((response) => response.status), [403, 403, 200]);
+  const draftRuleset = await request(app).post("/v1/progression/admin/rulesets").set(auth(admin)).send({
+    name: "Emulator progression rules",
+    version: `authz_${suffix}`,
+    pointsByEvent: { QUIZ_COMPLETED: 5, QUIZ_WON: 10 },
+    levels: [{ level: 1, title: "Starter", pointsRequired: 0 }, { level: 2, title: "Contributor", pointsRequired: 100 }],
+    milestones: [
+      { id: `first_quiz_${suffix}`, title: "First quiz", description: "Complete one eligible quiz.", event: "QUIZZES_COMPLETED", threshold: 1 },
+      { id: `first_win_${suffix}`, title: "First win", description: "Win one eligible quiz.", event: "QUIZZES_WON", threshold: 1 },
+    ],
+  });
+  assert.equal(draftRuleset.status, 201);
+  const activate = await request(app).post(`/v1/progression/admin/rulesets/${draftRuleset.body.id}/activate`).set(auth(admin)).send({ confirm: true });
+  assert.equal(activate.status, 200);
+  const progressionQuizId = `quiz_progression_${suffix}`;
+  await adminDb.collection("quizzes").doc(progressionQuizId).set({ id: progressionQuizId, status: "RESULTS_FINALIZED", moderatorId: moderator.uid });
+  await adminDb.collection("leaderboards").doc(progressionQuizId).set({ id: progressionQuizId, quizId: progressionQuizId, status: "FINALIZED", entries: [{ userId: participant.uid, userName: "Participant", rank: 1, score: 100 }] });
+  const processDenied = await request(app).post(`/v1/progression/admin/process-quiz/${progressionQuizId}`).set(auth(participant)).send({});
+  assert.equal(processDenied.status, 403);
+  const processProgression = await request(app).post(`/v1/progression/admin/process-quiz/${progressionQuizId}`).set(auth(moderator)).send({});
+  assert.equal(processProgression.status, 200);
+  assert.equal(processProgression.body.processed, 1);
+  const progressionAccount = await adminDb.collection("progression_accounts").doc(participant.uid).get();
+  assert.equal(progressionAccount.data()?.totalPoints, 15);
+  assert.equal(progressionAccount.data()?.quizzesCompleted, 1);
+  assert.equal(progressionAccount.data()?.quizzesWon, 1);
+  const earnedMilestones = await adminDb.collection("progression_milestones").where("uid", "==", participant.uid).get();
+  assert.equal(earnedMilestones.size, 2);
+  const repeatProgression = await request(app).post(`/v1/progression/admin/process-quiz/${progressionQuizId}`).set(auth(moderator)).send({});
+  assert.equal(repeatProgression.status, 200);
+  assert.equal(repeatProgression.body.processed, 0);
+  assert.equal(repeatProgression.body.alreadyProcessed, 1);
+  const stableProgressionAccount = await adminDb.collection("progression_accounts").doc(participant.uid).get();
+  assert.equal(stableProgressionAccount.data()?.totalPoints, 15);
+
 
   const adminRecordsMatrix = await Promise.all([
     request(app).get("/v1/admin/transactions").set(auth(participant)),
