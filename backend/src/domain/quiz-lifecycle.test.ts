@@ -64,6 +64,18 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(validateCreateQuizInput(input).ok, false);
   });
 
+  it("allows a question to inherit the competition timer when no override is supplied", () => {
+    const input = validInput();
+    delete input.questions[0]!.timerSeconds;
+    assert.equal(validateCreateQuizInput(input).ok, true);
+  });
+
+  it("rejects an explicitly supplied question timer override outside policy", () => {
+    const input = validInput();
+    input.questions[0]!.timerSeconds = 4;
+    assert.equal(validateCreateQuizInput(input).ok, false);
+  });
+
   it("creates a quiz with deterministic 24-hour registration cutoff and isolated answer-key payloads", () => {
     const input = validInput();
     const now = Date.now();
