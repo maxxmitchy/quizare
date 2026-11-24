@@ -572,3 +572,20 @@ Create a centrally managed, searchable library of reviewed, publication-ready qu
 
 **Status:** The backend progression foundation, audited reversal workflow and profile/admin integration are committed to `main`. The user verified the progression backend and existing UI locally on 24 November 2026: frontend TypeScript, 17 frontend tests, backend typecheck, 46 backend tests, Firestore rules emulator/static checks (19 + 14), authorization emulator test and production build all passed. The newer dashboard progression snapshot still requires a fresh local frontend verification. Progression remains disabled by default; no ruleset or award values are active. Assessment periods remain draft-only and have no standings formula. Existing quiz scores and official rankings remain authoritative and separate.
 
+
+
+### Participant experience correction — 24 November 2026
+
+The prior dashboard-oriented styling did not meet the agreed gaming experience: screens remained too verbose and information-heavy. The participant interface is being corrected around a concise challenge-lobby and competitive game loop.
+
+- [x] **Discover:** replace the editorial/marketing hero and promotional sections with a compact challenge lobby, featured live/open challenge, discipline chips, search, filters and scannable challenge cards.
+- [x] **Challenge Details:** prioritize title, discipline, format, start time, entry and one primary action; move detailed governance/rules and prize/fee breakdowns behind disclosures; collapse discussion by default.
+- [x] **My Dashboard:** remove payment ledger and account audit activity from the primary participant home; focus on the next challenge, compact progression, upcoming challenges and recent finishes.
+- [x] **Live Quiz:** use a focused dark game arena, dominant countdown, high-contrast answer cards and concise completion feedback while retaining server-timed attempts and FairPlay behavior.
+- [x] **Results:** introduce a visual top-three podium while preserving server-verified placements and the full participant ranking.
+- [x] **Design rules:** participant screens should use short copy, strong visual hierarchy and one primary action; secondary operational detail belongs behind disclosures or in governance workspaces.
+- [ ] Pull and run frontend typecheck, unit tests and production build.
+- [ ] Browser-check the full participant loop at 320px, 375px, 390px, tablet and desktop; verify keyboard/focus behavior and reduced motion.
+- [ ] Review with actual authenticated data to confirm challenge status, entry, participant totals, scores and podium remain authoritative.
+
+**Status:** UX correction is committed directly to `main`; automated and browser verification are pending. No scoring, payment, prize settlement, eligibility, review, moderation, or progression activation rules were changed.
