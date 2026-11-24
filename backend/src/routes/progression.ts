@@ -200,15 +200,26 @@ progressionRouter.post("/admin/process-quiz/:quizId", async (req, res, next) => 
     const actor = req.firebaseUser!;
     if (!isModerator(actor)) return fail(res, 403, "MODERATOR_REQUIRED", "Moderator or administrator access is required.");
     const quizId = clean(req.params.quizId, 128);
-    const [quiz, board, global] = await Promise.all([
+    const [quiz, board] = await Promise.all([
       adminDb.collection("quizzes").doc(quizId).get(),
       adminDb.collection("leaderboards").doc(quizId).get(),
-      configRef().get(),
     ]);
     if (!quiz.exists || quiz.data()?.status !== "RESULTS_FINALIZED" || !board.exists || board.data()?.status !== "FINALIZED") return fail(res, 409, "RESULTS_NOT_FINALIZED", "Progression can only process a finalized quiz with a verified leaderboard.");
-    if (global.data()?.enabled !== true || typeof global.data()?.activeRulesetId !== "string") return res.json({ processed: 0, skipped: true, message: "Progression is disabled; no awards were created." });
-    const rulesetSnapshot = await adminDb.collection("progression_rulesets").doc(global.data()!.activeRulesetId).get();
-    if (!rulesetSnapshot.exists || rulesetSnapshot.data()?.status !== "ACTIVE") return fail(res, 409, "ACTIVE_RULESET_MISSING", "The active progression ruleset is unavailable.");
+    const jobRef = adminDb.collection("progression_jobs").doc(quizId);
+    const job = await adminDb.runTransaction(async (tx) => {
+      const [existingJob, global] = await Promise.all([tx.get(jobRef), tx.get(configRef())]);
+      if (existingJob.exists) return { rulesetId: String(existingJob.data()?.rulesetId ?? ""), version: String(existingJob.data()?.rulesetVersion ?? "") };
+      if (global.data()?.enabled !== true || typeof global.data()?.activeRulesetId !== "string") return null;
+      const rulesetRef = adminDb.collection("progression_rulesets").doc(global.data()!.activeRulesetId);
+      const rulesetSnapshot = await tx.get(rulesetRef);
+      if (!rulesetSnapshot.exists || rulesetSnapshot.data()?.status !== "ACTIVE") throw Object.assign(new Error("The active progression ruleset is unavailable."), { status: 409, code: "ACTIVE_RULESET_MISSING" });
+      const version = String(rulesetSnapshot.data()?.version ?? "");
+      tx.create(jobRef, { quizId, rulesetId: rulesetRef.id, rulesetVersion: version, createdAt: FieldValue.serverTimestamp() });
+      return { rulesetId: rulesetRef.id, version };
+    });
+    if (!job) return res.json({ processed: 0, skipped: true, message: "Progression is disabled; no awards were created." });
+    const rulesetSnapshot = await adminDb.collection("progression_rulesets").doc(job.rulesetId).get();
+    if (!rulesetSnapshot.exists) return fail(res, 409, "PINNED_RULESET_MISSING", "The ruleset pinned to this finalized quiz is unavailable.");
     const ruleset = rulesetSnapshot.data()!;
     const entries = Array.isArray(board.data()?.entries) ? board.data()!.entries as Array<Record<string, unknown>> : [];
     let processed = 0;
