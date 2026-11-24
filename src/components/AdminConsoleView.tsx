@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Lock, Shield, Users, RefreshCw } from 'lucide-react';
+import { Lock, Shield, Users, RefreshCw } from 'lucide-react';
 import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
 import type { AuditLogEntry } from '../types/domain';
