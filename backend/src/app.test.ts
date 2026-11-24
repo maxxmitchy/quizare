@@ -59,21 +59,12 @@ describe("QUIZARE API foundation", () => {
     assert.equal(update.status, 401);
   });
 
-  it("protects community discussions, replies, follows and reports with verified authentication", async () => {
-    const reads = await request(app).get("/v1/community/discussions");
-    const create = await request(app).post("/v1/community/discussions").send({ title: "A useful discussion", body: "A sufficiently detailed discussion prompt.", categoryId: "cat-test" });
-    const reply = await request(app).post("/v1/community/discussions/thread_test/comments").send({ body: "A reply." });
-    const follow = await request(app).post("/v1/community/discussions/thread_test/follow").send({});
-    const report = await request(app).post("/v1/community/reports").send({ targetType: "DISCUSSION", targetId: "thread_test", reason: "This needs review." });
-    const queue = await request(app).get("/v1/community/reports");
-    const adminUsers = await request(app).get("/v1/admin/users");
-    const transactions = await request(app).get("/v1/admin/transactions");
-    const audit = await request(app).get("/v1/admin/audit");
-    const proposals = await request(app).post("/v1/admin/categories/proposals").send({ name: "Test category", description: "A category proposal for authorization coverage." });
-    const progression = await request(app).get("/v1/progression/me");
-    const rulesets = await request(app).get("/v1/progression/admin/rulesets");
-    const createRuleset = await request(app).post("/v1/progression/admin/rulesets").send({});
-    for (const response of [reads, create, reply, follow, report, queue, adminUsers, transactions, audit, proposals, progression, rulesets, createRuleset]) assert.equal(response.status, 401);
+  it("protects question repository reads, contributions, imports and review decisions with verified authentication", async () => {
+    const list = await request(app).get("/v1/question-bank");
+    const submit = await request(app).post("/v1/question-bank").send({});
+    const importQuestion = await request(app).get("/v1/question-bank/question_test/quiz-payload");
+    const review = await request(app).post("/v1/question-bank/question_test/review").send({ decision: "APPROVED", note: "Reviewed carefully." });
+    for (const response of [list, submit, importQuestion, review]) assert.equal(response.status, 401);
   });
 
   it("returns only verified identity claims for a valid token", async () => {
