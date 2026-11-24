@@ -5,6 +5,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
+import { resolveQuestionTimerSeconds } from "../domain/quiz-lifecycle.js";
 
 export const attemptsRouter = Router();
 attemptsRouter.use(requireAuth, requireVerifiedEmail);
@@ -162,7 +163,7 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
     const questionSnapshot = await questionRef.get();
     if (!questionSnapshot.exists) return fail(res, 409, "QUESTION_UNAVAILABLE", "The current question is unavailable.");
     const question = questionSnapshot.data()!;
-    const timerSeconds = Math.min(10, Math.max(5, Number(question.timerSeconds ?? quizSnapshot.data()?.questionTimerSeconds ?? 8)));
+    const timerSeconds = resolveQuestionTimerSeconds(question.timerSeconds, quizSnapshot.data()?.questionTimerSeconds);
     return res.json({
       complete: false,
       question: {
@@ -216,7 +217,7 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       const question = questionSnapshot.data()!;
       const options = Array.isArray(question.options) ? question.options : [];
       if (selectedOptionIndex >= options.length) throw Object.assign(new Error("Choose a valid answer option."), { status: 400, code: "INVALID_ANSWER" });
-      const timerMs = Math.min(10, Math.max(5, Number(question.timerSeconds ?? quizSnapshot.data()?.questionTimerSeconds ?? 8))) * 1000;
+      const timerMs = resolveQuestionTimerSeconds(question.timerSeconds, quizSnapshot.data()?.questionTimerSeconds) * 1000;
       const startedAtMs = Number(attempt.questionStartedAtMs ?? 0);
       if (!startedAtMs) throw Object.assign(new Error("The active question timer has not started."), { status: 409, code: "QUESTION_TIMER_NOT_STARTED" });
       const elapsedMs = Math.max(0, Date.now() - startedAtMs);
