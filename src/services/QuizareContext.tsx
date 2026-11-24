@@ -185,6 +185,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setFirebaseUser(fbUser);
       if (!fbUser) {
         setUsers([]);
+        setQuizzes([]);
         setRegistrations([]);
         setQuestionsByQuiz({});
         setAnswerKeysByQuiz({});
