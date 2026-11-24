@@ -286,7 +286,7 @@ export const CreatorWorkspace: React.FC = () => {
           </div>
         </header>
 
-        {tab === 'store' ? (\n          <QuestionBankPanel categories={categories} currentUserId={currentUser.uid} isModerator={currentUser.roles.some((role) => role === 'MODERATOR' || role === 'ADMIN')} onImport={importBankQuestion} showToast={showToast} />\n        ) : tab === 'pipeline' ? (
+        {tab === 'store' ? (\n          <QuestionBankPanel categories={categories} isModerator={currentUser.roles.some((role) => role === 'MODERATOR' || role === 'ADMIN')} onImport={importBankQuestion} showToast={showToast} />\n        ) : tab === 'pipeline' ? (
           <section className="space-y-3">
             {myQuizzes.length === 0 ? (
               <div className="rounded-[24px] border border-dashed border-neutral-300 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#111713]">
