@@ -27,6 +27,13 @@ describe('AI question CSV import', () => {
     expect(result.questions[0]?.timerSeconds).toBe(6);
   });
 
+  it('requires a supported difficulty value', () => {
+    const missing = row.replace(',ADVANCED,', ',,');
+    const invalid = row.replace(',ADVANCED,', ',MASTER,');
+    expect(parseQuestionCsv(`${header}\n${missing}`).errors.join(' ')).toContain('difficulty is required');
+    expect(parseQuestionCsv(`${header}\n${invalid}`).errors.join(' ')).toContain('difficulty is required');
+  });
+
   it('rejects a correct option that points to an empty option', () => {
     const invalid = row.replace(',B,', ',F,');
     const result = parseQuestionCsv(`${header}\n${invalid}`);
