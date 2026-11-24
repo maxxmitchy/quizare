@@ -44,6 +44,12 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
           VITE_QUIZARE_API_URL: ${{ vars.VITE_QUIZARE_API_URL }}
         run: npm run build
+      - name: Install browser test runner
+        run: npm run test:e2e:install
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+      - name: Desktop, tablet, mobile and large-import browser tests
+        run: npm run test:e2e
 
   backend:
     name: Trusted API typecheck, tests and build
