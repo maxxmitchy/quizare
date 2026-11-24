@@ -1,5 +1,5 @@
 import { auth, quizareApiBaseUrl } from "./firebase";
-import type { QuestionFlag, Quiz, QuizAnswerKey, QuizQuestionPublic, QuizRegistration, QuizStatus, UserProfile, DiscussionComment, DiscussionThread, ReportRecord, AuditLogEntry } from "../types/domain";
+import type { QuestionFlag, Quiz, QuizAnswerKey, QuizQuestionPublic, QuizRegistration, QuizStatus, UserProfile, AuditLogEntry } from "../types/domain";
 
 const API_BASE = quizareApiBaseUrl;
 
@@ -43,31 +43,6 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   return payload as T;
 }
 
-
-export async function fetchCommunityWorkspace(): Promise<{ discussions: DiscussionThread[]; comments: DiscussionComment[]; followedDiscussionIds: string[] }> {
-  return apiRequest("/v1/community/discussions");
-}
-export async function createDiscussionThroughApi(input: { scope: "QUIZ" | "CATEGORY"; quizId?: string; categoryId: string; title: string; body: string }): Promise<DiscussionThread> {
-  const result = await apiRequest<{ discussion: DiscussionThread }>("/v1/community/discussions", { method: "POST", body: JSON.stringify(input) });
-  return result.discussion;
-}
-export async function addDiscussionCommentThroughApi(discussionId: string, body: string): Promise<DiscussionComment> {
-  const result = await apiRequest<{ comment: DiscussionComment }>(`/v1/community/discussions/${encodeURIComponent(discussionId)}/comments`, { method: "POST", body: JSON.stringify({ body }) });
-  return result.comment;
-}
-export async function toggleDiscussionFollowThroughApi(discussionId: string): Promise<{ following: boolean; followersCount: number }> {
-  return apiRequest(`/v1/community/discussions/${encodeURIComponent(discussionId)}/follow`, { method: "POST", body: "{}" });
-}
-export async function createReportThroughApi(input: Pick<ReportRecord, "targetType" | "targetId" | "targetLabel" | "reason">): Promise<void> {
-  await apiRequest("/v1/community/reports", { method: "POST", body: JSON.stringify(input) });
-}
-export async function fetchModerationReportsThroughApi(): Promise<ReportRecord[]> {
-  const result = await apiRequest<{ reports: ReportRecord[] }>("/v1/community/reports");
-  return result.reports;
-}
-export async function updateReportThroughApi(reportId: string, status: "UNDER_REVIEW" | "RESOLVED" | "DISMISSED", note = ""): Promise<void> {
-  await apiRequest(`/v1/community/reports/${encodeURIComponent(reportId)}`, { method: "PATCH", body: JSON.stringify({ status, note }) });
-}
 
 export interface ApiMemberProfile {
   uid: string;
