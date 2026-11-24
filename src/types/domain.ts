@@ -80,7 +80,7 @@ export interface QuizQuestionPublic {
   prompt: string;
   options: string[];
   difficulty: DifficultyLevel;
-  timerSeconds: number;
+  timerSeconds?: number;
   orderIndex: number;
   categoryTag: string;
   imageUrl?: string;
