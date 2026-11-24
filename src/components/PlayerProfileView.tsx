@@ -62,7 +62,7 @@ export const PlayerProfileView: React.FC = () => {
           <div className="px-6 py-4"><p className="text-[10px] uppercase tracking-wider text-white/55">Competitions played</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{currentUser.quizzesPlayed}</p></div>
           <div className="border-l border-white/10 px-6 py-4"><p className="text-[10px] uppercase tracking-wider text-white/55">Wins</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{currentUser.quizzesWon}</p></div>
           <div className="border-t border-white/10 px-6 py-4 sm:border-l sm:border-t-0"><p className="text-[10px] uppercase tracking-wider text-white/55">Verified finishes</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{results.length}</p></div>
-          <div className="border-l border-t border-white/10 px-6 py-4 sm:border-t-0"><p className="text-[10px] uppercase tracking-wider text-white/55">Milestones</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{earnedMilestones.length}</p></div>
+          <div className="border-l border-t border-white/10 px-6 py-4 sm:border-t-0"><p className="text-[10px] uppercase tracking-wider text-white/55">Milestones</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{progression?.milestones.length ?? earnedMilestones.length}</p></div>
         </div>
       </section>
 
