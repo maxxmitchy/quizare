@@ -224,44 +224,6 @@ export interface PrizeAllocation {
   status: 'ALLOCATED' | 'DISPUTED' | 'APPROVED_FOR_PAYOUT' | 'PAID';
 }
 
-export interface DiscussionThread {
-  id: string;
-  scope: 'QUIZ' | 'CATEGORY';
-  quizId?: string;
-  categoryId: string;
-  categoryName: string;
-  title: string;
-  body: string;
-  authorId: string;
-  authorName: string;
-  isPinned: boolean;
-  isAnnouncement?: boolean;
-  followersCount: number;
-  createdAtMs: number;
-}
-
-export interface DiscussionComment {
-  id: string;
-  discussionId: string;
-  authorId: string;
-  authorName: string;
-  authorRole?: string;
-  body: string;
-  createdAtMs: number;
-}
-
-export interface ReportRecord {
-  id: string;
-  targetType: 'DISCUSSION' | 'COMMENT' | 'QUIZ' | 'FAIRPLAY_APPEAL';
-  targetId: string;
-  targetLabel: string;
-  reporterId: string;
-  reporterName: string;
-  reason: string;
-  status: 'OPEN' | 'UNDER_REVIEW' | 'RESOLVED' | 'DISMISSED';
-  createdAtMs: number;
-}
-
 export interface AchievementRecord {
   id: string;
   userId: string;
