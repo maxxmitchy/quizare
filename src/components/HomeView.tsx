@@ -58,16 +58,18 @@ export const HomeView: React.FC = () => {
   ), [quizzes]);
   const liveQuizzes = publicQuizzes.filter((quiz) => quiz.status === 'LIVE');
   const openQuizzes = publicQuizzes.filter((quiz) => quiz.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved && quiz.moderatorApproved);
-  const featured = liveQuizzes[0] ?? openQuizzes[0] ?? publicQuizzes.find((quiz) => quiz.status === 'RESULTS_FINALIZED') ?? null;
+  const featured = liveQuizzes[0] ?? openQuizzes[0] ?? null;
   const challenges = [...liveQuizzes, ...openQuizzes].filter((quiz, index, rows) => rows.findIndex((item) => item.id === quiz.id) === index && quiz.id !== featured?.id).slice(0, 4);
   const approvedCategories = categories.filter((category) => category.moderationStatus === 'APPROVED');
-  const rankingRows = Object.entries(leaderboardsByQuiz)
-    .flatMap(([quizId, rows]) => {
-      const quiz = quizzes.find((item) => item.id === quizId && item.visibility === 'PUBLIC' && item.status === 'RESULTS_FINALIZED');
-      return quiz ? rows.filter((row) => row.completionStatus === 'VERIFIED').map((row) => ({ ...row, quizTitle: quiz.title })) : [];
-    })
-    .sort((a, b) => a.rank - b.rank || b.score - a.score)
-    .slice(0, 3);
+  const latestFinalizedQuiz = quizzes
+    .filter((quiz) => quiz.visibility === 'PUBLIC' && quiz.status === 'RESULTS_FINALIZED')
+    .sort((a, b) => b.updatedAtMs - a.updatedAtMs)[0] ?? null;
+  const rankingRows = latestFinalizedQuiz
+    ? (leaderboardsByQuiz[latestFinalizedQuiz.id] ?? [])
+        .filter((row) => row.completionStatus === 'VERIFIED')
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, 3)
+    : [];
   const liveCount = liveQuizzes.length;
   const openCount = openQuizzes.length;
 
@@ -131,7 +133,7 @@ export const HomeView: React.FC = () => {
 
       <section className="bg-[#172D29] text-white">
         <div className="mx-auto grid max-w-[1240px] gap-8 px-5 py-14 sm:px-8 lg:grid-cols-[1fr_1fr] lg:px-10 lg:py-16">
-          <div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#F3B76B]">The leaderboard</p><h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight">Earn your place.</h2><p className="mt-3 max-w-sm text-xs leading-6 text-white/55">Only verified results appear here. Every position is backed by a completed competition.</p><button type="button" onClick={() => navigate('results')} className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#F3B76B] px-4 py-2.5 text-xs font-extrabold text-[#172D29]">View rankings <ArrowRight className="h-4 w-4" /></button></div>
+          <div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#F3B76B]">The leaderboard</p><h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight">Earn your place.</h2>{latestFinalizedQuiz && <p className="mt-2 text-[10px] font-semibold text-[#F3B76B]">{latestFinalizedQuiz.title}</p>}<p className="mt-3 max-w-sm text-xs leading-6 text-white/55">Only verified results from a finalized competition appear here. Each position is official.</p><button type="button" onClick={() => navigate('results')} className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#F3B76B] px-4 py-2.5 text-xs font-extrabold text-[#172D29]">View rankings <ArrowRight className="h-4 w-4" /></button></div>
           <div className="space-y-2">
             {rankingRows.length ? rankingRows.map((row, index) => <div key={row.userId + row.quizTitle} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.05] px-4 py-3"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[#F3B76B]/15 font-display text-sm font-extrabold text-[#F3B76B]">#{row.rank}</span><div className="min-w-0 flex-1"><p className="truncate text-xs font-bold">{row.userName}</p><p className="truncate text-[9px] text-white/45">{row.quizTitle}</p></div><span className="text-xs font-extrabold tabular-nums">{row.score} pts</span></div>) : <div className="flex min-h-32 items-center justify-center rounded-xl border border-dashed border-white/15 px-5 text-center text-xs text-white/45"><Users className="mr-2 h-4 w-4 shrink-0 text-[#F3B76B]" />Verified rankings will appear after results are finalized.</div>}
           </div>
