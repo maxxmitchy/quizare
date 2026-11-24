@@ -451,7 +451,7 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [x] Require verified email before entering the quiz creation wizard.
 - [x] Clear private in-memory workspace state and return to Arena on Firebase sign-out.
 - [x] Expose Sign out in desktop and mobile navigation.
-- [ ] Add component-level access-state fallbacks and verify assigned reviewer/moderator access.
+- [x] Add a creator-wizard access fallback and access-aware desktop/mobile navigation; assigned reviewer/moderator visibility is based on global role or known quiz assignment.
 - [ ] Redesign Arena discovery to remove duplicated subject selection and redundant filter rows.
 - [ ] Redesign tournament details as a focused Lobby without changing registration behavior.
 - [ ] Redesign Live Arena, Results, Player Hub and Rankings as one coherent game journey.
