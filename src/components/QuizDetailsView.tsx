@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   Lock,
-  MessageSquare,
   Play,
   ShieldCheck,
   Trophy,
@@ -23,20 +22,13 @@ export const QuizDetailsView: React.FC = () => {
     registrations,
     currentUser,
     isFirebaseAuthenticated,
-    discussions,
-    comments,
     registerForQuiz,
-    addDiscussionComment,
-    createDiscussionThread,
     navigate,
     showToast,
   } = useQuizare();
 
   const [inviteCodeInput, setInviteCodeInput] = useState('');
   const [registrationSubmitting, setRegistrationSubmitting] = useState(false);
-  const [newThreadTitle, setNewThreadTitle] = useState('');
-  const [newThreadBody, setNewThreadBody] = useState('');
-  const [replyByThread, setReplyByThread] = useState<Record<string, string>>({});
 
   const quiz = quizzes.find((q) => q.id === selectedQuizId) || quizzes[0];
   if (!quiz) return null;
@@ -64,7 +56,6 @@ export const QuizDetailsView: React.FC = () => {
     inviteCodeInput
   );
 
-  const quizThreads = discussions.filter((d) => d.quizId === quiz.id);
 
   const handleConfirmRegistration = async () => {
     if (registrationSubmitting) return;
@@ -76,20 +67,6 @@ export const QuizDetailsView: React.FC = () => {
     } else {
       showToast(res.message, 'error');
     }
-  };
-
-  const handlePostThread = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newThreadTitle.trim() || !newThreadBody.trim()) return;
-    createDiscussionThread({
-      scope: 'QUIZ',
-      quizId: quiz.id,
-      categoryId: quiz.categoryId,
-      title: newThreadTitle,
-      body: newThreadBody,
-    });
-    setNewThreadTitle('');
-    setNewThreadBody('');
   };
 
   return (
@@ -282,143 +259,6 @@ export const QuizDetailsView: React.FC = () => {
         </aside>
       </section>
 
-      {/* Scoped Quiz Discussion Area */}
-      <details className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#111713]">
-        <summary className="cursor-pointer text-xs font-bold text-neutral-700 dark:text-neutral-200">Discussion · {quizThreads.length} threads</summary>
-      <section className="space-y-6 border-t border-neutral-200 pt-8 dark:border-neutral-800">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">
-              Quiz discussion & announcements
-            </h2>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              Answer keys are never exposed in discussion threads.
-            </p>
-          </div>
-          <MessageSquare className="h-4 w-4 text-neutral-400" />
-        </div>
-
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-7 space-y-4">
-            {quizThreads.length === 0 ? (
-              <div className="rounded-xl border border-neutral-200 bg-white p-6 text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
-                No discussions posted for this quiz yet. Start a syllabus or logistics thread.
-              </div>
-            ) : (
-              quizThreads.map((thread) => {
-                const threadComments = comments.filter((c) => c.discussionId === thread.id);
-                return (
-                  <div
-                    key={thread.id}
-                    className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3"
-                  >
-                    <div className="flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
-                      <span>
-                        {thread.authorName} {thread.isPinned ? '· Pinned' : ''}
-                      </span>
-                      <span>{new Date(thread.createdAtMs).toLocaleDateString()}</span>
-                    </div>
-                    <h3 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
-                      {thread.title}
-                    </h3>
-                    <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                      {thread.body}
-                    </p>
-
-                    {threadComments.length > 0 && (
-                      <div className="space-y-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
-                        {threadComments.map((c) => (
-                          <div key={c.id} className="text-xs">
-                            <span className="font-semibold text-neutral-900 dark:text-white">
-                              {c.authorName}
-                            </span>
-                            {c.authorRole && (
-                              <span className="ml-1.5 text-[11px] text-blue-600 dark:text-blue-400">
-                                ({c.authorRole})
-                              </span>
-                            )}
-                            <span className="ml-2 text-neutral-600 dark:text-neutral-400">{c.body}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-2 pt-2">
-                      <input
-                        type="text"
-                        aria-label={`Reply to ${thread.title}`}
-                        value={replyByThread[thread.id] || ''}
-                        onChange={(e) =>
-                          setReplyByThread((prev) => ({ ...prev, [thread.id]: e.target.value }))
-                        }
-                        placeholder="Write a comment..."
-                        className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-900 focus:border-blue-600 focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const body = replyByThread[thread.id] || '';
-                          if (!body.trim()) return;
-                          addDiscussionComment(thread.id, body);
-                          setReplyByThread((prev) => ({ ...prev, [thread.id]: '' }));
-                        }}
-                        className="rounded-lg bg-neutral-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950"
-                      >
-                        Reply
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          <form
-            onSubmit={handlePostThread}
-            className="lg:col-span-5 rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3 h-fit"
-          >
-            <h3 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
-              Start a Quiz Thread
-            </h3>
-            <div>
-              <label htmlFor="quiz-thread-title" className="block text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                Topic Title
-              </label>
-              <input
-                id="quiz-thread-title"
-                type="text"
-                required
-                minLength={4}
-                value={newThreadTitle}
-                onChange={(e) => setNewThreadTitle(e.target.value)}
-                placeholder="Ask about syllabus scope or rules..."
-                className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-              />
-            </div>
-            <div>
-              <label htmlFor="quiz-thread-body" className="block text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                Message
-              </label>
-              <textarea
-                id="quiz-thread-body"
-                required
-                rows={3}
-                value={newThreadBody}
-                onChange={(e) => setNewThreadBody(e.target.value)}
-                placeholder="Share a clear question or note for participants..."
-                className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full rounded-lg bg-neutral-950 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950"
-            >
-              Post Thread
-            </button>
-          </form>
-        </div>
-      </section>
-      </details>
     </main>
   );
 };
