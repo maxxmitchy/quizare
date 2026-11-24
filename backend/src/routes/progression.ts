@@ -189,6 +189,59 @@ progressionRouter.post("/admin/accounts/:uid/adjustments", async (req, res, next
   } catch (error) { next(error); }
 });
 
+progressionRouter.post("/admin/ledger/:entryId/reversal", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const sourceEntryId = clean(req.params.entryId, 180);
+    const reason = clean(req.body?.reason, 500);
+    const idempotencyKey = clean(req.header("Idempotency-Key"), 100);
+    if (!/^[a-zA-Z0-9_-]{1,180}$/.test(sourceEntryId) || reason.length < 8 || !/^[a-zA-Z0-9_-]{8,100}$/.test(idempotencyKey)) {
+      return fail(res, 400, "INVALID_REVERSAL", "Provide a valid ledger entry ID, an explanation of at least eight characters and a valid Idempotency-Key header.");
+    }
+    const sourceRef = adminDb.collection("progression_ledger").doc(sourceEntryId);
+    const reversalRef = adminDb.collection("progression_ledger").doc(`reversal_${sourceEntryId}`);
+    let alreadyApplied = false;
+    await adminDb.runTransaction(async (tx) => {
+      const source = await tx.get(sourceRef);
+      if (!source.exists) throw Object.assign(new Error("The source points award was not found."), { status: 404, code: "LEDGER_ENTRY_NOT_FOUND" });
+      const sourceData = source.data()!;
+      if (!["QUIZ_COMPLETED", "QUIZ_WON"].includes(String(sourceData.event)) || !Number.isSafeInteger(sourceData.pointsDelta) || Number(sourceData.pointsDelta) <= 0 || sourceData.reversalOf) {
+        throw Object.assign(new Error("Only unreversed positive quiz awards can be reversed through this workflow."), { status: 409, code: "LEDGER_ENTRY_NOT_REVERSIBLE" });
+      }
+      const [existing, account] = await Promise.all([
+        tx.get(reversalRef),
+        tx.get(adminDb.collection("progression_accounts").doc(String(sourceData.uid))),
+      ]);
+      if (existing.exists) {
+        const previous = existing.data()!;
+        if (previous.sourceEntryId !== sourceEntryId || previous.idempotencyKey !== idempotencyKey || previous.reason !== reason) {
+          throw Object.assign(new Error("This award already has a reversal with different request details."), { status: 409, code: "REVERSAL_ALREADY_EXISTS" });
+        }
+        alreadyApplied = true;
+        return;
+      }
+      const uid = String(sourceData.uid ?? "");
+      if (!uid) throw Object.assign(new Error("The source ledger entry has no participant."), { status: 409, code: "INVALID_SOURCE_ENTRY" });
+      const delta = -Number(sourceData.pointsDelta);
+      const total = Number(account.data()?.totalPoints ?? 0) + delta;
+      if (!Number.isSafeInteger(total) || total < 0) throw Object.assign(new Error("The reversal would make the participant's points balance negative or unsafe."), { status: 409, code: "INVALID_RESULTING_BALANCE" });
+      tx.create(reversalRef, {
+        uid, pointsDelta: delta, event: "AWARD_REVERSAL", sourceId: sourceData.sourceId ?? sourceEntryId,
+        sourceEntryId, reversalOf: sourceEntryId, idempotencyKey, reason, actorId: actor.uid,
+        ruleVersion: sourceData.ruleVersion ?? "UNKNOWN", createdAt: FieldValue.serverTimestamp(),
+      });
+      tx.set(adminDb.collection("progression_accounts").doc(uid), { uid, totalPoints: total, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_AWARD_REVERSED", targetId: uid,
+        summary: `Reversed ${Math.abs(delta)} points from ledger entry ${sourceEntryId}. Reason: ${reason}`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    });
+    return res.json({ sourceEntryId, alreadyApplied, message: alreadyApplied ? "This award reversal was already applied." : "A compensating award-reversal entry was recorded." });
+  } catch (error) { next(error); }
+});
+
 progressionRouter.get("/admin/assessment-periods", async (req, res, next) => {
   try {
     if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
