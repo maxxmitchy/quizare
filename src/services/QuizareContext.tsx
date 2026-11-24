@@ -606,8 +606,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } catch (error) { showToast(error instanceof Error ? error.message : 'Report could not be updated.', 'error'); }
   };
 
-  return (
-    <QuizareContext.Provider
+<QuizareContext.Provider
       value={{
         theme,
         toggleTheme,
