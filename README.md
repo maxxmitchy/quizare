@@ -2,7 +2,7 @@
 
 **LEARN. PARTICIPATE. IMPROVE. DISCUSS.**
 
-QUIZARE is a modern, mobile-first quiz and assessment platform with engaging, game-inspired interactions where users can host verified competitions, invite public or private participants, configure transparent entry fees and prize splits, compete in timed 5–10 second FairPlay timed quizzes, and reward the top three performers.
+QUIZARE is a modern, mobile-first quiz and assessment platform with an engaging, interactive participation experience where users can host verified competitions, invite public or private participants, configure transparent entry fees and prize splits, compete in timed 5–10 second FairPlay timed quizzes, and reward the top three performers.
 
 ---
 
