@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { canModerateQuiz, canReviewQuiz, canSubmitQuiz, createQuizDocument, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
+import { canModerateQuiz, canReviewQuiz, canSubmitQuiz, createQuizDocument, resolveQuestionTimerSeconds, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
 
 const validInput = (): CreateQuizInput => ({
   title: "A proper pharmacology challenge",
@@ -33,6 +33,12 @@ const validInput = (): CreateQuizInput => ({
 });
 
 describe("trusted quiz lifecycle domain", () => {
+  it("uses a question override when present and otherwise inherits the competition timer", () => {
+    assert.equal(resolveQuestionTimerSeconds(6, 8), 6);
+    assert.equal(resolveQuestionTimerSeconds(undefined, 8), 8);
+    assert.equal(resolveQuestionTimerSeconds(undefined, undefined), 8);
+  });
+
   it("accepts a complete valid quiz draft", () => {
     assert.equal(validateCreateQuizInput(validInput(), "creator-1").ok, true);
   });
