@@ -165,6 +165,27 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     .where("targetId", "in", questionBankIds).get();
   assert.equal(bulkAudit.size, 3);
 
+  const pageQuestionIds = Array.from({ length: 30 }, (_, index) => "question_bank_cursor_" + suffix + "_" + index);
+  await Promise.all(pageQuestionIds.map((id, index) => adminDb.collection("question_bank").doc(id).set({
+    id, prompt: "Cursor pagination fixture question " + index + " with a clear prompt?",
+    options: ["Option A", "Option B", "Option C", "Option D"], difficulty: "INTERMEDIATE",
+    categoryId: "cat_authz_" + suffix, categoryName: "Authorization test", topicTag: "Pagination",
+    sourceReference: "Pagination fixture source", status: "APPROVED", createdBy: participant.uid,
+    createdByName: "Participant", updatedAt: new Date(Date.now() + index),
+  })));
+  const firstQuestionPage = await request(app).get("/v1/question-bank").query({ status: "APPROVED", categoryId: "cat_authz_" + suffix }).set(auth(moderator));
+  assert.equal(firstQuestionPage.status, 200);
+  assert.equal(firstQuestionPage.body.questions.length, 25);
+  assert.ok(firstQuestionPage.body.nextCursor);
+  const secondQuestionPage = await request(app).get("/v1/question-bank").query({ status: "APPROVED", categoryId: "cat_authz_" + suffix, cursor: firstQuestionPage.body.nextCursor }).set(auth(moderator));
+  assert.equal(secondQuestionPage.status, 200);
+  assert.equal(secondQuestionPage.body.questions.length, 8);
+  const firstPageIds = new Set(firstQuestionPage.body.questions.map((item: { id: string }) => item.id));
+  assert.equal(secondQuestionPage.body.questions.some((item: { id: string }) => firstPageIds.has(item.id)), false);
+  assert.equal(secondQuestionPage.body.nextCursor, null);
+  const invalidQuestionCursor = await request(app).get("/v1/question-bank").query({ cursor: "not-a-valid-cursor" }).set(auth(moderator));
+  assert.equal(invalidQuestionCursor.status, 400);
+
   const adminOnly = await Promise.all([
     request(app).get("/v1/admin/users").set(auth(participant)),
     request(app).get("/v1/admin/users").set(auth(reviewer)),
