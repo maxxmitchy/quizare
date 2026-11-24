@@ -104,7 +104,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   if (!quiz) return <main className="mx-auto max-w-4xl p-8 text-sm text-neutral-500">Competition not found.</main>;
 
   return (
-    <main className="mx-auto max-w-[1100px] space-y-8 px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-[1100px] space-y-7 bg-[#FBFAF6] px-4 py-7 dark:bg-transparent sm:px-6 sm:py-9">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />Back to competition</button>
         <div className="flex items-center gap-2 text-xs text-neutral-500">
@@ -112,10 +112,10 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
         </div>
       </div>
 
-      <header className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-neutral-500">{quiz.categoryName} · {effectiveStatus.replace(/_/g, " ")}</p>
-        <h1 className="font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white sm:text-3xl">{quiz.title}</h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">Competition results are calculated and published by QUIZARE's trusted service. Human moderation resolves integrity reviews and configured tie-breaks before the leaderboard becomes public.</p>
+      <header className="overflow-hidden rounded-3xl border border-[#172D29]/10 bg-[#172D29] px-6 py-7 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:px-9 sm:py-9">
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">{quiz.categoryName} · {effectiveStatus.replace(/_/g, " ")}</p>
+        <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">{quiz.title}</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/70">Official match record · Results are server-calculated and published after integrity review and configured tie-breaks.</p>
       </header>
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</div>}
@@ -207,10 +207,10 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
 
           {effectiveStatus === "RESULTS_FINALIZED" && (
             <section className="space-y-5">
-              <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">Official results</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Verified leaderboard</h2></div><Trophy className="h-6 w-6 text-[#C58B3A]" /></div>
+              <div className="flex items-end justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A672B] dark:text-[#F3B76B]">Official standings</p><h2 className="mt-1 font-display text-2xl font-semibold text-neutral-950 dark:text-white">Tournament rankings</h2><p className="mt-1 text-xs text-neutral-500">Finalized results · {leaderboard.length} verified players</p></div><Trophy className="h-7 w-7 text-[#C58B3A]" /></div>
               {leaderboard.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700">No published standings are available.</p> : (
-                <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
-                  {leaderboard.slice(0, 3).map((entry) => <div key={entry.attemptId} className="flex items-center gap-4 border-b border-neutral-100 p-4 last:border-0 dark:border-neutral-800 sm:p-5"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/20 font-display text-lg font-semibold text-[#172D29] dark:text-[#F3B76B]">#{entry.rank}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-neutral-950 dark:text-white">{entry.userName}</p><p className="text-xs text-neutral-500">@{entry.handle} · {entry.correctCount}/{entry.totalQuestions} correct · {(entry.totalResponseMs / 1000).toFixed(2)}s</p></div><div className="text-right"><p className="font-display text-lg font-semibold tabular-nums text-neutral-950 dark:text-white">{entry.score}</p><p className="text-[11px] text-neutral-500">{entry.prizeAllocationMinor > 0 ? formatMinorCurrency(entry.prizeAllocationMinor, quiz.currency) : "No verified prize allocation"}</p></div></div>)}
+                <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-[#111318]">
+                  {leaderboard.slice(0, 3).map((entry) => <div key={entry.attemptId} className="flex items-center gap-4 border-b border-neutral-100 p-4 last:border-0 dark:border-neutral-800 sm:p-5"><div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl font-display text-lg font-semibold ${entry.rank === 1 ? "bg-[#F3B76B] text-[#172D29]" : entry.rank === 2 ? "bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-white" : "bg-[#C58B3A]/15 text-[#9A672B] dark:text-[#F3B76B]"}`}>#{entry.rank}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-neutral-950 dark:text-white">{entry.userName}</p><p className="text-xs text-neutral-500">@{entry.handle} · {entry.correctCount}/{entry.totalQuestions} correct · {(entry.totalResponseMs / 1000).toFixed(2)}s</p></div><div className="text-right"><p className="font-display text-xl font-semibold tabular-nums text-neutral-950 dark:text-white">{entry.score}<span className="ml-1 text-[10px] font-medium text-neutral-500">PTS</span></p><p className="text-[11px] text-neutral-500">{entry.prizeAllocationMinor > 0 ? formatMinorCurrency(entry.prizeAllocationMinor, quiz.currency) : "No verified prize allocation"}</p></div></div>)}
                   <div className="border-t border-neutral-100 px-5 py-3 text-xs text-neutral-500 dark:border-neutral-800">{leaderboard.length} verified participants · final standings</div>
                 </div>
               )}
