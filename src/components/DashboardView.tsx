@@ -1,18 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
-  Award,
-  Calendar,
-  CheckCircle2,
-  Shield,
   Trophy,
   User,
   Sparkles,
 } from 'lucide-react';
 import { formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
-import type { AuditLogEntry } from '../types/domain';
-import { fetchMyActivity, fetchMyProgression, type ApiMyProgression } from '../services/quizareApi';
+import { fetchMyProgression, type ApiMyProgression } from '../services/quizareApi';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -20,9 +15,7 @@ export const DashboardView: React.FC = () => {
     isFirebaseAuthenticated,
     quizzes,
     registrations,
-    transactions,
     leaderboardsByQuiz,
-    setAuthModalOpen,
     updateCurrentUserProfile,
     navigate,
   } = useQuizare();
@@ -33,31 +26,9 @@ export const DashboardView: React.FC = () => {
   const [handleInput, setHandleInput] = useState(currentUser?.handle || '');
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
-  const [activity, setActivity] = useState<AuditLogEntry[]>([]);
-  const [activityLoading, setActivityLoading] = useState(false);
-  const [activityError, setActivityError] = useState('');
   const [progression, setProgression] = useState<ApiMyProgression | null>(null);
   const [progressionLoading, setProgressionLoading] = useState(false);
   const [progressionError, setProgressionError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    if (!currentUser || !isFirebaseAuthenticated) {
-      setActivity([]);
-      setActivityLoading(false);
-      return () => { active = false; };
-    }
-    setActivityLoading(true);
-    setActivityError('');
-    void fetchMyActivity().then((entries) => {
-      if (active) setActivity(entries);
-    }).catch((error: unknown) => {
-      if (active) setActivityError(error instanceof Error ? error.message : 'Unable to load account activity.');
-    }).finally(() => {
-      if (active) setActivityLoading(false);
-    });
-    return () => { active = false; };
-  }, [currentUser?.uid, isFirebaseAuthenticated]);
 
   useEffect(() => {
     let active = true;
@@ -107,8 +78,6 @@ export const DashboardView: React.FC = () => {
     registeredQuizzes.find((q) => q.status === 'REGISTRATION_OPEN') ||
     quizzes.find((q) => q.status === 'REGISTRATION_OPEN');
 
-  const myCreated = quizzes.filter((q) => q.creatorId === currentUser.uid);
-  const myTransactions = transactions.filter((t) => t.userId === currentUser.uid);
 
   const completedEntries = Object.entries(leaderboardsByQuiz)
     .map(([quizId, rows]) => {
@@ -119,12 +88,12 @@ export const DashboardView: React.FC = () => {
     .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
   return (
-    <main className="mx-auto max-w-[1100px] space-y-7 bg-[#FBFAF6] px-4 py-7 dark:bg-transparent sm:px-6 sm:py-9">
+    <main className="mx-auto max-w-[1100px] space-y-5 bg-[#FBFAF6] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7">
       {/* Header & Admin Entry */}
-      <div className="flex flex-col gap-5 overflow-hidden rounded-3xl border border-[#172D29]/10 bg-[#172D29] px-6 py-7 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:flex-row sm:items-end sm:justify-between sm:px-9 sm:py-9">
+      <div className="flex flex-col gap-5 overflow-hidden rounded-[26px] border border-[#172D29]/10 bg-[#172D29] px-5 py-5 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-6">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">MY DASHBOARD</p>
-          <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+          <h1 className="mt-1.5 font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
             Welcome back, {currentUser.displayName}
           </h1>
           <p className="mt-1 text-xs text-white/65">
@@ -277,92 +246,31 @@ export const DashboardView: React.FC = () => {
         </section>
       )}
 
-      {/* Trusted progression snapshot: never infer awards from local UI state. */}
-      <section className="overflow-hidden rounded-2xl border border-[#172D29]/10 bg-white dark:border-neutral-800 dark:bg-[#111318]">
-        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/20 text-[#8A592A] dark:text-[#F3B76B]">
-              <Sparkles className="h-5 w-5" />
+      {isFirebaseAuthenticated && (
+        <section className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#111318] sm:px-5">
+          {progressionLoading ? <p className="text-[11px] text-neutral-500">Loading progress…</p> : progressionError ? <p role="status" className="text-[11px] text-amber-700 dark:text-amber-300">Progress temporarily unavailable.</p> : progression?.enabled ? (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <div><span className="text-[10px] uppercase tracking-wider text-neutral-500">Level</span><strong className="ml-2 text-sm text-[#172D29] dark:text-[#F3B76B]">{progression.level ? String(progression.level.level) + ' · ' + progression.level.title : '—'}</strong></div>
+              <div><span className="text-[10px] uppercase tracking-wider text-neutral-500">Points</span><strong className="ml-2 font-display text-lg tabular-nums text-neutral-950 dark:text-white">{progression.totalPoints.toLocaleString()}</strong></div>
+              <div className="min-w-[130px] flex-1"><div className="mb-1 flex justify-between text-[9px] text-neutral-400"><span>Next level</span><span>{progression.level?.pointsToNextLevel?.toLocaleString() ?? '—'} to go</span></div><div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div className="h-full rounded-full bg-[#F3B76B]" style={{ width: (progression.level?.progressPercent ?? 0) + '%' }} /></div></div>
+              <button type="button" onClick={() => navigate('profile')} className="text-[10px] font-semibold text-[#8A592A] hover:underline dark:text-[#F3B76B]">Badges & profile <ArrowRight className="ml-1 inline h-3 w-3" /></button>
             </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#9A672B] dark:text-[#F3B76B]">Your progression</p>
-              <h2 className="mt-0.5 font-display text-lg font-semibold text-neutral-950 dark:text-white">Every verified finish builds your record</h2>
-            </div>
-          </div>
-          <button type="button" onClick={() => navigate('profile')} className="inline-flex items-center gap-1.5 self-start rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-900 sm:self-auto">
-            View profile <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-        <div className="border-t border-neutral-100 px-5 py-4 dark:border-neutral-800 sm:px-6">
-          {progressionLoading ? (
-            <p className="text-xs text-neutral-500">Syncing your verified progress…</p>
-          ) : progressionError ? (
-            <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{progressionError} Your official quiz results remain available below.</p>
-          ) : !isFirebaseAuthenticated ? (
-            <p className="text-xs leading-5 text-neutral-500">Sign in with your verified QUIZARE account to sync persistent points, levels and milestones. Your quiz results remain separate from progression.</p>
-          ) : !progression?.enabled ? (
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs leading-5 text-neutral-500">Progression awards are not active yet. No points or levels are being invented; verified quiz results remain your competitive record.</p>
-              <span className="inline-flex w-fit items-center rounded-full border border-neutral-200 px-2.5 py-1 text-[10px] font-semibold text-neutral-500 dark:border-neutral-700">Not active</span>
-            </div>
-          ) : (
-            <div className="grid gap-5 sm:grid-cols-[0.8fr_1.2fr] sm:items-center">
-              <div className="flex items-end gap-6">
-                <div><p className="text-[10px] uppercase tracking-wider text-neutral-500">Lifetime points</p><p className="mt-1 font-display text-3xl font-semibold tabular-nums text-neutral-950 dark:text-white">{progression.totalPoints.toLocaleString()}</p></div>
-                {progression.level && <div className="pb-1"><p className="text-[10px] uppercase tracking-wider text-neutral-500">Current level</p><p className="mt-1 text-sm font-semibold text-[#172D29] dark:text-[#F3B76B]">{progression.level.level} · {progression.level.title}</p></div>}
-              </div>
-              <div>
-                {progression.level && progression.level.nextLevel !== null ? <>
-                  <div className="mb-1.5 flex justify-between gap-3 text-[10px] text-neutral-500"><span>{progression.level.pointsIntoLevel.toLocaleString()} points in this level</span><span>{progression.level.pointsToNextLevel?.toLocaleString()} to next</span></div>
-                  <div className="h-2.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div className="h-full rounded-full bg-[#F3B76B] transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${progression.level.progressPercent}%` }} /></div>
-                </> : <p className="text-xs text-neutral-500">{progression.level ? 'You have reached the highest configured level.' : 'Points are recorded; level thresholds are not configured.'}</p>}
-                <div className="mt-3 flex flex-wrap gap-2 text-[10px] text-neutral-500"><span className="rounded-full bg-neutral-100 px-2.5 py-1 dark:bg-neutral-900">{progression.quizzesCompleted} verified finishes</span><span className="rounded-full bg-neutral-100 px-2.5 py-1 dark:bg-neutral-900">{progression.quizzesWon} wins</span><span className="rounded-full bg-neutral-100 px-2.5 py-1 dark:bg-neutral-900">{progression.milestones.length} milestones</span></div>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Compact Summary Row (Tabular) */}
-      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4 tabular-nums">
-        <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]">
-          <span className="text-xs text-neutral-500">Registered</span>
-          <p className="mt-1 font-display text-2xl font-semibold text-neutral-950 dark:text-white">
-            {registeredQuizzes.length}
-          </p>
-        </div>
-        <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]">
-          <span className="text-xs text-neutral-500">Quizzes Hosted</span>
-          <p className="mt-1 font-display text-2xl font-semibold text-neutral-950 dark:text-white">
-            {myCreated.length}
-          </p>
-        </div>
-        <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]">
-          <span className="text-xs text-neutral-500">Competitions Won</span>
-          <p className="mt-1 font-display text-2xl font-semibold text-neutral-950 dark:text-white">
-            {currentUser.quizzesWon}
-          </p>
-        </div>
-        <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]">
-          <span className="text-xs text-neutral-500">Ledger Rewards</span>
-          <p className="mt-1 font-display text-2xl font-semibold text-emerald-700 dark:text-emerald-400">
-            {formatMinorCurrency(currentUser.totalEarningsMinor)}
-          </p>
-        </div>
-      </section>
+          ) : <p className="text-[11px] text-neutral-500">Progression is not active yet.</p>}
+        </section>
+      )}
 
       {/* Two-Column Activity */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
-              Registered & Upcoming Competitions
+              Your challenges
             </h2>
             <Calendar className="h-4 w-4 text-neutral-400" />
           </div>
           {registeredQuizzes.length === 0 ? (
             <p className="text-xs text-neutral-500">
-              No active registrations yet. Explore quizzes to join a verified quiz before its 24-hour cutoff.
+              No challenges yet. Find one and take your place.
             </p>
           ) : (
             <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
@@ -392,13 +300,13 @@ export const DashboardView: React.FC = () => {
         <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
-              Recent Results & Milestones
+              Recent finishes
             </h2>
             <Trophy className="h-4 w-4 text-neutral-400" />
           </div>
           {completedEntries.length === 0 && (!progression?.enabled || progression.milestones.length === 0) ? (
             <p className="text-xs text-neutral-500">
-              Complete a live competition to record verified leaderboard rankings and achievements.
+              Your finishes and earned badges will show up here.
             </p>
           ) : (
             <div className="space-y-3">
@@ -434,61 +342,6 @@ export const DashboardView: React.FC = () => {
         </div>
       </section>
 
-      {/* Transaction History */}
-      <section className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3">
-        <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
-          Registration & Payment Ledger
-        </h2>
-        {isFirebaseAuthenticated ? (
-          <p className="text-xs text-neutral-500">Trusted payment history will appear here when payment settlement is enabled. Local sandbox records are not presented as account transactions.</p>
-        ) : myTransactions.length === 0 ? (
-          <p className="text-xs text-neutral-500">No sandbox transactions recorded for this account.</p>
-        ) : (
-          <div className="divide-y divide-neutral-100 dark:divide-neutral-800 text-xs tabular-nums">
-            {myTransactions.map((tx) => (
-              <div key={tx.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="font-mono font-medium text-neutral-900 dark:text-white">{tx.reference}</span>
-                  <span className="mx-1.5 text-neutral-400">·</span>
-                  <span className="text-neutral-600 dark:text-neutral-400">
-                    {tx.provider} ({tx.status.replace(/_/g, ' ')})
-                  </span>
-                </div>
-                <span className="inline-flex items-center gap-1 font-semibold text-neutral-900 dark:text-white">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                  {formatMinorCurrency(tx.totalChargedMinor, tx.currency)}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {isFirebaseAuthenticated && (
-        <section className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">Account activity</h2>
-              <p className="mt-1 text-[11px] text-neutral-500">Recent actions recorded by QUIZARE's trusted services.</p>
-            </div>
-            <Shield className="h-4 w-4 text-neutral-400" />
-          </div>
-          {activityError && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{activityError}</p>}
-          {activityLoading ? <p className="text-xs text-neutral-500">Loading activity…</p> : activity.length ? (
-            <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
-              {activity.map((entry) => (
-                <article key={entry.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-neutral-900 dark:text-white">{entry.action.replace(/_/g, ' ')}</p>
-                    <p className="mt-1 text-xs leading-relaxed text-neutral-500">{entry.summary}</p>
-                  </div>
-                  <time className="shrink-0 text-[10px] text-neutral-400">{entry.createdAtMs ? new Date(entry.createdAtMs).toLocaleString() : 'Recently recorded'}</time>
-                </article>
-              ))}
-            </div>
-          ) : !activityError ? <p className="text-xs text-neutral-500">No trusted account activity has been recorded yet.</p> : null}
-        </section>
-      )}
     </main>
   );
 };
