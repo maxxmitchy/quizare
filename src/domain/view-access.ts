@@ -1,0 +1,55 @@
+import type { UserRole } from "../types/domain";
+
+export type ProtectedAppView =
+  | "create"
+  | "review"
+  | "dashboard"
+  | "admin"
+  | "live-arena";
+
+export type AppViewAccess =
+  | { allowed: true }
+  | { allowed: false; reason: "AUTH_REQUIRED" | "EMAIL_VERIFICATION_REQUIRED" | "ROLE_REQUIRED" };
+
+type QuizAssignment = {
+  creatorId?: string;
+  reviewerId?: string;
+  moderatorId?: string;
+};
+
+export function canAccessProtectedView(
+  view: ProtectedAppView,
+  actor: {
+    authenticated: boolean;
+    emailVerified: boolean;
+    uid: string | null;
+    roles: UserRole[];
+    quizzes: QuizAssignment[];
+  },
+): AppViewAccess {
+  if (!actor.authenticated || !actor.uid) {
+    return { allowed: false, reason: "AUTH_REQUIRED" };
+  }
+
+  if (view === "create" && !actor.emailVerified) {
+    return { allowed: false, reason: "EMAIL_VERIFICATION_REQUIRED" };
+  }
+
+  if (view === "review") {
+    const hasGlobalRole = actor.roles.some((role) =>
+      ["REVIEWER", "MODERATOR", "ADMIN"].includes(role),
+    );
+    const hasAssignment = actor.quizzes.some(
+      (quiz) => quiz.reviewerId === actor.uid || quiz.moderatorId === actor.uid,
+    );
+    if (!hasGlobalRole && !hasAssignment) {
+      return { allowed: false, reason: "ROLE_REQUIRED" };
+    }
+  }
+
+  if (view === "admin" && !actor.roles.some((role) => ["MODERATOR", "ADMIN"].includes(role))) {
+    return { allowed: false, reason: "ROLE_REQUIRED" };
+  }
+
+  return { allowed: true };
+}
