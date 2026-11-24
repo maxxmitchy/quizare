@@ -1,92 +1,92 @@
-# QUIZARE — Competitive Game Experience Blueprint
+# QUIZARE — Product Experience Blueprint
 
-**Product direction: CONFIRMED — Competitive quiz game**  
-**Primary identity:** A competitive quiz game with seasons, levels, XP, achievements, player profiles, tournaments and leaderboards.  
+**Product direction: Professional quiz and assessment platform with engaging, game-inspired interactions**  
+**Primary identity:** A professional quiz and assessment platform for knowledge, participation, learning and fair competition.  
 **Core promise:** Choose a discipline. Enter a competition. Prove your knowledge. Build your competitive legacy.
 
-This is not a conventional quiz website with gamification widgets added to it. The game experience is the product's primary interaction model. Existing quiz, tournament, review, moderation, account and backend capabilities remain the functional foundation.
+This is not a conventional quiz website with gamification widgets added to it. Game-inspired interaction patterns support the product; they do not define its identity. Existing quiz, quiz or competition, review, moderation, account and backend capabilities remain the functional foundation.
 
 ## 1. Product pillars
 
-1. **Competition first.** Tournaments, matches, results and rankings are the central loop.
-2. **Persistent player identity.** Every member has a player profile and a visible competitive history.
-3. **Long-term progression.** XP, levels, achievements and seasons reward continued participation.
-4. **Skill and fairness.** Tournament outcomes are based on the existing server-authoritative quiz scoring and tie-break rules—not lifetime XP, profile level or cosmetic status.
-5. **Instant orientation.** The interface should communicate what is live, what is next and what the player can do without lengthy reading.
-6. **Game-native UI.** Lobby, match, result, ranking and profile screens should feel like parts of one game, not disconnected website pages.
+1. **Competition first.** Quiz or Competitions, quizzes, results and rankings are the central loop.
+2. **Persistent participant identity.** Every member has a participant profile and a visible competitive history.
+3. **Long-term progression.** Points, levels, achievements and assessment periods reward continued participation.
+4. **Skill and fairness.** Quiz or Competition outcomes are based on the existing server-authoritative quiz scoring and tie-break rules—not lifetime Points, profile level or cosmetic status.
+5. **Instant orientation.** The interface should communicate what is live, what is next and what the participant can do without lengthy reading.
+6. **Game-native UI.** Details, match, result, ranking and profile screens should feel like parts of one game, not disconnected website pages.
 7. **No duplicate controls.** A discipline selector appears once in a context; search and status filters do not repeat it.
 8. **Preserve functionality.** This is a full experience redesign, not permission to remove or weaken current workflows or APIs.
 
-## 2. Core game loop
+## 2. Core participant journey
 
-**Discover → Choose discipline → Enter tournament lobby → Register / prepare → Play match → Receive verified result → Earn progression → Review rankings → Return for the next competition.**
+**Discover → Choose discipline → Enter quiz details → Register / prepare → Play match → Receive verified result → Earn progression → Review rankings → Return for the next competition.**
 
-The loop must work for a first-time visitor and a returning player:
+The loop must work for a first-time visitor and a returning participant:
 - Visitors can explore public competitions and understand how to join.
 - Registration and personal participation require authentication and current eligibility.
-- Returning players land on a personalized player hub with the next relevant action.
+- Returning participants land on a personalized participant hub with the next relevant action.
 - The game always distinguishes an upcoming event, an open registration, a live match and a completed/finalized result.
 
-## 3. Game world and navigation model
+## 3. Product navigation model
 
 ### Primary destinations
-- **Arena:** public game hub and tournament discovery.
-- **My Game / Player Hub:** personalized home, next match, registrations, recent results and progression.
-- **Rankings:** season, tournament and other supported leaderboard views.
-- **Player Profile:** identity, level, XP, achievements, history and public competitive record.
-- **Create:** quiz/tournament creation entry point for authenticated, verified members.
+- **Discover:** public discovery hub and quiz discovery.
+- **My Dashboard:** personalized home, next match, registrations, recent results and progression.
+- **Rankings:** assessment period, quiz or competition and other supported leaderboard views.
+- **Profile:** identity, level, Points, achievements, history and public competitive record.
+- **Create:** quiz/quiz or competition creation entry point for authenticated, verified members.
 - **Governance:** creator pipeline, reviewer, moderator and administrator workspaces, shown only to authorized users.
 - **Community:** existing discussion features.
 
 Account controls, including Sign out, must be obvious on desktop and mobile. The live match hides unrelated global navigation.
 
-### Game vocabulary
-- Arena: central hub.
+### Product language
+- Discover: central hub.
 - Discipline: subject/category.
-- Tournament: organized competition.
-- Lobby: pre-match details and registration.
-- Match / Live Arena: active timed quiz.
+- Quiz or Competition: organized competition.
+- Details: pre-match details and registration.
+- Quiz / Live Discover: active timed quiz.
 - Results: verified outcome.
-- Season: time-bounded progression/ranking cycle configured by the product.
-- XP: progression currency/experience points, not competition score.
-- Level: persistent player progression tier derived from XP.
-- Achievement: criteria-based milestone.
-- Player Profile: persistent player identity and record.
+- Assessment period: time-bounded progression/ranking cycle configured by the product.
+- Points: progression currency/experience points, not competition score.
+- Progress level: persistent participant progression tier derived from Points.
+- Milestone: criteria-based milestone.
+- Profile: persistent participant identity and record.
 - Rankings: competitive standings for a defined scope.
 
 Do not rename backend entities or API resources solely to match these labels.
 
-## 4. Seasons, XP, levels and achievements
+## 4. Assessment periods, Points, levels and achievements
 
-### Seasons
-Seasons create a shared competitive chapter with a start/end window and a defined ranking scope. The product must support:
-- Current season identity and dates.
-- Season participation/progression summary.
-- Season leaderboard based on a clearly defined competitive metric.
-- Past season archive and final standings.
-- Season transition state: active, ending, finalized, archived.
+### Assessment periods
+Assessment periods create a shared competitive chapter with a start/end window and a defined ranking scope. The product must support:
+- Current assessment period identity and dates.
+- Assessment period participation/progression summary.
+- Assessment period leaderboard based on a clearly defined competitive metric.
+- Past assessment period archive and final standings.
+- Assessment period transition state: active, ending, finalized, archived.
 
-Season duration and rules must be configurable; do not hardcode a cadence or invent season rewards. The season system must not reset a player's permanent account history, total XP, lifetime achievements or all-time record.
+Assessment period duration and rules must be configurable; do not hardcode a cadence or invent assessment period rewards. The assessment period system must not reset a participant's permanent account history, total Points, lifetime achievements or all-time record.
 
-### XP
-XP rewards engagement and progression, not tournament placement itself. Award only for explicitly defined, server-verified events. Candidate events include completing an eligible competition, achieving a high-accuracy milestone, completing a first match, or reaching a participation milestone. Exact XP values and anti-farming caps must be approved in a separate balancing table before implementation.
+### Points
+Points rewards engagement and progression, not quiz or competition placement itself. Award only for explicitly defined, server-verified events. Candidate events include completing an eligible competition, achieving a high-accuracy milestone, completing a first match, or reaching a participation milestone. Exact Points values and anti-farming caps must be approved in a separate balancing table before implementation.
 
 Rules:
-- XP is written/calculated by the trusted backend only.
-- Never award XP from a client-side button, timer, route visit or unverified result.
+- Points is written/calculated by the trusted backend only.
+- Never award Points from a client-side button, timer, route visit or unverified result.
 - Prevent duplicate awards through idempotent event identifiers.
-- Define eligibility, caps, reversals and audit history for each XP event.
-- Do not award XP for abandoned/invalid attempts unless an explicit rule says so.
-- XP never changes a tournament's score or rank.
+- Define eligibility, caps, reversals and audit history for each Points event.
+- Do not award Points for abandoned/invalid attempts unless an explicit rule says so.
+- Points never changes a quiz or competition's score or rank.
 
-### Levels
-Levels are derived from lifetime XP using a versioned progression curve. The curve must be documented and tested before activation. A player's level is persistent and does not reset when a season ends. Avoid pay-to-win or performance advantages from level.
+### Progress levels
+Progress levels are derived from lifetime Points using a versioned progression curve. The curve must be documented and tested before activation. A participant's level is persistent and does not reset when a assessment period ends. Avoid pay-to-win or performance advantages from level.
 
-### Achievements
-Achievements are explicit, criteria-based milestones, for example first completed tournament, consecutive participation, accuracy milestone or discipline breadth. This list is illustrative, not final. Each achievement needs:
+### Milestones
+Milestones are explicit, criteria-based milestones, for example first completed quiz or competition, consecutive participation, accuracy milestone or discipline breadth. This list is illustrative, not final. Each achievement needs:
 - Stable ID and display metadata.
 - Clear eligibility and threshold.
-- Whether it is one-time, repeatable or seasonal.
+- Whether it is one-time, repeatable or assessment periodal.
 - Server-side award condition.
 - Award timestamp and source event.
 - Optional rarity/visual treatment only when justified by real award counts.
@@ -102,17 +102,17 @@ These systems must remain distinct:
 
 | System | What it measures | Authority |
 |---|---|---|
-| Match score | Performance in one quiz/tournament | Existing trusted scoring engine |
-| Tournament rank | Relative placement in that competition | Finalized server results and tie-break rules |
-| Season standing | Performance across the configured season | Explicit season aggregation rule |
-| XP | Eligible progression events | Trusted XP ledger |
-| Level | Lifetime XP progression tier | Versioned level curve |
-| Achievements | Milestones met | Trusted achievement evaluator |
-| Profile record | Player's persistent history | Trusted profile/result records |
+| Quiz score | Performance in one quiz/quiz or competition | Existing trusted scoring engine |
+| Quiz or Competition rank | Relative placement in that competition | Finalized server results and tie-break rules |
+| Assessment period standing | Performance across the configured assessment period | Explicit assessment period aggregation rule |
+| Points | Eligible progression events | Trusted Points ledger |
+| Progress level | Lifetime Points progression tier | Versioned level curve |
+| Milestones | Milestones met | Trusted achievement evaluator |
+| Profile record | Participant's persistent history | Trusted profile/result records |
 
-Season leaderboard aggregation must be explicitly designed: eligible competitions, points/placement formula, treatment of ties, disqualifications, incomplete events and late result corrections. Do not silently equate season standing with XP. A separate balancing/product decision is required before the season ranking formula goes live.
+Assessment period leaderboard aggregation must be explicitly designed: eligible competitions, points/placement formula, treatment of ties, disqualifications, incomplete events and late result corrections. Do not silently equate assessment period standing with Points. A separate balancing/product decision is required before the assessment period ranking formula goes live.
 
-No lifetime XP or level can be used as a substitute for tournament score, and no unfinalized result can be presented as final.
+No lifetime Points or level can be used as a substitute for quiz or competition score, and no unfinalized result can be presented as final.
 
 ## 6. Visual and interaction direction
 
@@ -125,16 +125,16 @@ No lifetime XP or level can be used as a substitute for tournament score, and no
 - Quiet neutral borders and secondary text.
 
 ### Feel
-Premium competitive game, not a cartoon arcade and not an enterprise dashboard. Use distinctive competition artwork, clear match-state treatments, player identity, podiums, progression bars and meaningful transitions. Keep motion short, purposeful and reduced-motion aware.
+Premium professional platform, professional and approachable, with playful interaction details but no arcade identity. Use distinctive competition artwork, clear match-state treatments, participant identity, podiums, progression bars and meaningful transitions. Keep motion short, purposeful and reduced-motion aware.
 
 ### Screen behavior
-- Arena: game lobby and tournament discovery, not a marketing landing page.
-- Tournament card: compact, scannable and action-oriented.
-- Lobby: pre-match preparation.
-- Live Arena: focused gameplay; no unrelated navigation or progression popups.
+- Discover: game lobby and quiz discovery, not a marketing landing page.
+- Quiz or Competition card: compact, scannable and action-oriented.
+- Details: pre-match preparation.
+- Live Discover: focused gameplay; no unrelated navigation or progression popups.
 - Results: satisfying match conclusion with verified facts.
-- Player Hub: personal game home, progression and next action.
-- Profile: persistent player identity and record.
+- Dashboard: personal dashboard, progression and next action.
+- Profile: persistent participant identity and record.
 - Rankings: competitive standings with clear scope and finality.
 - Creator/Governance: operational workspaces retain function but share the visual language.
 
@@ -143,24 +143,24 @@ Premium competitive game, not a cartoon arcade and not an enterprise dashboard. 
 - Do not repeat the subject list in a second filter row.
 - Search and status controls remain compact; advanced filters live behind one control.
 - Do not repeat the same page message in multiple headings.
-- Never invent player counts, match states, season timers, XP, achievements, prizes or rankings.
+- Never invent participant counts, match states, assessment period timers, Points, achievements, prizes or rankings.
 
-## 7. Player journey and screen map
+## 7. Participant journey and screen map
 
-1. **Public Arena:** discover disciplines and tournaments.
-2. **Tournament Lobby:** inspect rules, timing, eligibility and registration.
+1. **Public Discover:** discover disciplines and quizzes and competitions.
+2. **Quiz or Competition Details:** inspect rules, timing, eligibility and registration.
 3. **Sign-in / verification:** authenticate only when an action requires it; preserve a safe return destination.
-4. **Registered player state:** see readiness and match timing.
-5. **Live Match:** play the existing timed quiz experience.
+4. **Registered participant state:** see readiness and match timing.
+5. **Live Quiz:** play the existing timed quiz experience.
 6. **Results:** see verified personal performance and official status.
-7. **Progression reveal:** receive eligible XP/level/achievement changes only after trusted evaluation.
-8. **Rankings:** inspect tournament and season standing.
-9. **Player Hub/Profile:** see upcoming matches, history and long-term record.
+7. **Progression reveal:** receive eligible Points/level/achievement changes only after trusted evaluation.
+8. **Rankings:** inspect quiz or competition and assessment period standing.
+9. **Dashboard/Profile:** see upcoming quizzes, history and long-term record.
 10. **Return loop:** discover the next relevant competition.
 
 ## 8. Existing capabilities that must remain
 
-Preserve public/private tournament visibility, invite-code behavior, search/filtering, registration eligibility and deadlines, quiz creation and question editor, independent reviewer and moderator workflow, category proposals, governance, role assignment/revocation, suspension/reinstatement, audit history, discussions/reporting, timed question behavior, randomization, answer locking, reconnect behavior, FairPlay telemetry, server-authoritative scoring, tie-breaking and verified results. Payment and prize disbursement remain subject to the current beta scope and must not be re-enabled by this redesign.
+Preserve public/private quiz or competition visibility, invite-code behavior, search/filtering, registration eligibility and deadlines, quiz creation and question editor, independent reviewer and moderator workflow, category proposals, governance, role assignment/revocation, suspension/reinstatement, audit history, discussions/reporting, timed question behavior, randomization, answer locking, reconnect behavior, FairPlay telemetry, server-authoritative scoring, tie-breaking and verified results. Payment and prize disbursement remain subject to the current beta scope and must not be re-enabled by this redesign.
 
 ## 9. Implementation sequence
 
@@ -170,18 +170,18 @@ Preserve public/private tournament visibility, invite-code behavior, search/filt
 - Add consistent loading, unauthorized and suspended states.
 
 **Stage B — Core competition experience**
-- Arena.
-- Tournament Lobby.
-- Live Arena.
+- Discover.
+- Quiz or Competition Details.
+- Live Discover.
 - Results and rankings.
 
-**Stage C — Player identity and progression**
-- Player Hub.
-- Player Profile.
-- Season model and season standings specification.
-- XP ledger and award rules.
-- Level curve.
-- Achievement definitions and evaluator.
+**Stage C — Participant identity and progression**
+- Dashboard.
+- Profile.
+- Assessment period model and assessment period standings specification.
+- Points ledger and award rules.
+- Progress level curve.
+- Milestone definitions and evaluator.
 
 **Stage D — Creator and governance visual transformation**
 - Creator Studio.
@@ -200,4 +200,4 @@ Preserve public/private tournament visibility, invite-code behavior, search/filt
 
 ## 10. Release gates
 
-Do not ship progression UI as live until its source of truth, persistence, award rules, idempotency, abuse controls and tests exist. Do not ship season rankings until the aggregation formula and correction rules are approved. Do not replace existing tournament scoring. Do not claim a phase is complete until it is implemented and verified.
+Do not ship progression UI as live until its source of truth, persistence, award rules, idempotency, abuse controls and tests exist. Do not ship assessment period rankings until the aggregation formula and correction rules are approved. Do not replace existing quiz or competition scoring. Do not claim a phase is complete until it is implemented and verified.
