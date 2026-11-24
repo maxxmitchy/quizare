@@ -410,3 +410,14 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] Keep Cloud Run deployment and billing disabled until separately approved.
 
 **Status:** Code and regression coverage committed to `main`; local verification and live Firebase/AI Studio confirmation remain pending. No production Firestore rules deployment, Hosting deployment, Cloud Run deployment, or billing change was performed.
+
+### Verified-member profile navigation — 24 November 2026
+
+- [x] Make the signed-in account control in desktop and mobile navigation open the member dashboard/profile instead of reopening the authentication modal.
+- [x] Add a direct **View Profile** action to the authenticated account/session panel.
+- [x] Hide sign-in, registration, Google sign-in, and password-recovery controls while a member is already authenticated.
+- [x] After the member refreshes Firebase verification status successfully, close the account panel and navigate to the member dashboard.
+- [ ] Pull the changes and run frontend TypeScript, unit tests, and production build.
+- [ ] Verify the full browser journey: verify email, return to QUIZARE, refresh verification status if needed, and confirm the profile/dashboard opens.
+
+**Status:** UX correction committed directly to `main`; local checks and browser verification are pending. Profile editing and other trusted API-backed features still require the Cloud Run API, which remains deferred.
