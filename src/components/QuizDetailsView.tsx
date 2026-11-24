@@ -133,7 +133,7 @@ export const QuizDetailsView: React.FC = () => {
           {/* Governance & Rules Table */}
           <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm dark:border-neutral-800 dark:bg-[#111318] sm:p-6 space-y-4">
             <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
-              Match briefing & competition rules
+              Quiz overview & participation rules
             </h2>
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
               <div className="flex items-start gap-2.5">
@@ -296,7 +296,7 @@ export const QuizDetailsView: React.FC = () => {
                   className="flex w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200"
                 >
                   <Trophy className="h-4 w-4" />
-                  View Verified Leaderboard
+                  View Verified Rankings
                 </button>
               ) : isRegistered ? (
                 <div className="space-y-2.5">
@@ -320,7 +320,7 @@ export const QuizDetailsView: React.FC = () => {
                       className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23443D] dark:bg-[#F3B76B] dark:text-[#172D29]"
                     >
                       <Play className="h-4 w-4" />
-                      Enter Live Competition Arena
+                      Start Live Quiz
                     </button>
                   ) : (
                     <div className="rounded-lg border border-neutral-200 px-4 py-3 text-center text-xs text-neutral-500 dark:border-neutral-800">
@@ -372,7 +372,7 @@ export const QuizDetailsView: React.FC = () => {
                       className="flex w-full items-center justify-center gap-2 rounded-lg border border-neutral-200 px-4 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-900"
                     >
                       <Play className="h-3.5 w-3.5" />
-                      Preview Sandbox Arena
+                      Preview Quiz
                     </button>
                   )}
                 </>
@@ -388,7 +388,7 @@ export const QuizDetailsView: React.FC = () => {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">
-              Lobby discussion & announcements
+              Quiz discussion & announcements
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               Answer keys are never exposed in discussion threads.
