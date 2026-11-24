@@ -480,3 +480,20 @@ export async function fetchProgressionAdminStatus(): Promise<{ enabled: boolean;
 export async function enableProgression(): Promise<void> {
   await apiRequest("/v1/progression/admin/enable", { method: "POST", body: JSON.stringify({ confirm: true }) });
 }
+
+export interface ApiProgressionAccount {
+  uid: string;
+  account: { totalPoints: number; quizzesCompleted: number; quizzesWon: number };
+  ledger: Array<{ id: string; pointsDelta: number; event: string; reason?: string; createdAt?: unknown }>;
+  milestones: Array<{ id: string; title: string; description: string }>;
+}
+export async function fetchProgressionAccount(uid: string): Promise<ApiProgressionAccount> {
+  return apiRequest(`/v1/progression/admin/accounts/${encodeURIComponent(uid)}`);
+}
+export async function adjustProgressionPoints(uid: string, pointsDelta: number, reason: string): Promise<{ message: string; alreadyApplied: boolean }> {
+  return apiRequest(`/v1/progression/admin/accounts/${encodeURIComponent(uid)}/adjustments`, {
+    method: "POST",
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+    body: JSON.stringify({ pointsDelta, reason }),
+  });
+}
