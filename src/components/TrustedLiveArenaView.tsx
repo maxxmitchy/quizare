@@ -124,21 +124,21 @@ export const TrustedLiveArenaView: React.FC = () => {
       ["Incorrect", result.incorrectCount], ["Missed", result.unansweredCount],
     ];
     return (
-      <main className="min-h-screen bg-[#FBFAF6] px-4 py-10 dark:bg-[#090A0D] sm:px-6">
+      <main className="min-h-screen bg-[#0B1511] px-4 py-10 text-white sm:px-6">
         <section className={`mx-auto max-w-2xl ${panel} overflow-hidden shadow-sm`}>
           <div className="bg-[#172D29] px-6 py-8 text-center text-white dark:bg-[#13241F] sm:px-10">
             <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#F3B76B] text-[#172D29]"><Check className="h-7 w-7" /></div>
             <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">Quiz submitted</p>
             <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">Well played.</h1>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-white/70">Your answers have been received. Your score is server-calculated; official placement is published only after verification.</p>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-white/70">Submitted. Official placement follows verification.</p>
             <p className="mt-6 font-display text-5xl font-semibold tabular-nums">{result.score}<span className="ml-2 text-sm font-medium text-white/60">PTS</span></p>
           </div>
           <div className="p-5 sm:p-8">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {stats.slice(1).map(([label, value]) => <div key={label} className="rounded-xl border border-white/10 bg-white/[0.04] p-4"><p className="text-[10px] font-semibold text-white/45">{label}</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums text-white">{value}</p></div>)}
-              <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 dark:border-neutral-800 dark:bg-neutral-900"><p className="text-[10px] text-white/45">Questions</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums text-neutral-950 dark:text-white">{result.totalQuestions}</p></div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4"><p className="text-[10px] text-white/45">Questions</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums text-white">{result.totalQuestions}</p></div>
             </div>
-            <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#F3B76B]/40 bg-[#F3B76B]/10 p-4"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#9A672B]" /><div><p className="text-xs font-semibold text-[#68451F] dark:text-[#F3B76B]">FairPlay verification</p><p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">Status: {result.completionStatus.replace(/_/g, " ").toLowerCase()}. Tournament standings remain pending until the review process is complete.</p></div></div>
+            <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#F3B76B]/40 bg-[#F3B76B]/10 p-4"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#9A672B]" /><div><p className="text-xs font-semibold text-[#68451F] dark:text-[#F3B76B]">FairPlay verification</p><p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">{result.completionStatus.replace(/_/g, " ").toLowerCase()}. Standings pending.</p></div></div>
             <div className="mt-6 grid gap-2 sm:grid-cols-2">
               <button type="button" onClick={() => navigate("results", quiz.id)} className="rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white hover:bg-[#254B40] dark:bg-[#F3B76B] dark:text-[#172D29]">View quiz results</button>
               <button type="button" onClick={() => navigate("discover")} className="rounded-xl border border-neutral-200 px-5 py-3 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-900">Return to Discover</button>
@@ -150,7 +150,7 @@ export const TrustedLiveArenaView: React.FC = () => {
   }
 
   if (phase === "loading" || !question) return (
-    <main className="grid min-h-screen place-items-center bg-[#FBFAF6] p-6 dark:bg-[#090A0D]">
+    <main className="grid min-h-screen place-items-center bg-[#0B1511] p-6 text-white">
       <div className="text-center"><div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-[#172D29] border-r-transparent dark:border-[#F3B76B] dark:border-r-transparent" /><p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500">Quiz details</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Preparing your quiz</h1><p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Your secure quiz session is being loaded from the server.</p></div>
     </main>
   );
@@ -184,7 +184,7 @@ export const TrustedLiveArenaView: React.FC = () => {
           <div className="mt-8 grid gap-3 sm:grid-cols-2">{question.options.map((option, index) => <button key={`${question.id}_${index}`} type="button" disabled={phase !== "active"} onClick={() => void submitChoice(index)} className="group flex min-h-[76px] items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-4 text-left text-sm font-semibold text-white transition-all hover:-translate-y-0.5 hover:border-[#F3B76B]/70 hover:bg-[#F3B76B]/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3B76B] disabled:cursor-not-allowed disabled:opacity-55 sm:px-5"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-black/20 font-mono text-xs font-black text-[#F3B76B] group-hover:border-[#F3B76B]/60">{String.fromCharCode(65 + index)}</span><span className="min-w-0 break-words leading-6">{option}</span></button>)}</div>
           {phase === "submitting" && <p role="status" className="mt-5 text-xs text-[#F3B76B]">Your response is locked while the server confirms it.</p>}
         </section>
-        <footer className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-[10px] text-white/45"><span className="inline-flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5" />One answer · No pause · Server-verified timer</span><span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" />Question {question.questionIndex + 1} of {question.questionCount}</span></footer>
+        <footer className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-[10px] text-white/45"><span className="inline-flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5" />FAIR PLAY ON</span><span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" />Question {question.questionIndex + 1} of {question.questionCount}</span></footer>
       </div>
     </main>
   );
