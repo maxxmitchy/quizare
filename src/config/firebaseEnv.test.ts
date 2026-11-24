@@ -78,3 +78,44 @@ test('src/services/firebase.ts has no hardcoded firebase-applet-config.json depe
   assert.equal(firebaseSource.includes('firebase-applet-config.json'), false);
   assert.match(firebaseSource, /getValidatedFirebaseClientConfig/);
 });
+
+test('allows the demo project only with the explicit non-production E2E flag', () => {
+  const result = getValidatedFirebaseClientConfig({
+    ...VALID_ENV,
+    VITE_QUIZARE_E2E: 'true',
+    VITE_FIREBASE_AUTH_DOMAIN: 'demo-quizare.firebaseapp.com',
+    VITE_FIREBASE_PROJECT_ID: 'demo-quizare',
+    VITE_FIREBASE_STORAGE_BUCKET: 'demo-quizare.appspot.com',
+    MODE: 'development',
+  });
+  assert.equal(result.firebaseConfig.projectId, 'demo-quizare');
+  assert.equal(result.useEmulators, true);
+});
+
+test('rejects the demo project without the explicit E2E flag', () => {
+  assert.throws(
+    () => getValidatedFirebaseClientConfig({ ...VALID_ENV, VITE_FIREBASE_PROJECT_ID: 'demo-quizare' }),
+    /QUIZARE is configured for quizare-prod/
+  );
+});
+
+test('rejects E2E emulator configuration in production mode', () => {
+  assert.throws(
+    () => getValidatedFirebaseClientConfig({
+      ...VALID_ENV,
+      VITE_QUIZARE_E2E: 'true',
+      VITE_FIREBASE_AUTH_DOMAIN: 'demo-quizare.firebaseapp.com',
+      VITE_FIREBASE_PROJECT_ID: 'demo-quizare',
+      VITE_FIREBASE_STORAGE_BUCKET: 'demo-quizare.appspot.com',
+      MODE: 'production',
+    }),
+    /cannot be enabled in a production build/
+  );
+});
+
+test('rejects E2E mode when it targets the production project', () => {
+  assert.throws(
+    () => getValidatedFirebaseClientConfig({ ...VALID_ENV, VITE_QUIZARE_E2E: 'true', MODE: 'development' }),
+    /E2E mode requires demo-quizare/
+  );
+});
