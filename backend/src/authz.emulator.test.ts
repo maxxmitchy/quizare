@@ -14,7 +14,7 @@ const app = createApp();
 const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
-  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods",
+  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods",
   "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation",
 ];
 
@@ -138,6 +138,32 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   await adminDb.collection("categories").doc(`cat_authz_${suffix}`).set({
     id: `cat_authz_${suffix}`, name: "Authorization test", moderationStatus: "APPROVED",
   });
+
+  const questionBankIds = ["question_bank_page_a_" + suffix, "question_bank_page_b_" + suffix, "question_bank_page_c_" + suffix];
+  await Promise.all(questionBankIds.map((id, index) => adminDb.collection("question_bank").doc(id).set({
+    id, prompt: "Authorization fixture question " + index + " with a sufficiently clear prompt?",
+    options: ["Option A", "Option B", "Option C", "Option D"], difficulty: "INTERMEDIATE",
+    categoryId: "cat_authz_" + suffix, categoryName: "Authorization test", topicTag: "Testing",
+    sourceReference: "Authorization fixture source", status: "PENDING_REVIEW",
+    createdBy: participant.uid, createdByName: "Participant", updatedAt: new Date(Date.now() + index),
+  })));
+  const participantBulkReview = await request(app).post("/v1/question-bank/bulk-review")
+    .set(auth(participant)).send({ questionIds: questionBankIds, decision: "APPROVED", note: "Bulk review authorization fixture." });
+  assert.equal(participantBulkReview.status, 403);
+  const invalidBulk = await request(app).post("/v1/question-bank/bulk-review")
+    .set(auth(moderator)).send({ questionIds: [...questionBankIds, "missing_question"], decision: "APPROVED", note: "Atomic bulk review fixture." });
+  assert.equal(invalidBulk.status, 409);
+  const unchangedAfterConflict = await adminDb.collection("question_bank").doc(questionBankIds[0]).get();
+  assert.equal(unchangedAfterConflict.data()?.status, "PENDING_REVIEW");
+  const moderatorBulkReview = await request(app).post("/v1/question-bank/bulk-review")
+    .set(auth(moderator)).send({ questionIds: questionBankIds, decision: "APPROVED", note: "Reviewed against the approved source." });
+  assert.equal(moderatorBulkReview.status, 200);
+  assert.equal(moderatorBulkReview.body.reviewedCount, 3);
+  const reviewedQuestionDocs = await Promise.all(questionBankIds.map((id) => adminDb.collection("question_bank").doc(id).get()));
+  assert.deepEqual(reviewedQuestionDocs.map((doc) => doc.data()?.status), ["APPROVED", "APPROVED", "APPROVED"]);
+  const bulkAudit = await adminDb.collection("audit_logs").where("actorId", "==", moderator.uid)
+    .where("targetId", "in", questionBankIds).get();
+  assert.equal(bulkAudit.size, 3);
 
   const adminOnly = await Promise.all([
     request(app).get("/v1/admin/users").set(auth(participant)),
