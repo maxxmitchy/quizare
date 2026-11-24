@@ -4,7 +4,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import { buildFinalStandings, unresolvedModeratorTies, type ResultCandidate } from "../domain/results.js";
-import { normalizeResultsForUser, runIndexedQueryWithFallback, type UserResultRow } from "../domain/firestore-queries.js";
+import { collectAllQueryPages, normalizeResultsForUser, requireCompleteFinancialFallback, runIndexedQueryWithFallback, type UserResultRow } from "../domain/firestore-queries.js";
 
 export const resultsRouter = Router();
 resultsRouter.use(requireAuth, requireVerifiedEmail);
@@ -74,8 +74,8 @@ resultsRouter.post("/quizzes/:quizId/close", async (req, res, next) => {
     const profileRef = adminDb.collection("users").doc(uid);
     const runCloseTransaction = (useCompositeIndex: boolean) => {
       const activeQuery = useCompositeIndex
-        ? adminDb.collection("quiz_attempts").where("quizId", "==", quizId).where("status", "==", "IN_PROGRESS").limit(450)
-        : adminDb.collection("quiz_attempts").where("quizId", "==", quizId).limit(450);
+        ? adminDb.collection("quiz_attempts").where("quizId", "==", quizId).where("status", "==", "IN_PROGRESS").limit(451)
+        : adminDb.collection("quiz_attempts").where("quizId", "==", quizId).limit(451);
       return adminDb.runTransaction(async (tx) => {
         const [quizSnapshot, attemptSnapshots, profile] = await Promise.all([tx.get(quizRef), tx.get(activeQuery), tx.get(profileRef)]);
         if (!quizSnapshot.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
@@ -86,7 +86,7 @@ resultsRouter.post("/quizzes/:quizId/close", async (req, res, next) => {
         const activeDocs = useCompositeIndex
           ? attemptSnapshots.docs
           : attemptSnapshots.docs.filter((item) => item.data().status === "IN_PROGRESS");
-        if (attemptSnapshots.size >= 450) throw Object.assign(new Error("This competition has too many active sessions for safe closure. Contact operations."), { status: 409, code: "ACTIVE_ATTEMPT_LIMIT" });
+        if (attemptSnapshots.size > 450) throw Object.assign(new Error("This competition has too many attempts for safe closure while the composite index is unavailable. Wait for the index to finish building and retry."), { status: 503, code: "ATTEMPT_INDEX_REQUIRED" });
         const now = Date.now();
         const staleAfterMs = Math.max(5 * 60_000, Number(quiz.questionCount ?? 1) * 10_000 + 5 * 60_000);
         const staleAttempts = activeDocs.filter((item) => now - Number(item.data().startedAtMs ?? now) > staleAfterMs);
@@ -213,8 +213,8 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
 
     const runFinalizeTransaction = (useCompositeIndex: boolean) => {
       const transactionQuery = useCompositeIndex
-        ? adminDb.collection("transactions").where("quizId", "==", quizId).where("status", "==", "VERIFIED").limit(450)
-        : adminDb.collection("transactions").where("quizId", "==", quizId).limit(450);
+        ? adminDb.collection("transactions").where("quizId", "==", quizId).where("status", "==", "VERIFIED").limit(451)
+        : adminDb.collection("transactions").where("quizId", "==", quizId).limit(451);
       return adminDb.runTransaction(async (tx) => {
         const [quizSnapshot, resultSnapshots, transactionSnapshots, profileSnapshot, existingBoard] = await Promise.all([
           tx.get(quizRef), tx.get(resultQuery), tx.get(transactionQuery), tx.get(profileRef), tx.get(leaderboardRef),
@@ -236,9 +236,15 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
         const ties = unresolvedModeratorTies(candidates, tieRule);
         if (ties.length) throw Object.assign(new Error(`${ties.length} score tie group(s) require an explicit moderator ordering.`), { status: 409, code: "TIES_AWAITING_REVIEW" });
 
+        if (transactionSnapshots.size > 450) {
+          throw Object.assign(
+            new Error("The transaction set exceeds the safe finalization limit while the composite index is unavailable. Wait for the index to finish building and retry."),
+            { status: 503, code: "FINANCIAL_INDEX_REQUIRED" },
+          );
+        }
         const verifiedTransactions = useCompositeIndex
           ? transactionSnapshots.docs
-          : transactionSnapshots.docs.filter((item) => item.data().status === "VERIFIED");
+          : requireCompleteFinancialFallback(transactionSnapshots.docs, 450).filter((item) => item.data().status === "VERIFIED");
         const poolMinor = verifiedTransactions.reduce((sum, item) => sum + Math.max(0, Number(item.data().netPrizeContributionMinor ?? 0)), 0);
         const entries = buildFinalStandings(candidates, {
           tieBreakerRule: tieRule,
@@ -355,11 +361,16 @@ resultsRouter.get("/mine/verified", async (req, res, next) => {
         return snapshot.docs.map(mapUserResult);
       },
       async () => {
-        const snapshot = await adminDb.collection("quiz_results")
-          .where("userId", "==", uid)
-          .limit(500)
-          .get();
-        return normalizeResultsForUser(snapshot.docs.map(mapUserResult), { verifiedOnly: true, limit: 100 });
+        const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+          let query = adminDb.collection("quiz_results").where("userId", "==", uid).limit(500);
+          if (cursor) query = query.startAfter(cursor);
+          const snapshot = await query.get();
+          return {
+            items: snapshot.docs,
+            nextCursor: snapshot.size === 500 ? snapshot.docs[snapshot.docs.length - 1] ?? null : null,
+          };
+        });
+        return normalizeResultsForUser(docs.map(mapUserResult), { verifiedOnly: true, limit: 100 });
       },
     );
     return res.json({ results });
@@ -379,11 +390,16 @@ resultsRouter.get("/mine", async (req, res, next) => {
         return snapshot.docs.map(mapUserResult);
       },
       async () => {
-        const snapshot = await adminDb.collection("quiz_results")
-          .where("userId", "==", uid)
-          .limit(500)
-          .get();
-        return normalizeResultsForUser(snapshot.docs.map(mapUserResult), { verifiedOnly: false, limit: 100 });
+        const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+          let query = adminDb.collection("quiz_results").where("userId", "==", uid).limit(500);
+          if (cursor) query = query.startAfter(cursor);
+          const snapshot = await query.get();
+          return {
+            items: snapshot.docs,
+            nextCursor: snapshot.size === 500 ? snapshot.docs[snapshot.docs.length - 1] ?? null : null,
+          };
+        });
+        return normalizeResultsForUser(docs.map(mapUserResult), { verifiedOnly: false, limit: 100 });
       },
     );
     return res.json({ results });
