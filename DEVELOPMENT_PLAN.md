@@ -616,3 +616,18 @@ The prior dashboard-oriented styling did not meet the agreed gaming experience: 
 - [ ] Verify with an approved active ruleset and emulator account that locked milestones advance, earned milestones stay unlocked, and timestamps come from persisted records.
 
 **Status:** Implementation committed to `main`; progression remains disabled unless an administrator has explicitly activated an approved ruleset. Assessment-period standings remain draft-only.
+
+
+### Competitive Discover lobby redesign — 24 November 2026
+
+- [x] Replace the directory-style Discover header with a compact challenge-lobby identity and concise supporting copy.
+- [x] Add a featured competition panel sourced only from an actual public live competition or an approved registration-open competition; show a useful no-featured state when neither exists.
+- [x] Redesign challenge cards as responsive visual competition tiles with actual cover art/fallback artwork, category, difficulty, status, question count, timer, participant count, entry fee and derived prize pool where available.
+- [x] Preserve existing quiz-detail navigation, create-quiz navigation, public/private visibility rules and invite-only access.
+- [x] Retain search, category, difficulty and entry-fee filters; add a direct Live now status filter and ensure Completed includes completed and finalized competitions.
+- [x] Improve filter reset and empty states, including the case where the only available competition is already featured.
+- [x] Keep all competition data authoritative; do not seed or invent competitions, player counts, fees, prize pools or statuses.
+- [ ] Run frontend typecheck, unit tests and production build.
+- [ ] Browser-check authenticated and signed-out states, no-data, one-featured-only, multiple challenges, search/filter combinations and mobile/tablet/desktop layouts.
+
+**Status:** Discover lobby redesign committed directly to `main`; local and browser verification pending. No quiz lifecycle, eligibility, payment, prize settlement, scoring or registration rules were changed.
