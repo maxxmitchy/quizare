@@ -36,17 +36,27 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   expect(verified.ok(), 'Firebase Auth emulator should verify the test account').toBeTruthy();
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  if ((page.viewportSize()?.width ?? 1440) < 768) {
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    await page.getByRole('button', { name: 'Sign in / Register' }).click();
+  } else {
+    await page.getByRole('button', { name: 'Sign in' }).click();
+  }
   await page.getByLabel('Email Address').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in with Email' }).click();
-  await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  if ((page.viewportSize()?.width ?? 1440) < 768) {
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Create', exact: true }).click();
+  } else {
+    await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+  }
 
   await page.getByLabel('Challenge title').fill('Creator Studio 100 Question QA');
   await page.getByLabel('Description and scope').fill('A browser-driven quality assurance challenge for validating large question imports and responsive editing.');
   await page.getByRole('button', { name: 'Continue to competition' }).click();
-  await expect(page.getByRole('heading', { name: 'Set the format' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Set the competition rules.' })).toBeVisible();
   await page.getByRole('button', { name: 'Continue to questions' }).click();
   await expect(page.getByRole('heading', { name: 'Build a great question set.' })).toBeVisible();
 
