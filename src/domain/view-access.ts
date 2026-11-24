@@ -4,6 +4,7 @@ export type ProtectedAppView =
   | "create"
   | "review"
   | "dashboard"
+  | "profile"
   | "admin"
   | "live-arena";
 
