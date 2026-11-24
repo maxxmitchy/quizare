@@ -11,6 +11,7 @@ import { useQuizare } from '../services/QuizareContext';
 import type { DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
 import { submitCategoryProposal } from '../services/quizareApi';
 import { QuestionBankPanel } from './QuestionBankPanel';
+import { parseQuestionCsv, QUESTION_AI_PROMPT } from '../domain/questionCsv';
 
 interface EditableQuestionItem {
   id: string;
@@ -20,7 +21,7 @@ interface EditableQuestionItem {
   explanation: string;
   sourceReference: string;
   difficulty: DifficultyLevel;
-  timerSeconds: number;
+  timerSeconds?: number;
   categoryTag: string;
   sourceBankId?: string;
   includeInPool: boolean;
@@ -71,9 +72,11 @@ export const CreatorWorkspace: React.FC = () => {
   const [questions, setQuestions] = useState<EditableQuestionItem[]>([{
     id: `q_${Date.now().toString(36)}_1`, prompt: '', options: ['', '', '', ''],
     correctOptionIndex: 0, explanation: '', sourceReference: '', difficulty: 'INTERMEDIATE',
-    timerSeconds: 8, categoryTag: 'Core Concepts', includeInPool: true,
+    timerSeconds: undefined, categoryTag: 'Core Concepts', includeInPool: true,
   }]);
   const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [csvImportErrors, setCsvImportErrors] = useState<string[]>([]);
+  const [csvImportCount, setCsvImportCount] = useState(0);
   useEffect(() => {
     if (!eligibleReviewers.some((user) => user.uid === reviewerId)) {
       setReviewerId(eligibleReviewers[0]?.uid ?? '');
@@ -118,7 +121,7 @@ export const CreatorWorkspace: React.FC = () => {
       id: question.id, prompt: question.prompt, options: question.options,
       correctOptionIndex: answerKey.correctOptionIndex, explanation: answerKey.explanation,
       sourceReference: answerKey.sourceReference, difficulty: question.difficulty,
-      timerSeconds: questionTimerSeconds, categoryTag: question.categoryTag, sourceBankId: question.sourceBankId, includeInPool: true,
+      timerSeconds: undefined, categoryTag: question.categoryTag, sourceBankId: question.sourceBankId, includeInPool: true,
     }]);
     setTab('wizard');
     setWizardStep(3);
@@ -136,7 +139,7 @@ export const CreatorWorkspace: React.FC = () => {
     setQuestions((previous) => [...previous, {
       id: `q_${Date.now().toString(36)}_${previous.length + 1}`, prompt: '', options: ['', '', '', ''],
       correctOptionIndex: 0, explanation: '', sourceReference: '', difficulty,
-      timerSeconds: questionTimerSeconds, categoryTag: 'General', includeInPool: true,
+      timerSeconds: undefined, categoryTag: 'General', includeInPool: true,
     }]);
   };
 
@@ -168,7 +171,7 @@ export const CreatorWorkspace: React.FC = () => {
     questions.forEach((item, index) => {
       const publicQuestion: QuizQuestionPublic = {
         id: item.id, quizId: 'pending', prompt: item.prompt, options: item.options,
-        difficulty: item.difficulty, timerSeconds: item.timerSeconds, orderIndex: index,
+        difficulty: item.difficulty, ...(item.timerSeconds !== undefined ? { timerSeconds: item.timerSeconds } : {}), orderIndex: index,
         categoryTag: item.categoryTag || 'General', ...(item.sourceBankId ? { sourceBankId: item.sourceBankId } : {}), includeInPool: item.includeInPool,
       };
       const answerKey: QuizAnswerKey = {
@@ -215,14 +218,54 @@ export const CreatorWorkspace: React.FC = () => {
       setQuestions([{
         id: `q_${Date.now().toString(36)}_1`, prompt: '', options: ['', '', '', ''],
         correctOptionIndex: 0, explanation: '', sourceReference: '', difficulty: 'INTERMEDIATE',
-        timerSeconds: 8, categoryTag: 'Core Concepts', includeInPool: true,
+        timerSeconds: undefined, categoryTag: 'Core Concepts', includeInPool: true,
       }]);
     } else {
       showToast(result.message, 'error');
     }
   };
 
+  const validateWizardStep = (step: number): string[] => {
+    const errors: string[] = [];
+    if (step === 1 || step === 6) {
+      if (title.trim().length < 5 || title.trim().length > 120) errors.push('Basics: title must be 5–120 characters.');
+      if (description.trim().length < 10 || description.trim().length > 1200) errors.push('Basics: description must be 10–1,200 characters.');
+      if (!categoryId) errors.push('Basics: choose a subject area.');
+      if (categoryId === 'cat-custom' && (customCategoryName.trim().length < 3 || customCategoryDesc.trim().length < 15)) errors.push('Basics: complete the proposed category name and description.');
+    }
+    if (step === 2 || step === 6) {
+      if (!Number.isFinite(startTimeMs) || startTimeMs <= Date.now() + 24 * 60 * 60 * 1000) errors.push('Competition: choose a start time more than 24 hours from now.');
+      if (![5, 6, 7, 8, 9, 10].includes(questionTimerSeconds)) errors.push('Competition: choose a default timer from 5 to 10 seconds.');
+      if (!Number.isFinite(entryFeeMinor) || entryFeeMinor < 0 || entryFeeMinor > 10_000_000) errors.push('Competition: enter a valid entry fee.');
+    }
+    if (step === 3 || step === 6) {
+      if (questions.length < 1 || questions.length > 200) errors.push('Questions: add between 1 and 200 questions.');
+      questions.forEach((item, index) => {
+        const question: QuizQuestionPublic = {
+          id: item.id, quizId: 'pending', prompt: item.prompt, options: item.options,
+          difficulty: item.difficulty, ...(item.timerSeconds !== undefined ? { timerSeconds: item.timerSeconds } : {}),
+          orderIndex: index, categoryTag: item.categoryTag || 'General', includeInPool: item.includeInPool,
+        };
+        const key: QuizAnswerKey = { questionId: item.id, quizId: 'pending', correctOptionIndex: item.correctOptionIndex, explanation: item.explanation, sourceReference: item.sourceReference };
+        const check = validateQuestionWithKey(question, key);
+        if (!check.valid) errors.push(`Questions: item ${index + 1} — ${check.errors.join(' ')}`);
+      });
+    }
+    if (step === 4 || step === 6) {
+      if (!Number.isInteger(pointsPerCorrect) || pointsPerCorrect < 1 || pointsPerCorrect > 100) errors.push('Rewards: points per correct answer must be between 1 and 100.');
+      if (prizeSum !== 100 || firstPct < secondPct || secondPct < thirdPct || [firstPct, secondPct, thirdPct].some((value) => !Number.isInteger(value) || value < 0 || value > 100)) errors.push('Rewards: prize percentages must descend and total exactly 100%.');
+    }
+    if (step === 5 || step === 6) {
+      if (!reviewerId || reviewerId === currentUser?.uid) errors.push('People: appoint an independent reviewer.');
+      if (!moderatorId || moderatorId === currentUser?.uid) errors.push('People: appoint an independent moderator.');
+      if (reviewerId && reviewerId === moderatorId) errors.push('People: reviewer and moderator must be different members.');
+    }
+    return errors;
+  };
+
   const nextStep = () => {
+    const errors = validateWizardStep(wizardStep);
+    if (errors.length) { setFormErrors(errors); showToast('Complete this section before continuing.', 'error'); return; }
     setFormErrors([]);
     setWizardStep((step) => Math.min(6, step + 1) as 1 | 2 | 3 | 4 | 5 | 6);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -321,7 +364,7 @@ export const CreatorWorkspace: React.FC = () => {
                   const Icon = step.icon;
                   const active = wizardStep === step.id;
                   const complete = wizardStep > step.id;
-                  return <button key={step.id} type="button" onClick={() => setWizardStep(step.id)} className={`flex min-w-[76px] shrink-0 flex-col items-center gap-2 rounded-xl px-2 py-3 text-center transition sm:min-w-[88px] lg:w-full lg:min-w-0 lg:flex-row lg:gap-3 lg:px-3 lg:text-left ${active ? 'bg-[#EAF0EA] dark:bg-[#F3B76B]/10' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.04]'}`}>
+                  return <button key={step.id} type="button" onClick={() => { if (step.id <= wizardStep) { setWizardStep(step.id); setFormErrors([]); } }} disabled={step.id > wizardStep} className={`flex min-w-[76px] shrink-0 flex-col items-center gap-2 rounded-xl px-2 py-3 text-center transition sm:min-w-[88px] lg:w-full lg:min-w-0 lg:flex-row lg:gap-3 lg:px-3 lg:text-left ${active ? 'bg-[#EAF0EA] dark:bg-[#F3B76B]/10' : step.id > wizardStep ? 'cursor-not-allowed opacity-40' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.04]'}`}>
                     <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${active ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : complete ? 'bg-[#E5F1E8] text-[#39745C] dark:bg-[#39745C]/20 dark:text-[#A8D6B6]' : 'bg-neutral-100 text-neutral-400 dark:bg-white/[0.06]'}`}>{complete ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}</span>
                     <span className="min-w-0 flex-1"><span className={`block text-[10px] font-semibold sm:text-xs ${active ? 'text-[#172D29] dark:text-[#F3B76B]' : 'text-neutral-700 dark:text-neutral-300'}`}>{step.title}</span><span className="mt-0.5 hidden text-[10px] text-neutral-400 lg:block">{step.subtitle}</span></span>
                     {active && <ChevronRight className="hidden h-4 w-4 text-[#9A672F] dark:text-[#F3B76B] lg:block" />}
@@ -365,13 +408,44 @@ export const CreatorWorkspace: React.FC = () => {
 
               {wizardStep === 3 && <>
                 <StepHeading eyebrow="03 / The content" title="Build a great question set." description="Write clear questions, provide distinct options, identify the correct answer, and cite a source so your independent reviewer can verify it." />
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7F7F3] p-4 dark:bg-white/[0.04]"><div><p className="text-xs font-semibold">{questions.length} question{questions.length === 1 ? '' : 's'} added</p><p className="mt-1 text-[10px] text-neutral-500">Each question needs a source and a 5–10 second timer.</p></div><button type="button" onClick={addQuestion} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Plus className="h-4 w-4" /> Add question</button></div>
+                <div className="mb-5 rounded-2xl border border-[#E7D6BE] bg-[#FFFCF6] p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div><p className="text-xs font-semibold">Generate questions with AI</p><p className="mt-1 text-[10px] leading-relaxed text-neutral-500">Copy the prompt, customize it in your preferred AI tool, download its CSV response, then upload it here.</p></div>
+                    <button type="button" onClick={() => { navigator.clipboard?.writeText(QUESTION_AI_PROMPT); showToast('AI question-generation prompt copied.', 'success'); }} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#172D29] px-3 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Copy className="h-3.5 w-3.5" /> Copy AI prompt</button>
+                  </div>
+                  <details className="mt-3"><summary className="cursor-pointer text-[10px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">View prompt and CSV column requirements</summary><pre className="mt-3 max-h-56 overflow-auto whitespace-pre-wrap rounded-lg bg-white p-3 text-[10px] leading-relaxed text-neutral-600 dark:bg-[#0D1410] dark:text-neutral-300">{QUESTION_AI_PROMPT}</pre></details>
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-neutral-300 px-3 text-[10px] font-semibold dark:border-white/10"><FileText className="h-3.5 w-3.5" /> Upload question CSV<input className="sr-only" type="file" accept=".csv,text/csv" onChange={async (event) => {
+                      const file = event.target.files?.[0]; event.target.value = '';
+                      if (!file) return;
+                      if (file.size > 2_000_000) { setCsvImportErrors(['CSV file must be 2 MB or smaller.']); return; }
+                      try {
+                        const parsed = parseQuestionCsv(await file.text());
+                        const errors = [...parsed.errors];
+                        if (questions.length + parsed.questions.length > 200) errors.push('Import would exceed the 200-question quiz limit.');
+                        if (errors.length || !parsed.questions.length) { setCsvImportErrors(errors.length ? errors : ['No valid questions were found.']); setCsvImportCount(0); return; }
+                        const imported = parsed.questions.map((item, index) => ({
+                          id: `csv_${Date.now().toString(36)}_${index + 1}`, ...item,
+                          includeInPool: true,
+                        }));
+                        setQuestions((previous) => [...previous, ...imported]);
+                        setCsvImportErrors([]); setCsvImportCount(imported.length);
+                        showToast(`${imported.length} questions imported. Review them before continuing.`, 'success');
+                      } catch (error) { setCsvImportErrors([error instanceof Error ? error.message : 'Unable to read this CSV file.']); }
+                    }} /></label>
+                    <span className="text-[10px] text-neutral-500">CSV only · max 2 MB · up to 200 questions total</span>
+                    {csvImportCount > 0 && <span className="text-[10px] font-semibold text-[#39745C]">{csvImportCount} imported</span>}
+                  </div>
+                  {csvImportErrors.length > 0 && <ul role="alert" className="mt-3 list-disc space-y-1 pl-5 text-[10px] text-red-600">{csvImportErrors.map((error, index) => <li key={index}>{error}</li>)}</ul>}
+                  <p className="mt-3 text-[10px] leading-relaxed text-neutral-500">Required columns: prompt, option_a–option_f, correct_option (A–F), explanation, source_reference, difficulty, topic_tag, timer_seconds. Leave timer_seconds blank to use the competition default.</p>
+                </div>
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7F7F3] p-4 dark:bg-white/[0.04]"><div><p className="text-xs font-semibold">{questions.length} question{questions.length === 1 ? '' : 's'} added</p><p className="mt-1 text-[10px] text-neutral-500">Each question needs a source. Use the competition timer by default or override it per question.</p></div><button type="button" onClick={addQuestion} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Plus className="h-4 w-4" /> Add question</button></div>
                 <div className="space-y-4">
                   {questions.map((question, index) => <article key={question.id} className="rounded-2xl border border-neutral-200 p-4 dark:border-white/10 sm:p-5">
                     <div className="mb-4 flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A672F] dark:text-[#F3B76B]">Question {String(index + 1).padStart(2, '0')}</p><p className="mt-1 text-[10px] text-neutral-400">Choose the correct answer using the selector.</p></div>{questions.length > 1 && <button type="button" onClick={() => setQuestions((previous) => previous.filter((_, i) => i !== index))} aria-label={`Remove question ${index + 1}`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30"><Trash2 className="h-4 w-4" /></button>}</div>
                     <label className={labelClass}>Question prompt<textarea className={inputClass} rows={3} value={question.prompt} onChange={(event) => updateQuestion(index, { prompt: event.target.value })} placeholder="Write one clear question. Avoid ambiguous wording." /></label>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">{question.options.map((option, optionIndex) => <div key={optionIndex} className={`flex items-center gap-2 rounded-xl border p-2 ${question.correctOptionIndex === optionIndex ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}><input type="radio" name={`correct-${question.id}`} checked={question.correctOptionIndex === optionIndex} onChange={() => updateQuestion(index, { correctOptionIndex: optionIndex })} aria-label={`Mark option ${optionIndex + 1} correct`} className="ml-1 h-4 w-4 accent-[#172D29]" /><input value={option} onChange={(event) => { const options = [...question.options]; options[optionIndex] = event.target.value; updateQuestion(index, { options }); }} aria-label={`Question ${index + 1} option ${optionIndex + 1}`} placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`} className="min-w-0 flex-1 bg-transparent px-1 py-2 text-xs outline-none placeholder:text-neutral-400" />{question.correctOptionIndex === optionIndex && <span className="pr-1 text-[9px] font-bold uppercase text-[#8A592A] dark:text-[#F3B76B]">Correct</span>}</div>)}</div>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-3"><label className={labelClass}>Verified source<input className={inputClass} value={question.sourceReference} onChange={(event) => updateQuestion(index, { sourceReference: event.target.value })} placeholder="Textbook, guideline, DOI" /></label><label className={labelClass}>Timer<select className={inputClass} value={question.timerSeconds} onChange={(event) => updateQuestion(index, { timerSeconds: Number(event.target.value) })}>{[5,6,7,8,9,10].map((seconds) => <option key={seconds} value={seconds}>{seconds}s</option>)}</select></label><label className={labelClass}>Topic tag<input className={inputClass} value={question.categoryTag} onChange={(event) => updateQuestion(index, { categoryTag: event.target.value })} placeholder="Core concepts" /></label></div>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-3"><label className={labelClass}>Verified source<input className={inputClass} value={question.sourceReference} onChange={(event) => updateQuestion(index, { sourceReference: event.target.value })} placeholder="Textbook, guideline, DOI" /></label><label className={labelClass}>Timer<select className={inputClass} value={question.timerSeconds ?? ''} onChange={(event) => updateQuestion(index, { timerSeconds: event.target.value ? Number(event.target.value) : undefined })}><option value="">Competition default ({questionTimerSeconds}s)</option>{[5,6,7,8,9,10].map((seconds) => <option key={seconds} value={seconds}>{seconds}s</option>)}</select></label><label className={labelClass}>Topic tag<input className={inputClass} value={question.categoryTag} onChange={(event) => updateQuestion(index, { categoryTag: event.target.value })} placeholder="Core concepts" /></label></div>
                     <label className={`${labelClass} mt-4`}>Post-quiz explanation<input className={inputClass} value={question.explanation} onChange={(event) => updateQuestion(index, { explanation: event.target.value })} placeholder="Explain why the correct answer is right." /></label>
                   </article>)}
                 </div>
