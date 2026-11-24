@@ -2,9 +2,7 @@ import React, { useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
-  Calendar,
   CheckCircle2,
-  Clock,
   Lock,
   MessageSquare,
   Play,
@@ -285,7 +283,7 @@ export const QuizDetailsView: React.FC = () => {
 
       {/* Scoped Quiz Discussion Area */}
       <details className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#111713]">
-        <summary className="cursor-pointer text-xs font-bold text-neutral-700 dark:text-neutral-200">Discussion · {quizThreads.length{"}"} threads</summary>
+        <summary className="cursor-pointer text-xs font-bold text-neutral-700 dark:text-neutral-200">Discussion · {quizThreads.length} threads</summary>
       <section className="space-y-6 border-t border-neutral-200 pt-8 dark:border-neutral-800">
         <div className="flex items-center justify-between">
           <div>
