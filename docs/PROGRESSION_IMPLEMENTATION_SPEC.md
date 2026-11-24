@@ -82,6 +82,7 @@ The trusted API now provides:
 - `GET /v1/progression/admin/accounts/:uid` and `POST /v1/progression/admin/accounts/:uid/adjustments` — inspect participant records and make reasoned, idempotent adjustments.
 - `POST /v1/progression/admin/process-quiz/:quizId` — processes verified leaderboard entries from a finalized quiz. It is safe to retry and only increments each participant once for a quiz.
 - `GET/POST /v1/progression/admin/assessment-periods` — create and inspect draft assessment periods. They cannot generate standings until a formula is approved and implemented.
+- `POST /v1/progression/admin/ledger/:entryId/reversal` — administrator-only, idempotent compensating reversal for a positive quiz-award ledger entry; preserves the original entry and appends an audited negative entry.
 
 The result-finalization client now attempts progression processing after official result finalization. A progression failure does not undo or misreport official results; an authorized moderator can retry from Administration → Progression.
 
@@ -92,6 +93,6 @@ The Admin Console includes draft ruleset creation, explicit activation, disablin
 - Progression remains disabled by default. No production ruleset or award values have been created.
 - No default points, level curve or milestone catalogue is being silently applied. The JSON editor's example is only a draft illustration.
 - Assessment periods are currently draft metadata only. Standings aggregation, tie-breaks, corrections and rewards are not implemented.
-- Administrative adjustments are append-only ledger entries with an idempotency key and reason. A dedicated source-award reversal workflow remains to be completed before general launch.
+- Administrative adjustments and positive quiz-award reversals are append-only ledger entries with idempotency keys, reasons and audit events. Award reversals change the points balance only; they do not rewrite verified quiz counts or milestone history. A separate policy is still required for result disqualification, milestone revocation and corrections to official quiz outcomes.
 - The current award events are finalized quiz completion and first-place quiz win. Disqualified entries are excluded because they are absent from the verified final leaderboard.
 - Anti-farming caps/cooldowns and corrections for finalized results need an approved policy and follow-up implementation before enabling real awards.
