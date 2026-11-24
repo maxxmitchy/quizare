@@ -102,7 +102,10 @@ export const TrustedLiveArenaView: React.FC = () => {
       setTransitionRemainingMs(left);
       if (left <= 0) {
         setPhase("loading");
-        void loadQuestion(attemptId);
+        void loadQuestion(attemptId).catch((cause: unknown) => {
+          setError(cause instanceof Error ? cause.message : "Unable to load the next question.");
+          setPhase("error");
+        });
       }
     };
     tick();
