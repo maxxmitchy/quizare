@@ -50,15 +50,6 @@ const QuizareShell: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-4">
-              {isFirebaseAuthenticated && currentUser && (currentUser.roles.includes('ADMIN') || currentUser.roles.includes('MODERATOR')) && (
-                <button
-                  type="button"
-                  onClick={() => navigate('admin')}
-                  className="hover:text-neutral-900 dark:hover:text-white transition-colors"
-                >
-                  {currentUser.roles.includes('ADMIN') ? 'Admin Console' : 'Moderator Workspace'}
-                </button>
-              )}
               <button
                 type="button"
                 onClick={toggleTheme}
