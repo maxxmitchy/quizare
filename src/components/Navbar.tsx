@@ -10,12 +10,12 @@ function getShortDisplayName(displayName: string): string {
 }
 
 const NAV_ITEMS: { id: AppView; label: string }[] = [
-  { id: 'discover', label: 'Arena' },
+  { id: 'discover', label: 'Discover' },
   { id: 'results', label: 'Rankings' },
   { id: 'create', label: 'Create' },
   { id: 'review', label: 'Review' },
   { id: 'discussions', label: 'Community' },
-  { id: 'dashboard', label: 'My Game' },
+  { id: 'dashboard', label: 'My Dashboard' },
   { id: 'admin', label: 'Governance' },
 ];
 
