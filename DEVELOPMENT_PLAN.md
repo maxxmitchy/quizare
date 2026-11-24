@@ -534,13 +534,13 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 **Status:** My Dashboard and the private Profile experience are committed to `main`. Automated and authenticated runtime verification remain pending. No Points ledger, level curve, assessment period aggregation, public profile directory, achievements evaluator, payment or prize functionality has been activated.
 
 
-## Product Direction Update — Professional Assessment Platform
+## Product Direction Update — Professional Quiz Platform with a Strong Gaming Experience
 
-QUIZARE is a professional quiz and assessment platform. Game-inspired interaction patterns are used only to make participation engaging; gaming is not the product identity. Use familiar product language: Discover, My Dashboard, Quiz Details, Live Quiz, Quiz Results, Rankings, Profile, Points, Progress and Milestones. Competition and rankings remain appropriate where they describe real participant activities. Avoid Arena, Player, Match, Lobby, XP and arcade/game-world metaphors in participant-facing copy. Internal API/domain identifiers may remain unchanged to avoid breaking contracts.
+QUIZARE combines professional quiz and assessment credibility with a deliberately engaging competitive game experience. The game loop is a core part of the product: discovery, challenges, timed play, satisfying results, points, levels, achievements, streaks when approved, rankings and participant identity. Professional governance, fair play, trusted scoring and transparent rules protect the integrity of that experience. Use clear participant-facing language such as Discover, My Dashboard, Quiz Details, Live Quiz, Quiz Results, Rankings, Profile, Points, Progress and Milestones; game mechanics should be visible and rewarding without making the interface confusing or childish. Internal API/domain identifiers may remain unchanged to avoid breaking contracts.
 
 ## Next Major Phase — Progression Foundation
 
-**Status: IN PROGRESS — backend, profile and administration foundation implemented; local verification pending**
+**Status: BACKEND FOUNDATION VERIFIED LOCALLY — participant dashboard integration in progress**
 
 Build a trusted, backend-authoritative progression foundation with an append-only points ledger, idempotent source-event processing, reversals, versioned level thresholds, milestone definitions/evaluation, assessment-period records and auditable administrative controls. Do not activate awards, levels or assessment-period standings until the product owner approves the exact rules and balancing table. Quiz scoring and official placements remain separate and unchanged.
 
@@ -562,11 +562,13 @@ Create a centrally managed, searchable library of reviewed, publication-ready qu
 - [x] Attempt progression processing after official result finalization; failures do not alter official result finality and can be retried from Administration → Progression.
 - [x] Add draft assessment-period records without inventing standings formulas.
 - [x] Connect private Profile progress display and Administration → Progression controls to trusted API data.
+- [x] Add a trusted progression snapshot to My Dashboard, including points, level progress, verified completion/win counts and milestones; remove reliance on local achievement state for the dashboard's milestone display.
 - [x] Add domain tests and Auth/Firestore emulator coverage for role enforcement, award processing and duplicate retries.
-- [ ] Pull and run all local verification commands; correct any compile, unit, rules or emulator failures.
+- [x] Pull and run all local verification commands; frontend typecheck, 17 frontend tests, backend typecheck, 46 backend tests, 19 Firestore emulator tests, 14 rules checks, Auth/Firestore authorization emulator test and production build all passed on the user's Debian/WSL environment for commit `339191c`.
+- [ ] Run the same frontend typecheck, unit tests and production build after the new Dashboard progression snapshot commits.
 - [ ] Verify administrator ruleset drafting/activation, participant progress display, finalized quiz processing and safe retries with emulator accounts.
 - [ ] Approve exact point values, level thresholds, milestone catalogue, anti-farming caps/cooldowns and assessment-period formula before activating real progression.
-- [ ] Complete source-award reversal/reconciliation workflow before general launch.
+- [x] Implement an audited, idempotent compensating reversal for eligible progression awards; local Auth/Firestore emulator authorization coverage passed.
 
-**Status:** The progression foundation and UI are committed to main; local verification is pending. Progression is disabled by default and no ruleset or award values are active. Assessment periods remain draft-only and have no standings formula. Existing quiz scores and official rankings remain authoritative and separate.
+**Status:** The backend progression foundation, audited reversal workflow and profile/admin integration are committed to `main`. The user verified the progression backend and existing UI locally on 24 November 2026: frontend TypeScript, 17 frontend tests, backend typecheck, 46 backend tests, Firestore rules emulator/static checks (19 + 14), authorization emulator test and production build all passed. The newer dashboard progression snapshot still requires a fresh local frontend verification. Progression remains disabled by default; no ruleset or award values are active. Assessment periods remain draft-only and have no standings formula. Existing quiz scores and official rankings remain authoritative and separate.
 
