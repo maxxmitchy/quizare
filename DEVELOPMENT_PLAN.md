@@ -518,3 +518,17 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] Verify 320px, 375px, 390px, tablet and desktop layouts, keyboard navigation, focus visibility and reduced-motion behavior.
 
 **Status:** The core visual implementation is committed directly to `main`. Compilation, automated regression and browser journey verification remain pending. No scoring rules, result authority, season formula, XP, levels, achievements, paid entry or prize settlement were changed or activated.
+
+### Player Hub and Profile implementation — 24 November 2026
+
+- [x] **My Game / Player Hub:** restyle the signed-in dashboard as the player's home, with next-action priority, registered competitions, verified results, account activity and creator/governance entry points retained.
+- [x] **Lifecycle-aware competition actions:** registered events open their Lobby before the match and enter Live Arena only when the competition is actually LIVE.
+- [x] **Player Profile:** add a dedicated authenticated profile screen with persistent display name, handle and bio editing through the existing trusted profile API; show account-backed play/win counts and only server-published verified match history.
+- [x] **Achievements and progression honesty:** display only persisted achievement records. Clearly explain that XP, levels and seasons are not active yet rather than fabricating progress.
+- [x] **Route protection:** add `profile` to the centralized protected-view policy and render-boundary guard; add policy tests for anonymous denial and authenticated participant access.
+- [x] **Documentation:** update screen design and route access specifications. The current profile is private to its owner; public profile discovery is intentionally not implemented.
+- [ ] Pull and run lint, frontend tests, backend tests, Firestore rules tests, authz tests and production build.
+- [ ] Verify profile fetch/edit/reload persistence with a real authenticated account and verify profile access is blocked after sign-out.
+- [ ] Verify verified match history and achievements render only from authoritative records; check empty states and responsive layouts.
+
+**Status:** My Game and the private Player Profile experience are committed to `main`. Automated and authenticated runtime verification remain pending. No XP ledger, level curve, season aggregation, public profile directory, achievements evaluator, payment or prize functionality has been activated.
