@@ -48,7 +48,7 @@ Continuously inspect the complete journeys below, across participant, creator, r
 - Moderator: inspect governance and fairness → approve, reject, suspend, or escalate.
 - Live arena: join on time → answer under timer → recover from network interruption → submit.
 - Results: understand score, ranking, explanations, review status, and prize allocation.
-- Discussions: create, reply, follow, report, and moderate.
+- Question Store: search approved questions, contribute sourced material, review submissions, and import verified questions into a quiz draft.
 - Dashboard and administration: find the next action and complete it safely.
 
 ## 5. Release quality gate
