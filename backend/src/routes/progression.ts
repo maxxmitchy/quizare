@@ -146,7 +146,12 @@ progressionRouter.post("/admin/accounts/:uid/adjustments", async (req, res, next
     let alreadyApplied = false;
     await adminDb.runTransaction(async (tx) => {
       const [account, existing] = await Promise.all([tx.get(accountRef), tx.get(ledgerRef)]);
-      if (existing.exists) { alreadyApplied = true; return; }
+      if (existing.exists) {
+        const previous = existing.data()!;
+        if (previous.uid !== uid || previous.pointsDelta !== Number(delta) || previous.reason !== reason) throw Object.assign(new Error("This idempotency key was already used for a different adjustment."), { status: 409, code: "IDEMPOTENCY_CONFLICT" });
+        alreadyApplied = true;
+        return;
+      }
       const total = Number(account.data()?.totalPoints ?? 0) + Number(delta);
       if (!Number.isSafeInteger(total) || total < 0) throw Object.assign(new Error("This adjustment would make the participant's points balance negative or unsafe."), { status: 409, code: "INVALID_RESULTING_BALANCE" });
       tx.create(ledgerRef, { uid, pointsDelta: Number(delta), event: "ADMIN_ADJUSTMENT", sourceId: ledgerRef.id, idempotencyKey, reason, actorId: actor.uid, ruleVersion: "ADMIN_ADJUSTMENT_V1", createdAt: FieldValue.serverTimestamp() });
@@ -207,9 +212,9 @@ progressionRouter.post("/admin/process-quiz/:quizId", async (req, res, next) => 
       const processedRef = adminDb.collection("progression_processed_events").doc(`quiz_${quizId}_${uid}`);
       const events: ProgressionEvent[] = ["QUIZ_COMPLETED", ...(Number(entry.rank) === 1 ? ["QUIZ_WON" as const] : [])];
       const awardRefs = events.map((event) => adminDb.collection("progression_ledger").doc(progressionAwardId(quizId, uid, String(ruleset.version), event)));
-      await adminDb.runTransaction(async (tx) => {
+      const didProcess = await adminDb.runTransaction(async (tx) => {
         const [account, marker, ...snapshots] = await Promise.all([tx.get(accountRef), tx.get(processedRef), ...awardRefs.map((ref) => tx.get(ref))]);
-        if (marker.exists) { alreadyProcessed += 1; return; }
+        if (marker.exists) return false;
         const awards = snapshots.slice(0, awardRefs.length);
         const current = account.data() ?? {};
         const nextCompleted = Number(current.quizzesCompleted ?? 0) + 1;
@@ -234,8 +239,10 @@ progressionRouter.post("/admin/process-quiz/:quizId", async (req, res, next) => 
         });
         tx.set(accountRef, { uid, totalPoints, quizzesCompleted: nextCompleted, quizzesWon: nextWon, level: level ? { level: level.level, title: level.title } : null, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
         tx.create(processedRef, { uid, quizId, rulesetVersion: String(ruleset.version), processedAt: FieldValue.serverTimestamp() });
+        return true;
       });
-      processed += 1;
+      if (didProcess) processed += 1;
+      else alreadyProcessed += 1;
     }
     await adminDb.collection("audit_logs").add({ actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_QUIZ_PROCESSED", targetId: quizId, summary: `Processed progression for ${processed} participant(s); ${alreadyProcessed} were already processed.`, createdAt: FieldValue.serverTimestamp() });
     return res.json({ processed, alreadyProcessed, rulesetVersion: String(ruleset.version), message: "Finalized quiz progression processing completed." });
