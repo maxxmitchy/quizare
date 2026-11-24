@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  collectAllQueryPages,
   isFirestoreIndexUnavailableError,
+  requireCompleteFinancialFallback,
   normalizeCreatedItems,
   normalizeResultsForUser,
   runIndexedQueryWithFallback,
@@ -86,5 +88,60 @@ describe("Firestore index resilience helpers", () => {
     ];
     const normalized = normalizeCreatedItems(entries, 3);
     assert.deepEqual(normalized.map((item) => item.id), ["e3", "e2", "e4"]);
+  });
+});
+
+
+describe("large fallback result sets", () => {
+  it("collects every page before sorting, including records beyond the first 500", async () => {
+    const rows = Array.from({ length: 1_205 }, (_, index) => ({
+      attemptId: `attempt-${String(index).padStart(4, "0")}`,
+      completedAtMs: index,
+      completionStatus: index % 2 === 0 ? "VERIFIED" : "PENDING_VERIFICATION",
+      finalized: index % 2 === 0,
+    }));
+    let calls = 0;
+    const all = await collectAllQueryPages(async (cursor: number | null) => {
+      calls += 1;
+      const start = cursor ?? 0;
+      const items = rows.slice(start, start + 500);
+      return {
+        items,
+        nextCursor: start + items.length < rows.length ? start + items.length : null,
+      };
+    });
+    assert.equal(calls, 3);
+    assert.equal(all.length, 1_205);
+    const latest = normalizeResultsForUser(all, { verifiedOnly: false, limit: 100 });
+    assert.equal(latest[0]?.completedAtMs, 1_204);
+    assert.equal(latest[99]?.completedAtMs, 1_105);
+    const verified = normalizeResultsForUser(all, { verifiedOnly: true, limit: 100 });
+    assert.equal(verified[0]?.completedAtMs, 1_204);
+    assert.equal(verified.every((item) => item.completionStatus === "VERIFIED" && item.finalized), true);
+  });
+
+  it("collects all activity and ledger pages before applying the display limit", async () => {
+    const rows = Array.from({ length: 1_101 }, (_, index) => ({
+      id: `entry-${String(index).padStart(4, "0")}`,
+      createdAtMs: index,
+    }));
+    const all = await collectAllQueryPages(async (cursor: number | null) => {
+      const start = cursor ?? 0;
+      const items = rows.slice(start, start + 500);
+      return { items, nextCursor: start + items.length < rows.length ? start + items.length : null };
+    });
+    const latest = normalizeCreatedItems(all, 100);
+    assert.equal(all.length, 1_101);
+    assert.equal(latest[0]?.createdAtMs, 1_100);
+    assert.equal(latest[99]?.createdAtMs, 1_001);
+  });
+
+  it("rejects truncated financial fallback sets instead of calculating partial prize pools", () => {
+    assert.equal(requireCompleteFinancialFallback([1, 2, 3], 3).length, 3);
+    assert.throws(
+      () => requireCompleteFinancialFallback(Array.from({ length: 451 }, (_, index) => index), 450),
+      (error: unknown) => typeof error === "object" && error !== null
+        && "code" in error && (error as { code?: unknown }).code === "FINANCIAL_INDEX_REQUIRED",
+    );
   });
 });
