@@ -149,6 +149,20 @@ export const CreatorWorkspace: React.FC = () => {
     setQuestions((previous) => previous.map((question, i) => i === index ? { ...question, ...patch } : question));
   };
 
+  const getQuestionValidationErrors = (item: EditableQuestionItem, index: number): string[] => {
+    const question: QuizQuestionPublic = {
+      id: item.id, quizId: 'pending', prompt: item.prompt, options: item.options,
+      difficulty: item.difficulty, ...(item.timerSeconds !== undefined ? { timerSeconds: item.timerSeconds } : {}),
+      orderIndex: index, categoryTag: item.categoryTag || 'General', includeInPool: item.includeInPool,
+    };
+    const answerKey: QuizAnswerKey = {
+      questionId: item.id, quizId: 'pending', correctOptionIndex: item.correctOptionIndex,
+      explanation: item.explanation, sourceReference: item.sourceReference,
+    };
+    return validateQuestionWithKey(question, answerKey).errors;
+  };
+
+
   const addQuestion = () => {
     if (questions.length >= 200) {
       showToast('A quiz can contain no more than 200 questions.', 'error');
@@ -166,6 +180,13 @@ export const CreatorWorkspace: React.FC = () => {
   const handlePublishQuiz = async (submitImmediately: boolean) => {
     if (!currentUser) {
       setAuthModalOpen(true);
+      return;
+    }
+
+    const readinessErrors = validateWizardStep(6);
+    if (readinessErrors.length) {
+      setFormErrors(readinessErrors);
+      showToast('The final review found items that must be corrected before submission.', 'error');
       return;
     }
 
@@ -482,9 +503,10 @@ export const CreatorWorkspace: React.FC = () => {
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7F7F3] p-4 dark:bg-white/[0.04]"><div><p className="text-xs font-semibold">{questions.length} question{questions.length === 1 ? '' : 's'} added</p><p className="mt-1 text-[10px] text-neutral-500">Questions stay compact until you open one to edit it.</p></div><button type="button" onClick={addQuestion} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Plus className="h-4 w-4" /> Add question</button></div>
                 <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><label className="min-w-0 flex-1"><span className="sr-only">Find a question</span><input value={questionSearch} onChange={(event) => setQuestionSearch(event.target.value)} className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-[#B7834B] dark:border-white/10 dark:bg-[#0D1410]" placeholder="Find by question text or topic…" /></label><span className="text-[10px] text-neutral-400">Showing {questions.filter((item) => `${item.prompt} ${item.categoryTag}`.toLowerCase().includes(questionSearch.trim().toLowerCase())).length} of {questions.length}</span></div>
                 <div className="space-y-2">
-                  {questions.map((question, index) => ({ question, index })).filter(({ question }) => `${question.prompt} ${question.categoryTag}`.toLowerCase().includes(questionSearch.trim().toLowerCase())).map(({ question, index }) => <article key={question.id} className="overflow-hidden rounded-xl border border-neutral-200 dark:border-white/10">
+                  {questions.map((question, index) => ({ question, index })).filter(({ question }) => `${question.prompt} ${question.categoryTag}`.toLowerCase().includes(questionSearch.trim().toLowerCase())).map(({ question, index }) => <article key={question.id} className={`overflow-hidden rounded-xl border dark:border-white/10 ${getQuestionValidationErrors(question, index).length ? 'border-red-300 dark:border-red-900/60' : 'border-neutral-200'}`}>
                     <div className="flex items-center gap-2 p-3 sm:p-4"><button type="button" aria-expanded={expandedQuestionIds.has(question.id)} onClick={() => setExpandedQuestionIds((previous) => { const next = new Set(previous); if (next.has(question.id)) next.delete(question.id); else next.add(question.id); return next; })} className="flex min-w-0 flex-1 items-center gap-3 text-left"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F7F7F3] text-[10px] font-bold tabular-nums text-[#8A592A] dark:bg-white/[0.06] dark:text-[#F3B76B]">{index + 1}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-[#172D29] dark:text-white">{question.prompt.trim() || 'Untitled question'}</span><span className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-neutral-400"><span>{question.categoryTag || 'General'}</span><span>·</span><span>{question.timerSeconds ? `${question.timerSeconds}s override` : `${questionTimerSeconds}s default`}</span></span></span><ChevronDown className={`h-4 w-4 shrink-0 text-neutral-400 transition-transform ${expandedQuestionIds.has(question.id) ? 'rotate-180' : ''}`} /></button>{questions.length > 1 && <button type="button" onClick={() => { setQuestions((previous) => previous.filter((item) => item.id !== question.id)); setExpandedQuestionIds((previous) => { const next = new Set(previous); next.delete(question.id); return next; }); }} aria-label={`Remove question ${index + 1}`} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30"><Trash2 className="h-4 w-4" /></button>}</div>
                     {expandedQuestionIds.has(question.id) && <div className="border-t border-neutral-100 p-3 dark:border-white/[0.06] sm:p-5">
+                    {getQuestionValidationErrors(question, index).length > 0 && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-[10px] leading-5 text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300"><p className="font-semibold">This question needs attention</p><ul className="mt-1 list-disc pl-4">{getQuestionValidationErrors(question, index).map((message, errorIndex) => <li key={errorIndex}>{message}</li>)}</ul></div>}
                     <label className={labelClass}>Question prompt<textarea className={inputClass} rows={3} value={question.prompt} onChange={(event) => updateQuestion(index, { prompt: event.target.value })} placeholder="Write one clear question. Avoid ambiguous wording." /></label>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">{question.options.map((option, optionIndex) => <div key={optionIndex} className={`flex items-center gap-2 rounded-xl border p-2 ${question.correctOptionIndex === optionIndex ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}><input type="radio" name={`correct-${question.id}`} checked={question.correctOptionIndex === optionIndex} onChange={() => updateQuestion(index, { correctOptionIndex: optionIndex })} aria-label={`Mark option ${optionIndex + 1} correct`} className="ml-1 h-4 w-4 accent-[#172D29]" /><input value={option} onChange={(event) => { const options = [...question.options]; options[optionIndex] = event.target.value; updateQuestion(index, { options }); }} aria-label={`Question ${index + 1} option ${optionIndex + 1}`} placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`} className="min-w-0 flex-1 bg-transparent px-1 py-2 text-xs outline-none placeholder:text-neutral-400" />{question.correctOptionIndex === optionIndex && <span className="pr-1 text-[9px] font-bold uppercase text-[#8A592A] dark:text-[#F3B76B]">Correct</span>}</div>)}</div>
                     <div className="mt-4 grid gap-3 sm:grid-cols-3"><label className={labelClass}>Verified source<input className={inputClass} value={question.sourceReference} onChange={(event) => updateQuestion(index, { sourceReference: event.target.value })} placeholder="Textbook, guideline, DOI" /></label><label className={labelClass}>Timer<select className={inputClass} value={question.timerSeconds ?? ''} onChange={(event) => updateQuestion(index, { timerSeconds: event.target.value ? Number(event.target.value) : undefined })}><option value="">Competition default ({questionTimerSeconds}s)</option>{[5,6,7,8,9,10].map((seconds) => <option key={seconds} value={seconds}>{seconds}s</option>)}</select></label><label className={labelClass}>Topic tag<input className={inputClass} value={question.categoryTag} onChange={(event) => updateQuestion(index, { categoryTag: event.target.value })} placeholder="Core concepts" /></label></div>
