@@ -396,7 +396,7 @@ export const DashboardView: React.FC = () => {
             </h2>
             <Trophy className="h-4 w-4 text-neutral-400" />
           </div>
-          {completedEntries.length === 0 && progression?.milestones.length !== undefined && progression.milestones.length === 0 ? (
+          {completedEntries.length === 0 && (!progression?.enabled || progression.milestones.length === 0) ? (
             <p className="text-xs text-neutral-500">
               Complete a live competition to record verified leaderboard rankings and achievements.
             </p>
