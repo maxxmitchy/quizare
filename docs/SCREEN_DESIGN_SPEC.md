@@ -1,76 +1,157 @@
-# QUIZARE — Screen-by-Screen Design Specification
+# QUIZARE — Competitive Game Screen Design Specification
 
-Companion: GAME_EXPERIENCE_BLUEPRINT.md
-Scope: UI/UX transformation only. Existing business functionality and backend contracts remain intact.
+**Companion:** GAME_EXPERIENCE_BLUEPRINT.md  
+**Direction:** Competitive quiz game with seasons, levels, XP, achievements, player profiles, tournaments and leaderboards.  
+**Scope:** Transform the complete experience while preserving existing capabilities and backend contracts unless a separately approved product change is required.
 
-## 1. Arena — public landing and discovery
+## 1. Arena — the game hub
 
-Purpose: Visitors discover a competition and understand the next action immediately.
+The Arena is the first screen, not a conventional marketing homepage.
 
-Structure:
-1. Compact header: QUIZARE mark, Arena, My Activity, Create (auth-aware), Governance (role-aware), Account.
-2. One concise arena hero. Show season/event summary only when backed by real data.
-3. One discipline selector. Selection filters the challenge list. No duplicate subject selector.
-4. Compact toolbar: search plus one advanced-filter entry point.
-5. Lifecycle chips: All, Open, Closing Soon, Completed, only where supported.
-6. Tournament cards.
+**Hierarchy**
+1. Compact game header: brand, Arena, My Game, Rankings; auth-aware Create; role-aware Governance; player/account control.
+2. One concise seasonal/event banner, only when current season data exists.
+3. One discipline selector.
+4. One compact search and advanced-filter control.
+5. Compact lifecycle selector for supported states.
+6. Tournament cards grouped only when grouping improves orientation (for example Live Now, Registration Open, Upcoming, Recently Completed).
 
-Cards show authoritative discipline and status, title, concise description, relevant schedule/deadline, trusted participant count and lifecycle-appropriate action. Do not invent counts, countdowns, awards or prize values.
+**Tournament cards**
+- Discipline, status, title, concise description.
+- Start time or registration deadline, as appropriate.
+- Authoritative participant count only if available.
+- Eligibility and action: View Lobby, Register, Enter Match, View Results.
+- Use artwork and a strong visual state to make tournaments feel like playable events.
 
-Remove repeated subject selectors, long explanatory prose, permanent rows for every facet and controls that do nothing.
+Do not show duplicate subject controls, repeated category rows, long page explanations, invented countdowns or fake participant totals.
 
-States: loading, empty, no filter matches, API failure/retry, and private competitions hidden from unauthorized visitors.
+**Arena states:** first visit, returning player, no competitions, no results for filters, loading, network error, season transition, signed-out visitor and suspended account where relevant.
 
-## 2. Tournament Lobby — existing quiz details
+## 2. Tournament Lobby — pre-match
 
-Purpose: Present the competition as a pre-match lobby.
+Treat each tournament as an event lobby.
 
-Retain all existing details and registration behavior. Organize competition identity, host, status, start time, registration deadline, question count, timer, fee/payment state, rules, eligibility, public registration or private invitation, participant readiness and one prominent action. Respect payment-disabled beta behavior. Never expose answer keys, private invite codes or unapproved metadata to unauthorized users.
+Show:
+- Tournament title, discipline, host and lifecycle state.
+- Start time, registration deadline, question count, timer and rules.
+- Entry/fee information only as supported by current beta behavior.
+- Visibility and invitation requirements.
+- Eligibility and registration state.
+- Participant roster/count only when authorized and authoritative.
+- One prominent action with correct lifecycle state.
+- Match countdown only when derived from a real server-backed schedule.
 
-## 3. Live Arena — timed competition
+The lobby must not expose answer keys, private invite secrets or restricted participant data.
 
-Purpose: Keep attention on the current question and timer.
+## 3. Live Arena — gameplay
 
-Retain distraction-free behavior and hide global navigation. Use one dominant timer/progress indicator, one question at a time, readable answer targets, clear submitted/locked/missed states and connection status. No XP popups, leaderboard movement or unrelated notifications during an attempt. Preserve 5–10 second timer rules, seeded randomization, answer lock and FairPlay behavior.
+This is the actual match screen. Preserve existing server-authoritative timer, answer lock, randomized question order/options, reconnect handling and FairPlay telemetry.
 
-## 4. Results — post-match completion
+Visual hierarchy:
+1. Match identity and current question progress.
+2. Dominant countdown/timer.
+3. Question text/media.
+4. Large, accessible answer choices.
+5. Submission/locked/expired feedback.
+6. Minimal connection and integrity status.
 
-Show completion state, competition title, verified score, accuracy, rank and tie-break details. Distinguish personal performance from official finalized standings. Reveal explanations only when lifecycle and access rules permit. Show progression only when authoritative data exists. Offer a clear next action. Never present provisional results as final.
+Do not show global navigation, unrelated discussions, XP popups, leaderboard shifts or distracting animations during a live match. Transitions must not interfere with server timer semantics. Respect reduced-motion settings.
 
-## 5. Player Hub — current dashboard/profile
+## 4. Match Results — post-game
 
-One compact home for signed-in players: identity/account status, next action, registered/upcoming competitions, recent verified results, history, persisted achievements and profile editing. Include a clear account control with Sign out. Prioritize next action and recent activity over long analytics.
+Show:
+- Completion and result finality state (pending, under review, finalized where supported).
+- Tournament identity.
+- Verified score, accuracy, placement and tie-break explanation as appropriate.
+- Personal performance summary.
+- Question review/explanations only when allowed by competition lifecycle and access policy.
+- Progression awards only after backend evaluation has completed.
+- Clear next action: standings, profile or return to Arena.
 
-## 6. Rankings
+Never imply that a pending score is an official final placement.
 
-Use only supported scopes. Show top-three podium and compact list, highlight the signed-in player, display verified score and relevant tie-break fields, and distinguish live/provisional from finalized standings. Lifetime XP is never a tournament score.
+## 5. Rankings — competition and season
 
-## 7. Creator Workspace
+Provide distinct, clearly labeled scopes:
+- Tournament leaderboard: one competition's verified standings.
+- Season leaderboard: aggregation across eligible season competitions using an approved formula.
+- All-time player record: only if a meaningful authoritative metric is defined.
 
-Preserve the current wizard and all fields:
-1. Basics.
-2. Competition.
-3. Questions.
-4. Rewards.
-5. People.
-6. Publish.
+Show scope, date/season, final/provisional state, rank, player identity and the relevant competitive metric. Highlight the current player. A top-three podium is useful where it fits, but the rest of the table must remain easy to scan on mobile.
 
-Use one focused step at a time, clear progress/completion, compact grouped fields, inline validation, and a distinct draft/pipeline view. Preserve custom-category proposals and reviewer/moderator assignment. Gate entry according to route policy. Backend remains authoritative for email verification, assignee eligibility, conflicts, category approval and lifecycle.
+XP and level must never be displayed as tournament score. Season ranking must not silently use XP unless explicitly approved as the season formula.
 
-## 8. Governance workspaces
+## 6. My Game — Player Hub
 
-Reviewer: assigned queue, question/source inspection, flags/notes, approve/request changes, conflict state.
+A signed-in player's game home:
+- Next action / next registered competition.
+- Current season and season standing, when available.
+- Player level and XP progress, when implemented.
+- Recent verified results.
+- Registered/upcoming competitions.
+- Achievement highlights.
+- Recent activity and history.
+- Fast entry to profile and rankings.
 
-Moderator: authorized moderation queue, configuration checks, category decisions, FairPlay cases/appeals and audit trail.
+Prioritize the next action, not a large analytics dashboard. Empty states should guide a new player to the Arena.
 
-Administrator: role assignment/revocation, suspension/reinstatement, category decisions, reports, permitted financial records and backend-sourced audit history.
+## 7. Player Profile
 
-Keep reviewer, moderator and administrator capabilities separate. Preserve existing actions and data.
+A persistent identity page containing:
+- Display name, avatar and member identity.
+- Level and lifetime XP, when backed by the progression system.
+- Current season summary.
+- Achievements with earned dates and criteria.
+- Tournament history and verified placements.
+- Discipline participation/record where supported.
+- Public/private profile settings only if the product supports them.
 
-## 9. Discussions
+Do not expose email, private account information, private competition participation or moderation records on a public profile.
 
-Keep discussion spaces connected to a discipline or competition. Preserve public browsing where currently supported. Require authentication for posting, replying, following and reporting as currently enforced. Do not repeat the Arena discipline selector in the same shell.
+## 8. Season Experience
 
-## 10. Shared interaction standards
+A season page or focused section shows:
+- Season name, start/end dates and current state.
+- How season standings are calculated.
+- Eligible tournaments.
+- Current player standing and movement, if historical snapshots exist.
+- Past season archive and final standings.
+- Transition from active to finalized/archive state.
 
-One clear primary action per screen; quiet secondary actions; consistent status language; responsive cards (3 wide, 2 medium, 1 mobile); touch targets around 44px; keyboard focus, labels and reduced-motion support. Design loading, empty, error and unauthorized states. No dead buttons, fake data or visual-only controls.
+Do not invent seasonal rewards or reset lifetime progression at season end.
+
+## 9. Creator Studio
+
+Retain existing wizard fields, validation and workflow. Present it as tournament setup:
+1. Basics and discipline.
+2. Competition format and schedule.
+3. Questions and scoring.
+4. Entry/reward configuration according to enabled beta rules.
+5. People: independent reviewer and moderator.
+6. Preview and submit.
+
+One focused step at a time; clear progress; compact fields; inline validation; save draft and pipeline. Preserve the current underlying lifecycle and review gates. Do not expose create wizard to anonymous users or unverified accounts where verification is required.
+
+## 10. Governance
+
+Reviewer: assigned review queue, question/source inspection, flags/notes, approve/request changes and conflict status.
+
+Moderator: authorized moderation queue, tournament configuration checks, category decisions, FairPlay cases/appeals and audit trail.
+
+Administrator: role assignment/revocation, account suspension/reinstatement, category decisions, reports and backend-sourced audit history.
+
+Each workspace should feel like an operations station within the same game product, not a generic admin template. Preserve least privilege and independent roles.
+
+## 11. Community
+
+Keep existing discussions and moderation functions. Community should support the competition ecosystem, not distract from the core match loop. Browse access and authenticated participation follow existing policy.
+
+## 12. Shared UX requirements
+
+- One clear primary action per screen.
+- Compact copy, no redundant headings/filters.
+- Responsive desktop/tablet/mobile layouts.
+- Keyboard accessibility, clear focus, sufficient contrast and touch targets.
+- Reduced-motion support.
+- Designed loading, empty, error, pending, unauthorized and suspended states.
+- No dead controls or fake game data.
