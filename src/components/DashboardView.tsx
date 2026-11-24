@@ -3,9 +3,8 @@ import {
   ArrowRight,
   Trophy,
   User,
-  Sparkles,
+  Shield,
 } from 'lucide-react';
-import { formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
 import { fetchMyProgression, type ApiMyProgression } from '../services/quizareApi';
 
@@ -16,6 +15,7 @@ export const DashboardView: React.FC = () => {
     quizzes,
     registrations,
     leaderboardsByQuiz,
+    setAuthModalOpen,
     updateCurrentUserProfile,
     navigate,
   } = useQuizare();
