@@ -1,6 +1,6 @@
 # QUIZARE — Professional Quiz & Assessment Platform
 
-**LEARN. PARTICIPATE. IMPROVE. DISCUSS.**
+**LEARN. PARTICIPATE. IMPROVE.**
 
 QUIZARE is a modern, mobile-first quiz and assessment platform with an engaging, interactive participation experience where users can host verified competitions, invite public or private participants, configure transparent entry fees and prize splits, compete in timed 5–10 second FairPlay timed quizzes, and reward the top three performers.
 
@@ -25,12 +25,12 @@ QUIZARE is a modern, mobile-first quiz and assessment platform with an engaging,
 ## Local Development (Debian / WSL / Linux)
 
 ### 1. Prerequisites
-- Node.js `>= 20.x`
+- Node.js `>= 22.x`
 - npm `>= 10.x`
 
 ### 2. Install Dependencies
 ```bash
-npm install
+npm ci
 ```
 
 ### 3. Configure Environment
@@ -59,6 +59,11 @@ npm run lint:rules
 
 # Production build
 npm run build
+
+# Browser and responsive tests (Java 21+ required for Firebase emulators)
+npm run test:e2e:install
+npm run test:e2e:browser
+npm run test:e2e
 ```
 
 ---
