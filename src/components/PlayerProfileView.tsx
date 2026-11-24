@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Award, CalendarDays, Edit3, ShieldCheck, Trophy, UserRound } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
-import { fetchMyProgression, type ApiMyProgression } from "../services/quizareApi";
+import { fetchMyProgression, fetchMyResults, type ApiModerationResult, type ApiMyProgression } from "../services/quizareApi";
 
 export const PlayerProfileView: React.FC = () => {
-  const { currentUser, quizzes, leaderboardsByQuiz, updateCurrentUserProfile, navigate, showToast } = useQuizare();
+  const { currentUser, quizzes, updateCurrentUserProfile, navigate, showToast } = useQuizare();
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState(currentUser?.displayName ?? "");
   const [handle, setHandle] = useState(currentUser?.handle ?? "");
@@ -14,6 +14,9 @@ export const PlayerProfileView: React.FC = () => {
   const [progression, setProgression] = useState<ApiMyProgression | null>(null);
   const [progressionLoading, setProgressionLoading] = useState(false);
   const [progressionError, setProgressionError] = useState("");
+  const [verifiedResults, setVerifiedResults] = useState<ApiModerationResult[]>([]);
+  const [resultsLoading, setResultsLoading] = useState(false);
+  const [resultsError, setResultsError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -26,6 +29,21 @@ export const PlayerProfileView: React.FC = () => {
     return () => { active = false; };
   }, [currentUser?.uid]);
 
+  useEffect(() => {
+    let active = true;
+    if (!currentUser) { setVerifiedResults([]); return () => { active = false; }; }
+    setResultsLoading(true);
+    setResultsError("");
+    void fetchMyResults().then((items) => {
+      if (active) setVerifiedResults(items
+        .filter((item) => item.finalized && item.completionStatus === "VERIFIED")
+        .sort((a, b) => b.completedAtMs - a.completedAtMs));
+    }).catch((reason: unknown) => {
+      if (active) setResultsError(reason instanceof Error ? reason.message : "Unable to load verified results.");
+    }).finally(() => { if (active) setResultsLoading(false); });
+    return () => { active = false; };
+  }, [currentUser?.uid]);
+
   if (!currentUser) return <main className="mx-auto max-w-3xl px-4 py-16 text-center"><h1 className="font-display text-2xl font-semibold text-neutral-950 dark:text-white">Sign in to view your profile</h1><button type="button" onClick={() => navigate("discover")} className="mt-5 rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Return to Discover</button></main>;
 
   const milestoneProgress = progression?.milestoneProgress ?? (progression?.milestones ?? []).map((item) => ({
@@ -34,11 +52,14 @@ export const PlayerProfileView: React.FC = () => {
     threshold: Number(item.threshold ?? 0), currentValue: Number(item.threshold ?? 0), progressPercent: 100, earned: true, earnedAtMs: null,
   }));
 
-  const results = Object.entries(leaderboardsByQuiz).flatMap(([quizId, entries]) => {
-    const entry = entries.find((item) => item.userId === currentUser.uid);
-    const quiz = quizzes.find((item) => item.id === quizId);
-    return entry && quiz ? [{ quiz, entry }] : [];
-  }).sort((a, b) => b.entry.completedAtMs - a.entry.completedAtMs);
+  const results = verifiedResults.map((item) => ({ item, quiz: quizzes.find((quiz) => quiz.id === item.quizId) }));
+  const totalCorrect = verifiedResults.reduce((sum, item) => sum + item.correctCount, 0);
+  const totalQuestions = verifiedResults.reduce((sum, item) => sum + item.totalQuestions, 0);
+  const averageScore = verifiedResults.length
+    ? Math.round(verifiedResults.reduce((sum, item) => sum + item.score, 0) / verifiedResults.length)
+    : 0;
+  const accuracyPercent = totalQuestions ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
+  const bestScore = verifiedResults.reduce((best, item) => Math.max(best, item.score), 0);
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -71,6 +92,12 @@ export const PlayerProfileView: React.FC = () => {
         </div>
       </section>
 
+      <section className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Average score</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? averageScore : "—"}</p><p className="mt-1 text-[10px] text-neutral-500">Across verified finishes</p></div>
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Answer accuracy</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? `${accuracyPercent}%` : "—"}</p><p className="mt-1 text-[10px] text-neutral-500">{totalCorrect} correct of {totalQuestions} questions</p></div>
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Personal best</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? bestScore : "—"}</p><p className="mt-1 text-[10px] text-neutral-500">Highest verified quiz score</p></div>
+      </section>
+
       {editing && <form onSubmit={save} className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
         <div><h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Profile details</h2><p className="mt-1 text-xs text-neutral-500">These details are saved to your trusted QUIZARE account profile.</p></div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -85,7 +112,7 @@ export const PlayerProfileView: React.FC = () => {
       <section className="grid gap-5 lg:grid-cols-[1.3fr_0.7fr]">
         <div className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
           <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A672B] dark:text-[#F3B76B]">Competitive record</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Verified quiz history</h2></div><Trophy className="h-5 w-5 text-[#C58B3A]" /></div>
-          {results.length ? <div className="mt-5 divide-y divide-neutral-100 dark:divide-neutral-800">{results.map(({ quiz, entry }) => <button key={quiz.id} type="button" onClick={() => navigate("results", quiz.id)} className="flex w-full items-center gap-3 py-4 text-left first:pt-0 last:pb-0"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/20 font-display font-semibold text-[#172D29] dark:text-[#F3B76B]">#{entry.rank}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-neutral-950 dark:text-white">{quiz.title}</span><span className="mt-1 block text-[11px] text-neutral-500">{quiz.categoryName} · {entry.correctCount}/{entry.totalQuestions} correct · {new Date(entry.completedAtMs).toLocaleDateString()}</span></span><span className="shrink-0 font-display text-lg font-semibold tabular-nums text-neutral-950 dark:text-white">{entry.score}<span className="ml-1 text-[9px] font-medium text-neutral-500">PTS</span></span></button>)}</div> : <div className="mt-5 rounded-xl border border-dashed border-neutral-200 px-5 py-8 text-center dark:border-neutral-700"><Trophy className="mx-auto h-6 w-6 text-neutral-400" /><p className="mt-3 text-sm font-semibold text-neutral-800 dark:text-neutral-200">Your record starts here</p><p className="mt-1 text-xs text-neutral-500">Verified tournament finishes will appear here after official results are published.</p><button type="button" onClick={() => navigate("discover")} className="mt-4 rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Explore competitions</button></div>}
+          {resultsLoading ? <p className="mt-5 text-xs text-neutral-500">Loading verified history…</p> : resultsError ? <p role="alert" className="mt-5 text-xs text-red-600 dark:text-red-300">{resultsError}</p> : results.length ? <div className="mt-5 divide-y divide-neutral-100 dark:divide-neutral-800">{results.map(({ item, quiz }) => <button key={item.attemptId} type="button" onClick={() => navigate("results", item.quizId)} className="flex w-full items-center gap-3 py-4 text-left first:pt-0 last:pb-0"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/20 font-display font-semibold text-[#172D29] dark:text-[#F3B76B]"><Trophy className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-neutral-950 dark:text-white">{quiz?.title ?? "Completed competition"}</span><span className="mt-1 block text-[11px] text-neutral-500">{quiz?.categoryName ?? "QUIZARE"} · {item.correctCount}/{item.totalQuestions} correct · {new Date(item.completedAtMs).toLocaleDateString()}</span></span><span className="shrink-0 text-right"><span className="block font-display text-lg font-semibold tabular-nums text-neutral-950 dark:text-white">{item.score}<span className="ml-1 text-[9px] font-medium text-neutral-500">PTS</span></span><span className="text-[9px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Verified</span></span></button>)}</div> : <div className="mt-5 rounded-xl border border-dashed border-neutral-200 px-5 py-8 text-center dark:border-neutral-700"><Trophy className="mx-auto h-6 w-6 text-neutral-400" /><p className="mt-3 text-sm font-semibold text-neutral-800 dark:text-neutral-200">Your record starts here</p><p className="mt-1 text-xs text-neutral-500">Verified tournament finishes will appear here after official results are published.</p><button type="button" onClick={() => navigate("discover")} className="mt-4 rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Explore competitions</button></div>}
         </div>
         <div className="space-y-5">
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
