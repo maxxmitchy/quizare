@@ -1,0 +1,44 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const baseURL = 'http://127.0.0.1:3000';
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 2 : 0,
+  workers: process.env.CI ? 2 : undefined,
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  timeout: 30_000,
+  expect: { timeout: 7_500 },
+  use: {
+    baseURL,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
+  },
+  projects: [
+    { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'chromium-mobile', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+  ],
+  webServer: {
+    command: 'firebase emulators:exec --project demo-quizare --only auth,firestore "npm run dev -- --host 127.0.0.1 --port 3000"',
+    url: baseURL,
+    reuseExistingServer: !process.env.CI,
+    timeout: 180_000,
+    env: {
+      ...process.env,
+      NODE_ENV: 'development',
+      QUIZARE_E2E: 'true',
+      FIREBASE_PROJECT_ID: 'demo-quizare',
+      FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
+      FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
+      VITE_QUIZARE_E2E: 'true',
+      VITE_FIREBASE_API_KEY: 'demo-api-key',
+      VITE_FIREBASE_AUTH_DOMAIN: 'demo-quizare.firebaseapp.com',
+      VITE_FIREBASE_PROJECT_ID: 'demo-quizare',
+      VITE_FIREBASE_STORAGE_BUCKET: 'demo-quizare.appspot.com',
+      VITE_FIREBASE_APP_ID: '1:123456789:web:quizare-e2e',
+    },
+  },
+});
