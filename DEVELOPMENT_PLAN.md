@@ -589,3 +589,17 @@ The prior dashboard-oriented styling did not meet the agreed gaming experience: 
 - [ ] Review with actual authenticated data to confirm challenge status, entry, participant totals, scores and podium remain authoritative.
 
 **Status:** UX correction is committed directly to `main`; automated and browser verification are pending. No scoring, payment, prize settlement, eligibility, review, moderation, or progression activation rules were changed.
+
+
+### Public gaming homepage — 24 November 2026
+
+- [x] Fix the missing `Award` icon import reported by the local TypeScript lint run.
+- [x] Introduce a dedicated public `home` route as the initial application view; keep `discover` as the challenge lobby.
+- [x] Build an immersive, responsive landing experience with a competitive hero, live/featured match panel, challenge cards, game-loop explanation, discipline discovery, verified leaderboard highlights and clear entry points.
+- [x] Derive live/open challenge counts, featured match details, categories and leaderboard highlights from current QUIZARE data; show explicit empty states when no authoritative records exist.
+- [x] Keep registration, scores and rankings sourced from the existing application data; do not fabricate player counts, prizes, scores or activity.
+- [x] Add distinct Home and Discover navigation on desktop and mobile.
+- [ ] Pull and run frontend typecheck, unit tests and production build after the homepage changes.
+- [ ] Browser-check the homepage at narrow mobile, tablet and desktop widths, including empty/loading data, navigation and reduced-motion behavior.
+
+**Status:** Homepage implementation committed directly to `main`. Local verification and browser review remain pending.
