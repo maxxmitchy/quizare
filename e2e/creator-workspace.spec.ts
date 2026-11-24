@@ -34,6 +34,15 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
     { data: { idToken: account.idToken, emailVerified: true, returnSecureToken: true } },
   );
   expect(verified.ok(), 'Firebase Auth emulator should verify the test account').toBeTruthy();
+  const verificationResponse = await verified.json() as { email?: string; emailVerified?: boolean };
+  console.log('Auth Emulator verification result:', {
+    email: verificationResponse.email,
+    emailVerified: verificationResponse.emailVerified,
+  });
+  expect(
+    verificationResponse.emailVerified,
+    'Auth Emulator must confirm the test account is verified before browser sign-in',
+  ).toBe(true);
 
   await page.goto('/');
   if ((page.viewportSize()?.width ?? 1440) < 768) {
