@@ -50,6 +50,7 @@ export type AppView =
   | 'review'
   | 'discussions'
   | 'dashboard'
+  | 'profile'
   | 'admin';
 
 export type ThemeMode = 'light' | 'dark';
@@ -389,7 +390,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
 
   const navigate = (view: AppView, quizId?: string) => {
-    const protectedViews = ['create', 'review', 'dashboard', 'admin', 'live-arena'] as const;
+    const protectedViews = ['create', 'review', 'dashboard', 'profile', 'admin', 'live-arena'] as const;
     if ((protectedViews as readonly string[]).includes(view)) {
       if (!authReady) {
         showToast('Checking your account access. Please try again in a moment.', 'neutral');
