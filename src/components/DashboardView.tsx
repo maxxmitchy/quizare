@@ -101,12 +101,12 @@ export const DashboardView: React.FC = () => {
       {/* Header & Admin Entry */}
       <div className="flex flex-col gap-5 overflow-hidden rounded-3xl border border-[#172D29]/10 bg-[#172D29] px-6 py-7 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:flex-row sm:items-end sm:justify-between sm:px-9 sm:py-9">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">MY GAME · PLAYER HUB</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">MY DASHBOARD</p>
           <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
             Welcome back, {currentUser.displayName}
           </h1>
           <p className="mt-1 text-xs text-white/65">
-            @{currentUser.handle} · Your competition activity and verified record
+            @{currentUser.handle} · Your quiz activity and verified record
           </p>
         </div>
 
