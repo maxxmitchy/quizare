@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { BookOpen, Check, ChevronDown, CirclePlus, Pencil, Search, Upload, X } from "lucide-react";
 import type { Category, DifficultyLevel, QuizAnswerKey, QuizQuestionPublic } from "../types/domain";
-import { fetchQuestionBank, fetchQuestionBankQuizPayload, reviewQuestionBankItem, submitQuestionBankItem, updateQuestionBankItem, type ApiQuestionBankItem } from "../services/quizareApi";
+import { bulkReviewQuestionBankItems, fetchQuestionBank, fetchQuestionBankQuizPayload, reviewQuestionBankItem, submitQuestionBankItem, updateQuestionBankItem, type ApiQuestionBankItem } from "../services/quizareApi";
 
 type Props = {
   categories: Category[];
@@ -15,6 +15,8 @@ const difficulties: DifficultyLevel[] = ["FOUNDATIONAL", "INTERMEDIATE", "ADVANC
 
 export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, onImport, showToast }) => {
   const [questions, setQuestions] = useState<ApiQuestionBankItem[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [difficulty, setDifficulty] = useState("");
@@ -36,15 +38,17 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
   const scopes: Array<"APPROVED" | "MINE" | "PENDING_REVIEW"> =
     isModerator ? ["APPROVED", "MINE", "PENDING_REVIEW"] : ["APPROVED", "MINE"];
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (cursor?: string, append = false) => {
     setBusy(true);
     try {
       const result = await fetchQuestionBank({
         q: query.trim() || undefined, categoryId: categoryId || undefined,
-        difficulty: difficulty || undefined,
+        difficulty: difficulty || undefined, cursor,
         ...(scope === "MINE" ? { mine: true } : scope === "PENDING_REVIEW" ? { status: "PENDING_REVIEW" } : { status: "APPROVED" }),
       });
-      setQuestions(result);
+      setQuestions((current) => append ? [...current, ...result.questions] : result.questions);
+      setNextCursor(result.nextCursor);
+      if (!append) setSelectedIds([]);
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Question Store could not be loaded.", "error");
     } finally { setBusy(false); }
@@ -103,6 +107,22 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
     }
   };
 
+  const decideBulk = async (decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED") => {
+    const note = reviewNotes.__bulk?.trim() ?? "";
+    if (selectedIds.length === 0) return;
+    if (note.length < 8) { showToast("Add a bulk review note of at least eight characters.", "error"); return; }
+    setBusy(true);
+    try {
+      const result = await bulkReviewQuestionBankItems(selectedIds, decision, note);
+      showToast(result.message, "success");
+      setReviewNotes((old) => ({ ...old, __bulk: "" }));
+      setSelectedIds([]);
+      await load();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Bulk review could not be completed.", "error");
+    } finally { setBusy(false); }
+  };
+
   const decide = async (item: ApiQuestionBankItem, decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED") => {
     const note = reviewNotes[item.id]?.trim() ?? "";
     if (note.length < 8) { showToast("Add a review note of at least eight characters.", "error"); return; }
@@ -146,15 +166,27 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
         <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={field}><option value="">All disciplines</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
         <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className={field}><option value="">All levels</option>{difficulties.map((item) => <option key={item} value={item}>{item.replace("_", " ")}</option>)}</select>
       </div>
-      <div className="flex items-center justify-between text-[10px] text-neutral-400"><span>{questions.length} questions</span><button type="button" onClick={() => void load()} className="font-semibold text-[#8A592A] dark:text-[#F3B76B]">Refresh library</button></div>
+      <div className="flex items-center justify-between text-[10px] text-neutral-400"><span>{questions.length} questions loaded</span><button type="button" onClick={() => void load()} className="font-semibold text-[#8A592A] dark:text-[#F3B76B]">Refresh library</button></div>
+      {scope === "PENDING_REVIEW" && isModerator && selectedIds.length > 0 && <div className="sticky top-2 z-10 space-y-2 rounded-xl border border-[#B7834B]/30 bg-[#FBF7EF] p-3 shadow-sm dark:bg-[#171A14]">
+        <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-semibold">{selectedIds.length} selected for review</span><button type="button" onClick={() => setSelectedIds([])} className="text-[10px] text-neutral-500">Clear selection</button></div>
+        <textarea rows={2} value={reviewNotes.__bulk ?? ""} onChange={(e) => setReviewNotes((old) => ({ ...old, __bulk: e.target.value }))} placeholder="Shared review note (minimum 8 characters)" className={field} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <button disabled={busy} type="button" onClick={() => void decideBulk("CHANGES_REQUESTED")} className="rounded-lg border border-neutral-200 px-3 py-2 text-[10px] font-semibold dark:border-white/10">Request changes</button>
+          <button disabled={busy} type="button" onClick={() => void decideBulk("REJECTED")} className="rounded-lg border border-red-200 px-3 py-2 text-[10px] font-semibold text-red-700 dark:border-red-900/40 dark:text-red-300">Reject selected</button>
+          <button disabled={busy} type="button" onClick={() => void decideBulk("APPROVED")} className="rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Approve selected</button>
+        </div>
+      </div>
 
       {busy && questions.length === 0 ? <div className="rounded-2xl border border-neutral-200 bg-white p-10 text-center text-xs text-neutral-500 dark:border-white/10 dark:bg-[#111713]">Loading question library…</div> : questions.length === 0 ? <div className="rounded-2xl border border-dashed border-neutral-300 bg-white p-10 text-center dark:border-white/10 dark:bg-[#111713]"><BookOpen className="mx-auto h-7 w-7 text-[#B7834B]" /><h3 className="mt-3 text-sm font-semibold">No questions here yet</h3><p className="mt-1 text-xs text-neutral-500">Try another filter or contribute the first question in this area.</p></div> : <div className="space-y-3">{questions.map((item) => <article key={item.id} className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713]">
-        <div className="flex flex-wrap items-center gap-2 text-[9px] font-bold uppercase tracking-[0.12em] text-neutral-400"><span>{item.categoryName}</span><span>·</span><span>{item.topicTag}</span><span>·</span><span>{item.difficulty}</span><span className="ml-auto rounded-full bg-[#F3B76B]/15 px-2 py-1 text-[#8A592A] dark:text-[#F3B76B]">{item.status.replaceAll("_", " ")}</span></div>
+        <div className="flex items-center justify-between gap-3">
+          {scope === "PENDING_REVIEW" && isModerator ? <label className="flex items-center gap-2 text-[10px] font-semibold text-neutral-500"><input type="checkbox" checked={selectedIds.includes(item.id)} onChange={(e) => setSelectedIds((old) => e.target.checked ? [...old, item.id] : old.filter((id) => id !== item.id))} /> Select</label> : <span />}
+          <div className="flex flex-wrap items-center gap-2 text-[9px] font-bold uppercase tracking-[0.12em] text-neutral-400"><span>{item.categoryName}</span><span>·</span><span>{item.topicTag}</span><span>·</span><span>{item.difficulty}</span><span className="rounded-full bg-[#F3B76B]/15 px-2 py-1 text-[#8A592A] dark:text-[#F3B76B]">{item.status.replaceAll("_", " ")}</span></div></div>
         <button type="button" onClick={() => setExpandedId((id) => id === item.id ? null : item.id)} className="mt-3 flex w-full items-start justify-between gap-3 text-left"><span className="text-sm font-semibold leading-6">{item.prompt}</span><ChevronDown className={`mt-1 h-4 w-4 shrink-0 transition ${expandedId === item.id ? "rotate-180" : ""}`} /></button>
         {expandedId === item.id && <div className="mt-3 grid gap-2 sm:grid-cols-2">{item.options.map((option, index) => <div key={index} className="rounded-lg bg-neutral-50 px-3 py-2 text-xs text-neutral-600 dark:bg-white/[0.04] dark:text-neutral-300"><span className="mr-2 font-bold text-neutral-400">{String.fromCharCode(65 + index)}.</span>{option}</div>)}<p className="sm:col-span-2 text-[10px] leading-5 text-neutral-500">Source: {item.sourceReference}<br />Contributed by {item.createdByName}</p></div>}
         {scope === "APPROVED" && item.status === "APPROVED" && <div className="mt-3 flex justify-end"><button type="button" onClick={() => void importQuestion(item)} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#172D29] px-3 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><CirclePlus className="h-3.5 w-3.5" /> Add to quiz</button></div>}
         {scope === "MINE" && item.status === "CHANGES_REQUESTED" && <div className="mt-3 rounded-xl bg-[#F3B76B]/10 p-3"><p className="text-[10px] leading-5 text-neutral-600 dark:text-neutral-300">{item.reviewNote || "The moderator requested changes before this question can be published."}</p><button type="button" onClick={() => void editQuestion(item)} className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#B7834B]/40 px-3 text-[10px] font-semibold text-[#8A592A] dark:text-[#F3B76B]"><Pencil className="h-3 w-3" /> Edit and resubmit</button></div>}{scope === "PENDING_REVIEW" && isModerator && <div className="mt-3 space-y-2 border-t border-neutral-100 pt-3 dark:border-white/10"><textarea value={reviewNotes[item.id] ?? ""} onChange={(e) => setReviewNotes((old) => ({ ...old, [item.id]: e.target.value }))} rows={2} placeholder="Review note (minimum 8 characters)" className={field} /><div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => void decide(item, "CHANGES_REQUESTED")} className="rounded-lg border border-neutral-200 px-3 py-2 text-[10px] font-semibold dark:border-white/10">Request changes</button><button type="button" onClick={() => void decide(item, "REJECTED")} className="rounded-lg border border-red-200 px-3 py-2 text-[10px] font-semibold text-red-700 dark:border-red-900/40 dark:text-red-300">Reject</button><button type="button" onClick={() => void decide(item, "APPROVED")} className="inline-flex items-center gap-1 rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Check className="h-3 w-3" /> Approve</button></div></div>}
       </article>)}</div>}
+      {nextCursor && <div className="flex justify-center"><button type="button" disabled={busy} onClick={() => void load(nextCursor, true)} className="min-h-10 rounded-xl border border-neutral-200 px-5 text-xs font-semibold text-[#172D29] disabled:opacity-50 dark:border-white/10 dark:text-white">{busy ? "Loading…" : "Load more questions"}</button></div>}
     </section>
   );
 };
