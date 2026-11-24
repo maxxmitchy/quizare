@@ -76,10 +76,11 @@ test('Registration documents are written only by the trusted API', () => {
 });
 
 
-test('Attempt progression and answer submission are server-authoritative', () => {
+test('Attempt scoring data and answer submission remain server-authoritative', () => {
   const rules = fs.readFileSync(rulesPath, 'utf8');
   const attemptsBlock = rules.match(/match \/quiz_attempts\/\{attemptId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
   const answersBlock = rules.match(/match \/quiz_answers\/\{answerId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  assert.match(attemptsBlock, /allow get, list: if isAdmin\(\);/);
   assert.match(attemptsBlock, /allow create, update, delete: if false;/);
   assert.match(answersBlock, /allow create, update, delete: if false;/);
 });
@@ -93,11 +94,13 @@ test('Live participant question delivery is server-mediated and cannot bulk expo
 });
 
 
-test('Verified result and leaderboard reads are limited to owners or published records', () => {
+test('Participant result reads require official publication', () => {
   const rules = fs.readFileSync(rulesPath, 'utf8');
   const resultsBlock = rules.match(/match \/quiz_results\/\{resultId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
   const leaderboardBlock = rules.match(/match \/leaderboards\/\{quizId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
-  assert.match(resultsBlock, /existing\(\)\.finalized == true \|\| isOwner\(existing\(\)\.userId\)/);
+  assert.match(resultsBlock, /existing\(\)\.finalized == true \|\| isAdmin\(\)/);
+  assert.match(resultsBlock, /resource\.data\.finalized == true \|\| isAdmin\(\)/);
+  assert.doesNotMatch(resultsBlock, /isOwner\(/);
   assert.match(leaderboardBlock, /existing\(\)\.status == 'FINALIZED'/);
   assert.match(leaderboardBlock, /allow create, update, delete: if isAdmin\(\);/);
 });

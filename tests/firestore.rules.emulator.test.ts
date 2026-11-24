@@ -116,10 +116,20 @@ const seed = async () => {
       id: 'attempt_victim',
       quizId: 'quiz_live',
       userId: 'victim_1',
-      status: 'IN_PROGRESS',
+      status: 'SUBMITTED',
+      score: 80,
+      result: { score: 80, correctCount: 8, incorrectCount: 2 },
       focusLossCount: 0,
       startedAt: new Date(),
       updatedAt: new Date(),
+    });
+    await setDoc(doc(db, 'quiz_results/result_pending'), {
+      attemptId: 'result_pending', quizId: 'quiz_live', userId: 'victim_1',
+      score: 80, correctCount: 8, finalized: false,
+    });
+    await setDoc(doc(db, 'quiz_results/result_published'), {
+      attemptId: 'result_published', quizId: 'quiz_live', userId: 'participant_live',
+      score: 90, correctCount: 9, finalized: true,
     });
     await setDoc(doc(db, 'users/victim_1/private/contact'), {
       uid: 'victim_1',
@@ -181,6 +191,18 @@ test('unregistered participant cannot list public quiz questions before the live
 test('participant cannot read answer keys', async () => {
   const db = userDb('participant_live');
   await assertFails(getDoc(doc(db, 'quizzes/quiz_live/answer_keys/q1')));
+});
+
+test('participant cannot read embedded attempt scores or unpublished results', async () => {
+  const db = userDb('victim_1');
+  await assertFails(getDoc(doc(db, 'quiz_attempts/attempt_victim')));
+  await assertFails(getDoc(doc(db, 'quiz_results/result_pending')));
+});
+
+test('participant can read their result only after official publication', async () => {
+  const db = userDb('participant_live');
+  const snapshot = await assertSucceeds(getDoc(doc(db, 'quiz_results/result_published')));
+  assert.equal(snapshot.data()?.score, 90);
 });
 
 test('user cannot read another user private profile data', async () => {

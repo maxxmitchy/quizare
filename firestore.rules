@@ -356,8 +356,8 @@ service cloud.firestore {
     }
 
     match /quiz_attempts/{attemptId} {
-      allow get: if isValidId(attemptId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Attempt documents contain embedded scoring data; participants use the trusted API.
+      allow get, list: if isAdmin();
       // Attempt creation, timers, progression and completion are server-authoritative.
       allow create, update, delete: if false;
     }
@@ -372,8 +372,9 @@ service cloud.firestore {
 
 
     match /quiz_results/{resultId} {
-      allow get: if isValidId(resultId) && (existing().finalized == true || isOwner(existing().userId) || isAdmin());
-      allow list: if resource.data.finalized == true || (isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin()));
+      // Participant result data is readable only after official publication.
+      allow get: if isValidId(resultId) && (existing().finalized == true || isAdmin());
+      allow list: if resource.data.finalized == true || isAdmin();
       allow create, update, delete: if isAdmin();
     }
 
