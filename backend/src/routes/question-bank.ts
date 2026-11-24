@@ -27,6 +27,7 @@ const publicQuestion = (id: string, data: FirebaseFirestore.DocumentData) => ({
   sourceReference: String(data.sourceReference ?? ""),
   explanation: String(data.explanation ?? ""),
   status: String(data.status ?? ""),
+  reviewNote: String(data.reviewNote ?? ""),
   createdBy: String(data.createdBy ?? ""),
   createdByName: String(data.createdByName ?? "QUIZARE member"),
   reviewedAtMs: data.reviewedAt?.toMillis?.() ?? null,
@@ -118,10 +119,62 @@ questionBankRouter.get("/:questionId/quiz-payload", async (req, res, next) => {
     const snapshot = await ref.get();
     if (!snapshot.exists) return fail(res, 404, "QUESTION_NOT_FOUND", "This question is no longer available.");
     const data = snapshot.data()!;
-    if (data.status !== "APPROVED") return fail(res, 409, "QUESTION_NOT_APPROVED", "Only approved questions can be added to a quiz.");
+    if (data.status !== "APPROVED" && !(data.createdBy === actor(req).uid && data.status === "CHANGES_REQUESTED")) return fail(res, 409, "QUESTION_NOT_AVAILABLE", "Only approved questions or your returned submission can be opened.");
     const key = await ref.collection("answer_key").doc("protected").get();
     if (!key.exists || !Number.isInteger(key.data()?.correctOptionIndex)) return fail(res, 409, "QUESTION_KEY_MISSING", "This question is missing its protected answer key and cannot be reused.");
     return res.json({ question: publicQuestion(snapshot.id, data), answerKey: { correctOptionIndex: key.data()!.correctOptionIndex, explanation: data.explanation, sourceReference: data.sourceReference } });
+  } catch (error) { next(error); }
+});
+
+questionBankRouter.patch("/:questionId", async (req, res, next) => {
+  try {
+    const user = actor(req);
+    const questionId = clean(req.params.questionId, 128);
+    const ref = adminDb.collection("question_bank").doc(questionId);
+    const snapshot = await ref.get();
+    if (!snapshot.exists) return fail(res, 404, "QUESTION_NOT_FOUND", "Question not found.");
+    if (snapshot.data()?.createdBy !== user.uid) return fail(res, 403, "QUESTION_OWNER_REQUIRED", "Only the original contributor can edit this question.");
+    if (snapshot.data()?.status !== "CHANGES_REQUESTED") return fail(res, 409, "QUESTION_NOT_EDITABLE", "Only questions returned for changes can be edited.");
+    const prompt = clean(req.body?.prompt, 1000);
+    const options = Array.isArray(req.body?.options) ? req.body.options.map((value: unknown) => clean(value, 300)) : [];
+    const correctOptionIndex = req.body?.correctOptionIndex;
+    const explanation = clean(req.body?.explanation, 1200);
+    const sourceReference = clean(req.body?.sourceReference, 500);
+    const categoryId = clean(req.body?.categoryId, 100);
+    const topicTag = clean(req.body?.topicTag, 100);
+    const difficulty = req.body?.difficulty;
+    if (prompt.length < 12 || options.length !== 4 || options.some((value: string) => value.length < 1) ||
+      new Set(options.map((value: string) => value.toLocaleLowerCase())).size !== 4 ||
+      !Number.isInteger(correctOptionIndex) || correctOptionIndex < 0 || correctOptionIndex > 3 ||
+      explanation.length < 12 || sourceReference.length < 3 || !categoryId || !topicTag ||
+      !["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"].includes(difficulty)) {
+      return fail(res, 400, "INVALID_QUESTION", "Provide a clear question, four distinct options, one correct answer, explanation, source, discipline, topic and difficulty.");
+    }
+    const [category, duplicates] = await Promise.all([
+      adminDb.collection("categories").doc(categoryId).get(),
+      adminDb.collection("question_bank").where("normalizedPrompt", "==", prompt.toLocaleLowerCase().replace(/\\s+/g, " ").trim()).limit(5).get(),
+    ]);
+    if (!category.exists || category.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved discipline.");
+    if (duplicates.docs.some((doc) => doc.id !== questionId && ["PENDING_REVIEW", "CHANGES_REQUESTED", "APPROVED"].includes(String(doc.data().status)))) {
+      return fail(res, 409, "DUPLICATE_QUESTION", "A matching question already exists in the store.");
+    }
+    const keyRef = ref.collection("answer_key").doc("protected");
+    await adminDb.runTransaction(async (tx) => {
+      const key = await tx.get(keyRef);
+      if (!key.exists) throw Object.assign(new Error("Protected answer key is missing."), { status: 409, code: "QUESTION_KEY_MISSING" });
+      tx.update(ref, {
+        prompt, normalizedPrompt: prompt.toLocaleLowerCase().replace(/\\s+/g, " ").trim(), options,
+        difficulty, categoryId, categoryName: clean(category.data()?.name, 100), topicTag,
+        sourceReference, explanation, status: "PENDING_REVIEW", reviewNote: "",
+        reviewedBy: null, reviewedAt: null, updatedAt: FieldValue.serverTimestamp(),
+      });
+      tx.update(keyRef, { correctOptionIndex, updatedAt: FieldValue.serverTimestamp() });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: user.uid, actorName: clean(user.name, 80), action: "QUESTION_BANK_RESUBMITTED",
+        targetId: questionId, summary: "Updated a question returned for changes and resubmitted it.", createdAt: FieldValue.serverTimestamp(),
+      });
+    });
+    return res.json({ id: questionId, status: "PENDING_REVIEW", message: "Updated question resubmitted for moderation." });
   } catch (error) { next(error); }
 });
 
