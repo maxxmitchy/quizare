@@ -125,7 +125,17 @@ No lifetime Points or level can be used as a substitute for quiz or competition 
 - Quiet neutral borders and secondary text.
 
 ### Feel
-Premium professional platform: clear, approachable and polished, with restrained playful interaction details but no arcade identity. Use distinctive competition artwork, clear match-state treatments, participant identity, podiums, progression bars and meaningful transitions. Keep motion short, purposeful and reduced-motion aware.
+A real competitive game experience—not a conventional information dashboard with a few game labels. Use bold challenge artwork, strong live/upcoming states, large readable timers, tactile answer cards, visible progress, a visual winners' podium, level progress, earned badge reveals and satisfying completion feedback. Keep the professional visual quality and trusted assessment integrity, but let the game loop dominate the participant interface.
+
+### Information density and game feel
+
+- Treat participant screens as game surfaces, not reports or admin dashboards.
+- Default to visual hierarchy, short labels, challenge artwork, progress indicators and clear actions.
+- Keep descriptive copy to one short sentence; never use a large editorial hero paragraph to explain the product.
+- Show only decision-critical facts by default. Put detailed rules, verification roles, tie-breaks, fee breakdowns and community threads behind collapsed disclosures.
+- Do not stack multiple summary panels that repeat the same counts or status.
+- Use animation and celebratory feedback for meaningful events (answer locked, quiz completed, level gained, badge earned, podium published), with reduced-motion support.
+- Never fabricate scores, points, streaks, levels, badges, timers or prizes to make the interface feel more game-like.
 
 ### Screen behavior
 - Discover: discovery hub and quiz discovery, not a marketing landing page.
@@ -142,7 +152,7 @@ Premium professional platform: clear, approachable and polished, with restrained
 - One discipline selection control per discovery context.
 - Do not repeat the subject list in a second filter row.
 - Search and status controls remain compact; advanced filters live behind one control.
-- Do not repeat the same page message in multiple headings.
+- Do not repeat the same page message in multiple headings. Keep the default view intentionally lean: one title, one short prompt where needed, one primary action and only the 2–4 facts needed to make the next decision. Put governance, fee calculations, detailed rules, audit explanations and discussion threads behind disclosure controls or dedicated workspaces. Do not show empty placeholder panels, redundant metrics, long paragraphs or multiple explanatory cards on participant home screens.
 - Never invent participant counts, match states, assessment period timers, Points, achievements, prizes or rankings.
 
 ## 7. Participant journey and screen map
