@@ -2,10 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Lock, Shield, Users, RefreshCw } from 'lucide-react';
 import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
-import type { AuditLogEntry, ReportRecord } from '../types/domain';
+import type { AuditLogEntry } from '../types/domain';
 import {
   fetchAdminUsers, updateMemberRoles, setMemberSuspension, fetchCategoryProposals,
-  decideCategoryProposal, fetchAdminAuditHistory, fetchModerationReportsThroughApi, updateReportThroughApi,
+  decideCategoryProposal, fetchAdminAuditHistory,
   fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, enableProgression, processFinalizedQuizProgression, fetchProgressionAccount, adjustProgressionPoints, reverseProgressionAward, type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset,
 } from '../services/quizareApi';
 
@@ -18,11 +18,10 @@ export const AdminConsoleView: React.FC = () => {
   const currentUserId = currentUser?.uid ?? null;
   const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
   const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
-  const [tab, setTab] = useState<'users' | 'categories' | 'reports' | 'transactions' | 'audit' | 'progression'>('users');
+  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression'>('users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
-  const [reports, setReports] = useState<ReportRecord[]>([]);
   const [transactions, setTransactions] = useState<ApiAdminTransaction[]>([]);
   const [rulesets, setRulesets] = useState<ApiProgressionRuleset[]>([]);
   const [progressionEnabled, setProgressionEnabled] = useState(false);
@@ -47,15 +46,12 @@ export const AdminConsoleView: React.FC = () => {
       if (!isAdmin) {
         const nextProposals = await fetchCategoryProposals();
         setProposals(nextProposals);
-        setMembers([]); setAudit([]); setReports([]); setTransactions([]);
+        setMembers([]); setAudit([]); setTransactions([]);
         return;
       }
-      const [nextMembers, nextProposals, nextAudit, nextReports, nextTransactions, nextRulesets, progressionStatus] = await Promise.all([
-        fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(),
-        fetchModerationReportsThroughApi(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(),
-      ]);
+      const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus()]);
       setMembers(nextMembers); setProposals(nextProposals); setAudit(nextAudit);
-      setReports(nextReports); setTransactions(nextTransactions); setRulesets(nextRulesets);
+      setTransactions(nextTransactions); setRulesets(nextRulesets);
       setProgressionEnabled(progressionStatus.enabled); setProgressionActiveRulesetId(progressionStatus.activeRulesetId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
@@ -180,16 +176,10 @@ export const AdminConsoleView: React.FC = () => {
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to process finalized quiz progression.'); }
   };
 
-  const resolveReport = async (reportId: string, status: 'RESOLVED' | 'DISMISSED') => {
-    try { await updateReportThroughApi(reportId, status); await refresh(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to update moderation report.'); }
-  };
-
   const categoryTab = { id: 'categories' as const, label: `Category proposals (${proposals.filter((item) => item.status === 'PENDING').length})` };
   const tabs = isAdmin ? [
     { id: 'users' as const, label: `Users (${members.length})` },
     categoryTab,
-    { id: 'reports' as const, label: `Reports (${reports.length})` },
     { id: 'transactions' as const, label: `Ledger (${transactions.length})` },
     { id: 'audit' as const, label: `Audit history (${audit.length})` },
     { id: 'progression' as const, label: 'Progression' },
@@ -231,8 +221,6 @@ export const AdminConsoleView: React.FC = () => {
         {proposals.map((proposal) => <article key={proposal.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 p-4 text-xs last:border-0 dark:border-neutral-800"><div><p className="font-semibold text-neutral-950 dark:text-white">{proposal.name} <span className="font-normal text-neutral-500">· {proposal.status}</span></p><p className="mt-1 text-neutral-500">{proposal.description}</p><p className="mt-1 text-neutral-400">Proposed by {proposal.proposedByName || 'QUIZARE member'}</p></div>{proposal.status === 'PENDING' && <div className="flex gap-2"><button type="button" onClick={() => void decideProposal(proposal, 'APPROVED')} className="rounded bg-emerald-600 px-3 py-1.5 font-medium text-white">Approve</button><button type="button" onClick={() => void decideProposal(proposal, 'REJECTED')} className="rounded border border-red-300 px-3 py-1.5 font-medium text-red-700">Reject</button></div>}</article>)}
         {!proposals.length && <p className="p-5 text-xs text-neutral-500">No category proposals have been submitted.</p>}
       </section>}
-
-      {tab === 'reports' && <section className="space-y-3">{reports.map((report) => <article key={report.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-neutral-200 bg-white p-4 text-xs dark:border-neutral-800 dark:bg-[#111318]"><div><p className="font-semibold text-neutral-950 dark:text-white">{report.targetType.replace(/_/g, ' ')} · {report.targetLabel}</p><p className="mt-1 text-neutral-500">Reported by {report.reporterName}: {report.reason}</p><p className="mt-1 text-neutral-400">Status: {report.status}</p></div>{report.status === 'OPEN' && <div className="flex gap-2"><button type="button" onClick={() => resolveReport(report.id, 'RESOLVED')} className="inline-flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 font-medium text-white"><CheckCircle2 className="h-3.5 w-3.5" /> Resolve</button><button type="button" onClick={() => resolveReport(report.id, 'DISMISSED')} className="inline-flex items-center gap-1 rounded border border-neutral-300 px-3 py-1.5 dark:border-neutral-700"><AlertCircle className="h-3.5 w-3.5" /> Dismiss</button></div>}</article>)}{!reports.length && <p className="rounded-xl border border-dashed border-neutral-200 p-5 text-xs text-neutral-500 dark:border-neutral-800">No moderation reports have been submitted.</p>}</section>}
 
       {tab === 'transactions' && <section className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{transactions.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-mono font-semibold">{item.reference}</p><p className="text-neutral-500">{item.provider} · {item.status} · {item.quizId || 'Unassigned competition'}</p></div><div className="text-right"><p className="font-semibold">{formatMinorCurrency(item.amountMinor, item.currency)}</p><p className="text-neutral-500">User {item.userId || 'Unknown'}</p></div></article>)}{!transactions.length && <p className="p-5 text-neutral-500">No trusted transaction records have been recorded yet. Payment settlement remains disabled.</p>}</section>}
 
