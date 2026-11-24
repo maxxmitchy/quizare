@@ -459,3 +459,38 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] Run full typecheck, build, unit, security and browser regression suites at desktop and mobile breakpoints.
 
 **Acceptance criteria:** No protected view flashes for anonymous users; every sensitive operation remains backend-authorized; sign-out is obvious and clears private state; no duplicated subject controls; all existing functions remain available to the correct users.
+
+
+---
+
+## Phase 10 — Competitive Game Experience Transformation
+**Status:** DESIGN SPECIFIED / IMPLEMENTATION IN PROGRESS  
+**Product direction:** Competitive quiz game with seasons, levels, XP, achievements, player profiles, tournaments and leaderboards.
+
+### Approved design documents
+- [x] `docs/GAME_EXPERIENCE_BLUEPRINT.md` — overall competitive game identity, player loop, visual direction and delivery stages.
+- [x] `docs/SCREEN_DESIGN_SPEC.md` — Arena, Lobby, Live Match, Results, Rankings, Player Hub, Profile, Season, Creator and Governance screens.
+- [x] `docs/GAME_SYSTEMS_SPEC.md` — season model, XP ledger, level curve, achievements, profile privacy and leaderboard separation.
+- [x] `docs/ROUTE_ACCESS_POLICY.md` — route/view access, role/assignment policy and sign-out behavior.
+
+### Implementation stages
+- [ ] A. Verify route access, sign-out, role/assignment and suspended-account states end-to-end.
+- [ ] B. Redesign Arena as the game hub; remove duplicated subject selection and redundant filters.
+- [ ] C. Redesign Tournament Lobby, Live Arena and Results as one match journey.
+- [ ] D. Redesign tournament and season Rankings with clear score/XP separation.
+- [ ] E. Build Player Hub and persistent Player Profile experience.
+- [ ] F. Implement season, XP, level and achievement backend systems only after the balancing decisions below are approved.
+- [ ] G. Redesign Creator Studio, Reviewer, Moderator, Admin and Community surfaces without changing their existing capabilities.
+- [ ] H. Run full desktop/mobile visual, accessibility, authorization, security and regression verification.
+
+### Game-system decisions required before backend activation
+- [ ] Season cadence, dates and naming.
+- [ ] Season points aggregation formula and tie-breaks.
+- [ ] XP award events, values, caps and anti-farming controls.
+- [ ] Level thresholds and level titles.
+- [ ] Achievement catalog and exact criteria.
+- [ ] Streak decision and qualifying-day rules.
+- [ ] Player profile public/private visibility defaults.
+- [ ] All-time leaderboard metric or decision to omit it.
+
+**Non-negotiable invariants:** Tournament score/rank remains based on the trusted competition scoring engine. XP/level/achievements never change match outcomes. Season standings use a separately approved formula over eligible finalized results. All progression writes are backend-authoritative, idempotent and auditable. No fake progression data or invented season state.
