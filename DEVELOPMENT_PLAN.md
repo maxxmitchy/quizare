@@ -143,18 +143,22 @@ QUIZARE is a professional quiz and assessment platform where anyone can host ver
 
 ---
 
-### Phase 7 — Discussions, User/Creator Dashboards & Admin Console
-**Status:** `VERIFIED`  
-**Objective:** Complete community discussions, user & creator workspaces, and least-privilege administration.
+### Phase 7 — Quiz Workspaces & Administration
+**Status:** `IN PROGRESS`  
+**Objective:** Keep the product focused on quiz discovery, creation, independent review, competition delivery and trusted administration. Community discussions are removed from the active product scope.
 
-- [x] Build per-quiz discussions (pre-quiz, announcements, post-quiz, pinned posts, reporting, host moderation) ensuring live answer keys are never exposed
-- [x] Build category-based community channels
-- [x] Build User Dashboard (next action priority, upcoming quizzes, invitations, results, earnings, achievements, history)
-- [x] Build Creator Dashboard (drafts, status pipeline, registration stats, reviewer/moderator feedback, prize pool overview)
-- [x] Build Admin Console (role assignment/revocation, category moderation, reported content, flagged FairPlay competitions, disputes, transactions, audit logs)
+- [x] Build User Dashboard (next action priority, upcoming quizzes, invitations, results, achievements and history)
+- [x] Build Creator Studio (drafts, status pipeline, registration stats, reviewer/moderator feedback and prize overview)
+- [x] Build Admin Console (role assignment/revocation, category moderation, transactions, progression controls and audit history)
+- [x] Remove the Community navigation, discussion view, reply/follow workflows, report queue, frontend context actions and community API mount
+- [x] Add the trusted Question Store API, searchable approved library, contribution workflow, protected answer keys, moderator review decisions, duplicate-prompt guard and quiz-builder import
+- [x] Preserve source question IDs when approved library questions are copied into a quiz snapshot
+- [ ] Add edit-and-resubmit flow for questions returned for changes
+- [ ] Add robust pagination and richer repository search for large question libraries
+- [ ] Run local frontend, backend, Firestore rules and browser verification
 
 **Dependencies:** Phase 2, Phase 6  
-**Acceptance Criteria:** Every navigation link and button works end-to-end; least-privilege RBAC enforced.
+**Acceptance Criteria:** Quiz workflows remain authoritative; question-bank answer keys remain inaccessible to browser Firestore clients; repository approval is independent of quiz approval.
 
 ---
 
@@ -631,3 +635,20 @@ The prior dashboard-oriented styling did not meet the agreed gaming experience: 
 - [ ] Browser-check authenticated and signed-out states, no-data, one-featured-only, multiple challenges, search/filter combinations and mobile/tablet/desktop layouts.
 
 **Status:** Discover lobby redesign committed directly to `main`; local and browser verification pending. No quiz lifecycle, eligibility, payment, prize settlement, scoring or registration rules were changed.
+
+
+### Quiz-first and Question Store scope — 24 November 2026
+
+The active product direction is quiz-first. Discussion/community surfaces and their API mount have been removed from the application. The unused discussion collections are not queried by the frontend. Existing historical Firestore documents are not automatically deleted.
+
+The Question Store is a reusable, centrally moderated repository:
+- Contributions are persisted as `PENDING_REVIEW` and require moderator approval before general discovery.
+- Only approved questions appear in the shared library; contributors can inspect their own submissions.
+- Four distinct options, a single correct option, a source reference, explanation, discipline, topic and difficulty are required.
+- The correct option is stored in a protected nested answer-key document and is returned only through an authenticated trusted API action for quiz creation.
+- Approved questions are copied into the quiz as independent snapshots. A source-bank ID is retained for provenance; later repository edits do not silently mutate existing quizzes.
+- Repository approval does not bypass the separate quiz reviewer and moderator lifecycle.
+- Duplicate prompt checks prevent obvious repeated submissions; this is a guard, not a semantic duplicate-detection system.
+- The library currently returns a bounded recent result set; cursor pagination and full-text indexing remain future work.
+
+**Implementation status:** Backend and frontend changes are committed directly to `main`. Local typecheck, backend tests, Firestore emulator rules tests and browser verification are still required before this phase can be called verified.
