@@ -125,9 +125,9 @@ test('Category documents are read-only to browser clients and proposals are serv
 });
 
 test('Question bank documents and protected answer keys are server-only', () => {
-  const bank = rules.match(/match \/question_bank\/\\{questionId\\} \\{[\\s\\S]*?\\n    \\}/)?.[0] ?? '';
-  assert.match(bank, /allow get, list: if isSignedIn\\(\\) && resource\\.data\\.status == 'APPROVED'/);
+  const bank = rules.match(/match \/question_bank\/\{questionId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  assert.match(bank, /allow get, list: if isSignedIn\(\) && resource\.data\.status == 'APPROVED'/);
   assert.match(bank, /allow create, update, delete: if false/);
-  assert.match(bank, /match \/answer_key\/\\{keyId\\}/);
+  assert.match(bank, /match \/answer_key\/\{keyId\}/);
   assert.match(bank, /allow get, list, create, update, delete: if false/);
 });
