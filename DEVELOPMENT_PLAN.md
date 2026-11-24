@@ -540,7 +540,7 @@ QUIZARE is a professional quiz and assessment platform. Game-inspired interactio
 
 ## Next Major Phase — Progression Foundation
 
-**Status: IN PROGRESS — architecture and implementation planning**
+**Status: IN PROGRESS — backend, profile and administration foundation implemented; local verification pending**
 
 Build a trusted, backend-authoritative progression foundation with an append-only points ledger, idempotent source-event processing, reversals, versioned level thresholds, milestone definitions/evaluation, assessment-period records and auditable administrative controls. Do not activate awards, levels or assessment-period standings until the product owner approves the exact rules and balancing table. Quiz scoring and official placements remain separate and unchanged.
 
@@ -556,8 +556,9 @@ Create a centrally managed, searchable library of reviewed, publication-ready qu
 - [x] Add pure backend validation for versioned progression rulesets, point event values, sequential level thresholds and milestone definitions.
 - [x] Add deterministic level calculation and stable award identifiers.
 - [x] Add trusted participant progression endpoint for points, levels, milestones and recent ledger history.
-- [x] Add administrator controls for draft rulesets, explicit activation, disable, participant ledger inspection and reasoned idempotent adjustments.
-- [x] Add finalized-quiz processing for verified leaderboard entries, with transactional participant counters, points ledger entries, milestone evaluation and per-quiz idempotency.
+- [x] Add administrator controls for draft rulesets, explicit activation/re-enable/disable, participant ledger inspection and reasoned idempotent adjustments.
+- [x] Add finalized-quiz processing for verified leaderboard entries, with transactional participant counters, append-only points ledger entries, milestone evaluation and per-quiz idempotency.
+- [x] Enforce configurable per-quiz and UTC daily award caps; pin the ruleset version and UTC accounting date to each quiz processing job so retries cannot change policy mid-run.
 - [x] Attempt progression processing after official result finalization; failures do not alter official result finality and can be retried from Administration → Progression.
 - [x] Add draft assessment-period records without inventing standings formulas.
 - [x] Connect private Profile progress display and Administration → Progression controls to trusted API data.
