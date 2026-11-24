@@ -1,0 +1,78 @@
+name: QUIZARE CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quizare-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: TypeScript, unit, security and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm ci
+        working-directory: backend
+      - run: npm run lint
+      - run: npm test
+      - run: npm run lint:rules
+      - run: npm run test:rules
+      - run: npm run test:authz
+      - run: npm run typecheck
+        working-directory: backend
+      - run: npm test
+        working-directory: backend
+      - name: Build frontend and backend
+        run: npm run build
+        env:
+          VITE_FIREBASE_API_KEY: ci-build-placeholder-key
+          VITE_FIREBASE_AUTH_DOMAIN: quizare-prod.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: quizare-prod
+          VITE_FIREBASE_STORAGE_BUCKET: quizare-prod.firebasestorage.app
+          VITE_FIREBASE_APP_ID: ci-build-placeholder-app
+
+  browser:
+    name: Playwright responsive browser tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - name: Install ephemeral Playwright runner
+        run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Upload browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quizare-playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
