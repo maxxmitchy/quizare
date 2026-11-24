@@ -16,6 +16,7 @@ QUIZARE is a modern, mobile-first quiz and assessment platform with engaging, ga
 - **Live Quiz experience:** Distraction-free focus interface with 5–10s countdown timer, lock-on-submit, automatic 0s missed-question handling, keyboard shortcuts (`1–4`), and network reconnection resilience.
 - **FAIRPLAY Anti-Cheating Framework:** Deterministic seeded question/option randomization, timing anomaly detection, proportionate focus-loss telemetry, and human moderator review/appeal workflow.
 - **Scoring, Tie-Breaking & Prize Ledger:** Server-parity scoring math, tie-breaking rules, and remainder-safe integer minor-unit prize distribution.
+- **Progress & recognition foundation:** Trusted append-only points ledger, versioned rulesets, deterministic level calculations, idempotent finalized-quiz processing, milestone awards, participant progress display and administrator controls. Awards remain disabled until approved rules are activated.
 - **Discussions, User Dashboard, Creator Dashboard & Admin Console:** Scoped quiz discussions, category channels, user next-action dashboard, creator pipeline, and role-based admin controls.
 - **Dual Theme:** Minimalist Light and Dark themes (`@custom-variant dark`).
 
