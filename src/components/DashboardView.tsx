@@ -310,10 +310,10 @@ export const DashboardView: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => navigate(q.status === 'LIVE' ? 'live-arena' : 'quiz-details', q.id)}
+                    onClick={() => navigate(q.status === 'LIVE' ? 'live-arena' : q.status === 'COMPLETED' || q.status === 'RESULTS_FINALIZED' ? 'results' : 'quiz-details', q.id)}
                     className="rounded-md border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 shrink-0"
                   >
-                    {q.status === 'LIVE' ? 'Enter Match' : 'Open Lobby'}
+                    {q.status === 'LIVE' ? 'Enter Match' : q.status === 'COMPLETED' || q.status === 'RESULTS_FINALIZED' ? 'View Results' : 'Open Lobby'}
                   </button>
                 </div>
               ))}
