@@ -73,7 +73,7 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
       const question: QuizQuestionPublic = {
         id: questionId, quizId: "pending", prompt: payload.question.prompt,
         options: payload.question.options, difficulty: payload.question.difficulty,
-        timerSeconds: 8, orderIndex: 0, categoryTag: payload.question.topicTag, includeInPool: true,
+        timerSeconds: 8, orderIndex: 0, categoryTag: payload.question.topicTag, sourceBankId: payload.question.id, includeInPool: true,
       };
       const answerKey: QuizAnswerKey = {
         questionId, quizId: "pending",
