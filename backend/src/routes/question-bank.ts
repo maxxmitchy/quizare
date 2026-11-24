@@ -108,16 +108,12 @@ questionBankRouter.post("/", async (req, res, next) => {
 
 questionBankRouter.get("/:questionId/quiz-payload", async (req, res, next) => {
   try {
-    const user = actor(req);
     const questionId = clean(req.params.questionId, 128);
     const ref = adminDb.collection("question_bank").doc(questionId);
     const snapshot = await ref.get();
     if (!snapshot.exists) return fail(res, 404, "QUESTION_NOT_FOUND", "This question is no longer available.");
     const data = snapshot.data()!;
     if (data.status !== "APPROVED") return fail(res, 409, "QUESTION_NOT_APPROVED", "Only approved questions can be added to a quiz.");
-    if (data.createdBy !== user.uid && !hasRole(user, "CREATOR") && !hasRole(user, "ADMIN") && !hasRole(user, "MODERATOR")) {
-      return fail(res, 403, "CREATOR_REQUIRED", "Quiz creator access is required.");
-    }
     const key = await ref.collection("answer_key").doc("protected").get();
     if (!key.exists || !Number.isInteger(key.data()?.correctOptionIndex)) return fail(res, 409, "QUESTION_KEY_MISSING", "This question is missing its protected answer key and cannot be reused.");
     return res.json({ question: publicQuestion(snapshot.id, data), answerKey: { correctOptionIndex: key.data()!.correctOptionIndex, explanation: data.explanation, sourceReference: data.sourceReference } });
