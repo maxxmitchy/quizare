@@ -22,6 +22,7 @@ interface EditableQuestionItem {
   difficulty: DifficultyLevel;
   timerSeconds: number;
   categoryTag: string;
+  sourceBankId?: string;
   includeInPool: boolean;
 }
 
@@ -117,7 +118,7 @@ export const CreatorWorkspace: React.FC = () => {
       id: question.id, prompt: question.prompt, options: question.options,
       correctOptionIndex: answerKey.correctOptionIndex, explanation: answerKey.explanation,
       sourceReference: answerKey.sourceReference, difficulty: question.difficulty,
-      timerSeconds: questionTimerSeconds, categoryTag: question.categoryTag, includeInPool: true,
+      timerSeconds: questionTimerSeconds, categoryTag: question.categoryTag, sourceBankId: question.sourceBankId, includeInPool: true,
     }]);
     setTab('wizard');
     setWizardStep(3);
@@ -168,7 +169,7 @@ export const CreatorWorkspace: React.FC = () => {
       const publicQuestion: QuizQuestionPublic = {
         id: item.id, quizId: 'pending', prompt: item.prompt, options: item.options,
         difficulty: item.difficulty, timerSeconds: item.timerSeconds, orderIndex: index,
-        categoryTag: item.categoryTag || 'General', includeInPool: item.includeInPool,
+        categoryTag: item.categoryTag || 'General', ...(item.sourceBankId ? { sourceBankId: item.sourceBankId } : {}), includeInPool: item.includeInPool,
       };
       const answerKey: QuizAnswerKey = {
         questionId: item.id, quizId: 'pending', correctOptionIndex: item.correctOptionIndex,
