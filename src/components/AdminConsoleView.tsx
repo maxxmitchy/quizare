@@ -139,7 +139,8 @@ export const AdminConsoleView: React.FC = () => {
     categoryTab,
     { id: 'reports' as const, label: `Reports (${reports.length})` },
     { id: 'transactions' as const, label: `Ledger (${transactions.length})` },
-    { id: 'audit' as const, label: `Audit history (${audit.length})` },\n    { id: 'progression' as const, label: 'Progression' },
+    { id: 'audit' as const, label: `Audit history (${audit.length})` },
+    { id: 'progression' as const, label: 'Progression' },
   ] : [categoryTab];
 
   return (
