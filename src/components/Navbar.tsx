@@ -10,21 +10,35 @@ function getShortDisplayName(displayName: string): string {
 }
 
 const NAV_ITEMS: { id: AppView; label: string }[] = [
-  { id: 'discover', label: 'Discover' },
+  { id: 'discover', label: 'Arena' },
   { id: 'create', label: 'Create' },
   { id: 'review', label: 'Review' },
-  { id: 'discussions', label: 'Discussions' },
-  { id: 'dashboard', label: 'Dashboard' },
+  { id: 'discussions', label: 'Community' },
+  { id: 'dashboard', label: 'My Activity' },
+  { id: 'admin', label: 'Governance' },
 ];
 
 export const Navbar: React.FC = () => {
-  const { activeView, navigate, currentUser, setAuthModalOpen, signOutUser } = useQuizare();
+  const { activeView, navigate, currentUser, quizzes, setAuthModalOpen, signOutUser } = useQuizare();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // Distraction-free competition arena hides chrome navigation
   if (activeView === 'live-arena') {
     return null;
   }
+
+  const canReview = Boolean(currentUser && (
+    currentUser.roles.some((role) => ['REVIEWER', 'MODERATOR', 'ADMIN'].includes(role)) ||
+    quizzes.some((quiz) => quiz.reviewerId === currentUser.uid || quiz.moderatorId === currentUser.uid)
+  ));
+  const canGovern = Boolean(currentUser?.roles.some((role) => ['MODERATOR', 'ADMIN'].includes(role)));
+  const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (item.id === 'create') return Boolean(currentUser);
+    if (item.id === 'review') return canReview;
+    if (item.id === 'dashboard') return Boolean(currentUser);
+    if (item.id === 'admin') return canGovern;
+    return true;
+  });
 
   const handleNav = (view: AppView) => {
     navigate(view);
@@ -45,7 +59,7 @@ export const Navbar: React.FC = () => {
 
         {/* Zone 2: 5 concise single-line text navigation links */}
         <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-7 text-sm">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const isActive =
               activeView === item.id ||
               (item.id === 'discover' && (activeView === 'quiz-details' || activeView === 'results')) ||
