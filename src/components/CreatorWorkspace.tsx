@@ -449,7 +449,7 @@ export const CreatorWorkspace: React.FC = () => {
                           includeInPool: true,
                         }));
                         setQuestions((previous) => [...previous, ...imported]);
-                        setExpandedQuestionIds((previous) => new Set([...previous, imported[0].id]));
+                        setExpandedQuestionIds(new Set());
                         setQuestionSearch('');
                         setCsvImportErrors([]); setCsvImportCount(imported.length);
                         showToast(`${imported.length} questions imported. Review them before continuing.`, 'success');
