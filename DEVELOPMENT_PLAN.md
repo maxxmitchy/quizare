@@ -145,7 +145,7 @@ QUIZARE is a professional quiz and assessment platform where anyone can host ver
 
 ### Phase 7 — Quiz Workspaces & Administration
 **Status:** `IN PROGRESS`  
-**Objective:** Keep the product focused on quiz discovery, creation, independent review, competition delivery and trusted administration. The discussion/community area is retired; the Question Store remains an active quiz-authoring capability.
+**Objective:** Keep the product focused on quiz discovery, creation, independent review, competition delivery, the moderated Question Store and trusted administration.
 
 - [x] Build User Dashboard (next action priority, upcoming quizzes, invitations, results, achievements and history)
 - [x] Build Creator Studio (drafts, status pipeline, registration stats, reviewer/moderator feedback and prize overview)
