@@ -42,6 +42,7 @@ import type {
 import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile, fetchCommunityWorkspace, createDiscussionThroughApi, addDiscussionCommentThroughApi, toggleDiscussionFollowThroughApi, createReportThroughApi, fetchModerationReportsThroughApi, updateReportThroughApi, isTrustedApiConfigured } from './quizareApi';
 
 export type AppView =
+  | 'home'
   | 'discover'
   | 'quiz-details'
   | 'live-arena'
@@ -138,7 +139,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return 'light';
   });
 
-  const [activeView, setActiveView] = useState<AppView>('discover');
+  const [activeView, setActiveView] = useState<AppView>('home');
   const [selectedQuizId, setSelectedQuizId] = useState<string>('');
 
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
@@ -412,7 +413,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
           showToast('Verify your email before creating a quiz.', 'error');
         } else {
           showToast('You do not have permission to access this workspace.', 'error');
-          setActiveView('discover');
+          setActiveView('home');
         }
         return;
       }
@@ -501,7 +502,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const signOutUser = async () => {
     if (firebaseUser) await signOut(auth);
-    setActiveView('discover');
+    setActiveView('home');
     setSelectedQuizId('');
     setAuthModalOpen(false);
     showToast('Signed out.', 'neutral');
