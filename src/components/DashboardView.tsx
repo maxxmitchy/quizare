@@ -94,31 +94,14 @@ export const DashboardView: React.FC = () => {
       {/* Header & Admin Entry */}
       <div className="flex flex-col gap-5 overflow-hidden rounded-[26px] border border-[#172D29]/10 bg-[#172D29] px-5 py-5 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-6">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">MY DASHBOARD</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">YOUR GAME</p>
           <h1 className="mt-1.5 font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
             Welcome back, {currentUser.displayName}
           </h1>
-          <p className="mt-1 text-xs text-white/65">
-            @{currentUser.handle} · Your quiz activity and verified record
-          </p>
+          <p className="mt-1 text-[11px] text-white/60">@{currentUser.handle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setNameInput(currentUser.displayName);
-              setBioInput(currentUser.bio);
-              setHandleInput(currentUser.handle);
-              setProfileError(null);
-              setEditingProfile((e) => !e);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-white/10"
-          >
-            <User className="h-3.5 w-3.5" />
-            Edit Profile
-          </button>
-
           <button type="button" onClick={() => navigate('profile')} className="inline-flex items-center gap-1.5 rounded-xl bg-[#F3B76B] px-3.5 py-2.5 text-xs font-semibold text-[#172D29] hover:bg-[#f7c987]">
             <User className="h-3.5 w-3.5" />My Profile
           </button>
