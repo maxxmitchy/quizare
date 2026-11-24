@@ -5,69 +5,216 @@
       "description": "Publicly visible user identity and competitive summary (no PII).",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
-        "handle": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_]+$" },
-        "bio": { "type": "string", "maxLength": 280 },
-        "quizzesPlayed": { "type": "number" },
-        "quizzesWon": { "type": "number" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "handle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "quizzesPlayed": {
+          "type": "number"
+        },
+        "quizzesWon": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["uid", "displayName", "handle", "quizzesPlayed", "quizzesWon", "createdAt", "updatedAt"]
+      "required": [
+        "uid",
+        "displayName",
+        "handle",
+        "quizzesPlayed",
+        "quizzesWon",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "UserPrivateInfo": {
       "title": "UserPrivateInfo",
       "description": "Isolated PII document accessible only to the owner and admins.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
-        "phone": { "type": "string", "maxLength": 32 },
-        "payoutBankSummary": { "type": "string", "maxLength": 120 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "payoutBankSummary": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["uid", "email", "createdAt", "updatedAt"]
+      "required": [
+        "uid",
+        "email",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "UserRoleGrant": {
       "title": "UserRoleGrant",
       "description": "Server/Admin-controlled platform role assignment.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "roles": { "type": "array" },
-        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "roles": {
+          "type": "array"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["uid", "roles", "grantedBy", "updatedAt"]
+      "required": [
+        "uid",
+        "roles",
+        "grantedBy",
+        "updatedAt"
+      ]
     },
     "Category": {
       "title": "Category",
       "description": "Educational quiz category (official or custom pending moderation).",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
-        "description": { "type": "string", "minLength": 4, "maxLength": 280 },
-        "isOfficial": { "type": "boolean" },
-        "moderationStatus": { "type": "string", "enum": ["APPROVED", "PENDING_MODERATION", "REJECTED"] },
-        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 280
+        },
+        "isOfficial": {
+          "type": "boolean"
+        },
+        "moderationStatus": {
+          "type": "string",
+          "enum": [
+            "APPROVED",
+            "PENDING_MODERATION",
+            "REJECTED"
+          ]
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "name", "description", "isOfficial", "moderationStatus", "createdBy", "createdAt"]
+      "required": [
+        "id",
+        "name",
+        "description",
+        "isOfficial",
+        "moderationStatus",
+        "createdBy",
+        "createdAt"
+      ]
     },
     "Quiz": {
       "title": "Quiz",
       "description": "Public/private competition metadata (excludes answer keys).",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "title": { "type": "string", "minLength": 5, "maxLength": 120 },
-        "description": { "type": "string", "minLength": 10, "maxLength": 1200 },
-        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "difficulty": { "type": "string", "enum": ["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"] },
-        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1200
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": [
+            "FOUNDATIONAL",
+            "INTERMEDIATE",
+            "ADVANCED",
+            "EXPERT"
+          ]
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "PUBLIC",
+            "PRIVATE"
+          ]
+        },
         "status": {
           "type": "string",
           "enum": [
@@ -85,24 +232,73 @@
             "SUSPENDED"
           ]
         },
-        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "reviewerId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "moderatorId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "startTimeMs": { "type": "number" },
-        "registrationDeadlineMs": { "type": "number" },
-        "questionTimerSeconds": { "type": "number" },
-        "entryFeeMinor": { "type": "number" },
-        "currency": { "type": "string", "minLength": 3, "maxLength": 6 },
-        "questionCount": { "type": "number" },
-        "registeredCount": { "type": "number" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "creatorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reviewerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "moderatorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "startTimeMs": {
+          "type": "number"
+        },
+        "registrationDeadlineMs": {
+          "type": "number"
+        },
+        "questionTimerSeconds": {
+          "type": "number"
+        },
+        "entryFeeMinor": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 6
+        },
+        "questionCount": {
+          "type": "number"
+        },
+        "registeredCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
-        "id", "title", "description", "categoryId", "difficulty", "visibility", "status",
-        "creatorId", "reviewerId", "moderatorId", "startTimeMs", "registrationDeadlineMs",
-        "questionTimerSeconds", "entryFeeMinor", "currency", "questionCount", "registeredCount",
-        "createdAt", "updatedAt"
+        "id",
+        "title",
+        "description",
+        "categoryId",
+        "difficulty",
+        "visibility",
+        "status",
+        "creatorId",
+        "reviewerId",
+        "moderatorId",
+        "startTimeMs",
+        "registrationDeadlineMs",
+        "questionTimerSeconds",
+        "entryFeeMinor",
+        "currency",
+        "questionCount",
+        "registeredCount",
+        "createdAt",
+        "updatedAt"
       ]
     },
     "QuizQuestion": {
@@ -110,317 +306,1420 @@
       "description": "Question prompt and options (excludes correct answer key).",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "quizId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "prompt": { "type": "string", "minLength": 5, "maxLength": 600 },
-        "options": { "type": "array" },
-        "difficulty": { "type": "string", "enum": ["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"] },
-        "timerSeconds": { "type": "number" },
-        "orderIndex": { "type": "number" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "options": {
+          "type": "array"
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": [
+            "FOUNDATIONAL",
+            "INTERMEDIATE",
+            "ADVANCED",
+            "EXPERT"
+          ]
+        },
+        "timerSeconds": {
+          "type": "number"
+        },
+        "orderIndex": {
+          "type": "number"
+        }
       },
-      "required": ["id", "quizId", "prompt", "options", "difficulty", "timerSeconds", "orderIndex"]
+      "required": [
+        "id",
+        "quizId",
+        "prompt",
+        "options",
+        "difficulty",
+        "timerSeconds",
+        "orderIndex"
+      ]
     },
     "QuizAnswerKey": {
       "title": "QuizAnswerKey",
       "description": "Strictly isolated answer key and source explanation (never participant-readable during live play).",
       "type": "object",
       "properties": {
-        "questionId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "quizId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "correctOptionIndex": { "type": "number" },
-        "explanation": { "type": "string", "maxLength": 800 },
-        "sourceReference": { "type": "string", "maxLength": 280 }
+        "questionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "correctOptionIndex": {
+          "type": "number"
+        },
+        "explanation": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "sourceReference": {
+          "type": "string",
+          "maxLength": 280
+        }
       },
-      "required": ["questionId", "quizId", "correctOptionIndex", "explanation", "sourceReference"]
+      "required": [
+        "questionId",
+        "quizId",
+        "correctOptionIndex",
+        "explanation",
+        "sourceReference"
+      ]
     },
     "QuizReview": {
       "title": "QuizReview",
       "description": "Independent reviewer question accuracy & fairness sign-off.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "quizId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "reviewerId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "decision": { "type": "string", "enum": ["IN_PROGRESS", "CHANGES_REQUESTED", "APPROVED"] },
-        "summaryNote": { "type": "string", "maxLength": 1000 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reviewerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "IN_PROGRESS",
+            "CHANGES_REQUESTED",
+            "APPROVED"
+          ]
+        },
+        "summaryNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "quizId", "reviewerId", "decision", "summaryNote", "updatedAt"]
+      "required": [
+        "id",
+        "quizId",
+        "reviewerId",
+        "decision",
+        "summaryNote",
+        "updatedAt"
+      ]
     },
     "QuizModeration": {
       "title": "QuizModeration",
       "description": "Moderator rules, fee/prize split, and FairPlay compliance decision.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "quizId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "moderatorId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "decision": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "SUSPENDED", "ESCALATED"] },
-        "notes": { "type": "string", "maxLength": 1000 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "moderatorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "PENDING",
+            "APPROVED",
+            "REJECTED",
+            "SUSPENDED",
+            "ESCALATED"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "quizId", "moderatorId", "decision", "notes", "updatedAt"]
+      "required": [
+        "id",
+        "quizId",
+        "moderatorId",
+        "decision",
+        "notes",
+        "updatedAt"
+      ]
     },
     "QuizInvitation": {
       "title": "QuizInvitation",
       "description": "Private quiz invite token and target user metadata.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "quizId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "inviteCode": { "type": "string", "minLength": 6, "maxLength": 24 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "creatorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "inviteCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "quizId", "creatorId", "inviteCode", "createdAt"]
+      "required": [
+        "id",
+        "quizId",
+        "creatorId",
+        "inviteCode",
+        "createdAt"
+      ]
     },
     "QuizRegistration": {
       "title": "QuizRegistration",
       "description": "Participant registration tied to verified payment or free entry.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "quizId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "paymentStatus": { "type": "string", "enum": ["FREE_CONFIRMED", "PENDING_PAYMENT", "SANDBOX_PAID", "VERIFIED_PAID", "REFUNDED"] },
-        "transactionId": { "type": "string", "maxLength": 128 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": [
+            "FREE_CONFIRMED",
+            "PENDING_PAYMENT",
+            "SANDBOX_PAID",
+            "VERIFIED_PAID",
+            "REFUNDED"
+          ]
+        },
+        "transactionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "quizId", "userId", "paymentStatus", "createdAt"]
+      "required": [
+        "id",
+        "quizId",
+        "userId",
+        "paymentStatus",
+        "createdAt"
+      ]
     },
     "QuizAttempt": {
       "title": "QuizAttempt",
       "description": "Participant competition session and FairPlay signal summary.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "quizId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "status": { "type": "string", "enum": ["IN_PROGRESS", "SUBMITTED", "FLAGGED_FOR_REVIEW", "VERIFIED"] },
-        "focusLossCount": { "type": "number" },
-        "startedAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "IN_PROGRESS",
+            "SUBMITTED",
+            "FLAGGED_FOR_REVIEW",
+            "VERIFIED"
+          ]
+        },
+        "focusLossCount": {
+          "type": "number"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "quizId", "userId", "status", "focusLossCount", "startedAt", "updatedAt"]
+      "required": [
+        "id",
+        "quizId",
+        "userId",
+        "status",
+        "focusLossCount",
+        "startedAt",
+        "updatedAt"
+      ]
     },
     "QuizAnswer": {
       "title": "QuizAnswer",
       "description": "Immutable single-submission answer for a single question.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "quizId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "attemptId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "questionId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "selectedOptionIndex": { "type": "number" },
-        "responseMs": { "type": "number" },
-        "submittedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "attemptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "questionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "selectedOptionIndex": {
+          "type": "number"
+        },
+        "responseMs": {
+          "type": "number"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "quizId", "attemptId", "questionId", "userId", "selectedOptionIndex", "responseMs", "submittedAt"]
+      "required": [
+        "id",
+        "quizId",
+        "attemptId",
+        "questionId",
+        "userId",
+        "selectedOptionIndex",
+        "responseMs",
+        "submittedAt"
+      ]
     },
     "QuizResult": {
       "title": "QuizResult",
       "description": "Final verified participant score and rank.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "quizId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "score": { "type": "number" },
-        "rank": { "type": "number" },
-        "finalized": { "type": "boolean" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "score": {
+          "type": "number"
+        },
+        "rank": {
+          "type": "number"
+        },
+        "finalized": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "quizId", "userId", "score", "rank", "finalized", "createdAt"]
+      "required": [
+        "id",
+        "quizId",
+        "userId",
+        "score",
+        "rank",
+        "finalized",
+        "createdAt"
+      ]
     },
     "Leaderboard": {
       "title": "Leaderboard",
       "description": "Published standings for a finalized competition.",
       "type": "object",
       "properties": {
-        "quizId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "status": { "type": "string", "enum": ["PROVISIONAL", "FINALIZED"] },
-        "entries": { "type": "array" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "PROVISIONAL",
+            "FINALIZED"
+          ]
+        },
+        "entries": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["quizId", "status", "entries", "updatedAt"]
+      "required": [
+        "quizId",
+        "status",
+        "entries",
+        "updatedAt"
+      ]
     },
     "Transaction": {
       "title": "Transaction",
       "description": "Payment transaction record using integer minor currency units.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "quizId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "provider": { "type": "string", "enum": ["SANDBOX", "PAYSTACK", "FLUTTERWAVE"] },
-        "idempotencyKey": { "type": "string", "minLength": 8, "maxLength": 128 },
-        "amountMinor": { "type": "number" },
-        "currency": { "type": "string", "minLength": 3, "maxLength": 6 },
-        "status": { "type": "string", "enum": ["INITIATED", "PENDING_VERIFICATION", "SANDBOX_VERIFIED", "VERIFIED", "FAILED", "REFUNDED"] },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "SANDBOX",
+            "PAYSTACK",
+            "FLUTTERWAVE"
+          ]
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "amountMinor": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 6
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "INITIATED",
+            "PENDING_VERIFICATION",
+            "SANDBOX_VERIFIED",
+            "VERIFIED",
+            "FAILED",
+            "REFUNDED"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "quizId", "userId", "provider", "idempotencyKey", "amountMinor", "currency", "status", "createdAt", "updatedAt"]
+      "required": [
+        "id",
+        "quizId",
+        "userId",
+        "provider",
+        "idempotencyKey",
+        "amountMinor",
+        "currency",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "PrizePool": {
       "title": "PrizePool",
       "description": "Prize pool accounting summary in integer minor units.",
       "type": "object",
       "properties": {
-        "quizId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "grossPoolMinor": { "type": "number" },
-        "platformFeeMinor": { "type": "number" },
-        "processingFeeMinor": { "type": "number" },
-        "netDistributableMinor": { "type": "number" },
-        "currency": { "type": "string", "minLength": 3, "maxLength": 6 },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "grossPoolMinor": {
+          "type": "number"
+        },
+        "platformFeeMinor": {
+          "type": "number"
+        },
+        "processingFeeMinor": {
+          "type": "number"
+        },
+        "netDistributableMinor": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 6
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["quizId", "grossPoolMinor", "platformFeeMinor", "processingFeeMinor", "netDistributableMinor", "currency", "updatedAt"]
+      "required": [
+        "quizId",
+        "grossPoolMinor",
+        "platformFeeMinor",
+        "processingFeeMinor",
+        "netDistributableMinor",
+        "currency",
+        "updatedAt"
+      ]
     },
     "PrizeAllocation": {
       "title": "PrizeAllocation",
       "description": "Winner allocation record for 1st, 2nd, and 3rd places.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "quizId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "rank": { "type": "number" },
-        "amountMinor": { "type": "number" },
-        "currency": { "type": "string", "minLength": 3, "maxLength": 6 },
-        "status": { "type": "string", "enum": ["ALLOCATED", "DISPUTED", "APPROVED_FOR_PAYOUT", "PAID"] },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "rank": {
+          "type": "number"
+        },
+        "amountMinor": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 6
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ALLOCATED",
+            "DISPUTED",
+            "APPROVED_FOR_PAYOUT",
+            "PAID"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "quizId", "userId", "rank", "amountMinor", "currency", "status", "createdAt"]
+      "required": [
+        "id",
+        "quizId",
+        "userId",
+        "rank",
+        "amountMinor",
+        "currency",
+        "status",
+        "createdAt"
+      ]
     },
     "Payout": {
       "title": "Payout",
       "description": "Payout settlement record (server-controlled).",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "allocationId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "amountMinor": { "type": "number" },
-        "currency": { "type": "string", "minLength": 3, "maxLength": 6 },
-        "status": { "type": "string", "enum": ["QUEUED", "SETTLED", "FAILED"] },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "allocationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "amountMinor": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 6
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "QUEUED",
+            "SETTLED",
+            "FAILED"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "allocationId", "userId", "amountMinor", "currency", "status", "createdAt"]
+      "required": [
+        "id",
+        "allocationId",
+        "userId",
+        "amountMinor",
+        "currency",
+        "status",
+        "createdAt"
+      ]
     },
     "Discussion": {
       "title": "Discussion",
       "description": "Category or quiz-scoped discussion topic.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "scope": { "type": "string", "enum": ["QUIZ", "CATEGORY"] },
-        "quizId": { "type": "string", "maxLength": 128 },
-        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "title": { "type": "string", "minLength": 4, "maxLength": 160 },
-        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "isPinned": { "type": "boolean" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "QUIZ",
+            "CATEGORY"
+          ]
+        },
+        "quizId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "isPinned": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "scope", "categoryId", "title", "authorId", "isPinned", "createdAt"]
+      "required": [
+        "id",
+        "scope",
+        "categoryId",
+        "title",
+        "authorId",
+        "isPinned",
+        "createdAt"
+      ]
     },
     "DiscussionComment": {
       "title": "DiscussionComment",
       "description": "Comment or reply within a discussion thread.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "discussionId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "discussionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "discussionId", "authorId", "body", "createdAt"]
+      "required": [
+        "id",
+        "discussionId",
+        "authorId",
+        "body",
+        "createdAt"
+      ]
     },
     "Report": {
       "title": "Report",
       "description": "Content or FairPlay appeal/moderation report.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "targetType": { "type": "string", "enum": ["DISCUSSION", "COMMENT", "QUIZ", "FAIRPLAY_APPEAL"] },
-        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "reason": { "type": "string", "minLength": 5, "maxLength": 600 },
-        "status": { "type": "string", "enum": ["OPEN", "UNDER_REVIEW", "RESOLVED", "DISMISSED"] },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "targetType": {
+          "type": "string",
+          "enum": [
+            "DISCUSSION",
+            "COMMENT",
+            "QUIZ",
+            "FAIRPLAY_APPEAL"
+          ]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reporterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "OPEN",
+            "UNDER_REVIEW",
+            "RESOLVED",
+            "DISMISSED"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "targetType", "targetId", "reporterId", "reason", "status", "createdAt"]
+      "required": [
+        "id",
+        "targetType",
+        "targetId",
+        "reporterId",
+        "reason",
+        "status",
+        "createdAt"
+      ]
     },
     "Achievement": {
       "title": "Achievement",
       "description": "Earned user achievement badge.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "code": { "type": "string", "minLength": 2, "maxLength": 64 },
-        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
-        "awardedAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "awardedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "userId", "code", "title", "awardedAt"]
+      "required": [
+        "id",
+        "userId",
+        "code",
+        "title",
+        "awardedAt"
+      ]
     },
     "Notification": {
       "title": "Notification",
       "description": "User notification entry.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
-        "body": { "type": "string", "minLength": 2, "maxLength": 400 },
-        "read": { "type": "boolean" },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 400
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "userId", "title", "body", "read", "createdAt"]
+      "required": [
+        "id",
+        "userId",
+        "title",
+        "body",
+        "read",
+        "createdAt"
+      ]
     },
     "AuditLog": {
       "title": "AuditLog",
       "description": "Append-only governance, review, moderation, and FairPlay decision log.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "actorId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
-        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "summary": { "type": "string", "minLength": 2, "maxLength": 500 },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "actorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "action": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
-      "required": ["id", "actorId", "action", "targetId", "summary", "createdAt"]
+      "required": [
+        "id",
+        "actorId",
+        "action",
+        "targetId",
+        "summary",
+        "createdAt"
+      ]
+    },
+    "ProgressionAccount": {
+      "title": "ProgressionAccount",
+      "description": "Server-derived participant progress summary; never client writable.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string"
+        },
+        "totalPoints": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "quizzesCompleted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "quizzesWon": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "level": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "totalPoints",
+        "quizzesCompleted",
+        "quizzesWon",
+        "updatedAt"
+      ]
+    },
+    "ProgressionLedgerEntry": {
+      "title": "ProgressionLedgerEntry",
+      "description": "Append-only points award or administrator adjustment with source and idempotency metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string"
+        },
+        "pointsDelta": {
+          "type": "integer"
+        },
+        "event": {
+          "type": "string"
+        },
+        "sourceId": {
+          "type": "string"
+        },
+        "idempotencyKey": {
+          "type": "string"
+        },
+        "ruleVersion": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "pointsDelta",
+        "event",
+        "sourceId",
+        "idempotencyKey",
+        "ruleVersion",
+        "createdAt"
+      ]
+    },
+    "ProgressionRuleset": {
+      "title": "ProgressionRuleset",
+      "description": "Versioned administrator-authored ruleset with event awards, anti-farming caps, levels and milestone definitions.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "ACTIVE",
+            "ARCHIVED"
+          ]
+        },
+        "pointsByEvent": {
+          "type": "object"
+        },
+        "caps": {
+          "type": "object"
+        },
+        "levels": {
+          "type": "array"
+        },
+        "milestones": {
+          "type": "array"
+        },
+        "createdBy": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "status",
+        "pointsByEvent",
+        "caps",
+        "levels",
+        "milestones",
+        "createdBy",
+        "createdAt"
+      ]
+    },
+    "ProgressionMilestone": {
+      "title": "ProgressionMilestone",
+      "description": "Server-awarded milestone tied to a versioned ruleset and trusted source event.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string"
+        },
+        "milestoneId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string"
+        },
+        "threshold": {
+          "type": "integer"
+        },
+        "earnedFromQuizId": {
+          "type": "string"
+        },
+        "rulesetVersion": {
+          "type": "string"
+        },
+        "earnedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "milestoneId",
+        "title",
+        "description",
+        "event",
+        "threshold",
+        "earnedFromQuizId",
+        "rulesetVersion",
+        "earnedAt"
+      ]
+    },
+    "AssessmentPeriod": {
+      "title": "AssessmentPeriod",
+      "description": "Configured time-bounded assessment period; standings remain inactive until an approved aggregation formula exists.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "startAtMs": {
+          "type": "integer"
+        },
+        "endAtMs": {
+          "type": "integer"
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "SCHEDULED",
+            "ACTIVE",
+            "CLOSING",
+            "FINALIZED",
+            "ARCHIVED"
+          ]
+        },
+        "standingsFormula": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "createdBy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "startAtMs",
+        "endAtMs",
+        "timezone",
+        "status",
+        "createdBy"
+      ]
+    },
+    "ProgressionJob": {
+      "title": "ProgressionJob",
+      "description": "Pins a finalized quiz to the ruleset version used for idempotent award processing.",
+      "type": "object",
+      "properties": {
+        "quizId": {
+          "type": "string"
+        },
+        "rulesetId": {
+          "type": "string"
+        },
+        "rulesetVersion": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "quizId",
+        "rulesetId",
+        "rulesetVersion",
+        "createdAt"
+      ]
+    },
+    "ProgressionDailyTotal": {
+      "title": "ProgressionDailyTotal",
+      "description": "Server-maintained UTC daily points total used to enforce anti-farming caps.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string"
+        },
+        "dayUtc": {
+          "type": "string"
+        },
+        "pointsAwarded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "dayUtc",
+        "pointsAwarded",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
-    "/users/{userId}": { "schema": { "$ref": "#/entities/UserPublicProfile" }, "description": "Public user profiles without PII." },
-    "/users/{userId}/private/{docId}": { "schema": { "$ref": "#/entities/UserPrivateInfo" }, "description": "Owner-isolated user PII." },
-    "/user_roles/{userId}": { "schema": { "$ref": "#/entities/UserRoleGrant" }, "description": "Admin-assigned platform roles." },
-    "/categories/{categoryId}": { "schema": { "$ref": "#/entities/Category" }, "description": "Educational categories and moderated custom categories." },
-    "/quizzes/{quizId}": { "schema": { "$ref": "#/entities/Quiz" }, "description": "Public/private competition definitions." },
-    "/quizzes/{quizId}/questions/{questionId}": { "schema": { "$ref": "#/entities/QuizQuestion" }, "description": "Question prompts without answer keys." },
-    "/quizzes/{quizId}/answer_keys/{questionId}": { "schema": { "$ref": "#/entities/QuizAnswerKey" }, "description": "Strictly isolated answer keys." },
-    "/quiz_reviews/{reviewId}": { "schema": { "$ref": "#/entities/QuizReview" }, "description": "Independent reviewer audits." },
-    "/quiz_moderation/{moderationId}": { "schema": { "$ref": "#/entities/QuizModeration" }, "description": "Moderator approvals and suspensions." },
-    "/quiz_invitations/{inviteId}": { "schema": { "$ref": "#/entities/QuizInvitation" }, "description": "Private competition invitation records." },
-    "/quiz_registrations/{registrationId}": { "schema": { "$ref": "#/entities/QuizRegistration" }, "description": "Participant registrations." },
-    "/quiz_attempts/{attemptId}": { "schema": { "$ref": "#/entities/QuizAttempt" }, "description": "Live competition sessions and FairPlay signals." },
-    "/quiz_answers/{answerId}": { "schema": { "$ref": "#/entities/QuizAnswer" }, "description": "Immutable participant answer submissions." },
-    "/quiz_results/{resultId}": { "schema": { "$ref": "#/entities/QuizResult" }, "description": "Final verified participant scores." },
-    "/leaderboards/{quizId}": { "schema": { "$ref": "#/entities/Leaderboard" }, "description": "Published competition leaderboards." },
-    "/transactions/{txId}": { "schema": { "$ref": "#/entities/Transaction" }, "description": "Payment transactions in minor currency units." },
-    "/prize_pools/{quizId}": { "schema": { "$ref": "#/entities/PrizePool" }, "description": "Prize pool financial summary." },
-    "/prize_allocations/{allocationId}": { "schema": { "$ref": "#/entities/PrizeAllocation" }, "description": "Top-3 winner reward allocations." },
-    "/payouts/{payoutId}": { "schema": { "$ref": "#/entities/Payout" }, "description": "Server-controlled payout records." },
-    "/discussions/{discussionId}": { "schema": { "$ref": "#/entities/Discussion" }, "description": "Quiz and category community discussions." },
-    "/discussion_comments/{commentId}": { "schema": { "$ref": "#/entities/DiscussionComment" }, "description": "Comments inside discussions." },
-    "/reports/{reportId}": { "schema": { "$ref": "#/entities/Report" }, "description": "Moderation and FairPlay appeal reports." },
-    "/achievements/{achievementId}": { "schema": { "$ref": "#/entities/Achievement" }, "description": "User achievement badges." },
-    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User notifications." },
-    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Append-only governance audit log." }
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserPublicProfile"
+      },
+      "description": "Public user profiles without PII."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivateInfo"
+      },
+      "description": "Owner-isolated user PII."
+    },
+    "/user_roles/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserRoleGrant"
+      },
+      "description": "Admin-assigned platform roles."
+    },
+    "/categories/{categoryId}": {
+      "schema": {
+        "$ref": "#/entities/Category"
+      },
+      "description": "Educational categories and moderated custom categories."
+    },
+    "/quizzes/{quizId}": {
+      "schema": {
+        "$ref": "#/entities/Quiz"
+      },
+      "description": "Public/private competition definitions."
+    },
+    "/quizzes/{quizId}/questions/{questionId}": {
+      "schema": {
+        "$ref": "#/entities/QuizQuestion"
+      },
+      "description": "Question prompts without answer keys."
+    },
+    "/quizzes/{quizId}/answer_keys/{questionId}": {
+      "schema": {
+        "$ref": "#/entities/QuizAnswerKey"
+      },
+      "description": "Strictly isolated answer keys."
+    },
+    "/quiz_reviews/{reviewId}": {
+      "schema": {
+        "$ref": "#/entities/QuizReview"
+      },
+      "description": "Independent reviewer audits."
+    },
+    "/quiz_moderation/{moderationId}": {
+      "schema": {
+        "$ref": "#/entities/QuizModeration"
+      },
+      "description": "Moderator approvals and suspensions."
+    },
+    "/quiz_invitations/{inviteId}": {
+      "schema": {
+        "$ref": "#/entities/QuizInvitation"
+      },
+      "description": "Private competition invitation records."
+    },
+    "/quiz_registrations/{registrationId}": {
+      "schema": {
+        "$ref": "#/entities/QuizRegistration"
+      },
+      "description": "Participant registrations."
+    },
+    "/quiz_attempts/{attemptId}": {
+      "schema": {
+        "$ref": "#/entities/QuizAttempt"
+      },
+      "description": "Live competition sessions and FairPlay signals."
+    },
+    "/quiz_answers/{answerId}": {
+      "schema": {
+        "$ref": "#/entities/QuizAnswer"
+      },
+      "description": "Immutable participant answer submissions."
+    },
+    "/quiz_results/{resultId}": {
+      "schema": {
+        "$ref": "#/entities/QuizResult"
+      },
+      "description": "Final verified participant scores."
+    },
+    "/leaderboards/{quizId}": {
+      "schema": {
+        "$ref": "#/entities/Leaderboard"
+      },
+      "description": "Published competition leaderboards."
+    },
+    "/transactions/{txId}": {
+      "schema": {
+        "$ref": "#/entities/Transaction"
+      },
+      "description": "Payment transactions in minor currency units."
+    },
+    "/prize_pools/{quizId}": {
+      "schema": {
+        "$ref": "#/entities/PrizePool"
+      },
+      "description": "Prize pool financial summary."
+    },
+    "/prize_allocations/{allocationId}": {
+      "schema": {
+        "$ref": "#/entities/PrizeAllocation"
+      },
+      "description": "Top-3 winner reward allocations."
+    },
+    "/payouts/{payoutId}": {
+      "schema": {
+        "$ref": "#/entities/Payout"
+      },
+      "description": "Server-controlled payout records."
+    },
+    "/discussions/{discussionId}": {
+      "schema": {
+        "$ref": "#/entities/Discussion"
+      },
+      "description": "Quiz and category community discussions."
+    },
+    "/discussion_comments/{commentId}": {
+      "schema": {
+        "$ref": "#/entities/DiscussionComment"
+      },
+      "description": "Comments inside discussions."
+    },
+    "/reports/{reportId}": {
+      "schema": {
+        "$ref": "#/entities/Report"
+      },
+      "description": "Moderation and FairPlay appeal reports."
+    },
+    "/achievements/{achievementId}": {
+      "schema": {
+        "$ref": "#/entities/Achievement"
+      },
+      "description": "User achievement badges."
+    },
+    "/notifications/{notificationId}": {
+      "schema": {
+        "$ref": "#/entities/Notification"
+      },
+      "description": "User notifications."
+    },
+    "/audit_logs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/AuditLog"
+      },
+      "description": "Append-only governance audit log."
+    },
+    "/progression_config/{configId}": {
+      "description": "Server-only global progression activation and active ruleset pointer."
+    },
+    "/progression_rulesets/{rulesetId}": {
+      "schema": {
+        "$ref": "#/entities/ProgressionRuleset"
+      },
+      "description": "Administrator-managed versioned progression rulesets."
+    },
+    "/progression_accounts/{userId}": {
+      "schema": {
+        "$ref": "#/entities/ProgressionAccount"
+      },
+      "description": "Server-derived participant progression account."
+    },
+    "/progression_ledger/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/ProgressionLedgerEntry"
+      },
+      "description": "Append-only points ledger."
+    },
+    "/progression_milestones/{awardId}": {
+      "schema": {
+        "$ref": "#/entities/ProgressionMilestone"
+      },
+      "description": "Earned milestone records."
+    },
+    "/progression_processed_events/{eventId}": {
+      "description": "Idempotency markers for finalized quiz progression processing."
+    },
+    "/progression_jobs/{quizId}": {
+      "schema": {
+        "$ref": "#/entities/ProgressionJob"
+      },
+      "description": "Ruleset-pinned processing job for each finalized quiz."
+    },
+    "/progression_daily_totals/{uid_dayUtc}": {
+      "schema": {
+        "$ref": "#/entities/ProgressionDailyTotal"
+      },
+      "description": "UTC daily points cap accounting."
+    },
+    "/assessment_periods/{periodId}": {
+      "schema": {
+        "$ref": "#/entities/AssessmentPeriod"
+      },
+      "description": "Draft and future active assessment periods."
+    }
   }
 }
