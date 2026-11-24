@@ -3,7 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
-import { calculateProgressionLevel, progressionAwardId, validateProgressionRuleset, type ProgressionEvent } from "../domain/progression.js";
+import { calculateMilestoneProgress, calculateProgressionLevel, progressionAwardId, validateProgressionRuleset, type MilestoneDefinition, type ProgressionEvent } from "../domain/progression.js";
 
 export const progressionRouter = Router();
 progressionRouter.use(requireAuth, requireVerifiedEmail);
@@ -28,14 +28,28 @@ progressionRouter.get("/me", async (req, res, next) => {
     const activeRulesetId = config.data()?.activeRulesetId;
     const rulesetSnapshot = typeof activeRulesetId === "string" ? await adminDb.collection("progression_rulesets").doc(activeRulesetId).get() : null;
     const ruleset = rulesetSnapshot?.data();
+    const enabled = config.data()?.enabled === true && Boolean(ruleset);
+    const quizzesCompleted = Number(data.quizzesCompleted ?? 0);
+    const quizzesWon = Number(data.quizzesWon ?? 0);
     const level = ruleset ? calculateProgressionLevel(Number(data.totalPoints ?? 0), Array.isArray(ruleset.levels) ? ruleset.levels : []) : null;
+    const earnedByMilestoneId = new Map(milestones.docs.map((doc) => [String(doc.data().milestoneId ?? ""), doc.data()]));
+    const milestoneDefinitions = enabled && Array.isArray(ruleset?.milestones) ? ruleset.milestones as MilestoneDefinition[] : [];
+    const milestoneProgress = calculateMilestoneProgress(
+      milestoneDefinitions,
+      { quizzesCompleted, quizzesWon },
+      [...earnedByMilestoneId.keys()].filter(Boolean),
+    ).map((item) => ({
+      ...item,
+      earnedAtMs: earnedByMilestoneId.get(item.id)?.earnedAt?.toMillis?.() ?? null,
+    }));
     return res.json({
-      enabled: config.data()?.enabled === true && Boolean(ruleset),
+      enabled,
       totalPoints: Number(data.totalPoints ?? 0),
-      quizzesCompleted: Number(data.quizzesCompleted ?? 0),
-      quizzesWon: Number(data.quizzesWon ?? 0),
+      quizzesCompleted,
+      quizzesWon,
       level,
       milestones: milestones.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
+      milestoneProgress,
       ledger: ledger.docs.map((doc) => ({ id: doc.id, ...doc.data(), createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 })).sort((a, b) => b.createdAtMs - a.createdAtMs),
     });
   } catch (error) { next(error); }
