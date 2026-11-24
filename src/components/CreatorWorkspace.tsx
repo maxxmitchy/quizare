@@ -307,7 +307,7 @@ export const CreatorWorkspace: React.FC = () => {
   const finalReviewErrors = validateWizardStep(6);
 
   const focusValidationError = (error: string) => {
-    const section = error.split(':', 1)[0];
+    const section = error.split(':', 1)[0] ?? '';
     const stepBySection: Record<string, 1 | 2 | 3 | 4 | 5> = {
       Basics: 1, Competition: 2, Questions: 3, Rewards: 4, People: 5,
     };
