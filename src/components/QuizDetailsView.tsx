@@ -99,8 +99,8 @@ export const QuizDetailsView: React.FC = () => {
         <span className="rounded-full bg-[#E6EDE7] px-3 py-1.5 text-[9px] font-black uppercase tracking-wider text-[#31584D] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]">{quiz.status === 'LIVE' ? 'Live now' : quiz.status === 'REGISTRATION_OPEN' ? 'Registration open' : quiz.status.replace(/_/g, ' ').toLowerCase()}</span>
       </div>
 
-      <section className="grid gap-5 lg:grid-cols-[1fr_320px] lg:items-start">
-        <div className="min-w-0">
+      <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+        <div className="min-w-0 space-y-5">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#9A672F] dark:text-[#F3B76B]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>
           <h1 className="mt-2 font-display text-3xl font-bold leading-tight tracking-tight text-[#172D29] dark:text-white sm:text-4xl">{quiz.title}</h1>
           <p className="mt-3 max-w-2xl line-clamp-2 text-sm leading-6 text-neutral-500 dark:text-neutral-400">{quiz.description}</p>
@@ -127,7 +127,7 @@ export const QuizDetailsView: React.FC = () => {
             </dl>
           </details>
         </div>
-      </section>
+      </div>
 
         {/* Registration & Transparent Prize Pool Panel */}
         <aside className="min-w-0 space-y-5 lg:col-span-5">
@@ -279,6 +279,7 @@ export const QuizDetailsView: React.FC = () => {
           </div>
 
         </aside>
+      </section>
 
       {/* Scoped Quiz Discussion Area */}
       <details className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#111713]">
