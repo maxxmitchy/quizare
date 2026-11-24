@@ -84,7 +84,7 @@ const QuizCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void; featured
           </div>
           <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-3 text-white">
             <div>
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-white/65">{featured ? 'Featured tournament' : 'Knowledge challenge'}</p>
+              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-white/65">{featured ? 'Featured tournament' : 'Tournament'}</p>
               <p className="mt-1 text-sm font-semibold">{quiz.difficulty.charAt(0) + quiz.difficulty.slice(1).toLowerCase()} level</p>
             </div>
             <span className="rounded-full border border-white/20 bg-black/25 px-2.5 py-1 text-[10px] text-white/90 backdrop-blur">{quiz.questionCount} questions</span>
@@ -172,28 +172,28 @@ export const DiscoveryView: React.FC = () => {
           <div className="grid min-w-0 items-center gap-9 py-3 sm:gap-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)] lg:gap-16 lg:py-8">
             <div className="min-w-0 self-center">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[9px] font-bold uppercase tracking-[0.2em] text-[#9A672F] dark:text-[#F3B76B] sm:text-[10px]">
-                <span>QUIZARE / THE KNOWLEDGE ARENA</span><span className="h-px w-8 bg-[#B7834B]/60" /><span>Issue No. 001</span>
+                <span>QUIZARE / COMPETITIVE ARENA</span><span className="h-px w-8 bg-[#B7834B]/60" /><span>Choose your next challenge</span>
               </div>
               <h1 className="mt-7 max-w-[700px] font-display text-[clamp(2.8rem,7.2vw,5.6rem)] font-semibold leading-[1.04] tracking-[-0.025em] text-balance">
-                Knowledge has a <span className="text-[#B7834B] dark:text-[#F3B76B]">competitive side.</span>
+                Your next match <span className="text-[#B7834B] dark:text-[#F3B76B]">starts here.</span>
               </h1>
               <p className="mt-6 max-w-[34rem] text-sm leading-8 text-[#626D66] dark:text-neutral-400 sm:text-base">
-                Not another question feed. A meeting place for curious minds, bold challengers and people who want to prove what they know.
+                Choose a discipline, enter a tournament, and put your knowledge to the test. Every competition is a chance to build your record.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <button type="button" onClick={() => document.getElementById('public-tournaments')?.scrollIntoView({ behavior: 'smooth' })} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-5 text-sm font-bold text-white transition hover:bg-[#294A41] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7834B] dark:bg-[#F3B76B] dark:text-[#172D29] sm:w-auto">
                   Enter the arena <ArrowDownRight className="h-4 w-4" />
                 </button>
                 <button type="button" onClick={() => navigate('create')} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#172D29]/20 bg-white/50 px-5 text-sm font-semibold text-[#172D29] transition hover:bg-white dark:border-white/15 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/[0.08] sm:w-auto">
-                  Stage your own challenge <ArrowUpRight className="h-4 w-4" />
+                  Create a competition <ArrowUpRight className="h-4 w-4" />
                 </button>
               </div>
             </div>
             <div className="min-w-0 self-center lg:pl-1">
-              <div className="flex items-center justify-between gap-3 text-[9px] font-bold uppercase tracking-[0.18em] text-[#858E87] dark:text-white/45"><span>01 / The noticeboard</span><span className="inline-flex items-center gap-2 text-[#39745C] dark:text-[#A8D6B6]"><span className="h-1.5 w-1.5 rounded-full bg-[#5A9B76]" /> {featured ? 'Taking entries' : 'Awaiting challengers'}</span></div>
+              <div className="flex items-center justify-between gap-3 text-[9px] font-bold uppercase tracking-[0.18em] text-[#858E87] dark:text-white/45"><span>FEATURED TOURNAMENT</span><span className="inline-flex items-center gap-2 text-[#39745C] dark:text-[#A8D6B6]"><span className="h-1.5 w-1.5 rounded-full bg-[#5A9B76]" /> {featured ? 'Taking entries' : 'Awaiting challengers'}</span></div>
               {featured ? (
                 <button type="button" onClick={() => navigate('quiz-details', featured.id)} className="group mt-4 block w-full min-w-0 overflow-hidden rounded-[24px] border border-[#E5D3B9] bg-[#F1E7D8] p-5 text-left text-[#172D29] shadow-[0_18px_55px_-38px_rgba(54,42,25,0.35)] transition hover:-translate-y-1 hover:shadow-[0_24px_65px_-38px_rgba(54,42,25,0.4)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7834B] sm:p-7">
-                  <div className="flex items-center justify-between gap-3"><span className="rounded-full bg-[#172D29] px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.13em] text-[#F3B76B]">Featured challenge</span><ArrowUpRight className="h-5 w-5 shrink-0 text-[#6D756D] transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" /></div>
+                  <div className="flex items-center justify-between gap-3"><span className="rounded-full bg-[#172D29] px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.13em] text-[#F3B76B]">Featured tournament</span><ArrowUpRight className="h-5 w-5 shrink-0 text-[#6D756D] transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" /></div>
                   <p className="mt-8 text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A672F]">{featured.categoryName} / {featured.difficulty.toLowerCase()}</p>
                   <h2 className="mt-3 break-words font-display text-2xl font-semibold leading-[1.16] tracking-[-0.02em] sm:text-3xl">{featured.title}</h2>
                   <p className="mt-3 text-xs leading-7 text-[#626D66]">{featured.description}</p>
@@ -210,20 +210,13 @@ export const DiscoveryView: React.FC = () => {
             </div>
           </div>
         </section>
-        <section className="mt-5 overflow-hidden rounded-2xl border border-[#E5D3B9] bg-[#F1E7D8] px-4 py-4 text-[#172D29] dark:border-white/10 dark:bg-[#18231E] dark:text-white sm:px-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#8A592A] dark:text-[#F3B76B]">Pick a direction</p><p className="mt-1 font-display text-lg font-semibold tracking-tight">What are you curious about?</p></div>
-            <div className="flex min-w-0 gap-2 overflow-x-auto pb-1">
-              {approvedCategories.slice(0, 8).map((item) => <button key={item.id} type="button" onClick={() => { setCategory(item.id); document.getElementById('public-tournaments')?.scrollIntoView({ behavior: 'smooth' }); }} className="shrink-0 rounded-full border border-[#172D29]/15 bg-white/60 px-3.5 py-2 text-[10px] font-semibold transition hover:bg-white dark:border-white/15 dark:bg-white/[0.05] dark:hover:bg-white/10">{item.name}</button>)}
-            </div>
-          </div>
-        </section>
+
         <section id="public-tournaments" className="scroll-mt-24 pt-14">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9A672F] dark:text-[#F3B76B]">The open arena</p>
-              <h2 className="mt-2 font-display text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Public tournaments</h2>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">Open competitions across subjects and professions. Find a topic you know, or one you want to master.</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9A672F] dark:text-[#F3B76B]">OPEN COMPETITIONS</p>
+              <h2 className="mt-2 font-display text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">Find your next competition</h2>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">Browse verified public tournaments, choose your discipline and find a competition that fits your level.</p>
             </div>
             <div className="grid w-full min-w-0 grid-cols-5 gap-2 lg:w-[420px]">
               <label className="relative col-span-4 min-w-0">
