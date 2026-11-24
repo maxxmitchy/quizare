@@ -5,7 +5,6 @@ import { fetchQuestionBank, fetchQuestionBankQuizPayload, reviewQuestionBankItem
 
 type Props = {
   categories: Category[];
-  currentUserId: string;
   isModerator: boolean;
   onImport: (question: QuizQuestionPublic, answerKey: QuizAnswerKey) => void;
   showToast: (message: string, tone?: "neutral" | "success" | "error") => void;
@@ -14,7 +13,7 @@ type Props = {
 const field = "w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-xs text-[#172D29] outline-none focus:border-[#B7834B] dark:border-white/10 dark:bg-[#0D1410] dark:text-white";
 const difficulties: DifficultyLevel[] = ["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"];
 
-export const QuestionBankPanel: React.FC<Props> = ({ categories, currentUserId, isModerator, onImport, showToast }) => {
+export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, onImport, showToast }) => {
   const [questions, setQuestions] = useState<ApiQuestionBankItem[]>([]);
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState("");
