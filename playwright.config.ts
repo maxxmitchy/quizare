@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const baseURL = 'http://127.0.0.1:3000';
+const inheritedEnv = { ...process.env };
+// Do not carry developer/CI production credentials into the emulator process.
+delete inheritedEnv.FIREBASE_SERVICE_ACCOUNT_JSON;
+delete inheritedEnv.GOOGLE_APPLICATION_CREDENTIALS;
 
 export default defineConfig({
   testDir: './e2e',
@@ -27,13 +31,15 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 180_000,
     env: {
-      ...process.env,
+      ...inheritedEnv,
       NODE_ENV: 'development',
       QUIZARE_E2E: 'true',
       FIREBASE_PROJECT_ID: 'demo-quizare',
       FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099',
       FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080',
       VITE_QUIZARE_E2E: 'true',
+      VITE_QUIZARE_API_URL: '',
+      VITE_FIREBASE_FIRESTORE_DATABASE_ID: '(default)',
       VITE_FIREBASE_API_KEY: 'demo-api-key',
       VITE_FIREBASE_AUTH_DOMAIN: 'demo-quizare.firebaseapp.com',
       VITE_FIREBASE_PROJECT_ID: 'demo-quizare',
