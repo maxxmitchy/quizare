@@ -197,7 +197,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setFollowedDiscussionIds([]);
         setReports([]);
         setAuditLogs([]);
-        setActiveView('discover');
+        setActiveView('home');
         setSelectedQuizId('');
         setAuthReady(true);
         return;
