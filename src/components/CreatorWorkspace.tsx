@@ -10,6 +10,7 @@ import { validateQuestionWithKey, validateQuizDraft } from '../domain/validation
 import { useQuizare } from '../services/QuizareContext';
 import type { DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
 import { submitCategoryProposal } from '../services/quizareApi';
+import { QuestionBankPanel } from './QuestionBankPanel';
 
 interface EditableQuestionItem {
   id: string;
@@ -42,7 +43,7 @@ export const CreatorWorkspace: React.FC = () => {
     setAuthModalOpen, navigate, showToast,
   } = useQuizare();
 
-  const [tab, setTab] = useState<'pipeline' | 'wizard'>('wizard');
+  const [tab, setTab] = useState<'pipeline' | 'wizard' | 'store'>('wizard');
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -109,6 +110,17 @@ export const CreatorWorkspace: React.FC = () => {
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Unable to submit this category proposal.', 'error');
     } finally { setCategoryProposalBusy(false); }
+  };
+
+  const importBankQuestion = (question: QuizQuestionPublic, answerKey: QuizAnswerKey) => {
+    setQuestions((previous) => [...previous, {
+      id: question.id, prompt: question.prompt, options: question.options,
+      correctOptionIndex: answerKey.correctOptionIndex, explanation: answerKey.explanation,
+      sourceReference: answerKey.sourceReference, difficulty: question.difficulty,
+      timerSeconds: questionTimerSeconds, categoryTag: question.categoryTag, includeInPool: true,
+    }]);
+    setTab('wizard');
+    setWizardStep(3);
   };
 
   const updateQuestion = (index: number, patch: Partial<EditableQuestionItem>) => {
@@ -270,10 +282,11 @@ export const CreatorWorkspace: React.FC = () => {
           <div className="flex w-fit items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/10 dark:bg-[#111713]">
             <button type="button" onClick={() => setTab('wizard')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
             <button type="button" onClick={() => setTab('pipeline')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'pipeline' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>My quizzes <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
+            <button type="button" onClick={() => setTab('store')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'store' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Question Store</button>
           </div>
         </header>
 
-        {tab === 'pipeline' ? (
+        {tab === 'store' ? (\n          <QuestionBankPanel categories={categories} currentUserId={currentUser.uid} isModerator={currentUser.roles.some((role) => role === 'MODERATOR' || role === 'ADMIN')} onImport={importBankQuestion} showToast={showToast} />\n        ) : tab === 'pipeline' ? (
           <section className="space-y-3">
             {myQuizzes.length === 0 ? (
               <div className="rounded-[24px] border border-dashed border-neutral-300 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#111713]">
