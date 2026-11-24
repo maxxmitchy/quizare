@@ -86,7 +86,7 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => currentUser ? navigate('dashboard') : setAuthModalOpen(true)}
+            onClick={() => currentUser ? navigate('profile') : setAuthModalOpen(true)}
             className="hidden sm:inline-flex items-center justify-center rounded-lg bg-neutral-950 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             {currentUser ? getShortDisplayName(currentUser.displayName) : 'Sign in'}
@@ -152,12 +152,12 @@ export const Navbar: React.FC = () => {
               type="button"
               onClick={() => {
                 setMobileOpen(false);
-                if (currentUser) navigate('dashboard');
+                if (currentUser) navigate('profile');
                 else setAuthModalOpen(true);
               }}
               className="mt-2 flex min-h-[44px] items-center justify-center rounded-lg bg-neutral-950 px-4 text-sm font-medium text-white dark:bg-white dark:text-neutral-950"
             >
-              {currentUser ? `Account (${currentUser.displayName})` : 'Sign in / Register'}
+              {currentUser ? `Profile · ${currentUser.displayName}` : 'Sign in / Register'}
             </button>
           </nav>
         </div>
