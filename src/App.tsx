@@ -14,12 +14,13 @@ const CreatorWorkspace = React.lazy(() => import('./components/CreatorWorkspace'
 const ReviewModerationView = React.lazy(() => import('./components/ReviewModerationView').then((module) => ({ default: module.ReviewModerationView })));
 const DiscussionsView = React.lazy(() => import('./components/DiscussionsView').then((module) => ({ default: module.DiscussionsView })));
 const DashboardView = React.lazy(() => import('./components/DashboardView').then((module) => ({ default: module.DashboardView })));
+const PlayerProfileView = React.lazy(() => import('./components/PlayerProfileView').then((module) => ({ default: module.PlayerProfileView })));
 const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView').then((module) => ({ default: module.AdminConsoleView })));
 
 const QuizareShell: React.FC = () => {
   const { activeView, theme, toggleTheme, toastMessage, authReady, isFirebaseAuthenticated, currentUser, quizzes, registrations, selectedQuizId, setAuthModalOpen, navigate } = useQuizare();
 
-  const protectedViews = ['create', 'review', 'dashboard', 'admin', 'live-arena'] as const;
+  const protectedViews = ['create', 'review', 'dashboard', 'profile', 'admin', 'live-arena'] as const;
   const isProtectedView = (protectedViews as readonly string[]).includes(activeView);
   const access = isProtectedView && authReady
     ? canAccessProtectedView(activeView as (typeof protectedViews)[number], {
@@ -68,6 +69,7 @@ const QuizareShell: React.FC = () => {
           {activeView === 'review' && <ReviewModerationView />}
           {activeView === 'discussions' && <DiscussionsView />}
           {activeView === 'dashboard' && <DashboardView />}
+          {activeView === 'profile' && <PlayerProfileView />}
           {activeView === 'admin' && <AdminConsoleView />}
             </>
           )}
