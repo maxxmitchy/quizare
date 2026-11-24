@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
@@ -33,31 +33,97 @@ const publicQuestion = (id: string, data: FirebaseFirestore.DocumentData) => ({
   createdAtMs: data.createdAt?.toMillis?.() ?? 0,
 });
 
+const PAGE_SIZE = 25;
+const SCAN_SIZE = 100;
+
+type QuestionBankCursor = { updatedAtMs: number; id: string };
+const encodeCursor = (cursor: QuestionBankCursor) =>
+  Buffer.from(JSON.stringify(cursor)).toString("base64url");
+const decodeCursor = (value: unknown): QuestionBankCursor | null => {
+  if (typeof value !== "string" || value.length > 512) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as Partial<QuestionBankCursor>;
+    if (!Number.isSafeInteger(parsed.updatedAtMs) || typeof parsed.id !== "string" || !parsed.id || parsed.id.length > 128) return null;
+    return { updatedAtMs: parsed.updatedAtMs!, id: parsed.id };
+  } catch { return null; }
+};
+
 questionBankRouter.get("/", async (req, res, next) => {
   try {
     const user = actor(req);
     const status = clean(req.query.status, 24).toUpperCase();
-    const snapshot = await adminDb.collection("question_bank").orderBy("updatedAt", "desc").limit(300).get();
     const search = clean(req.query.q, 120).toLocaleLowerCase();
     const categoryId = clean(req.query.categoryId, 100);
-    const difficulty = clean(req.query.difficulty, 24);
+    const difficulty = clean(req.query.difficulty, 24).toUpperCase();
     const ownOnly = req.query.mine === "true";
-    const rows = snapshot.docs
-      .filter((doc) => {
-        const data = doc.data();
-        const own = data.createdBy === user.uid;
-        if (ownOnly && !own) return false;
-        if (!isModerator(user) && !own && data.status !== "APPROVED") return false;
-        if (status && (isModerator(user) || own) && data.status !== status) return false;
-        if (categoryId && data.categoryId !== categoryId) return false;
-        if (difficulty && data.difficulty !== difficulty) return false;
-        if (search && ![data.prompt, data.topicTag, data.categoryName, ...(Array.isArray(data.options) ? data.options : [])]
-          .some((value) => String(value ?? "").toLocaleLowerCase().includes(search))) return false;
-        return true;
-      })
-      .slice(0, 100)
-      .map((doc) => publicQuestion(doc.id, doc.data()));
-    return res.json({ questions: rows });
+    const cursorValue = req.query.cursor;
+    const cursor = cursorValue === undefined ? null : decodeCursor(cursorValue);
+    if (cursorValue !== undefined && !cursor) return fail(res, 400, "INVALID_CURSOR", "The question-store page cursor is invalid. Refresh the library and try again.");
+    if (status && !["PENDING_REVIEW", "APPROVED", "REJECTED", "CHANGES_REQUESTED", "ARCHIVED"].includes(status)) {
+      return fail(res, 400, "INVALID_STATUS_FILTER", "Choose a valid question status.");
+    }
+    if (difficulty && !["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"].includes(difficulty)) {
+      return fail(res, 400, "INVALID_DIFFICULTY_FILTER", "Choose a valid difficulty.");
+    }
+    if (ownOnly && status && status !== "APPROVED" && !isModerator(user) && status !== "PENDING_REVIEW" && status !== "CHANGES_REQUESTED" && status !== "REJECTED") {
+      return fail(res, 400, "INVALID_STATUS_FILTER", "Choose a valid submission status.");
+    }
+
+    let base = adminDb.collection("question_bank")
+      .orderBy("updatedAt", "desc")
+      .orderBy(FieldPath.documentId(), "desc");
+    if (cursor) base = base.startAfter(Timestamp.fromMillis(cursor.updatedAtMs), cursor.id) as typeof base;
+
+    const matches = (doc: FirebaseFirestore.QueryDocumentSnapshot) => {
+      const data = doc.data();
+      const own = data.createdBy === user.uid;
+      if (ownOnly && !own) return false;
+      if (!ownOnly && !isModerator(user) && data.status !== "APPROVED") return false;
+      if (status && (ownOnly || isModerator(user)) && data.status !== status) return false;
+      if (categoryId && data.categoryId !== categoryId) return false;
+      if (difficulty && data.difficulty !== difficulty) return false;
+      if (search) {
+        const searchable = [data.prompt, data.topicTag, data.categoryName, ...(Array.isArray(data.options) ? data.options : [])]
+          .map((value) => String(value ?? "").toLocaleLowerCase()).join(" ");
+        if (!searchable.includes(search)) return false;
+      }
+      return true;
+    };
+
+    const rows: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+    let scanCursor = cursor;
+    let exhausted = false;
+    while (rows.length <= PAGE_SIZE && !exhausted) {
+      let query = base.limit(SCAN_SIZE);
+      if (scanCursor) query = adminDb.collection("question_bank")
+        .orderBy("updatedAt", "desc")
+        .orderBy(FieldPath.documentId(), "desc")
+        .startAfter(Timestamp.fromMillis(scanCursor.updatedAtMs), scanCursor.id)
+        .limit(SCAN_SIZE);
+      const page = await query.get();
+      if (page.empty) { exhausted = true; break; }
+      for (const doc of page.docs) {
+        const updatedAtMs = doc.data().updatedAt?.toMillis?.() ?? 0;
+        scanCursor = { updatedAtMs, id: doc.id };
+        if (matches(doc)) rows.push(doc);
+        if (rows.length > PAGE_SIZE) break;
+      }
+      if (rows.length > PAGE_SIZE) break;
+      if (page.size < SCAN_SIZE) exhausted = true;
+    }
+
+    const hasMore = rows.length > PAGE_SIZE;
+    const visible = rows.slice(0, PAGE_SIZE);
+    const last = visible[visible.length - 1];
+    const lastCursor = last ? {
+      updatedAtMs: last.data().updatedAt?.toMillis?.() ?? 0,
+      id: last.id,
+    } : null;
+    return res.json({
+      questions: visible.map((doc) => publicQuestion(doc.id, doc.data())),
+      nextCursor: hasMore && lastCursor ? encodeCursor(lastCursor) : null,
+      pageSize: PAGE_SIZE,
+    });
   } catch (error) { next(error); }
 });
 
@@ -174,6 +240,47 @@ questionBankRouter.patch("/:questionId", async (req, res, next) => {
       });
     });
     return res.json({ id: questionId, status: "PENDING_REVIEW", message: "Updated question resubmitted for moderation." });
+  } catch (error) { next(error); }
+});
+
+questionBankRouter.post("/bulk-review", async (req, res, next) => {
+  try {
+    const user = actor(req);
+    if (!isModerator(user)) return fail(res, 403, "MODERATOR_REQUIRED", "Only a moderator can review question-store submissions.");
+    const ids = Array.isArray(req.body?.questionIds)
+      ? [...new Set(req.body.questionIds.filter((value: unknown): value is string => typeof value === "string").map((value: string) => value.trim()).filter(Boolean))]
+      : [];
+    const decision = req.body?.decision;
+    const note = clean(req.body?.note, 800);
+    if (ids.length < 1 || ids.length > 50 || ids.some((id) => id.length > 128) ||
+      !["APPROVED", "REJECTED", "CHANGES_REQUESTED"].includes(decision) || note.length < 8) {
+      return fail(res, 400, "INVALID_BULK_REVIEW", "Select 1–50 questions, choose a review decision and provide a note of at least eight characters.");
+    }
+    const refs = ids.map((id) => adminDb.collection("question_bank").doc(id));
+    const status = decision as "APPROVED" | "REJECTED" | "CHANGES_REQUESTED";
+    await adminDb.runTransaction(async (tx) => {
+      const snapshots = await tx.getAll(...refs);
+      const invalid = snapshots.find((snapshot) => !snapshot.exists ||
+        !["PENDING_REVIEW", "CHANGES_REQUESTED"].includes(String(snapshot.data()?.status)));
+      if (invalid) {
+        throw Object.assign(new Error("Every selected question must exist and be awaiting moderation. Refresh the queue before retrying."), {
+          status: 409, code: "BULK_REVIEW_CONFLICT",
+        });
+      }
+      snapshots.forEach((snapshot) => {
+        tx.update(snapshot.ref, {
+          status, reviewNote: note, reviewedBy: user.uid,
+          reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+        });
+        tx.create(adminDb.collection("audit_logs").doc(), {
+          actorId: user.uid, actorName: clean(user.name, 80),
+          action: "QUESTION_BANK_BULK_REVIEWED", targetId: snapshot.id,
+          summary: `Bulk question-store decision: ${status}. ${note}`,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+      });
+    });
+    return res.json({ reviewedCount: ids.length, status, message: `${ids.length} questions marked ${status.toLocaleLowerCase().replaceAll("_", " ")}.` });
   } catch (error) { next(error); }
 });
 
