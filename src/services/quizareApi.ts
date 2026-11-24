@@ -297,6 +297,56 @@ export async function fetchMyResults(): Promise<ApiModerationResult[]> {
   return response.results;
 }
 
+
+export interface ApiQuestionBankItem {
+  id: string;
+  prompt: string;
+  options: string[];
+  difficulty: "FOUNDATIONAL" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
+  categoryId: string;
+  categoryName: string;
+  topicTag: string;
+  sourceReference: string;
+  explanation: string;
+  status: "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "CHANGES_REQUESTED" | "ARCHIVED";
+  createdBy: string;
+  createdByName: string;
+  reviewedAtMs: number | null;
+  createdAtMs: number;
+}
+
+export async function fetchQuestionBank(params: {
+  q?: string; categoryId?: string; difficulty?: string; status?: string; mine?: boolean;
+} = {}): Promise<ApiQuestionBankItem[]> {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  });
+  const result = await apiRequest<{ questions: ApiQuestionBankItem[] }>(`/v1/question-bank?${query.toString()}`);
+  return result.questions;
+}
+
+export async function submitQuestionBankItem(input: {
+  prompt: string; options: string[]; correctOptionIndex: number; explanation: string;
+  sourceReference: string; categoryId: string; topicTag: string;
+  difficulty: "FOUNDATIONAL" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
+}): Promise<{ id: string; status: string; message: string }> {
+  return apiRequest("/v1/question-bank", { method: "POST", body: JSON.stringify(input) });
+}
+
+export async function fetchQuestionBankQuizPayload(id: string): Promise<{
+  question: ApiQuestionBankItem;
+  answerKey: { correctOptionIndex: number; explanation: string; sourceReference: string };
+}> {
+  return apiRequest(`/v1/question-bank/${encodeURIComponent(id)}/quiz-payload`);
+}
+
+export async function reviewQuestionBankItem(id: string, decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED", note: string): Promise<{ id: string; status: string; message: string }> {
+  return apiRequest(`/v1/question-bank/${encodeURIComponent(id)}/review`, {
+    method: "POST", body: JSON.stringify({ decision, note }),
+  });
+}
+
 export interface ApiQuizWorkspace {
   quizzes: Quiz[];
   questionsByQuiz: Record<string, QuizQuestionPublic[]>;
