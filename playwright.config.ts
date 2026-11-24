@@ -24,7 +24,7 @@ export default defineConfig({
   webServer: {
     command: 'firebase emulators:exec --project demo-quizare --only auth,firestore "npm run dev -- --host 127.0.0.1 --port 3000"',
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 180_000,
     env: {
       ...process.env,
