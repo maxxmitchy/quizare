@@ -6,7 +6,7 @@ import type { AuditLogEntry, ReportRecord } from '../types/domain';
 import {
   fetchAdminUsers, updateMemberRoles, setMemberSuspension, fetchCategoryProposals,
   decideCategoryProposal, fetchAdminAuditHistory, fetchModerationReportsThroughApi, updateReportThroughApi,
-  fetchAdminTransactions, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction,
+  fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, processFinalizedQuizProgression, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset,
 } from '../services/quizareApi';
 
 type ManagedRole = ApiAdminUser['roles'][number];
@@ -18,12 +18,17 @@ export const AdminConsoleView: React.FC = () => {
   const currentUserId = currentUser?.uid ?? null;
   const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
   const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
-  const [tab, setTab] = useState<'users' | 'categories' | 'reports' | 'transactions' | 'audit'>('users');
+  const [tab, setTab] = useState<'users' | 'categories' | 'reports' | 'transactions' | 'audit' | 'progression'>('users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
   const [reports, setReports] = useState<ReportRecord[]>([]);
   const [transactions, setTransactions] = useState<ApiAdminTransaction[]>([]);
+  const [rulesets, setRulesets] = useState<ApiProgressionRuleset[]>([]);
+  const [progressionEnabled, setProgressionEnabled] = useState(false);
+  const [rulesetJson, setRulesetJson] = useState('');
+  const [processQuizId, setProcessQuizId] = useState('');
+  const [progressionMessage, setProgressionMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -88,6 +93,41 @@ export const AdminConsoleView: React.FC = () => {
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to save category decision.'); }
   };
 
+  const saveRuleset = async () => {
+    try {
+      const parsed: unknown = JSON.parse(rulesetJson);
+      const result = await createProgressionRuleset(parsed);
+      setProgressionMessage(result.message);
+      setRulesetJson('');
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to save progression ruleset. Check the JSON and try again.');
+    }
+  };
+
+  const activateRuleset = async (ruleset: ApiProgressionRuleset) => {
+    if (!window.confirm(`Activate progression ruleset "${ruleset.name}" (${ruleset.version})? This enables its configured points and milestone rules for subsequent finalized quizzes.`)) return;
+    try {
+      await activateProgressionRuleset(ruleset.id);
+      setProgressionMessage(`Activated ${ruleset.name}.`);
+      await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to activate progression ruleset.'); }
+  };
+
+  const turnOffProgression = async () => {
+    if (!window.confirm('Disable new progression awards? Existing points and milestones will be preserved.')) return;
+    try { await disableProgression(); setProgressionMessage('Progression awards disabled. Historical records were preserved.'); await refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to disable progression.'); }
+  };
+
+  const processQuiz = async () => {
+    try {
+      const result = await processFinalizedQuizProgression(processQuizId.trim());
+      setProgressionMessage(result.message);
+      await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to process finalized quiz progression.'); }
+  };
+
   const resolveReport = async (reportId: string, status: 'RESOLVED' | 'DISMISSED') => {
     try { await updateReportThroughApi(reportId, status); await refresh(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to update moderation report.'); }
@@ -99,7 +139,7 @@ export const AdminConsoleView: React.FC = () => {
     categoryTab,
     { id: 'reports' as const, label: `Reports (${reports.length})` },
     { id: 'transactions' as const, label: `Ledger (${transactions.length})` },
-    { id: 'audit' as const, label: `Audit history (${audit.length})` },
+    { id: 'audit' as const, label: `Audit history (${audit.length})` },\n    { id: 'progression' as const, label: 'Progression' },
   ] : [categoryTab];
 
   return (
@@ -142,6 +182,30 @@ export const AdminConsoleView: React.FC = () => {
       {tab === 'reports' && <section className="space-y-3">{reports.map((report) => <article key={report.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-neutral-200 bg-white p-4 text-xs dark:border-neutral-800 dark:bg-[#111318]"><div><p className="font-semibold text-neutral-950 dark:text-white">{report.targetType.replace(/_/g, ' ')} · {report.targetLabel}</p><p className="mt-1 text-neutral-500">Reported by {report.reporterName}: {report.reason}</p><p className="mt-1 text-neutral-400">Status: {report.status}</p></div>{report.status === 'OPEN' && <div className="flex gap-2"><button type="button" onClick={() => resolveReport(report.id, 'RESOLVED')} className="inline-flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 font-medium text-white"><CheckCircle2 className="h-3.5 w-3.5" /> Resolve</button><button type="button" onClick={() => resolveReport(report.id, 'DISMISSED')} className="inline-flex items-center gap-1 rounded border border-neutral-300 px-3 py-1.5 dark:border-neutral-700"><AlertCircle className="h-3.5 w-3.5" /> Dismiss</button></div>}</article>)}{!reports.length && <p className="rounded-xl border border-dashed border-neutral-200 p-5 text-xs text-neutral-500 dark:border-neutral-800">No moderation reports have been submitted.</p>}</section>}
 
       {tab === 'transactions' && <section className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{transactions.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-mono font-semibold">{item.reference}</p><p className="text-neutral-500">{item.provider} · {item.status} · {item.quizId || 'Unassigned competition'}</p></div><div className="text-right"><p className="font-semibold">{formatMinorCurrency(item.amountMinor, item.currency)}</p><p className="text-neutral-500">User {item.userId || 'Unknown'}</p></div></article>)}{!transactions.length && <p className="p-5 text-neutral-500">No trusted transaction records have been recorded yet. Payment settlement remains disabled.</p>}</section>}
+
+      {tab === 'progression' && isAdmin && <section className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]">
+          <div><p className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Progression processing</p><p className="mt-1 text-sm font-semibold text-neutral-950 dark:text-white">{progressionEnabled ? 'Enabled' : 'Disabled'}</p><p className="mt-1 text-[11px] text-neutral-500">Awards are created only from finalized quiz results. Existing records are never erased when disabled.</p></div>
+          {progressionEnabled && <button type="button" onClick={() => void turnOffProgression()} className="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-900 dark:text-red-300">Disable awards</button>}
+        </div>
+        {progressionMessage && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-xs text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">{progressionMessage}</p>}
+        <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
+          <h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Create a draft ruleset</h2>
+          <p className="mt-1 text-xs leading-5 text-neutral-500">Define event awards, levels and milestones as JSON. A draft does not award points. Activation requires an explicit confirmation and complete rules.</p>
+          <textarea value={rulesetJson} onChange={(event) => setRulesetJson(event.target.value)} rows={13} spellCheck={false} placeholder={'{\n  "name": "Approved progression rules",\n  "version": "v1",\n  "pointsByEvent": { "QUIZ_COMPLETED": 0, "QUIZ_WON": 0 },\n  "levels": [{ "level": 1, "title": "Starter", "pointsRequired": 0 }],\n  "milestones": []\n}'} className="mt-3 w-full rounded-xl border border-neutral-200 bg-neutral-50 p-3 font-mono text-[11px] leading-5 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100" />
+          <div className="mt-3 flex justify-end"><button type="button" disabled={!rulesetJson.trim()} onClick={() => void saveRuleset()} className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Save draft ruleset</button></div>
+        </div>
+        <div className="rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
+          <div className="border-b border-neutral-200 px-5 py-4 text-sm font-semibold dark:border-neutral-800">Ruleset history</div>
+          {rulesets.map((ruleset) => <article key={ruleset.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 p-4 text-xs last:border-0 dark:border-neutral-800"><div><p className="font-semibold text-neutral-950 dark:text-white">{ruleset.name} <span className="font-normal text-neutral-500">· {ruleset.version}</span></p><p className="mt-1 text-neutral-500">Status: {ruleset.status}</p></div>{ruleset.status === 'DRAFT' && <button type="button" onClick={() => void activateRuleset(ruleset)} className="rounded-lg border border-[#172D29]/20 px-3 py-2 text-xs font-semibold text-[#172D29] dark:border-[#F3B76B]/30 dark:text-[#F3B76B]">Review & activate</button>}</article>)}
+          {!rulesets.length && <p className="p-5 text-xs text-neutral-500">No progression rulesets have been created.</p>}
+        </div>
+        <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
+          <h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Process a finalized quiz</h2>
+          <p className="mt-1 text-xs text-neutral-500">Safe to retry: each participant and quiz is processed once per source event. Only verified leaderboard entries are eligible.</p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row"><input value={processQuizId} onChange={(event) => setProcessQuizId(event.target.value)} placeholder="Finalized quiz ID" className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" /><button type="button" disabled={!processQuizId.trim()} onClick={() => void processQuiz()} className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Process progression</button></div>
+        </div>
+      </section>}
 
       {tab === 'audit' && <section className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{audit.map((entry) => <article key={entry.id} className="flex flex-wrap items-center justify-between gap-2 p-4"><div><p className="font-semibold text-neutral-950 dark:text-white">{entry.action}</p><p className="mt-1 text-neutral-500">{entry.summary}</p></div><p className="text-neutral-400">{entry.actorName} · {new Date(entry.createdAtMs).toLocaleString()}</p></article>)}{!audit.length && <p className="p-5 text-neutral-500">No audit entries returned.</p>}</section>}
     </main>
