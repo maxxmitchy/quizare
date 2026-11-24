@@ -59,7 +59,7 @@ const QuizareShell: React.FC = () => {
             </main>
           ) : (
             <>
-          {activeView === 'discover' && <DiscoveryView />
+          {activeView === 'discover' && <DiscoveryView />}
           {activeView === 'quiz-details' && <QuizDetailsView />}
           {activeView === 'live-arena' && <LiveArenaView />}
           {activeView === 'results' && <ResultsLeaderboardView />}
