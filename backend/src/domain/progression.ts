@@ -58,3 +58,36 @@ export function calculateProgressionLevel(points: number, levels: LevelThreshold
 export function progressionAwardId(quizId: string, uid: string, rulesetVersion: string, event: ProgressionEvent): string {
   return `award_${quizId}_${uid}_${rulesetVersion}_${event}`.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 180);
 }
+
+export type MilestoneProgress = {
+  id: string;
+  title: string;
+  description: string;
+  event: MilestoneDefinition["event"];
+  threshold: number;
+  currentValue: number;
+  progressPercent: number;
+  earned: boolean;
+};
+
+export function calculateMilestoneProgress(
+  definitions: MilestoneDefinition[],
+  counts: { quizzesCompleted: number; quizzesWon: number },
+  earnedMilestoneIds: readonly string[],
+): MilestoneProgress[] {
+  const earned = new Set(earnedMilestoneIds);
+  return definitions.map((item) => {
+    const currentValue = item.event === "QUIZZES_WON" ? counts.quizzesWon : counts.quizzesCompleted;
+    const isEarned = earned.has(item.id);
+    return {
+      id: item.id,
+      title: item.title,
+      description: item.description,
+      event: item.event,
+      threshold: item.threshold,
+      currentValue,
+      progressPercent: isEarned ? 100 : Math.max(0, Math.min(100, Math.floor((currentValue / item.threshold) * 100))),
+      earned: isEarned,
+    };
+  });
+}
