@@ -13,7 +13,6 @@ const LiveArenaView = React.lazy(() => import('./components/LiveArenaView').then
 const ResultsLeaderboardView = React.lazy(() => import('./components/ResultsLeaderboardView').then((module) => ({ default: module.ResultsLeaderboardView })));
 const CreatorWorkspace = React.lazy(() => import('./components/CreatorWorkspace').then((module) => ({ default: module.CreatorWorkspace })));
 const ReviewModerationView = React.lazy(() => import('./components/ReviewModerationView').then((module) => ({ default: module.ReviewModerationView })));
-const DiscussionsView = React.lazy(() => import('./components/DiscussionsView').then((module) => ({ default: module.DiscussionsView })));
 const DashboardView = React.lazy(() => import('./components/DashboardView').then((module) => ({ default: module.DashboardView })));
 const PlayerProfileView = React.lazy(() => import('./components/PlayerProfileView').then((module) => ({ default: module.PlayerProfileView })));
 const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView').then((module) => ({ default: module.AdminConsoleView })));
@@ -69,7 +68,6 @@ const QuizareShell: React.FC = () => {
           {activeView === 'results' && <ResultsLeaderboardView />}
           {activeView === 'create' && <CreatorWorkspace />}
           {activeView === 'review' && <ReviewModerationView />}
-          {activeView === 'discussions' && <DiscussionsView />}
           {activeView === 'dashboard' && <DashboardView />}
           {activeView === 'profile' && <PlayerProfileView />}
           {activeView === 'admin' && <AdminConsoleView />}
