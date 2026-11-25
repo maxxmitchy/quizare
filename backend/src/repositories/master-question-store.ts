@@ -1,6 +1,5 @@
 import type { Firestore } from "firebase-admin/firestore";
 import {
-  canPublishCanonicalQuestion,
   validateCanonicalQuestionDraft,
   validateCanonicalQuestionIdentity,
   validateProtectedAnswerKey,

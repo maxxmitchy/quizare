@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Firestore } from "firebase-admin/firestore";
+import type { CanonicalQuestionDraft } from "../domain/master-question.js";
 import { MasterQuestionStore, MasterQuestionStoreError } from "./master-question-store.js";
 
 type Stored = Record<string, unknown>;
@@ -44,7 +45,7 @@ class FakeFirestore {
 const taxonomyNode = (id: string, level: string, parentId: string | null) => ({
   id, name: id, slug: id, level, parentId, active: true, sortOrder: 0, createdAtMs: 1, updatedAtMs: 1,
 });
-const validDraft = () => ({
+const validDraft = (): CanonicalQuestionDraft => ({
   questionType: "SINGLE_CHOICE" as const,
   stem: "Which medicine is commonly used to relieve mild pain?",
   options: [
@@ -109,6 +110,22 @@ describe("trusted master-question Firestore store", () => {
     assert.equal(db.documents.has("master_questions/master_question_001"), false);
     assert.equal(db.documents.has("master_questions/master_question_001/versions/1"), false);
     assert.equal(db.documents.has("master_questions/master_question_001/answer_keys/1"), false);
+  });
+
+  it("rejects an inactive taxonomy node without writing partial records", async () => {
+    const db = seededDb();
+    db.seed("question_taxonomy/pharmacology", taxonomyNode("pharmacology", "TOPIC", "pharmacy"));
+    db.documents.set("question_taxonomy/pharmacology", {
+      ...db.documents.get("question_taxonomy/pharmacology")!,
+      active: false,
+    });
+    const store = new MasterQuestionStore(db as unknown as Firestore);
+
+    await assert.rejects(
+      store.createDraft(createInput()),
+      (error: unknown) => error instanceof MasterQuestionStoreError && error.code === "TAXONOMY_HIERARCHY_MISMATCH",
+    );
+    assert.equal(db.documents.has("master_questions/master_question_001"), false);
   });
 
   it("requires an active subtopic to belong to the selected topic", async () => {
