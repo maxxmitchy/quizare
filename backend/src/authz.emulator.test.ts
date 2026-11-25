@@ -4,6 +4,7 @@ import { after, test } from "node:test";
 import request from "supertest";
 import { adminAuth, adminDb } from "./firebase.js";
 import { createApp } from "./app.js";
+import type { CanonicalQuestionDraft } from "./domain/master-question.js";
 
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 if (!authHost || !process.env.FIRESTORE_EMULATOR_HOST) {
@@ -591,7 +592,7 @@ test("canonical master-question authoring API is administrator-only and preserve
     level: "TOPIC", parentId: subjectId, active: true, sortOrder: 1, createdAtMs: Date.now(), updatedAtMs: Date.now(),
   });
 
-  const draft = {
+  const draft: CanonicalQuestionDraft = {
     questionType: "SINGLE_CHOICE",
     stem: "Which medicine is commonly used to relieve mild pain?",
     options: [
