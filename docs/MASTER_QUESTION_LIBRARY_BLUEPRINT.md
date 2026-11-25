@@ -1,6 +1,6 @@
 # QUIZARE — Master Question Library Blueprint
 
-**Status:** Canonical domain contract and validation foundation implemented on main; Firestore persistence, editorial UI, import pipeline and indexed search remain future increments.
+**Status:** Canonical domain contract and initial trusted Firestore persistence adapter implemented on main; editorial UI, review/publication workflow, import pipeline and indexed search remain future increments.
 
 ## Product goal
 Provide a centrally managed library of reviewed, publication-ready questions that quiz creators can search and add to their own quizzes in batches. This should replace repetitive manual question authoring for common topics while preserving creator control over quiz composition.
@@ -41,19 +41,23 @@ Administrators and authorized editors can create, import, edit, retire and archi
 
 ## Implementation boundary — 26 November 2026
 
-The first foundation increment defines the canonical TypeScript contract and pure validation rules in backend/src/domain/master-question.ts. It includes stable question IDs and integer versions, immutable version snapshots, stable option IDs, supported question formats, subject/topic/subtopic taxonomy, difficulty and tags, source/provenance and rights metadata, independent review state, publication state, and a separate version-bound protected answer-key contract.
+The canonical TypeScript contract and pure validation rules live in `backend/src/domain/master-question.ts`. They define stable question IDs and integer versions, immutable version snapshots, stable option IDs, supported question formats, subject/topic/subtopic taxonomy, difficulty and tags, source/provenance and rights metadata, independent review state, publication state, and a separate version-bound protected answer-key contract.
 
-The validator rejects malformed content, duplicate option identities/text, invalid taxonomy references, missing source/rights declarations, and missing licence evidence. Publication eligibility requires independent approval, a traceable source, and rights that are usable for a potentially commercial quiz platform. Non-commercial-only Creative Commons material is not automatically eligible. Taxonomy parent existence, role authorization, persistence transactions, immutable-version enforcement and reviewer conflict checks remain repository/service responsibilities and must be implemented before production use.
+The trusted Admin SDK persistence adapter lives in `backend/src/repositories/master-question-store.ts`. It atomically creates a new version-1 draft, immutable version snapshot and separate protected answer-key record. It validates content and answer-key references and checks taxonomy node shape, active state, document identity and parent relationships inside the Firestore transaction. It rejects ID collisions. Trusted read primitives keep the answer key separate from public content; the answer-key method is not a public route and callers must authorize before using it.
 
-This increment does not migrate or rewrite existing question_bank records, alter quiz snapshots, expose answer keys, deploy indexes, or write to Firebase. Existing Question Store routes continue using their current legacy record shape until a separately tested adapter/migration is introduced.
+The storage contract and compatibility policy are documented in `docs/MASTER_QUESTION_LIBRARY_STORAGE.md`. New records use the separate `master_questions` and `question_taxonomy` namespaces. Existing `question_bank` records, API response shapes, nested legacy answer keys and quiz snapshots are not migrated, dual-written, or modified. No production Firebase writes or deployment have been performed.
+
+Taxonomy administration, editing/version append workflow, reviewer assignment and decisions, publication/retirement transitions, import staging, indexed search, creator selection and quiz snapshot integration remain future service/UI increments. Firestore Security Rules continue to default-deny these new collections for browser clients; the trusted Admin SDK bypasses rules, so API authorization must be enforced before any store method is invoked or protected data is returned.
 
 ## Suggested rollout
-1. [x] Canonical taxonomy and question schema with validation tests.
-2. Admin authoring and bulk import workspace.
-3. Review and approval workflow with immutable revision records.
-4. Search, filter, preview and batch selection in quiz creation.
-5. Versioned quiz snapshots and retirement behavior.
-6. Quality analytics, duplicate detection and library growth operations.
+1. [x] Canonical question model and validation tests.
+2. [x] Trusted Firestore draft persistence, immutable initial version, protected answer-key separation, taxonomy integrity checks and legacy compatibility boundary.
+3. [ ] Admin taxonomy and authoring workspace with authenticated editor authorization.
+4. [ ] Independent version-specific review and publication workflow.
+5. [ ] Staged bulk import with preview, validation, duplicate reporting and no auto-publication.
+6. [ ] Indexed search, creator preview, multi-select and batch add.
+7. [ ] Versioned quiz snapshots and retirement behavior.
+8. [ ] Quality analytics, duplicate detection and library growth operations.
 
 ## Acceptance criteria
 - A creator can find and add a useful set of questions in minutes, not one at a time.

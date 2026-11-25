@@ -112,6 +112,30 @@ describe("trusted master-question Firestore store", () => {
     assert.equal(db.documents.has("master_questions/master_question_001/answer_keys/1"), false);
   });
 
+  it("rejects missing taxonomy nodes without writing partial records", async () => {
+    const db = seededDb();
+    db.documents.delete("question_taxonomy/pharmacology");
+    const store = new MasterQuestionStore(db as unknown as Firestore);
+
+    await assert.rejects(
+      store.createDraft(createInput()),
+      (error: unknown) => error instanceof MasterQuestionStoreError && error.code === "TAXONOMY_NOT_FOUND",
+    );
+    assert.equal(db.documents.has("master_questions/master_question_001"), false);
+  });
+
+  it("rejects a taxonomy document whose stored ID does not match its document ID", async () => {
+    const db = seededDb();
+    db.seed("question_taxonomy/pharmacy", taxonomyNode("different_subject", "SUBJECT", null));
+    const store = new MasterQuestionStore(db as unknown as Firestore);
+
+    await assert.rejects(
+      store.createDraft(createInput()),
+      (error: unknown) => error instanceof MasterQuestionStoreError && error.code === "TAXONOMY_HIERARCHY_MISMATCH",
+    );
+    assert.equal(db.documents.has("master_questions/master_question_001"), false);
+  });
+
   it("rejects an inactive taxonomy node without writing partial records", async () => {
     const db = seededDb();
     db.seed("question_taxonomy/pharmacology", taxonomyNode("pharmacology", "TOPIC", "pharmacy"));

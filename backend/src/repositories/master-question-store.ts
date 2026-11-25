@@ -46,13 +46,13 @@ const contentFromDraft = (draft: CanonicalQuestionDraft): CanonicalQuestionConte
 
 const provenanceFromDraft = (draft: CanonicalQuestionDraft) => ({ ...draft.provenance });
 
-const assertValidTaxonomyNode = (value: unknown, expectedLevel: QuestionTaxonomyNode["level"], expectedParentId: string | null) => {
+const assertValidTaxonomyNode = (value: unknown, expectedId: string, expectedLevel: QuestionTaxonomyNode["level"], expectedParentId: string | null) => {
   const validation = validateQuestionTaxonomyNode(value);
   if (!validation.valid) {
     throw new MasterQuestionStoreError("The selected taxonomy contains invalid data.", "INVALID_TAXONOMY", 422);
   }
   const node = value as QuestionTaxonomyNode;
-  if (node.level !== expectedLevel || node.parentId !== expectedParentId || node.active !== true) {
+  if (node.id !== expectedId || node.level !== expectedLevel || node.parentId !== expectedParentId || node.active !== true) {
     throw new MasterQuestionStoreError("Choose an active subject, topic and subtopic with the correct parent relationship.", "TAXONOMY_HIERARCHY_MISMATCH", 422);
   }
 };
@@ -145,14 +145,14 @@ export class MasterQuestionStore {
       if (!subject || !topic) {
         throw new MasterQuestionStoreError("The selected subject or topic does not exist.", "TAXONOMY_NOT_FOUND", 422);
       }
-      assertValidTaxonomyNode(subject, "SUBJECT", null);
-      assertValidTaxonomyNode(topic, "TOPIC", taxonomy.subjectId);
+      assertValidTaxonomyNode(subject, taxonomy.subjectId, "SUBJECT", null);
+      assertValidTaxonomyNode(topic, taxonomy.topicId, "TOPIC", taxonomy.subjectId);
       if (subtopicRef) {
         const subtopic = subtopicSnapshot?.data();
         if (!subtopic) {
           throw new MasterQuestionStoreError("The selected subtopic does not exist.", "TAXONOMY_NOT_FOUND", 422);
         }
-        assertValidTaxonomyNode(subtopic, "SUBTOPIC", taxonomy.topicId);
+        assertValidTaxonomyNode(subtopic, taxonomy.subtopicId!, "SUBTOPIC", taxonomy.topicId);
       }
 
       const version: CanonicalQuestionVersion = {

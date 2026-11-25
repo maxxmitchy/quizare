@@ -21,7 +21,7 @@ The Admin SDK adapter is the only intended persistence boundary. Firestore clien
 - Checks that subject, topic and optional subtopic exist, are valid and active, and have the exact expected parent relationship inside the same Firestore transaction.
 - Rejects stable-ID collisions rather than overwriting an existing record.
 - Provides trusted-server read primitives for the canonical record, a specific version and its protected answer key. The answer-key method is not a public route.
-- Includes adapter tests for atomic writes, taxonomy mismatch, inactive/missing hierarchy protection, ID collisions, invalid answer keys and separated reads.
+- Includes adapter tests for atomic writes, taxonomy mismatch, missing/inactive node protection, document-ID mismatch, ID collisions, invalid answer keys and separated reads.
 
 ## Compatibility and migration policy
 
