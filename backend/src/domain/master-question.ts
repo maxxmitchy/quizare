@@ -49,6 +49,7 @@ export interface CanonicalQuestionRecord extends CanonicalQuestionContent {
   updatedBy: string;
   currentReviewId?: string;
   publishedAtMs?: number;
+  publishedVersion?: number;
   retiredAtMs?: number;
   archivedAtMs?: number;
 }

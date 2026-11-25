@@ -68,7 +68,10 @@ describe("QUIZARE API foundation", () => {
     const masterCreate = await request(app).post("/v1/master-questions").send({});
     const masterRead = await request(app).get("/v1/master-questions/master_question_test");
     const masterRevision = await request(app).post("/v1/master-questions/master_question_test/revisions").send({});
-    for (const response of [list, submit, importQuestion, review, revise, masterCreate, masterRead, masterRevision]) assert.equal(response.status, 401);
+    const masterSubmit = await request(app).post("/v1/master-questions/master_question_test/submit-for-review").send({ expectedVersion: 1 });
+    const masterReview = await request(app).post("/v1/master-questions/master_question_test/review").send({ questionVersion: 1, decision: "APPROVED", note: "Reviewed." });
+    const masterPublish = await request(app).post("/v1/master-questions/master_question_test/publish").send({ expectedVersion: 1 });
+    for (const response of [list, submit, importQuestion, review, revise, masterCreate, masterRead, masterRevision, masterSubmit, masterReview, masterPublish]) assert.equal(response.status, 401);
   });
 
   it("returns only verified identity claims for a valid token", async () => {

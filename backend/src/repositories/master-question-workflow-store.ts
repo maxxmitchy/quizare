@@ -1,0 +1,219 @@
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import {
+  canPublishCanonicalQuestion,
+  validateProtectedAnswerKey,
+  type CanonicalQuestionRecord,
+  type CanonicalQuestionVersion,
+  type ProtectedCanonicalAnswerKey,
+  type QuestionReviewDecision,
+} from "../domain/master-question.js";
+
+export class MasterQuestionWorkflowError extends Error {
+  constructor(message: string, readonly code: string, readonly status: number) {
+    super(message);
+    this.name = "MasterQuestionWorkflowError";
+  }
+}
+
+const validId = (value: unknown): value is string =>
+  typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{1,127}$/.test(value);
+
+const reviewIdFor = (version: number, reviewerId: string) => `v${version}_${reviewerId}`;
+
+export interface SubmitMasterQuestionInput {
+  questionId: string;
+  expectedVersion: number;
+  actorId: string;
+}
+
+export interface DecideMasterQuestionReviewInput {
+  questionId: string;
+  questionVersion: number;
+  reviewerId: string;
+  decision: QuestionReviewDecision["decision"];
+  note: string;
+}
+
+export interface PublishMasterQuestionInput {
+  questionId: string;
+  expectedVersion: number;
+  actorId: string;
+}
+
+/**
+ * Owns the review and publication state machine. Every transition and its audit
+ * event are committed in the same Firestore transaction.
+ */
+export class MasterQuestionWorkflowStore {
+  constructor(private readonly db: Firestore, private readonly now: () => number = Date.now) {}
+
+  async submitForReview(input: SubmitMasterQuestionInput): Promise<CanonicalQuestionRecord> {
+    if (!validId(input.questionId) || !validId(input.actorId) ||
+        !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1) {
+      throw new MasterQuestionWorkflowError("A valid question, actor and expected version are required.", "INVALID_SUBMISSION", 400);
+    }
+    const now = this.now();
+    if (!Number.isSafeInteger(now) || now < 0) {
+      throw new MasterQuestionWorkflowError("The workflow clock returned an invalid timestamp.", "INVALID_TIMESTAMP", 500);
+    }
+    const questionRef = this.db.collection("master_questions").doc(input.questionId);
+    const versionRef = questionRef.collection("versions").doc(String(input.expectedVersion));
+    const auditRef = this.db.collection("audit_logs").doc();
+
+    return this.db.runTransaction(async (tx) => {
+      const [questionSnapshot, versionSnapshot] = await Promise.all([
+        tx.get(questionRef), tx.get(versionRef),
+      ]);
+      if (!questionSnapshot.exists) throw new MasterQuestionWorkflowError("The question does not exist.", "QUESTION_NOT_FOUND", 404);
+      const current = questionSnapshot.data() as CanonicalQuestionRecord;
+      if (current.version !== input.expectedVersion) {
+        throw new MasterQuestionWorkflowError("The question changed. Reload it before submitting for review.", "QUESTION_VERSION_CONFLICT", 409);
+      }
+      if (current.publicationState !== "UNPUBLISHED" ||
+          !["DRAFT", "CHANGES_REQUESTED"].includes(current.reviewState)) {
+        throw new MasterQuestionWorkflowError("Only an unpublished draft or a returned question can enter review.", "QUESTION_NOT_SUBMITTABLE", 409);
+      }
+      if (!versionSnapshot.exists) throw new MasterQuestionWorkflowError("The immutable question version is missing.", "QUESTION_VERSION_MISSING", 409);
+
+      const updated: CanonicalQuestionRecord = {
+        ...current, reviewState: "PENDING_REVIEW", updatedAtMs: now, updatedBy: input.actorId,
+      };
+      tx.update(questionRef, { reviewState: "PENDING_REVIEW", updatedAtMs: now, updatedBy: input.actorId });
+      tx.create(auditRef, {
+        actorId: input.actorId, action: "MASTER_QUESTION_SUBMITTED_FOR_REVIEW",
+        targetId: input.questionId, summary: `Submitted canonical question version ${input.expectedVersion} for independent review.`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return updated;
+    });
+  }
+
+  async decideReview(input: DecideMasterQuestionReviewInput): Promise<QuestionReviewDecision> {
+    if (!validId(input.questionId) || !validId(input.reviewerId) ||
+        !Number.isSafeInteger(input.questionVersion) || input.questionVersion < 1 ||
+        !["APPROVED", "REJECTED", "CHANGES_REQUESTED"].includes(input.decision) ||
+        typeof input.note !== "string" || input.note.trim().length < 8 || input.note.trim().length > 800) {
+      throw new MasterQuestionWorkflowError("Provide a valid version-specific decision and a review note of 8–800 characters.", "INVALID_REVIEW_DECISION", 400);
+    }
+    const now = this.now();
+    if (!Number.isSafeInteger(now) || now < 0) {
+      throw new MasterQuestionWorkflowError("The workflow clock returned an invalid timestamp.", "INVALID_TIMESTAMP", 500);
+    }
+    const questionRef = this.db.collection("master_questions").doc(input.questionId);
+    const versionRef = questionRef.collection("versions").doc(String(input.questionVersion));
+    const reviewRef = questionRef.collection("reviews").doc(reviewIdFor(input.questionVersion, input.reviewerId));
+    const auditRef = this.db.collection("audit_logs").doc();
+    const decision: QuestionReviewDecision = {
+      id: reviewRef.id,
+      questionId: input.questionId,
+      questionVersion: input.questionVersion,
+      reviewerId: input.reviewerId,
+      decision: input.decision,
+      note: input.note.trim(),
+      decidedAtMs: now,
+    };
+
+    return this.db.runTransaction(async (tx) => {
+      const [questionSnapshot, versionSnapshot, existingReview] = await Promise.all([
+        tx.get(questionRef), tx.get(versionRef), tx.get(reviewRef),
+      ]);
+      if (!questionSnapshot.exists) throw new MasterQuestionWorkflowError("The question does not exist.", "QUESTION_NOT_FOUND", 404);
+      const current = questionSnapshot.data() as CanonicalQuestionRecord;
+      if (current.version !== input.questionVersion) {
+        throw new MasterQuestionWorkflowError("This review targets an outdated question version. Reload the latest version.", "QUESTION_VERSION_CONFLICT", 409);
+      }
+      if (current.publicationState !== "UNPUBLISHED" || current.reviewState !== "PENDING_REVIEW") {
+        throw new MasterQuestionWorkflowError("Only an unpublished question awaiting review can receive a decision.", "QUESTION_NOT_PENDING", 409);
+      }
+      if (!versionSnapshot.exists) throw new MasterQuestionWorkflowError("The immutable question version is missing.", "QUESTION_VERSION_MISSING", 409);
+      const version = versionSnapshot.data() as CanonicalQuestionVersion;
+      if (version.createdBy === input.reviewerId || current.createdBy === input.reviewerId) {
+        throw new MasterQuestionWorkflowError("Authors cannot independently review their own questions.", "INDEPENDENT_REVIEW_REQUIRED", 403);
+      }
+      if (existingReview.exists) {
+        throw new MasterQuestionWorkflowError("This reviewer has already decided this question version.", "REVIEW_ALREADY_RECORDED", 409);
+      }
+
+      tx.create(reviewRef, decision);
+      tx.update(questionRef, {
+        reviewState: input.decision,
+        currentReviewId: decision.id,
+        updatedAtMs: now,
+      });
+      tx.create(auditRef, {
+        actorId: input.reviewerId, action: "MASTER_QUESTION_REVIEW_DECIDED",
+        targetId: input.questionId,
+        summary: `Version ${input.questionVersion}: ${input.decision}. ${decision.note}`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return decision;
+    });
+  }
+
+  async publish(input: PublishMasterQuestionInput): Promise<CanonicalQuestionRecord> {
+    if (!validId(input.questionId) || !validId(input.actorId) ||
+        !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1) {
+      throw new MasterQuestionWorkflowError("A valid question, actor and expected version are required.", "INVALID_PUBLICATION", 400);
+    }
+    const now = this.now();
+    if (!Number.isSafeInteger(now) || now < 0) {
+      throw new MasterQuestionWorkflowError("The workflow clock returned an invalid timestamp.", "INVALID_TIMESTAMP", 500);
+    }
+    const questionRef = this.db.collection("master_questions").doc(input.questionId);
+    const versionRef = questionRef.collection("versions").doc(String(input.expectedVersion));
+    const answerKeyRef = questionRef.collection("answer_keys").doc(String(input.expectedVersion));
+    const auditRef = this.db.collection("audit_logs").doc();
+
+    return this.db.runTransaction(async (tx) => {
+      const [questionSnapshot, versionSnapshot, answerKeySnapshot] = await Promise.all([
+        tx.get(questionRef), tx.get(versionRef), tx.get(answerKeyRef),
+      ]);
+      if (!questionSnapshot.exists) throw new MasterQuestionWorkflowError("The question does not exist.", "QUESTION_NOT_FOUND", 404);
+      const current = questionSnapshot.data() as CanonicalQuestionRecord;
+      if (current.version !== input.expectedVersion) {
+        throw new MasterQuestionWorkflowError("The question changed. Reload it before publication.", "QUESTION_VERSION_CONFLICT", 409);
+      }
+      if (!versionSnapshot.exists || !answerKeySnapshot.exists) {
+        throw new MasterQuestionWorkflowError("The exact question version or its protected answer key is missing.", "QUESTION_PUBLICATION_EVIDENCE_MISSING", 409);
+      }
+      const version = versionSnapshot.data() as CanonicalQuestionVersion;
+      const answerKey = answerKeySnapshot.data() as ProtectedCanonicalAnswerKey;
+      if (version.questionId !== input.questionId || version.version !== input.expectedVersion ||
+          answerKey.questionId !== input.questionId || answerKey.version !== input.expectedVersion ||
+          !validateProtectedAnswerKey(version.content, answerKey).valid) {
+        throw new MasterQuestionWorkflowError("The version-bound protected answer key is invalid.", "INVALID_ANSWER_KEY", 409);
+      }
+      if (current.reviewState !== "APPROVED" || !current.currentReviewId) {
+        throw new MasterQuestionWorkflowError("An independently approved review decision is required before publication.", "QUESTION_NOT_APPROVED", 409);
+      }
+      const reviewRef = questionRef.collection("reviews").doc(current.currentReviewId);
+      const reviewSnapshot = await tx.get(reviewRef);
+      if (!reviewSnapshot.exists) {
+        throw new MasterQuestionWorkflowError("The current independent review evidence is missing.", "REVIEW_EVIDENCE_MISSING", 409);
+      }
+      const review = reviewSnapshot.data() as QuestionReviewDecision;
+      if (review.questionVersion !== input.expectedVersion || review.decision !== "APPROVED" ||
+          review.reviewerId === current.createdBy || review.reviewerId === version.createdBy) {
+        throw new MasterQuestionWorkflowError("The current version does not have a valid independent approval.", "INVALID_REVIEW_EVIDENCE", 409);
+      }
+      if (!canPublishCanonicalQuestion(current)) {
+        throw new MasterQuestionWorkflowError("The question's review state, publication state, source or usage rights do not permit publication.", "QUESTION_NOT_PUBLISHABLE", 422);
+      }
+
+      const published: CanonicalQuestionRecord = {
+        ...current, publicationState: "PUBLISHED", publishedAtMs: now,
+      };
+      tx.update(questionRef, {
+        publicationState: "PUBLISHED", publishedAtMs: now, publishedVersion: input.expectedVersion,
+        updatedAtMs: now, updatedBy: input.actorId,
+      });
+      tx.create(auditRef, {
+        actorId: input.actorId, action: "MASTER_QUESTION_PUBLISHED",
+        targetId: input.questionId,
+        summary: `Published canonical question version ${input.expectedVersion}.`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return published;
+    });
+  }
+}

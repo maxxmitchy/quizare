@@ -6,10 +6,12 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { MasterQuestionStore, MasterQuestionStoreError } from "../repositories/master-question-store.js";
 import { MasterQuestionRevisionStore, MasterQuestionRevisionError } from "../repositories/master-question-revision-store.js";
+import { MasterQuestionWorkflowStore, MasterQuestionWorkflowError } from "../repositories/master-question-workflow-store.js";
 import type { CanonicalQuestionDraft } from "../domain/master-question.js";
 
 const questionStore = new MasterQuestionStore(adminDb);
 const revisionStore = new MasterQuestionRevisionStore(adminDb);
+const workflowStore = new MasterQuestionWorkflowStore(adminDb);
 export const masterQuestionsRouter = Router();
 masterQuestionsRouter.use(requireAuth, requireVerifiedEmail);
 
@@ -62,7 +64,7 @@ async function writeAudit(actor: Actor, action: string, targetId: string, summar
 }
 
 function handleStoreError(error: unknown, res: import("express").Response) {
-  if (error instanceof MasterQuestionStoreError || error instanceof MasterQuestionRevisionError) {
+  if (error instanceof MasterQuestionStoreError || error instanceof MasterQuestionRevisionError || error instanceof MasterQuestionWorkflowError) {
     fail(res, error.status, error.code, error.message);
     return true;
   }
@@ -88,6 +90,74 @@ masterQuestionsRouter.post("/", async (req, res, next) => {
     });
     await writeAudit(actor, "MASTER_QUESTION_CREATED", id, "Created a new canonical question draft.");
     return res.status(201).json({ question });
+  } catch (error) {
+    if (handleStoreError(error, res)) return;
+    next(error);
+  }
+});
+
+
+masterQuestionsRouter.post("/:questionId/submit-for-review", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!requireAdministrator(actor, res)) return;
+    if (!isObject(req.body) || !hasOnly(req.body, ["expectedVersion"]) ||
+        !Number.isSafeInteger(req.body.expectedVersion) || (req.body.expectedVersion as number) < 1) {
+      return fail(res, 400, "INVALID_SUBMISSION", "Provide only a positive expectedVersion.");
+    }
+    const question = await workflowStore.submitForReview({
+      questionId: clean(req.params.questionId, 128),
+      expectedVersion: req.body.expectedVersion as number,
+      actorId: actor.uid,
+    });
+    return res.json({ question });
+  } catch (error) {
+    if (handleStoreError(error, res)) return;
+    next(error);
+  }
+});
+
+masterQuestionsRouter.post("/:questionId/review", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    const roles = Array.isArray(actor.roles) ? actor.roles : [];
+    if (isAdmin(actor) || !roles.includes("REVIEWER")) {
+      return fail(res, 403, "INDEPENDENT_REVIEWER_REQUIRED", "A reviewer who is not an administrator must decide canonical question reviews.");
+    }
+    if (!isObject(req.body) || !hasOnly(req.body, ["questionVersion", "decision", "note"]) ||
+        !Number.isSafeInteger(req.body.questionVersion) || (req.body.questionVersion as number) < 1 ||
+        !["APPROVED", "REJECTED", "CHANGES_REQUESTED"].includes(String(req.body.decision)) ||
+        clean(req.body.note, 800).length < 8) {
+      return fail(res, 400, "INVALID_REVIEW_DECISION", "Provide a questionVersion, supported decision and review note of 8–800 characters.");
+    }
+    const decision = await workflowStore.decideReview({
+      questionId: clean(req.params.questionId, 128),
+      questionVersion: req.body.questionVersion as number,
+      reviewerId: actor.uid,
+      decision: req.body.decision as "APPROVED" | "REJECTED" | "CHANGES_REQUESTED",
+      note: clean(req.body.note, 800),
+    });
+    return res.json({ decision });
+  } catch (error) {
+    if (handleStoreError(error, res)) return;
+    next(error);
+  }
+});
+
+masterQuestionsRouter.post("/:questionId/publish", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!requireAdministrator(actor, res)) return;
+    if (!isObject(req.body) || !hasOnly(req.body, ["expectedVersion"]) ||
+        !Number.isSafeInteger(req.body.expectedVersion) || (req.body.expectedVersion as number) < 1) {
+      return fail(res, 400, "INVALID_PUBLICATION", "Provide only a positive expectedVersion.");
+    }
+    const question = await workflowStore.publish({
+      questionId: clean(req.params.questionId, 128),
+      expectedVersion: req.body.expectedVersion as number,
+      actorId: actor.uid,
+    });
+    return res.json({ question });
   } catch (error) {
     if (handleStoreError(error, res)) return;
     next(error);

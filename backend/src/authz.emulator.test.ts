@@ -99,7 +99,7 @@ async function cleanup() {
     );
     if (collectionName === "master_questions") {
       for (const question of owned) {
-        for (const subcollection of ["versions", "answer_keys"]) {
+        for (const subcollection of ["versions", "answer_keys", "reviews"]) {
           const children = await question.ref.collection(subcollection).get();
           for (let offset = 0; offset < children.docs.length; offset += 400) {
             const childBatch = adminDb.batch();
@@ -660,4 +660,140 @@ test("canonical master-question authoring API is administrator-only and preserve
   const audit = await adminDb.collection("audit_logs").where("targetId", "==", questionId).get();
   assert.equal(audit.docs.filter((entry) => entry.data().action === "MASTER_QUESTION_CREATED").length, 1);
   assert.equal(audit.docs.filter((entry) => entry.data().action === "MASTER_QUESTION_REVISED").length, 1);
+});
+
+
+test("master-question review is independent, version-bound and publication is administrator-controlled", async () => {
+  const participant = await createActor("master_workflow_participant");
+  const reviewer = await createActor("master_workflow_reviewer", ["REVIEWER"]);
+  const moderator = await createActor("master_workflow_moderator", ["MODERATOR"]);
+  const admin = await createActor("master_workflow_admin", ["ADMIN"]);
+  const adminReviewer = await createActor("master_workflow_admin_reviewer", ["ADMIN", "REVIEWER"]);
+
+  const subjectId = "mw_subject_" + suffix;
+  const topicId = "mw_topic_" + suffix;
+  await adminDb.collection("question_taxonomy").doc(subjectId).set({
+    id: subjectId, name: "Medicine", slug: "medicine-" + suffix,
+    level: "SUBJECT", parentId: null, active: true, sortOrder: 1, createdAtMs: Date.now(), updatedAtMs: Date.now(),
+  });
+  await adminDb.collection("question_taxonomy").doc(topicId).set({
+    id: topicId, name: "Therapeutics", slug: "therapeutics-" + suffix,
+    level: "TOPIC", parentId: subjectId, active: true, sortOrder: 1, createdAtMs: Date.now(), updatedAtMs: Date.now(),
+  });
+
+  const draft = {
+    questionType: "SINGLE_CHOICE",
+    stem: "Which medicine is commonly used to relieve mild pain?",
+    options: [
+      { id: "option_a", text: "Paracetamol" }, { id: "option_b", text: "Amoxicillin" },
+      { id: "option_c", text: "Omeprazole" }, { id: "option_d", text: "Metformin" },
+    ],
+    explanation: "Paracetamol is an analgesic commonly used for mild to moderate pain.",
+    difficulty: "FOUNDATIONAL",
+    taxonomy: { subjectId, topicId },
+    tags: ["analgesics"],
+    provenance: { sourceTitle: "Editorial reference", sourceReference: "Chapter 1", rightsState: "ORIGINAL" },
+  };
+  const create = async (author: Actor, rights = draft.provenance) => {
+    const response = await request(app).post("/v1/master-questions").set(auth(author)).send({
+      draft: { ...draft, provenance: rights }, correctOptionIds: ["option_a"], changeSummary: "Initial editorial submission",
+    });
+    assert.equal(response.status, 201);
+    return response.body.question.id as string;
+  };
+  const submit = async (questionId: string, version = 1) =>
+    request(app).post(`/v1/master-questions/${questionId}/submit-for-review`).set(auth(admin)).send({ expectedVersion: version });
+
+  const questionId = await create(adminReviewer);
+  const authorSelfReview = await request(app).post(`/v1/master-questions/${questionId}/review`)
+    .set(auth(adminReviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Attempted self review." });
+  assert.equal(authorSelfReview.status, 403);
+
+  const submitted = await submit(questionId);
+  assert.equal(submitted.status, 200);
+  assert.equal(submitted.body.question.reviewState, "PENDING_REVIEW");
+  const wrongVersion = await request(app).post(`/v1/master-questions/${questionId}/review`)
+    .set(auth(reviewer)).send({ questionVersion: 2, decision: "APPROVED", note: "Reviewing wrong version." });
+  assert.equal(wrongVersion.status, 409);
+  const missingNote = await request(app).post(`/v1/master-questions/${questionId}/review`)
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "short" });
+  assert.equal(missingNote.status, 400);
+
+  const denied = await Promise.all([
+    request(app).post(`/v1/master-questions/${questionId}/review`).set(auth(participant))
+      .send({ questionVersion: 1, decision: "APPROVED", note: "Not an assigned reviewer." }),
+    request(app).post(`/v1/master-questions/${questionId}/review`).set(auth(moderator))
+      .send({ questionVersion: 1, decision: "APPROVED", note: "Moderator cannot review." }),
+    request(app).post(`/v1/master-questions/${questionId}/review`).set(auth(admin))
+      .send({ questionVersion: 1, decision: "APPROVED", note: "Admin cannot replace independent review." }),
+  ]);
+  assert.deepEqual(denied.map((response) => response.status), [403, 403, 403]);
+
+  const approved = await request(app).post(`/v1/master-questions/${questionId}/review`)
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Verified clinical accuracy and provenance." });
+  assert.equal(approved.status, 200);
+  assert.equal(approved.body.decision.questionVersion, 1);
+  const duplicate = await request(app).post(`/v1/master-questions/${questionId}/review`)
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Second decision should be rejected." });
+  assert.equal(duplicate.status, 409);
+  const reviewRecord = await adminDb.collection("master_questions").doc(questionId).collection("reviews").doc("v1_" + reviewer.uid).get();
+  assert.equal(reviewRecord.data()?.decision, "APPROVED");
+  assert.equal("correctOptionIds" in approved.body.decision, false);
+
+  const reviewerCannotPublish = await request(app).post(`/v1/master-questions/${questionId}/publish`)
+    .set(auth(reviewer)).send({ expectedVersion: 1 });
+  assert.equal(reviewerCannotPublish.status, 403);
+  const moderatorCannotPublish = await request(app).post(`/v1/master-questions/${questionId}/publish`)
+    .set(auth(moderator)).send({ expectedVersion: 1 });
+  assert.equal(moderatorCannotPublish.status, 403);
+  const published = await request(app).post(`/v1/master-questions/${questionId}/publish`)
+    .set(auth(admin)).send({ expectedVersion: 1 });
+  assert.equal(published.status, 200);
+  assert.equal(published.body.question.publicationState, "PUBLISHED");
+  assert.equal(published.body.question.publishedVersion, 1);
+  assert.equal("correctOptionIds" in published.body.question, false);
+
+  const nonCommercialId = await create(admin, {
+    ...draft.provenance, rightsState: "CC_BY_NC", attributionText: "Attribution supplied.",
+  });
+  assert.equal((await submit(nonCommercialId)).status, 200);
+  const nonCommercialReview = await request(app).post(`/v1/master-questions/${nonCommercialId}/review`)
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Content is accurate and sourced." });
+  assert.equal(nonCommercialReview.status, 200);
+  const blockedRightsPublication = await request(app).post(`/v1/master-questions/${nonCommercialId}/publish`)
+    .set(auth(admin)).send({ expectedVersion: 1 });
+  assert.equal(blockedRightsPublication.status, 422);
+  assert.equal(blockedRightsPublication.body.error.code, "QUESTION_NOT_PUBLISHABLE");
+
+  const returnedId = await create(admin);
+  assert.equal((await submit(returnedId)).status, 200);
+  const returned = await request(app).post(`/v1/master-questions/${returnedId}/review`)
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "CHANGES_REQUESTED", note: "Clarify the clinical rationale." });
+  assert.equal(returned.status, 200);
+  assert.equal(returned.body.decision.decision, "CHANGES_REQUESTED");
+  const revise = await request(app).post(`/v1/master-questions/${returnedId}/revisions`).set(auth(admin)).send({
+    expectedVersion: 1,
+    draft: { ...draft, explanation: "Paracetamol is an analgesic used for mild to moderate pain." },
+    correctOptionIds: ["option_a"], changeSummary: "Clarified clinical rationale after review",
+  });
+  assert.equal(revise.status, 200);
+  assert.equal(revise.body.question.version, 2);
+  assert.equal(revise.body.question.reviewState, "DRAFT");
+  assert.equal((await submit(returnedId, 2)).status, 200);
+  const secondVersionReview = await request(app).post(`/v1/master-questions/${returnedId}/review`)
+    .set(auth(reviewer)).send({ questionVersion: 2, decision: "APPROVED", note: "Version two now meets the review standard." });
+  assert.equal(secondVersionReview.status, 200);
+  const publishVersionTwo = await request(app).post(`/v1/master-questions/${returnedId}/publish`)
+    .set(auth(admin)).send({ expectedVersion: 2 });
+  assert.equal(publishVersionTwo.status, 200);
+  assert.equal(publishVersionTwo.body.question.publishedVersion, 2);
+  const versionOneReview = await adminDb.collection("master_questions").doc(returnedId).collection("reviews").doc("v1_" + reviewer.uid).get();
+  const versionTwoReview = await adminDb.collection("master_questions").doc(returnedId).collection("reviews").doc("v2_" + reviewer.uid).get();
+  assert.equal(versionOneReview.data()?.decision, "CHANGES_REQUESTED");
+  assert.equal(versionTwoReview.data()?.decision, "APPROVED");
+
+  const workflowAudit = await adminDb.collection("audit_logs").where("targetId", "==", questionId).get();
+  assert.ok(workflowAudit.docs.some((entry) => entry.data().action === "MASTER_QUESTION_SUBMITTED_FOR_REVIEW"));
+  assert.ok(workflowAudit.docs.some((entry) => entry.data().action === "MASTER_QUESTION_REVIEW_DECIDED"));
+  assert.ok(workflowAudit.docs.some((entry) => entry.data().action === "MASTER_QUESTION_PUBLISHED"));
 });
