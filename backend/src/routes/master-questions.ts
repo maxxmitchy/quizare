@@ -121,8 +121,8 @@ masterQuestionsRouter.post("/:questionId/review", async (req, res, next) => {
   try {
     const actor = req.firebaseUser!;
     const roles = Array.isArray(actor.roles) ? actor.roles : [];
-    if (isAdmin(actor) || !roles.includes("REVIEWER")) {
-      return fail(res, 403, "INDEPENDENT_REVIEWER_REQUIRED", "A reviewer who is not an administrator must decide canonical question reviews.");
+    if (isAdmin(actor) || !roles.includes("REVIEWER") || roles.includes("MODERATOR")) {
+      return fail(res, 403, "INDEPENDENT_REVIEWER_REQUIRED", "A reviewer-only account must decide canonical question reviews; administrators and moderators cannot substitute.");
     }
     if (!isObject(req.body) || !hasOnly(req.body, ["questionVersion", "decision", "note"]) ||
         !Number.isSafeInteger(req.body.questionVersion) || (req.body.questionVersion as number) < 1 ||

@@ -611,7 +611,7 @@ test("canonical master-question authoring API is administrator-only and preserve
     request(app).post("/v1/master-questions").set(auth(reviewer)).send(payload),
     request(app).post("/v1/master-questions").set(auth(moderator)).send(payload),
   ]);
-  assert.deepEqual(denied.map((response) => response.status), [403, 403, 403]);
+  assert.deepEqual(denied.map((response) => response.status), [403, 403, 403, 403]);
 
   const invalidExtraField = await request(app).post("/v1/master-questions").set(auth(admin)).send({
     ...payload, reviewState: "APPROVED",
@@ -666,6 +666,7 @@ test("canonical master-question authoring API is administrator-only and preserve
 test("master-question review is independent, version-bound and publication is administrator-controlled", async () => {
   const participant = await createActor("master_workflow_participant");
   const reviewer = await createActor("master_workflow_reviewer", ["REVIEWER"]);
+  const moderatorReviewer = await createActor("master_workflow_moderator_reviewer", ["MODERATOR", "REVIEWER"]);
   const moderator = await createActor("master_workflow_moderator", ["MODERATOR"]);
   const admin = await createActor("master_workflow_admin", ["ADMIN"]);
   const adminReviewer = await createActor("master_workflow_admin_reviewer", ["ADMIN", "REVIEWER"]);
@@ -734,6 +735,8 @@ test("master-question review is independent, version-bound and publication is ad
       .send({ questionVersion: 1, decision: "APPROVED", note: "Moderator cannot review." }),
     request(app).post(`/v1/master-questions/${questionId}/review`).set(auth(admin))
       .send({ questionVersion: 1, decision: "APPROVED", note: "Admin cannot replace independent review." }),
+    request(app).post(`/v1/master-questions/${questionId}/review`).set(auth(moderatorReviewer))
+      .send({ questionVersion: 1, decision: "APPROVED", note: "A moderator cannot act as the independent reviewer." }),
   ]);
   assert.deepEqual(denied.map((response) => response.status), [403, 403, 403]);
 
