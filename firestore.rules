@@ -413,6 +413,22 @@ service cloud.firestore {
       }
     }
 
+
+    // The canonical question library is accessed only through authenticated,
+    // role-checked trusted API endpoints. Browser clients must never read
+    // canonical question content, immutable versions, taxonomy or answer keys.
+    match /question_taxonomy/{nodeId} {
+      allow read, write: if false;
+    }
+
+    match /master_questions/{questionId} {
+      allow read, write: if false;
+
+      match /{nestedCollection}/{nestedDocument} {
+        allow read, write: if false;
+      }
+    }
+
     match /achievements/{achievementId} {
       allow get: if isValidId(achievementId) && isSignedIn();
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());

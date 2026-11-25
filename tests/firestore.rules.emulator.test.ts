@@ -400,3 +400,59 @@ test('authenticated clients cannot modify question pools, answer keys, or invita
     inviteCode: 'CLIENT1', createdAt: serverTimestamp(),
   }));
 });
+
+
+test('browser clients cannot read or mutate master questions, versions, protected answer keys or taxonomy', async () => {
+  const db = userDb('quiz_creator');
+  const adminDb = env.authenticatedContext('library_admin', {
+    email: 'library_admin@example.com',
+    email_verified: true,
+    admin: true,
+  }).firestore();
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    const privileged = context.firestore();
+    await setDoc(doc(privileged, 'question_taxonomy/pharmacy'), {
+      id: 'pharmacy', name: 'Pharmacy', slug: 'pharmacy', level: 'SUBJECT',
+      parentId: null, active: true, sortOrder: 0, createdAtMs: 1, updatedAtMs: 1,
+    });
+    await setDoc(doc(privileged, 'master_questions/q1'), {
+      id: 'q1', version: 1, stem: 'Private canonical question',
+      reviewState: 'DRAFT', publicationState: 'UNPUBLISHED',
+    });
+    await setDoc(doc(privileged, 'master_questions/q1/versions/1'), {
+      questionId: 'q1', version: 1, content: { stem: 'Private canonical question' },
+    });
+    await setDoc(doc(privileged, 'master_questions/q1/answer_keys/1'), {
+      questionId: 'q1', version: 1, correctOptionIds: ['b'],
+    });
+  });
+
+  await assertFails(getDoc(doc(db, 'question_taxonomy/pharmacy')));
+  await assertFails(getDocs(collection(db, 'question_taxonomy')));
+  await assertFails(setDoc(doc(db, 'question_taxonomy/forged'), {
+    id: 'forged', name: 'Forged', slug: 'forged', level: 'SUBJECT',
+    parentId: null, active: true, sortOrder: 0, createdAtMs: 1, updatedAtMs: 1,
+  }));
+
+  await assertFails(getDoc(doc(db, 'master_questions/q1')));
+  await assertFails(getDocs(collection(db, 'master_questions')));
+  await assertFails(getDoc(doc(db, 'master_questions/q1/versions/1')));
+  await assertFails(getDocs(collection(db, 'master_questions/q1/versions')));
+  await assertFails(getDoc(doc(db, 'master_questions/q1/answer_keys/1')));
+  await assertFails(getDocs(collection(db, 'master_questions/q1/answer_keys')));
+
+  await assertFails(setDoc(doc(db, 'master_questions/forged'), {
+    id: 'forged', version: 1, stem: 'Client-forged question',
+  }));
+  await assertFails(setDoc(doc(db, 'master_questions/q1/versions/2'), {
+    questionId: 'q1', version: 2,
+  }));
+  await assertFails(setDoc(doc(db, 'master_questions/q1/answer_keys/2'), {
+    questionId: 'q1', version: 2, correctOptionIds: ['a'],
+  }));
+
+  // Even a client carrying an ADMIN custom claim cannot bypass the API boundary.
+  await assertFails(getDoc(doc(adminDb, 'master_questions/q1')));
+  await assertFails(getDoc(doc(adminDb, 'question_taxonomy/pharmacy')));
+});

@@ -138,3 +138,10 @@ test('Question bank documents and protected answer keys are server-only', () => 
   assert.match(bank, /match \/answer_key\/\{keyId\}/);
   assert.match(bank, /allow get, list, create, update, delete: if false/);
 });
+
+
+test('Master question library and taxonomy are inaccessible to browser clients', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  assert.match(rules, /match \/question_taxonomy\/\{nodeId\} \{\\s*allow read, write: if false;/);
+  assert.match(rules, /match \/master_questions\/\{questionId\} \{[\\s\\S]*?allow read, write: if false;[\\s\\S]*?match \/\{nestedCollection\}\/\{nestedDocument\} \{\\s*allow read, write: if false;/);
+});
