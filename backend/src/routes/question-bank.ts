@@ -3,6 +3,7 @@ import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+import { matchesQuestionBankSearch } from "../domain/question-bank-search.js";
 
 export const questionBankRouter = Router();
 questionBankRouter.use(requireAuth, requireVerifiedEmail);
@@ -82,11 +83,7 @@ questionBankRouter.get("/", async (req, res, next) => {
       if (status && (ownOnly || isModerator(user)) && data.status !== status) return false;
       if (categoryId && data.categoryId !== categoryId) return false;
       if (difficulty && data.difficulty !== difficulty) return false;
-      if (search) {
-        const searchable = [data.prompt, data.topicTag, data.categoryName, ...(Array.isArray(data.options) ? data.options : [])]
-          .map((value) => String(value ?? "").toLocaleLowerCase()).join(" ");
-        if (!searchable.includes(search)) return false;
-      }
+      if (search && !matchesQuestionBankSearch(data, search)) return false;
       return true;
     };
 
