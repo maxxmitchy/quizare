@@ -683,7 +683,7 @@ test("master-question review is independent, version-bound and publication is ad
     level: "TOPIC", parentId: subjectId, active: true, sortOrder: 1, createdAtMs: Date.now(), updatedAtMs: Date.now(),
   });
 
-  const draft = {
+  const draft: CanonicalQuestionDraft = {
     questionType: "SINGLE_CHOICE",
     stem: "Which medicine is commonly used to relieve mild pain?",
     options: [
