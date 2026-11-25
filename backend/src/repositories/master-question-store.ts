@@ -192,7 +192,7 @@ export class MasterQuestionStore {
    * This method is intentionally a trusted-server primitive, not a public route.
    * Callers must complete authorization before returning the result to a client.
    */
-  async getProtectedAnswerKey(questionId: string, version: number): Promise<ProtectedCanonicalAnswerKey | null> {
+  async listVersions(questionId: string): Promise<CanonicalQuestionVersion[]> {\n    if (!validId(questionId)) return [];\n    const snapshot = await this.db.collection("master_questions").doc(questionId)\n      .collection("versions").orderBy("version", "asc").limit(100).get();\n    return snapshot.docs.map((doc) => doc.data() as CanonicalQuestionVersion);\n  }\n\n  async getProtectedAnswerKey(questionId: string, version: number): Promise<ProtectedCanonicalAnswerKey | null> {
     if (!validId(questionId) || !Number.isSafeInteger(version) || version < 1) return null;
     const snapshot = await this.db.collection("master_questions").doc(questionId)
       .collection("answer_keys").doc(String(version)).get();

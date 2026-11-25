@@ -1,6 +1,6 @@
 # QUIZARE — Master Question Library Blueprint
 
-**Status:** Canonical schema, trusted draft persistence, administrator-only taxonomy API and immutable draft revision persistence implemented on main; authoring HTTP endpoints/UI, independent review/publication workflow, import pipeline and indexed search remain future increments.
+**Status:** Canonical schema, trusted draft and immutable revision persistence, administrator-only taxonomy and authoring APIs implemented on main; authoring UI, independent review/publication workflow, import pipeline and indexed search remain future increments.
 
 ## Product goal
 Provide a centrally managed library of reviewed, publication-ready questions that quiz creators can search and add to their own quizzes in batches. This should replace repetitive manual question authoring for common topics while preserving creator control over quiz composition.
@@ -49,7 +49,7 @@ The immutable revision adapter lives in `backend/src/repositories/master-questio
 
 Taxonomy administration lives in `backend/src/routes/question-taxonomy.ts`, with administrator-only authorization, hierarchy validation and audit records. The storage contract and compatibility policy are documented in `docs/MASTER_QUESTION_LIBRARY_STORAGE.md`. New records use the separate `master_questions` and `question_taxonomy` namespaces. Existing `question_bank` records, API response shapes, nested legacy answer keys and quiz snapshots are not migrated, dual-written, or modified. No production Firebase writes or deployment have been performed.
 
-The revision adapter has focused tests for append-only version/key creation, stale-version conflicts and protection against in-place edits to published questions. The authoring HTTP endpoints/UI, independent reviewer assignment and decisions, publication/retirement transitions, import staging, indexed search, creator selection and quiz snapshot integration remain future increments. Firestore Security Rules default-deny the new collections for browser clients; trusted Admin SDK routes must authorize before invoking store methods or returning protected data.
+The revision adapter has focused tests for append-only version/key creation, stale-version conflicts and protection against in-place edits to published questions. The administrator-only authoring API is mounted at `/v1/master-questions`: it creates drafts, retrieves a question and its version history, and appends revisions. Request payloads use strict allowlists, and API responses never include protected answer keys. The emulator authorization test covers role denial, creation, retrieval, version history, revision, stale revision rejection and audit records. The authoring UI, independent reviewer assignment and decisions, publication/retirement transitions, import staging, indexed search, creator selection and quiz snapshot integration remain future increments. Firestore Security Rules default-deny the new collections for browser clients; trusted Admin SDK routes must authorize before invoking store methods or returning protected data.
 
 ## Suggested rollout
 1. [x] Canonical question model and validation tests.

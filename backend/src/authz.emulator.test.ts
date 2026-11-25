@@ -14,7 +14,7 @@ const app = createApp();
 const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
-  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods",
+  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods",
   "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results",
 ];
 
@@ -97,7 +97,7 @@ async function cleanup() {
       createdUids.includes(String(doc.data().moderatorId ?? "")) ||
       doc.id.endsWith(suffix) || doc.id.includes(suffix)
     );
-    if (collectionName === "quizzes") {
+    if (collectionName === "master_questions") {\n      for (const question of owned) {\n        for (const subcollection of ["versions", "answer_keys"]) {\n          const children = await question.ref.collection(subcollection).get();\n          for (let offset = 0; offset < children.docs.length; offset += 400) {\n            const childBatch = adminDb.batch();\n            children.docs.slice(offset, offset + 400).forEach((doc) => childBatch.delete(doc.ref));\n            await childBatch.commit();\n          }\n        }\n      }\n    }\n    if (collectionName === "quizzes") {
       for (const quiz of owned) {
         for (const subcollection of ["questions", "answer_keys"]) {
           const children = await quiz.ref.collection(subcollection).get();
@@ -559,4 +559,93 @@ test("question taxonomy API is administrator-only, validates hierarchy and audit
   const audit = await adminDb.collection("audit_logs").where("actorId", "==", admin.uid).get();
   assert.equal(audit.docs.filter((entry) => entry.data().action === "QUESTION_TAXONOMY_CREATED").length, 2);
   assert.equal(audit.docs.filter((entry) => entry.data().action === "QUESTION_TAXONOMY_UPDATED").length, 2);
+});
+
+
+test("canonical master-question authoring API is administrator-only and preserves protected version history", async () => {
+  const participant = await createActor("master_author_participant");
+  const reviewer = await createActor("master_author_reviewer", ["REVIEWER"]);
+  const moderator = await createActor("master_author_moderator", ["MODERATOR"]);
+  const admin = await createActor("master_author_admin", ["ADMIN"]);
+
+  const subjectId = "mq_subject_" + suffix;
+  const topicId = "mq_topic_" + suffix;
+  await adminDb.collection("question_taxonomy").doc(subjectId).set({
+    id: subjectId, name: "Pharmacy", slug: "pharmacy-" + suffix,
+    level: "SUBJECT", parentId: null, active: true, sortOrder: 1, createdAtMs: Date.now(), updatedAtMs: Date.now(),
+  });
+  await adminDb.collection("question_taxonomy").doc(topicId).set({
+    id: topicId, name: "Pharmacology", slug: "pharmacology-" + suffix,
+    level: "TOPIC", parentId: subjectId, active: true, sortOrder: 1, createdAtMs: Date.now(), updatedAtMs: Date.now(),
+  });
+
+  const draft = {
+    questionType: "SINGLE_CHOICE",
+    stem: "Which medicine is commonly used to relieve mild pain?",
+    options: [
+      { id: "option_a", text: "Paracetamol" }, { id: "option_b", text: "Amoxicillin" },
+      { id: "option_c", text: "Omeprazole" }, { id: "option_d", text: "Metformin" },
+    ],
+    explanation: "Paracetamol is an analgesic commonly used for mild to moderate pain.",
+    difficulty: "FOUNDATIONAL",
+    taxonomy: { subjectId, topicId },
+    tags: ["analgesics"],
+    provenance: { sourceTitle: "Editorial reference", sourceReference: "Chapter 1", rightsState: "ORIGINAL" },
+  };
+  const payload = { draft, correctOptionIds: ["option_a"], changeSummary: "Initial editorial submission" };
+
+  const denied = await Promise.all([
+    request(app).post("/v1/master-questions").set(auth(participant)).send(payload),
+    request(app).post("/v1/master-questions").set(auth(reviewer)).send(payload),
+    request(app).post("/v1/master-questions").set(auth(moderator)).send(payload),
+  ]);
+  assert.deepEqual(denied.map((response) => response.status), [403, 403, 403]);
+
+  const invalidExtraField = await request(app).post("/v1/master-questions").set(auth(admin)).send({
+    ...payload, reviewState: "APPROVED",
+  });
+  assert.equal(invalidExtraField.status, 400);
+
+  const created = await request(app).post("/v1/master-questions").set(auth(admin)).send(payload);
+  assert.equal(created.status, 201);
+  const questionId = created.body.question.id as string;
+  assert.equal(created.body.question.version, 1);
+  assert.equal(created.body.question.reviewState, "DRAFT");
+  assert.equal(created.body.question.publicationState, "UNPUBLISHED");
+  assert.equal("correctOptionIds" in created.body.question, false);
+
+  const read = await request(app).get("/v1/master-questions/" + questionId).set(auth(admin));
+  assert.equal(read.status, 200);
+  assert.equal("correctOptionIds" in read.body.question, false);
+  const initialVersions = await request(app).get("/v1/master-questions/" + questionId + "/versions").set(auth(admin));
+  assert.equal(initialVersions.status, 200);
+  assert.equal(initialVersions.body.versions.length, 1);
+  assert.equal("correctOptionIds" in initialVersions.body.versions[0], false);
+
+  const revision = await request(app).post("/v1/master-questions/" + questionId + "/revisions")
+    .set(auth(admin)).send({
+      expectedVersion: 1,
+      draft: { ...draft, explanation: "Paracetamol is an analgesic used for mild to moderate pain." },
+      correctOptionIds: ["option_b"],
+      changeSummary: "Clarified the explanation for learners",
+    });
+  assert.equal(revision.status, 200);
+  assert.equal(revision.body.question.version, 2);
+  assert.equal(revision.body.question.reviewState, "DRAFT");
+
+  const staleRevision = await request(app).post("/v1/master-questions/" + questionId + "/revisions")
+    .set(auth(admin)).send({ ...payload, expectedVersion: 1 });
+  assert.equal(staleRevision.status, 409);
+  assert.equal(staleRevision.body.error.code, "QUESTION_VERSION_CONFLICT");
+
+  const versions = await request(app).get("/v1/master-questions/" + questionId + "/versions").set(auth(admin));
+  assert.equal(versions.body.versions.length, 2);
+  const originalKey = await adminDb.collection("master_questions").doc(questionId).collection("answer_keys").doc("1").get();
+  const revisedKey = await adminDb.collection("master_questions").doc(questionId).collection("answer_keys").doc("2").get();
+  assert.deepEqual(originalKey.data()?.correctOptionIds, ["option_a"]);
+  assert.deepEqual(revisedKey.data()?.correctOptionIds, ["option_b"]);
+
+  const audit = await adminDb.collection("audit_logs").where("targetId", "==", questionId).get();
+  assert.equal(audit.docs.filter((entry) => entry.data().action === "MASTER_QUESTION_CREATED").length, 1);
+  assert.equal(audit.docs.filter((entry) => entry.data().action === "MASTER_QUESTION_REVISED").length, 1);
 });
