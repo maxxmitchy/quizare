@@ -416,6 +416,15 @@ test('browser clients cannot read or mutate master questions, versions, protecte
       id: 'pharmacy', name: 'Pharmacy', slug: 'pharmacy', level: 'SUBJECT',
       parentId: null, active: true, sortOrder: 0, createdAtMs: 1, updatedAtMs: 1,
     });
+    await setDoc(doc(privileged, 'master_question_imports/import_batch'), {
+      id: 'import_batch', actorId: 'library_admin', status: 'PREVIEWED',
+    });
+    await setDoc(doc(privileged, 'master_question_imports/import_batch/rows/0002'), {
+      rowNumber: 2, status: 'READY', draft: { stem: 'Private staged question' },
+    });
+    await setDoc(doc(privileged, 'master_question_imports/import_batch/protected_answer_keys/0002'), {
+      rowNumber: 2, correctOptionIds: ['option_a'],
+    });
     await setDoc(doc(privileged, 'master_questions/q1'), {
       id: 'q1', version: 1, stem: 'Private canonical question',
       reviewState: 'DRAFT', publicationState: 'UNPUBLISHED',
@@ -435,6 +444,11 @@ test('browser clients cannot read or mutate master questions, versions, protecte
     parentId: null, active: true, sortOrder: 0, createdAtMs: 1, updatedAtMs: 1,
   }));
 
+  await assertFails(getDoc(doc(db, 'master_question_imports/import_batch')));
+  await assertFails(getDocs(collection(db, 'master_question_imports')));
+  await assertFails(getDoc(doc(db, 'master_question_imports/import_batch/rows/0002')));
+  await assertFails(getDoc(doc(db, 'master_question_imports/import_batch/protected_answer_keys/0002')));
+  await assertFails(getDoc(doc(adminDb, 'master_question_imports/import_batch')));
   await assertFails(getDoc(doc(db, 'master_questions/q1')));
   await assertFails(getDocs(collection(db, 'master_questions')));
   await assertFails(getDoc(doc(db, 'master_questions/q1/versions/1')));

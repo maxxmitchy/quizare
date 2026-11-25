@@ -15,7 +15,7 @@ const app = createApp();
 const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
-  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods",
+  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods",
   "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results",
 ];
 
@@ -98,7 +98,7 @@ async function cleanup() {
       createdUids.includes(String(doc.data().moderatorId ?? "")) ||
       doc.id.endsWith(suffix) || doc.id.includes(suffix)
     );
-    if (collectionName === "master_questions") {
+    if (collectionName === "master_question_imports") {\n      for (const batchDoc of owned) {\n        for (const subcollection of ["rows", "protected_answer_keys"]) {\n          const children = await batchDoc.ref.collection(subcollection).get();\n          for (let offset = 0; offset < children.docs.length; offset += 400) {\n            const childBatch = adminDb.batch();\n            children.docs.slice(offset, offset + 400).forEach((doc) => childBatch.delete(doc.ref));\n            await childBatch.commit();\n          }\n        }\n      }\n    }\n    if (collectionName === "master_questions") {
       for (const question of owned) {
         for (const subcollection of ["versions", "answer_keys", "reviews"]) {
           const children = await question.ref.collection(subcollection).get();
@@ -810,4 +810,32 @@ test("master-question review is independent, version-bound and publication is ad
   assert.ok(workflowAudit.docs.some((entry) => entry.data().action === "MASTER_QUESTION_SUBMITTED_FOR_REVIEW"));
   assert.ok(workflowAudit.docs.some((entry) => entry.data().action === "MASTER_QUESTION_REVIEW_DECIDED"));
   assert.ok(workflowAudit.docs.some((entry) => entry.data().action === "MASTER_QUESTION_PUBLISHED"));
+});
+
+test("master-question CSV import preview is administrator-only and never creates published questions", async () => {
+  const admin = await createActor("importadministrator", ["ADMIN"]);
+  const participant = await createActor("importparticipant");
+  const csv = [
+    "questionType,stem,optionA,optionB,optionC,optionD,optionE,optionF,optionG,optionH,correctOptions,explanation,difficulty,subjectId,topicId,subtopicId,tags,sourceTitle,sourceUrl,sourceReference,authorOrPublisher,rightsState,licenceName,licenceUrl,attributionText,permissionEvidenceRef",
+    "SINGLE_CHOICE,Which medicine is commonly used to relieve mild pain?,Paracetamol,Amoxicillin,Metformin,Insulin,,,,,A,Paracetamol is an analgesic used for mild to moderate pain.,FOUNDATIONAL,pharmacology,analgesics,,pain|analgesia,WHO Model Formulary,,,WHO,PUBLIC_DOMAIN,,,,",
+  ].join("\n");
+  const denied = await request(app).post("/v1/master-questions/imports/preview")
+    .set(auth(participant)).set("Content-Type", "text/csv").send(csv);
+  assert.equal(denied.status, 403);
+
+  const preview = await request(app).post("/v1/master-questions/imports/preview")
+    .set(auth(admin)).set("Content-Type", "text/csv").query({ sourceName: "pharmacology.csv" }).send(csv);
+  assert.equal(preview.status, 201);
+  assert.deepEqual(preview.body.counts, { total: 1, ready: 1, invalid: 0, duplicate: 0 });
+  assert.equal(preview.body.publicationState, "NOT_CREATED");
+  assert.equal("correctOptionIds" in preview.body.rows[0], false);
+  const batch = await adminDb.collection("master_question_imports").doc(preview.body.batchId).get();
+  assert.equal(batch.data()?.status, "PREVIEWED");
+  const row = await batch.ref.collection("rows").doc("0002").get();
+  assert.equal(row.data()?.status, "READY");
+  assert.equal("correctOptionIds" in (row.data() ?? {}), false);
+  const protectedKey = await batch.ref.collection("protected_answer_keys").doc("0002").get();
+  assert.deepEqual(protectedKey.data()?.correctOptionIds, ["option_a"]);
+  const questions = await adminDb.collection("master_questions").where("createdBy", "==", admin.uid).get();
+  assert.equal(questions.size, 0);
 });

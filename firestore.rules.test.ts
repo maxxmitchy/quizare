@@ -147,3 +147,11 @@ test('Master question library and taxonomy are inaccessible to browser clients',
   assert.ok(rules.includes("match /{nestedCollection}/{nestedDocument}"));
   assert.equal((rules.match(/allow read, write: if false;/g) ?? []).length >= 3, true);
 });
+
+
+test('Master question import batches and protected row answer keys are server-only', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  const imports = rules.match(/match \/master_question_imports\/\{batchId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  assert.match(imports, /allow read, write: if false;/);
+  assert.match(imports, /match \/\{nestedCollection\}\/\{nestedDocument\}/);
+});

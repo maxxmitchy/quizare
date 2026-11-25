@@ -3,13 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsx --test src/firebase.test.ts src/app.test.ts src/domain/quiz-lifecycle.test.ts src/domain/profile.test.ts src/domain/attempt-scoring.test.ts src/domain/results.test.ts src/domain/progression.test.ts src/domain/firestore-queries.test.ts src/domain/question-bank-search.test.ts src/domain/master-question.test.ts src/repositories/master-question-store.test.ts src/repositories/master-question-revision-store.test.ts src/repositories/question-taxonomy-store.test.ts src/domain/result-visibility.test.ts",
+    "test": "tsx --test src/firebase.test.ts src/app.test.ts src/domain/quiz-lifecycle.test.ts src/domain/profile.test.ts src/domain/attempt-scoring.test.ts src/domain/results.test.ts src/domain/progression.test.ts src/domain/firestore-queries.test.ts src/domain/question-bank-search.test.ts src/domain/master-question.test.ts src/domain/master-question-import.test.ts src/repositories/master-question-store.test.ts src/repositories/master-question-revision-store.test.ts src/repositories/question-taxonomy-store.test.ts src/domain/result-visibility.test.ts",
     "seed:categories": "tsx scripts/seed-categories.ts",
     "admin:bootstrap": "tsx scripts/bootstrap-admin.ts",
     "test:authz": "tsx --test src/authz.emulator.test.ts"

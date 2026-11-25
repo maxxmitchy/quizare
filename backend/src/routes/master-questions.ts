@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Router, type Request } from "express";
+import { Router, text, type Request } from "express";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
@@ -8,10 +8,13 @@ import { MasterQuestionStore, MasterQuestionStoreError } from "../repositories/m
 import { MasterQuestionRevisionStore, MasterQuestionRevisionError } from "../repositories/master-question-revision-store.js";
 import { MasterQuestionWorkflowStore, MasterQuestionWorkflowError } from "../repositories/master-question-workflow-store.js";
 import type { CanonicalQuestionDraft } from "../domain/master-question.js";
+import { parseMasterQuestionCsv } from "../domain/master-question-import.js";
+import { MasterQuestionImportStore } from "../repositories/master-question-import-store.js";
 
 const questionStore = new MasterQuestionStore(adminDb);
 const revisionStore = new MasterQuestionRevisionStore(adminDb);
 const workflowStore = new MasterQuestionWorkflowStore(adminDb);
+const importStore = new MasterQuestionImportStore(adminDb);
 export const masterQuestionsRouter = Router();
 masterQuestionsRouter.use(requireAuth, requireVerifiedEmail);
 
@@ -70,6 +73,59 @@ function handleStoreError(error: unknown, res: import("express").Response) {
   }
   return false;
 }
+
+
+/**
+ * CSV preview persists a reviewable import batch, but deliberately creates no
+ * canonical questions. Correct answers are stored in a separate protected path.
+ */
+masterQuestionsRouter.post("/imports/preview", text({ type: ["text/csv", "text/plain"], limit: "1mb" }), async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!requireAdministrator(actor, res)) return;
+    if (typeof req.body !== "string" || (req.query.sourceName !== undefined && typeof req.query.sourceName !== "string")) {
+      return fail(res, 400, "INVALID_IMPORT_PAYLOAD", "Send a raw text/csv request body and an optional sourceName query parameter.");
+    }
+    const parsed = parseMasterQuestionCsv(req.body);
+    if (!parsed.validCsv) {
+      return res.status(422).json({ error: { code: "INVALID_CSV", message: "The CSV could not be previewed.", issues: parsed.issues } });
+    }
+    const batchId = "mqi_" + randomUUID().replaceAll("-", "");
+    const preview = await importStore.createPreview({
+      batchId,
+      actorId: actor.uid,
+      sourceName: clean(req.query.sourceName || "question-import.csv", 120),
+      rows: parsed.rows,
+    });
+    await writeAudit(actor, "MASTER_QUESTION_IMPORT_PREVIEWED", batchId,
+      `Previewed ${preview.counts.total} rows: ${preview.counts.ready} ready, ${preview.counts.invalid} invalid, ${preview.counts.duplicate} duplicate.`);
+    return res.status(201).json({
+      batchId: preview.batchId,
+      status: "PREVIEWED",
+      counts: preview.counts,
+      rows: parsed.rows.map((row) => ({
+        rowNumber: row.rowNumber,
+        status: row.status,
+        stem: row.draft.stem,
+        questionType: row.draft.questionType,
+        options: row.draft.options,
+        explanation: row.draft.explanation,
+        difficulty: row.draft.difficulty,
+        taxonomy: row.draft.taxonomy,
+        tags: row.draft.tags,
+        provenance: row.draft.provenance,
+        issues: row.issues,
+      })),
+      publicationState: "NOT_CREATED",
+    });
+  } catch (error) {
+    if (error instanceof Error && "status" in error && "code" in error &&
+        typeof error.status === "number" && typeof error.code === "string") {
+      return fail(res, error.status, error.code, error.message);
+    }
+    next(error);
+  }
+});
 
 masterQuestionsRouter.post("/", async (req, res, next) => {
   try {
