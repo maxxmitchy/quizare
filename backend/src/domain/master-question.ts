@@ -163,7 +163,7 @@ export function validateCanonicalQuestionDraft(input: unknown): ValidationResult
     if (input.provenance.rightsState === "LICENSED" && (!hasText(input.provenance.licenceName) || !hasText(input.provenance.permissionEvidenceRef))) {
       add("provenance", "LICENSE_EVIDENCE_REQUIRED", "Licensed material requires a licence name and permission evidence reference.");
     }
-    if (input.provenance.rightsState === "CC_BY_NC" && !hasText(input.provenance.attributionText)) add("provenance.attributionText", "ATTRIBUTION_REQUIRED", "Attribution text is required for this licence.");
+    if (["CC_BY", "CC_BY_SA", "CC_BY_NC"].includes(String(input.provenance.rightsState)) && !hasText(input.provenance.attributionText)) add("provenance.attributionText", "ATTRIBUTION_REQUIRED", "Attribution text is required for Creative Commons material.");
   }
   return { valid: issues.length === 0, issues };
 }
@@ -193,7 +193,10 @@ export function canPublishCanonicalQuestion(
   return record.reviewState === "APPROVED" &&
     record.publicationState === "UNPUBLISHED" &&
     PUBLISHABLE_RIGHTS.includes(record.provenance.rightsState) &&
-    hasText(record.provenance.sourceTitle);
+    hasText(record.provenance.sourceTitle) &&
+    (record.provenance.rightsState !== "LICENSED" ||
+      (hasText(record.provenance.licenceName) && hasText(record.provenance.permissionEvidenceRef))) &&
+    (!["CC_BY", "CC_BY_SA"].includes(record.provenance.rightsState) || hasText(record.provenance.attributionText));
 }
 
 /** Answer-key references are bound to one immutable question version. */

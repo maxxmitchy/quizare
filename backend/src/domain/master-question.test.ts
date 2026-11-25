@@ -41,6 +41,10 @@ describe("canonical master-question schema", () => {
       assert.ok(result.issues.some((issue) => issue.code === code), code);
     }
   });
+  it("requires attribution for Creative Commons material", () => {
+    const result = validateCanonicalQuestionDraft({ ...draft, provenance: { sourceTitle: "Open resource", rightsState: "CC_BY" } });
+    assert.ok(result.issues.some((issue) => issue.code === "ATTRIBUTION_REQUIRED"));
+  });
   it("requires permission evidence for licensed material", () => {
     const result = validateCanonicalQuestionDraft({ ...draft, provenance: { sourceTitle: "Reference", rightsState: "LICENSED" } });
     assert.ok(result.issues.some((issue) => issue.code === "LICENSE_EVIDENCE_REQUIRED"));
@@ -52,6 +56,7 @@ describe("canonical master-question schema", () => {
     assert.equal(canPublishCanonicalQuestion({ ...base, provenance: { ...base.provenance, rightsState: "CC_BY_NC" } }), false);
     assert.equal(canPublishCanonicalQuestion({ ...base, reviewState: "PENDING_REVIEW" }), false);
     assert.equal(canPublishCanonicalQuestion({ ...base, publicationState: "PUBLISHED" }), false);
+    assert.equal(canPublishCanonicalQuestion({ ...base, provenance: { ...base.provenance, permissionEvidenceRef: "" } }), false);
   });
   it("binds answer keys to option IDs and rejects unknown or duplicate answers", () => {
     const result = validateProtectedAnswerKey(draft, {
