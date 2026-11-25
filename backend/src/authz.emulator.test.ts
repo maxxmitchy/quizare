@@ -97,7 +97,19 @@ async function cleanup() {
       createdUids.includes(String(doc.data().moderatorId ?? "")) ||
       doc.id.endsWith(suffix) || doc.id.includes(suffix)
     );
-    if (collectionName === "master_questions") {\n      for (const question of owned) {\n        for (const subcollection of ["versions", "answer_keys"]) {\n          const children = await question.ref.collection(subcollection).get();\n          for (let offset = 0; offset < children.docs.length; offset += 400) {\n            const childBatch = adminDb.batch();\n            children.docs.slice(offset, offset + 400).forEach((doc) => childBatch.delete(doc.ref));\n            await childBatch.commit();\n          }\n        }\n      }\n    }\n    if (collectionName === "quizzes") {
+    if (collectionName === "master_questions") {
+      for (const question of owned) {
+        for (const subcollection of ["versions", "answer_keys"]) {
+          const children = await question.ref.collection(subcollection).get();
+          for (let offset = 0; offset < children.docs.length; offset += 400) {
+            const childBatch = adminDb.batch();
+            children.docs.slice(offset, offset + 400).forEach((doc) => childBatch.delete(doc.ref));
+            await childBatch.commit();
+          }
+        }
+      }
+    }
+    if (collectionName === "quizzes") {
       for (const quiz of owned) {
         for (const subcollection of ["questions", "answer_keys"]) {
           const children = await quiz.ref.collection(subcollection).get();
