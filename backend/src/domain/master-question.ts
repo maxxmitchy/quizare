@@ -105,6 +105,22 @@ const validTaxonomyId = (value: unknown): value is string =>
   typeof value === "string" && /^[a-z0-9][a-z0-9_-]{1,79}$/.test(value);
 const PUBLISHABLE_RIGHTS: readonly QuestionRightsState[] = ["ORIGINAL", "PUBLIC_DOMAIN", "CC_BY", "CC_BY_SA", "LICENSED"];
 
+/** Validates stable identity, monotonic version metadata and editorial audit actors. */
+export function validateCanonicalQuestionIdentity(input: unknown): ValidationResult {
+  if (!isRecord(input)) return { valid: false, issues: [{ path: "$", code: "OBJECT_REQUIRED", message: "Question identity must be an object." }] };
+  const issues: ValidationIssue[] = [];
+  if (!validId(input.id)) issues.push({ path: "id", code: "INVALID_QUESTION_ID", message: "Question IDs must be stable non-empty identifiers." });
+  if (!Number.isSafeInteger(input.version) || (input.version as number) < 1) issues.push({ path: "version", code: "INVALID_VERSION", message: "Question versions must be positive integers." });
+  if (!Number.isSafeInteger(input.createdAtMs) || (input.createdAtMs as number) < 0) issues.push({ path: "createdAtMs", code: "INVALID_TIMESTAMP", message: "Creation time must be integer milliseconds." });
+  if (!Number.isSafeInteger(input.updatedAtMs) || (input.updatedAtMs as number) < 0) issues.push({ path: "updatedAtMs", code: "INVALID_TIMESTAMP", message: "Update time must be integer milliseconds." });
+  if (typeof input.createdAtMs === "number" && typeof input.updatedAtMs === "number" && input.updatedAtMs < input.createdAtMs) {
+    issues.push({ path: "updatedAtMs", code: "UPDATE_BEFORE_CREATION", message: "A question cannot be updated before it was created." });
+  }
+  if (!validId(input.createdBy)) issues.push({ path: "createdBy", code: "INVALID_ACTOR", message: "A valid creating actor is required." });
+  if (!validId(input.updatedBy)) issues.push({ path: "updatedBy", code: "INVALID_ACTOR", message: "A valid updating actor is required." });
+  return { valid: issues.length === 0, issues };
+}
+
 /** Validates editorial content before it is persisted or imported. */
 export function validateCanonicalQuestionDraft(input: unknown): ValidationResult {
   const issues: ValidationIssue[] = [];

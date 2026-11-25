@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  canPublishCanonicalQuestion, validateCanonicalQuestionDraft,
+  canPublishCanonicalQuestion, validateCanonicalQuestionDraft, validateCanonicalQuestionIdentity,
   validateProtectedAnswerKey, validateQuestionTaxonomyNode,
   type CanonicalQuestionDraft,
 } from "./master-question.js";
@@ -27,6 +27,19 @@ const draft: CanonicalQuestionDraft = {
 };
 
 describe("canonical master-question schema", () => {
+  it("validates stable identity, positive versions and audit timestamps", () => {
+    assert.equal(validateCanonicalQuestionIdentity({
+      id: "question_123", version: 1, createdAtMs: 100, updatedAtMs: 100,
+      createdBy: "editor_123", updatedBy: "editor_123",
+    }).valid, true);
+    const invalid = validateCanonicalQuestionIdentity({
+      id: "", version: 0, createdAtMs: 200, updatedAtMs: 100,
+      createdBy: "", updatedBy: "editor_123",
+    });
+    assert.equal(invalid.valid, false);
+    assert.ok(invalid.issues.some((issue) => issue.code === "INVALID_VERSION"));
+    assert.ok(invalid.issues.some((issue) => issue.code === "UPDATE_BEFORE_CREATION"));
+  });
   it("accepts a complete provenance-backed editorial draft", () => {
     assert.deepEqual(validateCanonicalQuestionDraft(draft), { valid: true, issues: [] });
   });
