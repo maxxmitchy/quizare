@@ -134,7 +134,9 @@ export function mountQuizareApi(
 
   app.use("/v1", rateLimit({
     windowMs: config.rateLimitWindowMs,
-    limit: config.rateLimitMax,
+    // Emulator integration suites exercise many authenticated requests from one test client.
+    // Keep production and development throttling unchanged while preventing test-order coupling.
+    limit: config.e2eMode ? 1_000 : config.rateLimitMax,
     standardHeaders: "draft-8",
     legacyHeaders: false,
     message: { error: { code: "RATE_LIMITED", message: "Too many requests. Please try again shortly." } },
