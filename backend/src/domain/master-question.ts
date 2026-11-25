@@ -20,6 +20,7 @@ export interface QuestionProvenance {
   sourceUrl?: string;
   sourceReference?: string;
   authorOrPublisher?: string;
+  attributionText?: string;
   rightsState: QuestionRightsState;
   licenceName?: string;
   licenceUrl?: string;
