@@ -1,6 +1,6 @@
 # QUIZARE — Master Question Library Blueprint
 
-**Status:** Canonical domain contract, trusted Firestore persistence adapter, administrator-only taxonomy API and security boundary tests implemented on main; editorial UI, review/publication workflow, import pipeline and indexed search remain future increments.
+**Status:** Canonical schema, trusted draft persistence, administrator-only taxonomy API and immutable draft revision persistence implemented on main; authoring HTTP endpoints/UI, independent review/publication workflow, import pipeline and indexed search remain future increments.
 
 ## Product goal
 Provide a centrally managed library of reviewed, publication-ready questions that quiz creators can search and add to their own quizzes in batches. This should replace repetitive manual question authoring for common topics while preserving creator control over quiz composition.
@@ -45,20 +45,23 @@ The canonical TypeScript contract and pure validation rules live in `backend/src
 
 The trusted Admin SDK persistence adapter lives in `backend/src/repositories/master-question-store.ts`. It atomically creates a new version-1 draft, immutable version snapshot and separate protected answer-key record. It validates content and answer-key references and checks taxonomy node shape, active state, document identity and parent relationships inside the Firestore transaction. It rejects ID collisions. Trusted read primitives keep the answer key separate from public content; the answer-key method is not a public route and callers must authorize before using it.
 
-The storage contract and compatibility policy are documented in `docs/MASTER_QUESTION_LIBRARY_STORAGE.md`. New records use the separate `master_questions` and `question_taxonomy` namespaces. Existing `question_bank` records, API response shapes, nested legacy answer keys and quiz snapshots are not migrated, dual-written, or modified. No production Firebase writes or deployment have been performed.
+The immutable revision adapter lives in `backend/src/repositories/master-question-revision-store.ts`. It appends the next version and version-bound answer key in one Firestore transaction, checks the caller's expected version to prevent lost updates, revalidates active taxonomy relationships and resets a returned draft to DRAFT for a fresh review cycle. Existing version and answer-key documents are never overwritten. Published, retired and archived questions cannot be edited in place; a later publication workflow must add explicit published-version pointers before supporting revisions to live questions.
 
-Taxonomy administration, editing/version append workflow, reviewer assignment and decisions, publication/retirement transitions, import staging, indexed search, creator selection and quiz snapshot integration remain future service/UI increments. Firestore Security Rules continue to default-deny these new collections for browser clients; the trusted Admin SDK bypasses rules, so API authorization must be enforced before any store method is invoked or protected data is returned.
+Taxonomy administration lives in `backend/src/routes/question-taxonomy.ts`, with administrator-only authorization, hierarchy validation and audit records. The storage contract and compatibility policy are documented in `docs/MASTER_QUESTION_LIBRARY_STORAGE.md`. New records use the separate `master_questions` and `question_taxonomy` namespaces. Existing `question_bank` records, API response shapes, nested legacy answer keys and quiz snapshots are not migrated, dual-written, or modified. No production Firebase writes or deployment have been performed.
+
+The revision adapter has focused tests for append-only version/key creation, stale-version conflicts and protection against in-place edits to published questions. The authoring HTTP endpoints/UI, independent reviewer assignment and decisions, publication/retirement transitions, import staging, indexed search, creator selection and quiz snapshot integration remain future increments. Firestore Security Rules default-deny the new collections for browser clients; trusted Admin SDK routes must authorize before invoking store methods or returning protected data.
 
 ## Suggested rollout
 1. [x] Canonical question model and validation tests.
 2. [x] Trusted Firestore draft persistence, immutable initial version, protected answer-key separation, taxonomy integrity checks and legacy compatibility boundary.
 3. [x] Administrator-only taxonomy API for subject/topic/subtopic creation, metadata updates, active-state management, hierarchy validation and audit records.
-4. [ ] Admin authoring workspace and canonical question revision service.
-5. [ ] Independent version-specific review and publication workflow.
-6. [ ] Staged bulk import with preview, validation, duplicate reporting and no auto-publication.
-7. [ ] Indexed search, creator preview, multi-select and batch add.
-8. [ ] Versioned quiz snapshots and retirement behavior.
-9. [ ] Quality analytics, duplicate detection and library growth operations.
+4. [x] Immutable draft revision persistence with optimistic version checks and protected version-specific answer keys.
+5. [ ] Admin authoring HTTP endpoints and workspace.
+6. [ ] Independent version-specific review and publication workflow.
+7. [ ] Staged bulk import with preview, validation, duplicate reporting and no auto-publication.
+8. [ ] Indexed search, creator preview, multi-select and batch add.
+9. [ ] Versioned quiz snapshots and retirement behavior.
+10. [ ] Quality analytics, duplicate detection and library growth operations.
 
 ## Acceptance criteria
 - A creator can find and add a useful set of questions in minutes, not one at a time.
