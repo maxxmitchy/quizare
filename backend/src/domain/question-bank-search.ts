@@ -2,9 +2,9 @@ const normalizeSearchWords = (value: unknown): string[] => {
   if (typeof value !== "string") return [];
   return value
     .normalize("NFKD")
-    .replace(/\\p{M}/gu, "")
+    .replace(/\p{M}/gu, "")
     .toLocaleLowerCase()
-    .split(/[^\\p{L}\\p{N}]+/u)
+    .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 };
 
