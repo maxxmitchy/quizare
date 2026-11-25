@@ -701,3 +701,20 @@ The Question Store is a reusable, centrally moderated repository:
 
 **Status:** UI changes are committed to `main`; verification and authenticated gameplay testing are pending. The server remains authoritative for question deadlines, answer acceptance, scoring and result finalization. No client-side offline answer queue or timer authority has been introduced.
 
+
+
+### Master Question Library — canonical schema foundation — 26 November 2026
+
+- [x] Define stable canonical question identity and positive integer versioning.
+- [x] Define stable option IDs and question formats: single choice, multiple choice and true/false.
+- [x] Define subject, topic and subtopic taxonomy nodes with explicit hierarchy shape.
+- [x] Define difficulty, bounded editorial tags, source/provenance and rights/licence metadata.
+- [x] Separate review state from publication state and model reviewer decisions against an exact question version.
+- [x] Define immutable question-version snapshots and version-bound protected answer-key records.
+- [x] Add pure validators for question drafts, taxonomy hierarchy shape, answer-key references and publication eligibility.
+- [x] Add the schema test suite to the backend test command.
+- [ ] Run backend typecheck, backend tests and production build locally.
+- [ ] Implement the trusted persistence adapter and migration plan; do not rewrite existing Question Store records until compatibility tests pass.
+- [ ] Implement admin taxonomy/authoring UI, staged import validation, independent review and indexed discovery.
+
+Status: Domain contract and automated test coverage committed to main. Existing Firestore documents and current Question Store API remain unchanged; local execution of the new tests is pending.
