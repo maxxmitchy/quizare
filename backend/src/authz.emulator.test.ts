@@ -705,6 +705,14 @@ test("master-question review is independent, version-bound and publication is ad
     request(app).post(`/v1/master-questions/${questionId}/submit-for-review`).set(auth(admin)).send({ expectedVersion: version });
 
   const questionId = await create(adminReviewer);
+  const selfAuthoredId = await create(admin);
+  await adminDb.collection("master_questions").doc(selfAuthoredId).update({ createdBy: reviewer.uid });
+  await adminDb.collection("master_questions").doc(selfAuthoredId).collection("versions").doc("1").update({ createdBy: reviewer.uid });
+  assert.equal((await submit(selfAuthoredId)).status, 200);
+  const reviewerSelfReview = await request(app).post(`/v1/master-questions/${selfAuthoredId}/review`)
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Author cannot review own work." });
+  assert.equal(reviewerSelfReview.status, 403);
+  assert.equal(reviewerSelfReview.body.error.code, "INDEPENDENT_REVIEW_REQUIRED");
   const authorSelfReview = await request(app).post(`/v1/master-questions/${questionId}/review`)
     .set(auth(adminReviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Attempted self review." });
   assert.equal(authorSelfReview.status, 403);
@@ -771,6 +779,8 @@ test("master-question review is independent, version-bound and publication is ad
     .set(auth(reviewer)).send({ questionVersion: 1, decision: "CHANGES_REQUESTED", note: "Clarify the clinical rationale." });
   assert.equal(returned.status, 200);
   assert.equal(returned.body.decision.decision, "CHANGES_REQUESTED");
+  const resubmitSameVersion = await submit(returnedId);
+  assert.equal(resubmitSameVersion.status, 409);
   const revise = await request(app).post(`/v1/master-questions/${returnedId}/revisions`).set(auth(admin)).send({
     expectedVersion: 1,
     draft: { ...draft, explanation: "Paracetamol is an analgesic used for mild to moderate pain." },
