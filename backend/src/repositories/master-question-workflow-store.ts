@@ -70,8 +70,8 @@ export class MasterQuestionWorkflowStore {
         throw new MasterQuestionWorkflowError("The question changed. Reload it before submitting for review.", "QUESTION_VERSION_CONFLICT", 409);
       }
       if (current.publicationState !== "UNPUBLISHED" ||
-          !["DRAFT", "CHANGES_REQUESTED"].includes(current.reviewState)) {
-        throw new MasterQuestionWorkflowError("Only an unpublished draft or a returned question can enter review.", "QUESTION_NOT_SUBMITTABLE", 409);
+          current.reviewState !== "DRAFT") {
+        throw new MasterQuestionWorkflowError("Only an unpublished draft can enter review. Create a new immutable revision after requested changes.", "QUESTION_NOT_SUBMITTABLE", 409);
       }
       if (!versionSnapshot.exists) throw new MasterQuestionWorkflowError("The immutable question version is missing.", "QUESTION_VERSION_MISSING", 409);
 
