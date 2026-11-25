@@ -1,6 +1,6 @@
 # QUIZARE — Master Question Library Blueprint
 
-**Status:** Canonical schema, trusted draft and immutable revision persistence, administrator-only taxonomy and authoring APIs, independent version-specific review and administrator-controlled publication APIs implemented on main; authoring UI, import pipeline and indexed search remain future increments.
+**Status:** Canonical schema, trusted draft and immutable revision persistence, administrator-only taxonomy and authoring APIs implemented on main; authoring UI, independent review/publication workflow, import pipeline and indexed search remain future increments.
 
 ## Product goal
 Provide a centrally managed library of reviewed, publication-ready questions that quiz creators can search and add to their own quizzes in batches. This should replace repetitive manual question authoring for common topics while preserving creator control over quiz composition.
@@ -49,15 +49,15 @@ The immutable revision adapter lives in `backend/src/repositories/master-questio
 
 Taxonomy administration lives in `backend/src/routes/question-taxonomy.ts`, with administrator-only authorization, hierarchy validation and audit records. The storage contract and compatibility policy are documented in `docs/MASTER_QUESTION_LIBRARY_STORAGE.md`. New records use the separate `master_questions` and `question_taxonomy` namespaces. Existing `question_bank` records, API response shapes, nested legacy answer keys and quiz snapshots are not migrated, dual-written, or modified. No production Firebase writes or deployment have been performed.
 
-The revision adapter has focused tests for append-only version/key creation, stale-version conflicts and protection against in-place edits to published questions. The administrator-only authoring API is mounted at `/v1/master-questions`: it creates drafts, retrieves a question and its version history, and appends revisions. Request payloads use strict allowlists, and API responses never include protected answer keys. The emulator authorization test covers role denial, creation, retrieval, version history, revision, stale revision rejection and audit records. The authoring UI, reviewer assignment UI, import staging, indexed search, creator selection and quiz snapshot integration remain future increments. Independent version-specific review decisions and administrator-controlled publication are now implemented as a separate workflow: review decisions are append-only under each question version, authors cannot review their own questions, reviewer-only accounts make decisions, and publication requires an exact-version approval plus a valid version-bound protected answer key and publishable rights. Firestore Security Rules default-deny the new collections for browser clients; trusted Admin SDK routes must authorize before invoking store methods or returning protected data.
+The revision adapter has focused tests for append-only version/key creation, stale-version conflicts and protection against in-place edits to published questions. The administrator-only authoring API is mounted at `/v1/master-questions`: it creates drafts, retrieves a question and its version history, and appends revisions. Request payloads use strict allowlists, and API responses never include protected answer keys. The emulator authorization test covers role denial, creation, retrieval, version history, revision, stale revision rejection and audit records. The authoring UI, independent reviewer assignment and decisions, publication/retirement transitions, import staging, indexed search, creator selection and quiz snapshot integration remain future increments. Firestore Security Rules default-deny the new collections for browser clients; trusted Admin SDK routes must authorize before invoking store methods or returning protected data.
 
 ## Suggested rollout
 1. [x] Canonical question model and validation tests.
 2. [x] Trusted Firestore draft persistence, immutable initial version, protected answer-key separation, taxonomy integrity checks and legacy compatibility boundary.
 3. [x] Administrator-only taxonomy API for subject/topic/subtopic creation, metadata updates, active-state management, hierarchy validation and audit records.
 4. [x] Immutable draft revision persistence with optimistic version checks and protected version-specific answer keys.
-5. [x] Administrator-only authoring HTTP endpoints.
-6. [x] Independent version-specific review and administrator-controlled publication workflow; admin workspace remains pending.
+5. [ ] Admin authoring HTTP endpoints and workspace.
+6. [ ] Independent version-specific review and publication workflow.
 7. [ ] Staged bulk import with preview, validation, duplicate reporting and no auto-publication.
 8. [ ] Indexed search, creator preview, multi-select and batch add.
 9. [ ] Versioned quiz snapshots and retirement behavior.

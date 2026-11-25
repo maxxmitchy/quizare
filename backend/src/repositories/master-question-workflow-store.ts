@@ -201,7 +201,7 @@ export class MasterQuestionWorkflowStore {
       }
 
       const published: CanonicalQuestionRecord = {
-        ...current, publicationState: "PUBLISHED", publishedAtMs: now,
+        ...current, publicationState: "PUBLISHED", publishedAtMs: now, publishedVersion: input.expectedVersion,
       };
       tx.update(questionRef, {
         publicationState: "PUBLISHED", publishedAtMs: now, publishedVersion: input.expectedVersion,
