@@ -12,7 +12,7 @@ export class QuestionTaxonomyStoreError extends Error {
 }
 
 export interface CreateQuestionTaxonomyNodeInput {
-  node: QuestionTaxonomyNode;
+  node: Omit<QuestionTaxonomyNode, "createdAtMs" | "updatedAtMs">;
   actorId: string;
 }
 
@@ -33,15 +33,17 @@ const validActor = (value: unknown): value is string =>
 const expectedParentLevel = (level: QuestionTaxonomyNode["level"]) =>
   level === "TOPIC" ? "SUBJECT" : level === "SUBTOPIC" ? "TOPIC" : null;
 
-const assertNode = (value: unknown): asserts value is QuestionTaxonomyNode => {
+function assertNode(value: unknown): asserts value is QuestionTaxonomyNode {
   const result = validateQuestionTaxonomyNode(value);
   if (!result.valid) {
     throw new QuestionTaxonomyStoreError("The taxonomy node is invalid.", "INVALID_TAXONOMY_NODE", 422);
   }
-};
+}
+
+const levelOrder: Record<QuestionTaxonomyNode["level"], number> = { SUBJECT: 0, TOPIC: 1, SUBTOPIC: 2 };
 
 const compareNodes = (a: QuestionTaxonomyNode, b: QuestionTaxonomyNode) =>
-  a.level.localeCompare(b.level) ||
+  levelOrder[a.level] - levelOrder[b.level] ||
   a.sortOrder - b.sortOrder ||
   a.name.localeCompare(b.name) ||
   a.id.localeCompare(b.id);
@@ -60,15 +62,12 @@ export class QuestionTaxonomyStore {
     if (!validActor(input.actorId)) {
       throw new QuestionTaxonomyStoreError("A valid authenticated actor is required.", "INVALID_ACTOR", 401);
     }
-    assertNode(input.node);
-    const node = { ...input.node };
     const timestamp = this.now();
     if (!Number.isSafeInteger(timestamp) || timestamp < 0) {
       throw new QuestionTaxonomyStoreError("The persistence clock returned an invalid timestamp.", "INVALID_TIMESTAMP", 500);
     }
-    if (node.createdAtMs !== timestamp || node.updatedAtMs !== timestamp) {
-      throw new QuestionTaxonomyStoreError("New taxonomy nodes must use server-generated timestamps.", "CLIENT_TIMESTAMP_FORBIDDEN", 400);
-    }
+    const node: QuestionTaxonomyNode = { ...input.node, createdAtMs: timestamp, updatedAtMs: timestamp };
+    assertNode(node);
 
     const ref = this.db.collection("question_taxonomy").doc(node.id);
     await this.db.runTransaction(async (transaction) => {

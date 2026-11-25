@@ -150,16 +150,15 @@ describe("trusted question taxonomy store", () => {
     );
   });
 
-  it("rejects invalid actors and client-controlled creation timestamps", async () => {
+  it("rejects invalid actors and assigns server-controlled creation timestamps", async () => {
     const db = new FakeFirestore();
     const store = new QuestionTaxonomyStore(db as unknown as Firestore, () => 100);
     await assert.rejects(
       store.createNode({ actorId: "x", node: node("pharmacy", "SUBJECT", null) }),
       (error: unknown) => error instanceof QuestionTaxonomyStoreError && error.code === "INVALID_ACTOR",
     );
-    await assert.rejects(
-      store.createNode({ actorId: "admin_user", node: node("pharmacy", "SUBJECT", null, 99) }),
-      (error: unknown) => error instanceof QuestionTaxonomyStoreError && error.code === "CLIENT_TIMESTAMP_FORBIDDEN",
-    );
+    const created = await store.createNode({ actorId: "admin_user", node: node("pharmacy", "SUBJECT", null, 99) });
+    assert.equal(created.createdAtMs, 100);
+    assert.equal(created.updatedAtMs, 100);
   });
 });
