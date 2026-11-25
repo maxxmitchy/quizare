@@ -24,7 +24,6 @@ export interface QuestionProvenance {
   rightsState: QuestionRightsState;
   licenceName?: string;
   licenceUrl?: string;
-  attributionText?: string;
   permissionEvidenceRef?: string;
 }
 export interface QuestionTaxonomy { subjectId: string; topicId: string; subtopicId?: string; }
