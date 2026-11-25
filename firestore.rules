@@ -421,7 +421,15 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    match /master_question_imports/{batchId} {\n      allow read, write: if false;\n\n      match /{nestedCollection}/{nestedDocument} {\n        allow read, write: if false;\n      }\n    }\n\n    match /master_questions/{questionId} {
+    match /master_question_imports/{batchId} {
+      allow read, write: if false;
+
+      match /{nestedCollection}/{nestedDocument} {
+        allow read, write: if false;
+      }
+    }
+
+    match /master_questions/{questionId} {
       allow read, write: if false;
 
       match /{nestedCollection}/{nestedDocument} {
