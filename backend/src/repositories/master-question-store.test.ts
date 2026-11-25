@@ -43,7 +43,7 @@ class FakeFirestore {
 }
 
 const taxonomyNode = (id: string, level: string, parentId: string | null) => ({
-  id, name: id, slug: id, level, parentId, active: true, sortOrder: 0, createdAtMs: 1, updatedAtMs: 1,
+  id, name: id, slug: id.replaceAll("_", "-"), level, parentId, active: true, sortOrder: 0, createdAtMs: 1, updatedAtMs: 1,
 });
 const validDraft = (): CanonicalQuestionDraft => ({
   questionType: "SINGLE_CHOICE" as const,
