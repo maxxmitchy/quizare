@@ -611,7 +611,7 @@ test("canonical master-question authoring API is administrator-only and preserve
     request(app).post("/v1/master-questions").set(auth(reviewer)).send(payload),
     request(app).post("/v1/master-questions").set(auth(moderator)).send(payload),
   ]);
-  assert.deepEqual(denied.map((response) => response.status), [403, 403, 403, 403]);
+  assert.deepEqual(denied.map((response) => response.status), [403, 403, 403]);
 
   const invalidExtraField = await request(app).post("/v1/master-questions").set(auth(admin)).send({
     ...payload, reviewState: "APPROVED",
@@ -738,7 +738,7 @@ test("master-question review is independent, version-bound and publication is ad
     request(app).post(`/v1/master-questions/${questionId}/review`).set(auth(moderatorReviewer))
       .send({ questionVersion: 1, decision: "APPROVED", note: "A moderator cannot act as the independent reviewer." }),
   ]);
-  assert.deepEqual(denied.map((response) => response.status), [403, 403, 403]);
+  assert.deepEqual(denied.map((response) => response.status), [403, 403, 403, 403]);
 
   const approved = await request(app).post(`/v1/master-questions/${questionId}/review`)
     .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Verified clinical accuracy and provenance." });
