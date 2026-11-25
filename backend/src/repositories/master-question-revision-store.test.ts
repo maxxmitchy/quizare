@@ -23,7 +23,7 @@ class Transaction {
   constructor(private db: FakeDb) {}
   async get(ref: Ref) { return this.db.snapshot(ref.path); }
   create(ref: Ref, value: Stored) { this.writes.push({ kind: "create", path: ref.path, value: structuredClone(value) }); }
-  update(ref: Ref, value: Stored) { this.writes.push({ kind: "update", path: ref.path, value: structuredClone(value) }); }
+  update(ref: Ref, value: Stored) { this.writes.push({ kind: "update", path: ref.path, value }); }
 }
 class FakeDb {
   docs = new Map<string, Stored>();
