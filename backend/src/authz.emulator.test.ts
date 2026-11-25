@@ -14,7 +14,7 @@ const app = createApp();
 const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
-  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods",
+  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods",
   "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results",
 ];
 
@@ -495,4 +495,68 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const invalidRole = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
     .set(auth(admin)).send({ roles: ["SUPERADMIN"] });
   assert.equal(invalidRole.status, 400);
+});
+
+test("question taxonomy API is administrator-only, validates hierarchy and audits changes", async () => {
+  const participant = await createActor("taxonomy_participant");
+  const reviewer = await createActor("taxonomy_reviewer", ["REVIEWER"]);
+  const moderator = await createActor("taxonomy_moderator", ["MODERATOR"]);
+  const admin = await createActor("taxonomy_admin", ["ADMIN"]);
+
+  const unauthenticated = await request(app).get("/v1/question-taxonomy");
+  assert.equal(unauthenticated.status, 401);
+
+  const forbidden = await Promise.all([
+    request(app).get("/v1/question-taxonomy").set(auth(participant)),
+    request(app).get("/v1/question-taxonomy").set(auth(reviewer)),
+    request(app).post("/v1/question-taxonomy").set(auth(moderator)).send({
+      id: "taxonomy_forbidden", name: "Forbidden", slug: "forbidden",
+      level: "SUBJECT", parentId: null,
+    }),
+  ]);
+  assert.deepEqual(forbidden.map((response) => response.status), [403, 403, 403]);
+
+  const subject = await request(app).post("/v1/question-taxonomy").set(auth(admin)).send({
+    id: `subject_${suffix}`, name: "Clinical Pharmacy", slug: "clinical-pharmacy",
+    level: "SUBJECT", parentId: null, active: true, sortOrder: 1,
+  });
+  assert.equal(subject.status, 201);
+  assert.equal(subject.body.node.createdBy, undefined);
+  assert.equal(typeof subject.body.node.createdAtMs, "number");
+
+  const topic = await request(app).post("/v1/question-taxonomy").set(auth(admin)).send({
+    id: `topic_${suffix}`, name: "Pharmacokinetics", slug: "pharmacokinetics",
+    level: "TOPIC", parentId: subject.body.node.id,
+  });
+  assert.equal(topic.status, 201);
+
+  const invalidParent = await request(app).post("/v1/question-taxonomy").set(auth(admin)).send({
+    id: `bad_topic_${suffix}`, name: "Invalid Topic", slug: "invalid-topic",
+    level: "TOPIC", parentId: "missing_subject",
+  });
+  assert.equal(invalidParent.status, 422);
+  assert.equal(invalidParent.body.error.code, "TAXONOMY_PARENT_NOT_FOUND");
+
+  const forbiddenIdentityMutation = await request(app).patch(`/v1/question-taxonomy/${topic.body.node.id}`)
+    .set(auth(admin)).send({ slug: "renamed-topic" });
+  assert.equal(forbiddenIdentityMutation.status, 400);
+
+  const updated = await request(app).patch(`/v1/question-taxonomy/${topic.body.node.id}`)
+    .set(auth(admin)).send({ description: "Drug absorption, distribution, metabolism and elimination.", sortOrder: 2 });
+  assert.equal(updated.status, 200);
+  assert.equal(updated.body.node.slug, "pharmacokinetics");
+  assert.equal(updated.body.node.sortOrder, 2);
+
+  const inactive = await request(app).patch(`/v1/question-taxonomy/${topic.body.node.id}`)
+    .set(auth(admin)).send({ active: false });
+  assert.equal(inactive.status, 200);
+  const activeList = await request(app).get("/v1/question-taxonomy").set(auth(admin));
+  assert.equal(activeList.status, 200);
+  assert.equal(activeList.body.nodes.some((node: { id: string }) => node.id === topic.body.node.id), false);
+  const fullList = await request(app).get("/v1/question-taxonomy?includeInactive=true").set(auth(admin));
+  assert.equal(fullList.body.nodes.some((node: { id: string }) => node.id === topic.body.node.id), true);
+
+  const audit = await adminDb.collection("audit_logs").where("actorId", "==", admin.uid).get();
+  assert.equal(audit.docs.filter((entry) => entry.data().action === "QUESTION_TAXONOMY_CREATED").length, 2);
+  assert.equal(audit.docs.filter((entry) => entry.data().action === "QUESTION_TAXONOMY_UPDATED").length, 2);
 });

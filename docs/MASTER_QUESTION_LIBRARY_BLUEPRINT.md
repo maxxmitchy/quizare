@@ -1,6 +1,6 @@
 # QUIZARE — Master Question Library Blueprint
 
-**Status:** Canonical domain contract and initial trusted Firestore persistence adapter implemented on main; editorial UI, review/publication workflow, import pipeline and indexed search remain future increments.
+**Status:** Canonical domain contract, trusted Firestore persistence adapter, administrator-only taxonomy API and security boundary tests implemented on main; editorial UI, review/publication workflow, import pipeline and indexed search remain future increments.
 
 ## Product goal
 Provide a centrally managed library of reviewed, publication-ready questions that quiz creators can search and add to their own quizzes in batches. This should replace repetitive manual question authoring for common topics while preserving creator control over quiz composition.
@@ -52,12 +52,13 @@ Taxonomy administration, editing/version append workflow, reviewer assignment an
 ## Suggested rollout
 1. [x] Canonical question model and validation tests.
 2. [x] Trusted Firestore draft persistence, immutable initial version, protected answer-key separation, taxonomy integrity checks and legacy compatibility boundary.
-3. [ ] Admin taxonomy and authoring workspace with authenticated editor authorization.
-4. [ ] Independent version-specific review and publication workflow.
-5. [ ] Staged bulk import with preview, validation, duplicate reporting and no auto-publication.
-6. [ ] Indexed search, creator preview, multi-select and batch add.
-7. [ ] Versioned quiz snapshots and retirement behavior.
-8. [ ] Quality analytics, duplicate detection and library growth operations.
+3. [x] Administrator-only taxonomy API for subject/topic/subtopic creation, metadata updates, active-state management, hierarchy validation and audit records.
+4. [ ] Admin authoring workspace and canonical question revision service.
+5. [ ] Independent version-specific review and publication workflow.
+6. [ ] Staged bulk import with preview, validation, duplicate reporting and no auto-publication.
+7. [ ] Indexed search, creator preview, multi-select and batch add.
+8. [ ] Versioned quiz snapshots and retirement behavior.
+9. [ ] Quality analytics, duplicate detection and library growth operations.
 
 ## Acceptance criteria
 - A creator can find and add a useful set of questions in minutes, not one at a time.
