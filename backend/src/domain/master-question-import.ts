@@ -48,8 +48,10 @@ function parseCsvRecords(source: string): { records: string[][]; malformed: bool
       malformed = true;
       break;
     }
-    if (char === '"' && field.length === 0 && !closedQuote) quoted = true;
-    else if (char === ",") { row.push(field); field = ""; closedQuote = false; }
+    if (char === '"') {
+      if (field.length === 0 && !closedQuote) quoted = true;
+      else { malformed = true; break; }
+    } else if (char === ",") { row.push(field); field = ""; closedQuote = false; }
     else if (char === "\n" || char === "\r") {
       if (char === "\r" && source[i + 1] === "\n") i += 1;
       row.push(field);

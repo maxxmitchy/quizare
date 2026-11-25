@@ -30,6 +30,7 @@ test("detects exact normalized duplicates within an import", () => {
 
 test("rejects malformed CSV, unknown headers and excessive row counts", () => {
   assert.equal(parseMasterQuestionCsv('"unterminated').validCsv, false);
+  assert.equal(parseMasterQuestionCsv("bad\"quote\nvalue").validCsv, false);
   assert.equal(parseMasterQuestionCsv("wrong,headers\na,b").issues[0]?.code, "INVALID_HEADERS");
   const tooMany = [headers, ...Array.from({ length: 201 }, () => row)].map((cells) => cells.join(",")).join("\n");
   assert.equal(parseMasterQuestionCsv(tooMany).issues[0]?.code, "TOO_MANY_ROWS");
