@@ -49,7 +49,7 @@ async function call(path: string, init: RequestInit = {}) {
     ...init,
     headers: { Authorization: `Bearer ${token}`, ...(init.headers || {}) },
   });
-  const body = await response.json().catch(() => ({})) as any;
+  const body = await response.json().catch(() => ({})) as { error?: { code?: string; message?: string } };
   if (!response.ok) throw new Error(`${response.status} ${body?.error?.code || "REQUEST_FAILED"}: ${body?.error?.message || response.statusText}`);
   return body;
 }
