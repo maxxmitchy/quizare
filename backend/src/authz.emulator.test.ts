@@ -779,6 +779,10 @@ test("master-question review is independent, version-bound and publication is ad
   const reviewerQueue = await request(app).get("/v1/master-questions/admin/list").set(auth(reviewer));
   assert.equal(reviewerQueue.status, 200);
   assert.ok(reviewerQueue.body.questions.some((item: { id: string }) => item.id === questionId));
+  const adminSearch = await request(app).get("/v1/master-questions/admin/list").query({ q: "Paracetamol" }).set(auth(admin));
+  assert.equal(adminSearch.status, 200);
+  assert.ok(adminSearch.body.questions.some((item: { id: string }) => item.id === questionId));
+
   assert.equal(reviewerQueue.body.questions.some((item: { id: string }) => item.id === selfAuthoredId), false);
   const reviewerDetail = await request(app).get(`/v1/master-questions/${questionId}/admin-detail`).set(auth(reviewer));
   assert.equal(reviewerDetail.status, 200);
