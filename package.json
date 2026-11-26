@@ -20,7 +20,8 @@
     "test:e2e": "playwright test",
     "smoke:production": "bash scripts/production-smoke.sh",
     "test:recovery-drill": "bash scripts/recovery-drill.sh",
-    "ops:inspect-production": "bash scripts/inspect-production-ops.sh"
+    "ops:inspect-production": "bash scripts/inspect-production-ops.sh",
+    "acceptance:sweep": "bash scripts/acceptance-sweep.sh"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
