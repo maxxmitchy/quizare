@@ -27,6 +27,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: hashicorp/setup-terraform@v3
+      - name: Validate infrastructure modules
+        run: |
+          terraform fmt -check -recursive ops/monitoring
+          terraform fmt -check -recursive ops/backup
+          terraform -chdir=ops/monitoring init -backend=false
+          terraform -chdir=ops/monitoring validate
+          terraform -chdir=ops/backup init -backend=false
+          terraform -chdir=ops/backup validate
       - run: npm ci
       - run: npm ci
         working-directory: backend
