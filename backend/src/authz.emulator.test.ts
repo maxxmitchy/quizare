@@ -868,11 +868,11 @@ test("master-question CSV import preview is administrator-only and never creates
   const analgesicsId = `analgesics_${suffix}`;
   const antidiabeticId = `antidiabetic_${suffix}`;
   await adminDb.collection("question_taxonomy").doc(subjectId).set({
-    id: subjectId, name: "Pharmacology", slug: subjectId, level: "SUBJECT",
+    id: subjectId, name: "Pharmacology", slug: `pharmacology-${suffix}`, level: "SUBJECT",
     parentId: null, active: true, sortOrder: 1, createdAtMs: now, updatedAtMs: now,
   });
   await adminDb.collection("question_taxonomy").doc(analgesicsId).set({
-    id: analgesicsId, name: "Analgesics", slug: analgesicsId, level: "TOPIC",
+    id: analgesicsId, name: "Analgesics", slug: `analgesics-${suffix}`, level: "TOPIC",
     parentId: subjectId, active: true, sortOrder: 1, createdAtMs: now, updatedAtMs: now,
   });
 
@@ -901,7 +901,7 @@ test("master-question CSV import preview is administrator-only and never creates
   // import row status update. A retry must reuse the deterministic question.
   await batch.ref.collection("rows").doc("0002").update({ status: "READY" });
   await adminDb.collection("question_taxonomy").doc(antidiabeticId).set({
-    id: antidiabeticId, name: "Antidiabetic medicines", slug: antidiabeticId, level: "TOPIC",
+    id: antidiabeticId, name: "Antidiabetic medicines", slug: `antidiabetic-${suffix}`, level: "TOPIC",
     parentId: subjectId, active: true, sortOrder: 2, createdAtMs: now, updatedAtMs: now,
   });
   const retry = await request(app).post(`/v1/master-questions/imports/${preview.body.batchId}/stage`).set(auth(admin)).send({});
