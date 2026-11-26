@@ -209,10 +209,15 @@ export function validateQuestionTaxonomyNode(input: unknown): ValidationResult {
 
 /** Publication requires independent approval, a traceable source and commercially usable rights. */
 export function canPublishCanonicalQuestion(
-  record: Pick<CanonicalQuestionRecord, "reviewState" | "publicationState" | "provenance">,
+  record: Pick<CanonicalQuestionRecord, "reviewState" | "publicationState" | "provenance"> &
+    Partial<Pick<CanonicalQuestionRecord, "version" | "publishedVersion">>,
 ): boolean {
+  const firstPublication = record.publicationState === "UNPUBLISHED";
+  const approvedReplacement = record.publicationState === "PUBLISHED" &&
+    Number.isSafeInteger(record.version) && Number.isSafeInteger(record.publishedVersion) &&
+    (record.publishedVersion as number) < (record.version as number);
   return record.reviewState === "APPROVED" &&
-    record.publicationState === "UNPUBLISHED" &&
+    (firstPublication || approvedReplacement) &&
     PUBLISHABLE_RIGHTS.includes(record.provenance.rightsState) &&
     hasText(record.provenance.sourceTitle) &&
     (record.provenance.rightsState !== "LICENSED" ||
