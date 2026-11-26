@@ -7,7 +7,7 @@ const authEmulator = 'http://127.0.0.1:9099';
 const apiKey = 'demo-api-key';
 
 async function enterCreatorStudio(page: Page): Promise<void> {
-  const isMobile = (page.viewportSize()?.width ?? 1440) < 768;
+  const isMobile = (page.viewportSize()?.width ?? 1440) < 1280;
   if (isMobile) {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     const mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
@@ -131,7 +131,7 @@ test('Creator Studio reopens, saves and reloads an existing question-set revisio
     });
 
     await page.goto('/');
-    if ((page.viewportSize()?.width ?? 1440) < 768) {
+    if ((page.viewportSize()?.width ?? 1440) < 1280) {
       await page.getByRole('button', { name: 'Open navigation menu' }).click();
       await page.getByRole('button', { name: 'Sign in / Register' }).click();
     } else {
