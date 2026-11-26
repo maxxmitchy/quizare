@@ -28,7 +28,7 @@ export function buildMasterQuestionSearchTokens(
   const tokens = new Set<string>();
   for (const word of searchable.flatMap(words)) {
     if (word.length < 2) continue;
-    for (let length = 2; length <= Math.min(word.length, 16); length += 1) {
+    for (let length = 2; length <= Math.min(word.length, 32); length += 1) {
       tokens.add(word.slice(0, length));
       if (tokens.size >= 1200) return [...tokens].sort();
     }

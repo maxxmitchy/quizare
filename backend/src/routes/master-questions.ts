@@ -391,7 +391,7 @@ masterQuestionsRouter.get("/search", async (req, res, next) => {
     const pageSize = 20;
     const scanLimit = 1000;
     let base = adminDb.collection("master_questions");
-    if (terms.length > 0) base = base.where("searchTokens", "array-contains", terms[0]) as typeof base;
+    if (terms.length > 0) base = base.where("searchTokens", "array-contains", terms[0].slice(0, 32)) as typeof base;
     const query = base.orderBy(FieldPath.documentId(), "asc");
 
     const matches: Array<{ id: string; version: FirebaseFirestore.DocumentData; publishedVersion: number }> = [];

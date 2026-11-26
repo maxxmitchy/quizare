@@ -19,10 +19,11 @@ describe("indexed master-question search", () => {
   });
 
   it("builds bounded prefix tokens across question content and provenance", () => {
-    const tokens = buildMasterQuestionSearchTokens(content, provenance);
+    const tokens = buildMasterQuestionSearchTokens({ ...content, stem: content.stem + " supercalifragilisticexpialidocious" }, provenance);
     assert.ok(tokens.includes("par"));
     assert.ok(tokens.includes("pharm"));
     assert.ok(tokens.includes("who"));
+    assert.ok(tokens.includes("supercalifragilisticexpialidocious".slice(0, 32)));
     assert.ok(tokens.length <= 1200);
   });
 
