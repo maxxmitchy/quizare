@@ -74,7 +74,7 @@ export const AdminConsoleView: React.FC = () => {
       <main className="mx-auto max-w-[800px] px-4 py-16 text-center space-y-4">
         <Lock className="mx-auto h-8 w-8 text-neutral-400" />
         <h1 className="font-display text-xl font-semibold text-neutral-950 dark:text-white">Governance Access Required</h1>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">This workspace is available to accounts with an active moderator or administrator claim.</p>
+        <p className="text-xs text-neutral-500 dark:text-neutral-400">This workspace is available to accounts with an active reviewer, moderator or administrator claim.</p>
         <button type="button" onClick={() => setAuthModalOpen(true)} className="rounded-lg bg-neutral-950 px-4 py-2 text-xs font-medium text-white dark:bg-white dark:text-neutral-950">Open Account</button>
       </main>
     );
@@ -195,7 +195,7 @@ export const AdminConsoleView: React.FC = () => {
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400"><Shield className="h-3.5 w-3.5" /> Trusted platform governance</div>
           <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">{isAdmin ? "Administration Console" : "Moderation Workspace"}</h1>
-          <p className="mt-1 text-xs text-neutral-500">{isAdmin ? "Privileged account governance, moderation and audit records from the trusted API." : "Review and decide custom category proposals. Administrative records remain restricted."}</p>
+          <p className="mt-1 text-xs text-neutral-500">{isAdmin ? "Privileged account governance, moderation and audit records from the trusted API." : isReviewer ? "Independently review canonical question versions. Answer keys and administrative controls remain restricted." : "Review and decide custom category proposals. Administrative records remain restricted."}</p>
         </div>
         <button type="button" onClick={() => void refresh()} disabled={busy} className="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium dark:border-neutral-700"><RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> Refresh records</button>
       </header>
