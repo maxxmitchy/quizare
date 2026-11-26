@@ -157,11 +157,6 @@ adminRouter.patch("/users/:uid/suspension", async (req, res, next) => {
       const state = stateSnapshot.data();
 
       if (state?.status === "PENDING") {
-        if (state.targetSuspended !== suspended || clean(state.reason, 500) !== normalizedReason) {
-          throw Object.assign(new Error("A different account security operation is already pending. Retry or reconcile that operation first."), {
-            status: 409, code: "SUSPENSION_OPERATION_PENDING",
-          });
-        }
         const pendingOperationId = clean(state.operationId, 80);
         if (!pendingOperationId) {
           throw Object.assign(new Error("The pending account security operation is incomplete and requires operator reconciliation."), {
@@ -169,7 +164,8 @@ adminRouter.patch("/users/:uid/suspension", async (req, res, next) => {
           });
         }
         // Repair legacy/inconsistent pending records too: a retry must restore
-        // the Firestore access block before touching Firebase Auth.
+        // the Firestore access block before touching Firebase Auth. Commit this
+        // repair even when the caller supplied a conflicting operation.
         transaction.set(profileRef, {
           suspended: true,
           suspensionSyncStatus: "PENDING",
@@ -177,6 +173,9 @@ adminRouter.patch("/users/:uid/suspension", async (req, res, next) => {
           suspensionRequestedBy: clean(state.requestedBy, 128) || actor.uid,
           ...(state.targetSuspended === true ? { suspensionReason: clean(state.reason, 500) } : {}),
         }, { merge: true });
+        if (state.targetSuspended !== suspended || clean(state.reason, 500) !== normalizedReason) {
+          return { operationId: pendingOperationId, resumed: false, alreadyApplied: false, conflict: true };
+        }
         return { operationId: pendingOperationId, resumed: true, alreadyApplied: false };
       }
 
@@ -222,6 +221,10 @@ adminRouter.patch("/users/:uid/suspension", async (req, res, next) => {
       );
       return { operationId, resumed: false, alreadyApplied: false };
     });
+
+    if ("conflict" in operation && operation.conflict) {
+      return fail(res, 409, "SUSPENSION_OPERATION_PENDING", "A different account security operation is already pending. Retry or reconcile that operation first.");
+    }
 
     if (operation.alreadyApplied) {
       return res.json({
