@@ -3,6 +3,7 @@ import { Lock, Shield, Users, RefreshCw } from 'lucide-react';
 import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
 import type { AuditLogEntry } from '../types/domain';
+import { MasterQuestionAdminPanel } from './MasterQuestionAdminPanel';
 import {
   fetchAdminUsers, updateMemberRoles, setMemberSuspension, fetchCategoryProposals,
   decideCategoryProposal, fetchAdminAuditHistory,
@@ -18,7 +19,8 @@ export const AdminConsoleView: React.FC = () => {
   const currentUserId = currentUser?.uid ?? null;
   const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
   const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
-  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression'>('users');
+  const isReviewer = isFirebaseAuthenticated && (currentUser?.roles.includes('REVIEWER') ?? false) && !isModerator && !isAdmin;
+  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions'>(isReviewer ? 'master-questions' : 'users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
@@ -63,10 +65,11 @@ export const AdminConsoleView: React.FC = () => {
   }, [currentUserId, isAdmin, isModerator, isFirebaseAuthenticated, refresh]);
 
   useEffect(() => {
-    if (isModerator && !isAdmin) setTab('categories');
+    if (isReviewer) setTab('master-questions');
+    else if (isModerator && !isAdmin) setTab('categories');
   }, [currentUserId, isAdmin, isModerator]);
 
-  if (!currentUser || (!isAdmin && !isModerator)) {
+  if (!currentUser || (!isAdmin && !isModerator && !isReviewer)) {
     return (
       <main className="mx-auto max-w-[800px] px-4 py-16 text-center space-y-4">
         <Lock className="mx-auto h-8 w-8 text-neutral-400" />
@@ -183,7 +186,8 @@ export const AdminConsoleView: React.FC = () => {
     { id: 'transactions' as const, label: `Ledger (${transactions.length})` },
     { id: 'audit' as const, label: `Audit history (${audit.length})` },
     { id: 'progression' as const, label: 'Progression' },
-  ] : [categoryTab];
+    { id: 'master-questions' as const, label: 'Master question pool' },
+  ] : isReviewer ? [{ id: 'master-questions' as const, label: 'Master question review' }] : [categoryTab];
 
   return (
     <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 space-y-7">
@@ -207,6 +211,8 @@ export const AdminConsoleView: React.FC = () => {
         <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><span className="text-neutral-500">Platform fee</span><p className="mt-1 font-semibold">{(BRAND_CONFIG.platformRules.defaultPlatformFeeBps / 100).toFixed(2)}%</p></div>
         <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><span className="text-neutral-500">Payment mode</span><p className="mt-1 font-semibold text-amber-700 dark:text-amber-400">Sandbox</p></div>
       </section>}
+
+      {tab === 'master-questions' && <MasterQuestionAdminPanel isAdmin={isAdmin} isReviewer={isReviewer} />}
 
       {tab === 'users' && <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
         <div className="flex items-center gap-2 border-b border-neutral-200 px-5 py-4 text-sm font-semibold dark:border-neutral-800"><Users className="h-4 w-4" /> Member access and role assignments</div>
