@@ -21,19 +21,19 @@ async function enterCreatorStudio(page: Page): Promise<void> {
 }
 
 test('Creator Studio reopens, saves and reloads an existing question-set revision', async ({ page }) => {
-  const suffix = \`\${Date.now()}-\${Math.random().toString(36).slice(2, 8)}\`;
-  const email = \`draft-editor-\${suffix}@quizare.test\`;
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const email = `draft-editor-${suffix}@quizare.test`;
   const password = 'Quizare-E2E-Password-2026!';
   process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
   process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
 
-  const adminApp = initializeApp({ projectId: 'demo-quizare' }, \`quizare-e2e-draft-\${suffix}\`);
+  const adminApp = initializeApp({ projectId: 'demo-quizare' }, `quizare-e2e-draft-${suffix}`);
   const adminAuth = getAuth(adminApp);
   const db = getFirestore(adminApp);
   const createdUids: string[] = [];
   const normalizedSuffix = suffix.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const quizId = \`quiz_e2e_draft_\${normalizedSuffix}\`;
-  const categoryId = \`cat_e2e_draft_\${normalizedSuffix}\`;
+  const quizId = `quiz_e2e_draft_${normalizedSuffix}`;
+  const categoryId = `cat_e2e_draft_${normalizedSuffix}`;
   const quizRef = db.collection('quizzes').doc(quizId);
 
   try {
@@ -43,7 +43,7 @@ test('Creator Studio reopens, saves and reloads an existing question-set revisio
     await db.collection('users').doc(creator.uid).set({
       uid: creator.uid,
       displayName: 'Draft Editor E2E',
-      handle: \`draft_editor_\${normalizedSuffix.slice(-16)}\`,
+      handle: `draft_editor_${normalizedSuffix.slice(-16)}`,
       bio: '',
       quizzesPlayed: 0,
       quizzesWon: 0,
@@ -54,17 +54,17 @@ test('Creator Studio reopens, saves and reloads an existing question-set revisio
     // independent-review/moderation directory while the creator edits a draft.
     for (const role of ['reviewer', 'moderator']) {
       const assigned = await adminAuth.createUser({
-        email: \`\${role}-\${suffix}@quizare.test\`,
+        email: `${role}-${suffix}@quizare.test`,
         password,
         emailVerified: true,
-        displayName: \`E2E \${role}\`,
+        displayName: `E2E ${role}`,
       });
       createdUids.push(assigned.uid);
       await adminAuth.setCustomUserClaims(assigned.uid, { roles: [], admin: false });
       await db.collection('users').doc(assigned.uid).set({
         uid: assigned.uid,
-        displayName: \`E2E \${role}\`,
-        handle: \`\${role}_\${normalizedSuffix.slice(-16)}\`,
+        displayName: `E2E ${role}`,
+        handle: `${role}_${normalizedSuffix.slice(-16)}`,
         bio: '',
         quizzesPlayed: 0,
         quizzesWon: 0,
@@ -79,7 +79,7 @@ test('Creator Studio reopens, saves and reloads an existing question-set revisio
       isOfficial: false,
     });
 
-    const questionId = \`question_e2e_\${normalizedSuffix}\`;
+    const questionId = `question_e2e_${normalizedSuffix}`;
     await quizRef.set({
       id: quizId,
       title: 'Saved Draft Editing E2E',
