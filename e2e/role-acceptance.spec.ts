@@ -238,13 +238,12 @@ test('separate creator, reviewer, moderator and participant browser sessions com
       headers: { Authorization: `Bearer ${masterAdminToken}` }, data: { expectedVersion: 1 },
     });
     expect(masterPublished.status(), await masterPublished.text()).toBe(200);
-    const masterSearch = await request.get('/v1/master-questions/search').query({ q: masterQuestionStem.slice(0, 40) })
-      .set({ Authorization: `Bearer ${await signInForApi(participant)}` });
+    const masterSearch = await request.get('/v1/master-questions/search', {
+      params: { q: masterQuestionStem.slice(0, 40) },
+      headers: { Authorization: `Bearer ${await signInForApi(participant)}` },
+    });
     expect(masterSearch.status(), await masterSearch.text()).toBe(200);
     expect(masterSearch.body.questions.some((item: { id: string }) => item.id === masterQuestionId)).toBe(true);
-    await navigate(reviewerSession.page, 'Review');
-
-    contexts.push(reviewerSession.context);
     await navigate(reviewerSession.page, 'Review');
     await expect(reviewerSession.page.getByRole('heading', { name: 'Review & Moderation Workbench' })).toBeVisible();
     await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible();
