@@ -620,6 +620,69 @@ export interface ApiQuestionTaxonomyNode {
 export async function fetchMasterQuestionTaxonomy(): Promise<ApiQuestionTaxonomyNode[]> {
   return (await apiRequest<{ nodes: ApiQuestionTaxonomyNode[] }>("/v1/master-questions/taxonomy")).nodes;
 }
+
+export interface ApiMasterQuestionAdminRow {
+  id: string; version: number; stem: string; questionType: "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TRUE_FALSE";
+  difficulty: string; taxonomy: { subjectId: string; topicId: string; subtopicId?: string };
+  tags: string[]; provenance: ApiMasterQuestion["provenance"]; reviewState: string;
+  publicationState: string; publishedVersion?: number | null; createdBy: string; updatedAtMs: number;
+}
+export interface ApiMasterQuestionAdminDetail {
+  question: ApiMasterQuestionAdminRow & { createdAtMs: number; updatedBy: string };
+  version: { questionId: string; version: number; content: Omit<ApiMasterQuestion, "id" | "version" | "provenance" | "reviewState" | "publicationState">; provenance: ApiMasterQuestion["provenance"]; changeSummary: string; createdAtMs: number; createdBy: string };
+  reviews: Array<{ id: string; questionId: string; questionVersion: number; reviewerId: string; decision: string; note: string; decidedAtMs: number }>;
+  correctOptionIds?: string[];
+}
+export interface ApiCanonicalQuestionDraft {
+  questionType: "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TRUE_FALSE";
+  stem: string; options: Array<{ id: string; text: string }>; explanation: string;
+  difficulty: "FOUNDATIONAL" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
+  taxonomy: { subjectId: string; topicId: string; subtopicId?: string };
+  tags: string[];
+  provenance: ApiMasterQuestion["provenance"];
+}
+export async function fetchMasterQuestionAdminList(status?: string): Promise<ApiMasterQuestionAdminRow[]> {
+  const query = status ? "?status=" + encodeURIComponent(status) : "";
+  return (await apiRequest<{ questions: ApiMasterQuestionAdminRow[] }>("/v1/master-questions/admin/list" + query)).questions;
+}
+export async function fetchMasterQuestionAdminDetail(id: string): Promise<ApiMasterQuestionAdminDetail> {
+  return apiRequest("/v1/master-questions/" + encodeURIComponent(id) + "/admin-detail");
+}
+export async function createMasterQuestionDraft(draft: ApiCanonicalQuestionDraft, correctOptionIds: string[], changeSummary: string) {
+  return apiRequest<{ question: ApiMasterQuestionAdminRow }>("/v1/master-questions", {
+    method: "POST", body: JSON.stringify({ draft, correctOptionIds, changeSummary }),
+  });
+}
+export async function reviseMasterQuestionDraft(id: string, expectedVersion: number, draft: ApiCanonicalQuestionDraft, correctOptionIds: string[], changeSummary: string) {
+  return apiRequest<{ question: ApiMasterQuestionAdminRow }>("/v1/master-questions/" + encodeURIComponent(id) + "/revisions", {
+    method: "POST", body: JSON.stringify({ expectedVersion, draft, correctOptionIds, changeSummary }),
+  });
+}
+export async function submitMasterQuestionForReview(id: string, expectedVersion: number) {
+  return apiRequest("/v1/master-questions/" + encodeURIComponent(id) + "/submit-for-review", {
+    method: "POST", body: JSON.stringify({ expectedVersion }),
+  });
+}
+export async function decideMasterQuestionReview(id: string, questionVersion: number, decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED", note: string) {
+  return apiRequest("/v1/master-questions/" + encodeURIComponent(id) + "/review", {
+    method: "POST", body: JSON.stringify({ questionVersion, decision, note }),
+  });
+}
+export async function publishMasterQuestion(id: string, expectedVersion: number) {
+  return apiRequest("/v1/master-questions/" + encodeURIComponent(id) + "/publish", {
+    method: "POST", body: JSON.stringify({ expectedVersion }),
+  });
+}
+export async function previewMasterQuestionCsv(csv: string, sourceName: string) {
+  return apiRequest<{ batchId: string; status: string; counts: { total: number; ready: number; invalid: number; duplicate: number }; rows: Array<{ rowNumber: number; status: string; stem: string; issues: Array<{ message: string }> }> }>("/v1/master-questions/imports/preview?sourceName=" + encodeURIComponent(sourceName), {
+    method: "POST", headers: { "Content-Type": "text/csv" }, body: csv,
+  });
+}
+export async function stageMasterQuestionImport(batchId: string) {
+  return apiRequest<{ status: string; stagingSummary: { staged: number; failed: number; remaining: number }; message?: string }>("/v1/master-questions/imports/" + encodeURIComponent(batchId) + "/stage", {
+    method: "POST", body: "{}",
+  });
+}
 export async function searchMasterQuestions(params: {
   q?: string; subjectId?: string; topicId?: string; subtopicId?: string; difficulty?: string;
   questionType?: "SINGLE_CHOICE" | "TRUE_FALSE"; cursor?: string;
