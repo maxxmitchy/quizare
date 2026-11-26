@@ -1320,16 +1320,26 @@ test("trusted draft editing preserves identities, reconciles answer keys and rej
   assert.ok(editEvents.every((doc) => doc.data().actorId === creator.uid));
 });
 
-test("draft editing resolves published master questions as immutable server-owned snapshots", async () => {
+test("draft editing resolves a fully reviewed and published master question as an immutable quiz snapshot", async () => {
   const creator = await createActor("master_snapshot_creator");
   const reviewer = await createActor("master_snapshot_reviewer", ["REVIEWER"]);
   const moderator = await createActor("master_snapshot_moderator", ["MODERATOR"]);
+  const administrator = await createActor("master_snapshot_admin", ["ADMIN"]);
   const quizId = "quiz_master_snapshot_" + suffix;
-  const masterQuestionId = "master_snapshot_" + suffix;
   const quizRef = adminDb.collection("quizzes").doc(quizId);
-  const masterRef = adminDb.collection("master_questions").doc(masterQuestionId);
 
   await seedDraftEditingQuiz(quizId, creator.uid, reviewer.uid, moderator.uid, ["question_before_master"]);
+  const subjectId = "snapshot_subject_" + suffix;
+  const topicId = "snapshot_topic_" + suffix;
+  const now = Date.now();
+  await adminDb.collection("question_taxonomy").doc(subjectId).set({
+    id: subjectId, name: "Pharmacy", slug: "pharmacy-" + suffix, level: "SUBJECT",
+    parentId: null, active: true, sortOrder: 1, createdAtMs: now, updatedAtMs: now,
+  });
+  await adminDb.collection("question_taxonomy").doc(topicId).set({
+    id: topicId, name: "Pharmacology", slug: "pharmacology-" + suffix, level: "TOPIC",
+    parentId: subjectId, active: true, sortOrder: 1, createdAtMs: now, updatedAtMs: now,
+  });
   const canonicalContent = {
     questionType: "SINGLE_CHOICE" as const,
     stem: "Which medicine is commonly used to relieve mild pain?",
@@ -1341,45 +1351,38 @@ test("draft editing resolves published master questions as immutable server-owne
     ],
     explanation: "Paracetamol is commonly used as an analgesic for mild to moderate pain.",
     difficulty: "FOUNDATIONAL" as const,
-    taxonomy: { subjectId: "pharmacy", topicId: "pharmacology" },
+    taxonomy: { subjectId, topicId },
     tags: ["analgesics"],
   };
   const canonicalProvenance = {
     sourceTitle: "Canonical editorial reference",
     sourceReference: "Chapter 1, analgesics",
-    rightsState: "ORIGINAL",
+    rightsState: "ORIGINAL" as const,
   };
-  const canonicalRecord = {
-    id: masterQuestionId,
-    reviewState: "APPROVED",
-    publicationState: "PUBLISHED",
-    publishedVersion: 1,
-    version: 1,
-    createdAtMs: Date.now(),
-    updatedAtMs: Date.now(),
-    createdBy: creator.uid,
-    updatedBy: creator.uid,
-  };
-  const canonicalVersion = {
-    questionId: masterQuestionId,
-    version: 1,
-    content: canonicalContent,
-    provenance: canonicalProvenance,
-    changeSummary: "Published immutable master question version",
-    createdAtMs: Date.now(),
-    createdBy: creator.uid,
-  };
-  const canonicalAnswerKey = {
-    questionId: masterQuestionId,
-    version: 1,
+  const created = await request(app).post("/v1/master-questions").set(auth(administrator)).send({
+    draft: { ...canonicalContent, provenance: canonicalProvenance },
     correctOptionIds: ["option_b"],
-    createdAtMs: Date.now(),
-    createdBy: creator.uid,
-  };
+    changeSummary: "Create canonical snapshot integration fixture",
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const masterQuestionId = created.body.question.id as string;
+  const masterRef = adminDb.collection("master_questions").doc(masterQuestionId);
 
-  await masterRef.set(canonicalRecord);
-  await masterRef.collection("versions").doc("1").set(canonicalVersion);
-  await masterRef.collection("answer_keys").doc("1").set(canonicalAnswerKey);
+  const submitted = await request(app).post(`/v1/master-questions/${masterQuestionId}/submit-for-review`)
+    .set(auth(administrator)).send({ expectedVersion: 1 });
+  assert.equal(submitted.status, 200);
+  const reviewed = await request(app).post(`/v1/master-questions/${masterQuestionId}/review`)
+    .set(auth(reviewer)).send({
+      questionVersion: 1, decision: "APPROVED",
+      note: "Verified the answer, explanation and original editorial provenance.",
+    });
+  assert.equal(reviewed.status, 200);
+  const published = await request(app).post(`/v1/master-questions/${masterQuestionId}/publish`)
+    .set(auth(administrator)).send({ expectedVersion: 1 });
+  assert.equal(published.status, 200);
+  assert.equal(published.body.question.publicationState, "PUBLISHED");
+  assert.equal(published.body.question.publishedVersion, 1);
+
   const before = {
     question: (await masterRef.get()).data(),
     version: (await masterRef.collection("versions").doc("1").get()).data(),
