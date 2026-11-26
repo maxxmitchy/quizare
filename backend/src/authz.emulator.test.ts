@@ -910,7 +910,7 @@ test("master-question review is independent, version-bound and publication is ad
     draft: { ...draft, explanation: "Paracetamol is an analgesic used for mild to moderate pain." },
     correctOptionIds: ["option_a"], changeSummary: "Clarified clinical rationale after review",
   });
-  assert.equal(revise.status, 200);
+  assert.equal(revise.status, 201);
   assert.equal(revise.body.question.version, 2);
   assert.equal(revise.body.question.reviewState, "DRAFT");
   assert.equal((await submit(returnedId, 2)).status, 200);
