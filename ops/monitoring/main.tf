@@ -65,7 +65,7 @@ resource "google_monitoring_alert_policy" "frontend_uptime" {
     display_name = "Homepage uptime below 90 percent"
 
     condition_threshold {
-      filter = "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND metric.label.check_id=\"${google_monitoring_uptime_check_config.frontend.uptime_check_id}\""
+      filter          = "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND metric.label.check_id=\"${google_monitoring_uptime_check_config.frontend.uptime_check_id}\""
       comparison      = "COMPARISON_LT"
       threshold_value = 0.9
       duration        = "120s"
@@ -97,7 +97,7 @@ resource "google_monitoring_alert_policy" "api_readiness" {
     display_name = "API readiness uptime below 90 percent"
 
     condition_threshold {
-      filter = "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND metric.label.check_id=\"${google_monitoring_uptime_check_config.api_readiness.uptime_check_id}\""
+      filter          = "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND metric.label.check_id=\"${google_monitoring_uptime_check_config.api_readiness.uptime_check_id}\""
       comparison      = "COMPARISON_LT"
       threshold_value = 0.9
       duration        = "120s"
