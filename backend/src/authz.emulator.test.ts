@@ -836,6 +836,52 @@ test("master-question review is independent, version-bound and publication is ad
   assert.equal(published.body.question.publishedVersion, 1);
   const publishedQueue = await request(app).get("/v1/master-questions/admin/list").query({ status: "PUBLISHED" }).set(auth(admin));
   assert.ok(publishedQueue.body.questions.some((item: { id: string }) => item.id === questionId));
+  const publishedRevision = await request(app).post(`/v1/master-questions/${questionId}/revisions`)
+    .set(auth(admin)).send({
+      expectedVersion: 1,
+      draft: {
+        ...draft,
+        stem: "Which medicine is commonly used to relieve mild pain and fever?",
+        options: [
+          { id: "option_a", text: "Acetaminophen" }, { id: "option_b", text: "Amoxicillin" },
+          { id: "option_c", text: "Omeprazole" }, { id: "option_d", text: "Metformin" },
+        ],
+        explanation: "Acetaminophen is an analgesic commonly used to relieve mild pain and fever.",
+      },
+      correctOptionIds: ["option_a"],
+      changeSummary: "Updated wording and terminology against current reference",
+    });
+  assert.equal(publishedRevision.status, 201);
+  assert.equal(publishedRevision.body.question.version, 2);
+  assert.equal(publishedRevision.body.question.publicationState, "PUBLISHED");
+  assert.equal(publishedRevision.body.question.publishedVersion, 1);
+  assert.equal(publishedRevision.body.question.reviewState, "DRAFT");
+  const oldPublishedSearch = await request(app).get("/v1/master-questions/search").query({ q: "Paracetamol" }).set(auth(participant));
+  assert.ok(oldPublishedSearch.body.questions.some((item: { id: string; version: number }) => item.id === questionId && item.version === 1));
+  const unpublishedRevisionSearch = await request(app).get("/v1/master-questions/search").query({ q: "Acetaminophen" }).set(auth(participant));
+  assert.equal(unpublishedRevisionSearch.body.questions.some((item: { id: string }) => item.id === questionId), false);
+  assert.equal((await request(app).post(`/v1/master-questions/${questionId}/submit-for-review`)
+    .set(auth(admin)).send({ expectedVersion: 2 })).status, 200);
+  const publishedRevisionQueue = await request(app).get("/v1/master-questions/admin/list")
+    .query({ status: "PENDING_REVIEW" }).set(auth(reviewer));
+  assert.ok(publishedRevisionQueue.body.questions.some((item: { id: string }) => item.id === questionId));
+  const publishedRevisionDetail = await request(app).get(`/v1/master-questions/${questionId}/admin-detail`).set(auth(reviewer));
+  assert.equal(publishedRevisionDetail.status, 200);
+  assert.equal("correctOptionIds" in publishedRevisionDetail.body, false);
+  const approvedReplacement = await request(app).post(`/v1/master-questions/${questionId}/review`)
+    .set(auth(reviewer)).send({ questionVersion: 2, decision: "APPROVED", note: "Replacement wording and answer are accurate." });
+  assert.equal(approvedReplacement.status, 200);
+  const republished = await request(app).post(`/v1/master-questions/${questionId}/publish`)
+    .set(auth(admin)).send({ expectedVersion: 2 });
+  assert.equal(republished.status, 200);
+  assert.equal(republished.body.question.publishedVersion, 2);
+  const newPublishedSearch = await request(app).get("/v1/master-questions/search").query({ q: "Acetaminophen" }).set(auth(participant));
+  assert.ok(newPublishedSearch.body.questions.some((item: { id: string; version: number }) => item.id === questionId && item.version === 2));
+  const retiredSearchTerm = await request(app).get("/v1/master-questions/search").query({ q: "Paracetamol" }).set(auth(participant));
+  assert.equal(retiredSearchTerm.body.questions.some((item: { id: string }) => item.id === questionId), false);
+  const immutableVersionOne = await adminDb.collection("master_questions").doc(questionId).collection("versions").doc("1").get();
+  assert.equal((immutableVersionOne.data()?.content as { options: Array<{ text: string }> }).options[0]?.text, "Paracetamol");
+
 
   assert.equal("correctOptionIds" in published.body.question, false);
 
