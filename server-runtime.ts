@@ -14,6 +14,55 @@ export type MountApiFn = (
   }
 ) => void;
 
+function readProjectIdFromServiceAccount(rawJson: string | undefined): string | undefined {
+  const trimmed = rawJson?.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      const candidate = (parsed as Record<string, unknown>).project_id;
+      if (typeof candidate === "string" && candidate.trim()) {
+        return candidate.trim();
+      }
+    }
+  } catch {
+    // Let backend/src/firebase-init.ts raise its safe, redacted validation error.
+  }
+  return undefined;
+}
+
+export function configureAiStudioServerEnv(env: Record<string, string | undefined>): void {
+  // Enable same-origin full-stack mode before loading backend config so same-origin
+  // deployments do not require a separate external CORS_ORIGINS URL.
+  env.QUIZARE_SAME_ORIGIN_MODE = "true";
+
+  if (env.QUIZARE_E2E === "true") {
+    return;
+  }
+
+  const isAiStudioRuntime = Boolean(
+    env.APPLET_ID?.trim() && env.CONTROL_PLANE_API_DIR?.trim()
+  );
+
+  if (!env.FIREBASE_PROJECT_ID?.trim()) {
+    const projectIdFromSecret = readProjectIdFromServiceAccount(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+    if (projectIdFromSecret) {
+      env.FIREBASE_PROJECT_ID = projectIdFromSecret;
+    } else if (isAiStudioRuntime && env.NODE_ENV !== "production") {
+      env.FIREBASE_PROJECT_ID = "quizare-prod";
+    }
+  }
+
+  if (
+    isAiStudioRuntime &&
+    env.NODE_ENV !== "production" &&
+    env.FIREBASE_PROJECT_ID?.trim() === "quizare-prod" &&
+    env.QUIZARE_ALLOW_PRODUCTION_FIREBASE === undefined
+  ) {
+    env.QUIZARE_ALLOW_PRODUCTION_FIREBASE = "true";
+  }
+}
+
 function readCliFlag(argv: string[], flagName: string): string | undefined {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];

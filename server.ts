@@ -1,11 +1,16 @@
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
-import { createFullStackApp, resolveServerHost, resolveServerPort, type MountApiFn } from "./server-runtime.ts";
+import { pathToFileURL } from "node:url";
+import {
+  configureAiStudioServerEnv,
+  createFullStackApp,
+  resolveServerHost,
+  resolveServerPort,
+  type MountApiFn,
+} from "./server-runtime.ts";
 
-// Enable same-origin full-stack mode before loading backend config so same-origin
-// deployments do not require a separate external CORS_ORIGINS URL.
-process.env.QUIZARE_SAME_ORIGIN_MODE = "true";
+configureAiStudioServerEnv(process.env);
 
 const rootDir = import.meta.dirname;
 const isProduction = process.env.NODE_ENV === "production";
@@ -19,17 +24,22 @@ type BackendAppModule = {
   };
 };
 
+async function importCompiledBackend(compiledAppPath: string): Promise<BackendAppModule> {
+  return (await import(pathToFileURL(compiledAppPath).href)) as BackendAppModule;
+}
+
 async function loadBackendApi(): Promise<BackendAppModule> {
   const compiledAppPath = path.resolve(rootDir, "backend/dist/app.js");
   if (isProduction && fs.existsSync(compiledAppPath)) {
-    return (await import("./backend/dist/app.js")) as BackendAppModule;
+    return importCompiledBackend(compiledAppPath);
   }
 
   try {
     return (await import("./backend/src/app.ts")) as BackendAppModule;
   } catch (error) {
-    if (fs.existsSync(compiledAppPath)) {
-      return (await import("./backend/dist/app.js")) as BackendAppModule;
+    const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
+    if ((code === "ERR_UNKNOWN_FILE_EXTENSION" || code === "ERR_MODULE_NOT_FOUND") && fs.existsSync(compiledAppPath)) {
+      return importCompiledBackend(compiledAppPath);
     }
     throw error;
   }

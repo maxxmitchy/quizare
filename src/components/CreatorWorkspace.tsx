@@ -661,7 +661,7 @@ export const CreatorWorkspace: React.FC = () => {
                         const hasOnlyEmptyStarter = questions.length === 1 && !questions[0].prompt.trim() && questions[0].options.every((option) => !option.trim()) && !questions[0].sourceReference.trim() && !questions[0].explanation.trim();
                         const existingQuestionCount = hasOnlyEmptyStarter ? 0 : questions.length;
                         if (existingQuestionCount + parsed.questions.length > 200) errors.push('Import would exceed the 200-question quiz limit.');
-                        const normalizePrompt = (prompt: string) => prompt.trim().toLocaleLowerCase().replace(/\\s+/g, ' ');
+                        const normalizePrompt = (prompt: string) => prompt.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
                         const importedPrompts = parsed.questions.map((item) => normalizePrompt(item.prompt));
                         const duplicateImportedPrompts = importedPrompts.filter((prompt, index) => importedPrompts.indexOf(prompt) !== index);
                         const existingPrompts = new Set((hasOnlyEmptyStarter ? [] : questions).map((item) => normalizePrompt(item.prompt)).filter(Boolean));

@@ -4,10 +4,17 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, it } from "node:test";
 import request from "supertest";
-import { createFullStackApp, resolveServerHost, resolveServerPort } from "../server-runtime.ts";
+import {
+  configureAiStudioServerEnv,
+  createFullStackApp,
+  resolveServerHost,
+  resolveServerPort,
+} from "../server-runtime.ts";
 
 // Ensure same-origin mode matches server.ts runtime before loading backend/src/app.ts.
 process.env.QUIZARE_SAME_ORIGIN_MODE = "true";
+process.env.NODE_ENV ||= "test";
+process.env.FIREBASE_PROJECT_ID ||= "demo-quizare";
 const { mountQuizareApi } = await import("../backend/src/app.ts");
 
 const tempDirs: string[] = [];
@@ -50,6 +57,50 @@ describe("AI Studio full-stack server integration", () => {
     assert.equal(resolveServerPort([], { PORT: "8080" }), 8080);
     assert.equal(resolveServerPort([], {}), 3000);
     assert.equal(resolveServerHost(["--host=127.0.0.1"], {}), "127.0.0.1");
+  });
+
+  it("configures AI Studio runtime env without weakening local or E2E project safeguards", () => {
+    const prewarmEnv: Record<string, string | undefined> = {
+      NODE_ENV: "development",
+      APPLET_ID: "applet-123",
+      CONTROL_PLANE_API_DIR: "/app/control-plane-api",
+    };
+    configureAiStudioServerEnv(prewarmEnv);
+    assert.equal(prewarmEnv.QUIZARE_SAME_ORIGIN_MODE, "true");
+    assert.equal(prewarmEnv.FIREBASE_PROJECT_ID, "quizare-prod");
+    assert.equal(prewarmEnv.QUIZARE_ALLOW_PRODUCTION_FIREBASE, "true");
+
+    const prodWithSecretEnv: Record<string, string | undefined> = {
+      NODE_ENV: "production",
+      FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify({ project_id: "quizare-prod" }),
+    };
+    configureAiStudioServerEnv(prodWithSecretEnv);
+    assert.equal(prodWithSecretEnv.FIREBASE_PROJECT_ID, "quizare-prod");
+
+    const prodMissingSecretEnv: Record<string, string | undefined> = {
+      NODE_ENV: "production",
+      APPLET_ID: "applet-123",
+      CONTROL_PLANE_API_DIR: "/app/control-plane-api",
+    };
+    configureAiStudioServerEnv(prodMissingSecretEnv);
+    assert.equal(prodMissingSecretEnv.FIREBASE_PROJECT_ID, undefined);
+
+    const localDevEnv: Record<string, string | undefined> = {
+      NODE_ENV: "development",
+    };
+    configureAiStudioServerEnv(localDevEnv);
+    assert.equal(localDevEnv.FIREBASE_PROJECT_ID, undefined);
+    assert.equal(localDevEnv.QUIZARE_ALLOW_PRODUCTION_FIREBASE, undefined);
+
+    const e2eEnv: Record<string, string | undefined> = {
+      NODE_ENV: "development",
+      QUIZARE_E2E: "true",
+      APPLET_ID: "applet-123",
+      CONTROL_PLANE_API_DIR: "/app/control-plane-api",
+    };
+    configureAiStudioServerEnv(e2eEnv);
+    assert.equal(e2eEnv.FIREBASE_PROJECT_ID, undefined);
+    assert.equal(e2eEnv.QUIZARE_ALLOW_PRODUCTION_FIREBASE, undefined);
   });
 
   it("serves static SPA assets and index.html while handling /health/* and /v1/* on the same origin", async () => {
