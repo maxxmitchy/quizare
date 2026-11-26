@@ -28,6 +28,8 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
   const [nodes, setNodes] = useState<ApiQuestionTaxonomyNode[]>([]);
   const [status, setStatus] = useState("ALL");
   const [query, setQuery] = useState("");
+  const [appliedQuery, setAppliedQuery] = useState("");
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [selected, setSelected] = useState<ApiMasterQuestionAdminDetail | null>(null);
   const [draft, setDraft] = useState<ApiCanonicalQuestionDraft>(initialDraft);
   const [correctIds, setCorrectIds] = useState<string[]>(["A"]);
@@ -41,27 +43,26 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
   const [importPreview, setImportPreview] = useState<Awaited<ReturnType<typeof previewMasterQuestionCsv>> | null>(null);
   const [importBusy, setImportBusy] = useState(false);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (cursor?: string, append = false) => {
     setBusy(true); setError("");
     try {
-      const [questions, taxonomy] = await Promise.all([
-        fetchMasterQuestionAdminList(status === "ALL" ? undefined : status),
+      const [page, taxonomy] = await Promise.all([
+        fetchMasterQuestionAdminList({ status: status === "ALL" ? undefined : status, q: appliedQuery || undefined, cursor }),
         fetchMasterQuestionTaxonomy(),
       ]);
-      setRows(questions);
+      setRows((current) => append ? [...current, ...page.questions] : page.questions);
+      setNextCursor(page.nextCursor);
       setNodes(taxonomy);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Editorial workspace could not be loaded."); }
     finally { setBusy(false); }
-  }, [status]);
+  }, [status, appliedQuery]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  const loadMore = () => { if (nextCursor && !busy) void refresh(nextCursor, true); };
   const subjects = useMemo(() => nodes.filter((n) => n.level === "SUBJECT"), [nodes]);
   const topics = useMemo(() => nodes.filter((n) => n.level === "TOPIC" && n.parentId === draft.taxonomy.subjectId), [nodes, draft.taxonomy.subjectId]);
   const subtopics = useMemo(() => nodes.filter((n) => n.level === "SUBTOPIC" && n.parentId === draft.taxonomy.topicId), [nodes, draft.taxonomy.topicId]);
-  const visibleRows = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase();
-    return rows.filter((row) => !q || row.stem.toLocaleLowerCase().includes(q) || row.id.toLocaleLowerCase().includes(q) || row.tags.some((tag) => tag.toLocaleLowerCase().includes(q)));
-  }, [rows, query]);
+  const visibleRows = rows;
 
   const openQuestion = async (row: ApiMasterQuestionAdminRow) => {
     setBusy(true); setError(""); setSuccess("");
@@ -171,8 +172,9 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
     <nav className="flex gap-1 overflow-x-auto rounded-xl bg-neutral-100 p-1 dark:bg-neutral-900">{tabs.map((item) => <button key={item.id} type="button" onClick={() => { setTab(item.id); setError(""); }} className={"shrink-0 rounded-lg px-3 py-2 text-xs font-semibold " + (tab === item.id ? "bg-white text-[#172D29] shadow-sm dark:bg-neutral-800 dark:text-white" : "text-neutral-500")}>{item.label}</button>)}</nav>
 
     {tab === "library" && <div className={panel}>
-      <div className="flex flex-col gap-2 sm:flex-row"><div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"/><input className={field + " pl-9"} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search stems, IDs or tags" aria-label="Search canonical questions"/></div><select className={field + " sm:max-w-56"} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Question editorial status"><option value="ALL">All statuses</option>{["DRAFT","PENDING_REVIEW","CHANGES_REQUESTED","APPROVED","REJECTED","PUBLISHED"].map((s) => <option key={s}>{s}</option>)}</select><button type="button" onClick={() => { setSelected(null); setEditingId(null); setDraft(initialDraft()); setCorrectIds(["A"]); setChangeSummary("Initial editorial draft"); setTab("author"); }} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Plus className="h-4 w-4"/> New question</button></div>
+      <div className="flex flex-col gap-2 sm:flex-row"><div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"/><input className={field + " pl-9"} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") setAppliedQuery(query.trim()); }} placeholder="Search stems, IDs or tags" aria-label="Search canonical questions"/></div><button type="button" onClick={() => setAppliedQuery(query.trim())} className="rounded-xl border border-neutral-200 px-3 text-xs font-semibold dark:border-neutral-700">Search</button><select className={field + " sm:max-w-56"} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Question editorial status"><option value="ALL">All statuses</option>{["DRAFT","PENDING_REVIEW","CHANGES_REQUESTED","APPROVED","REJECTED","PUBLISHED"].map((s) => <option key={s}>{s}</option>)}</select><button type="button" onClick={() => { setSelected(null); setEditingId(null); setDraft(initialDraft()); setCorrectIds(["A"]); setChangeSummary("Initial editorial draft"); setTab("author"); }} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Plus className="h-4 w-4"/> New question</button></div>
       <div className="mt-4 divide-y divide-neutral-100 dark:divide-neutral-800">{visibleRows.map((row) => <article key={row.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2 text-[9px] font-bold uppercase tracking-wide text-neutral-400"><span>{row.reviewState.replaceAll("_"," ")}</span><span>·</span><span>{row.publicationState}</span><span>·</span><span>v{row.version}</span><span>·</span><span>{row.difficulty}</span></div><p className="mt-1 text-xs font-semibold leading-5 text-[#172D29] dark:text-white">{row.stem}</p><p className="mt-1 text-[10px] text-neutral-400">{row.id} · {row.provenance.sourceTitle} · {row.provenance.rightsState}</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={() => void openQuestion(row)} className="rounded-lg border border-neutral-200 px-3 py-2 text-[10px] font-semibold dark:border-neutral-700">Inspect</button>{row.reviewState === "DRAFT" && row.publicationState === "UNPUBLISHED" && <button type="button" onClick={() => void submitForReview(row)} disabled={busy} className="rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Submit for review</button>}{row.reviewState === "APPROVED" && row.publicationState === "UNPUBLISHED" && <button type="button" onClick={() => void publish(row)} disabled={busy} className="rounded-lg bg-emerald-700 px-3 py-2 text-[10px] font-semibold text-white">Publish</button>}</div></article>)}{!visibleRows.length && <p className="py-8 text-center text-xs text-neutral-500">{busy ? "Loading editorial records…" : "No canonical questions match this view."}</p>}</div>
+      {nextCursor && <div className="flex justify-center pt-3"><button type="button" onClick={loadMore} disabled={busy} className="rounded-lg border border-neutral-200 px-4 py-2 text-xs font-semibold disabled:opacity-40 dark:border-neutral-700">{busy ? "Loading…" : "Load more questions"}</button></div>}
       {selected && !reviewerOnly && <aside className="mt-5 rounded-xl border border-[#D9B27D]/50 bg-[#FBF7EF] p-4 dark:border-white/10 dark:bg-[#171A14]"><div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-wide text-neutral-500">EDITORIAL INSPECTOR · VERSION {selected.question.version}</p><h3 className="mt-1 text-sm font-semibold">{selected.version.content.stem}</h3><p className="mt-1 text-[10px] text-neutral-500">{selected.question.id} · {selected.question.reviewState} · {selected.question.publicationState}</p></div><button type="button" onClick={()=>setSelected(null)} aria-label="Close question inspector"><X className="h-4 w-4"/></button></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><div><p className="text-[9px] font-bold uppercase text-neutral-400">Options</p>{selected.version.content.options.map((o)=><p key={o.id} className="mt-1 text-xs">{o.id}. {o.text} {selected.correctOptionIds?.includes(o.id) ? <strong className="text-emerald-700">· Correct</strong> : null}</p>)}</div><div><p className="text-[9px] font-bold uppercase text-neutral-400">Explanation and source</p><p className="mt-1 text-xs leading-5">{selected.version.content.explanation}</p><p className="mt-2 text-[10px] text-neutral-500">{selected.version.provenance.sourceTitle} · {selected.version.provenance.rightsState}</p>{selected.version.provenance.sourceReference && <p className="text-[10px] text-neutral-500">{selected.version.provenance.sourceReference}</p>}</div></div>{selected.reviews.length>0 && <div className="mt-3 border-t border-[#D9B27D]/30 pt-3"><p className="text-[9px] font-bold uppercase text-neutral-400">Review history</p>{selected.reviews.map((review)=><p key={review.id} className="mt-1 text-[10px] text-neutral-600 dark:text-neutral-300">{review.decision} · {review.note}</p>)}</div>}</aside>}
     </div>}
 
