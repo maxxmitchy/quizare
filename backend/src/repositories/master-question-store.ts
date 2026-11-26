@@ -209,7 +209,7 @@ export class MasterQuestionStore {
         createdBy: input.actorId,
       };
 
-      // All three records are created atomically. Version and answer-key records
+      // The question, immutable version, protected key and uniqueness reservation are created atomically. Version and answer-key records
       // are append-only: later revisions must create new version-specific docs.
       transaction.create(questionRef, record);
       transaction.create(versionRef, version);
