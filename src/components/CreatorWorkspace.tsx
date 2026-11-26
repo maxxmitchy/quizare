@@ -58,7 +58,7 @@ export const CreatorWorkspace: React.FC = () => {
     const url = new URL(window.location.href);
     if (next === 'wizard') url.searchParams.delete('tab');
     else url.searchParams.set('tab', next === 'store' ? 'question-store' : 'pipeline');
-    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    window.history.pushState({ quizare: true }, '', url.pathname + url.search + url.hash);
   };
   useEffect(() => {
     const syncTabFromUrl = () => {
