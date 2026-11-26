@@ -644,7 +644,8 @@ export interface ApiCanonicalQuestionDraft {
 export async function fetchMasterQuestionAdminList(params: { status?: string; q?: string; cursor?: string } = {}): Promise<{ questions: ApiMasterQuestionAdminRow[]; nextCursor: string | null; pageSize: number; scanned: number }> {
   const query = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => { if (value) query.set(key, value); });
-  return apiRequest("/v1/master-questions/admin/list" + (query.size ? "?" + query.toString() : ""));
+  const encoded = query.toString();
+  return apiRequest("/v1/master-questions/admin/list" + (encoded ? "?" + encoded : ""));
 }
 export async function fetchMasterQuestionAdminDetail(id: string): Promise<ApiMasterQuestionAdminDetail> {
   return apiRequest("/v1/master-questions/" + encodeURIComponent(id) + "/admin-detail");
