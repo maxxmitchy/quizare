@@ -669,7 +669,7 @@ test("canonical master-question authoring API is administrator-only and preserve
       correctOptionIds: ["option_b"],
       changeSummary: "Clarified the explanation for learners",
     });
-  assert.equal(revision.status, 200);
+  assert.equal(revision.status, 201);
   assert.equal(revision.body.question.version, 2);
   assert.equal(revision.body.question.reviewState, "DRAFT");
 
