@@ -7,7 +7,7 @@ import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { MasterQuestionStore, MasterQuestionStoreError } from "../repositories/master-question-store.js";
 import { MasterQuestionRevisionStore, MasterQuestionRevisionError } from "../repositories/master-question-revision-store.js";
 import { MasterQuestionWorkflowStore, MasterQuestionWorkflowError } from "../repositories/master-question-workflow-store.js";
-import type { CanonicalQuestionDraft } from "../domain/master-question.js";
+import type { CanonicalQuestionContent, CanonicalQuestionDraft } from "../domain/master-question.js";
 import { parseMasterQuestionCsv } from "../domain/master-question-import.js";
 import { matchesMasterQuestionSearch, normalizeMasterQuestionSearchQuery } from "../domain/master-question-search.js";
 import { MasterQuestionImportStore, MasterQuestionImportStoreError } from "../repositories/master-question-import-store.js";
@@ -424,7 +424,7 @@ masterQuestionsRouter.get("/admin/list", async (req, res, next) => {
         const data = doc.data();
         if (!admin && (data.reviewState !== "PENDING_REVIEW" || data.createdBy === actor.uid)) continue;
         if (status === "PUBLISHED" ? data.publicationState !== "PUBLISHED" : status && data.reviewState !== status) continue;
-        if (terms.length && !matchesMasterQuestionSearch(data, data.provenance, terms)) continue;
+        if (terms.length && !matchesMasterQuestionSearch(data as CanonicalQuestionContent, data.provenance, terms)) continue;
         matches.push(doc);
         if (matches.length > pageSize) break;
       }
