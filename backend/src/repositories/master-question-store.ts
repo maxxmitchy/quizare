@@ -274,6 +274,7 @@ export class MasterQuestionStore {
             stemSimilarity: similarity.stemScore,
           });
         }
+    }
     possible.sort((a, b) => b.similarity - a.similarity || a.questionId.localeCompare(b.questionId));
     return { exact, possible: possible.slice(0, 5) };
   }
