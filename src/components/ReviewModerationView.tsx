@@ -37,6 +37,8 @@ export const ReviewModerationView: React.FC = () => {
   const [trustedFairPlayCases, setTrustedFairPlayCases] = useState<FairPlayQueueItem[]>([]);
   const [fairPlayLoading, setFairPlayLoading] = useState(false);
   const [fairPlayError, setFairPlayError] = useState('');
+  const [fairPlayDecisionNotes, setFairPlayDecisionNotes] = useState<Record<string, string>>({});
+  const [fairPlayDecisionBusy, setFairPlayDecisionBusy] = useState<string | null>(null);
 
   const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
   const isGlobalModerator = isAdmin || (currentUser?.roles.includes('MODERATOR') ?? false);
@@ -73,7 +75,9 @@ export const ReviewModerationView: React.FC = () => {
     setFairPlayError('');
     void Promise.all(quizIds.map(async (quizId) => {
       const workspace = await fetchResultReviewWorkspace(quizId);
-      return workspace.fairPlayCases.map((item) => ({ ...item, quizId }));
+      return workspace.fairPlayCases
+        .filter((item) => ['FLAGGED_FOR_REVIEW', 'APPEAL_SUBMITTED'].includes(item.status))
+        .map((item) => ({ ...item, quizId }));
     })).then((groups) => {
       if (active) setTrustedFairPlayCases(groups.flat());
     }).catch((error: unknown) => {
@@ -98,16 +102,21 @@ export const ReviewModerationView: React.FC = () => {
     note: string,
   ) => {
     if (!isFirebaseAuthenticated) { showToast('Sign in with a moderator account to review FairPlay evidence.', 'error'); return; }
+    const decisionNote = note.trim();
+    if (decisionNote.length < 8) {
+      showToast('Record at least 8 characters explaining the evidence and decision.', 'error');
+      return;
+    }
+    setFairPlayDecisionBusy(item.attemptId);
     try {
-      const result = await reviewParticipantResult(item.quizId, item.attemptId, decision, note);
-      setTrustedFairPlayCases((previous) => previous.map((entry) =>
-        entry.attemptId === item.attemptId
-          ? { ...entry, status: decision === 'CLEARED' ? 'CLEARED_BY_MODERATOR' : 'DISQUALIFIED_BY_MODERATOR', moderatorDecisionNote: note }
-          : entry
-      ));
+      const result = await reviewParticipantResult(item.quizId, item.attemptId, decision, decisionNote);
+      setTrustedFairPlayCases((previous) => previous.filter((entry) => entry.attemptId !== item.attemptId));
+      setFairPlayDecisionNotes((previous) => ({ ...previous, [item.attemptId]: '' }));
       showToast(result.message, 'success');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Unable to save the trusted FairPlay decision.', 'error');
+    } finally {
+      setFairPlayDecisionBusy(null);
     }
   };
 
@@ -411,59 +420,79 @@ export const ReviewModerationView: React.FC = () => {
 
           {fairPlayError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{fairPlayError}</p>}
           {fairPlayLoading && <p className="text-xs text-neutral-500">Loading trusted FairPlay evidence…</p>}
-          {fairPlayQueue.map((fp) => (
-            <div
-              key={fp.attemptId}
-              className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
-                    {fp.userName} · Attempt {fp.attemptId}
-                  </h3>
-                  <p className="text-xs text-neutral-500 tabular-nums">
-                    Advisory Risk Score: {fp.riskScore}/100 · Status: {fp.status.replace(/_/g, ' ')}
-                  </p>
-                </div>
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-                  <AlertTriangle className="h-3.5 w-3.5" /> Evidence Review
-                </span>
-              </div>
-
-              <ul className="list-disc pl-5 text-xs text-neutral-600 dark:text-neutral-300 space-y-1">
-                {fp.signals.map((sig, i) => (
-                  <li key={i}>{sig}</li>
-                ))}
-              </ul>
-
-              {fp.appealNote && (
-                <p className="rounded-lg bg-neutral-50 p-3 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
-                  <strong>Participant appeal:</strong> {fp.appealNote}
-                </p>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    void handleFairPlayDecision(fp, 'CLEARED', 'Reviewed evidence; network drop explanation accepted.')
-                  }
-                  className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-700"
-                >
-                  Clear & Reinstate
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    void handleFairPlayDecision(fp, 'DISQUALIFIED', 'Confirmed session anomaly after moderator review.')
-                  }
-                  className="rounded-lg border border-red-300 px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400"
-                >
-                  Disqualify Result
-                </button>
-              </div>
+          {!fairPlayLoading && fairPlayQueue.length === 0 && !fairPlayError && (
+            <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
+              No open FairPlay cases require a moderator decision.
             </div>
-          ))}
+          )}
+          {fairPlayQueue.map((fp) => {
+            const note = fairPlayDecisionNotes[fp.attemptId] ?? '';
+            const isBusy = fairPlayDecisionBusy === fp.attemptId;
+            return (
+              <div
+                key={fp.attemptId}
+                className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
+                      {fp.userName} · Attempt {fp.attemptId}
+                    </h3>
+                    <p className="text-xs text-neutral-500 tabular-nums">
+                      Advisory Risk Score: {fp.riskScore}/100 · Status: {fp.status.replace(/_/g, ' ')}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+                    <AlertTriangle className="h-3.5 w-3.5" /> Human decision required
+                  </span>
+                </div>
+
+                <ul className="list-disc pl-5 text-xs text-neutral-600 dark:text-neutral-300 space-y-1">
+                  {fp.signals.map((sig, i) => (
+                    <li key={i}>{sig}</li>
+                  ))}
+                </ul>
+
+                {fp.appealNote && (
+                  <p className="rounded-lg bg-neutral-50 p-3 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
+                    <strong>Participant appeal:</strong> {fp.appealNote}
+                  </p>
+                )}
+
+                <label className="block space-y-1">
+                  <span className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Moderator evidence and decision note</span>
+                  <textarea
+                    aria-label={`Moderator FairPlay decision note for ${fp.userName}`}
+                    value={note}
+                    onChange={(event) => setFairPlayDecisionNotes((previous) => ({ ...previous, [fp.attemptId]: event.target.value }))}
+                    rows={3}
+                    maxLength={1000}
+                    placeholder="Describe the evidence reviewed, the participant's explanation, and why this decision is proportionate…"
+                    className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+                  />
+                </label>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={isBusy || fairPlayDecisionBusy !== null || note.trim().length < 8}
+                    onClick={() => void handleFairPlayDecision(fp, 'CLEARED', note)}
+                    className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isBusy ? 'Saving…' : 'Clear & Reinstate'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy || fairPlayDecisionBusy !== null || note.trim().length < 8}
+                    onClick={() => void handleFairPlayDecision(fp, 'DISQUALIFIED', note)}
+                    className="rounded-lg border border-red-300 px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-900 dark:text-red-400"
+                  >
+                    Disqualify Result
+                  </button>
+                </div>
+              </div>
+            );
+          })}
 
 
         </section>
