@@ -51,7 +51,7 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   }
 }
 
-async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Rankings'): Promise<void> {
+async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Rankings' | 'Governance'): Promise<void> {
   if ((page.viewportSize()?.width ?? 1440) < 768) {
     const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
     if (await openMenu.isVisible()) await openMenu.click();
@@ -97,7 +97,9 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     const reviewer = await createActor(adminAuth, db, suffix, 'RoleReviewer');
     const moderator = await createActor(adminAuth, db, suffix, 'RoleModerator');
     const participant = await createActor(adminAuth, db, suffix, 'RoleParticipant');
-    actors.push(creator, reviewer, moderator, participant);
+    const masterAdmin = await createActor(adminAuth, db, suffix, 'MasterPoolAdmin');
+    await adminAuth.setCustomUserClaims(masterAdmin.uid, { roles: ['ADMIN'], admin: true });
+    actors.push(creator, reviewer, moderator, participant, masterAdmin);
 
     await db.collection('categories').doc(categoryId).set({
       id: categoryId,
@@ -177,8 +179,71 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     });
     expect(initialSubmission.status(), await initialSubmission.text()).toBe(200);
 
-    // Reviewer: request changes through the real Review Workbench.
+    // Seed a canonical question through the trusted admin API so the reviewer
+    // can exercise the new governance workspace end to end.
+    const masterAdminToken = await signInForApi(masterAdmin);
+    const masterSubjectId = `e2e_subject_${suffix}`;
+    const masterTopicId = `e2e_topic_${suffix}`;
+    await db.collection('question_taxonomy').doc(masterSubjectId).set({
+      id: masterSubjectId, name: 'General Science', slug: `general-science-${suffix}`,
+      level: 'SUBJECT', parentId: null, active: true, sortOrder: 1,
+      createdAtMs: Date.now(), updatedAtMs: Date.now(),
+    });
+    await db.collection('question_taxonomy').doc(masterTopicId).set({
+      id: masterTopicId, name: 'Human Biology', slug: `human-biology-${suffix}`,
+      level: 'TOPIC', parentId: masterSubjectId, active: true, sortOrder: 1,
+      createdAtMs: Date.now(), updatedAtMs: Date.now(),
+    });
+    const masterQuestionStem = `Which vitamin is synthesized in the skin after ultraviolet B exposure ${suffix}?`;
+    const masterCreated = await request.post('/v1/master-questions', {
+      headers: { Authorization: `Bearer ${masterAdminToken}` },
+      data: {
+        draft: {
+          questionType: 'SINGLE_CHOICE',
+          stem: masterQuestionStem,
+          options: [
+            { id: 'A', text: 'Vitamin D3' }, { id: 'B', text: 'Vitamin C' },
+            { id: 'C', text: 'Vitamin B12' }, { id: 'D', text: 'Vitamin K' },
+          ],
+          explanation: 'Ultraviolet B exposure enables the skin to synthesize vitamin D3.',
+          difficulty: 'FOUNDATIONAL',
+          taxonomy: { subjectId: masterSubjectId, topicId: masterTopicId },
+          tags: ['human-biology', 'vitamins'],
+          provenance: { sourceTitle: 'QUIZARE original editorial fixture', sourceReference: 'Master question E2E', rightsState: 'ORIGINAL' },
+        },
+        correctOptionIds: ['A'],
+        changeSummary: 'Initial master question browser acceptance fixture',
+      },
+    });
+    expect(masterCreated.status(), await masterCreated.text()).toBe(201);
+    const masterQuestionId = (await masterCreated.json() as { question: { id: string } }).question.id;
+    const masterSubmitted = await request.post(`/v1/master-questions/${masterQuestionId}/submit-for-review`, {
+      headers: { Authorization: `Bearer ${masterAdminToken}` }, data: { expectedVersion: 1 },
+    });
+    expect(masterSubmitted.status(), await masterSubmitted.text()).toBe(200);
+
+    // Reviewer: exercise canonical master-question review from Governance.
     const reviewerSession = await openRolePage(browser, reviewer, viewport);
+    contexts.push(reviewerSession.context);
+    await navigate(reviewerSession.page, 'Governance');
+    await expect(reviewerSession.page.getByRole('heading', { name: 'Canonical question operations' })).toBeVisible();
+    await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
+    await reviewerSession.page.getByRole('button', { name: 'Review', exact: true }).click();
+    await expect(reviewerSession.page.getByRole('heading', { name: masterQuestionStem })).toBeVisible();
+    await reviewerSession.page.getByLabel('Independent review note').fill('Verified factual accuracy, clarity and source provenance.');
+    await reviewerSession.page.getByRole('button', { name: 'Approve version', exact: true }).click();
+    await expect.poll(async () => (await db.collection('master_questions').doc(masterQuestionId).get()).data()?.reviewState)
+      .toBe('APPROVED');
+    const masterPublished = await request.post(`/v1/master-questions/${masterQuestionId}/publish`, {
+      headers: { Authorization: `Bearer ${masterAdminToken}` }, data: { expectedVersion: 1 },
+    });
+    expect(masterPublished.status(), await masterPublished.text()).toBe(200);
+    const masterSearch = await request.get('/v1/master-questions/search').query({ q: masterQuestionStem.slice(0, 40) })
+      .set({ Authorization: `Bearer ${await signInForApi(participant)}` });
+    expect(masterSearch.status(), await masterSearch.text()).toBe(200);
+    expect(masterSearch.body.questions.some((item: { id: string }) => item.id === masterQuestionId)).toBe(true);
+    await navigate(reviewerSession.page, 'Review');
+
     contexts.push(reviewerSession.context);
     await navigate(reviewerSession.page, 'Review');
     await expect(reviewerSession.page.getByRole('heading', { name: 'Review & Moderation Workbench' })).toBeVisible();
