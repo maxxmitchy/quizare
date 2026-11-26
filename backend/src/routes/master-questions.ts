@@ -391,7 +391,8 @@ masterQuestionsRouter.get("/search", async (req, res, next) => {
     const pageSize = 20;
     const scanLimit = 1000;
     let base: FirebaseFirestore.Query = adminDb.collection("master_questions");
-    if (terms.length > 0) base = base.where("searchTokens", "array-contains", terms[0].slice(0, 32));
+    const firstTerm = terms[0];
+    if (firstTerm !== undefined) base = base.where("searchTokens", "array-contains", firstTerm.slice(0, 32));
     const query = base.orderBy(FieldPath.documentId(), "asc");
 
     const matches: Array<{ id: string; version: FirebaseFirestore.DocumentData; publishedVersion: number }> = [];
@@ -432,7 +433,7 @@ masterQuestionsRouter.get("/search", async (req, res, next) => {
     const hasMore = matches.length > pageSize || (!exhausted && scanned >= scanLimit);
     const nextCursor = hasMore
       ? Buffer.from(JSON.stringify({
-          lastId: matches.length > pageSize ? visible[visible.length - 1].id : lastScannedId,
+          lastId: matches.length > pageSize ? (visible.at(-1)?.id ?? lastScannedId) : lastScannedId,
           queryKey,
         })).toString("base64url")
       : null;
