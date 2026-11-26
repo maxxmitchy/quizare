@@ -117,9 +117,12 @@ export class MasterQuestionRevisionStore {
       if (current.version !== input.expectedVersion) {
         throw new MasterQuestionRevisionError("The question changed since it was opened. Reload it before saving another revision.", "QUESTION_VERSION_CONFLICT", 409);
       }
-      if (current.publicationState !== "UNPUBLISHED" ||
-          !["DRAFT", "CHANGES_REQUESTED"].includes(current.reviewState)) {
-        throw new MasterQuestionRevisionError("Only unpublished drafts or questions returned for changes can be revised.", "QUESTION_NOT_EDITABLE", 409);
+      const editableUnpublishedDraft = current.publicationState === "UNPUBLISHED" &&
+        ["DRAFT", "CHANGES_REQUESTED"].includes(current.reviewState);
+      const editablePublishedRevision = current.publicationState === "PUBLISHED" &&
+        current.publishedVersion === current.version && current.reviewState === "APPROVED";
+      if (!editableUnpublishedDraft && !editablePublishedRevision) {
+        throw new MasterQuestionRevisionError("Only unpublished drafts, returned drafts or the latest published version can be revised.", "QUESTION_NOT_EDITABLE", 409);
       }
       if (versionSnapshot.exists || keySnapshot.exists) {
         throw new MasterQuestionRevisionError("The next immutable version already exists. Reload the question before retrying.", "QUESTION_VERSION_CONFLICT", 409);
