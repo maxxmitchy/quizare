@@ -560,7 +560,7 @@ export const CreatorWorkspace: React.FC = () => {
         </header>
 
         {tab === 'store' ? (
-          <QuestionBankPanel categories={categories} isModerator={currentUser.roles.some((role) => role === 'MODERATOR' || role === 'ADMIN')} onImport={importBankQuestion} showToast={showToast} />
+          <QuestionBankPanel categories={categories} isModerator={currentUser.roles.some((role) => role === 'MODERATOR' || role === 'ADMIN')} onImport={importBankQuestion} onAddMasterQuestions={addMasterQuestions} showToast={showToast} />
         ) : tab === 'pipeline' ? (
           <section className="space-y-3">
             {myQuizzes.length === 0 ? (
