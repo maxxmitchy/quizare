@@ -20,6 +20,10 @@ export interface ParsedMasterQuestionImportRow {
   correctOptionIds: string[];
   status: "READY" | "INVALID" | "DUPLICATE";
   issues: ValidationIssue[];
+  libraryMatches?: {
+    exact: Array<{ questionId: string; stem: string; publicationState: string }>;
+    possible: Array<{ questionId: string; stem: string; publicationState: string; similarity: number; stemSimilarity: number }>;
+  };
 }
 export interface MasterQuestionImportParseResult {
   validCsv: boolean;
