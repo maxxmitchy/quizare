@@ -9,11 +9,11 @@ import type { CanonicalQuestionContent, CanonicalQuestionDraft } from "./master-
  */
 export function normalizeQuestionDuplicateText(value: string): string {
   return value.normalize("NFKD")
-    .replace(/\\p{M}/gu, "")
+    .replace(/\p{M}/gu, "")
     .toLocaleLowerCase()
-    .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
-    .replace(/\\s+/g, " ");
+    .replace(/\s+/g, " ");
 }
 
 export function buildQuestionDuplicateSignature(
