@@ -59,7 +59,7 @@ export const Navbar: React.FC = () => {
         </button>
 
         {/* Zone 2: 5 concise single-line text navigation links */}
-        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-4 text-sm xl:gap-6">
+        <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-4 text-sm xl:gap-6">
           {visibleNavItems.map((item) => {
             const isActive =
               activeView === item.id ||
@@ -87,7 +87,7 @@ export const Navbar: React.FC = () => {
           <button
             type="button"
             onClick={() => currentUser ? navigate('profile') : setAuthModalOpen(true)}
-            className="hidden sm:inline-flex items-center justify-center rounded-lg bg-neutral-950 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="hidden xl:inline-flex items-center justify-center rounded-lg bg-neutral-950 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
           >
             {currentUser ? getShortDisplayName(currentUser.displayName) : 'Sign in'}
           </button>
@@ -96,7 +96,7 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={() => void signOutUser()}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-900"
+              className="hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-900"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign out
@@ -108,7 +108,7 @@ export const Navbar: React.FC = () => {
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((o) => !o)}
-            className="inline-flex md:hidden h-11 w-11 items-center justify-center rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
+            className="inline-flex xl:hidden h-11 w-11 items-center justify-center rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -116,7 +116,7 @@ export const Navbar: React.FC = () => {
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#0F1116] md:hidden">
+        <div className="border-t border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#0F1116] xl:hidden">
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
             {visibleNavItems.map((item) => {
               const isActive = activeView === item.id || (item.id === 'discover' && activeView === 'quiz-details');
