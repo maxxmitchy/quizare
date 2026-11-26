@@ -64,6 +64,7 @@ const seededDb = () => {
   const db = new FakeFirestore();
   db.seed("question_taxonomy/pharmacy", taxonomyNode("pharmacy", "SUBJECT", null));
   db.seed("question_taxonomy/pharmacology", taxonomyNode("pharmacology", "TOPIC", "pharmacy"));
+  db.seed("master_question_fingerprint_meta/registry", { backfillComplete: true });
   return db;
 };
 const createInput = () => ({
@@ -85,7 +86,7 @@ describe("trusted master-question Firestore store", () => {
     assert.equal(record.version, 1);
     assert.ok(Array.isArray(record.searchTokens));
     assert.ok(record.searchTokens.includes("paracetamol"));
-    assert.equal(db.documents.size, 6);
+    assert.equal(db.documents.size, 7);
     assert.equal(db.documents.has("master_questions/master_question_001"), true);
     assert.equal(db.documents.has("master_questions/master_question_001/versions/1"), true);
     assert.equal(db.documents.has("master_questions/master_question_001/answer_keys/1"), true);
