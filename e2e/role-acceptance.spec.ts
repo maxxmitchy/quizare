@@ -319,7 +319,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await expect.poll(async () => (await db.collection('quiz_results').doc(attemptId).get()).data()?.completionStatus)
       .toBe('VERIFIED');
     await expect.poll(async () => (await db.collection('fairplay_cases').doc(`fp_${attemptId}`).get()).data()?.status)
-      .toBe('CLEARED');
+      .toBe('CLEARED_BY_MODERATOR');
 
     // Return to the trusted results workspace and publish the moderator-verified result.
     await navigate(moderatorSession.page, 'Discover');
