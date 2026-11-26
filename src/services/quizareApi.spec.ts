@@ -36,8 +36,7 @@ describe('quizareApi same-origin transport', () => {
     const [calledUrl, calledInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(calledUrl).toBe('/v1/me/profile');
     expect((calledInit.headers as Record<string, string>).Authorization).toBe('Bearer mock-firebase-id-token');
-  });
-
+  });});
 
 describe('quizareApi question-set editing transport', () => {
   const question = {
@@ -105,16 +104,19 @@ describe('quizareApi question-set editing transport', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const { ApiRequestError, updateQuizQuestionSet } = await import('./quizareApi');
-    await expect(updateQuizQuestionSet({
+    const error = await updateQuizQuestionSet({
       quizId: 'quiz-one',
       questions: [question],
       answerKeys: [answerKey],
       expectedRevision: 2,
-    })).rejects.toMatchObject({
+    }).catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(ApiRequestError);
+    expect(error).toMatchObject({
       name: 'ApiRequestError',
       status: 409,
       code: 'QUESTION_SET_REVISION_CONFLICT',
     });
+  });
     await expect(updateQuizQuestionSet({
       quizId: 'quiz-one',
       questions: [question],
