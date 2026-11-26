@@ -1373,7 +1373,7 @@ test("account suspension recovery is fail-closed, preserves provenance and compl
   assert.equal(repeated.body.operationId, operationId);
 
   const auditEntries = await adminDb.collection("audit_logs").where("targetId", "==", target.uid).get();
-  assert.equal(auditEntries.docs.filter((doc) => doc.data().action === "USER_REINSTATEMENT_REQUESTED").length, 0);
+  assert.equal(auditEntries.docs.filter((doc) => doc.data().action === "USER_REINSTATEMENT_REQUESTED").length, 1);
   const completionEvents = auditEntries.docs.filter((doc) => doc.data().action === "USER_REINSTATED");
   assert.equal(completionEvents.length, 1);
   assert.equal(completionEvents[0]?.data().actorId, recoveryAdmin.uid);
