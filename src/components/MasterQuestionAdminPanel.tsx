@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, FileUp, Loader2, Plus, RefreshCw, Search, SlidersHorizontal, Upload, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, FileUp, Loader2, Plus, RefreshCw, Search, SlidersHorizontal, Upload, X } from "lucide-react";
 import {
   createMasterQuestionDraft, decideMasterQuestionReview, fetchMasterQuestionAdminDetail,
   fetchMasterQuestionImportBatch, fetchMasterQuestionImportBatches,
