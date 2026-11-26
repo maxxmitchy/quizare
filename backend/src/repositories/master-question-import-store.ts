@@ -19,7 +19,7 @@ export class MasterQuestionImportStore {
 
   async createPreview(input: {
     batchId: string; actorId: string; rows: ParsedMasterQuestionImportRow[]; sourceName: string;
-  }): Promise<{ batchId: string; counts: { total: number; ready: number; invalid: number; duplicate: number } }> {
+  }): Promise<{ batchId: string; counts: { total: number; ready: number; invalid: number; duplicate: number; possibleDuplicate: number } }> {
     if (!/^mqi_[a-f0-9]{32}$/.test(input.batchId) || !/^[A-Za-z0-9_-]{2,128}$/.test(input.actorId)) {
       throw new MasterQuestionImportStoreError("Invalid import identity.", "INVALID_IMPORT_IDENTITY", 400);
     }
@@ -28,9 +28,10 @@ export class MasterQuestionImportStore {
     }
     const batchRef = this.db.collection("master_question_imports").doc(input.batchId);
     const batch = this.db.batch();
-    const counts = { total: input.rows.length, ready: 0, invalid: 0, duplicate: 0 };
+    const counts = { total: input.rows.length, ready: 0, invalid: 0, duplicate: 0, possibleDuplicate: 0 };
     for (const row of input.rows) {
       counts[row.status === "READY" ? "ready" : row.status === "INVALID" ? "invalid" : "duplicate"] += 1;
+      if (row.libraryMatches?.possible.length) counts.possibleDuplicate += 1;
     }
     batch.create(batchRef, {
       id: input.batchId, actorId: input.actorId, sourceName: input.sourceName.slice(0, 120),
@@ -42,7 +43,7 @@ export class MasterQuestionImportStore {
       const rowRef = batchRef.collection("rows").doc(rowId);
       batch.create(rowRef, {
         rowNumber: row.rowNumber, status: row.status, draft: row.draft,
-        issues: row.issues, createdAt: FieldValue.serverTimestamp(),
+        issues: row.issues, libraryMatches: row.libraryMatches ?? { exact: [], possible: [] }, createdAt: FieldValue.serverTimestamp(),
       });
       // Correct answers are deliberately stored separately from preview content.
       batch.create(batchRef.collection("protected_answer_keys").doc(rowId), {
