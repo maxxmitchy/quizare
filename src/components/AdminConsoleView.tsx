@@ -67,7 +67,7 @@ export const AdminConsoleView: React.FC = () => {
   useEffect(() => {
     if (isReviewer) setTab('master-questions');
     else if (isModerator && !isAdmin) setTab('categories');
-  }, [currentUserId, isAdmin, isModerator]);
+  }, [currentUserId, isAdmin, isModerator, isReviewer]);
 
   if (!currentUser || (!isAdmin && !isModerator && !isReviewer)) {
     return (
