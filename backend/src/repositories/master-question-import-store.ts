@@ -8,6 +8,12 @@ export class MasterQuestionImportStoreError extends Error {
   }
 }
 
+export interface StoredImportBatch {
+  batch: Record<string, unknown>;
+  rows: Array<Record<string, unknown>>;
+}
+
+/** Trusted-server persistence for import previews, staging state and protected answer keys. */
 export class MasterQuestionImportStore {
   constructor(private readonly db: Firestore) {}
 
@@ -28,7 +34,8 @@ export class MasterQuestionImportStore {
     }
     batch.create(batchRef, {
       id: input.batchId, actorId: input.actorId, sourceName: input.sourceName.slice(0, 120),
-      status: "PREVIEWED", counts, createdAt: FieldValue.serverTimestamp(),
+      status: "PREVIEWED", counts, stagingSummary: { staged: 0, failed: 0, remaining: counts.ready },
+      createdAt: FieldValue.serverTimestamp(),
     });
     for (const row of input.rows) {
       const rowId = String(row.rowNumber).padStart(4, "0");
@@ -44,5 +51,52 @@ export class MasterQuestionImportStore {
     }
     await batch.commit();
     return { batchId: input.batchId, counts };
+  }
+
+  async getBatch(batchId: string): Promise<StoredImportBatch | null> {
+    if (!/^mqi_[a-f0-9]{32}$/.test(batchId)) return null;
+    const batchRef = this.db.collection("master_question_imports").doc(batchId);
+    const snapshot = await batchRef.get();
+    if (!snapshot.exists) return null;
+    const rows = await batchRef.collection("rows").orderBy("rowNumber", "asc").get();
+    return {
+      batch: snapshot.data() as Record<string, unknown>,
+      rows: rows.docs.map((row) => row.data() as Record<string, unknown>),
+    };
+  }
+
+  async getProtectedAnswerKey(batchId: string, rowNumber: number): Promise<string[] | null> {
+    if (!/^mqi_[a-f0-9]{32}$/.test(batchId) || !Number.isSafeInteger(rowNumber) || rowNumber < 2) return null;
+    const snapshot = await this.db.collection("master_question_imports").doc(batchId)
+      .collection("protected_answer_keys").doc(String(rowNumber).padStart(4, "0")).get();
+    if (!snapshot.exists) return null;
+    const value = snapshot.data()?.correctOptionIds;
+    return Array.isArray(value) && value.every((item) => typeof item === "string") ? value as string[] : null;
+  }
+
+  async markRowStaged(batchId: string, rowNumber: number, questionId: string, actorId: string): Promise<void> {
+    const ref = this.db.collection("master_question_imports").doc(batchId)
+      .collection("rows").doc(String(rowNumber).padStart(4, "0"));
+    await ref.set({
+      status: "STAGED", questionId, stagedBy: actorId, stagingError: null,
+      stagedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+  }
+
+  async markRowFailed(batchId: string, rowNumber: number, code: string, message: string): Promise<void> {
+    const ref = this.db.collection("master_question_imports").doc(batchId)
+      .collection("rows").doc(String(rowNumber).padStart(4, "0"));
+    await ref.set({
+      status: "STAGING_FAILED", stagingError: { code, message: message.slice(0, 300) },
+      stagingAttemptedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+  }
+
+  async updateBatchStatus(batchId: string, status: string, stagingSummary: {
+    staged: number; failed: number; remaining: number;
+  }): Promise<void> {
+    await this.db.collection("master_question_imports").doc(batchId).set({
+      status, stagingSummary, updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
   }
 }

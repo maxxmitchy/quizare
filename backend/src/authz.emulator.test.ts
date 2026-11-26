@@ -827,9 +827,11 @@ test("master-question review is independent, version-bound and publication is ad
 test("master-question CSV import preview is administrator-only and never creates published questions", async () => {
   const admin = await createActor("importadministrator", ["ADMIN"]);
   const participant = await createActor("importparticipant");
+  const moderator = await createActor("importmoderator", ["MODERATOR"]);
   const csv = [
     "questionType,stem,optionA,optionB,optionC,optionD,optionE,optionF,optionG,optionH,correctOptions,explanation,difficulty,subjectId,topicId,subtopicId,tags,sourceTitle,sourceUrl,sourceReference,authorOrPublisher,rightsState,licenceName,licenceUrl,attributionText,permissionEvidenceRef",
-    "SINGLE_CHOICE,Which medicine is commonly used to relieve mild pain?,Paracetamol,Amoxicillin,Metformin,Insulin,,,,,A,Paracetamol is an analgesic used for mild to moderate pain.,FOUNDATIONAL,pharmacology,analgesics,,pain|analgesia,WHO Model Formulary,,,WHO,PUBLIC_DOMAIN,,,,",
+    `SINGLE_CHOICE,Which medicine is commonly used to relieve mild pain?,Paracetamol,Amoxicillin,Metformin,Insulin,,,,,A,Paracetamol is an analgesic used for mild to moderate pain.,FOUNDATIONAL,pharmacology_${suffix},analgesics_${suffix},,pain|analgesia,WHO Model Formulary,,,WHO,PUBLIC_DOMAIN,,,,`,
+    `SINGLE_CHOICE,Which medicine is commonly used as an oral antidiabetic for type 2 diabetes?,Metformin,Insulin,Paracetamol,Salbutamol,,,,,A,Metformin is a first-line oral medicine used to improve glycaemic control in type 2 diabetes.,FOUNDATIONAL,pharmacology_${suffix},antidiabetic_${suffix},,diabetes|pharmacology,WHO Model Formulary,,,WHO,PUBLIC_DOMAIN,,,,`,
   ].join("\n");
   const denied = await request(app).post("/v1/master-questions/imports/preview")
     .set(auth(participant)).set("Content-Type", "text/csv").send(csv);
@@ -838,7 +840,7 @@ test("master-question CSV import preview is administrator-only and never creates
   const preview = await request(app).post("/v1/master-questions/imports/preview")
     .set(auth(admin)).set("Content-Type", "text/csv").query({ sourceName: "pharmacology.csv" }).send(csv);
   assert.equal(preview.status, 201);
-  assert.deepEqual(preview.body.counts, { total: 1, ready: 1, invalid: 0, duplicate: 0 });
+  assert.deepEqual(preview.body.counts, { total: 2, ready: 2, invalid: 0, duplicate: 0 });
   assert.equal(preview.body.publicationState, "NOT_CREATED");
   assert.equal("correctOptionIds" in preview.body.rows[0], false);
   const batch = await adminDb.collection("master_question_imports").doc(preview.body.batchId).get();
@@ -848,6 +850,77 @@ test("master-question CSV import preview is administrator-only and never creates
   assert.equal("correctOptionIds" in (row.data() ?? {}), false);
   const protectedKey = await batch.ref.collection("protected_answer_keys").doc("0002").get();
   assert.deepEqual(protectedKey.data()?.correctOptionIds, ["option_a"]);
+  const secondProtectedKey = await batch.ref.collection("protected_answer_keys").doc("0003").get();
+  assert.deepEqual(secondProtectedKey.data()?.correctOptionIds, ["option_a"]);
   const questions = await adminDb.collection("master_questions").where("createdBy", "==", admin.uid).get();
   assert.equal(questions.size, 0);
+
+  const participantRead = await request(app).get(`/v1/master-questions/imports/${preview.body.batchId}`).set(auth(participant));
+  const moderatorRead = await request(app).get(`/v1/master-questions/imports/${preview.body.batchId}`).set(auth(moderator));
+  assert.deepEqual([participantRead.status, moderatorRead.status], [403, 403]);
+  const adminRead = await request(app).get(`/v1/master-questions/imports/${preview.body.batchId}`).set(auth(admin));
+  assert.equal(adminRead.status, 200);
+  assert.equal("correctOptionIds" in adminRead.body.rows[0], false);
+  assert.equal(adminRead.body.rows[0].status, "READY");
+
+  const now = Date.now();
+  const subjectId = `pharmacology_${suffix}`;
+  const analgesicsId = `analgesics_${suffix}`;
+  const antidiabeticId = `antidiabetic_${suffix}`;
+  await adminDb.collection("question_taxonomy").doc(subjectId).set({
+    id: subjectId, name: "Pharmacology", slug: subjectId, level: "SUBJECT",
+    parentId: null, active: true, sortOrder: 1, createdAtMs: now, updatedAtMs: now,
+  });
+  await adminDb.collection("question_taxonomy").doc(analgesicsId).set({
+    id: analgesicsId, name: "Analgesics", slug: analgesicsId, level: "TOPIC",
+    parentId: subjectId, active: true, sortOrder: 1, createdAtMs: now, updatedAtMs: now,
+  });
+
+  const stageDenied = await request(app).post(`/v1/master-questions/imports/${preview.body.batchId}/stage`).set(auth(participant)).send({});
+  const moderatorStageDenied = await request(app).post(`/v1/master-questions/imports/${preview.body.batchId}/stage`).set(auth(moderator)).send({});
+  assert.deepEqual([stageDenied.status, moderatorStageDenied.status], [403, 403]);
+  const firstStage = await request(app).post(`/v1/master-questions/imports/${preview.body.batchId}/stage`).set(auth(admin)).send({});
+  assert.equal(firstStage.status, 200);
+  assert.equal(firstStage.body.status, "PARTIALLY_STAGED");
+  assert.deepEqual(firstStage.body.stagingSummary, { staged: 1, failed: 1, remaining: 0, stagedThisRun: 1, failedThisRun: 1 });
+  const stagedQuestionId = firstStage.body.rows[0].questionId as string;
+  const stagedQuestion = await adminDb.collection("master_questions").doc(stagedQuestionId).get();
+  assert.equal(stagedQuestion.data()?.reviewState, "DRAFT");
+  assert.equal(stagedQuestion.data()?.publicationState, "UNPUBLISHED");
+  assert.deepEqual(stagedQuestion.data()?.importSource, { batchId: preview.body.batchId, rowNumber: 2 });
+  const stagedAnswerKey = await stagedQuestion.ref.collection("answer_keys").doc("1").get();
+  assert.deepEqual(stagedAnswerKey.data()?.correctOptionIds, ["option_a"]);
+  const stagedVersion = await stagedQuestion.ref.collection("versions").doc("1").get();
+  assert.equal(stagedVersion.data()?.createdBy, admin.uid);
+  const stagedImportRow = await batch.ref.collection("rows").doc("0002").get();
+  assert.equal(stagedImportRow.data()?.stagedBy, admin.uid);
+  assert.ok(stagedImportRow.data()?.stagedAt);
+  assert.equal(firstStage.body.rows[1].status, "STAGING_FAILED");
+
+  // Simulate a process interruption after canonical creation but before the
+  // import row status update. A retry must reuse the deterministic question.
+  await batch.ref.collection("rows").doc("0002").update({ status: "READY" });
+  await adminDb.collection("question_taxonomy").doc(antidiabeticId).set({
+    id: antidiabeticId, name: "Antidiabetic medicines", slug: antidiabeticId, level: "TOPIC",
+    parentId: subjectId, active: true, sortOrder: 2, createdAtMs: now, updatedAtMs: now,
+  });
+  const retry = await request(app).post(`/v1/master-questions/imports/${preview.body.batchId}/stage`).set(auth(admin)).send({});
+  assert.equal(retry.status, 200);
+  assert.equal(retry.body.status, "STAGED");
+  assert.deepEqual(retry.body.stagingSummary, { staged: 2, failed: 0, remaining: 0, stagedThisRun: 2, failedThisRun: 0 });
+  assert.equal(retry.body.rows[0].questionId, stagedQuestionId);
+  const secondQuestion = await adminDb.collection("master_questions").doc(retry.body.rows[1].questionId as string).get();
+  assert.equal(secondQuestion.data()?.reviewState, "DRAFT");
+  assert.equal(secondQuestion.data()?.publicationState, "UNPUBLISHED");
+
+  const finalRetry = await request(app).post(`/v1/master-questions/imports/${preview.body.batchId}/stage`).set(auth(admin)).send({});
+  assert.equal(finalRetry.status, 200);
+  assert.equal(finalRetry.body.stagingSummary.staged, 2);
+  assert.equal(finalRetry.body.stagingSummary.stagedThisRun, 0);
+  const importedQuestions = await adminDb.collection("master_questions")
+    .where("importSource.batchId", "==", preview.body.batchId).get();
+  assert.equal(importedQuestions.size, 2);
+  const safeReadAfterStage = await request(app).get(`/v1/master-questions/imports/${preview.body.batchId}`).set(auth(admin));
+  assert.equal(safeReadAfterStage.body.rows.every((row: { status: string }) => row.status === "STAGED"), true);
+  assert.equal(safeReadAfterStage.body.rows.some((row: Record<string, unknown>) => "correctOptionIds" in row), false);
 });

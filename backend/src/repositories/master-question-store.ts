@@ -29,6 +29,7 @@ export interface CreateMasterQuestionDraftInput {
   draft: CanonicalQuestionDraft;
   correctOptionIds: string[];
   changeSummary: string;
+  importSource?: { batchId: string; rowNumber: number };
 }
 
 const validId = (value: unknown): value is string =>
@@ -74,6 +75,10 @@ export class MasterQuestionStore {
     if (!validId(input.actorId)) {
       throw new MasterQuestionStoreError("A valid authenticated actor is required.", "INVALID_ACTOR", 401);
     }
+    if (input.importSource && (!/^mqi_[a-f0-9]{32}$/.test(input.importSource.batchId) ||
+        !Number.isSafeInteger(input.importSource.rowNumber) || input.importSource.rowNumber < 2)) {
+      throw new MasterQuestionStoreError("The import source reference is invalid.", "INVALID_IMPORT_SOURCE", 400);
+    }
     if (typeof input.changeSummary !== "string" || input.changeSummary.trim().length < 8 || input.changeSummary.trim().length > 500) {
       throw new MasterQuestionStoreError("Provide a change summary of 8–500 characters.", "INVALID_CHANGE_SUMMARY", 400);
     }
@@ -101,6 +106,7 @@ export class MasterQuestionStore {
       updatedAtMs: createdAtMs,
       createdBy: input.actorId,
       updatedBy: input.actorId,
+      ...(input.importSource ? { importSource: { ...input.importSource } } : {}),
     };
     const identityValidation = validateCanonicalQuestionIdentity(record);
     if (!identityValidation.valid) {
@@ -129,7 +135,7 @@ export class MasterQuestionStore {
       ? this.db.collection("question_taxonomy").doc(taxonomy.subtopicId)
       : null;
 
-    await this.db.runTransaction(async (transaction) => {
+    const persisted = await this.db.runTransaction(async (transaction) => {
       const [existing, subjectSnapshot, topicSnapshot, subtopicSnapshot] = await Promise.all([
         transaction.get(questionRef),
         transaction.get(subjectRef),
@@ -138,6 +144,11 @@ export class MasterQuestionStore {
       ]);
 
       if (existing.exists) {
+        const existingRecord = existing.data() as CanonicalQuestionRecord;
+        const sameImportSource = input.importSource &&
+          existingRecord.importSource?.batchId === input.importSource.batchId &&
+          existingRecord.importSource?.rowNumber === input.importSource.rowNumber;
+        if (sameImportSource) return existingRecord;
         throw new MasterQuestionStoreError("A question with this stable ID already exists.", "QUESTION_ID_CONFLICT", 409);
       }
       const subject = subjectSnapshot.data();
@@ -170,9 +181,10 @@ export class MasterQuestionStore {
       transaction.create(questionRef, record);
       transaction.create(versionRef, version);
       transaction.create(answerKeyRef, answerKey);
+      return record;
     });
 
-    return record;
+    return persisted;
   }
 
   async getQuestion(questionId: string): Promise<CanonicalQuestionRecord | null> {

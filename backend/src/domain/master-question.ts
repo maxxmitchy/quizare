@@ -47,6 +47,8 @@ export interface CanonicalQuestionRecord extends CanonicalQuestionContent {
   updatedAtMs: number;
   createdBy: string;
   updatedBy: string;
+  /** Trusted import provenance used only to make CSV staging retries idempotent. */
+  importSource?: { batchId: string; rowNumber: number };
   currentReviewId?: string;
   publishedAtMs?: number;
   publishedVersion?: number;

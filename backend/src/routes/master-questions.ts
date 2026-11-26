@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Router, text, type Request } from "express";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
@@ -9,7 +9,7 @@ import { MasterQuestionRevisionStore, MasterQuestionRevisionError } from "../rep
 import { MasterQuestionWorkflowStore, MasterQuestionWorkflowError } from "../repositories/master-question-workflow-store.js";
 import type { CanonicalQuestionDraft } from "../domain/master-question.js";
 import { parseMasterQuestionCsv } from "../domain/master-question-import.js";
-import { MasterQuestionImportStore } from "../repositories/master-question-import-store.js";
+import { MasterQuestionImportStore, MasterQuestionImportStoreError } from "../repositories/master-question-import-store.js";
 
 const questionStore = new MasterQuestionStore(adminDb);
 const revisionStore = new MasterQuestionRevisionStore(adminDb);
@@ -67,7 +67,7 @@ async function writeAudit(actor: Actor, action: string, targetId: string, summar
 }
 
 function handleStoreError(error: unknown, res: import("express").Response) {
-  if (error instanceof MasterQuestionStoreError || error instanceof MasterQuestionRevisionError || error instanceof MasterQuestionWorkflowError) {
+  if (error instanceof MasterQuestionStoreError || error instanceof MasterQuestionRevisionError || error instanceof MasterQuestionWorkflowError || error instanceof MasterQuestionImportStoreError) {
     fail(res, error.status, error.code, error.message);
     return true;
   }
@@ -123,6 +123,112 @@ masterQuestionsRouter.post("/imports/preview", text({ type: ["text/csv", "text/p
         typeof error.status === "number" && typeof error.code === "string") {
       return fail(res, error.status, error.code, error.message);
     }
+    next(error);
+  }
+});
+
+
+/** Retrieve a persisted import preview without ever returning its protected answer keys. */
+masterQuestionsRouter.get("/imports/:batchId", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!requireAdministrator(actor, res)) return;
+    const batchId = clean(req.params.batchId, 64);
+    const stored = await importStore.getBatch(batchId);
+    if (!stored) return fail(res, 404, "IMPORT_BATCH_NOT_FOUND", "The requested import batch was not found.");
+    return res.json({
+      batchId,
+      status: stored.batch.status,
+      sourceName: stored.batch.sourceName,
+      counts: stored.batch.counts,
+      stagingSummary: stored.batch.stagingSummary ?? { staged: 0, failed: 0, remaining: Number((stored.batch.counts as { ready?: number } | undefined)?.ready ?? 0) },
+      rows: stored.rows.map((row) => ({
+        rowNumber: row.rowNumber,
+        status: row.status,
+        draft: row.draft,
+        issues: row.issues,
+        questionId: row.questionId ?? null,
+        stagingError: row.stagingError ?? null,
+      })),
+    });
+  } catch (error) {
+    if (handleStoreError(error, res)) return;
+    next(error);
+  }
+});
+
+/**
+ * Stage every READY row as a canonical DRAFT. Each row is independently
+ * recoverable: deterministic IDs plus import provenance make retries safe
+ * if a process stops after canonical creation but before row-state persistence.
+ */
+masterQuestionsRouter.post("/imports/:batchId/stage", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!requireAdministrator(actor, res)) return;
+    if (req.body !== undefined && (!isObject(req.body) || Object.keys(req.body).length > 0)) {
+      return fail(res, 400, "INVALID_STAGE_PAYLOAD", "The staging request does not accept a body.");
+    }
+    const batchId = clean(req.params.batchId, 64);
+    const stored = await importStore.getBatch(batchId);
+    if (!stored) return fail(res, 404, "IMPORT_BATCH_NOT_FOUND", "The requested import batch was not found.");
+
+    let stagedThisRun = 0;
+    let failedThisRun = 0;
+    for (const row of stored.rows) {
+      if (row.status !== "READY" && row.status !== "STAGING_FAILED") continue;
+      const rowNumber = Number(row.rowNumber);
+      try {
+        const correctOptionIds = await importStore.getProtectedAnswerKey(batchId, rowNumber);
+        if (!correctOptionIds) {
+          await importStore.markRowFailed(batchId, rowNumber, "PROTECTED_ANSWER_KEY_MISSING", "The protected answer key for this row is missing or invalid.");
+          failedThisRun += 1;
+          continue;
+        }
+        const questionId = "mq_imp_" + createHash("sha256").update(batchId + ":" + rowNumber).digest("hex").slice(0, 32);
+        const question = await questionStore.createDraft({
+          id: questionId,
+          actorId: actor.uid,
+          draft: row.draft as CanonicalQuestionDraft,
+          correctOptionIds,
+          changeSummary: "Staged from administrator-reviewed CSV import batch",
+          importSource: { batchId, rowNumber },
+        });
+        await importStore.markRowStaged(batchId, rowNumber, question.id, actor.uid);
+        stagedThisRun += 1;
+      } catch (error) {
+        const code = error instanceof MasterQuestionStoreError ? error.code : "STAGING_FAILED";
+        const message = error instanceof MasterQuestionStoreError
+          ? error.message
+          : "This row could not be staged. Retry after checking taxonomy and server availability.";
+        await importStore.markRowFailed(batchId, rowNumber, code, message);
+        failedThisRun += 1;
+      }
+    }
+
+    const refreshed = await importStore.getBatch(batchId);
+    if (!refreshed) return fail(res, 404, "IMPORT_BATCH_NOT_FOUND", "The requested import batch was not found.");
+    const staged = refreshed.rows.filter((row) => row.status === "STAGED").length;
+    const failed = refreshed.rows.filter((row) => row.status === "STAGING_FAILED").length;
+    const readyTotal = Number((refreshed.batch.counts as { ready?: number } | undefined)?.ready ?? 0);
+    const remaining = Math.max(0, readyTotal - staged - failed);
+    const status = failed > 0 ? (staged > 0 ? "PARTIALLY_STAGED" : "STAGING_FAILED")
+      : staged === readyTotal ? "STAGED" : "PREVIEWED";
+    await importStore.updateBatchStatus(batchId, status, { staged, failed, remaining });
+    await writeAudit(actor, "MASTER_QUESTION_IMPORT_STAGED", batchId,
+      `Staging run completed: ${stagedThisRun} newly staged, ${failedThisRun} failed; ${staged} total staged.`);
+    return res.json({
+      batchId, status,
+      stagingSummary: { staged, failed, remaining, stagedThisRun, failedThisRun },
+      rows: refreshed.rows.map((row) => ({
+        rowNumber: row.rowNumber, status: row.status, questionId: row.questionId ?? null,
+        stagingError: row.stagingError ?? null,
+      })),
+      publicationState: "UNPUBLISHED",
+      reviewState: "DRAFT",
+    });
+  } catch (error) {
+    if (handleStoreError(error, res)) return;
     next(error);
   }
 });
