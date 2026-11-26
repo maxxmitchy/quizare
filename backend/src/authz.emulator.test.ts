@@ -1326,10 +1326,16 @@ test("account suspension recovery is fail-closed, preserves provenance and compl
     requestedBy: requester.uid, status: "PENDING",
   });
   await profileRef.set({
-    suspended: true, suspensionReason: priorReason,
+    // Deliberately model an older/inconsistent pending reinstatement whose
+    // profile flag was not blocked. Recovery must repair it before Auth changes.
+    suspended: false, suspensionReason: priorReason,
     suspensionSyncStatus: "PENDING", suspensionOperationId: operationId,
     suspensionRequestedBy: requester.uid,
   }, { merge: true });
+  await adminDb.collection("audit_logs").doc(`security_${operationId}_requested`).set({
+    actorId: requester.uid, action: "USER_REINSTATEMENT_REQUESTED",
+    targetId: target.uid, summary: "Reinstatement requested.",
+  });
 
   // A conflicting suspension request must not hijack the pending reinstatement.
   const conflict = await request(app).patch(`/v1/admin/users/${target.uid}/suspension`)
