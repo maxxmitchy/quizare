@@ -7,7 +7,7 @@ const csvPath = process.argv.find((arg) => arg.endsWith(".csv")) || "data/master
 if (!token) throw new Error("Set QUIZARE_ADMIN_ID_TOKEN to a fresh Firebase ID token for an authorized QUIZARE administrator.");
 const csv = await readFile(new URL("../" + csvPath.replace(/^\//, ""), import.meta.url), "utf8");
 
-async function call(path, init = {}) {
+async function call(path: string, init: RequestInit = {}) {
   const response = await fetch(apiBase + path, {
     ...init,
     headers: {
