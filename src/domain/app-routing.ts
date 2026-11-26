@@ -16,13 +16,16 @@ const STATIC_ROUTES: Record<string, AppView> = {
 };
 
 export function resolveRoute(pathname: string): RouteLocation {
-  const path = pathname.replace(/\\/+$/, "") || "/";
-  const quizMatch = path.match(/^\\/quizzes\\/([^/]+)(?:\\/(live|results))?$/);
-  if (quizMatch) {
-    let quizId = "";
-    try { quizId = decodeURIComponent(quizMatch[1]); } catch { return { view: "home", quizId: "" }; }
-    if (!quizId) return { view: "home", quizId: "" };
-    return { view: quizMatch[2] === "live" ? "live-arena" : quizMatch[2] === "results" ? "results" : "quiz-details", quizId };
+  const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
+  const segments = path.split("/").filter(Boolean);
+  if (segments[0] === "quizzes" && segments.length >= 2 && segments.length <= 3) {
+    let quizId: string;
+    try { quizId = decodeURIComponent(segments[1]); } catch { return { view: "home", quizId: "" }; }
+    if (!quizId || (segments.length === 3 && segments[2] !== "live" && segments[2] !== "results")) {
+      return { view: "home", quizId: "" };
+    }
+    const suffix = segments[2];
+    return { view: suffix === "live" ? "live-arena" : suffix === "results" ? "results" : "quiz-details", quizId };
   }
   return { view: STATIC_ROUTES[path] ?? "home", quizId: "" };
 }
@@ -43,10 +46,5 @@ export function buildRoute(view: AppView, quizId = ""): string {
 }
 
 export function readRouteFromLocation(location: Pick<Location, "pathname" | "search">): RouteLocation {
-  const route = resolveRoute(location.pathname);
-  if (route.view === "create") {
-    const tab = new URLSearchParams(location.search).get("tab");
-    if (tab === "question-store") return route;
-  }
-  return route;
+  return resolveRoute(location.pathname);
 }
