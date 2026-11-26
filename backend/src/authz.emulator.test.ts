@@ -631,10 +631,10 @@ test("canonical master-question authoring API is administrator-only and preserve
 
   const draft: CanonicalQuestionDraft = {
     questionType: "SINGLE_CHOICE",
-    stem: "Which medicine is commonly used to relieve mild pain?",
+    stem: "During medication reconciliation, which record best identifies a patient's current prescribed medicines?",
     options: [
-      { id: "option_a", text: "Paracetamol" }, { id: "option_b", text: "Amoxicillin" },
-      { id: "option_c", text: "Omeprazole" }, { id: "option_d", text: "Metformin" },
+      { id: "option_a", text: "Current medication list" }, { id: "option_b", text: "Sales invoice" },
+      { id: "option_c", text: "Appointment card" }, { id: "option_d", text: "Delivery note" },
     ],
     explanation: "Paracetamol is an analgesic commonly used for mild to moderate pain.",
     difficulty: "FOUNDATIONAL",
@@ -722,10 +722,10 @@ test("master-question review is independent, version-bound and publication is ad
 
   const draft: CanonicalQuestionDraft = {
     questionType: "SINGLE_CHOICE",
-    stem: "Which medicine is commonly used to relieve mild pain?",
+    stem: "Which dosage form is designed to release its active ingredient gradually over an extended period?",
     options: [
-      { id: "option_a", text: "Paracetamol" }, { id: "option_b", text: "Amoxicillin" },
-      { id: "option_c", text: "Omeprazole" }, { id: "option_d", text: "Metformin" },
+      { id: "option_a", text: "Modified-release tablet" }, { id: "option_b", text: "Oral solution" },
+      { id: "option_c", text: "Topical cream" }, { id: "option_d", text: "Eye drops" },
     ],
     explanation: "Paracetamol is an analgesic commonly used for mild to moderate pain.",
     difficulty: "FOUNDATIONAL",
@@ -733,9 +733,9 @@ test("master-question review is independent, version-bound and publication is ad
     tags: ["analgesics"],
     provenance: { sourceTitle: "Editorial reference", sourceReference: "Chapter 1", rightsState: "ORIGINAL" },
   };
-  const create = async (author: Actor, rights = draft.provenance) => {
+  const create = async (author: Actor, rights = draft.provenance, sourceDraft: CanonicalQuestionDraft = draft) => {
     const response = await request(app).post("/v1/master-questions").set(auth(author)).send({
-      draft: { ...draft, provenance: rights }, correctOptionIds: ["option_a"], changeSummary: "Initial editorial submission",
+      draft: { ...sourceDraft, provenance: rights }, correctOptionIds: ["option_a"], changeSummary: "Initial editorial submission",
     });
     assert.equal(response.status, 201);
     return response.body.question.id as string;
@@ -744,7 +744,15 @@ test("master-question review is independent, version-bound and publication is ad
     request(app).post(`/v1/master-questions/${questionId}/submit-for-review`).set(auth(admin)).send({ expectedVersion: version });
 
   const questionId = await create(adminReviewer);
-  const selfAuthoredId = await create(admin);
+  const selfAuthoredDraft: CanonicalQuestionDraft = {
+    ...draft,
+    stem: "Which route of administration delivers a medicine directly into a vein?",
+    options: [
+      { id: "option_a", text: "Intravenous" }, { id: "option_b", text: "Oral" },
+      { id: "option_c", text: "Topical" }, { id: "option_d", text: "Inhaled" },
+    ],
+  };
+  const selfAuthoredId = await create(admin, draft.provenance, selfAuthoredDraft);
   await adminDb.collection("master_questions").doc(selfAuthoredId).update({ createdBy: reviewer.uid });
   await adminDb.collection("master_questions").doc(selfAuthoredId).collection("versions").doc("1").update({ createdBy: reviewer.uid });
   assert.equal((await submit(selfAuthoredId)).status, 200);
@@ -948,8 +956,8 @@ test("master-question CSV import preview is administrator-only and never creates
   const moderator = await createActor("importmoderator", ["MODERATOR"]);
   const csv = [
     "questionType,stem,optionA,optionB,optionC,optionD,optionE,optionF,optionG,optionH,correctOptions,explanation,difficulty,subjectId,topicId,subtopicId,tags,sourceTitle,sourceUrl,sourceReference,authorOrPublisher,rightsState,licenceName,licenceUrl,attributionText,permissionEvidenceRef",
-    `SINGLE_CHOICE,Which medicine is commonly used to relieve mild pain?,Paracetamol,Amoxicillin,Metformin,Insulin,,,,,A,Paracetamol is an analgesic used for mild to moderate pain.,FOUNDATIONAL,pharmacology_${suffix},analgesics_${suffix},,pain|analgesia,WHO Model Formulary,,,WHO,PUBLIC_DOMAIN,,,,`,
-    `SINGLE_CHOICE,Which medicine is commonly used as an oral antidiabetic for type 2 diabetes?,Metformin,Insulin,Paracetamol,Salbutamol,,,,,A,Metformin is a first-line oral medicine used to improve glycaemic control in type 2 diabetes.,FOUNDATIONAL,pharmacology_${suffix},antidiabetic_${suffix},,diabetes|pharmacology,WHO Model Formulary,,,WHO,PUBLIC_DOMAIN,,,,`,
+    `SINGLE_CHOICE,Which document records the batch number and expiry date of a received medicine shipment?,Goods received note,Sales invoice,Appointment card,Delivery receipt,,,,,A,A goods received note records the details of stock received, including batch and expiry information.,FOUNDATIONAL,pharmacology_${suffix},analgesics_${suffix},,inventory|receiving,WHO Model Formulary,,,WHO,PUBLIC_DOMAIN,,,,`,
+    `SINGLE_CHOICE,Which metric estimates the proportion of prescribed doses taken by a patient during a treatment period?,Medication adherence,Incidence,Prevalence,Drug clearance,,,,,A,Medication adherence describes how closely a patient follows the agreed medication regimen.,FOUNDATIONAL,pharmacology_${suffix},antidiabetic_${suffix},,adherence|patient-care,WHO Model Formulary,,,WHO,PUBLIC_DOMAIN,,,,`,
   ].join("\n");
   const denied = await request(app).post("/v1/master-questions/imports/preview")
     .set(auth(participant)).set("Content-Type", "text/csv").send(csv);
@@ -958,7 +966,7 @@ test("master-question CSV import preview is administrator-only and never creates
   const preview = await request(app).post("/v1/master-questions/imports/preview")
     .set(auth(admin)).set("Content-Type", "text/csv").query({ sourceName: "pharmacology.csv" }).send(csv);
   assert.equal(preview.status, 201);
-  assert.deepEqual(preview.body.counts, { total: 2, ready: 2, invalid: 0, duplicate: 0 });
+  assert.deepEqual(preview.body.counts, { total: 2, ready: 2, invalid: 0, duplicate: 0, possibleDuplicate: 0 });
   assert.equal(preview.body.publicationState, "NOT_CREATED");
   assert.equal("correctOptionIds" in preview.body.rows[0], false);
   const batch = await adminDb.collection("master_question_imports").doc(preview.body.batchId).get();
@@ -1073,10 +1081,10 @@ test("master-question indexed search exposes only published immutable versions w
   });
   const draft: CanonicalQuestionDraft = {
     questionType: "SINGLE_CHOICE",
-    stem: "Which medicine is commonly used to relieve mild pain?",
+    stem: "Which counselling point is most important when a patient starts an oral antibiotic course?",
     options: [
-      { id: "option_a", text: "Paracetamol" }, { id: "option_b", text: "Amoxicillin" },
-      { id: "option_c", text: "Omeprazole" }, { id: "option_d", text: "Metformin" },
+      { id: "option_a", text: "Complete the prescribed course as directed" }, { id: "option_b", text: "Stop when symptoms first improve" },
+      { id: "option_c", text: "Share remaining doses" }, { id: "option_d", text: "Double the next dose if one is missed" },
     ],
     explanation: "Paracetamol is an analgesic commonly used for mild to moderate pain.",
     difficulty: "FOUNDATIONAL",
@@ -1352,12 +1360,12 @@ test("draft editing resolves a fully reviewed and published master question as a
   });
   const canonicalContent = {
     questionType: "SINGLE_CHOICE" as const,
-    stem: "Which medicine is commonly used to relieve mild pain?",
+    stem: "Which storage condition is generally recommended for medicines labelled 'store below 25 degrees Celsius'?",
     options: [
-      { id: "option_a", text: "Paracetamol" },
-      { id: "option_b", text: "Amoxicillin" },
-      { id: "option_c", text: "Omeprazole" },
-      { id: "option_d", text: "Metformin" },
+      { id: "option_a", text: "A cool, dry place away from direct sunlight" },
+      { id: "option_b", text: "A sunny windowsill" },
+      { id: "option_c", text: "A damp bathroom cabinet" },
+      { id: "option_d", text: "Beside a heat source" },
     ],
     explanation: "Paracetamol is commonly used as an analgesic for mild to moderate pain.",
     difficulty: "FOUNDATIONAL" as const,
