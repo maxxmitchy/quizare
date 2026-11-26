@@ -30,6 +30,8 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: backend
+      - name: Validate production smoke script syntax
+        run: bash -n scripts/production-smoke.sh
       - run: npm run lint
       - run: npm test
       - run: npm run lint:rules
