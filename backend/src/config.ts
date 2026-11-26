@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { resolveFirebaseProjectId } from "./firebase-project.js";
 
 const parseOrigins = (value: string | undefined): string[] =>
   (value ?? "").split(",").map((origin) => origin.trim().replace(/\/$/, "")).filter(Boolean);
@@ -21,7 +22,7 @@ if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65_535) {
   throw new Error("PORT must be a valid TCP port between 1 and 65535.");
 }
 const e2eMode = process.env.QUIZARE_E2E === "true";
-const projectId = process.env.FIREBASE_PROJECT_ID?.trim() || "quizare-prod";
+const projectId = resolveFirebaseProjectId(process.env, nodeEnv, e2eMode);
 const firestoreDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || "(default)";
 
 if (e2eMode && (nodeEnv === "production" || projectId !== "demo-quizare")) {
@@ -29,9 +30,6 @@ if (e2eMode && (nodeEnv === "production" || projectId !== "demo-quizare")) {
 }
 if (e2eMode && (!process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.FIRESTORE_EMULATOR_HOST)) {
   throw new Error("E2E mode requires both Firebase Auth and Firestore emulator hosts.");
-}
-if (!e2eMode && nodeEnv === "production" && projectId !== "quizare-prod") {
-  throw new Error('Production API must connect to the authoritative "quizare-prod" Firebase project.');
 }
 if (nodeEnv === "production" && firestoreDatabaseId !== "(default)") {
   throw new Error('Production API must use the "(default)" Firestore database in quizare-prod.');

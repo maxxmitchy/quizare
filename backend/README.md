@@ -23,7 +23,7 @@ gcloud auth application-default login
 npm run dev
 ```
 
-The API listens on port 8080 by default. The Firebase Admin SDK uses Application Default Credentials. Do not create or commit service-account JSON keys.
+The API listens on port 8080 by default. The Firebase Admin SDK uses Application Default Credentials. Set `FIREBASE_PROJECT_ID` to a dedicated non-production project before starting. The server now fails fast when this value is missing. Local/non-production processes are blocked from `quizare-prod` unless `QUIZARE_ALLOW_PRODUCTION_FIREBASE=true` is deliberately set. Do not create or commit service-account JSON keys.
 
 ## Environment
 
@@ -31,8 +31,9 @@ The API listens on port 8080 by default. The Firebase Admin SDK uses Application
 | --- | --- | --- |
 | `NODE_ENV` | No | `development` locally; Cloud Run sets `production` |
 | `PORT` | No | HTTP port; defaults to 8080 |
-| `FIREBASE_PROJECT_ID` | Production | Must be `quizare-prod`, matching the frontend Firebase project |
+| `FIREBASE_PROJECT_ID` | Yes | Explicit Firebase project for every backend process; production must be `quizare-prod` |
 | `FIRESTORE_DATABASE_ID` | No | Firestore database ID; defaults to `(default)` |
+| `QUIZARE_ALLOW_PRODUCTION_FIREBASE` | Local only | Must be `true` to deliberately connect a non-production process to `quizare-prod`; omit/false by default |
 | `CORS_ORIGINS` | Production | Comma-separated exact HTTPS origins allowed to call the API |
 
 Production startup intentionally fails when the trusted CORS origins are missing.

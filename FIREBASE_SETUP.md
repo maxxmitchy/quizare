@@ -67,15 +67,17 @@ Rules and indexes are project/database configuration, not AI Studio Secrets. Nev
 
 ## 5. Local trusted API credentials
 
-The backend uses Firebase Admin SDK and Google Application Default Credentials:
+The backend uses Firebase Admin SDK and Google Application Default Credentials. Local/non-production API processes now require an explicit `FIREBASE_PROJECT_ID`; they do not silently default to `quizare-prod`. Prefer a dedicated development Firebase project. To deliberately connect a local process to production, both values must be set explicitly in the server environment:
 
 ```bash
+FIREBASE_PROJECT_ID=quizare-prod
+QUIZARE_ALLOW_PRODUCTION_FIREBASE=true
 gcloud config set project quizare-prod
 gcloud auth application-default login
 gcloud auth application-default set-quota-project quizare-prod
 ```
 
-Do not commit service-account JSON keys or put them in frontend secrets. For Cloud Run, use a dedicated runtime service account with only the required Firestore and Firebase Authentication permissions.
+Do not put the opt-in in a shared example environment or leave it enabled after the production-data session. Do not commit service-account JSON keys or put them in frontend secrets. For Cloud Run, use a dedicated runtime service account with only the required Firestore and Firebase Authentication permissions.
 
 ## 6. Official category seed
 
@@ -118,7 +120,7 @@ The AI Studio preview receives the five public Firebase client variables (`VITE_
 - `VITE_FIREBASE_STORAGE_BUCKET=quizare-prod.firebasestorage.app`
 - `VITE_FIREBASE_APP_ID`: the Web App ID for `Quizare Web`
 
-The application rejects any Firebase project ID other than `quizare-prod` and reports the selected project/database (but never the API key or member email) when public quiz discovery fails. Restart the server/preview after changing environment variables.
+The production application rejects any Firebase project ID other than `quizare-prod` and reports the selected project/database (but never the API key or member email) when public quiz discovery fails. The trusted backend separately requires explicit project selection and blocks local production targeting unless the operator deliberately opts in. Restart the server/preview after changing environment variables.
 
 For local development, copy `.env.example` to `.env.local`, replace the API key and app ID placeholders with the values from Firebase Console → Project settings → General → Your apps → Quizare Web, leave `VITE_QUIZARE_API_URL=` empty for same-origin `/v1/*` requests, and run `npm run dev` (`tsx server.ts`).
 

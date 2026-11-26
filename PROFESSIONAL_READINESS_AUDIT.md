@@ -1,11 +1,11 @@
 # QUIZARE — Professional Readiness & Launch Audit
 
-**Audit baseline:** main at aa5196d184ad8671389cb1a5d61c725532f38b5d  
+**Audit source baseline:** main at fe8ecb29bed4c954ea52adc82f0bd9e3d4487d7c (parent of this increment)  
 **Audit date:** 26 November 2026  
 **Target:** controlled, invite-only, free-entry pilot  
 **Assessment type:** repository, implementation, test-evidence and deployment-documentation review. This is not a live production certification, legal opinion, penetration test or independent financial-controls audit.
 
-This assessment supersedes the earlier source audit against be06e644. It incorporates the saved-draft editing increment and the full local verification results supplied for aa5196d.
+This assessment supersedes the earlier source audit against be06e644. It incorporates the saved-draft editing increment and the full local verification results supplied for aa5196d. This increment adds a browser saved-draft edit/reopen test, a complete trusted API/Auth/Firestore competition lifecycle emulator journey, and fail-closed backend Firebase project selection. The newly added tests still require the consolidated local run.
 
 ## 1. Executive decision
 
@@ -76,7 +76,7 @@ These results are strong local evidence. They do not prove the production Fireba
 
 ### Remaining evidence gap
 
-The current Playwright Creator Studio test exercises the new-quiz authoring and 100-question CSV-import experience. It does not reopen a previously saved draft, edit it through the browser, save it, reload the workspace and verify the persisted result. The backend integration tests verify the protected transaction, but not that complete browser interaction.
+The new Playwright saved-draft test seeds a draft and exercises browser reopen/edit/save/reload/reopen against the emulator. The new lifecycle emulator suite exercises the trusted creator-to-participant API journey, but does not provide separate browser contexts for every role. Run both new tests and retain their output before treating these additions as verified.
 
 **Closure:** add one browser journey for saved-draft edit/save/reload and a changes-requested resubmission path. This can be included in the larger end-to-end acceptance pass rather than treated as another small standalone test cycle.
 
@@ -288,10 +288,9 @@ Do not add unrelated product features.
 
 The next work should be grouped into these coherent increments:
 
-1. Add the saved-draft Creator Studio Playwright journey and the full role-based competition lifecycle acceptance tests.
-2. Correct local backend project safety and address any issues those end-to-end tests expose.
-3. Select and verify the actual pilot runtime, production Authentication configuration, domain, API origin, rules and indexes.
-4. Prepare and rehearse backup/restore, participant policies, support and incident operations.
-5. Reassess the evidence and make an explicit pilot go/no-go decision.
+1. Run the saved-draft Creator Studio browser test, local Firebase project guard tests and full free-competition lifecycle Auth/Firestore emulator test; fix any failures in one batch.
+2. Select and verify the actual pilot runtime, production Authentication configuration, domain, API origin, rules and indexes.
+3. Prepare and rehearse backup/restore, participant policies, support and incident operations.
+4. Reassess the evidence and make an explicit pilot go/no-go decision.
 
 **Current final assessment: QUIZARE has passed a substantial local engineering verification suite and the draft-editing backend integration. It is not yet evidenced as an operational production service. Keep external invitations, production deployment, billing changes, payment collection and payouts on hold until the relevant gates above are explicitly closed.**

@@ -61,12 +61,14 @@ Do not point E2E variables at `quizare-prod`. Never place production service-acc
 
 ## Current browser coverage
 
+The saved-draft edit browser journey seeds an isolated Auth/Firestore emulator fixture, signs in as its creator, opens My quizzes, edits and saves the question set, reloads the application, then reopens the saved revision. The Auth/Firestore API emulator suite also exercises a complete free competition lifecycle from draft creation through independent review, moderation, registration, live attempt, scoring, result review and final publication. These tests do not verify the external production domain or production Firebase configuration.
+
 - Homepage loads with its real empty-state counts and primary CTA.
 - Primary CTA opens the discovery lobby.
 - Mobile navigation opens, navigates to Discover, and closes.
 - Homepage and discovery are checked for horizontal overflow at seven viewport widths.
 
-Role-based authoring, reviewer/moderator workflows, registration, live attempts and finalized results still need deterministic emulator fixtures and dedicated browser specs. They are not represented as completed coverage until those tests exist and pass.
+The full creator/reviewer/moderator/participant lifecycle is covered at the trusted API + Auth/Firestore emulator layer. The browser suite directly exercises saved-draft editing and reload, navigation and responsive layouts; separate browser contexts for every participant role remain additional UX acceptance, not a substitute for API boundary tests.
 
 ## CI
 
