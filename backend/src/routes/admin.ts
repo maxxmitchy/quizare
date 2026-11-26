@@ -168,6 +168,15 @@ adminRouter.patch("/users/:uid/suspension", async (req, res, next) => {
             status: 503, code: "SUSPENSION_OPERATION_CORRUPT",
           });
         }
+        // Repair legacy/inconsistent pending records too: a retry must restore
+        // the Firestore access block before touching Firebase Auth.
+        transaction.set(profileRef, {
+          suspended: true,
+          suspensionSyncStatus: "PENDING",
+          suspensionOperationId: pendingOperationId,
+          suspensionRequestedBy: clean(state.requestedBy, 128) || actor.uid,
+          ...(state.targetSuspended === true ? { suspensionReason: clean(state.reason, 500) } : {}),
+        }, { merge: true });
         return { operationId: pendingOperationId, resumed: true, alreadyApplied: false };
       }
 
