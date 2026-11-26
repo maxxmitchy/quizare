@@ -1,0 +1,195 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { BookOpen, Check, ChevronDown, FileUp, Loader2, Plus, RefreshCw, Search, Send, ShieldCheck, Upload, X } from "lucide-react";
+import {
+  createMasterQuestionDraft, decideMasterQuestionReview, fetchMasterQuestionAdminDetail,
+  fetchMasterQuestionAdminList, fetchMasterQuestionTaxonomy, previewMasterQuestionCsv,
+  publishMasterQuestion, reviseMasterQuestionDraft, stageMasterQuestionImport,
+  submitMasterQuestionForReview,
+  type ApiCanonicalQuestionDraft, type ApiMasterQuestionAdminDetail,
+  type ApiMasterQuestionAdminRow, type ApiQuestionTaxonomyNode,
+} from "../services/quizareApi";
+
+type Props = { isAdmin: boolean; isReviewer: boolean };
+type QuestionType = ApiCanonicalQuestionDraft["questionType"];
+type Difficulty = ApiCanonicalQuestionDraft["difficulty"];
+type Rights = ApiCanonicalQuestionDraft["provenance"]["rightsState"];
+const field = "w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-xs text-[#172D29] outline-none focus:border-[#B7834B] dark:border-white/10 dark:bg-[#0D1410] dark:text-white";
+const panel = "rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]";
+const initialDraft = (): ApiCanonicalQuestionDraft => ({
+  questionType: "SINGLE_CHOICE", stem: "", options: [{ id: "A", text: "" }, { id: "B", text: "" }, { id: "C", text: "" }, { id: "D", text: "" }],
+  explanation: "", difficulty: "INTERMEDIATE", taxonomy: { subjectId: "", topicId: "" }, tags: [],
+  provenance: { sourceTitle: "", rightsState: "ORIGINAL" },
+});
+
+export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer }) => {
+  const reviewerOnly = isReviewer && !isAdmin;
+  const [tab, setTab] = useState<"library" | "author" | "review" | "imports">(reviewerOnly ? "review" : "library");
+  const [rows, setRows] = useState<ApiMasterQuestionAdminRow[]>([]);
+  const [nodes, setNodes] = useState<ApiQuestionTaxonomyNode[]>([]);
+  const [status, setStatus] = useState("ALL");
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<ApiMasterQuestionAdminDetail | null>(null);
+  const [draft, setDraft] = useState<ApiCanonicalQuestionDraft>(initialDraft);
+  const [correctIds, setCorrectIds] = useState<string[]>(["A"]);
+  const [changeSummary, setChangeSummary] = useState("Initial editorial draft");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [reviewNote, setReviewNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [importPreview, setImportPreview] = useState<Awaited<ReturnType<typeof previewMasterQuestionCsv>> | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
+
+  const refresh = useCallback(async () => {
+    setBusy(true); setError("");
+    try {
+      const [questions, taxonomy] = await Promise.all([
+        fetchMasterQuestionAdminList(status === "ALL" ? undefined : status),
+        fetchMasterQuestionTaxonomy(),
+      ]);
+      setRows(questions);
+      setNodes(taxonomy);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Editorial workspace could not be loaded."); }
+    finally { setBusy(false); }
+  }, [status]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+  const subjects = useMemo(() => nodes.filter((n) => n.level === "SUBJECT"), [nodes]);
+  const topics = useMemo(() => nodes.filter((n) => n.level === "TOPIC" && n.parentId === draft.taxonomy.subjectId), [nodes, draft.taxonomy.subjectId]);
+  const subtopics = useMemo(() => nodes.filter((n) => n.level === "SUBTOPIC" && n.parentId === draft.taxonomy.topicId), [nodes, draft.taxonomy.topicId]);
+  const visibleRows = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase();
+    return rows.filter((row) => !q || row.stem.toLocaleLowerCase().includes(q) || row.id.toLocaleLowerCase().includes(q) || row.tags.some((tag) => tag.toLocaleLowerCase().includes(q)));
+  }, [rows, query]);
+
+  const openQuestion = async (row: ApiMasterQuestionAdminRow) => {
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      const detail = await fetchMasterQuestionAdminDetail(row.id);
+      setSelected(detail);
+      if (isAdmin && ["DRAFT", "CHANGES_REQUESTED"].includes(detail.question.reviewState) && detail.question.publicationState === "UNPUBLISHED") {
+        setEditingId(row.id);
+        setDraft({
+          ...detail.version.content, options: detail.version.content.options.map((o) => ({ ...o })),
+          taxonomy: { ...detail.version.content.taxonomy }, tags: [...detail.version.content.tags],
+          provenance: { ...detail.version.provenance },
+        });
+        setCorrectIds(detail.correctOptionIds ?? []);
+        setChangeSummary("Editorial revision");
+        setTab("author");
+      } else if (reviewerOnly) {
+        setReviewNote("");
+        setTab("review");
+      }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Question details could not be loaded."); }
+    finally { setBusy(false); }
+  };
+
+  const updateDraft = (patch: Partial<ApiCanonicalQuestionDraft>) => setDraft((old) => ({ ...old, ...patch }));
+  const saveDraft = async () => {
+    setError(""); setSuccess("");
+    if (!draft.taxonomy.subjectId || !draft.taxonomy.topicId) { setError("Choose an active subject and topic."); return; }
+    if (changeSummary.trim().length < 8) { setError("Change summary must contain at least eight characters."); return; }
+    if (!correctIds.length) { setError("Select at least one correct option."); return; }
+    setBusy(true);
+    try {
+      if (editingId && selected) {
+        await reviseMasterQuestionDraft(editingId, selected.question.version, draft, correctIds, changeSummary.trim());
+        setSuccess("A new immutable draft version has been saved.");
+      } else {
+        await createMasterQuestionDraft(draft, correctIds, changeSummary.trim());
+        setSuccess("Canonical question draft created. It is not yet visible to creators.");
+      }
+      setEditingId(null); setSelected(null); setDraft(initialDraft()); setCorrectIds(["A"]);
+      setTab("library"); await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Question draft could not be saved."); }
+    finally { setBusy(false); }
+  };
+
+  const submitForReview = async (row: ApiMasterQuestionAdminRow) => {
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      await submitMasterQuestionForReview(row.id, row.version);
+      setSuccess("Question version submitted to the independent reviewer queue.");
+      await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Question could not be submitted."); }
+    finally { setBusy(false); }
+  };
+  const publish = async (row: ApiMasterQuestionAdminRow) => {
+    if (!window.confirm("Publish this exact independently approved version to the creator-facing question pool?")) return;
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      await publishMasterQuestion(row.id, row.version);
+      setSuccess("Approved version published to the creator question pool.");
+      await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Question could not be published. Check its rights and approval evidence."); }
+    finally { setBusy(false); }
+  };
+  const decide = async (decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED") => {
+    if (!selected || reviewNote.trim().length < 8) { setError("A review note of at least eight characters is required."); return; }
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      await decideMasterQuestionReview(selected.question.id, selected.question.version, decision, reviewNote.trim());
+      setSuccess("Version-specific review decision recorded.");
+      setSelected(null); setReviewNote(""); await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Review decision could not be recorded."); }
+    finally { setBusy(false); }
+  };
+
+  const previewCsv = async () => {
+    if (!csvFile) { setError("Choose a CSV file first."); return; }
+    setImportBusy(true); setError(""); setImportPreview(null);
+    try {
+      const csv = await csvFile.text();
+      setImportPreview(await previewMasterQuestionCsv(csv, csvFile.name));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "CSV preview failed."); }
+    finally { setImportBusy(false); }
+  };
+  const stageCsv = async () => {
+    if (!importPreview) return;
+    setImportBusy(true); setError("");
+    try {
+      const result = await stageMasterQuestionImport(importPreview.batchId);
+      setSuccess("Import staging complete: " + result.stagingSummary.staged + " staged, " + result.stagingSummary.failed + " failed.");
+      setImportPreview(null); setCsvFile(null); setStatus("DRAFT"); setTab("library"); await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Import staging failed."); }
+    finally { setImportBusy(false); }
+  };
+
+  const tabs = reviewerOnly
+    ? [{ id: "review" as const, label: "Review queue" }]
+    : [{ id: "library" as const, label: "Question library" }, { id: "author" as const, label: "Create / edit" }, { id: "review" as const, label: "Review status" }, { id: "imports" as const, label: "Bulk CSV import" }];
+
+  return <section className="space-y-5">
+    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A672F] dark:text-[#F3B76B]">QUIZARE / MASTER QUESTION POOL</p><h2 className="mt-1 font-display text-2xl font-semibold">Canonical question operations</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-neutral-500">Create sourced questions, preserve immutable versions, obtain independent review, and publish only approved content with traceable rights.</p></div>
+      <button type="button" onClick={() => void refresh()} disabled={busy} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-neutral-200 px-3 text-xs font-semibold dark:border-neutral-700"><RefreshCw className={busy ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} /> Refresh</button>
+    </header>
+    {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
+    {success && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{success}</div>}
+    <nav className="flex gap-1 overflow-x-auto rounded-xl bg-neutral-100 p-1 dark:bg-neutral-900">{tabs.map((item) => <button key={item.id} type="button" onClick={() => { setTab(item.id); setError(""); }} className={"shrink-0 rounded-lg px-3 py-2 text-xs font-semibold " + (tab === item.id ? "bg-white text-[#172D29] shadow-sm dark:bg-neutral-800 dark:text-white" : "text-neutral-500")}>{item.label}</button>)}</nav>
+
+    {tab === "library" && <div className={panel}>
+      <div className="flex flex-col gap-2 sm:flex-row"><div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"/><input className={field + " pl-9"} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search stems, IDs or tags" aria-label="Search canonical questions"/></div><select className={field + " sm:max-w-56"} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Question editorial status"><option value="ALL">All statuses</option>{["DRAFT","PENDING_REVIEW","CHANGES_REQUESTED","APPROVED","REJECTED","PUBLISHED"].map((s) => <option key={s}>{s}</option>)}</select><button type="button" onClick={() => { setSelected(null); setEditingId(null); setDraft(initialDraft()); setCorrectIds(["A"]); setChangeSummary("Initial editorial draft"); setTab("author"); }} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Plus className="h-4 w-4"/> New question</button></div>
+      <div className="mt-4 divide-y divide-neutral-100 dark:divide-neutral-800">{visibleRows.map((row) => <article key={row.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2 text-[9px] font-bold uppercase tracking-wide text-neutral-400"><span>{row.reviewState.replaceAll("_"," ")}</span><span>·</span><span>{row.publicationState}</span><span>·</span><span>v{row.version}</span><span>·</span><span>{row.difficulty}</span></div><p className="mt-1 text-xs font-semibold leading-5 text-[#172D29] dark:text-white">{row.stem}</p><p className="mt-1 text-[10px] text-neutral-400">{row.id} · {row.provenance.sourceTitle} · {row.provenance.rightsState}</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={() => void openQuestion(row)} className="rounded-lg border border-neutral-200 px-3 py-2 text-[10px] font-semibold dark:border-neutral-700">Inspect</button>{row.reviewState === "DRAFT" && row.publicationState === "UNPUBLISHED" && <button type="button" onClick={() => void submitForReview(row)} disabled={busy} className="rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Submit for review</button>}{row.reviewState === "APPROVED" && row.publicationState === "UNPUBLISHED" && <button type="button" onClick={() => void publish(row)} disabled={busy} className="rounded-lg bg-emerald-700 px-3 py-2 text-[10px] font-semibold text-white">Publish</button>}</div></article>)}{!visibleRows.length && <p className="py-8 text-center text-xs text-neutral-500">{busy ? "Loading editorial records…" : "No canonical questions match this view."}</p>}</div>
+    </div>}
+
+    {tab === "author" && isAdmin && <div className={panel + " space-y-4"}>
+      <div className="flex items-center justify-between"><div><h3 className="text-sm font-semibold">{editingId ? "Create a new immutable revision" : "Author canonical question"}</h3><p className="mt-1 text-[10px] text-neutral-500">Answer keys remain in the protected server store and are never exposed to creators or reviewers.</p></div><button type="button" onClick={() => { setTab("library"); setSelected(null); setEditingId(null); }} aria-label="Close editor"><X className="h-4 w-4"/></button></div>
+      <div className="grid gap-3 sm:grid-cols-3"><label className="text-[10px] font-semibold">Format<select className={field} value={draft.questionType} onChange={(e) => { const type=e.target.value as QuestionType; updateDraft({questionType:type, options:type==="TRUE_FALSE"?[{id:"A",text:"True"},{id:"B",text:"False"}]:draft.options.length<4?[...draft.options,{id:"C",text:""},{id:"D",text:""}].slice(0,4):draft.options}); setCorrectIds(["A"]); }}>{(["SINGLE_CHOICE","MULTIPLE_CHOICE","TRUE_FALSE"] as QuestionType[]).map((v)=><option key={v}>{v}</option>)}</select></label><label className="text-[10px] font-semibold">Difficulty<select className={field} value={draft.difficulty} onChange={(e)=>updateDraft({difficulty:e.target.value as Difficulty})}>{(["FOUNDATIONAL","INTERMEDIATE","ADVANCED","EXPERT"] as Difficulty[]).map((v)=><option key={v}>{v}</option>)}</select></label><label className="text-[10px] font-semibold">Subject<select className={field} value={draft.taxonomy.subjectId} onChange={(e)=>updateDraft({taxonomy:{subjectId:e.target.value,topicId:""}})}><option value="">Select subject</option>{subjects.map((n)=><option key={n.id} value={n.id}>{n.name}</option>)}</select></label><label className="text-[10px] font-semibold">Topic<select className={field} value={draft.taxonomy.topicId} disabled={!draft.taxonomy.subjectId} onChange={(e)=>updateDraft({taxonomy:{...draft.taxonomy,topicId:e.target.value,subtopicId:undefined}})}><option value="">Select topic</option>{topics.map((n)=><option key={n.id} value={n.id}>{n.name}</option>)}</select></label><label className="text-[10px] font-semibold">Subtopic (optional)<select className={field} value={draft.taxonomy.subtopicId??""} disabled={!draft.taxonomy.topicId} onChange={(e)=>updateDraft({taxonomy:{...draft.taxonomy,subtopicId:e.target.value||undefined}})}><option value="">No subtopic</option>{subtopics.map((n)=><option key={n.id} value={n.id}>{n.name}</option>)}</select></label><label className="text-[10px] font-semibold">Tags (comma separated)<input className={field} value={draft.tags.join(", ")} onChange={(e)=>updateDraft({tags:Array.from(new Set(e.target.value.split(",").map((v)=>v.trim()).filter(Boolean)))})} placeholder="anatomy, physiology"/></label></div>
+      <label className="block text-[10px] font-semibold">Question stem<textarea className={field+" mt-1"} rows={3} value={draft.stem} onChange={(e)=>updateDraft({stem:e.target.value})}/></label>
+      <div className="grid gap-2 sm:grid-cols-2">{draft.options.map((option,index)=><div key={option.id} className="flex items-center gap-2 rounded-xl border border-neutral-200 p-2 dark:border-neutral-700"><input type={draft.questionType==="MULTIPLE_CHOICE"?"checkbox":"radio"} name="master-correct-answer" checked={correctIds.includes(option.id)} onChange={(e)=>setCorrectIds((old)=>draft.questionType==="MULTIPLE_CHOICE"?(e.target.checked?[...old,option.id]:old.filter((v)=>v!==option.id)):[option.id])} aria-label={"Mark option "+option.id+" correct"}/><span className="w-4 text-[10px] font-bold">{option.id}</span><input className="min-w-0 flex-1 bg-transparent text-xs outline-none" value={option.text} disabled={draft.questionType==="TRUE_FALSE"} onChange={(e)=>updateDraft({options:draft.options.map((v,i)=>i===index?{...v,text:e.target.value}:v)})} placeholder={"Option "+option.id}/></div>)}</div>
+      <label className="block text-[10px] font-semibold">Explanation<textarea className={field+" mt-1"} rows={3} value={draft.explanation} onChange={(e)=>updateDraft({explanation:e.target.value})}/></label>
+      <div className="grid gap-3 sm:grid-cols-2"><label className="text-[10px] font-semibold">Source title<input className={field} value={draft.provenance.sourceTitle} onChange={(e)=>updateDraft({provenance:{...draft.provenance,sourceTitle:e.target.value}})} /></label><label className="text-[10px] font-semibold">Source reference<input className={field} value={draft.provenance.sourceReference??""} onChange={(e)=>updateDraft({provenance:{...draft.provenance,sourceReference:e.target.value||undefined}})} /></label><label className="text-[10px] font-semibold">Source URL<input className={field} value={draft.provenance.sourceUrl??""} onChange={(e)=>updateDraft({provenance:{...draft.provenance,sourceUrl:e.target.value||undefined}})} /></label><label className="text-[10px] font-semibold">Author / publisher<input className={field} value={draft.provenance.authorOrPublisher??""} onChange={(e)=>updateDraft({provenance:{...draft.provenance,authorOrPublisher:e.target.value||undefined}})} /></label><label className="text-[10px] font-semibold">Rights status<select className={field} value={draft.provenance.rightsState} onChange={(e)=>updateDraft({provenance:{...draft.provenance,rightsState:e.target.value as Rights}}}>{(["ORIGINAL","PUBLIC_DOMAIN","CC_BY","CC_BY_SA","CC_BY_NC","LICENSED","PERMISSION_PENDING","UNKNOWN"] as Rights[]).map((v)=><option key={v}>{v}</option>)}</select></label><label className="text-[10px] font-semibold">Licence name<input className={field} value={draft.provenance.licenceName??""} onChange={(e)=>updateDraft({provenance:{...draft.provenance,licenceName:e.target.value||undefined}})} /></label><label className="text-[10px] font-semibold">Attribution text<input className={field} value={draft.provenance.attributionText??""} onChange={(e)=>updateDraft({provenance:{...draft.provenance,attributionText:e.target.value||undefined}})} /></label><label className="text-[10px] font-semibold">Permission evidence reference<input className={field} value={draft.provenance.permissionEvidenceRef??""} onChange={(e)=>updateDraft({provenance:{...draft.provenance,permissionEvidenceRef:e.target.value||undefined}})} /></label></div>
+      <label className="block text-[10px] font-semibold">Change summary<input className={field+" mt-1"} value={changeSummary} onChange={(e)=>setChangeSummary(e.target.value)} placeholder="Describe why this version was created"/></label>
+      <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={()=>{setDraft(initialDraft());setCorrectIds(["A"]);setEditingId(null);setSelected(null);}} className="rounded-lg border border-neutral-200 px-4 py-2 text-xs font-semibold dark:border-neutral-700">Reset</button><button type="button" disabled={busy} onClick={()=>void saveDraft()} className="inline-flex items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{busy?<Loader2 className="h-3.5 w-3.5 animate-spin"/>:<Check className="h-3.5 w-3.5"/>} Save immutable draft</button></div>
+    </div>}
+
+    {tab === "review" && <div className={panel}>
+      {selected && reviewerOnly ? <div className="space-y-4"><button type="button" onClick={()=>setSelected(null)} className="text-xs font-semibold text-[#8A592A]">← Back to queue</button><div><p className="text-[9px] font-bold uppercase tracking-wide text-neutral-400">Version {selected.question.version} · {selected.question.difficulty}</p><h3 className="mt-2 text-sm font-semibold leading-6">{selected.version.content.stem}</h3><div className="mt-3 grid gap-2 sm:grid-cols-2">{selected.version.content.options.map((o)=><div key={o.id} className="rounded-lg bg-neutral-50 p-3 text-xs dark:bg-neutral-900">{o.id}. {o.text}</div>)}</div><p className="mt-3 text-xs leading-5 text-neutral-600 dark:text-neutral-300">{selected.version.content.explanation}</p><p className="mt-2 text-[10px] text-neutral-400">Source: {selected.version.provenance.sourceTitle} · Rights: {selected.version.provenance.rightsState}</p></div><label className="block text-[10px] font-semibold">Independent review note<textarea className={field+" mt-1"} rows={3} value={reviewNote} onChange={(e)=>setReviewNote(e.target.value)} placeholder="Assess accuracy, clarity, answerability and source quality."/></label><div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={()=>void decide("APPROVED")} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white">Approve version</button><button type="button" disabled={busy} onClick={()=>void decide("CHANGES_REQUESTED")} className="rounded-lg border border-amber-400 px-4 py-2 text-xs font-semibold text-amber-700">Request changes</button><button type="button" disabled={busy} onClick={()=>void decide("REJECTED")} className="rounded-lg border border-red-300 px-4 py-2 text-xs font-semibold text-red-700">Reject</button></div></div> : <div className="divide-y divide-neutral-100 dark:divide-neutral-800">{rows.filter((r)=>r.reviewState==="PENDING_REVIEW" && r.publicationState==="UNPUBLISHED").map((row)=><article key={row.id} className="flex items-center justify-between gap-3 py-4"><div className="min-w-0"><p className="text-xs font-semibold">{row.stem}</p><p className="mt-1 text-[10px] text-neutral-400">{row.id} · v{row.version} · {row.difficulty}</p></div><button type="button" onClick={()=>void openQuestion(row)} className="shrink-0 rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Review</button></article>)}{!rows.some((r)=>r.reviewState==="PENDING_REVIEW" && r.publicationState==="UNPUBLISHED") && <p className="py-8 text-center text-xs text-neutral-500">No questions are awaiting independent review.</p>}</div>}
+    </div>}
+
+    {tab === "imports" && isAdmin && <div className={panel+" space-y-4"}><div><h3 className="text-sm font-semibold">Bulk master-question import</h3><p className="mt-1 text-xs leading-5 text-neutral-500">Preview validates the full CSV, reports invalid and duplicate rows, and stores correct answers separately. Staging creates unpublished drafts only; every question still requires independent review and publication.</p></div><label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#D9B27D] bg-[#FBF7EF] p-5 text-center dark:bg-[#171A14]"><FileUp className="h-6 w-6 text-[#8A592A]"/><span className="text-xs font-semibold">{csvFile?.name??"Choose a CSV file"}</span><span className="text-[10px] text-neutral-500">CSV up to 1 MB · answer keys are not exposed in preview</span><input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e)=>{setCsvFile(e.target.files?.[0]??null);setImportPreview(null);}}/></label><button type="button" disabled={!csvFile||importBusy} onClick={()=>void previewCsv()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#172D29] px-4 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">{importBusy?<Loader2 className="h-4 w-4 animate-spin"/>:<Upload className="h-4 w-4"/>} Preview import</button>{importPreview&&<div className="space-y-3 rounded-xl border border-neutral-200 p-4 dark:border-neutral-700"><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{Object.entries(importPreview.counts).map(([key,value])=><div key={key} className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><p className="text-[9px] uppercase text-neutral-500">{key}</p><p className="mt-1 text-lg font-semibold tabular-nums">{value}</p></div>)}</div><div className="max-h-64 space-y-2 overflow-y-auto">{importPreview.rows.slice(0,100).map((row)=><div key={row.rowNumber} className="flex gap-2 text-[10px]"><span className="w-12 shrink-0 text-neutral-400">Row {row.rowNumber}</span><span className="min-w-0 flex-1">{row.stem}</span><span className={row.status==="READY"?"text-emerald-700":"text-amber-700"}>{row.status}</span></div>)}</div><button type="button" disabled={importBusy||importPreview.counts.ready===0} onClick={()=>void stageCsv()} className="rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40">Stage {importPreview.counts.ready} ready rows as drafts</button></div>}</div>}
+  </section>;
+};
