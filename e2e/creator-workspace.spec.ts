@@ -43,7 +43,7 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   ).toBe(true);
 
   await page.goto('/');
-  if ((page.viewportSize()?.width ?? 1440) < 768) {
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     await page.getByRole('button', { name: 'Sign in / Register' }).click();
   } else {
@@ -53,7 +53,7 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in with Email' }).click();
 
-  const isMobile = (page.viewportSize()?.width ?? 1440) < 768;
+  const isMobile = (page.viewportSize()?.width ?? 1440) < 1280;
   let mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
   if (isMobile) {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
