@@ -610,7 +610,7 @@ export interface ApiMasterQuestion {
   stem: string; options: { id: string; text: string }[]; explanation: string;
   difficulty: "FOUNDATIONAL" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
   taxonomy: { subjectId: string; topicId: string; subtopicId?: string }; tags: string[];
-  provenance: { sourceTitle: string; sourceReference?: string; sourceUrl?: string; authorOrPublisher?: string; attributionText?: string; rightsState: string; licenceName?: string; licenceUrl?: string };
+  provenance: { sourceTitle: string; sourceReference?: string; sourceUrl?: string; authorOrPublisher?: string; attributionText?: string; rightsState: string; licenceName?: string; licenceUrl?: string; permissionEvidenceRef?: string };
   reviewState: "APPROVED"; publicationState: "PUBLISHED";
 }
 export interface ApiQuestionTaxonomyNode {
