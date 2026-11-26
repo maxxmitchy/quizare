@@ -69,9 +69,12 @@ export class MasterQuestionWorkflowStore {
       if (current.version !== input.expectedVersion) {
         throw new MasterQuestionWorkflowError("The question changed. Reload it before submitting for review.", "QUESTION_VERSION_CONFLICT", 409);
       }
-      if (current.publicationState !== "UNPUBLISHED" ||
-          current.reviewState !== "DRAFT") {
-        throw new MasterQuestionWorkflowError("Only an unpublished draft can enter review. Create a new immutable revision after requested changes.", "QUESTION_NOT_SUBMITTABLE", 409);
+      const unpublishedDraft = current.publicationState === "UNPUBLISHED" && current.reviewState === "DRAFT";
+      const unpublishedRevisionOfPublishedQuestion = current.publicationState === "PUBLISHED" &&
+        current.reviewState === "DRAFT" && Number.isSafeInteger(current.publishedVersion) &&
+        current.publishedVersion! < current.version;
+      if (!unpublishedDraft && !unpublishedRevisionOfPublishedQuestion) {
+        throw new MasterQuestionWorkflowError("Only a new unpublished draft version can enter review.", "QUESTION_NOT_SUBMITTABLE", 409);
       }
       if (!versionSnapshot.exists) throw new MasterQuestionWorkflowError("The immutable question version is missing.", "QUESTION_VERSION_MISSING", 409);
 
@@ -122,8 +125,11 @@ export class MasterQuestionWorkflowStore {
       if (current.version !== input.questionVersion) {
         throw new MasterQuestionWorkflowError("This review targets an outdated question version. Reload the latest version.", "QUESTION_VERSION_CONFLICT", 409);
       }
-      if (current.publicationState !== "UNPUBLISHED" || current.reviewState !== "PENDING_REVIEW") {
-        throw new MasterQuestionWorkflowError("Only an unpublished question awaiting review can receive a decision.", "QUESTION_NOT_PENDING", 409);
+      const pendingUnpublishedQuestion = current.publicationState === "UNPUBLISHED";
+      const pendingPublishedRevision = current.publicationState === "PUBLISHED" &&
+        Number.isSafeInteger(current.publishedVersion) && current.publishedVersion! < current.version;
+      if ((!pendingUnpublishedQuestion && !pendingPublishedRevision) || current.reviewState !== "PENDING_REVIEW") {
+        throw new MasterQuestionWorkflowError("Only a new unpublished version awaiting review can receive a decision.", "QUESTION_NOT_PENDING", 409);
       }
       if (!versionSnapshot.exists) throw new MasterQuestionWorkflowError("The immutable question version is missing.", "QUESTION_VERSION_MISSING", 409);
       const version = versionSnapshot.data() as CanonicalQuestionVersion;
