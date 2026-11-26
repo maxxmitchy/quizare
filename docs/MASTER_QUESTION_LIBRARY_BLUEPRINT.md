@@ -57,7 +57,7 @@ The revision adapter has focused tests for append-only version/key creation, sta
 3. [x] Administrator-only taxonomy API for subject/topic/subtopic creation, metadata updates, active-state management, hierarchy validation and audit records.
 4. [x] Immutable draft revision persistence with optimistic version checks and protected version-specific answer keys.
 5. [x] Administrator-only authoring HTTP endpoints.
-6. [x] Independent version-specific review and administrator-controlled publication workflow; admin workspace remains pending.
+6. [x] Independent version-specific review and administrator-controlled publication workflow, with administrator authoring/review/publication workspace; dedicated reviewer assignment remains pending.
 7. [x] CSV import preview and draft staging: persistent batches, strict parsing, canonical draft validation, within-file duplicate reporting, protected answer-key storage, administrator-only retrieval and explicit retry-safe staging into unpublished DRAFT records. Cross-library duplicate checks remain pending.
 8. [x] Indexed published-question search with bounded prefix-token lookup, filters and cursor pagination; creator preview, multi-select and batch add.
 9. [x] Trusted version-specific quiz snapshots with protected answer-key resolution. [ ] Explicit retirement behavior and historical snapshot regression tests.
