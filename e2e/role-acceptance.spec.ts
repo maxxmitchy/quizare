@@ -95,6 +95,9 @@ test('separate creator, reviewer, moderator and participant browser sessions com
   try {
     const creator = await createActor(adminAuth, db, suffix, 'RoleCreator');
     const reviewer = await createActor(adminAuth, db, suffix, 'RoleReviewer');
+    // This actor is also the independent canonical-question reviewer; grant the
+    // platform REVIEWER claim before its browser session is created.
+    await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ['REVIEWER'], admin: false });
     const moderator = await createActor(adminAuth, db, suffix, 'RoleModerator');
     const participant = await createActor(adminAuth, db, suffix, 'RoleParticipant');
     const masterAdmin = await createActor(adminAuth, db, suffix, 'MasterPoolAdmin');
