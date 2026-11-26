@@ -12,6 +12,7 @@ import {
   type QuestionTaxonomyNode,
 } from "../domain/master-question.js";
 import { buildMasterQuestionSearchTokens } from "../domain/master-question-search.js";
+import { buildQuestionDuplicateFingerprint } from "../domain/master-question-duplicate.js";
 
 export class MasterQuestionRevisionError extends Error {
   constructor(message: string, readonly code: string, readonly status: number) {
@@ -79,10 +80,12 @@ export class MasterQuestionRevisionStore {
     }
     const content = contentFromDraft(input.draft);
     const provenance = { ...input.draft.provenance };
+    const nextFingerprint = buildQuestionDuplicateFingerprint(content);
     const questionRef = this.db.collection("master_questions").doc(input.questionId);
     const nextVersion = input.expectedVersion + 1;
     const versionRef = questionRef.collection("versions").doc(String(nextVersion));
     const answerKeyRef = questionRef.collection("answer_keys").doc(String(nextVersion));
+    const fingerprintRef = this.db.collection("master_question_fingerprints").doc(nextFingerprint);
     const taxonomy = input.draft.taxonomy;
     const subjectRef = this.db.collection("question_taxonomy").doc(taxonomy.subjectId);
     const topicRef = this.db.collection("question_taxonomy").doc(taxonomy.topicId);
@@ -102,9 +105,11 @@ export class MasterQuestionRevisionStore {
     }
 
     return this.db.runTransaction(async (transaction) => {
-      const [questionSnapshot, versionSnapshot, keySnapshot, subjectSnapshot, topicSnapshot, subtopicSnapshot] = await Promise.all([
+      const [questionSnapshot, versionSnapshot, keySnapshot, fingerprintSnapshot, subjectSnapshot, topicSnapshot, subtopicSnapshot] = await Promise.all([
         transaction.get(questionRef),
         transaction.get(versionRef),
+        transaction.get(answerKeyRef),
+        transaction.get(fingerprintRef),
         transaction.get(answerKeyRef),
         transaction.get(subjectRef),
         transaction.get(topicRef),
@@ -112,6 +117,8 @@ export class MasterQuestionRevisionStore {
       ]);
       if (!questionSnapshot.exists) throw new MasterQuestionRevisionError("The question does not exist.", "QUESTION_NOT_FOUND", 404);
       const current = questionSnapshot.data() as CanonicalQuestionRecord;
+      const previousFingerprint = current.contentFingerprint ?? buildQuestionDuplicateFingerprint(current);
+      const previousFingerprintRef = this.db.collection("master_question_fingerprints").doc(previousFingerprint);
       if (!validateCanonicalQuestionIdentity(current).valid) {
         throw new MasterQuestionRevisionError("The stored question identity is invalid.", "INVALID_STORED_QUESTION", 409);
       }
@@ -127,6 +134,12 @@ export class MasterQuestionRevisionStore {
       }
       if (versionSnapshot.exists || keySnapshot.exists) {
         throw new MasterQuestionRevisionError("The next immutable version already exists. Reload the question before retrying.", "QUESTION_VERSION_CONFLICT", 409);
+      }
+      if (fingerprintSnapshot.exists) {
+        const owner = fingerprintSnapshot.data()?.questionId;
+        if (typeof owner === "string" && owner !== input.questionId) {
+          throw new MasterQuestionRevisionError("This revision duplicates another canonical question in the library.", "DUPLICATE_QUESTION_CONTENT", 409);
+        }
       }
       const subject = subjectSnapshot.data();
       const topic = topicSnapshot.data();
@@ -156,6 +169,7 @@ export class MasterQuestionRevisionStore {
         ...content,
         provenance,
         searchTokens: nextSearchTokens,
+        contentFingerprint: nextFingerprint,
         version: nextVersion,
         reviewState: "DRAFT",
         updatedAtMs,
@@ -167,10 +181,28 @@ export class MasterQuestionRevisionStore {
 
       transaction.create(versionRef, version);
       transaction.create(answerKeyRef, answerKey);
+      if (previousFingerprint !== nextFingerprint) {
+        const previousFingerprintSnapshot = await transaction.get(previousFingerprintRef);
+        if (previousFingerprintSnapshot.exists && previousFingerprintSnapshot.data()?.questionId === input.questionId) {
+          transaction.delete(previousFingerprintRef);
+        }
+        if (!fingerprintSnapshot.exists) transaction.create(fingerprintRef, {
+          fingerprint: nextFingerprint, questionId: input.questionId, currentVersion: nextVersion,
+          createdAtMs: updatedAtMs, updatedAtMs,
+        });
+      } else if (fingerprintSnapshot.exists) {
+        transaction.update(fingerprintRef, { currentVersion: nextVersion, updatedAtMs });
+      } else {
+        transaction.create(fingerprintRef, {
+          fingerprint: nextFingerprint, questionId: input.questionId, currentVersion: nextVersion,
+          createdAtMs: updatedAtMs, updatedAtMs,
+        });
+      }
       transaction.update(questionRef, {
         ...content,
         provenance,
         searchTokens: nextSearchTokens,
+        contentFingerprint: nextFingerprint,
         version: nextVersion,
         reviewState: "DRAFT",
         updatedAtMs,
