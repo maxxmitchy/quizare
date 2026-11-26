@@ -30,13 +30,16 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: backend
-      - name: Validate production smoke script syntax
-        run: bash -n scripts/production-smoke.sh
+      - name: Validate operational scripts
+        run: |
+          bash -n scripts/production-smoke.sh
+          bash -n scripts/recovery-drill.sh
       - run: npm run lint
       - run: npm test
       - run: npm run lint:rules
       - run: npm run test:rules
       - run: npm run test:authz
+      - run: npm run test:recovery-drill
       - run: npm run typecheck
         working-directory: backend
       - run: npm test
