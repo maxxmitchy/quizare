@@ -1,6 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { buildMasterQuestionSearchTokens } from "../domain/master-question-search.js";
-import { buildQuestionDuplicateFingerprint } from "../domain/master-question-duplicate.js";
+import { buildQuestionDuplicateFingerprint, normalizeQuestionDuplicateText, scoreQuestionDuplicateSimilarity } from "../domain/master-question-duplicate.js";
 import {
   validateCanonicalQuestionDraft,
   validateCanonicalQuestionIdentity,
@@ -201,6 +201,68 @@ export class MasterQuestionStore {
     });
 
     return persisted;
+  }
+
+  /**
+   * Bounded duplicate lookup for trusted editorial workflows. The fingerprint
+   * registry provides exact matches in one point read; token-indexed candidates
+   * provide advisory near-matches without scanning the whole library.
+   */
+  async findDuplicateMatches(draft: CanonicalQuestionDraft): Promise<{
+    exact: Array<{ questionId: string; stem: string; publicationState: string }>;
+    possible: Array<{ questionId: string; stem: string; publicationState: string; similarity: number; stemSimilarity: number }>;
+  }> {
+    const content = contentFromDraft(draft);
+    const fingerprint = buildQuestionDuplicateFingerprint(content);
+    const exact: Array<{ questionId: string; stem: string; publicationState: string }> = [];
+    const possible: Array<{ questionId: string; stem: string; publicationState: string; similarity: number; stemSimilarity: number }> = [];
+    const seen = new Set<string>();
+    const fingerprintSnapshot = await this.db.collection("master_question_fingerprints").doc(fingerprint).get();
+    const exactOwner = fingerprintSnapshot.exists ? fingerprintSnapshot.data()?.questionId : null;
+    if (typeof exactOwner === "string" && validId(exactOwner)) {
+      const exactSnapshot = await this.db.collection("master_questions").doc(exactOwner).get();
+      if (exactSnapshot.exists) {
+        const record = exactSnapshot.data() as CanonicalQuestionRecord;
+        exact.push({ questionId: exactOwner, stem: record.stem, publicationState: record.publicationState });
+        seen.add(exactOwner);
+      }
+    }
+
+    const stemTokens = [...new Set(normalizeQuestionDuplicateText(content.stem).split(" ").filter((token) => token.length >= 3))]
+      .sort((a, b) => b.length - a.length).slice(0, 3);
+    const candidatePages = await Promise.all(stemTokens.map((token) =>
+      this.db.collection("master_questions").where("searchTokens", "array-contains", token.slice(0, 32)).limit(30).get(),
+    ));
+    for (const page of candidatePages) {
+      for (const doc of page.docs) {
+        if (seen.has(doc.id)) continue;
+        seen.add(doc.id);
+        const record = doc.data() as CanonicalQuestionRecord;
+        if (typeof record.stem !== "string" || !Array.isArray(record.options)) continue;
+        const candidateContent = {
+          questionType: record.questionType,
+          stem: record.stem,
+          options: record.options,
+        };
+        const candidateFingerprint = record.contentFingerprint ?? buildQuestionDuplicateFingerprint(candidateContent);
+        if (candidateFingerprint === fingerprint) {
+          exact.push({ questionId: doc.id, stem: record.stem, publicationState: record.publicationState });
+          continue;
+        }
+        const similarity = scoreQuestionDuplicateSimilarity(candidateContent, content);
+        if (similarity.stemScore >= 0.68 && similarity.score >= 0.64) {
+          possible.push({
+            questionId: doc.id,
+            stem: record.stem,
+            publicationState: record.publicationState,
+            similarity: similarity.score,
+            stemSimilarity: similarity.stemScore,
+          });
+        }
+      }
+    }
+    possible.sort((a, b) => b.similarity - a.similarity || a.questionId.localeCompare(b.questionId));
+    return { exact, possible: possible.slice(0, 5) };
   }
 
   async getQuestion(questionId: string): Promise<CanonicalQuestionRecord | null> {
