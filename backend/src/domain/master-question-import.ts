@@ -131,7 +131,13 @@ export function parseMasterQuestionCsv(source: unknown): MasterQuestionImportPar
         correctOptionIds.some((id) => !options.some((option) => option.id === id))) {
       issues.push({ path: "correctOptions", code: "INVALID_CORRECT_OPTIONS", message: "correctOptions must contain unique option letters (for example A or A|C) that exist in this row." });
     }
-    const signature = JSON.stringify([normalize(draft.questionType), normalize(draft.stem), ...options.map((option) => normalize(option.text))]);
+    // Option order is presentation, not identity: reordered answer choices must not
+    // let the same question bypass duplicate detection during a bulk import.
+    const signature = JSON.stringify([
+      normalize(draft.questionType),
+      normalize(draft.stem),
+      ...options.map((option) => normalize(option.text)).sort(),
+    ]);
     let status: ParsedMasterQuestionImportRow["status"] = issues.length ? "INVALID" : "READY";
     if (!issues.length && seen.has(signature)) {
       status = "DUPLICATE";
