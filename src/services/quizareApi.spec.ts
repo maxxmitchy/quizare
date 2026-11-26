@@ -36,7 +36,8 @@ describe('quizareApi same-origin transport', () => {
     const [calledUrl, calledInit] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(calledUrl).toBe('/v1/me/profile');
     expect((calledInit.headers as Record<string, string>).Authorization).toBe('Bearer mock-firebase-id-token');
-  });});
+  });
+});
 
 describe('quizareApi question-set editing transport', () => {
   const question = {
