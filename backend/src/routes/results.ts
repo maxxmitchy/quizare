@@ -402,7 +402,8 @@ resultsRouter.get("/mine", async (req, res, next) => {
           .orderBy("completedAtMs", "desc")
           .limit(100)
           .get();
-        return snapshot.docs.map(mapUserResult).filter((item) => item.finalized === true);
+        // Participants need pending and under-review attempts here so they can see status and submit FairPlay appeals.
+        return snapshot.docs.map(mapUserResult);
       },
       async () => {
         const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
