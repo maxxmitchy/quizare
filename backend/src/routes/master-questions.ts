@@ -559,6 +559,18 @@ masterQuestionsRouter.get("/search", async (req, res, next) => {
       const pageQuery = lastScannedId ? query.startAfter(lastScannedId) : query;
       const page = await pageQuery.limit(batchSize).get();
       if (page.empty) { exhausted = true; break; }
+      const versionRefs = page.docs.flatMap((doc) => {
+        const record = doc.data();
+        const publishedVersion = Number(record.publishedVersion);
+        return record.publicationState === "PUBLISHED" && record.reviewState === "APPROVED" &&
+          Number.isSafeInteger(publishedVersion) && publishedVersion >= 1
+          ? [doc.ref.collection("versions").doc(String(publishedVersion))]
+          : [];
+      });
+      // Fetch immutable version snapshots in one bounded Firestore round trip per page,
+      // rather than serially reading each published question in a 5,000+ item pool.
+      const versionSnapshots = versionRefs.length ? await adminDb.getAll(...versionRefs) : [];
+      let versionIndex = 0;
       for (const doc of page.docs) {
         lastScannedId = doc.id;
         scanned += 1;
@@ -566,8 +578,8 @@ masterQuestionsRouter.get("/search", async (req, res, next) => {
         if (record.publicationState !== "PUBLISHED" || record.reviewState !== "APPROVED") continue;
         const publishedVersion = Number(record.publishedVersion);
         if (!Number.isSafeInteger(publishedVersion) || publishedVersion < 1) continue;
-        const versionSnapshot = await doc.ref.collection("versions").doc(String(publishedVersion)).get();
-        if (!versionSnapshot.exists) continue;
+        const versionSnapshot = versionSnapshots[versionIndex++];
+        if (!versionSnapshot?.exists) continue;
         const version = versionSnapshot.data()!;
         const content = version.content as import("../domain/master-question.js").CanonicalQuestionContent;
         const provenance = version.provenance as import("../domain/master-question.js").QuestionProvenance;
