@@ -562,7 +562,7 @@ masterQuestionsRouter.get("/search", async (req, res, next) => {
       const versionRefs = page.docs.flatMap((doc) => {
         const record = doc.data();
         const publishedVersion = Number(record.publishedVersion);
-        return record.publicationState === "PUBLISHED" && record.reviewState === "APPROVED" &&
+        return record.publicationState === "PUBLISHED" &&
           Number.isSafeInteger(publishedVersion) && publishedVersion >= 1
           ? [doc.ref.collection("versions").doc(String(publishedVersion))]
           : [];
@@ -575,7 +575,7 @@ masterQuestionsRouter.get("/search", async (req, res, next) => {
         lastScannedId = doc.id;
         scanned += 1;
         const record = doc.data();
-        if (record.publicationState !== "PUBLISHED" || record.reviewState !== "APPROVED") continue;
+        if (record.publicationState !== "PUBLISHED") continue;
         const publishedVersion = Number(record.publishedVersion);
         if (!Number.isSafeInteger(publishedVersion) || publishedVersion < 1) continue;
         const versionSnapshot = versionSnapshots[versionIndex++];
