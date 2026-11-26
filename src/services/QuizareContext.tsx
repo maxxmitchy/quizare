@@ -21,6 +21,7 @@ import {
 import { auth, db, firebaseProjectId, firestoreDatabase, googleProvider } from './firebase';
 import { OFFICIAL_CATEGORIES } from '../data/categories';
 import { canAccessProtectedView } from '../domain/view-access';
+import { buildRoute, readRouteFromLocation } from '../domain/app-routing';
 import type {
   AchievementRecord,
   AuditLogEntry,
@@ -115,11 +116,21 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return 'light';
   });
 
-  const [activeView, setActiveView] = useState<AppView>('home');
-  const [selectedQuizId, setSelectedQuizId] = useState<string>('');
+  const [activeView, setActiveView] = useState<AppView>(() => typeof window === 'undefined' ? 'home' : readRouteFromLocation(window.location).view);
+  const [selectedQuizId, setSelectedQuizId] = useState<string>(() => typeof window === 'undefined' ? '' : readRouteFromLocation(window.location).quizId);
   // The first Firebase callback resolves the persisted session; it must not
   // undo public navigation that a visitor makes while that check is pending.
   const hasResolvedInitialAuthState = useRef(false);
+
+  useEffect(() => {
+    const syncFromBrowserHistory = () => {
+      const route = readRouteFromLocation(window.location);
+      setActiveView(route.view);
+      setSelectedQuizId(route.quizId);
+    };
+    window.addEventListener('popstate', syncFromBrowserHistory);
+    return () => window.removeEventListener('popstate', syncFromBrowserHistory);
+  }, []);
 
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -391,7 +402,12 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
       }
     }
-    if (quizId) setSelectedQuizId(quizId);
+    const targetQuizId = quizId ?? (view === 'quiz-details' || view === 'live-arena' || view === 'results' ? selectedQuizId : '');
+    const nextUrl = buildRoute(view, targetQuizId);
+    if (window.location.pathname + window.location.search !== nextUrl) {
+      window.history.pushState({ quizare: true }, '', nextUrl);
+    }
+    setSelectedQuizId(targetQuizId);
     if (view === 'live-arena') setToastMessage(null);
     setActiveView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -464,6 +480,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const signOutUser = async () => {
     if (firebaseUser) await signOut(auth);
+    window.history.replaceState({ quizare: true }, '', '/');
     setActiveView('home');
     setSelectedQuizId('');
     setAuthModalOpen(false);
