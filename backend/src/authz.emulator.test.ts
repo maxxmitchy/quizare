@@ -94,6 +94,8 @@ async function cleanup() {
       createdUids.includes(String(doc.data().proposedBy ?? "")) ||
       createdUids.includes(String(doc.data().reporterId ?? "")) ||
       createdUids.includes(String(doc.data().creatorId ?? "")) ||
+      createdUids.includes(String(doc.data().createdBy ?? "")) ||
+      createdUids.includes(String(doc.data().updatedBy ?? "")) ||
       createdUids.includes(String(doc.data().questionId ?? "")) ||
       createdUids.includes(String(doc.data().reviewerId ?? "")) ||
       createdUids.includes(String(doc.data().moderatorId ?? "")) ||
@@ -113,6 +115,13 @@ async function cleanup() {
     }
     if (collectionName === "master_questions") {
       for (const question of owned) {
+        const fingerprintDocs = await adminDb.collection("master_question_fingerprints")
+          .where("questionId", "==", question.id).get();
+        for (let offset = 0; offset < fingerprintDocs.docs.length; offset += 400) {
+          const fingerprintBatch = adminDb.batch();
+          fingerprintDocs.docs.slice(offset, offset + 400).forEach((doc) => fingerprintBatch.delete(doc.ref));
+          await fingerprintBatch.commit();
+        }
         for (const subcollection of ["versions", "answer_keys", "reviews"]) {
           const children = await question.ref.collection(subcollection).get();
           for (let offset = 0; offset < children.docs.length; offset += 400) {
