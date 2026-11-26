@@ -46,7 +46,8 @@ describe("protected app view access", () => {
     });
   });
 
-  it("allows a global moderator into governance but not an ordinary participant", () => {
+  it("allows scoped reviewers and moderators into governance but not ordinary participants", () => {
+    expect(canAccessProtectedView("admin", { ...participant, roles: ["PARTICIPANT", "REVIEWER"] as UserRole[] })).toEqual({ allowed: true });
     expect(canAccessProtectedView("admin", { ...participant, roles: ["PARTICIPANT", "MODERATOR"] as UserRole[] })).toEqual({ allowed: true });
     expect(canAccessProtectedView("admin", participant)).toEqual({ allowed: false, reason: "ROLE_REQUIRED" });
   });
