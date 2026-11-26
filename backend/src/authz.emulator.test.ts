@@ -966,6 +966,13 @@ test("master-question CSV import preview is administrator-only and never creates
   const participantRead = await request(app).get(`/v1/master-questions/imports/${preview.body.batchId}`).set(auth(participant));
   const moderatorRead = await request(app).get(`/v1/master-questions/imports/${preview.body.batchId}`).set(auth(moderator));
   assert.deepEqual([participantRead.status, moderatorRead.status], [403, 403]);
+  const participantBatchList = await request(app).get("/v1/master-questions/imports/admin/list").set(auth(participant));
+  const moderatorBatchList = await request(app).get("/v1/master-questions/imports/admin/list").set(auth(moderator));
+  assert.deepEqual([participantBatchList.status, moderatorBatchList.status], [403, 403]);
+  const adminBatchList = await request(app).get("/v1/master-questions/imports/admin/list").set(auth(admin));
+  assert.equal(adminBatchList.status, 200);
+  assert.ok(adminBatchList.body.batches.some((item: { id: string }) => item.id === preview.body.batchId));
+  assert.equal("rows" in adminBatchList.body.batches[0], false);
   const adminRead = await request(app).get(`/v1/master-questions/imports/${preview.body.batchId}`).set(auth(admin));
   assert.equal(adminRead.status, 200);
   assert.equal("correctOptionIds" in adminRead.body.rows[0], false);
@@ -1004,6 +1011,12 @@ test("master-question CSV import preview is administrator-only and never creates
   assert.equal(stagedImportRow.data()?.stagedBy, admin.uid);
   assert.ok(stagedImportRow.data()?.stagedAt);
   assert.equal(firstStage.body.rows[1].status, "STAGING_FAILED");
+  const recoveredPartialBatch = await request(app).get(`/v1/master-questions/imports/${preview.body.batchId}`).set(auth(admin));
+  assert.equal(recoveredPartialBatch.status, 200);
+  assert.equal(recoveredPartialBatch.body.stagingSummary.staged, 1);
+  assert.equal(recoveredPartialBatch.body.rows[0].status, "STAGED");
+  assert.equal(recoveredPartialBatch.body.rows[1].stagingError.code, "TAXONOMY_NOT_FOUND");
+
 
   // Simulate a process interruption after canonical creation but before the
   // import row status update. A retry must reuse the deterministic question.
