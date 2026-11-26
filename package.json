@@ -18,7 +18,8 @@
     "test:e2e:install": "npm install --no-save --package-lock=false @playwright/test@1.56.1",
     "test:e2e:browser": "playwright install chromium",
     "test:e2e": "playwright test",
-    "smoke:production": "bash scripts/production-smoke.sh"
+    "smoke:production": "bash scripts/production-smoke.sh",
+    "test:recovery-drill": "bash scripts/recovery-drill.sh"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
