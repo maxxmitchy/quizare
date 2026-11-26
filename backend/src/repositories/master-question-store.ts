@@ -1,5 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { buildMasterQuestionSearchTokens } from "../domain/master-question-search.js";
+import { buildQuestionDuplicateFingerprint } from "../domain/master-question-duplicate.js";
 import {
   validateCanonicalQuestionDraft,
   validateCanonicalQuestionIdentity,
@@ -102,6 +103,7 @@ export class MasterQuestionStore {
       ...content,
       provenance,
       searchTokens: buildMasterQuestionSearchTokens(content, provenance),
+      contentFingerprint: buildQuestionDuplicateFingerprint(content),
       reviewState: "DRAFT",
       publicationState: "UNPUBLISHED",
       createdAtMs,
@@ -130,6 +132,8 @@ export class MasterQuestionStore {
     const questionRef = this.db.collection("master_questions").doc(input.id);
     const versionRef = questionRef.collection("versions").doc("1");
     const answerKeyRef = questionRef.collection("answer_keys").doc("1");
+    const fingerprint = record.contentFingerprint!;
+    const fingerprintRef = this.db.collection("master_question_fingerprints").doc(fingerprint);
     const taxonomy = input.draft.taxonomy;
     const subjectRef = this.db.collection("question_taxonomy").doc(taxonomy.subjectId);
     const topicRef = this.db.collection("question_taxonomy").doc(taxonomy.topicId);
@@ -138,8 +142,9 @@ export class MasterQuestionStore {
       : null;
 
     const persisted = await this.db.runTransaction(async (transaction) => {
-      const [existing, subjectSnapshot, topicSnapshot, subtopicSnapshot] = await Promise.all([
+      const [existing, fingerprintSnapshot, subjectSnapshot, topicSnapshot, subtopicSnapshot] = await Promise.all([
         transaction.get(questionRef),
+        transaction.get(fingerprintRef),
         transaction.get(subjectRef),
         transaction.get(topicRef),
         subtopicRef ? transaction.get(subtopicRef) : Promise.resolve(null),
@@ -152,6 +157,12 @@ export class MasterQuestionStore {
           existingRecord.importSource?.rowNumber === input.importSource.rowNumber;
         if (sameImportSource) return existingRecord;
         throw new MasterQuestionStoreError("A question with this stable ID already exists.", "QUESTION_ID_CONFLICT", 409);
+      }
+      if (fingerprintSnapshot?.exists) {
+        const owner = fingerprintSnapshot.data()?.questionId;
+        if (typeof owner === "string" && owner !== input.id) {
+          throw new MasterQuestionStoreError("An equivalent question already exists in the canonical library.", "DUPLICATE_QUESTION_CONTENT", 409);
+        }
       }
       const subject = subjectSnapshot.data();
       const topic = topicSnapshot.data();
@@ -183,6 +194,9 @@ export class MasterQuestionStore {
       transaction.create(questionRef, record);
       transaction.create(versionRef, version);
       transaction.create(answerKeyRef, answerKey);
+      if (!fingerprintSnapshot?.exists) transaction.create(fingerprintRef, {
+        fingerprint, questionId: input.id, currentVersion: 1, createdAtMs, updatedAtMs: createdAtMs,
+      });
       return record;
     });
 
