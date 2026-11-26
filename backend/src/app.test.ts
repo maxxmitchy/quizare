@@ -68,12 +68,16 @@ describe("QUIZARE API foundation", () => {
     const masterCreate = await request(app).post("/v1/master-questions").send({});
     const masterRead = await request(app).get("/v1/master-questions/master_question_test");
     const masterSearch = await request(app).get("/v1/master-questions/search?q=paracetamol");
+    const masterAdminList = await request(app).get("/v1/master-questions/admin/list");
+    const masterAdminDetail = await request(app).get("/v1/master-questions/mq_test/admin-detail");
+    const masterImportPreview = await request(app).post("/v1/master-questions/imports/preview?sourceName=test.csv").set("Content-Type", "text/csv").send("header");
+    const masterImportStage = await request(app).post("/v1/master-questions/imports/mqi_0123456789abcdef0123456789abcdef/stage").send({});
     const masterTaxonomy = await request(app).get("/v1/master-questions/taxonomy");
     const masterRevision = await request(app).post("/v1/master-questions/master_question_test/revisions").send({});
     const masterSubmit = await request(app).post("/v1/master-questions/master_question_test/submit-for-review").send({ expectedVersion: 1 });
     const masterReview = await request(app).post("/v1/master-questions/master_question_test/review").send({ questionVersion: 1, decision: "APPROVED", note: "Reviewed." });
     const masterPublish = await request(app).post("/v1/master-questions/master_question_test/publish").send({ expectedVersion: 1 });
-    for (const response of [list, submit, importQuestion, review, revise, masterCreate, masterRead, masterSearch, masterTaxonomy, masterRevision, masterSubmit, masterReview, masterPublish]) assert.equal(response.status, 401);
+    for (const response of [list, submit, importQuestion, review, revise, masterCreate, masterRead, masterSearch, masterTaxonomy, masterRevision, masterSubmit, masterReview, masterPublish, masterAdminList, masterAdminDetail, masterImportPreview, masterImportStage]) assert.equal(response.status, 401);
   });
 
   it("returns only verified identity claims for a valid token", async () => {
