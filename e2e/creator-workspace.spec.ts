@@ -63,8 +63,9 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   } else {
     // Wait for the auth listener and profile hydration, which may outlast the sign-in request.
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    const createAction = page.getByRole('main').getByRole('button', { name: 'Create', exact: true });
+    await expect(createAction).toBeVisible({ timeout: 20_000 });
+    await createAction.click();
   }
 
   // The Auth emulator marks the account verified through REST before browser sign-in.
@@ -88,7 +89,7 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
       mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
       await mobileNavigation.getByRole('button', { name: 'Create', exact: true }).click();
     } else {
-      await page.getByRole('button', { name: 'Create', exact: true }).click();
+      await page.getByRole('main').getByRole('button', { name: 'Create', exact: true }).click();
     }
   }
   const competitionStep = stepsNavigation.getByRole('button', { name: /^Competition/ });
