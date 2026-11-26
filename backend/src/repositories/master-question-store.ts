@@ -1,6 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { buildMasterQuestionSearchTokens } from "../domain/master-question-search.js";
-import { buildQuestionDuplicateFingerprint, normalizeQuestionDuplicateText, scoreQuestionDuplicateSimilarity } from "../domain/master-question-duplicate.js";
+import { buildQuestionDuplicateCandidateTokens, buildQuestionDuplicateFingerprint, scoreQuestionDuplicateSimilarity } from "../domain/master-question-duplicate.js";
 import {
   validateCanonicalQuestionDraft,
   validateCanonicalQuestionIdentity,
@@ -134,6 +134,12 @@ export class MasterQuestionStore {
     const answerKeyRef = questionRef.collection("answer_keys").doc("1");
     const fingerprint = record.contentFingerprint!;
     const fingerprintRef = this.db.collection("master_question_fingerprints").doc(fingerprint);
+    const fingerprintMeta = await this.db.collection("master_question_fingerprint_meta").doc("registry").get();
+    const legacyDuplicateQueries = fingerprintMeta.data()?.backfillComplete === true
+      ? []
+      : buildQuestionDuplicateCandidateTokens(content.stem).map((token) =>
+        this.db.collection("master_questions").where("searchTokens", "array-contains", token).limit(30),
+      );
     const taxonomy = input.draft.taxonomy;
     const subjectRef = this.db.collection("question_taxonomy").doc(taxonomy.subjectId);
     const topicRef = this.db.collection("question_taxonomy").doc(taxonomy.topicId);
@@ -149,6 +155,9 @@ export class MasterQuestionStore {
         transaction.get(topicRef),
         subtopicRef ? transaction.get(subtopicRef) : Promise.resolve(null),
       ]);
+      const legacyCandidatePages = legacyDuplicateQueries.length
+        ? await Promise.all(legacyDuplicateQueries.map((query) => transaction.get(query)))
+        : [];
 
       if (existing.exists) {
         const existingRecord = existing.data() as CanonicalQuestionRecord;
@@ -157,6 +166,17 @@ export class MasterQuestionStore {
           existingRecord.importSource?.rowNumber === input.importSource.rowNumber;
         if (sameImportSource) return existingRecord;
         throw new MasterQuestionStoreError("A question with this stable ID already exists.", "QUESTION_ID_CONFLICT", 409);
+      }
+      for (const page of legacyCandidatePages) {
+        for (const candidateDoc of page.docs) {
+          if (candidateDoc.id === input.id) continue;
+          const candidate = candidateDoc.data();
+          if (typeof candidate.questionType === "string" && typeof candidate.stem === "string" &&
+              Array.isArray(candidate.options) &&
+              buildQuestionDuplicateFingerprint(candidate as CanonicalQuestionContent) === fingerprint) {
+            throw new MasterQuestionStoreError("An equivalent question already exists in the canonical library.", "DUPLICATE_QUESTION_CONTENT", 409);
+          }
+        }
       }
       if (fingerprintSnapshot?.exists) {
         const owner = fingerprintSnapshot.data()?.questionId;
@@ -228,10 +248,9 @@ export class MasterQuestionStore {
       }
     }
 
-    const stemTokens = [...new Set(normalizeQuestionDuplicateText(content.stem).split(" ").filter((token) => token.length >= 3))]
-      .sort((a, b) => b.length - a.length).slice(0, 3);
-    const candidatePages = await Promise.all(stemTokens.map((token) =>
-      this.db.collection("master_questions").where("searchTokens", "array-contains", token.slice(0, 32)).limit(30).get(),
+    const candidateTokens = buildQuestionDuplicateCandidateTokens(content.stem);
+    const candidatePages = await Promise.all(candidateTokens.map((token) =>
+      this.db.collection("master_questions").where("searchTokens", "array-contains", token).limit(30).get(),
     ));
     for (const page of candidatePages) {
       for (const doc of page.docs) {
