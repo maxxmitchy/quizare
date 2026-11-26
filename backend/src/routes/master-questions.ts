@@ -396,6 +396,9 @@ masterQuestionsRouter.get("/:questionId/admin-detail", async (req, res, next) =>
     const questionId = clean(req.params.questionId, 128);
     const question = await questionStore.getQuestion(questionId);
     if (!question) return fail(res, 404, "QUESTION_NOT_FOUND", "The canonical question was not found.");
+    if (!admin && (question.reviewState !== "PENDING_REVIEW" || question.publicationState !== "UNPUBLISHED" || question.createdBy === actor.uid)) {
+      return fail(res, 404, "QUESTION_NOT_FOUND", "No reviewable question was found.");
+    }
     const [version, reviews, answerKey] = await Promise.all([
       questionStore.getVersion(questionId, question.version),
       adminDb.collection("master_questions").doc(questionId).collection("reviews").orderBy("decidedAtMs", "desc").limit(20).get(),
