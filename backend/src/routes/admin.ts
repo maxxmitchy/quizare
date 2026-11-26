@@ -45,14 +45,20 @@ adminRouter.get("/users", async (req, res, next) => {
     const snapshot = await adminDb.collection("users").orderBy("displayName").limit(200).get();
     const users = await Promise.all(snapshot.docs.map(async (doc) => {
       const [authUser, assignment] = await Promise.all([
-        adminAuth.getUser(doc.id),
+        adminAuth.getUser(doc.id).catch((error: unknown) => {
+          // A stale Firestore profile must not make the entire administrator directory unavailable.
+          // Keep the orphan visible and fail closed until the account is reconciled.
+          if (typeof error === "object" && error !== null && "code" in error
+            && error.code === "auth/user-not-found") return null;
+          throw error;
+        }),
         adminDb.collection("role_assignments").doc(doc.id).get(),
       ]);
       const data = doc.data();
       return {
         uid: doc.id, displayName: clean(data.displayName, 80) || "QUIZARE member",
-        handle: clean(data.handle, 40), email: authUser.email ?? null,
-        emailVerified: authUser.emailVerified, disabled: authUser.disabled,
+        handle: clean(data.handle, 40), email: authUser?.email ?? null,
+        emailVerified: authUser?.emailVerified ?? false, disabled: authUser ? authUser.disabled : true,
         suspended: data.suspended === true,
         roles: Array.isArray(assignment.data()?.roles) ? assignment.data()!.roles : [],
       };
