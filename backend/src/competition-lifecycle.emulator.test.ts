@@ -83,8 +83,11 @@ async function cleanup(): Promise<void> {
       await adminDb.collection("quiz_results").doc(attemptId).delete().catch(() => {});
       await adminDb.collection("fairplay_cases").doc(`fp_${attemptId}`).delete().catch(() => {});
     }
-    const audit = await adminDb.collection("audit_logs").where("targetId", "==", quizId).get();
-    await Promise.all(audit.docs.map((doc) => doc.ref.delete()));
+    const auditTargets = [quizId, attemptId, secondAttemptId, thirdAttemptId].filter(Boolean);
+    for (const targetId of auditTargets) {
+      const audit = await adminDb.collection("audit_logs").where("targetId", "==", targetId).get();
+      await Promise.all(audit.docs.map((doc) => doc.ref.delete()));
+    }
   }
   if (categoryId) {
     await adminDb.collection("categories").doc(categoryId).delete().catch(() => {});
@@ -374,8 +377,11 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(repeatedFinalize.status, 200);
   assert.equal(repeatedFinalize.body.message, "Results are already finalized.");
 
-  const audit = await adminDb.collection("audit_logs").where("targetId", "==", quizId).get();
-  const actions = new Set(audit.docs.map((doc) => doc.data().action));
+  const auditTargets = [quizId, attemptId, secondAttemptId, thirdAttemptId].filter(Boolean);
+  const auditSnapshots = await Promise.all(auditTargets.map((targetId) =>
+    adminDb.collection("audit_logs").where("targetId", "==", targetId).get(),
+  ));
+  const actions = new Set(auditSnapshots.flatMap((snapshot) => snapshot.docs.map((doc) => doc.data().action)));
   for (const action of [
     "QUIZ_DRAFT_SAVED", "QUIZ_SUBMITTED_FOR_REVIEW", "REVIEW_APPROVED",
     "MODERATION_APPROVED", "REGISTRATION_CONFIRMED", "QUIZ_AUTO_STARTED",
