@@ -40,4 +40,4 @@ After apply, verify both uptime checks and both alert policies in Cloud Monitori
 
 ## Still separate
 
-This module does not configure Cloud Billing budgets, log-based application error metrics, Firebase Auth event monitoring, backup-job alerts, or an on-call rotation. Those need a named owner, approved thresholds and verified notification destinations. The runtime selection remains the AI Studio full-stack server according to the current Firebase setup guide; re-evaluate API-specific metrics if the owner later selects Cloud Run.
+This module does not configure Cloud Billing budgets, log-based application error metrics, Firebase Auth event monitoring, backup-job alerts, or an on-call rotation. Those need a named owner, approved thresholds and verified notification destinations. Source documentation describes the AI Studio full-stack server as the default and a standalone Cloud Run API as a prepared alternative. The actual serving runtime and runtime service identity still require live owner verification; keep these external URL checks independent of that unresolved selection.
