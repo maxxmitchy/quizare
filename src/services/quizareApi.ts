@@ -680,8 +680,13 @@ export async function previewMasterQuestionCsv(csv: string, sourceName: string) 
     method: "POST", headers: { "Content-Type": "text/csv" }, body: csv,
   });
 }
-export async function stageMasterQuestionImport(batchId: string) {
-  return apiRequest<{ status: string; stagingSummary: { staged: number; failed: number; remaining: number }; message?: string }>("/v1/master-questions/imports/" + encodeURIComponent(batchId) + "/stage", {
+export interface ApiMasterQuestionStageResult {
+  status: string;
+  stagingSummary: { staged: number; failed: number; remaining: number; stagedThisRun?: number; failedThisRun?: number };
+  rows: Array<{ rowNumber: number; status: string; questionId?: string | null; stagingError?: string | null }>;
+}
+export async function stageMasterQuestionImport(batchId: string): Promise<ApiMasterQuestionStageResult> {
+  return apiRequest("/v1/master-questions/imports/" + encodeURIComponent(batchId) + "/stage", {
     method: "POST", body: "{}",
   });
 }
