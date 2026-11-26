@@ -265,18 +265,21 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       tx.get(quizRef.collection("questions")),
       tx.get(quizRef.collection("answer_keys")),
     ]);
-    const existingIds = new Set(existingQuestions.docs.map((item) => item.id));
-    const orderedExisting = existingQuestions.docs.sort((a, b) => Number(a.data().orderIndex ?? 0) - Number(b.data().orderIndex ?? 0));
+    // Question IDs are stable identities, not reusable slots. Existing IDs are
+    // retained when the editor sends them; newly added questions keep their new
+    // IDs, even when another question is removed in the same edit.
     const retainedIds = new Set<string>();
     const reconciledQuestions = nextQuestions.map((item) => {
-      let questionId = item.publicQuestion.id;
-      if (!existingIds.has(questionId) || retainedIds.has(questionId)) {
-        const reusable = orderedExisting.find((existing) => !retainedIds.has(existing.id));
-        if (reusable) questionId = reusable.id;
+      const questionId = item.publicQuestion.id;
+      if (retainedIds.has(questionId)) {
+        throw Object.assign(new Error("Question IDs must be unique within an edited question set."), {
+          status: 400,
+          code: "DUPLICATE_QUESTION_ID",
+        });
       }
       retainedIds.add(questionId);
       return {
-        publicQuestion: { ...item.publicQuestion, id: questionId },
+        publicQuestion: item.publicQuestion,
         answerKey: { ...item.answerKey, questionId },
       };
     });

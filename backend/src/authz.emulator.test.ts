@@ -992,3 +992,312 @@ test("master-question indexed search exposes only published immutable versions w
     .query({ q: "paracetamol", cursor: "not-a-valid-cursor" }).set(auth(participant));
   assert.equal(invalidCursor.status, 400);
 });
+
+
+async function seedDraftEditingQuiz(
+  id: string,
+  creatorId: string,
+  reviewerId: string,
+  moderatorId: string,
+  questionIds: string[],
+): Promise<void> {
+  const now = Date.now();
+  const startTimeMs = now + 72 * 60 * 60 * 1000;
+  const quizRef = adminDb.collection("quizzes").doc(id);
+
+  await quizRef.set({
+    id,
+    title: "Draft editing integration fixture",
+    description: "A complete fixture for trusted draft question-set integration tests.",
+    categoryId: "cat_draft_edit_" + suffix,
+    categoryName: "Integration tests",
+    difficulty: "INTERMEDIATE",
+    visibility: "PUBLIC",
+    status: "DRAFT",
+    creatorId,
+    creatorName: "Draft editing creator",
+    reviewerId,
+    reviewerName: "Independent reviewer",
+    moderatorId,
+    moderatorName: "Competition moderator",
+    startTimeMs,
+    registrationDeadlineMs: startTimeMs - 24 * 60 * 60 * 1000,
+    questionTimerSeconds: 8,
+    entryFeeMinor: 0,
+    currency: "NGN",
+    questionCount: questionIds.length,
+    registeredCount: 0,
+    prizeSplit: { firstPercent: 60, secondPercent: 30, thirdPercent: 10 },
+    scoringConfig: {
+      pointsPerCorrect: 10,
+      negativeMarking: 0,
+      tieBreakerRule: "FASTEST_TOTAL_TIME",
+    },
+    tags: ["integration"],
+    reviewerApproved: false,
+    moderatorApproved: false,
+    questionFlags: [],
+    questionSetRevision: 1,
+    createdAtMs: now,
+    updatedAtMs: now,
+  });
+
+  for (let index = 0; index < questionIds.length; index += 1) {
+    const questionId = questionIds[index]!;
+    await quizRef.collection("questions").doc(questionId).set({
+      id: questionId,
+      quizId: id,
+      prompt: "Original question prompt for " + questionId + "?",
+      options: ["Option A", "Option B", "Option C", "Option D"],
+      difficulty: "INTERMEDIATE",
+      orderIndex: index,
+      categoryTag: "Integration",
+      includeInPool: true,
+    });
+    await quizRef.collection("answer_keys").doc(questionId).set({
+      questionId,
+      quizId: id,
+      correctOptionIndex: 1,
+      explanation: "Original protected explanation for " + questionId + ".",
+      sourceReference: "Original integration fixture source",
+    });
+  }
+}
+
+const editableQuestion = (
+  id: string,
+  prompt: string,
+  correctOptionIndex = 1,
+  extra: Record<string, unknown> = {},
+) => ({
+  id,
+  prompt,
+  options: ["Option A", "Option B", "Option C", "Option D"],
+  difficulty: "INTERMEDIATE" as const,
+  categoryTag: "Integration",
+  includeInPool: true,
+  correctOptionIndex,
+  explanation: "Explanation for " + id + ".",
+  sourceReference: "Source for " + id + ".",
+  ...extra,
+});
+
+test("trusted draft editing preserves identities, reconciles answer keys and rejects unsafe writes", async () => {
+  const creator = await createActor("draft_edit_creator");
+  const participant = await createActor("draft_edit_participant");
+  const reviewer = await createActor("draft_edit_reviewer", ["REVIEWER"]);
+  const moderator = await createActor("draft_edit_moderator", ["MODERATOR"]);
+  const administrator = await createActor("draft_edit_admin", ["ADMIN"]);
+  const unverified = await createActor("draft_edit_unverified", [], {}, false);
+
+  const quizId = "quiz_draft_edit_" + suffix;
+  const quizRef = adminDb.collection("quizzes").doc(quizId);
+  const q1 = "question_edit_one";
+  const q2 = "question_edit_two";
+  const qRemoved = "question_edit_removed";
+  const q3 = "question_edit_new";
+  await seedDraftEditingQuiz(quizId, creator.uid, reviewer.uid, moderator.uid, [q1, q2, qRemoved]);
+
+  const patch = (tokenActor: Actor, expectedRevision: number, questions: Record<string, unknown>[]) =>
+    request(app).patch("/v1/quizzes/" + quizId + "/questions")
+      .set(auth(tokenActor))
+      .send({ expectedRevision, questions });
+
+  const unverifiedResponse = await patch(unverified, 1, [editableQuestion(q1, "Attempt from an unverified member?")]);
+  assert.equal(unverifiedResponse.status, 403);
+  assert.equal(unverifiedResponse.body.error.code, "EMAIL_VERIFICATION_REQUIRED");
+
+  for (const nonOwner of [participant, reviewer, moderator, administrator]) {
+    const denied = await patch(nonOwner, 1, [editableQuestion(q1, "Attempt from a non-owner member?")]);
+    assert.equal(denied.status, 403);
+    assert.equal(denied.body.error.code, "QUESTION_SET_EDIT_FORBIDDEN");
+  }
+
+  const staleBeforeEdit = await patch(creator, 99, [editableQuestion(q1, "Attempt with a stale revision?")]);
+  assert.equal(staleBeforeEdit.status, 409);
+  assert.equal(staleBeforeEdit.body.error.code, "QUESTION_SET_REVISION_CONFLICT");
+
+  // One operation deliberately covers reorder + add + remove. The new ID must
+  // not inherit the identity of the removed question.
+  const firstUpdate = await patch(creator, 1, [
+    editableQuestion(q2, "Reordered second question with updated content?", 2),
+    editableQuestion(q1, "Reordered first question with retained identity?", 0),
+    editableQuestion(q3, "New question receives its own stable identity?", 3),
+  ]);
+  assert.equal(firstUpdate.status, 200);
+  assert.equal(firstUpdate.body.questionCount, 3);
+  assert.equal(firstUpdate.body.questionSetRevision, 2);
+
+  let ordered = await quizRef.collection("questions").orderBy("orderIndex").get();
+  assert.deepEqual(ordered.docs.map((doc) => doc.id), [q2, q1, q3]);
+  assert.deepEqual(ordered.docs.map((doc) => doc.data().orderIndex), [0, 1, 2]);
+  assert.equal((await quizRef.collection("questions").doc(qRemoved).get()).exists, false);
+  assert.equal((await quizRef.collection("questions").doc(q3).get()).exists, true);
+  assert.equal((await quizRef.collection("answer_keys").doc(qRemoved).get()).exists, false);
+  assert.equal((await quizRef.collection("answer_keys").doc(q3).get()).exists, true);
+  assert.equal((await quizRef.collection("answer_keys").doc(q2).get()).data()?.correctOptionIndex, 2);
+  assert.equal((await quizRef.collection("answer_keys").doc(q1).get()).data()?.correctOptionIndex, 0);
+
+  // Remove a previously retained question and confirm its matching protected
+  // key disappears atomically while the remaining IDs continue to be stable.
+  const secondUpdate = await patch(creator, 2, [
+    editableQuestion(q3, "The newly added question remains identifiable?", 3),
+    editableQuestion(q2, "The second question remains identifiable?", 2),
+  ]);
+  assert.equal(secondUpdate.status, 200);
+  assert.equal(secondUpdate.body.questionSetRevision, 3);
+  ordered = await quizRef.collection("questions").orderBy("orderIndex").get();
+  assert.deepEqual(ordered.docs.map((doc) => doc.id), [q3, q2]);
+  assert.equal((await quizRef.collection("questions").doc(q1).get()).exists, false);
+  assert.equal((await quizRef.collection("answer_keys").doc(q1).get()).exists, false);
+
+  const staleAfterEdit = await patch(creator, 1, [
+    editableQuestion(q3, "A stale edit must not replace saved content?", 3),
+    editableQuestion(q2, "A stale edit must not replace saved content two?", 2),
+  ]);
+  assert.equal(staleAfterEdit.status, 409);
+  assert.equal(staleAfterEdit.body.error.code, "QUESTION_SET_REVISION_CONFLICT");
+
+  // Two writers race from the same saved revision. Exactly one may commit.
+  const [raceA, raceB] = await Promise.all([
+    patch(creator, 3, [
+      editableQuestion(q3, "Concurrent proposal A for the new question?", 3),
+      editableQuestion(q2, "Concurrent proposal A for the second question?", 2),
+    ]),
+    patch(creator, 3, [
+      editableQuestion(q3, "Concurrent proposal B for the new question?", 0),
+      editableQuestion(q2, "Concurrent proposal B for the second question?", 1),
+    ]),
+  ]);
+  assert.deepEqual([raceA.status, raceB.status].sort((a, b) => a - b), [200, 409]);
+  const raceConflict = raceA.status === 409 ? raceA : raceB;
+  assert.equal(raceConflict.body.error.code, "QUESTION_SET_REVISION_CONFLICT");
+
+  const afterRace = await quizRef.get();
+  assert.equal(afterRace.data()?.questionSetRevision, 4);
+  assert.equal(afterRace.data()?.questionCount, 2);
+  ordered = await quizRef.collection("questions").orderBy("orderIndex").get();
+  assert.deepEqual(ordered.docs.map((doc) => doc.id), [q3, q2]);
+  const savedQ3Prompt = ordered.docs[0]?.data().prompt;
+  assert.ok(
+    savedQ3Prompt === "Concurrent proposal A for the new question?" ||
+    savedQ3Prompt === "Concurrent proposal B for the new question?",
+  );
+
+  await quizRef.update({ status: "SUBMITTED_FOR_REVIEW" });
+  const locked = await patch(creator, 4, [
+    editableQuestion(q3, "A submitted question set must remain locked?", 3),
+    editableQuestion(q2, "The second submitted question must remain locked?", 2),
+  ]);
+  assert.equal(locked.status, 409);
+  assert.equal(locked.body.error.code, "QUESTION_SET_LOCKED");
+  assert.equal((await quizRef.get()).data()?.questionSetRevision, 4);
+
+  const editAudit = await adminDb.collection("audit_logs").where("targetId", "==", quizId).get();
+  const editEvents = editAudit.docs.filter((doc) => doc.data().action === "QUIZ_QUESTION_SET_UPDATED");
+  assert.equal(editEvents.length, 3);
+  assert.ok(editEvents.every((doc) => doc.data().actorId === creator.uid));
+});
+
+test("draft editing resolves published master questions as immutable server-owned snapshots", async () => {
+  const creator = await createActor("master_snapshot_creator");
+  const reviewer = await createActor("master_snapshot_reviewer", ["REVIEWER"]);
+  const moderator = await createActor("master_snapshot_moderator", ["MODERATOR"]);
+  const quizId = "quiz_master_snapshot_" + suffix;
+  const masterQuestionId = "master_snapshot_" + suffix;
+  const quizRef = adminDb.collection("quizzes").doc(quizId);
+  const masterRef = adminDb.collection("master_questions").doc(masterQuestionId);
+
+  await seedDraftEditingQuiz(quizId, creator.uid, reviewer.uid, moderator.uid, ["question_before_master"]);
+  const canonicalContent = {
+    questionType: "SINGLE_CHOICE" as const,
+    stem: "Which medicine is commonly used to relieve mild pain?",
+    options: [
+      { id: "option_a", text: "Paracetamol" },
+      { id: "option_b", text: "Amoxicillin" },
+      { id: "option_c", text: "Omeprazole" },
+      { id: "option_d", text: "Metformin" },
+    ],
+    explanation: "Paracetamol is commonly used as an analgesic for mild to moderate pain.",
+    difficulty: "FOUNDATIONAL" as const,
+    taxonomy: { subjectId: "pharmacy", topicId: "pharmacology" },
+    tags: ["analgesics"],
+  };
+  const canonicalProvenance = {
+    sourceTitle: "Canonical editorial reference",
+    sourceReference: "Chapter 1, analgesics",
+    rightsState: "ORIGINAL",
+  };
+  const canonicalRecord = {
+    id: masterQuestionId,
+    reviewState: "APPROVED",
+    publicationState: "PUBLISHED",
+    publishedVersion: 1,
+    version: 1,
+    createdAtMs: Date.now(),
+    updatedAtMs: Date.now(),
+    createdBy: creator.uid,
+    updatedBy: creator.uid,
+  };
+  const canonicalVersion = {
+    questionId: masterQuestionId,
+    version: 1,
+    content: canonicalContent,
+    provenance: canonicalProvenance,
+    changeSummary: "Published immutable master question version",
+    createdAtMs: Date.now(),
+    createdBy: creator.uid,
+  };
+  const canonicalAnswerKey = {
+    questionId: masterQuestionId,
+    version: 1,
+    correctOptionIds: ["option_b"],
+    createdAtMs: Date.now(),
+    createdBy: creator.uid,
+  };
+
+  await masterRef.set(canonicalRecord);
+  await masterRef.collection("versions").doc("1").set(canonicalVersion);
+  await masterRef.collection("answer_keys").doc("1").set(canonicalAnswerKey);
+  const before = {
+    question: (await masterRef.get()).data(),
+    version: (await masterRef.collection("versions").doc("1").get()).data(),
+    answerKey: (await masterRef.collection("answer_keys").doc("1").get()).data(),
+  };
+
+  const response = await request(app).patch("/v1/quizzes/" + quizId + "/questions")
+    .set(auth(creator))
+    .send({
+      expectedRevision: 1,
+      questions: [
+        editableQuestion("question_master_snapshot", "Forged prompt supplied by the browser?", 0, {
+          options: ["Forged A", "Forged B", "Forged C", "Forged D"],
+          explanation: "Forged explanation",
+          sourceReference: "Forged reference",
+          sourceMasterQuestionId: masterQuestionId,
+          sourceMasterQuestionVersion: 1,
+        }),
+      ],
+    });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.questionSetRevision, 2);
+  const savedQuestion = (await quizRef.collection("questions").doc("question_master_snapshot").get()).data();
+  assert.equal(savedQuestion?.prompt, canonicalContent.stem);
+  assert.deepEqual(savedQuestion?.options, canonicalContent.options.map((option) => option.text));
+  assert.equal(savedQuestion?.sourceMasterQuestionId, masterQuestionId);
+  assert.equal(savedQuestion?.sourceMasterQuestionVersion, 1);
+  assert.equal(savedQuestion?.categoryTag, "analgesics");
+
+  const savedKey = (await quizRef.collection("answer_keys").doc("question_master_snapshot").get()).data();
+  assert.equal(savedKey?.correctOptionIndex, 1);
+  assert.equal(savedKey?.explanation, canonicalContent.explanation);
+  assert.equal(savedKey?.sourceReference, canonicalProvenance.sourceReference);
+
+  const after = {
+    question: (await masterRef.get()).data(),
+    version: (await masterRef.collection("versions").doc("1").get()).data(),
+    answerKey: (await masterRef.collection("answer_keys").doc("1").get()).data(),
+  };
+  assert.deepEqual(after, before);
+});
