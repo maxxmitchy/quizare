@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
   sendEmailVerification,
@@ -116,6 +116,9 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [activeView, setActiveView] = useState<AppView>('home');
   const [selectedQuizId, setSelectedQuizId] = useState<string>('');
+  // The first Firebase callback resolves the persisted session; it must not
+  // undo public navigation that a visitor makes while that check is pending.
+  const hasResolvedInitialAuthState = useRef(false);
 
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -154,6 +157,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     let active = true;
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       if (!active) return;
+      const isInitialAuthState = !hasResolvedInitialAuthState.current;
+      hasResolvedInitialAuthState.current = true;
       setAuthReady(false);
       setFirebaseUser(fbUser);
       if (!fbUser) {
@@ -164,8 +169,12 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setAnswerKeysByQuiz({});
         setLeaderboardsByQuiz({});
         setAuditLogs([]);
-        setActiveView('home');
-        setSelectedQuizId('');
+        // Only a subsequent sign-out should reset the current route. The
+        // initial signed-out session check can finish after public navigation.
+        if (!isInitialAuthState) {
+          setActiveView('home');
+          setSelectedQuizId('');
+        }
         setAuthReady(true);
         return;
       }
