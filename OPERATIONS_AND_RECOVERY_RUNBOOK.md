@@ -66,11 +66,10 @@ Run this before accepting pilot records and repeat at least quarterly or after a
    - attempts, answers and results link to the same quiz/user/attempt identifiers;
    - FairPlay decisions and audit events remain present;
    - finalized leaderboard entries agree with the finalized result records.
-6. Test a read-only login/profile lookup with a dedicated test identity. Recreate test users separately if Auth was not included in the recovery mechanism.
-7. Re-run unit, rules and Auth/Firestore emulator tests against the recovered dataset or a sanitized fixture derived from it.
-8. Record elapsed restore and validation time, missing data, operator names, and whether the proposed RPO/RTO was met.
-9. Destroy or retain the isolated recovery environment according to the approved data-handling policy. Never copy real participant data to an unmanaged laptop.
-10. Test Authentication recovery separately. Firestore backups do not contain Firebase Authentication users or custom claims; verify the separate Auth recovery plan without exporting passwords or placing identity data on unmanaged devices.
+7. Test a read-only login/profile lookup with a dedicated test identity. Recreate test users separately if Auth was not included in the recovery mechanism; Firestore backups do not contain Firebase Authentication users or custom claims.
+8. Re-run unit, rules and Auth/Firestore emulator tests against the recovered dataset or a sanitized fixture derived from it.
+9. Record elapsed restore and validation time, missing data, operator names, and whether the proposed RPO/RTO was met.
+10. Destroy or retain the isolated recovery environment according to the approved data-handling policy. Never copy real participant data to an unmanaged laptop.
 11. Obtain a second-person sign-off and attach evidence to the incident/recovery record.
 
 **RTO proposal:** restore service within one business day for the initial controlled pilot. Validate this target in the rehearsal; do not advertise it until measured.
@@ -83,7 +82,7 @@ Configure and verify these checks in the selected hosting project:
 
 | Signal | Check | Initial response |
 |---|---|---|
-| Frontend availability | HTTPS homepage returns expected content | Confirm hosting status, recent release and DNS/domain |
+| Frontend availability | HTTPS homepage returns HTTP 200 with valid TLS | Confirm hosting status, recent release and DNS/domain |
 | API liveness | `GET /health/live` returns 200 | Process/container restart or runtime incident |
 | API readiness | `GET /health/ready` returns 200 | Check runtime identity, Firestore availability, IAM and project/database |
 | Authentication | Controlled sign-in and token verification | Check authorized domains, provider settings, action links and Identity Platform status |
