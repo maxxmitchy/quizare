@@ -368,7 +368,7 @@ masterQuestionsRouter.get("/admin/list", async (req, res, next) => {
     const snapshot = await adminDb.collection("master_questions").orderBy("updatedAtMs", "desc").limit(200).get();
     const visible = snapshot.docs.filter((doc) => {
       const data = doc.data();
-      if (!admin && data.reviewState !== "PENDING_REVIEW") return false;
+      if (!admin && (data.reviewState !== "PENDING_REVIEW" || data.createdBy === actor.uid)) return false;
       if (status === "PUBLISHED") return data.publicationState === "PUBLISHED";
       return !status || data.reviewState === status;
     });
