@@ -17,7 +17,8 @@
     "test:authz": "tsx --test src/authz.emulator.test.ts src/competition-lifecycle.emulator.test.ts",
     "backfill:master-question-fingerprints": "tsx scripts/backfill-master-question-fingerprints.ts",
     "seed:master-question-taxonomy": "tsx scripts/seed-master-question-taxonomy.ts",
-    "import:master-question-starter": "tsx scripts/import-master-question-starter-batch.ts"
+    "import:master-question-starter": "tsx scripts/import-master-question-starter-batch.ts",
+    "bootstrap:master-question-library": "tsx scripts/seed-master-question-taxonomy.ts --apply && tsx scripts/import-master-question-starter-batch.ts --stage"
   },
   "dependencies": {
     "cors": "^2.8.5",
