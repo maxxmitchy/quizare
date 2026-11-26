@@ -675,10 +675,52 @@ export async function publishMasterQuestion(id: string, expectedVersion: number)
     method: "POST", body: JSON.stringify({ expectedVersion }),
   });
 }
-export async function previewMasterQuestionCsv(csv: string, sourceName: string) {
-  return apiRequest<{ batchId: string; status: string; counts: { total: number; ready: number; invalid: number; duplicate: number }; rows: Array<{ rowNumber: number; status: string; stem: string; issues: Array<{ message: string }> }> }>("/v1/master-questions/imports/preview?sourceName=" + encodeURIComponent(sourceName), {
+export interface ApiMasterQuestionImportRow {
+  rowNumber: number;
+  status: "READY" | "INVALID" | "DUPLICATE" | "STAGED" | "STAGING_FAILED";
+  stem?: string;
+  questionType?: ApiCanonicalQuestionDraft["questionType"];
+  options?: ApiCanonicalQuestionDraft["options"];
+  explanation?: string;
+  difficulty?: ApiCanonicalQuestionDraft["difficulty"];
+  taxonomy?: ApiCanonicalQuestionDraft["taxonomy"];
+  tags?: string[];
+  provenance?: ApiCanonicalQuestionDraft["provenance"];
+  draft?: ApiCanonicalQuestionDraft;
+  issues: Array<{ path: string; code: string; message: string }>;
+  questionId?: string | null;
+  stagingError?: { code: string; message: string } | null;
+}
+export interface ApiMasterQuestionImportPreview {
+  batchId: string;
+  status: string;
+  counts: { total: number; ready: number; invalid: number; duplicate: number };
+  rows: ApiMasterQuestionImportRow[];
+}
+export interface ApiMasterQuestionImportBatch {
+  id: string;
+  sourceName: string;
+  status: string;
+  counts: { total: number; ready: number; invalid: number; duplicate: number };
+  stagingSummary: { staged: number; failed: number; remaining: number };
+  createdAtMs?: number | null;
+  createdAt?: unknown;
+}
+export async function previewMasterQuestionCsv(csv: string, sourceName: string): Promise<ApiMasterQuestionImportPreview> {
+  return apiRequest("/v1/master-questions/imports/preview?sourceName=" + encodeURIComponent(sourceName), {
     method: "POST", headers: { "Content-Type": "text/csv" }, body: csv,
   });
+}
+export async function fetchMasterQuestionImportBatches(): Promise<ApiMasterQuestionImportBatch[]> {
+  const response = await apiRequest<{ batches: ApiMasterQuestionImportBatch[] }>("/v1/master-questions/imports/admin/list");
+  return response.batches;
+}
+export async function fetchMasterQuestionImportBatch(batchId: string): Promise<ApiMasterQuestionImportPreview & {
+  sourceName: string;
+  stagingSummary: { staged: number; failed: number; remaining: number };
+  rows: ApiMasterQuestionImportRow[];
+}> {
+  return apiRequest("/v1/master-questions/imports/" + encodeURIComponent(batchId));
 }
 export interface ApiMasterQuestionStageResult {
   status: string;
