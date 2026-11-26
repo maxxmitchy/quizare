@@ -28,6 +28,18 @@ test("detects exact normalized duplicates within an import", () => {
   assert.equal(result.rows[1]?.status, "DUPLICATE");
 });
 
+test("detects duplicates when answer options are reordered", () => {
+  const reordered = [...row];
+  reordered[2] = row[3]!;
+  reordered[3] = row[2]!;
+  reordered[4] = row[5]!;
+  reordered[5] = row[4]!;
+  const result = parseMasterQuestionCsv(csv([row, reordered]));
+  assert.equal(result.rows[0]?.status, "READY");
+  assert.equal(result.rows[1]?.status, "DUPLICATE");
+  assert.ok(result.rows[1]?.issues.some((issue) => issue.code === "DUPLICATE_IN_IMPORT"));
+});
+
 test("rejects malformed CSV, unknown headers and excessive row counts", () => {
   assert.equal(parseMasterQuestionCsv('"unterminated').validCsv, false);
   assert.equal(parseMasterQuestionCsv("bad\"quote\nvalue").validCsv, false);
