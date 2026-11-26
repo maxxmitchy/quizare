@@ -45,16 +45,16 @@ async function lookupEmailVerified(page: Page, idToken: string): Promise<boolean
     `${authEmulator}/identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`,
     { data: { idToken } },
   );
-  expect(response.ok(), await response.text()).toBeTruthy();
   const payload = await response.json() as { users?: Array<{ emailVerified?: boolean }> };
+  expect(response.ok(), JSON.stringify(payload)).toBeTruthy();
   return payload.users?.[0]?.emailVerified === true;
 }
 
 async function waitForOobCode(page: Page, email: string, requestType: string): Promise<OobCode> {
   for (let attempt = 0; attempt < 30; attempt += 1) {
     const response = await page.request.get(`${authEmulator}/emulator/v1/projects/${projectId}/oobCodes`);
-    expect(response.ok(), await response.text()).toBeTruthy();
     const payload = await response.json() as { oobCodes?: OobCode[] };
+    expect(response.ok(), JSON.stringify(payload)).toBeTruthy();
     const match = payload.oobCodes?.find((item) =>
       item.email.toLowerCase() === email.toLowerCase() && item.requestType === requestType
     );
@@ -68,8 +68,8 @@ async function applyOobLink(page: Page, code: OobCode, newPassword?: string): Pr
   const actionUrl = new URL(code.oobLink);
   if (newPassword) actionUrl.searchParams.set("newPassword", newPassword);
   const response = await page.request.get(actionUrl.toString());
-  expect(response.ok(), await response.text()).toBeTruthy();
   const payload = await response.json() as { authEmulator?: { success?: string }; error?: unknown };
+  expect(response.ok(), JSON.stringify(payload)).toBeTruthy();
   expect(payload.authEmulator?.success).toBeTruthy();
 }
 
@@ -102,8 +102,8 @@ test("email registration, verification gate, login and password recovery complet
     `${authEmulator}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,
     { data: { email, password: initialPassword, returnSecureToken: true } },
   );
-  expect(signInResponse.ok(), await signInResponse.text()).toBeTruthy();
   const credentials = await signInResponse.json() as { idToken: string; emailVerified: boolean };
+  expect(signInResponse.ok(), JSON.stringify(credentials)).toBeTruthy();
   expect(await lookupEmailVerified(page, credentials.idToken)).toBe(false);
   const protectedAttempt = await page.request.post("/v1/quizzes", {
     headers: { Authorization: `Bearer ${credentials.idToken}` },
@@ -120,8 +120,8 @@ test("email registration, verification gate, login and password recovery complet
     `${authEmulator}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,
     { data: { email, password: initialPassword, returnSecureToken: true } },
   );
-  expect(verifiedLogin.ok(), await verifiedLogin.text()).toBeTruthy();
   const verifiedCredentials = await verifiedLogin.json() as { idToken: string };
+  expect(verifiedLogin.ok(), JSON.stringify(verifiedCredentials)).toBeTruthy();
   expect(await lookupEmailVerified(page, verifiedCredentials.idToken)).toBe(true);
   const verifiedProtectedAttempt = await page.request.post("/v1/quizzes", {
     headers: { Authorization: `Bearer ${verifiedCredentials.idToken}` },
