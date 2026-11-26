@@ -565,3 +565,28 @@ export async function reverseProgressionAward(entryId: string, reason: string, i
     body: JSON.stringify({ reason }),
   });
 }
+
+
+export interface ApiMasterQuestion {
+  id: string; version: number; questionType: "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TRUE_FALSE";
+  stem: string; options: { id: string; text: string }[]; explanation: string;
+  difficulty: "FOUNDATIONAL" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
+  taxonomy: { subjectId: string; topicId: string; subtopicId?: string }; tags: string[];
+  provenance: { sourceTitle: string; sourceReference?: string; sourceUrl?: string; authorOrPublisher?: string; attributionText?: string; rightsState: string; licenceName?: string; licenceUrl?: string };
+  reviewState: "APPROVED"; publicationState: "PUBLISHED";
+}
+export interface ApiQuestionTaxonomyNode {
+  id: string; name: string; slug: string; level: "SUBJECT" | "TOPIC" | "SUBTOPIC";
+  parentId: string | null; description?: string; sortOrder: number;
+}
+export async function fetchMasterQuestionTaxonomy(): Promise<ApiQuestionTaxonomyNode[]> {
+  return (await apiRequest<{ nodes: ApiQuestionTaxonomyNode[] }>("/v1/master-questions/taxonomy")).nodes;
+}
+export async function searchMasterQuestions(params: {
+  q?: string; subjectId?: string; topicId?: string; subtopicId?: string; difficulty?: string;
+  questionType?: "SINGLE_CHOICE" | "TRUE_FALSE"; cursor?: string;
+} = {}): Promise<{ questions: ApiMasterQuestion[]; pageSize: number; nextCursor: string | null; scanned: number }> {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => { if (value !== undefined && value !== "") query.set(key, String(value)); });
+  return apiRequest("/v1/master-questions/search?" + query.toString());
+}

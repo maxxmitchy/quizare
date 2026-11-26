@@ -85,6 +85,8 @@ export interface QuizQuestionPublic {
   categoryTag: string;
   imageUrl?: string;
   sourceBankId?: string;
+  sourceMasterQuestionId?: string;
+  sourceMasterQuestionVersion?: number;
   includeInPool: boolean;
 }
 

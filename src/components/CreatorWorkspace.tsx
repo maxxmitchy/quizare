@@ -11,6 +11,8 @@ import { useQuizare } from '../services/QuizareContext';
 import type { DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
 import { submitCategoryProposal } from '../services/quizareApi';
 import { QuestionBankPanel } from './QuestionBankPanel';
+import { MasterQuestionPicker } from './MasterQuestionPicker';
+import type { ApiMasterQuestion } from '../services/quizareApi';
 import { parseQuestionCsv, QUESTION_AI_PROMPT } from '../domain/questionCsv';
 
 interface EditableQuestionItem {
@@ -24,6 +26,8 @@ interface EditableQuestionItem {
   timerSeconds?: number;
   categoryTag: string;
   sourceBankId?: string;
+  sourceMasterQuestionId?: string;
+  sourceMasterQuestionVersion?: number;
   includeInPool: boolean;
 }
 
@@ -145,6 +149,24 @@ export const CreatorWorkspace: React.FC = () => {
     setWizardStep(3);
   };
 
+  const addMasterQuestions = (selected: ApiMasterQuestion[]) => {
+    const starterIsEmpty = questions.length === 1 && !questions[0]!.prompt.trim() && questions[0]!.options.every((option) => !option.trim()) && !questions[0]!.sourceReference.trim() && !questions[0]!.explanation.trim();
+    const existing = starterIsEmpty ? [] : questions;
+    const existingRefs = new Set(existing.filter((item) => item.sourceMasterQuestionId).map((item) => String(item.sourceMasterQuestionId) + ":" + String(item.sourceMasterQuestionVersion)));
+    const additions = selected.filter((item) => !existingRefs.has(item.id + ":" + item.version));
+    if (existing.length + additions.length > 200) { showToast("You can add only " + Math.max(0, 200 - existing.length) + " more question(s) to this quiz.", "error"); return; }
+    if (!additions.length) { showToast("Those library questions are already in this quiz.", "neutral"); return; }
+    const mapped: EditableQuestionItem[] = additions.map((item) => ({
+      id: "q_master_" + item.id + "_v" + item.version + "_" + Date.now().toString(36),
+      prompt: item.stem, options: item.options.map((option) => option.text), correctOptionIndex: 0,
+      explanation: item.explanation, sourceReference: item.provenance.sourceReference || item.provenance.sourceTitle,
+      difficulty: item.difficulty, timerSeconds: undefined, categoryTag: item.tags[0] || item.taxonomy.topicId,
+      sourceMasterQuestionId: item.id, sourceMasterQuestionVersion: item.version, includeInPool: true,
+    }));
+    setQuestions([...existing, ...mapped]); setExpandedQuestionIds(new Set(mapped.map((item) => item.id)));
+    setFormErrors([]); showToast(mapped.length + " reviewed question(s) added to your quiz.", "success");
+  };
+
   const updateQuestion = (index: number, patch: Partial<EditableQuestionItem>) => {
     setQuestions((previous) => previous.map((question, i) => i === index ? { ...question, ...patch } : question));
   };
@@ -218,7 +240,7 @@ export const CreatorWorkspace: React.FC = () => {
       const publicQuestion: QuizQuestionPublic = {
         id: item.id, quizId: 'pending', prompt: item.prompt, options: item.options,
         difficulty: item.difficulty, ...(item.timerSeconds !== undefined ? { timerSeconds: item.timerSeconds } : {}), orderIndex: index,
-        categoryTag: item.categoryTag || 'General', ...(item.sourceBankId ? { sourceBankId: item.sourceBankId } : {}), includeInPool: item.includeInPool,
+        categoryTag: item.categoryTag || 'General', ...(item.sourceBankId ? { sourceBankId: item.sourceBankId } : {}), ...(item.sourceMasterQuestionId ? { sourceMasterQuestionId: item.sourceMasterQuestionId, sourceMasterQuestionVersion: item.sourceMasterQuestionVersion } : {}), includeInPool: item.includeInPool,
       };
       const answerKey: QuizAnswerKey = {
         questionId: item.id, quizId: 'pending', correctOptionIndex: item.correctOptionIndex,
@@ -472,6 +494,7 @@ export const CreatorWorkspace: React.FC = () => {
 
               {wizardStep === 3 && <>
                 <StepHeading eyebrow="03 / The content" title="Build a great question set." description="Write clear questions, provide distinct options, identify the correct answer, and cite a source so your independent reviewer can verify it." />
+                <MasterQuestionPicker selectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} onAdd={addMasterQuestions} showToast={showToast} />
                 <div className="mb-5 rounded-2xl border border-[#E7D6BE] bg-[#FFFCF6] p-4 dark:border-white/10 dark:bg-white/[0.03]">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><p className="text-xs font-semibold">Generate questions with AI</p><p className="mt-1 text-[10px] leading-relaxed text-neutral-500">Copy the prompt, customize it in your preferred AI tool, download its CSV response, then upload it here.</p></div>
@@ -521,10 +544,10 @@ export const CreatorWorkspace: React.FC = () => {
                     <div className="flex items-center gap-2 p-3 sm:p-4"><button type="button" aria-expanded={expandedQuestionIds.has(question.id)} onClick={() => setExpandedQuestionIds((previous) => { const next = new Set(previous); if (next.has(question.id)) next.delete(question.id); else next.add(question.id); return next; })} className="flex min-w-0 flex-1 items-center gap-3 text-left"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F7F7F3] text-[10px] font-bold tabular-nums text-[#8A592A] dark:bg-white/[0.06] dark:text-[#F3B76B]">{index + 1}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-[#172D29] dark:text-white">{question.prompt.trim() || 'Untitled question'}</span><span className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-neutral-400"><span>{question.categoryTag || 'General'}</span><span>·</span><span>{question.timerSeconds ? `${question.timerSeconds}s override` : `${questionTimerSeconds}s default`}</span></span></span><ChevronDown className={`h-4 w-4 shrink-0 text-neutral-400 transition-transform ${expandedQuestionIds.has(question.id) ? 'rotate-180' : ''}`} /></button>{questions.length > 1 && <button type="button" onClick={() => { setQuestions((previous) => previous.filter((item) => item.id !== question.id)); setExpandedQuestionIds((previous) => { const next = new Set(previous); next.delete(question.id); return next; }); }} aria-label={`Remove question ${index + 1}`} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30"><Trash2 className="h-4 w-4" /></button>}</div>
                     {expandedQuestionIds.has(question.id) && <div className="border-t border-neutral-100 p-3 dark:border-white/[0.06] sm:p-5">
                     {(questionValidationById.get(question.id)?.length ?? 0) > 0 && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-[10px] leading-5 text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300"><p className="font-semibold">This question needs attention</p><ul className="mt-1 list-disc pl-4">{(questionValidationById.get(question.id) ?? []).map((message, errorIndex) => <li key={errorIndex}>{message}</li>)}</ul></div>}
-                    <label className={labelClass}>Question prompt<textarea className={inputClass} rows={3} value={question.prompt} onChange={(event) => updateQuestion(index, { prompt: event.target.value })} placeholder="Write one clear question. Avoid ambiguous wording." /></label>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2">{question.options.map((option, optionIndex) => <div key={optionIndex} className={`flex items-center gap-2 rounded-xl border p-2 ${question.correctOptionIndex === optionIndex ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}><input type="radio" name={`correct-${question.id}`} checked={question.correctOptionIndex === optionIndex} onChange={() => updateQuestion(index, { correctOptionIndex: optionIndex })} aria-label={`Mark option ${optionIndex + 1} correct`} className="ml-1 h-4 w-4 accent-[#172D29]" /><input value={option} onChange={(event) => { const options = [...question.options]; options[optionIndex] = event.target.value; updateQuestion(index, { options }); }} aria-label={`Question ${index + 1} option ${optionIndex + 1}`} placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`} className="min-w-0 flex-1 bg-transparent px-1 py-2 text-xs outline-none placeholder:text-neutral-400" />{question.correctOptionIndex === optionIndex && <span className="pr-1 text-[9px] font-bold uppercase text-[#8A592A] dark:text-[#F3B76B]">Correct</span>}</div>)}</div>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-3"><label className={labelClass}>Verified source<input className={inputClass} value={question.sourceReference} onChange={(event) => updateQuestion(index, { sourceReference: event.target.value })} placeholder="Textbook, guideline, DOI" /></label><label className={labelClass}>Timer<select className={inputClass} value={question.timerSeconds ?? ''} onChange={(event) => updateQuestion(index, { timerSeconds: event.target.value ? Number(event.target.value) : undefined })}><option value="">Competition default ({questionTimerSeconds}s)</option>{[5,6,7,8,9,10].map((seconds) => <option key={seconds} value={seconds}>{seconds}s</option>)}</select></label><label className={labelClass}>Topic tag<input className={inputClass} value={question.categoryTag} onChange={(event) => updateQuestion(index, { categoryTag: event.target.value })} placeholder="Core concepts" /></label></div>
-                    <label className={`${labelClass} mt-4`}>Post-quiz explanation<input className={inputClass} value={question.explanation} onChange={(event) => updateQuestion(index, { explanation: event.target.value })} placeholder="Explain why the correct answer is right." /></label>
+                    <label className={labelClass}>Question prompt<textarea className={inputClass} rows={3} value={question.prompt} disabled={Boolean(question.sourceMasterQuestionId)} onChange={(event) => updateQuestion(index, { prompt: event.target.value })} placeholder="Write one clear question. Avoid ambiguous wording." /></label>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">{question.options.map((option, optionIndex) => <div key={optionIndex} className={`flex items-center gap-2 rounded-xl border p-2 ${!question.sourceMasterQuestionId && question.correctOptionIndex === optionIndex ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}>{!question.sourceMasterQuestionId && <input type="radio" name={`correct-${question.id}`} checked={question.correctOptionIndex === optionIndex} onChange={() => updateQuestion(index, { correctOptionIndex: optionIndex })} aria-label={`Mark option ${optionIndex + 1} correct`} className="ml-1 h-4 w-4 accent-[#172D29]" />}<input value={option} disabled={Boolean(question.sourceMasterQuestionId)} onChange={(event) => { const options = [...question.options]; options[optionIndex] = event.target.value; updateQuestion(index, { options }); }} aria-label={`Question ${index + 1} option ${optionIndex + 1}`} placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`} className="min-w-0 flex-1 bg-transparent px-1 py-2 text-xs outline-none placeholder:text-neutral-400 disabled:opacity-80" />{!question.sourceMasterQuestionId && question.correctOptionIndex === optionIndex && <span className="pr-1 text-[9px] font-bold uppercase text-[#8A592A] dark:text-[#F3B76B]">Correct</span>}</div>)}</div>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-3"><label className={labelClass}>Verified source<input className={inputClass} value={question.sourceReference} disabled={Boolean(question.sourceMasterQuestionId)} onChange={(event) => updateQuestion(index, { sourceReference: event.target.value })} placeholder="Textbook, guideline, DOI" /></label><label className={labelClass}>Timer<select className={inputClass} value={question.timerSeconds ?? ''} onChange={(event) => updateQuestion(index, { timerSeconds: event.target.value ? Number(event.target.value) : undefined })}><option value="">Competition default ({questionTimerSeconds}s)</option>{[5,6,7,8,9,10].map((seconds) => <option key={seconds} value={seconds}>{seconds}s</option>)}</select></label><label className={labelClass}>Topic tag<input className={inputClass} value={question.categoryTag} disabled={Boolean(question.sourceMasterQuestionId)} onChange={(event) => updateQuestion(index, { categoryTag: event.target.value })} placeholder="Core concepts" /></label></div>
+                    <label className={`${labelClass} mt-4`}>Post-quiz explanation<input className={inputClass} value={question.explanation} disabled={Boolean(question.sourceMasterQuestionId)} onChange={(event) => updateQuestion(index, { explanation: event.target.value })} placeholder="Explain why the correct answer is right." /></label>
                     </div>}
                   </article>)}
                 </div>
