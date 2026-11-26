@@ -202,8 +202,8 @@ test('separate creator, reviewer, moderator and participant browser sessions com
           questionType: 'SINGLE_CHOICE',
           stem: masterQuestionStem,
           options: [
-            { id: 'A', text: 'Vitamin D3' }, { id: 'B', text: 'Vitamin C' },
-            { id: 'C', text: 'Vitamin B12' }, { id: 'D', text: 'Vitamin K' },
+            { id: 'option_a', text: 'Vitamin D3' }, { id: 'option_b', text: 'Vitamin C' },
+            { id: 'option_c', text: 'Vitamin B12' }, { id: 'option_d', text: 'Vitamin K' },
           ],
           explanation: 'Ultraviolet B exposure enables the skin to synthesize vitamin D3.',
           difficulty: 'FOUNDATIONAL',
@@ -211,7 +211,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
           tags: ['human-biology', 'vitamins'],
           provenance: { sourceTitle: 'QUIZARE original editorial fixture', sourceReference: 'Master question E2E', rightsState: 'ORIGINAL' },
         },
-        correctOptionIds: ['A'],
+        correctOptionIds: ['option_a'],
         changeSummary: 'Initial master question browser acceptance fixture',
       },
     });
