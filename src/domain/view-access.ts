@@ -47,7 +47,11 @@ export function canAccessProtectedView(
     }
   }
 
-  const governanceRoles = new Set<UserRole>(["MODERATOR", "ADMIN"]);
+  // The Governance shell contains role-specific workspaces: reviewers get the
+  // independent master-question review queue, moderators get category review,
+  // and administrators get the full console. Backend endpoints still enforce
+  // each capability independently.
+  const governanceRoles = new Set<UserRole>(["REVIEWER", "MODERATOR", "ADMIN"]);
   if (view === "admin" && !actor.roles.some((role) => governanceRoles.has(role))) {
     return { allowed: false, reason: "ROLE_REQUIRED" };
   }
