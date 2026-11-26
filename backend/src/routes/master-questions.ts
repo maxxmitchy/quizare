@@ -129,6 +129,29 @@ masterQuestionsRouter.post("/imports/preview", text({ type: ["text/csv", "text/p
 });
 
 
+/** Recent import batches let administrators recover after navigation or browser restarts. */
+masterQuestionsRouter.get("/imports/admin/list", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!requireAdministrator(actor, res)) return;
+    const batches = await importStore.listBatches(50);
+    return res.json({
+      batches: batches.map((batch) => ({
+        id: batch.id,
+        sourceName: batch.sourceName,
+        status: batch.status,
+        counts: batch.counts,
+        stagingSummary: batch.stagingSummary ?? { staged: 0, failed: 0, remaining: 0 },
+        createdAtMs: batch.createdAtMs ?? null,
+        createdAt: batch.createdAt ?? null,
+      })),
+    });
+  } catch (error) {
+    if (handleStoreError(error, res)) return;
+    next(error);
+  }
+});
+
 /** Retrieve a persisted import preview without ever returning its protected answer keys. */
 masterQuestionsRouter.get("/imports/:batchId", async (req, res, next) => {
   try {
