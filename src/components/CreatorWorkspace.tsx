@@ -9,7 +9,7 @@ import { computeEnforcedRegistrationDeadline } from '../domain/registration';
 import { validateQuestionWithKey, validateQuizDraft } from '../domain/validation';
 import { useQuizare } from '../services/QuizareContext';
 import type { DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
-import { ApiRequestError, fetchMyQuizWorkspace, submitCategoryProposal, updateQuizQuestionSet } from '../services/quizareApi';
+import { ApiRequestError, fetchMyQuizWorkspace, submitCategoryProposal, submitQuizForReview, updateQuizQuestionSet } from '../services/quizareApi';
 import { QuestionBankPanel } from './QuestionBankPanel';
 import { MasterQuestionPicker } from './MasterQuestionPicker';
 import type { ApiMasterQuestion } from '../services/quizareApi';
@@ -86,6 +86,7 @@ export const CreatorWorkspace: React.FC = () => {
   const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
   const [editingRevision, setEditingRevision] = useState(1);
   const [editingBusy, setEditingBusy] = useState(false);
+  const [resubmittingQuizId, setResubmittingQuizId] = useState<string | null>(null);
   const [editConflict, setEditConflict] = useState(false);
   const [editError, setEditError] = useState('');
   useEffect(() => {
@@ -183,6 +184,17 @@ export const CreatorWorkspace: React.FC = () => {
     } finally { setEditingBusy(false); }
   };
 
+  const resubmitUpdatedDraft = async (quizId: string) => {
+    setResubmittingQuizId(quizId);
+    try {
+      const result = await submitQuizForReview(quizId);
+      showToast(result.message, 'success');
+      await refreshMyQuizWorkspace();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to submit this updated draft for review.', 'error');
+    } finally { setResubmittingQuizId(null); }
+  };
+
   const saveQuestionSetEdits = async () => {
     if (!editingQuizId) return;
     const errors: string[] = [];
@@ -213,13 +225,17 @@ export const CreatorWorkspace: React.FC = () => {
     setEditError('');
     try {
       const result = await updateQuizQuestionSet({ quizId: editingQuizId, questions: publicQuestions, answerKeys, expectedRevision: editingRevision });
-      await refreshMyQuizWorkspace();
       setEditingRevision(result.questionSetRevision);
       setEditingQuizId(null);
       setEditConflict(false);
       setFormErrors([]);
       setTab('pipeline');
       showToast(result.message, 'success');
+      try {
+        await refreshMyQuizWorkspace();
+      } catch {
+        showToast('Your question set was saved, but the workspace could not refresh. Reload My quizzes to see the latest count.', 'neutral');
+      }
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 409) {
         setEditConflict(true);
@@ -536,11 +552,11 @@ export const CreatorWorkspace: React.FC = () => {
             <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.05em] sm:text-4xl">{editingQuizId ? 'Edit question set' : 'Create a challenge'}</h1>
             <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">Turn what you know into a competition worth joining. We'll guide you through every decision.</p>
           </div>
-          <div className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/10 dark:bg-[#111713]">
+          {!editingQuizId && <div className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/10 dark:bg-[#111713]">
             <button type="button" onClick={() => { setEditingQuizId(null); setTab('wizard'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
             <button type="button" onClick={() => { setEditingQuizId(null); setTab('pipeline'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'pipeline' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>My quizzes <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
             <button type="button" onClick={() => setTab('store')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'store' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Question Store</button>
-          </div>
+          </div>}
         </header>
 
         {tab === 'store' ? (
@@ -565,6 +581,7 @@ export const CreatorWorkspace: React.FC = () => {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {['DRAFT', 'CHANGES_REQUESTED'].includes(quiz.status) && <button type="button" onClick={() => void beginQuestionSetEdit(quiz.id)} disabled={editingBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{editingBusy ? 'Loading…' : 'Edit questions'}</button>}
+                  {['DRAFT', 'CHANGES_REQUESTED'].includes(quiz.status) && <button type="button" onClick={() => void resubmitUpdatedDraft(quiz.id)} disabled={resubmittingQuizId !== null} className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-[#B7834B] px-4 text-xs font-semibold text-[#704A27] disabled:opacity-50 dark:border-[#F3B76B]/40 dark:text-[#F3B76B]">{resubmittingQuizId === quiz.id ? 'Submitting…' : 'Submit for review'}</button>}
                   <button type="button" onClick={() => navigate('quiz-details', quiz.id)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Open challenge <ChevronRight className="h-4 w-4" /></button>
                 </div>
               </article>
