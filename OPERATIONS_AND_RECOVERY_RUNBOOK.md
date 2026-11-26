@@ -32,30 +32,33 @@ Before pilot data is accepted, the owner must confirm the complete collection in
 
 ## 3. Backup policy to configure
 
-The project owner and cloud operator must select a supported Firestore backup mechanism for the actual database and confirm current regional/retention constraints in Google Cloud Console before enabling it.
+The project owner and cloud operator must select a supported Firestore backup mechanism for the actual database and confirm billing, regional and retention constraints before enabling it. Firestore scheduled backups require billing and incur storage/restore charges; do not enable them until the owner approves the cost.
 
 Minimum pilot policy proposal (approve before adoption):
 
-- Automated daily recovery point, with a target RPO of 24 hours or better.
-- Retain at least 14 daily recovery points; document any longer retention required by law or operational policy.
+- Automated daily recovery point with a target RPO of 24 hours or better.
+- Retain at least 14 daily recovery points (within Firestore's supported maximum of 14 weeks).
 - Restrict backup creation, listing, restore and deletion to named operators using least-privilege IAM.
 - Keep backup storage protected by Google Cloud IAM and encryption at rest; document CMEK only if it is actually configured.
 - Alert on failed backup jobs and missing expected recovery points.
-- Record backup job ID, database, project, timestamp, retention expiry and operator.
+- Record backup resource name, source database, snapshot timestamp, expiry and operator.
 - Keep a separate, tested procedure for Firebase Authentication users and role claims.
-- Do not state that backups are active until a successful job and its restore point are visible in the target project.
+- Do not state that backups are active until a successful READY backup and its restore point are visible in the target project.
 
-The schedule, retention and RPO above are proposed controls, not currently verified configuration.
+Firestore scheduled-backup restore creates a **new database in the same project and source location**; it does not overwrite the source database and does not restore to a different project. A restore to a new database in `quizare-prod` can be isolated from production traffic, but remains a database in the production project. If a separate project is required, use a separately planned export/import migration path rather than assuming scheduled-backup restore supports cross-project restore.
 
-## 4. Restore rehearsal (isolated project only)
+The schedule, retention and RPO above are proposed controls, not currently verified configuration. A prepared daily/14-day schedule module is in `ops/backup`; it has not been applied.
+
+## 4. Restore rehearsal (new isolated database; no production traffic)
 
 Run this before accepting pilot records and repeat at least quarterly or after a material data-model change.
 
-1. Create or designate an isolated non-production Firebase project. Confirm its project ID aloud with a second operator.
-2. Confirm the selected backup's source project, database, timestamp and completeness.
-3. Restore the Firestore backup into the isolated project using the provider's supported restore workflow. Do not use `quizare-prod` as the destination.
-4. Configure a separate runtime identity and point a local/test API only at the isolated project.
-5. Run read-only integrity checks:
+1. Confirm billing approval, the active project `quizare-prod`, source database `(default)`, source location `europe-west3`, and the operator's restore permissions.
+2. Confirm a backup is READY; record its full resource name, snapshot time, source database and expiry.
+3. Restore to a **new, uniquely named database** in the same project and location (for example, `quizare-recovery-YYYYMMDD`). Never select `(default)` as the destination. Do not point the production runtime at it.
+4. Wait for the long-running restore operation to complete. Create a dedicated non-production API/runtime configuration with `FIRESTORE_DATABASE_ID` set to the restored database ID.
+5. Reapply/verify Firestore Security Rules and IAM for the new database. Firestore backups do not include Firebase Security Rules or TTL policies; reapply TTL policies if used. Verify index configuration and query behavior.
+6. Run read-only integrity checks:
    - expected collection/document counts are plausible;
    - quiz/question relationships and question ordering remain intact;
    - every published master question points to an existing immutable version;
@@ -67,9 +70,12 @@ Run this before accepting pilot records and repeat at least quarterly or after a
 7. Re-run unit, rules and Auth/Firestore emulator tests against the recovered dataset or a sanitized fixture derived from it.
 8. Record elapsed restore and validation time, missing data, operator names, and whether the proposed RPO/RTO was met.
 9. Destroy or retain the isolated recovery environment according to the approved data-handling policy. Never copy real participant data to an unmanaged laptop.
-10. Obtain a second-person sign-off and attach evidence to the incident/recovery record.
+10. Test Authentication recovery separately. Firestore backups do not contain Firebase Authentication users or custom claims; verify the separate Auth recovery plan without exporting passwords or placing identity data on unmanaged devices.
+11. Obtain a second-person sign-off and attach evidence to the incident/recovery record.
 
 **RTO proposal:** restore service within one business day for the initial controlled pilot. Validate this target in the rehearsal; do not advertise it until measured.
+
+**Backup limitations to preserve in the sign-off:** scheduled backups contain documents and index configuration, but not Firebase Security Rules or TTL policies. The restored database is created in the same project and location as the source backup. Reapply/verify rules and IAM, and reapply TTL policies where used.
 
 ## 5. Monitoring and alerting
 
