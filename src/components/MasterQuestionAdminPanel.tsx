@@ -209,6 +209,45 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
     ? [{ id: "review" as const, label: "Review queue" }]
     : [{ id: "library" as const, label: "Question library" }, { id: "author" as const, label: "Create / edit" }, { id: "review" as const, label: "Awaiting review" }, { id: "imports" as const, label: "Bulk CSV import" }];
 
+  const selectedIndex = selected ? visibleRows.findIndex((row) => row.id === selected.question.id) : -1;
+  const navigateInspector = (direction: -1 | 1) => {
+    const target = visibleRows[selectedIndex + direction];
+    if (target && !busy) void openQuestion(target);
+  };
+  useEffect(() => {
+    if (!selected || reviewerOnly) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelected(null);
+      if (event.key === "ArrowLeft") navigateInspector(-1);
+      if (event.key === "ArrowRight") navigateInspector(1);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selected, reviewerOnly, selectedIndex, visibleRows, busy]);
+
+  const inspectorContent = selected && !reviewerOnly ? (
+    <div className="rounded-xl border border-[#D9B27D]/50 bg-[#FBF7EF] p-4 dark:border-white/10 dark:bg-[#171A14]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[9px] font-bold uppercase tracking-wide text-neutral-500">EDITORIAL INSPECTOR · VERSION {selected.question.version}</p>
+          <h3 className="mt-1 text-sm font-semibold">{selected.version.content.stem}</h3>
+          <p className="mt-1 break-all text-[10px] text-neutral-500">{selected.question.id} · {selected.question.reviewState} · {selected.question.publicationState}</p>
+        </div>
+        <button type="button" onClick={() => setSelected(null)} aria-label="Close question inspector" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-500 hover:bg-black/5 dark:hover:bg-white/10"><X className="h-4 w-4"/></button>
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div><p className="text-[9px] font-bold uppercase text-neutral-400">Options</p>{selected.version.content.options.map((option) => <p key={option.id} className="mt-1 text-xs leading-5">{option.id}. {option.text} {selected.correctOptionIds?.includes(option.id) ? <strong className="text-emerald-700 dark:text-emerald-400">· Correct</strong> : null}</p>)}</div>
+        <div><p className="text-[9px] font-bold uppercase text-neutral-400">Explanation and source</p><p className="mt-1 text-xs leading-5">{selected.version.content.explanation}</p><p className="mt-2 text-[10px] text-neutral-500">{selected.version.provenance.sourceTitle} · {selected.version.provenance.rightsState}</p>{selected.version.provenance.sourceReference && <p className="mt-1 break-words text-[10px] text-neutral-500">{selected.version.provenance.sourceReference}</p>}</div>
+      </div>
+      {selected.reviews.length > 0 && <div className="mt-3 border-t border-[#D9B27D]/30 pt-3"><p className="text-[9px] font-bold uppercase text-neutral-400">Review history</p>{selected.reviews.map((review) => <p key={review.id} className="mt-1 text-[10px] leading-5 text-neutral-600 dark:text-neutral-300">{review.decision} · {review.note}</p>)}</div>}
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#D9B27D]/30 pt-3">
+        <button type="button" onClick={() => navigateInspector(-1)} disabled={selectedIndex <= 0 || busy} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-[10px] font-semibold text-[#172D29] disabled:cursor-not-allowed disabled:opacity-35 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"><ChevronLeft className="h-3.5 w-3.5"/> Previous</button>
+        <span className="text-[9px] tabular-nums text-neutral-400">{selectedIndex >= 0 ? selectedIndex + 1 : "—"} of {visibleRows.length}</span>
+        <button type="button" onClick={() => navigateInspector(1)} disabled={selectedIndex < 0 || selectedIndex >= visibleRows.length - 1 || busy} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#172D29] px-3 text-[10px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-35 dark:bg-[#F3B76B] dark:text-[#172D29]">Next <ChevronRight className="h-3.5 w-3.5"/></button>
+      </div>
+    </div>
+  ) : null;
+
   return <section className="space-y-5">
     <header className="flex items-start justify-between gap-3">
       <div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A672F] dark:text-[#F3B76B]">QUIZARE / MASTER QUESTION POOL</p><h2 className="mt-1 font-display text-2xl font-semibold">Canonical question operations</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-neutral-500">Create sourced questions, preserve immutable versions, obtain independent review, and publish only approved content with traceable rights.</p></div>
@@ -242,7 +281,13 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
       </div>
       <div className="mt-4 divide-y divide-neutral-100 dark:divide-neutral-800">{visibleRows.map((row) => <article key={row.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2 text-[9px] font-bold uppercase tracking-wide text-neutral-400"><span>{row.reviewState.replaceAll("_"," ")}</span><span>·</span><span>{row.publicationState}</span><span>·</span><span>v{row.version}</span><span>·</span><span>{row.difficulty}</span></div><p className="mt-1 text-xs font-semibold leading-5 text-[#172D29] dark:text-white">{row.stem}</p><p className="mt-1 text-[10px] text-neutral-400">{row.id} · {row.provenance.sourceTitle} · {row.provenance.rightsState}</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={() => void openQuestion(row)} className="rounded-lg border border-neutral-200 px-3 py-2 text-[10px] font-semibold dark:border-neutral-700">Inspect</button>{row.reviewState === "DRAFT" && (row.publicationState === "UNPUBLISHED" || (row.publicationState === "PUBLISHED" && row.publishedVersion != null && row.publishedVersion < row.version)) && <button type="button" onClick={() => void submitForReview(row)} disabled={busy} className="rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Submit for review</button>}{row.reviewState === "APPROVED" && row.publicationState === "PUBLISHED" && row.publishedVersion === row.version && <button type="button" onClick={() => void openQuestion(row, true)} disabled={busy} className="rounded-lg border border-[#D9B27D] px-3 py-2 text-[10px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">New revision</button>}{row.reviewState === "APPROVED" && (row.publicationState === "UNPUBLISHED" || (row.publicationState === "PUBLISHED" && Number(row.publishedVersion) < row.version)) && <button type="button" onClick={() => void publish(row)} disabled={busy} className="rounded-lg bg-emerald-700 px-3 py-2 text-[10px] font-semibold text-white">Publish</button>}</div></article>)}{!visibleRows.length && <p className="py-8 text-center text-xs text-neutral-500">{busy ? "Loading editorial records…" : "No canonical questions match this view."}</p>}</div>
       {nextCursor && <div className="flex justify-center pt-3"><button type="button" onClick={loadMore} disabled={busy} className="rounded-lg border border-neutral-200 px-4 py-2 text-xs font-semibold disabled:opacity-40 dark:border-neutral-700">{busy ? "Loading…" : "Load more questions"}</button></div>}
-      {selected && !reviewerOnly && <aside className="mt-5 rounded-xl border border-[#D9B27D]/50 bg-[#FBF7EF] p-4 dark:border-white/10 dark:bg-[#171A14]"><div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-wide text-neutral-500">EDITORIAL INSPECTOR · VERSION {selected.question.version}</p><h3 className="mt-1 text-sm font-semibold">{selected.version.content.stem}</h3><p className="mt-1 text-[10px] text-neutral-500">{selected.question.id} · {selected.question.reviewState} · {selected.question.publicationState}</p></div><button type="button" onClick={()=>setSelected(null)} aria-label="Close question inspector"><X className="h-4 w-4"/></button></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><div><p className="text-[9px] font-bold uppercase text-neutral-400">Options</p>{selected.version.content.options.map((o)=><p key={o.id} className="mt-1 text-xs">{o.id}. {o.text} {selected.correctOptionIds?.includes(o.id) ? <strong className="text-emerald-700">· Correct</strong> : null}</p>)}</div><div><p className="text-[9px] font-bold uppercase text-neutral-400">Explanation and source</p><p className="mt-1 text-xs leading-5">{selected.version.content.explanation}</p><p className="mt-2 text-[10px] text-neutral-500">{selected.version.provenance.sourceTitle} · {selected.version.provenance.rightsState}</p>{selected.version.provenance.sourceReference && <p className="text-[10px] text-neutral-500">{selected.version.provenance.sourceReference}</p>}</div></div>{selected.reviews.length>0 && <div className="mt-3 border-t border-[#D9B27D]/30 pt-3"><p className="text-[9px] font-bold uppercase text-neutral-400">Review history</p>{selected.reviews.map((review)=><p key={review.id} className="mt-1 text-[10px] text-neutral-600 dark:text-neutral-300">{review.decision} · {review.note}</p>)}</div>}</aside>}
+      {inspectorContent && <aside className="mt-5 hidden sm:block">{inspectorContent}</aside>}
+      {inspectorContent && <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/55 p-0 backdrop-blur-[2px] sm:hidden" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null); }}>
+        <section role="dialog" aria-modal="true" aria-label="Question inspector" className="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-[#D9B27D]/40 bg-white p-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-2xl dark:bg-[#111713]">
+          <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-neutral-200 dark:bg-neutral-700"/>
+          {inspectorContent}
+        </section>
+      </div>}
     </div>}
 
     {tab === "author" && isAdmin && <div className={panel + " space-y-4"}>
