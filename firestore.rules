@@ -437,6 +437,12 @@ service cloud.firestore {
       }
     }
 
+    // The fingerprint registry is a trusted-server uniqueness index; browser
+    // clients must never enumerate or mutate canonical content identities.
+    match /master_question_fingerprints/{fingerprintId} {
+      allow read, write: if false;
+    }
+
     match /achievements/{achievementId} {
       allow get: if isValidId(achievementId) && isSignedIn();
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
