@@ -443,6 +443,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /master_question_fingerprint_meta/{metaId} {
+      allow read, write: if false;
+    }
+
     match /achievements/{achievementId} {
       allow get: if isValidId(achievementId) && isSignedIn();
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
