@@ -161,20 +161,23 @@ test("Google sign-in completes through the Firebase Auth emulator mock OAuth pro
   await page.getByRole("button", { name: /Continue with Google/ }).click();
   const popup = await popupPromise;
   await popup.waitForLoadState("domcontentloaded");
+  await popup.bringToFront();
   await expect(popup.locator("body")).toContainText(/Google/i, { timeout: 15_000 });
 
-  const initialProviderButton = popup.getByRole("button", { name: /sign in with google\.com/i });
-  if (await initialProviderButton.isVisible().catch(() => false)) {
-    await initialProviderButton.click();
-  }
-
-  const inputs = popup.locator("input");
-  await expect(inputs.first()).toBeVisible({ timeout: 15_000 });
-  await inputs.nth(0).fill(`google-auth-${Date.now()}@quizare.test`);
-  if (await inputs.count() > 1) await inputs.nth(1).fill("QUIZARE Google Acceptance");
-  const finish = popup.getByRole("button", { name: /sign in|continue|authorize/i }).last();
-  await expect(finish).toBeVisible();
+  // The Auth emulator first presents its mock account list. Add one account,
+  // then submit the provider-specific mock sign-in action.
+  const addAccount = popup.locator("#add-account-button");
+  await addAccount.scrollIntoViewIfNeeded();
+  await addAccount.click();
+  const emailInput = popup.locator("#email-input");
+  await expect(emailInput).toBeVisible({ timeout: 15_000 });
+  await emailInput.fill(`google-auth-${Date.now()}@quizare.test`);
+  await popup.locator("#display-name-input").fill("QUIZARE Google Acceptance");
+  const finish = popup.getByRole("button", { name: "Sign in with Google.com", exact: true });
+  await finish.scrollIntoViewIfNeeded();
+  await expect(finish).toBeEnabled();
   await finish.click();
+  await expect(popup).toHaveEvent("close").catch(() => undefined);
 
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 20_000 });
