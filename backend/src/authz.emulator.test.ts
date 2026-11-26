@@ -1303,49 +1303,95 @@ test("draft editing resolves published master questions as immutable server-owne
 });
 
 
-test("account suspension recovery resumes a pending cross-system operation exactly once", async () => {
-  const admin = await createActor("suspension_recovery_admin", ["ADMIN"]);
+test("account suspension recovery is fail-closed, preserves provenance and completes idempotently", async () => {
+  const requester = await createActor("suspension_recovery_requester", ["ADMIN"]);
+  const recoveryAdmin = await createActor("suspension_recovery_recovery_admin", ["ADMIN"]);
   const target = await createActor("suspension_recovery_target");
   const operationId = `suspension_partial_${suffix}`;
-  const reason = "Recover after partial synchronization.";
+  const priorReason = "Previous suspension awaiting reinstatement.";
   const stateRef = adminDb.collection("account_security_states").doc(target.uid);
   const operationRef = adminDb.collection("account_security_operations").doc(operationId);
+  const profileRef = adminDb.collection("users").doc(target.uid);
 
-  // Simulate interruption after the durable pending marker and profile block
-  // were written, but before Auth and the completion batch were finished.
+  // Simulate interruption after a reinstatement request was durably recorded.
+  // Auth remains disabled and the profile must remain blocked until recovery
+  // has completed both systems.
+  await adminAuth.updateUser(target.uid, { disabled: true });
   await stateRef.set({
-    uid: target.uid, operationId, targetSuspended: true, reason,
-    status: "PENDING", requestedBy: admin.uid,
+    uid: target.uid, operationId, targetSuspended: false, reason: "",
+    status: "PENDING", requestedBy: requester.uid,
   });
   await operationRef.set({
-    id: operationId, uid: target.uid, targetSuspended: true, reason,
-    requestedBy: admin.uid, status: "PENDING",
+    id: operationId, uid: target.uid, targetSuspended: false, reason: null,
+    requestedBy: requester.uid, status: "PENDING",
   });
-  await adminDb.collection("users").doc(target.uid).set({
-    suspended: true, suspensionSyncStatus: "PENDING", suspensionOperationId: operationId,
+  await profileRef.set({
+    suspended: true, suspensionReason: priorReason,
+    suspensionSyncStatus: "PENDING", suspensionOperationId: operationId,
+    suspensionRequestedBy: requester.uid,
   }, { merge: true });
 
+  // A conflicting suspension request must not hijack the pending reinstatement.
+  const conflict = await request(app).patch(`/v1/admin/users/${target.uid}/suspension`)
+    .set(auth(recoveryAdmin)).send({ suspended: true, reason: "Conflicting suspension request." });
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.body.error.code, "SUSPENSION_OPERATION_PENDING");
+  assert.equal((await stateRef.get()).data()?.operationId, operationId);
+  assert.equal((await profileRef.get()).data()?.suspended, true);
+
+  // A different administrator resumes the original reinstatement.
   const resumed = await request(app).patch(`/v1/admin/users/${target.uid}/suspension`)
-    .set(auth(admin)).send({ suspended: true, reason });
+    .set(auth(recoveryAdmin)).send({ suspended: false });
   assert.equal(resumed.status, 200, JSON.stringify(resumed.body));
   assert.equal(resumed.body.operationId, operationId);
   assert.equal(resumed.body.resumedPendingOperation, true);
-  assert.equal((await adminAuth.getUser(target.uid)).disabled, true);
+  assert.equal((await adminAuth.getUser(target.uid)).disabled, false);
 
   const [completedState, completedOperation, completedProfile] = await Promise.all([
-    stateRef.get(), operationRef.get(), adminDb.collection("users").doc(target.uid).get(),
+    stateRef.get(), operationRef.get(), profileRef.get(),
   ]);
   assert.equal(completedState.data()?.status, "COMPLETED");
   assert.equal(completedOperation.data()?.status, "COMPLETED");
-  assert.equal(completedProfile.data()?.suspended, true);
+  assert.equal(completedState.data()?.requestedBy, requester.uid);
+  assert.equal(completedOperation.data()?.requestedBy, requester.uid);
+  assert.equal(completedState.data()?.completedBy, recoveryAdmin.uid);
+  assert.equal(completedOperation.data()?.completedBy, recoveryAdmin.uid);
+  assert.equal(completedProfile.data()?.suspended, false);
   assert.equal(completedProfile.data()?.suspensionSyncStatus, "SYNCED");
+  assert.equal(completedProfile.data()?.suspensionReason, null);
 
   const repeated = await request(app).patch(`/v1/admin/users/${target.uid}/suspension`)
-    .set(auth(admin)).send({ suspended: true, reason });
+    .set(auth(recoveryAdmin)).send({ suspended: false });
   assert.equal(repeated.status, 200, JSON.stringify(repeated.body));
   assert.equal(repeated.body.alreadyApplied, true);
   assert.equal(repeated.body.operationId, operationId);
 
   const auditEntries = await adminDb.collection("audit_logs").where("targetId", "==", target.uid).get();
-  assert.equal(auditEntries.docs.filter((doc) => doc.data().action === "USER_SUSPENDED").length, 1);
+  assert.equal(auditEntries.docs.filter((doc) => doc.data().action === "USER_REINSTATEMENT_REQUESTED").length, 0);
+  const completionEvents = auditEntries.docs.filter((doc) => doc.data().action === "USER_REINSTATED");
+  assert.equal(completionEvents.length, 1);
+  assert.equal(completionEvents[0]?.data().actorId, recoveryAdmin.uid);
+  assert.ok(auditEntries.docs.some((doc) =>
+    doc.data().action === "USER_REINSTATEMENT_REQUESTED" && doc.data().actorId === requester.uid
+  ));
+});
+
+test("new account reinstatement requests keep an inconsistent profile blocked until synchronization completes", async () => {
+  const admin = await createActor("reinstatement_fail_closed_admin", ["ADMIN"]);
+  const target = await createActor("reinstatement_fail_closed_target");
+  await adminAuth.updateUser(target.uid, { disabled: true });
+  // Deliberately inconsistent precondition: Auth disabled, Firestore profile
+  // currently says not suspended. Starting reinstatement must repair the block
+  // before attempting the cross-system change.
+  await adminDb.collection("users").doc(target.uid).set({
+    suspended: false, suspensionSyncStatus: "SYNCED",
+  }, { merge: true });
+
+  const response = await request(app).patch(`/v1/admin/users/${target.uid}/suspension`)
+    .set(auth(admin)).send({ suspended: false });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  const profile = await adminDb.collection("users").doc(target.uid).get();
+  assert.equal(profile.data()?.suspended, false);
+  assert.equal(profile.data()?.suspensionSyncStatus, "SYNCED");
+  assert.equal((await adminAuth.getUser(target.uid)).disabled, false);
 });
