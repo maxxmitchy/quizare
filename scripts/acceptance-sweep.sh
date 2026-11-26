@@ -28,6 +28,17 @@ run npm run test:e2e:install
 run npm run test:e2e:browser
 run npm run test:e2e
 
+if command -v terraform >/dev/null 2>&1; then
+  run terraform fmt -check -recursive ops/monitoring
+  run terraform fmt -check -recursive ops/backup
+  run terraform -chdir=ops/monitoring init -backend=false
+  run terraform -chdir=ops/monitoring validate
+  run terraform -chdir=ops/backup init -backend=false
+  run terraform -chdir=ops/backup validate
+else
+  echo "SKIP Terraform validation: terraform CLI is not installed."
+fi
+
 if [[ -n "${QUIZARE_SMOKE_ID_TOKEN:-}" ]]; then
   echo
   echo "Running read-only production smoke checks with the supplied short-lived ID token."
