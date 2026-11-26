@@ -252,7 +252,9 @@ test('separate creator, reviewer, moderator and participant browser sessions com
       headers: { Authorization: `Bearer ${await signInForApi(participant)}` },
     });
     expect(masterSearch.status(), await masterSearch.text()).toBe(200);
-    expect(masterSearch.body.questions.some((item: { id: string }) => item.id === masterQuestionId)).toBe(true);
+    const masterSearchBody = await masterSearch.json() as { questions?: Array<{ id: string }> };
+    expect(Array.isArray(masterSearchBody.questions), JSON.stringify(masterSearchBody)).toBe(true);
+    expect(masterSearchBody.questions!.some((item) => item.id === masterQuestionId)).toBe(true);
     await navigate(reviewerSession.page, 'Review');
     await expect(reviewerSession.page.getByRole('heading', { name: 'Review & Moderation Workbench' })).toBeVisible();
     await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible();
