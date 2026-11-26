@@ -35,8 +35,13 @@ async function signOut(page: Page): Promise<void> {
     const navigation = page.getByRole("navigation", { name: "Mobile navigation" });
     if (!(await navigation.isVisible())) await page.getByRole("button", { name: "Open navigation menu" }).click();
     await navigation.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Open navigation menu" })).toBeVisible();
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await expect(page.getByRole("navigation", { name: "Mobile navigation" })
+      .getByRole("button", { name: "Sign in / Register" })).toBeVisible({ timeout: 20_000 });
   } else {
     await page.getByRole("button", { name: "Sign out", exact: true }).last().click();
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible({ timeout: 20_000 });
   }
 }
 
