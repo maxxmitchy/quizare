@@ -315,3 +315,45 @@ The subsequent source-control sweep added preparation artifacts and a small edit
 ### CI evidence caveat for this sweep
 
 GitHub Actions created new CI and Quality Gate runs for the sweep commits, but the latest runs report failed jobs with null step summaries and null log URLs; the job-log retrieval endpoint reports no log blob. A rerun of the CI workflow produced the same metadata-only failure. The available GitHub evidence does not expose a failing command or annotation, so the root cause cannot responsibly be attributed to the source changes or to runner infrastructure. Re-run the full workflows from the operator's GitHub Actions UI or inspect the run details once logs/annotations are available before accepting the code changes. Do not mark this sweep green based on the earlier local 36/36 Playwright result.
+
+
+## 11. Full acceptance and operations sweep — 26 November 2026
+
+This update supersedes older statements in this audit that the production smoke script had not yet been run. The operator subsequently supplied a successful production smoke run against `https://quizare.ai.studio`:
+
+- Frontend/API root: HTTP 200.
+- API liveness: HTTP 200.
+- Firestore readiness: HTTP 200.
+- Authenticated verified profile read: HTTP 200.
+- CORS preflight for the production frontend origin: HTTP 204.
+
+This proves those five read-only checks only. The ID token used during the test was pasted into chat; the operator was instructed to treat it as exposed, refresh the session and never share tokens again. Do not preserve the token in repository artifacts or logs.
+
+### Added to main
+
+- `e2e/auth-acceptance.spec.ts`: emulator browser acceptance for email registration, verification action code, unverified verified-only route denial, verified login, password reset and Google mock OAuth popup.
+- `scripts/recovery-drill.sh` and `backend/scripts/recovery-drill.ts`: emulator-only export/import recovery rehearsal using synthetic linked records across users, quizzes, attempts, answers, results, FairPlay, leaderboard and audit collections. It refuses non-demo project IDs and production credentials.
+- `npm run test:recovery-drill` and CI execution of the emulator recovery drill.
+- `scripts/acceptance-sweep.sh` and `npm run acceptance:sweep`: one-command local acceptance batch including lint, unit tests, rules, Auth/Firestore emulator tests, recovery drill, backend typecheck/tests, build, Playwright, optional Terraform validation and optional read-only production smoke.
+- `ops/backup`: daily 14-day Firestore scheduled-backup Terraform proposal and restore procedure. Not applied; requires explicit billing/cost approval.
+- `ops/monitoring`: HTTPS homepage and API/Firestore readiness uptime checks plus alert policies. Not applied; requires a verified notification channel and owner approval.
+- `scripts/inspect-production-ops.sh` and `npm run ops:inspect-production`: read-only gcloud inspection of backup schedules/READY backups, uptime checks, alert policies and notification channels.
+- `docs/PRODUCTION_ACCEPTANCE_AND_LEGAL_REVIEW.md`: consolidated acceptance evidence, gaps, Nigerian legal and participant-safeguard review.
+- Corrected the operations runbook to reflect Firestore scheduled-backup restore constraints: restore creates a new database in the same project/location; it does not overwrite the source or restore cross-project. Security Rules and TTL policies are not included and must be reapplied/verified.
+
+### Important remaining limits
+
+- The new browser auth suite and emulator recovery drill have been committed but have not yet produced a successful local/CI run in the evidence available to this assistant.
+- The Auth emulator's Google mock flow is not a substitute for a real production Google OAuth sign-in.
+- A real production email verification and password-reset email delivery test is still required.
+- Existing competition emulator coverage exercises registration through official result publication, reconnect/timeouts, FairPlay explanation/decision, disqualification, tie resolution and auditability. It does not implement a second-stage appeal after disqualification; this remains an explicit product gap.
+- No production Firestore backup schedule has been confirmed, no managed production backup has been restored, and no recovery database has been connected to an isolated API.
+- No Cloud Monitoring Terraform has been applied; no alert notification delivery has been confirmed; no on-call or budget alert has been evidenced.
+- The serving runtime and effective service identity still need live confirmation. Source documentation alone is not runtime evidence.
+- Nigerian counsel has not signed off the privacy notice, cross-border transfer basis for the documented `europe-west3` Firestore database, child/age policy, processor agreements, data retention, breach response or competition terms.
+
+### CI status
+
+Latest GitHub Actions CI and Quality Gate runs continue to report failed jobs, but the GitHub integration returns no job steps, null log URLs and no downloadable log blobs. The available check-run records contain one annotation each, but the annotations endpoint is not accessible through the available GitHub integration. The root cause remains unknown. Do not attribute these failures to the new code or call the sweep green until the operator runs `npm run acceptance:sweep` locally or obtains usable CI logs.
+
+**Updated decision: NOT YET READY for an external pilot.** The five production smoke checks are green; the broader authentication, competition, recovery, monitoring and legal gates remain open as described in `docs/PRODUCTION_ACCEPTANCE_AND_LEGAL_REVIEW.md`. No production deployment, backup schedule, restore, monitoring apply, billing change or live data mutation was performed.
