@@ -749,6 +749,21 @@ test("master-question review is independent, version-bound and publication is ad
   const submitted = await submit(questionId);
   assert.equal(submitted.status, 200);
   assert.equal(submitted.body.question.reviewState, "PENDING_REVIEW");
+  const participantEditorialList = await request(app).get("/v1/master-questions/admin/list").set(auth(participant));
+  assert.equal(participantEditorialList.status, 403);
+  const reviewerQueue = await request(app).get("/v1/master-questions/admin/list").set(auth(reviewer));
+  assert.equal(reviewerQueue.status, 200);
+  assert.ok(reviewerQueue.body.questions.some((item: { id: string }) => item.id === questionId));
+  assert.equal(reviewerQueue.body.questions.some((item: { id: string }) => item.id === selfAuthoredId), false);
+  const reviewerDetail = await request(app).get(`/v1/master-questions/${questionId}/admin-detail`).set(auth(reviewer));
+  assert.equal(reviewerDetail.status, 200);
+  assert.equal("correctOptionIds" in reviewerDetail.body, false);
+  const reviewerOwnDetail = await request(app).get(`/v1/master-questions/${selfAuthoredId}/admin-detail`).set(auth(reviewer));
+  assert.equal(reviewerOwnDetail.status, 404);
+  const adminEditorialDetail = await request(app).get(`/v1/master-questions/${questionId}/admin-detail`).set(auth(admin));
+  assert.equal(adminEditorialDetail.status, 200);
+  assert.deepEqual(adminEditorialDetail.body.correctOptionIds, ["option_a"]);
+
   const wrongVersion = await request(app).post(`/v1/master-questions/${questionId}/review`)
     .set(auth(reviewer)).send({ questionVersion: 2, decision: "APPROVED", note: "Reviewing wrong version." });
   assert.equal(wrongVersion.status, 409);
@@ -790,6 +805,9 @@ test("master-question review is independent, version-bound and publication is ad
   assert.equal(published.status, 200);
   assert.equal(published.body.question.publicationState, "PUBLISHED");
   assert.equal(published.body.question.publishedVersion, 1);
+  const publishedQueue = await request(app).get("/v1/master-questions/admin/list").query({ status: "PUBLISHED" }).set(auth(admin));
+  assert.ok(publishedQueue.body.questions.some((item: { id: string }) => item.id === questionId));
+
   assert.equal("correctOptionIds" in published.body.question, false);
 
   const nonCommercialId = await create(admin, {
