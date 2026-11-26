@@ -53,6 +53,13 @@ export class MasterQuestionImportStore {
     return { batchId: input.batchId, counts };
   }
 
+  async listBatches(limit = 50): Promise<Array<Record<string, unknown>>> {
+    const safeLimit = Number.isSafeInteger(limit) ? Math.max(1, Math.min(100, limit)) : 50;
+    const snapshot = await this.db.collection("master_question_imports")
+      .orderBy("createdAt", "desc").limit(safeLimit).get();
+    return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+  }
+
   async getBatch(batchId: string): Promise<StoredImportBatch | null> {
     if (!/^mqi_[a-f0-9]{32}$/.test(batchId)) return null;
     const batchRef = this.db.collection("master_question_imports").doc(batchId);
