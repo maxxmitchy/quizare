@@ -254,6 +254,17 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await expect(participantSession.page.getByRole('heading', {
       name: 'Which option is the updated verified answer for this role acceptance journey?',
     })).toBeVisible({ timeout: 20_000 });
+    const activeAttempt = await db.collection('quiz_attempts')
+      .where('quizId', '==', quizIdHolder.value).where('userId', '==', participant.uid).get();
+    expect(activeAttempt.size).toBe(1);
+    const activeAttemptId = activeAttempt.docs[0].id;
+    const participantToken = await signInForApi(participant);
+    for (let index = 0; index < 3; index += 1) {
+      const focusLoss = await request.post(`/v1/attempts/${activeAttemptId}/focus-loss`, {
+        headers: { Authorization: `Bearer ${participantToken}` },
+      });
+      expect(focusLoss.status(), await focusLoss.text()).toBe(204);
+    }
     await participantSession.page.getByRole('button', { name: /Option B/ }).click();
     // The second question has a hard 10-second server timer. On slower tablet
     // runs it can time out before Playwright paints its heading, so assert the
@@ -273,7 +284,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     const savedResult = await db.collection('quiz_results').doc(attemptId).get();
     expect(savedResult.exists).toBe(true);
     expect(savedResult.data()?.score).toBe(10);
-    expect(savedResult.data()?.completionStatus).toBe('PENDING_VERIFICATION');
+    expect(savedResult.data()?.completionStatus).toBe('UNDER_REVIEW');
 
     // Moderator: close the competition, verify the submitted result and publish.
     await navigate(moderatorSession.page, 'Discover');
@@ -284,12 +295,37 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await moderatorSession.page.getByRole('button', { name: 'Close competition', exact: true }).click();
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('COMPLETED');
-    const reviewNote = moderatorSession.page.getByPlaceholder('Record the evidence and reason for your decision…');
-    await expect(reviewNote).toBeVisible({ timeout: 15_000 });
-    await reviewNote.fill('Verified the submitted answers and timeout record.');
-    await moderatorSession.page.getByRole('button', { name: 'Clear and verify', exact: true }).click();
+    // Participant: submit context through the actual result appeal interface.
+    await navigate(participantSession.page, 'Discover');
+    await participantSession.page.getByLabel('Search challenges').fill(title);
+    await participantSession.page.getByRole('button', { name: `Open ${title}` }).click();
+    await navigate(participantSession.page, 'Rankings');
+    await expect(participantSession.page.getByRole('heading', { name: 'Your competition result' })).toBeVisible();
+    await expect(participantSession.page.getByText(/human FairPlay review/i)).toBeVisible();
+    const appealNote = participantSession.page.getByPlaceholder('Explain any circumstances the moderator should consider…');
+    await appealNote.fill('I experienced an unstable connection during the timed attempt; please review the session context.');
+    await participantSession.page.getByRole('button', { name: 'Submit appeal', exact: true }).click();
+    await expect(participantSession.page.getByText('Your appeal has been submitted for moderator consideration.')).toBeVisible();
+    await expect.poll(async () => (await db.collection('fairplay_cases').doc(`fp_${attemptId}`).get()).data()?.status)
+      .toBe('APPEAL_SUBMITTED');
+
+    // Moderator: inspect the participant's appeal and make a documented human decision.
+    await navigate(moderatorSession.page, 'Review');
+    await moderatorSession.page.getByRole('button', { name: /FairPlay/ }).click();
+    await expect(moderatorSession.page.getByText('Participant appeal:', { exact: false })).toBeVisible();
+    const fairPlayDecision = moderatorSession.page.getByLabel('Moderator FairPlay decision note for RoleParticipant');
+    await fairPlayDecision.fill('Reviewed the appeal and session evidence; reinstate the participant result.');
+    await moderatorSession.page.getByRole('button', { name: 'Clear & Reinstate', exact: true }).click();
     await expect.poll(async () => (await db.collection('quiz_results').doc(attemptId).get()).data()?.completionStatus)
       .toBe('VERIFIED');
+    await expect.poll(async () => (await db.collection('fairplay_cases').doc(`fp_${attemptId}`).get()).data()?.status)
+      .toBe('CLEARED');
+
+    // Return to the trusted results workspace and publish the moderator-verified result.
+    await navigate(moderatorSession.page, 'Discover');
+    await moderatorSession.page.getByLabel('Search challenges').fill(title);
+    await moderatorSession.page.getByRole('button', { name: `Open ${title}` }).click();
+    await navigate(moderatorSession.page, 'Rankings');
     await moderatorSession.page.getByRole('button', { name: 'Finalize results', exact: true }).click();
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('RESULTS_FINALIZED');
