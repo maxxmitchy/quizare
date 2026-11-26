@@ -1,0 +1,151 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const authEmulator = "http://127.0.0.1:9099";
+const projectId = "demo-quizare";
+const apiKey = "demo-api-key";
+const initialPassword = "Quizare-Auth-Acceptance-2026!";
+const resetPassword = "Quizare-Reset-Acceptance-2026!";
+
+type OobCode = { email: string; oobCode: string; oobLink: string; requestType: string };
+
+async function openAuth(page: Page): Promise<void> {
+  await page.goto("/");
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await page.getByRole("navigation", { name: "Mobile navigation" })
+      .getByRole("button", { name: "Sign in / Register" }).click();
+  } else {
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  }
+  await expect(page.getByRole("dialog")).toBeVisible();
+}
+
+async function signOut(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+    const menu = page.getByRole("button", { name: "Open navigation menu" });
+    if (await menu.isVisible()) await menu.click();
+    await page.getByRole("navigation", { name: "Mobile navigation" })
+      .getByRole("button", { name: "Sign out", exact: true }).click();
+  } else {
+    await page.getByRole("button", { name: "Sign out", exact: true }).last().click();
+  }
+}
+
+async function waitForOobCode(page: Page, email: string, requestType: string): Promise<OobCode> {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const response = await page.request.get(`${authEmulator}/emulator/v1/projects/${projectId}/oobCodes`);
+    expect(response.ok(), await response.text()).toBeTruthy();
+    const payload = await response.json() as { oobCodes?: OobCode[] };
+    const match = payload.oobCodes?.find((item) =>
+      item.email.toLowerCase() === email.toLowerCase() && item.requestType === requestType
+    );
+    if (match) return match;
+    await page.waitForTimeout(200);
+  }
+  throw new Error(`Timed out waiting for Firebase Auth emulator ${requestType} code for ${email}.`);
+}
+
+async function applyOobLink(page: Page, code: OobCode, newPassword?: string): Promise<void> {
+  const actionUrl = new URL(code.oobLink);
+  if (newPassword) actionUrl.searchParams.set("newPassword", newPassword);
+  const response = await page.request.get(actionUrl.toString());
+  expect(response.ok(), await response.text()).toBeTruthy();
+  const payload = await response.json() as { authEmulator?: { success?: string }; error?: unknown };
+  expect(payload.authEmulator?.success).toBeTruthy();
+}
+
+async function signInWithPassword(page: Page, email: string, password: string): Promise<void> {
+  await openAuth(page);
+  await page.getByLabel("Email Address").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in with Email" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await expect(page.getByRole("navigation", { name: "Mobile navigation" })
+      .getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 20_000 });
+  } else {
+    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 20_000 });
+  }
+}
+
+test("email registration, verification gate, login and password recovery complete end to end", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const email = `auth-acceptance-${suffix}@quizare.test`;
+  const displayName = `Auth Acceptance ${suffix}`;
+
+  await openAuth(page);
+  await page.getByRole("button", { name: "Register", exact: true }).click();
+  await page.getByLabel("Full Name").fill(displayName);
+  await page.getByLabel("Email Address").fill(email);
+  await page.getByLabel("Password").fill(initialPassword);
+  await page.getByRole("button", { name: "Create Account" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText(displayName).first()).toBeVisible({ timeout: 20_000 });
+
+  // Registration must not silently grant access to verified-only workflows.
+  const signInResponse = await page.request.post(
+    `${authEmulator}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,
+    { data: { email, password: initialPassword, returnSecureToken: true } },
+  );
+  expect(signInResponse.ok(), await signInResponse.text()).toBeTruthy();
+  const credentials = await signInResponse.json() as { idToken: string; emailVerified: boolean };
+  expect(credentials.emailVerified).toBe(false);
+  const protectedAttempt = await page.request.post("/v1/quizzes", {
+    headers: { Authorization: `Bearer ${credentials.idToken}` },
+    data: {},
+  });
+  expect(protectedAttempt.status()).toBe(403);
+  expect((await protectedAttempt.json()).error.code).toBe("EMAIL_VERIFICATION_REQUIRED");
+
+  const verificationCode = await waitForOobCode(page, email, "VERIFY_EMAIL");
+  await applyOobLink(page, verificationCode);
+  await signOut(page);
+  await signInWithPassword(page, email, initialPassword);
+  await expect(page.getByText("Email verified", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+
+  await signOut(page);
+  await openAuth(page);
+  await page.getByRole("button", { name: "Recover", exact: true }).click();
+  await page.getByLabel("Email Address").fill(email);
+  await page.getByRole("button", { name: "Send Recovery Email" }).click();
+  await expect(page.getByText("Password reset link sent if an account matches that address.")).toBeVisible();
+  const resetCode = await waitForOobCode(page, email, "PASSWORD_RESET");
+  await applyOobLink(page, resetCode, resetPassword);
+
+  await signInWithPassword(page, email, resetPassword);
+  await expect(page.getByText(displayName).first()).toBeVisible();
+  await testInfo.attach("auth-acceptance-summary.txt", {
+    body: Buffer.from("Passed: email registration, unverified-account restriction, email verification, email/password login, password reset and login with the reset password. Google OAuth is covered by the separate popup test."),
+    contentType: "text/plain",
+  });
+});
+
+test("Google sign-in completes through the Firebase Auth emulator mock OAuth provider", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 1440) < 1280, "Google OAuth popup acceptance runs in the desktop browser project.");
+  test.setTimeout(60_000);
+
+  await openAuth(page);
+  const popupPromise = page.waitForEvent("popup");
+  await page.getByRole("button", { name: /Continue with Google/ }).click();
+  const popup = await popupPromise;
+  await popup.waitForLoadState("domcontentloaded");
+  await expect(popup.locator("body")).toContainText(/Google/i, { timeout: 15_000 });
+
+  const initialProviderButton = popup.getByRole("button", { name: /sign in with google\.com/i });
+  if (await initialProviderButton.isVisible().catch(() => false)) {
+    await initialProviderButton.click();
+  }
+
+  const inputs = popup.locator("input");
+  await expect(inputs.first()).toBeVisible({ timeout: 15_000 });
+  await inputs.nth(0).fill(`google-auth-${Date.now()}@quizare.test`);
+  if (await inputs.count() > 1) await inputs.nth(1).fill("QUIZARE Google Acceptance");
+  const finish = popup.getByRole("button", { name: /sign in|continue|authorize/i }).last();
+  await expect(finish).toBeVisible();
+  await finish.click();
+
+  await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 20_000 });
+});
