@@ -87,7 +87,7 @@ async function signInWithPassword(page: Page, email: string, password: string): 
   await expectSignedIn(page);
 }
 
-test("email registration, verification gate, login and password recovery complete end to end", async ({ page }, testInfo) => {
+test("email registration, verification gate, login and password recovery complete end to end", async ({ page, request }, testInfo) => {
   test.setTimeout(90_000);
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
   const email = `auth-acceptance-${suffix}@quizare.test`;
@@ -110,7 +110,7 @@ test("email registration, verification gate, login and password recovery complet
   const credentials = await signInResponse.json() as { idToken: string; emailVerified: boolean };
   expect(signInResponse.ok(), JSON.stringify(credentials)).toBeTruthy();
   expect(await lookupEmailVerified(page, credentials.idToken)).toBe(false);
-  const protectedAttempt = await page.request.post("/v1/quizzes", {
+  const protectedAttempt = await request.post("/v1/quizzes", {
     headers: { Authorization: `Bearer ${credentials.idToken}` },
     data: {},
   });
@@ -128,7 +128,7 @@ test("email registration, verification gate, login and password recovery complet
   const verifiedCredentials = await verifiedLogin.json() as { idToken: string };
   expect(verifiedLogin.ok(), JSON.stringify(verifiedCredentials)).toBeTruthy();
   expect(await lookupEmailVerified(page, verifiedCredentials.idToken)).toBe(true);
-  const verifiedProtectedAttempt = await page.request.post("/v1/quizzes", {
+  const verifiedProtectedAttempt = await request.post("/v1/quizzes", {
     headers: { Authorization: `Bearer ${verifiedCredentials.idToken}` },
     data: {},
   });
