@@ -67,6 +67,7 @@ const setup = () => {
   const db = new FakeDb();
   db.seed("question_taxonomy/pharmacy", node("pharmacy", "SUBJECT", null));
   db.seed("question_taxonomy/pharmacology", node("pharmacology", "TOPIC", "pharmacy"));
+  db.seed("master_question_fingerprint_meta/registry", { backfillComplete: true });
   const record: CanonicalQuestionRecord = {
     id: "master_question_001", version: 1, ...draft(),
     reviewState: "CHANGES_REQUESTED", publicationState: "UNPUBLISHED",
