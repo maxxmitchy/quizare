@@ -274,6 +274,12 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(typeof appealedCase?.appealNote, "string");
   assert.equal((await adminDb.collection("quiz_results").doc(attemptId).get()).data()?.appealNote,
     "I completed this attempt myself and request a review of the timing evidence.");
+  const otherParticipantAppeal = await request(app).post(`/v1/results/attempts/${attemptId}/appeal`)
+    .set(auth(secondParticipant)).send({
+      reason: "I am not the owner of this attempt and should not be able to appeal it.",
+    });
+  assert.equal(otherParticipantAppeal.status, 404);
+  assert.equal(otherParticipantAppeal.body.error.code, "APPEAL_NOT_FOUND");
 
   const resultReview = await request(app).post(`/v1/results/quizzes/${quizId}/attempts/${attemptId}/review`)
     .set(auth(moderator)).send({
@@ -284,6 +290,12 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(resultReview.body.completionStatus, "VERIFIED");
   assert.equal((await fairPlayRef.get()).data()?.status, "CLEARED_BY_MODERATOR");
   assert.equal((await fairPlayRef.get()).data()?.resolvedBy, moderator.uid);
+  const closedAppeal = await request(app).post(`/v1/results/attempts/${attemptId}/appeal`)
+    .set(auth(participant)).send({
+      reason: "I am trying to submit another appeal after the moderator has resolved the case.",
+    });
+  assert.equal(closedAppeal.status, 409);
+  assert.equal(closedAppeal.body.error.code, "APPEAL_CLOSED");
 
   const secondResultReview = await request(app).post(`/v1/results/quizzes/${quizId}/attempts/${secondAttemptId}/review`)
     .set(auth(moderator)).send({
