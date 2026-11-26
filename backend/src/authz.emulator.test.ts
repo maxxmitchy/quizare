@@ -675,7 +675,7 @@ test("canonical master-question authoring API is administrator-only and preserve
   const revision = await request(app).post("/v1/master-questions/" + questionId + "/revisions")
     .set(auth(admin)).send({
       expectedVersion: 1,
-      draft: { ...draft, explanation: "Paracetamol is an analgesic used for mild to moderate pain." },
+      draft: { ...returnedDraft, explanation: "This medicine reduces gastric acid secretion by inhibiting the proton pump." },
       correctOptionIds: ["option_b"],
       changeSummary: "Clarified the explanation for learners",
     });
@@ -915,7 +915,11 @@ test("master-question review is independent, version-bound and publication is ad
   assert.equal(blockedRightsPublication.status, 422);
   assert.equal(blockedRightsPublication.body.error.code, "QUESTION_NOT_PUBLISHABLE");
 
-  const returnedId = await create(admin);
+  const returnedDraft: CanonicalQuestionDraft = {
+    ...draft,
+    stem: "Which medicine is used to reduce stomach acid production by blocking proton pumps?",
+  };
+  const returnedId = await create(admin, draft.provenance, returnedDraft);
   assert.equal((await submit(returnedId)).status, 200);
   const returned = await request(app).post(`/v1/master-questions/${returnedId}/review`)
     .set(auth(reviewer)).send({ questionVersion: 1, decision: "CHANGES_REQUESTED", note: "Clarify the clinical rationale." });
