@@ -35,6 +35,7 @@ async function main() {
   let skipped = 0;
   let cursor: FirebaseFirestore.QueryDocumentSnapshot | null = null;
   const collisionExamples: string[] = [];
+  const seenFingerprints = new Map<string, string>();
 
   process.stdout.write(`Master-question fingerprint backfill · ${projectId}/${databaseId} · ${apply ? "APPLY" : "DRY RUN"}\n`);
   if (!apply) process.stdout.write("Dry run only. Re-run with --apply to write fingerprint fields and registry documents.\n");
@@ -64,7 +65,17 @@ async function main() {
       const fingerprintRef = db.collection("master_question_fingerprints").doc(fingerprint);
 
       if (!apply) {
-        planned += 1;
+        const seenOwner = seenFingerprints.get(fingerprint);
+        const existingIndex = await fingerprintRef.get();
+        const indexedOwner = existingIndex.exists ? existingIndex.data()?.questionId : null;
+        const owner = typeof indexedOwner === "string" ? indexedOwner : seenOwner;
+        if ((owner && owner !== doc.id) || (seenOwner && seenOwner !== doc.id)) {
+          collisions += 1;
+          if (collisionExamples.length < 25) collisionExamples.push(doc.id + " duplicates " + String(owner) + " → " + fingerprint);
+        } else {
+          planned += 1;
+        }
+        seenFingerprints.set(fingerprint, owner && owner !== doc.id ? owner : doc.id);
         continue;
       }
 
