@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, FileUp, Loader2, Plus, RefreshCw, Search, Upload, X } from "lucide-react";
+import { Check, FileUp, Loader2, Plus, RefreshCw, Search, SlidersHorizontal, Upload, X } from "lucide-react";
 import {
   createMasterQuestionDraft, decideMasterQuestionReview, fetchMasterQuestionAdminDetail,
   fetchMasterQuestionImportBatch, fetchMasterQuestionImportBatches,
@@ -28,6 +28,7 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
   const [rows, setRows] = useState<ApiMasterQuestionAdminRow[]>([]);
   const [nodes, setNodes] = useState<ApiQuestionTaxonomyNode[]>([]);
   const [status, setStatus] = useState("ALL");
+  const [subjectFilter, setSubjectFilter] = useState("ALL");
   const [query, setQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -61,11 +62,15 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
   }, [status, appliedQuery]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const handle = window.setTimeout(() => setAppliedQuery(query.trim()), 280);
+    return () => window.clearTimeout(handle);
+  }, [query]);
   const loadMore = () => { if (nextCursor && !busy) void refresh(nextCursor, true); };
   const subjects = useMemo(() => nodes.filter((n) => n.level === "SUBJECT"), [nodes]);
   const topics = useMemo(() => nodes.filter((n) => n.level === "TOPIC" && n.parentId === draft.taxonomy.subjectId), [nodes, draft.taxonomy.subjectId]);
   const subtopics = useMemo(() => nodes.filter((n) => n.level === "SUBTOPIC" && n.parentId === draft.taxonomy.topicId), [nodes, draft.taxonomy.topicId]);
-  const visibleRows = rows;
+  const visibleRows = useMemo(() => subjectFilter === "ALL" ? rows : rows.filter((row) => row.taxonomy.subjectId === subjectFilter), [rows, subjectFilter]);
 
   const openQuestion = async (row: ApiMasterQuestionAdminRow, startNewRevision = false) => {
     setBusy(true); setError(""); setSuccess("");
@@ -205,16 +210,36 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
     : [{ id: "library" as const, label: "Question library" }, { id: "author" as const, label: "Create / edit" }, { id: "review" as const, label: "Awaiting review" }, { id: "imports" as const, label: "Bulk CSV import" }];
 
   return <section className="space-y-5">
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <header className="flex items-start justify-between gap-3">
       <div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A672F] dark:text-[#F3B76B]">QUIZARE / MASTER QUESTION POOL</p><h2 className="mt-1 font-display text-2xl font-semibold">Canonical question operations</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-neutral-500">Create sourced questions, preserve immutable versions, obtain independent review, and publish only approved content with traceable rights.</p></div>
-      <button type="button" onClick={() => void refresh()} disabled={busy} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-neutral-200 px-3 text-xs font-semibold dark:border-neutral-700"><RefreshCw className={busy ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} /> Refresh</button>
+      <button type="button" onClick={() => void refresh()} disabled={busy} aria-label="Refresh question pool" title="Refresh question pool" className="mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-[#172D29] transition hover:bg-neutral-50 disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"><RefreshCw className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"} /></button>
     </header>
     {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
     {success && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{success}</div>}
     <nav className="flex gap-1 overflow-x-auto rounded-xl bg-neutral-100 p-1 dark:bg-neutral-900">{tabs.map((item) => <button key={item.id} type="button" onClick={() => { setTab(item.id); setError(""); if (item.id === "imports") void loadImportBatches(); }} className={"shrink-0 rounded-lg px-3 py-2 text-xs font-semibold " + (tab === item.id ? "bg-white text-[#172D29] shadow-sm dark:bg-neutral-800 dark:text-white" : "text-neutral-500")}>{item.label}</button>)}</nav>
 
-    {tab === "library" && <div className={panel}>
-      <div className="flex flex-col gap-2 sm:flex-row"><div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"/><input className={field + " pl-9"} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") setAppliedQuery(query.trim()); }} placeholder="Search stems, IDs or tags" aria-label="Search canonical questions"/></div><button type="button" onClick={() => setAppliedQuery(query.trim())} className="rounded-xl border border-neutral-200 px-3 text-xs font-semibold dark:border-neutral-700">Search</button><select className={field + " sm:max-w-56"} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Question editorial status"><option value="ALL">All statuses</option>{["DRAFT","PENDING_REVIEW","CHANGES_REQUESTED","APPROVED","REJECTED","PUBLISHED"].map((s) => <option key={s}>{s}</option>)}</select><button type="button" onClick={() => { setSelected(null); setEditingId(null); setDraft(initialDraft()); setCorrectIds(["option_a"]); setChangeSummary("Initial editorial draft"); setTab("author"); }} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Plus className="h-4 w-4"/> New question</button></div>
+    {tab === "library" && <div className={panel + " space-y-4"}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-sm font-bold tracking-[-0.01em] text-[#172D29] dark:text-white">Question library</h3>
+          <p className="mt-1 text-[11px] leading-4 text-neutral-500">Search, inspect and manage approved canonical content</p>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#EAF2EC] px-2.5 py-1.5 text-[9px] font-bold tracking-wide text-[#356B4D] dark:bg-emerald-950/40 dark:text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-[#5D9B70]"/> LIVE LIBRARY</span>
+      </div>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"/>
+        <input className={field + " h-10 rounded-xl bg-[#FCFCFA] pl-10 pr-10 text-xs placeholder:text-neutral-400 dark:bg-[#0D1410]"} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by question, ID, subject or tag…" aria-label="Search canonical questions"/>
+        {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-lg leading-none text-neutral-400 hover:text-neutral-700">×</button>}
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px] gap-2">
+        <select className={field + " h-10 min-w-0 rounded-xl bg-[#FCFCFA] text-[11px] text-neutral-600 dark:bg-[#0D1410]"} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status"><option value="ALL">All statuses</option>{["DRAFT","PENDING_REVIEW","CHANGES_REQUESTED","APPROVED","REJECTED","PUBLISHED"].map((s) => <option key={s} value={s}>{s.replaceAll("_"," ").toLowerCase().replace(/\b\w/g,(c)=>c.toUpperCase())}</option>)}</select>
+        <select className={field + " h-10 min-w-0 rounded-xl bg-[#FCFCFA] text-[11px] text-neutral-600 dark:bg-[#0D1410]"} value={subjectFilter} onChange={(e) => setSubjectFilter(e.target.value)} aria-label="Filter by subject"><option value="ALL">All subjects</option>{subjects.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select>
+        <button type="button" onClick={() => { setStatus("ALL"); setSubjectFilter("ALL"); setQuery(""); }} aria-label="Clear filters" title="Clear filters" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-500 transition hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900"><SlidersHorizontal className="h-4 w-4"/></button>
+      </div>
+      <div className="flex items-center justify-between text-[10px] text-neutral-400">
+        <span>{visibleRows.length} {visibleRows.length === 1 ? "question" : "questions"} in this view</span>
+        <button type="button" onClick={() => void refresh()} disabled={busy} className="inline-flex items-center gap-1.5 font-semibold text-[#52665C] hover:text-[#172D29] disabled:opacity-50 dark:text-neutral-300"><RefreshCw className={busy ? "h-3 w-3 animate-spin" : "h-3 w-3"}/> Sync list</button>
+      </div>
       <div className="mt-4 divide-y divide-neutral-100 dark:divide-neutral-800">{visibleRows.map((row) => <article key={row.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2 text-[9px] font-bold uppercase tracking-wide text-neutral-400"><span>{row.reviewState.replaceAll("_"," ")}</span><span>·</span><span>{row.publicationState}</span><span>·</span><span>v{row.version}</span><span>·</span><span>{row.difficulty}</span></div><p className="mt-1 text-xs font-semibold leading-5 text-[#172D29] dark:text-white">{row.stem}</p><p className="mt-1 text-[10px] text-neutral-400">{row.id} · {row.provenance.sourceTitle} · {row.provenance.rightsState}</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={() => void openQuestion(row)} className="rounded-lg border border-neutral-200 px-3 py-2 text-[10px] font-semibold dark:border-neutral-700">Inspect</button>{row.reviewState === "DRAFT" && (row.publicationState === "UNPUBLISHED" || (row.publicationState === "PUBLISHED" && row.publishedVersion != null && row.publishedVersion < row.version)) && <button type="button" onClick={() => void submitForReview(row)} disabled={busy} className="rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Submit for review</button>}{row.reviewState === "APPROVED" && row.publicationState === "PUBLISHED" && row.publishedVersion === row.version && <button type="button" onClick={() => void openQuestion(row, true)} disabled={busy} className="rounded-lg border border-[#D9B27D] px-3 py-2 text-[10px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">New revision</button>}{row.reviewState === "APPROVED" && (row.publicationState === "UNPUBLISHED" || (row.publicationState === "PUBLISHED" && Number(row.publishedVersion) < row.version)) && <button type="button" onClick={() => void publish(row)} disabled={busy} className="rounded-lg bg-emerald-700 px-3 py-2 text-[10px] font-semibold text-white">Publish</button>}</div></article>)}{!visibleRows.length && <p className="py-8 text-center text-xs text-neutral-500">{busy ? "Loading editorial records…" : "No canonical questions match this view."}</p>}</div>
       {nextCursor && <div className="flex justify-center pt-3"><button type="button" onClick={loadMore} disabled={busy} className="rounded-lg border border-neutral-200 px-4 py-2 text-xs font-semibold disabled:opacity-40 dark:border-neutral-700">{busy ? "Loading…" : "Load more questions"}</button></div>}
       {selected && !reviewerOnly && <aside className="mt-5 rounded-xl border border-[#D9B27D]/50 bg-[#FBF7EF] p-4 dark:border-white/10 dark:bg-[#171A14]"><div className="flex items-start justify-between gap-3"><div><p className="text-[9px] font-bold uppercase tracking-wide text-neutral-500">EDITORIAL INSPECTOR · VERSION {selected.question.version}</p><h3 className="mt-1 text-sm font-semibold">{selected.version.content.stem}</h3><p className="mt-1 text-[10px] text-neutral-500">{selected.question.id} · {selected.question.reviewState} · {selected.question.publicationState}</p></div><button type="button" onClick={()=>setSelected(null)} aria-label="Close question inspector"><X className="h-4 w-4"/></button></div><div className="mt-3 grid gap-3 sm:grid-cols-2"><div><p className="text-[9px] font-bold uppercase text-neutral-400">Options</p>{selected.version.content.options.map((o)=><p key={o.id} className="mt-1 text-xs">{o.id}. {o.text} {selected.correctOptionIds?.includes(o.id) ? <strong className="text-emerald-700">· Correct</strong> : null}</p>)}</div><div><p className="text-[9px] font-bold uppercase text-neutral-400">Explanation and source</p><p className="mt-1 text-xs leading-5">{selected.version.content.explanation}</p><p className="mt-2 text-[10px] text-neutral-500">{selected.version.provenance.sourceTitle} · {selected.version.provenance.rightsState}</p>{selected.version.provenance.sourceReference && <p className="text-[10px] text-neutral-500">{selected.version.provenance.sourceReference}</p>}</div></div>{selected.reviews.length>0 && <div className="mt-3 border-t border-[#D9B27D]/30 pt-3"><p className="text-[9px] font-bold uppercase text-neutral-400">Review history</p>{selected.reviews.map((review)=><p key={review.id} className="mt-1 text-[10px] text-neutral-600 dark:text-neutral-300">{review.decision} · {review.note}</p>)}</div>}</aside>}
