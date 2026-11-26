@@ -332,8 +332,12 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('RESULTS_FINALIZED');
 
-    // Participant: only now can the official placement be opened.
-    await participantSession.page.getByRole('button', { name: 'Check published results', exact: true }).click();
+    // Participant: reopen the competition after publication so the participant
+    // session refreshes its quiz status and loads the official leaderboard view.
+    await navigate(participantSession.page, 'Discover');
+    await participantSession.page.getByLabel('Search challenges').fill(title);
+    await participantSession.page.getByRole('button', { name: `Open ${title}` }).click();
+    await navigate(participantSession.page, 'Rankings');
     await expect(participantSession.page.getByRole('heading', { name: 'The podium' })).toBeVisible();
     await expect(participantSession.page.getByRole('region', { name: 'Your official placement' })).toBeVisible();
   } finally {
