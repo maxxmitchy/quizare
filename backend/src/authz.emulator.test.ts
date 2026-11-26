@@ -675,7 +675,7 @@ test("canonical master-question authoring API is administrator-only and preserve
   const revision = await request(app).post("/v1/master-questions/" + questionId + "/revisions")
     .set(auth(admin)).send({
       expectedVersion: 1,
-      draft: { ...returnedDraft, explanation: "This medicine reduces gastric acid secretion by inhibiting the proton pump." },
+      draft: { ...draft, explanation: "Paracetamol is an analgesic used for mild to moderate pain." },
       correctOptionIds: ["option_b"],
       changeSummary: "Clarified the explanation for learners",
     });
