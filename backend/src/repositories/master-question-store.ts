@@ -1,4 +1,5 @@
 import type { Firestore } from "firebase-admin/firestore";
+import { buildMasterQuestionSearchTokens } from "../domain/master-question-search.js";
 import {
   validateCanonicalQuestionDraft,
   validateCanonicalQuestionIdentity,
@@ -100,6 +101,7 @@ export class MasterQuestionStore {
       version: 1,
       ...content,
       provenance,
+      searchTokens: buildMasterQuestionSearchTokens(content, provenance),
       reviewState: "DRAFT",
       publicationState: "UNPUBLISHED",
       createdAtMs,

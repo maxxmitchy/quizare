@@ -924,3 +924,71 @@ test("master-question CSV import preview is administrator-only and never creates
   assert.equal(safeReadAfterStage.body.rows.every((row: { status: string }) => row.status === "STAGED"), true);
   assert.equal(safeReadAfterStage.body.rows.some((row: Record<string, unknown>) => "correctOptionIds" in row), false);
 });
+
+
+test("master-question indexed search exposes only published immutable versions without answer keys", async () => {
+  const participant = await createActor("master_search_participant");
+  const reviewer = await createActor("master_search_reviewer", ["REVIEWER"]);
+  const admin = await createActor("master_search_admin", ["ADMIN"]);
+  const subjectId = "ms_subject_" + suffix;
+  const topicId = "ms_topic_" + suffix;
+  await adminDb.collection("question_taxonomy").doc(subjectId).set({
+    id: subjectId, name: "Pharmacy", slug: "pharmacy-" + suffix,
+    level: "SUBJECT", parentId: null, active: true, sortOrder: 1, createdAtMs: Date.now(), updatedAtMs: Date.now(),
+  });
+  await adminDb.collection("question_taxonomy").doc(topicId).set({
+    id: topicId, name: "Pharmacology", slug: "pharmacology-" + suffix,
+    level: "TOPIC", parentId: subjectId, active: true, sortOrder: 1, createdAtMs: Date.now(), updatedAtMs: Date.now(),
+  });
+  const draft: CanonicalQuestionDraft = {
+    questionType: "SINGLE_CHOICE",
+    stem: "Which medicine is commonly used to relieve mild pain?",
+    options: [
+      { id: "option_a", text: "Paracetamol" }, { id: "option_b", text: "Amoxicillin" },
+      { id: "option_c", text: "Omeprazole" }, { id: "option_d", text: "Metformin" },
+    ],
+    explanation: "Paracetamol is an analgesic commonly used for mild to moderate pain.",
+    difficulty: "FOUNDATIONAL",
+    taxonomy: { subjectId, topicId },
+    tags: ["analgesics"],
+    provenance: { sourceTitle: "WHO Model Formulary", sourceReference: "Chapter 1", rightsState: "PUBLIC_DOMAIN" },
+  };
+  const created = await request(app).post("/v1/master-questions").set(auth(admin)).send({
+    draft, correctOptionIds: ["option_a"], changeSummary: "Initial editorial submission",
+  });
+  assert.equal(created.status, 201);
+  const questionId = created.body.question.id as string;
+
+  const taxonomyBrowse = await request(app).get("/v1/master-questions/taxonomy").set(auth(participant));
+  assert.equal(taxonomyBrowse.status, 200);
+  assert.ok(taxonomyBrowse.body.nodes.some((node: { id: string }) => node.id === subjectId));
+
+  const beforePublication = await request(app).get("/v1/master-questions/search?q=paracetamol").set(auth(participant));
+  assert.equal(beforePublication.status, 200);
+  assert.equal(beforePublication.body.questions.some((question: { id: string }) => question.id === questionId), false);
+
+  assert.equal((await request(app).post(`/v1/master-questions/${questionId}/submit-for-review`)
+    .set(auth(admin)).send({ expectedVersion: 1 })).status, 200);
+  assert.equal((await request(app).post(`/v1/master-questions/${questionId}/review`)
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Verified accuracy and provenance." })).status, 200);
+  assert.equal((await request(app).post(`/v1/master-questions/${questionId}/publish`)
+    .set(auth(admin)).send({ expectedVersion: 1 })).status, 200);
+
+  const search = await request(app).get("/v1/master-questions/search")
+    .query({ q: "para analgesic", subjectId, difficulty: "FOUNDATIONAL" }).set(auth(participant));
+  assert.equal(search.status, 200);
+  assert.equal(search.body.questions.length, 1);
+  const result = search.body.questions[0];
+  assert.equal(result.id, questionId);
+  assert.equal(result.version, 1);
+  assert.equal(result.stem, draft.stem);
+  assert.equal(result.provenance.sourceTitle, "WHO Model Formulary");
+  assert.equal(result.publicationState, "PUBLISHED");
+  assert.equal(result.reviewState, "APPROVED");
+  assert.equal("correctOptionIds" in result, false);
+  assert.equal("answerKey" in result, false);
+
+  const invalidCursor = await request(app).get("/v1/master-questions/search")
+    .query({ q: "paracetamol", cursor: "not-a-valid-cursor" }).set(auth(participant));
+  assert.equal(invalidCursor.status, 400);
+});

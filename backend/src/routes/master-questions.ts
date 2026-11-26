@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Router, text, type Request } from "express";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
@@ -9,6 +9,7 @@ import { MasterQuestionRevisionStore, MasterQuestionRevisionError } from "../rep
 import { MasterQuestionWorkflowStore, MasterQuestionWorkflowError } from "../repositories/master-question-workflow-store.js";
 import type { CanonicalQuestionDraft } from "../domain/master-question.js";
 import { parseMasterQuestionCsv } from "../domain/master-question-import.js";
+import { matchesMasterQuestionSearch, normalizeMasterQuestionSearchQuery } from "../domain/master-question-search.js";
 import { MasterQuestionImportStore, MasterQuestionImportStoreError } from "../repositories/master-question-import-store.js";
 
 const questionStore = new MasterQuestionStore(adminDb);
@@ -324,6 +325,141 @@ masterQuestionsRouter.post("/:questionId/publish", async (req, res, next) => {
     if (handleStoreError(error, res)) return;
     next(error);
   }
+});
+
+/** Active taxonomy is safe for authenticated creators to browse and use as search filters. */
+masterQuestionsRouter.get("/taxonomy", async (_req, res, next) => {
+  try {
+    const snapshot = await adminDb.collection("question_taxonomy").where("active", "==", true).get();
+    const levelOrder = { SUBJECT: 0, TOPIC: 1, SUBTOPIC: 2 } as const;
+    const nodes = snapshot.docs.map((doc) => {
+      const node = doc.data();
+      return {
+        id: doc.id,
+        name: String(node.name ?? ""),
+        slug: String(node.slug ?? ""),
+        level: node.level,
+        parentId: typeof node.parentId === "string" ? node.parentId : null,
+        ...(typeof node.description === "string" ? { description: node.description } : {}),
+        sortOrder: Number.isSafeInteger(node.sortOrder) ? node.sortOrder : 0,
+      };
+    }).filter((node) => ["SUBJECT", "TOPIC", "SUBTOPIC"].includes(String(node.level)))
+      .sort((a, b) => levelOrder[a.level as keyof typeof levelOrder] - levelOrder[b.level as keyof typeof levelOrder] ||
+        a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+    return res.json({ nodes });
+  } catch (error) { next(error); }
+});
+
+/**
+ * Creator-facing search returns only the exact immutable version currently
+ * published and approved. Protected answer-key documents are never read here.
+ */
+masterQuestionsRouter.get("/search", async (req, res, next) => {
+  try {
+    const searchText = clean(req.query.q, 120);
+    const terms = normalizeMasterQuestionSearchQuery(searchText).filter((term) => term.length >= 2);
+    if (terms.length > 8) return fail(res, 400, "TOO_MANY_SEARCH_TERMS", "Use no more than eight search terms.");
+    if (searchText && terms.length === 0) return fail(res, 400, "INVALID_SEARCH_QUERY", "Enter at least one searchable term containing two or more characters.");
+
+    const filters = {
+      subjectId: clean(req.query.subjectId, 80),
+      topicId: clean(req.query.topicId, 80),
+      subtopicId: clean(req.query.subtopicId, 80),
+      difficulty: clean(req.query.difficulty, 24).toUpperCase(),
+      questionType: clean(req.query.questionType, 24).toUpperCase(),
+    };
+    if (filters.difficulty && !["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"].includes(filters.difficulty)) {
+      return fail(res, 400, "INVALID_DIFFICULTY_FILTER", "Choose a valid question difficulty.");
+    }
+    if (filters.questionType && !["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"].includes(filters.questionType)) {
+      return fail(res, 400, "INVALID_QUESTION_TYPE_FILTER", "Choose a valid question format.");
+    }
+
+    const queryKey = JSON.stringify({ terms, ...filters });
+    let cursor: { lastId: string; queryKey: string } | null = null;
+    if (req.query.cursor !== undefined) {
+      try {
+        const decoded = JSON.parse(Buffer.from(String(req.query.cursor), "base64url").toString("utf8"));
+        if (!decoded || typeof decoded.lastId !== "string" || decoded.lastId.length > 128 ||
+            decoded.queryKey !== queryKey || String(req.query.cursor).length > 512) throw new Error("invalid");
+        cursor = { lastId: decoded.lastId, queryKey };
+      } catch {
+        return fail(res, 400, "INVALID_CURSOR", "The search cursor is invalid or belongs to different filters. Start a new search.");
+      }
+    }
+
+    const pageSize = 20;
+    const scanLimit = 1000;
+    let base = adminDb.collection("master_questions");
+    if (terms.length > 0) base = base.where("searchTokens", "array-contains", terms[0]) as typeof base;
+    const query = base.orderBy(FieldPath.documentId(), "asc");
+
+    const matches: Array<{ id: string; version: FirebaseFirestore.DocumentData; publishedVersion: number }> = [];
+    let lastScannedId = cursor?.lastId ?? "";
+    let scanned = 0;
+    let exhausted = false;
+    while (matches.length <= pageSize && scanned < scanLimit && !exhausted) {
+      const batchSize = Math.min(100, scanLimit - scanned);
+      const pageQuery = lastScannedId ? query.startAfter(lastScannedId) : query;
+      const page = await pageQuery.limit(batchSize).get();
+      if (page.empty) { exhausted = true; break; }
+      for (const doc of page.docs) {
+        lastScannedId = doc.id;
+        scanned += 1;
+        const record = doc.data();
+        if (record.publicationState !== "PUBLISHED" || record.reviewState !== "APPROVED") continue;
+        const publishedVersion = Number(record.publishedVersion);
+        if (!Number.isSafeInteger(publishedVersion) || publishedVersion < 1) continue;
+        const versionSnapshot = await doc.ref.collection("versions").doc(String(publishedVersion)).get();
+        if (!versionSnapshot.exists) continue;
+        const version = versionSnapshot.data()!;
+        const content = version.content as import("../domain/master-question.js").CanonicalQuestionContent;
+        const provenance = version.provenance as import("../domain/master-question.js").QuestionProvenance;
+        if (!content || !provenance || !matchesMasterQuestionSearch(content, provenance, terms)) continue;
+        if (filters.subjectId && content.taxonomy.subjectId !== filters.subjectId) continue;
+        if (filters.topicId && content.taxonomy.topicId !== filters.topicId) continue;
+        if (filters.subtopicId && content.taxonomy.subtopicId !== filters.subtopicId) continue;
+        if (filters.difficulty && content.difficulty !== filters.difficulty) continue;
+        if (filters.questionType && content.questionType !== filters.questionType) continue;
+        matches.push({ id: doc.id, version, publishedVersion });
+        if (matches.length > pageSize) break;
+      }
+      if (matches.length > pageSize) break;
+      if (page.size < batchSize) exhausted = true;
+    }
+
+    const visible = matches.slice(0, pageSize);
+    const hasMore = matches.length > pageSize || (!exhausted && scanned >= scanLimit);
+    const nextCursor = hasMore
+      ? Buffer.from(JSON.stringify({
+          lastId: matches.length > pageSize ? visible[visible.length - 1].id : lastScannedId,
+          queryKey,
+        })).toString("base64url")
+      : null;
+    return res.json({
+      questions: visible.map(({ id, version, publishedVersion }) => {
+        const content = version.content as import("../domain/master-question.js").CanonicalQuestionContent;
+        return {
+          id, version: publishedVersion, questionType: content.questionType,
+          stem: content.stem, options: content.options, explanation: content.explanation,
+          difficulty: content.difficulty, taxonomy: content.taxonomy, tags: content.tags,
+          provenance: {
+            sourceTitle: version.provenance.sourceTitle,
+            ...(version.provenance.sourceUrl ? { sourceUrl: version.provenance.sourceUrl } : {}),
+            ...(version.provenance.sourceReference ? { sourceReference: version.provenance.sourceReference } : {}),
+            ...(version.provenance.authorOrPublisher ? { authorOrPublisher: version.provenance.authorOrPublisher } : {}),
+            ...(version.provenance.attributionText ? { attributionText: version.provenance.attributionText } : {}),
+            rightsState: version.provenance.rightsState,
+            ...(version.provenance.licenceName ? { licenceName: version.provenance.licenceName } : {}),
+            ...(version.provenance.licenceUrl ? { licenceUrl: version.provenance.licenceUrl } : {}),
+          },
+          reviewState: "APPROVED", publicationState: "PUBLISHED",
+        };
+      }),
+      pageSize, nextCursor,
+      scanned,
+    });
+  } catch (error) { next(error); }
 });
 
 masterQuestionsRouter.get("/:questionId/versions", async (req, res, next) => {

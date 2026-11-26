@@ -11,6 +11,7 @@ import {
   type ProtectedCanonicalAnswerKey,
   type QuestionTaxonomyNode,
 } from "../domain/master-question.js";
+import { buildMasterQuestionSearchTokens } from "../domain/master-question-search.js";
 
 export class MasterQuestionRevisionError extends Error {
   constructor(message: string, readonly code: string, readonly status: number) {
@@ -147,6 +148,7 @@ export class MasterQuestionRevisionStore {
         ...current,
         ...content,
         provenance,
+        searchTokens: buildMasterQuestionSearchTokens(content, provenance),
         version: nextVersion,
         reviewState: "DRAFT",
         updatedAtMs,
@@ -161,6 +163,7 @@ export class MasterQuestionRevisionStore {
       transaction.update(questionRef, {
         ...content,
         provenance,
+        searchTokens: buildMasterQuestionSearchTokens(content, provenance),
         version: nextVersion,
         reviewState: "DRAFT",
         updatedAtMs,

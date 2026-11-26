@@ -97,6 +97,8 @@ describe("immutable master-question revisions", () => {
     assert.deepEqual(db.docs.get("master_questions/master_question_001/answer_keys/1")?.correctOptionIds, ["option_a"]);
     assert.deepEqual(db.docs.get("master_questions/master_question_001/answer_keys/2")?.correctOptionIds, ["option_b"]);
     assert.equal(db.docs.get("master_questions/master_question_001")?.version, 2);
+    assert.ok(Array.isArray(db.docs.get("master_questions/master_question_001")?.searchTokens));
+    assert.ok((db.docs.get("master_questions/master_question_001")?.searchTokens as string[]).includes("paracetamol"));
   });
 
   it("rejects stale expected versions without writing anything", async () => {

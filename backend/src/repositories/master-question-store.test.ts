@@ -83,6 +83,8 @@ describe("trusted master-question Firestore store", () => {
     assert.equal(record.reviewState, "DRAFT");
     assert.equal(record.publicationState, "UNPUBLISHED");
     assert.equal(record.version, 1);
+    assert.ok(Array.isArray(record.searchTokens));
+    assert.ok(record.searchTokens.includes("paracetamol"));
     assert.equal(db.documents.size, 5);
     assert.equal(db.documents.has("master_questions/master_question_001"), true);
     assert.equal(db.documents.has("master_questions/master_question_001/versions/1"), true);
