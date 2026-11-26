@@ -161,7 +161,7 @@ export const CreatorWorkspace: React.FC = () => {
       setFormErrors([]);
       setCsvImportErrors([]);
       setCsvImportCount(0);
-      setTab('wizard');
+      changeTab('wizard');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Unable to load this draft for editing.', 'error');
     } finally { setEditingBusy(false); }
@@ -178,7 +178,7 @@ export const CreatorWorkspace: React.FC = () => {
       timerSeconds: undefined, categoryTag: 'Core Concepts', includeInPool: true,
     }]);
     setWizardStep(1);
-    setTab('pipeline');
+    changeTab('pipeline');
   };
 
   const reloadLatestQuestionSet = async () => {
@@ -246,7 +246,7 @@ export const CreatorWorkspace: React.FC = () => {
       setEditingQuizId(null);
       setEditConflict(false);
       setFormErrors([]);
-      setTab('pipeline');
+      changeTab('pipeline');
       showToast(result.message, 'success');
       try {
         await refreshMyQuizWorkspace();
@@ -294,7 +294,7 @@ export const CreatorWorkspace: React.FC = () => {
     if (entryFeeMinor !== 0) prerequisiteErrors.push('Competition: paid registration is not available yet.');
     if (prerequisiteErrors.length) {
       setFormErrors(prerequisiteErrors);
-      setTab('wizard');
+      changeTab('wizard');
       setWizardStep(prerequisiteErrors.some((error) => error.startsWith('Basics:')) ? 1 : 2);
       showToast('Complete Basics and Competition before adding questions.', 'error');
       return;
@@ -306,7 +306,7 @@ export const CreatorWorkspace: React.FC = () => {
       timerSeconds: undefined, categoryTag: question.categoryTag, sourceBankId: question.sourceBankId, includeInPool: true,
     }]);
     setExpandedQuestionIds((previous) => new Set([...previous, question.id]));
-    setTab('wizard');
+    changeTab('wizard');
     setWizardStep(3);
   };
 
@@ -440,7 +440,7 @@ export const CreatorWorkspace: React.FC = () => {
 
     if (result.ok) {
       showToast(result.message, 'success');
-      setTab('pipeline');
+      changeTab('pipeline');
       setWizardStep(1);
       setTitle('');
       setDescription('');
@@ -505,7 +505,7 @@ export const CreatorWorkspace: React.FC = () => {
       const question = questions[Number(questionMatch[1]) - 1];
       if (question) setExpandedQuestionIds((previous) => new Set([...previous, question.id]));
     }
-    setTab('wizard');
+    changeTab('wizard');
     setWizardStep(targetStep);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -571,9 +571,9 @@ export const CreatorWorkspace: React.FC = () => {
             <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">Turn what you know into a competition worth joining. We'll guide you through every decision.</p>
           </div>
           {!editingQuizId && <div className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/10 dark:bg-[#111713]">
-            <button type="button" onClick={() => { setEditingQuizId(null); setTab('wizard'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
-            <button type="button" onClick={() => { setEditingQuizId(null); setTab('pipeline'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'pipeline' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>My quizzes <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
-            <button type="button" onClick={() => setTab('store')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'store' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Question Store</button>
+            <button type="button" onClick={() => { setEditingQuizId(null); changeTab('wizard'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
+            <button type="button" onClick={() => { setEditingQuizId(null); changeTab('pipeline'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'pipeline' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>My quizzes <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
+            <button type="button" onClick={() => changeTab('store')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'store' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Question Store</button>
           </div>}
         </header>
 
@@ -586,7 +586,7 @@ export const CreatorWorkspace: React.FC = () => {
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3B76B]/20 text-[#8A592A]"><BookOpen className="h-5 w-5" /></div>
                 <h2 className="mt-4 font-display text-xl font-semibold">Your creator journey starts here</h2>
                 <p className="mt-2 text-sm text-neutral-500">Your saved drafts and submitted challenges will appear here.</p>
-                <button type="button" onClick={() => setTab('wizard')} className="mt-5 rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Create your first challenge</button>
+                <button type="button" onClick={() => changeTab('wizard')} className="mt-5 rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Create your first challenge</button>
               </div>
             ) : myQuizzes.map((quiz) => (
               <article key={quiz.id} className="flex flex-col justify-between gap-4 rounded-[20px] border border-neutral-200 bg-white p-5 dark:border-white/[0.08] dark:bg-[#111713] sm:flex-row sm:items-center">
