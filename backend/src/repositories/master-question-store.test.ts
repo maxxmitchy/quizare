@@ -85,10 +85,11 @@ describe("trusted master-question Firestore store", () => {
     assert.equal(record.version, 1);
     assert.ok(Array.isArray(record.searchTokens));
     assert.ok(record.searchTokens.includes("paracetamol"));
-    assert.equal(db.documents.size, 5);
+    assert.equal(db.documents.size, 6);
     assert.equal(db.documents.has("master_questions/master_question_001"), true);
     assert.equal(db.documents.has("master_questions/master_question_001/versions/1"), true);
     assert.equal(db.documents.has("master_questions/master_question_001/answer_keys/1"), true);
+    assert.equal(db.documents.get("master_questions/master_question_fingerprints/" + record.contentFingerprint)?.questionId, record.id);
 
     const storedVersion = db.documents.get("master_questions/master_question_001/versions/1")!;
     const storedKey = db.documents.get("master_questions/master_question_001/answer_keys/1")!;
@@ -97,6 +98,21 @@ describe("trusted master-question Firestore store", () => {
     assert.equal("correctOptionIds" in storedVersion, false);
     assert.deepEqual(storedKey.correctOptionIds, ["option_a"]);
     assert.equal(storedKey.createdBy, "editor_user_01");
+  });
+
+  it("rejects equivalent content under a different stable ID and preserves the existing fingerprint owner", async () => {
+    const db = seededDb();
+    const store = new MasterQuestionStore(db as unknown as Firestore);
+    await store.createDraft(createInput());
+    const duplicate = createInput();
+    duplicate.id = "master_question_002";
+    duplicate.draft.options.reverse();
+    await assert.rejects(
+      store.createDraft(duplicate),
+      (error: unknown) => error instanceof MasterQuestionStoreError && error.code === "DUPLICATE_QUESTION_CONTENT",
+    );
+    assert.equal(db.documents.has("master_questions/master_question_002"), false);
+    assert.equal([...db.documents.keys()].filter((key) => key.startsWith("master_question_fingerprints/")).length, 1);
   });
 
   it("rejects a topic attached to a different subject without writing partial records", async () => {
