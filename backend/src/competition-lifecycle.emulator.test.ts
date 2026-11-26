@@ -367,6 +367,7 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   for (const action of [
     "QUIZ_DRAFT_SAVED", "QUIZ_SUBMITTED_FOR_REVIEW", "REVIEW_APPROVED",
     "MODERATION_APPROVED", "REGISTRATION_CONFIRMED", "QUIZ_AUTO_STARTED",
-    "COMPETITION_CLOSED", "RESULTS_FINALIZED",
+    "COMPETITION_CLOSED", "FAIRPLAY_APPEAL_SUBMITTED", "RESULT_CLEARED",
+    "RESULT_DISQUALIFIED", "RESULTS_FINALIZED",
   ]) assert.ok(actions.has(action), `missing audit action: ${action}`);
 });
