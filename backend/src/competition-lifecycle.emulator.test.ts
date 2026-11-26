@@ -210,6 +210,19 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(started.body.status, "IN_PROGRESS");
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "LIVE");
 
+  // Re-entering the same competition must recover the deterministic attempt,
+  // not create a second attempt or reset the participant's active question timer.
+  const resumed = await request(app).post(`/v1/attempts/quizzes/${quizId}/start`).set(auth(participant)).send({});
+  assert.equal(resumed.status, 200);
+  assert.equal(resumed.body.attemptId, attemptId);
+  assert.equal(resumed.body.resumed, true);
+  const firstQuestion = await request(app).get(`/v1/attempts/${attemptId}/question`).set(auth(participant));
+  assert.equal(firstQuestion.status, 200);
+  const reconnectedQuestion = await request(app).get(`/v1/attempts/${attemptId}/question`).set(auth(participant));
+  assert.equal(reconnectedQuestion.status, 200);
+  assert.equal(reconnectedQuestion.body.startedAtMs, firstQuestion.body.startedAtMs);
+  assert.equal(reconnectedQuestion.body.expiresAtMs, firstQuestion.body.expiresAtMs);
+
   const secondStarted = await request(app).post(`/v1/attempts/quizzes/${quizId}/start`).set(auth(secondParticipant)).send({});
   assert.equal(secondStarted.status, 201, JSON.stringify(secondStarted.body));
   secondAttemptId = secondStarted.body.attemptId as string;
@@ -225,10 +238,22 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   thirdAttemptId = thirdStarted.body.attemptId as string;
   const thirdQuestion = await request(app).get(`/v1/attempts/${thirdAttemptId}/question`).set(auth(thirdParticipant));
   assert.equal(thirdQuestion.status, 200);
-  const thirdAnswer = await request(app).post(`/v1/attempts/${thirdAttemptId}/answer`)
-    .set(auth(thirdParticipant)).send({ selectedOptionIndex: 1 });
-  assert.equal(thirdAnswer.status, 200, JSON.stringify(thirdAnswer.body));
-  assert.equal(thirdAnswer.body.complete, true);
+  const prematureTimeout = await request(app).post(`/v1/attempts/${thirdAttemptId}/answer`)
+    .set(auth(thirdParticipant)).send({ selectedOptionIndex: -1 });
+  assert.equal(prematureTimeout.status, 409);
+  assert.equal(prematureTimeout.body.error.code, "QUESTION_TIME_REMAINING");
+  // Advance the persisted server-side timer to exercise timeout recovery without
+  // sleeping through the full ten-second integration-test window.
+  await adminDb.collection("quiz_attempts").doc(thirdAttemptId).update({
+    questionStartedAtMs: Date.now() - 10_500,
+  });
+  const timedOutAnswer = await request(app).post(`/v1/attempts/${thirdAttemptId}/answer`)
+    .set(auth(thirdParticipant)).send({ selectedOptionIndex: -1 });
+  assert.equal(timedOutAnswer.status, 200, JSON.stringify(timedOutAnswer.body));
+  assert.equal(timedOutAnswer.body.complete, true);
+  const timedOutResult = (await adminDb.collection("quiz_results").doc(thirdAttemptId).get()).data();
+  assert.equal(timedOutResult?.score, 0);
+  assert.equal(timedOutResult?.correctCount, 0);
 
   const questionResponse = await request(app).get(`/v1/attempts/${attemptId}/question`).set(auth(participant));
   assert.equal(questionResponse.status, 200);
