@@ -120,6 +120,7 @@ export const MasterQuestionPicker: React.FC<Props> = ({ selectedCount, remaining
                 <p className="mt-1 text-xs font-semibold leading-5 text-[#172D29] dark:text-white">{item.stem}</p>
                 <div className="mt-2 grid gap-1 sm:grid-cols-2">{item.options.map((option, index) => <p key={option.id} className="text-[10px] leading-5 text-neutral-500"><span className="mr-1 font-semibold text-neutral-400">{String.fromCharCode(65 + index)}.</span>{option.text}</p>)}</div>
                 <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-neutral-400"><span>{nodes.find((node) => node.id === item.taxonomy.subjectId)?.name || item.taxonomy.subjectId}</span><span>{nodes.find((node) => node.id === item.taxonomy.topicId)?.name || item.taxonomy.topicId}</span><span>Source: {item.provenance.sourceTitle}</span></div>
+                <details className="mt-2"><summary className="cursor-pointer text-[9px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">View explanation and source details</summary><p className="mt-2 text-[10px] leading-5 text-neutral-500">{item.explanation}</p>{item.provenance.authorOrPublisher && <p className="mt-1 text-[9px] text-neutral-400">Author / publisher: {item.provenance.authorOrPublisher}</p>}{item.provenance.attributionText && <p className="mt-1 text-[9px] text-neutral-400">{item.provenance.attributionText}</p>}</details>
               </div>
             </div>
           </article>;
