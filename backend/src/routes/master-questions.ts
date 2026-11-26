@@ -363,15 +363,57 @@ masterQuestionsRouter.get("/admin/list", async (req, res, next) => {
     const reviewer = roles.includes("REVIEWER") && !roles.includes("MODERATOR");
     if (!admin && !reviewer) return fail(res, 403, "EDITORIAL_ACCESS_REQUIRED", "Canonical question editorial access is required.");
     const status = clean(req.query.status, 24).toUpperCase();
+    const searchText = clean(req.query.q, 120);
+    const terms = normalizeMasterQuestionSearchQuery(searchText).filter((term) => term.length >= 2);
+    if (terms.length > 8) return fail(res, 400, "TOO_MANY_SEARCH_TERMS", "Use no more than eight search terms.");
+    if (searchText && terms.length === 0) return fail(res, 400, "INVALID_SEARCH_QUERY", "Enter at least one searchable term containing two or more characters.");
     const allowed = ["DRAFT", "PENDING_REVIEW", "CHANGES_REQUESTED", "APPROVED", "REJECTED", "PUBLISHED"];
     if (status && !allowed.includes(status)) return fail(res, 400, "INVALID_STATUS_FILTER", "Choose a valid editorial status.");
-    const snapshot = await adminDb.collection("master_questions").orderBy("updatedAtMs", "desc").limit(200).get();
-    const visible = snapshot.docs.filter((doc) => {
-      const data = doc.data();
-      if (!admin && (data.reviewState !== "PENDING_REVIEW" || data.createdBy === actor.uid)) return false;
-      if (status === "PUBLISHED") return data.publicationState === "PUBLISHED";
-      return !status || data.reviewState === status;
-    });
+    const queryKey = JSON.stringify({ status, terms, reviewer: admin ? null : actor.uid });
+    let cursor: { lastId: string; queryKey: string } | null = null;
+    if (req.query.cursor !== undefined) {
+      try {
+        const decoded = JSON.parse(Buffer.from(String(req.query.cursor), "base64url").toString("utf8"));
+        if (!decoded || typeof decoded.lastId !== "string" || decoded.lastId.length > 128 ||
+            decoded.queryKey !== queryKey || String(req.query.cursor).length > 512) throw new Error("invalid");
+        cursor = { lastId: decoded.lastId, queryKey };
+      } catch {
+        return fail(res, 400, "INVALID_CURSOR", "The editorial cursor is invalid or belongs to different filters. Start a new search.");
+      }
+    }
+    const pageSize = 50;
+    const scanLimit = 1000;
+    let base: FirebaseFirestore.Query = adminDb.collection("master_questions");
+    if (terms[0]) base = base.where("searchTokens", "array-contains", terms[0].slice(0, 32));
+    const ordered = base.orderBy(FieldPath.documentId(), "asc");
+    const matches: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+    let lastScannedId = cursor?.lastId ?? "";
+    let scanned = 0;
+    let exhausted = false;
+    while (matches.length <= pageSize && scanned < scanLimit && !exhausted) {
+      const batchSize = Math.min(100, scanLimit - scanned);
+      const pageQuery = lastScannedId ? ordered.startAfter(lastScannedId) : ordered;
+      const page = await pageQuery.limit(batchSize).get();
+      if (page.empty) { exhausted = true; break; }
+      for (const doc of page.docs) {
+        lastScannedId = doc.id;
+        scanned += 1;
+        const data = doc.data();
+        if (!admin && (data.reviewState !== "PENDING_REVIEW" || data.createdBy === actor.uid)) continue;
+        if (status === "PUBLISHED" ? data.publicationState !== "PUBLISHED" : status && data.reviewState !== status) continue;
+        if (terms.length && !matchesMasterQuestionSearch(data, data.provenance, terms)) continue;
+        matches.push(doc);
+        if (matches.length > pageSize) break;
+      }
+      if (page.size < batchSize) exhausted = true;
+    }
+    const hasMore = matches.length > pageSize || (!exhausted && scanned >= scanLimit);
+    const visible = matches.slice(0, pageSize);
+    const lastVisibleId = visible[visible.length - 1]?.id;
+    const nextAfter = matches.length > pageSize ? lastVisibleId : lastScannedId;
+    const nextCursor = hasMore && nextAfter
+      ? Buffer.from(JSON.stringify({ lastId: nextAfter, queryKey })).toString("base64url")
+      : null;
     return res.json({ questions: visible.map((doc) => {
       const data = doc.data();
       return {
@@ -381,8 +423,7 @@ masterQuestionsRouter.get("/admin/list", async (req, res, next) => {
         publicationState: data.publicationState, publishedVersion: data.publishedVersion ?? null,
         createdBy: data.createdBy, updatedAtMs: data.updatedAtMs,
       };
-    }), limit: 200 });
-  } catch (error) { next(error); }
+    }), pageSize, nextCursor, scanned });  } catch (error) { next(error); }
 });
 
 /** Admin-only detail endpoint; reviewers receive the version content but never the answer key. */
