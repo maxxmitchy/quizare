@@ -252,13 +252,39 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(closed.status, 200, JSON.stringify(closed.body));
   assert.equal(closed.body.status, "COMPLETED");
 
+  // A flagged FairPlay advisory must be appealable by its owner, and the
+  // moderator's subsequent decision must resolve both the case and result.
+  const fairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${attemptId}`);
+  await fairPlayRef.set({
+    id: `fp_${attemptId}`,
+    quizId,
+    attemptId,
+    userId: participant.uid,
+    status: "FLAGGED_FOR_REVIEW",
+    reason: "Unusual response timing requires a human review.",
+    createdAt: new Date(),
+  });
+  const appeal = await request(app).post(`/v1/results/attempts/${attemptId}/appeal`)
+    .set(auth(participant)).send({
+      reason: "I completed this attempt myself and request a review of the timing evidence.",
+    });
+  assert.equal(appeal.status, 200, JSON.stringify(appeal.body));
+  const appealedCase = (await fairPlayRef.get()).data();
+  assert.equal(appealedCase?.status, "APPEAL_SUBMITTED");
+  assert.equal(typeof appealedCase?.appealNote, "string");
+  assert.equal((await adminDb.collection("quiz_results").doc(attemptId).get()).data()?.appealNote,
+    "I completed this attempt myself and request a review of the timing evidence.");
+
   const resultReview = await request(app).post(`/v1/results/quizzes/${quizId}/attempts/${attemptId}/review`)
     .set(auth(moderator)).send({
       decision: "CLEARED",
-      note: "Participant attempt and timing evidence reviewed.",
+      note: "Appeal and participant timing evidence independently reviewed.",
     });
   assert.equal(resultReview.status, 200);
   assert.equal(resultReview.body.completionStatus, "VERIFIED");
+  assert.equal((await fairPlayRef.get()).data()?.status, "CLEARED_BY_MODERATOR");
+  assert.equal((await fairPlayRef.get()).data()?.resolvedBy, moderator.uid);
+
   const secondResultReview = await request(app).post(`/v1/results/quizzes/${quizId}/attempts/${secondAttemptId}/review`)
     .set(auth(moderator)).send({
       decision: "CLEARED",
@@ -266,13 +292,26 @@ test("complete free competition lifecycle is trusted, role-separated and publish
     });
   assert.equal(secondResultReview.status, 200);
   assert.equal(secondResultReview.body.completionStatus, "VERIFIED");
+  const thirdFairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${thirdAttemptId}`);
+  await thirdFairPlayRef.set({
+    id: `fp_${thirdAttemptId}`,
+    quizId,
+    attemptId: thirdAttemptId,
+    userId: thirdParticipant.uid,
+    status: "FLAGGED_FOR_REVIEW",
+    reason: "Confirmed integrity concern requires moderator decision.",
+    createdAt: new Date(),
+  });
   const thirdResultReview = await request(app).post(`/v1/results/quizzes/${quizId}/attempts/${thirdAttemptId}/review`)
     .set(auth(moderator)).send({
-      decision: "CLEARED",
-      note: "Third participant attempt and timing evidence reviewed.",
+      decision: "DISQUALIFIED",
+      note: "Integrity evidence confirms this attempt is not eligible.",
     });
-  assert.equal(thirdResultReview.status, 200);
-  assert.equal(thirdResultReview.body.completionStatus, "VERIFIED");
+  assert.equal(thirdResultReview.status, 200, JSON.stringify(thirdResultReview.body));
+  assert.equal(thirdResultReview.body.completionStatus, "DISQUALIFIED");
+  assert.equal((await adminDb.collection("quiz_attempts").doc(thirdAttemptId).get()).data()?.status, "DISQUALIFIED");
+  assert.equal((await thirdFairPlayRef.get()).data()?.status, "DISQUALIFIED_BY_MODERATOR");
+  assert.equal((await thirdFairPlayRef.get()).data()?.resolvedBy, moderator.uid);
 
   const blockedFinalize = await request(app).post(`/v1/results/quizzes/${quizId}/finalize`).set(auth(moderator)).send({});
   assert.equal(blockedFinalize.status, 409);
@@ -281,29 +320,30 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const incompleteTieBreak = await request(app).post(`/v1/results/quizzes/${quizId}/tie-break`)
     .set(auth(moderator)).send({
       score: 10,
-      attemptIds: [attemptId, secondAttemptId],
+      attemptIds: [attemptId],
       note: "Attempted incomplete tie ordering.",
     });
-  assert.equal(incompleteTieBreak.status, 409);
-  assert.equal(incompleteTieBreak.body.error.code, "TIE_GROUP_MISMATCH");
+  assert.equal(incompleteTieBreak.status, 400);
+  assert.equal(incompleteTieBreak.body.error.code, "INVALID_TIE_BREAK");
 
   const tieBreak = await request(app).post(`/v1/results/quizzes/${quizId}/tie-break`)
     .set(auth(moderator)).send({
       score: 10,
-      attemptIds: [thirdAttemptId, secondAttemptId, attemptId],
-      note: "Third, second and first participants submitted the same score; moderator-reviewed order.",
+      attemptIds: [secondAttemptId, attemptId],
+      note: "Second and first participants submitted the same score; moderator-reviewed order.",
     });
   assert.equal(tieBreak.status, 200, JSON.stringify(tieBreak.body));
 
   const finalized = await request(app).post(`/v1/results/quizzes/${quizId}/finalize`).set(auth(moderator)).send({});
   assert.equal(finalized.status, 200, JSON.stringify(finalized.body));
-  assert.equal(finalized.body.leaderboard.length, 3);
-  assert.equal(finalized.body.leaderboard[0].userId, thirdParticipant.uid);
+  assert.equal(finalized.body.leaderboard.length, 2);
+  assert.equal(finalized.body.leaderboard[0].userId, secondParticipant.uid);
   assert.equal(finalized.body.leaderboard[0].rank, 1);
-  assert.equal(finalized.body.leaderboard[1].userId, secondParticipant.uid);
+  assert.equal(finalized.body.leaderboard[1].userId, participant.uid);
   assert.equal(finalized.body.leaderboard[1].rank, 2);
-  assert.equal(finalized.body.leaderboard[2].userId, participant.uid);
-  assert.equal(finalized.body.leaderboard[2].rank, 3);
+  const finalizedBoard = (await adminDb.collection("leaderboards").doc(quizId).get()).data();
+  assert.equal(finalizedBoard?.participantCount, 2);
+  assert.equal(finalizedBoard?.disqualifiedCount, 1);
   assert.equal(finalized.body.leaderboard.every((entry: { score: number }) => entry.score === 10), true);
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "RESULTS_FINALIZED");
 
@@ -314,10 +354,9 @@ test("complete free competition lifecycle is trusted, role-separated and publish
 
   const publicBoard = await request(app).get(`/v1/results/quizzes/${quizId}/leaderboard`).set(auth(participant));
   assert.equal(publicBoard.status, 200);
-  assert.equal(publicBoard.body.participantCount, 3);
-  assert.equal(publicBoard.body.leaderboard[0].userId, thirdParticipant.uid);
-  assert.equal(publicBoard.body.leaderboard[1].userId, secondParticipant.uid);
-  assert.equal(publicBoard.body.leaderboard[2].userId, participant.uid);
+  assert.equal(publicBoard.body.participantCount, 2);
+  assert.equal(publicBoard.body.leaderboard[0].userId, secondParticipant.uid);
+  assert.equal(publicBoard.body.leaderboard[1].userId, participant.uid);
 
   const repeatedFinalize = await request(app).post(`/v1/results/quizzes/${quizId}/finalize`).set(auth(moderator)).send({});
   assert.equal(repeatedFinalize.status, 200);
