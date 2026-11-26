@@ -33,6 +33,11 @@ export function buildQuestionDuplicateFingerprint(
   return createHash("sha256").update(buildQuestionDuplicateSignature(content)).digest("hex");
 }
 
+export function buildQuestionDuplicateCandidateTokens(stem: string): string[] {
+  return [...new Set(normalizeQuestionDuplicateText(stem).split(" ").filter((token) => token.length >= 3))]
+    .sort((a, b) => b.length - a.length).slice(0, 3).map((token) => token.slice(0, 32));
+}
+
 function tokenSet(value: string): Set<string> {
   return new Set(normalizeQuestionDuplicateText(value).split(" ").filter((token) => token.length > 1));
 }
