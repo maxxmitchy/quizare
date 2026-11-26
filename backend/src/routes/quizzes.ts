@@ -268,10 +268,11 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
     const existingIds = new Set(existingQuestions.docs.map((item) => item.id));
     const orderedExisting = existingQuestions.docs.sort((a, b) => Number(a.data().orderIndex ?? 0) - Number(b.data().orderIndex ?? 0));
     const retainedIds = new Set<string>();
-    const reconciledQuestions = nextQuestions.map((item, index) => {
+    const reconciledQuestions = nextQuestions.map((item) => {
       let questionId = item.publicQuestion.id;
-      if (!existingIds.has(questionId) && orderedExisting[index] && !retainedIds.has(orderedExisting[index].id)) {
-        questionId = orderedExisting[index].id;
+      if (!existingIds.has(questionId) || retainedIds.has(questionId)) {
+        const reusable = orderedExisting.find((existing) => !retainedIds.has(existing.id));
+        if (reusable) questionId = reusable.id;
       }
       retainedIds.add(questionId);
       return {
