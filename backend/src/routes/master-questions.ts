@@ -91,6 +91,27 @@ masterQuestionsRouter.post("/imports/preview", text({ type: ["text/csv", "text/p
     if (!parsed.validCsv) {
       return res.status(422).json({ error: { code: "INVALID_CSV", message: "The CSV could not be previewed.", issues: parsed.issues } });
     }
+
+    // Bounded parallelism protects Firestore from a 200-row preview burst.
+    let duplicateCursor = 0;
+    const duplicateWorkers = Array.from({ length: Math.min(8, parsed.rows.length) }, async () => {
+      while (duplicateCursor < parsed.rows.length) {
+        const row = parsed.rows[duplicateCursor++]!;
+        if (row.status !== "READY") continue;
+        const matches = await questionStore.findDuplicateMatches(row.draft);
+        row.libraryMatches = matches;
+        if (matches.exact.length) {
+          row.status = "DUPLICATE";
+          row.issues.push({
+            path: "stem",
+            code: "DUPLICATE_IN_LIBRARY",
+            message: "An equivalent question already exists in the canonical library. Review the matching question before importing.",
+          });
+        }
+      }
+    });
+    await Promise.all(duplicateWorkers);
+
     const batchId = "mqi_" + randomUUID().replaceAll("-", "");
     const preview = await importStore.createPreview({
       batchId,
@@ -99,7 +120,7 @@ masterQuestionsRouter.post("/imports/preview", text({ type: ["text/csv", "text/p
       rows: parsed.rows,
     });
     await writeAudit(actor, "MASTER_QUESTION_IMPORT_PREVIEWED", batchId,
-      `Previewed ${preview.counts.total} rows: ${preview.counts.ready} ready, ${preview.counts.invalid} invalid, ${preview.counts.duplicate} duplicate.`);
+      `Previewed ${preview.counts.total} rows: ${preview.counts.ready} ready, ${preview.counts.invalid} invalid, ${preview.counts.duplicate} exact duplicates, ${preview.counts.possibleDuplicate} possible duplicates.`);
     return res.status(201).json({
       batchId: preview.batchId,
       status: "PREVIEWED",
@@ -116,6 +137,7 @@ masterQuestionsRouter.post("/imports/preview", text({ type: ["text/csv", "text/p
         tags: row.draft.tags,
         provenance: row.draft.provenance,
         issues: row.issues,
+        libraryMatches: row.libraryMatches ?? { exact: [], possible: [] },
       })),
       publicationState: "NOT_CREATED",
     });
@@ -171,6 +193,7 @@ masterQuestionsRouter.get("/imports/:batchId", async (req, res, next) => {
         status: row.status,
         draft: row.draft,
         issues: row.issues,
+        libraryMatches: row.libraryMatches ?? { exact: [], possible: [] },
         questionId: row.questionId ?? null,
         stagingError: row.stagingError ?? null,
       })),
