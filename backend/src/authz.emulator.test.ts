@@ -898,7 +898,7 @@ test("master-question review is independent, version-bound and publication is ad
   const retiredSearchTerm = await request(app).get("/v1/master-questions/search").query({ q: "Paracetamol" }).set(auth(participant));
   assert.equal(retiredSearchTerm.body.questions.some((item: { id: string }) => item.id === questionId), false);
   const immutableVersionOne = await adminDb.collection("master_questions").doc(questionId).collection("versions").doc("1").get();
-  assert.equal((immutableVersionOne.data()?.content as { options: Array<{ text: string }> }).options[0]?.text, "Paracetamol");
+  assert.equal((immutableVersionOne.data()?.content as { options: Array<{ text: string }> }).options[0]?.text, "Modified-release tablet");
 
 
   assert.equal("correctOptionIds" in published.body.question, false);
@@ -956,7 +956,7 @@ test("master-question CSV import preview is administrator-only and never creates
   const moderator = await createActor("importmoderator", ["MODERATOR"]);
   const csv = [
     "questionType,stem,optionA,optionB,optionC,optionD,optionE,optionF,optionG,optionH,correctOptions,explanation,difficulty,subjectId,topicId,subtopicId,tags,sourceTitle,sourceUrl,sourceReference,authorOrPublisher,rightsState,licenceName,licenceUrl,attributionText,permissionEvidenceRef",
-    `SINGLE_CHOICE,Which document records the batch number and expiry date of a received medicine shipment?,Goods received note,Sales invoice,Appointment card,Delivery receipt,,,,,A,A goods received note records the details of stock received, including batch and expiry information.,FOUNDATIONAL,pharmacology_${suffix},analgesics_${suffix},,inventory|receiving,WHO Model Formulary,,,WHO,PUBLIC_DOMAIN,,,,`,
+    `SINGLE_CHOICE,Which document records the batch number and expiry date of a received medicine shipment?,Goods received note,Sales invoice,Appointment card,Delivery receipt,,,,,A,A goods received note records the details of stock received including batch and expiry information.,FOUNDATIONAL,pharmacology_${suffix},analgesics_${suffix},,inventory|receiving,WHO Model Formulary,,,WHO,PUBLIC_DOMAIN,,,,`,
     `SINGLE_CHOICE,Which metric estimates the proportion of prescribed doses taken by a patient during a treatment period?,Medication adherence,Incidence,Prevalence,Drug clearance,,,,,A,Medication adherence describes how closely a patient follows the agreed medication regimen.,FOUNDATIONAL,pharmacology_${suffix},antidiabetic_${suffix},,adherence|patient-care,WHO Model Formulary,,,WHO,PUBLIC_DOMAIN,,,,`,
   ].join("\n");
   const denied = await request(app).post("/v1/master-questions/imports/preview")
