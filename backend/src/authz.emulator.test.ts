@@ -174,6 +174,21 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const assignedModerator = await createActor("assignedmoderator");
   const target = await createActor("targetmember", ["LEGACY"], { betaTester: true });
 
+  // A profile can outlive its Auth account after interrupted cleanup or account repair.
+  // It must remain visible as a disabled orphan, without breaking the entire admin directory.
+  const orphanUid = `orphan_profile_${suffix}`;
+  await adminDb.collection("users").doc(orphanUid).set({
+    uid: orphanUid, displayName: "000 orphaned test profile", handle: `orphan_${suffix}`, suspended: false,
+  });
+
+  const orphanDirectoryCheck = await request(app).get("/v1/admin/users").set(auth(admin));
+  assert.equal(orphanDirectoryCheck.status, 200);
+  const orphanEntry = orphanDirectoryCheck.body.users.find((user: { uid: string }) => user.uid === orphanUid);
+  assert.ok(orphanEntry, "orphaned Firestore profiles remain visible for administrator reconciliation");
+  assert.equal(orphanEntry.email, null);
+  assert.equal(orphanEntry.emailVerified, false);
+  assert.equal(orphanEntry.disabled, true);
+
   await adminDb.collection("category_proposals").doc(`proposal_${suffix}`).set({
     id: `proposal_${suffix}`, name: "Authorization test category",
     description: "A proposal fixture for role authorization checks.", status: "PENDING",
