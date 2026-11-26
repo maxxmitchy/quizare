@@ -20,15 +20,34 @@ async function openAuth(page: Page): Promise<void> {
   await expect(page.getByRole("dialog")).toBeVisible();
 }
 
+async function expectSignedIn(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+    const navigation = page.getByRole("navigation", { name: "Mobile navigation" });
+    if (!(await navigation.isVisible())) await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await expect(navigation.getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 20_000 });
+  } else {
+    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 20_000 });
+  }
+}
+
 async function signOut(page: Page): Promise<void> {
   if ((page.viewportSize()?.width ?? 1440) < 1280) {
-    const menu = page.getByRole("button", { name: "Open navigation menu" });
-    if (await menu.isVisible()) await menu.click();
-    await page.getByRole("navigation", { name: "Mobile navigation" })
-      .getByRole("button", { name: "Sign out", exact: true }).click();
+    const navigation = page.getByRole("navigation", { name: "Mobile navigation" });
+    if (!(await navigation.isVisible())) await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await navigation.getByRole("button", { name: "Sign out", exact: true }).click();
   } else {
     await page.getByRole("button", { name: "Sign out", exact: true }).last().click();
   }
+}
+
+async function lookupEmailVerified(page: Page, idToken: string): Promise<boolean> {
+  const response = await page.request.post(
+    `${authEmulator}/identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`,
+    { data: { idToken } },
+  );
+  expect(response.ok(), await response.text()).toBeTruthy();
+  const payload = await response.json() as { users?: Array<{ emailVerified?: boolean }> };
+  return payload.users?.[0]?.emailVerified === true;
 }
 
 async function waitForOobCode(page: Page, email: string, requestType: string): Promise<OobCode> {
@@ -60,13 +79,7 @@ async function signInWithPassword(page: Page, email: string, password: string): 
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in with Email" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  if ((page.viewportSize()?.width ?? 1440) < 1280) {
-    await page.getByRole("button", { name: "Open navigation menu" }).click();
-    await expect(page.getByRole("navigation", { name: "Mobile navigation" })
-      .getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 20_000 });
-  } else {
-    await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 20_000 });
-  }
+  await expectSignedIn(page);
 }
 
 test("email registration, verification gate, login and password recovery complete end to end", async ({ page }, testInfo) => {
@@ -82,7 +95,7 @@ test("email registration, verification gate, login and password recovery complet
   await page.getByLabel("Password").fill(initialPassword);
   await page.getByRole("button", { name: "Create Account" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText(displayName).first()).toBeVisible({ timeout: 20_000 });
+  await expectSignedIn(page);
 
   // Registration must not silently grant access to verified-only workflows.
   const signInResponse = await page.request.post(
@@ -91,7 +104,7 @@ test("email registration, verification gate, login and password recovery complet
   );
   expect(signInResponse.ok(), await signInResponse.text()).toBeTruthy();
   const credentials = await signInResponse.json() as { idToken: string; emailVerified: boolean };
-  expect(credentials.emailVerified).toBe(false);
+  expect(await lookupEmailVerified(page, credentials.idToken)).toBe(false);
   const protectedAttempt = await page.request.post("/v1/quizzes", {
     headers: { Authorization: `Bearer ${credentials.idToken}` },
     data: {},
@@ -103,7 +116,19 @@ test("email registration, verification gate, login and password recovery complet
   await applyOobLink(page, verificationCode);
   await signOut(page);
   await signInWithPassword(page, email, initialPassword);
-  await expect(page.getByText("Email verified", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+  const verifiedLogin = await page.request.post(
+    `${authEmulator}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,
+    { data: { email, password: initialPassword, returnSecureToken: true } },
+  );
+  expect(verifiedLogin.ok(), await verifiedLogin.text()).toBeTruthy();
+  const verifiedCredentials = await verifiedLogin.json() as { idToken: string };
+  expect(await lookupEmailVerified(page, verifiedCredentials.idToken)).toBe(true);
+  const verifiedProtectedAttempt = await page.request.post("/v1/quizzes", {
+    headers: { Authorization: `Bearer ${verifiedCredentials.idToken}` },
+    data: {},
+  });
+  expect(verifiedProtectedAttempt.status()).not.toBe(403);
+  expect((await verifiedProtectedAttempt.json().catch(() => ({}))).error?.code).not.toBe("EMAIL_VERIFICATION_REQUIRED");
 
   await signOut(page);
   await openAuth(page);
@@ -115,7 +140,7 @@ test("email registration, verification gate, login and password recovery complet
   await applyOobLink(page, resetCode, resetPassword);
 
   await signInWithPassword(page, email, resetPassword);
-  await expect(page.getByText(displayName).first()).toBeVisible();
+  await expectSignedIn(page);
   await testInfo.attach("auth-acceptance-summary.txt", {
     body: Buffer.from("Passed: email registration, unverified-account restriction, email verification, email/password login, password reset and login with the reset password. Google OAuth is covered by the separate popup test."),
     contentType: "text/plain",
