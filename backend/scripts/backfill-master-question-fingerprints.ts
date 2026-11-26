@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { getApps, initializeApp } from "firebase-admin/app";
-import { FieldPath, getFirestore } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, getFirestore } from "firebase-admin/firestore";
 import { buildQuestionDuplicateFingerprint } from "../src/domain/master-question-duplicate.js";
 
 const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
@@ -28,6 +28,7 @@ type CanonicalRecord = {
 
 async function main() {
   let scanned = 0;
+  let planned = 0;
   let indexed = 0;
   let alreadyIndexed = 0;
   let collisions = 0;
@@ -63,7 +64,7 @@ async function main() {
       const fingerprintRef = db.collection("master_question_fingerprints").doc(fingerprint);
 
       if (!apply) {
-        indexed += 1;
+        planned += 1;
         continue;
       }
 
@@ -109,8 +110,17 @@ async function main() {
     if (page.size < 200) break;
   }
 
+  if (apply) {
+    await db.collection("master_question_fingerprint_meta").doc("registry").set({
+      backfillComplete: collisions === 0,
+      scanned, indexed, collisions, skipped,
+      completedAtMs: Date.now(),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+  }
+
   process.stdout.write("\nBackfill summary\n");
-  process.stdout.write(JSON.stringify({ projectId, databaseId, apply, scanned, indexed, alreadyIndexed, collisions, skipped, collisionExamples }, null, 2) + "\n");
+  process.stdout.write(JSON.stringify({ projectId, databaseId, apply, scanned, planned, indexed, alreadyIndexed, collisions, skipped, collisionExamples }, null, 2) + "\n");
   if (collisions > 0) {
     process.stderr.write("Duplicate fingerprint collisions were found. Resolve these records manually before relying on the registry as a complete legacy-library guard.\n");
     process.exitCode = 2;
