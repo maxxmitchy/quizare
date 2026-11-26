@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Award, CalendarDays, Edit3, ShieldCheck, Trophy, UserRound } from "lucide-react";
+import { ArrowLeft, Award, CalendarDays, Copy, Edit3, KeyRound, ShieldCheck, Trophy, UserRound } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
+import { auth } from "../services/firebase";
 import { fetchMyProgression, fetchMyVerifiedResults, type ApiModerationResult, type ApiMyProgression } from "../services/quizareApi";
 
 export const PlayerProfileView: React.FC = () => {
@@ -17,6 +18,7 @@ export const PlayerProfileView: React.FC = () => {
   const [verifiedResults, setVerifiedResults] = useState<ApiModerationResult[]>([]);
   const [resultsLoading, setResultsLoading] = useState(false);
   const [resultsError, setResultsError] = useState("");
+  const [copyingToken, setCopyingToken] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -61,6 +63,30 @@ export const PlayerProfileView: React.FC = () => {
   const accuracyPercent = totalQuestions ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
   const bestScore = verifiedResults.reduce((best, item) => Math.max(best, item.score), 0);
 
+  const copyFreshIdToken = async () => {
+    const firebaseUser = auth.currentUser;
+    if (!firebaseUser || firebaseUser.uid !== currentUser.uid) {
+      showToast("Your sign-in session is not ready. Please sign in again.", "error");
+      return;
+    }
+
+    setCopyingToken(true);
+    try {
+      // Force refresh so the copied token is current and suitable for the
+      // production smoke test. The token is never rendered, logged or stored.
+      const token = await firebaseUser.getIdToken(true);
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard access is unavailable. Open QUIZARE over HTTPS in a supported browser.");
+      }
+      await navigator.clipboard.writeText(token);
+      showToast("Fresh Firebase ID token copied. Paste it only into your local terminal.", "success");
+    } catch (reason) {
+      showToast(reason instanceof Error ? reason.message : "Unable to copy the sign-in token.", "error");
+    } finally {
+      setCopyingToken(false);
+    }
+  };
+
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     setSaving(true);
@@ -90,6 +116,20 @@ export const PlayerProfileView: React.FC = () => {
           <div className="border-t border-white/10 px-6 py-4 sm:border-l sm:border-t-0"><p className="text-[10px] uppercase tracking-wider text-white/55">Verified finishes</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{results.length}</p></div>
           <div className="border-l border-t border-white/10 px-6 py-4 sm:border-t-0"><p className="text-[10px] uppercase tracking-wider text-white/55">Milestones</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{progression?.milestones.length ?? 0}</p></div>
         </div>
+      </section>
+
+      <section className="flex flex-col gap-3 rounded-2xl border border-[#D7B477]/50 bg-[#F3B76B]/10 p-4 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/25 text-[#8A592A] dark:text-[#F3B76B]"><KeyRound className="h-4 w-4" /></span>
+          <div>
+            <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Developer access</h2>
+            <p className="mt-1 max-w-xl text-xs leading-5 text-neutral-600 dark:text-neutral-400">Copy a fresh Firebase ID token for the production smoke test. It belongs to your signed-in account and expires automatically.</p>
+            <p className="mt-1 text-[10px] font-medium text-neutral-500 dark:text-neutral-500">Treat it like a password. Never share it or commit it to Git.</p>
+          </div>
+        </div>
+        <button type="button" onClick={() => void copyFreshIdToken()} disabled={copyingToken} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#24443D] disabled:cursor-wait disabled:opacity-60 dark:bg-[#F3B76B] dark:text-[#172D29] dark:hover:bg-[#f6c782]">
+          <Copy className="h-3.5 w-3.5" />{copyingToken ? "Copying…" : "Copy fresh ID token"}
+        </button>
       </section>
 
       <section className="grid gap-3 sm:grid-cols-3">
