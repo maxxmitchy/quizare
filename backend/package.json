@@ -15,7 +15,9 @@
     "seed:categories": "tsx scripts/seed-categories.ts",
     "admin:bootstrap": "tsx scripts/bootstrap-admin.ts",
     "test:authz": "tsx --test src/authz.emulator.test.ts src/competition-lifecycle.emulator.test.ts",
-    "backfill:master-question-fingerprints": "tsx scripts/backfill-master-question-fingerprints.ts"
+    "backfill:master-question-fingerprints": "tsx scripts/backfill-master-question-fingerprints.ts",
+    "seed:master-question-taxonomy": "tsx scripts/seed-master-question-taxonomy.ts",
+    "import:master-question-starter": "tsx scripts/import-master-question-starter-batch.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",
