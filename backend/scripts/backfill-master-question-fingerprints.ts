@@ -123,7 +123,7 @@ async function main() {
 
   if (apply) {
     await db.collection("master_question_fingerprint_meta").doc("registry").set({
-      backfillComplete: collisions === 0,
+      backfillComplete: collisions === 0 && skipped === 0,
       scanned, indexed, collisions, skipped,
       completedAtMs: Date.now(),
       updatedAt: FieldValue.serverTimestamp(),
