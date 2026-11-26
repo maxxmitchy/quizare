@@ -1,4 +1,5 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { buildMasterQuestionSearchTokens } from "../domain/master-question-search.js";
 import {
   canPublishCanonicalQuestion,
   validateProtectedAnswerKey,
@@ -208,9 +209,11 @@ export class MasterQuestionWorkflowStore {
 
       const published: CanonicalQuestionRecord = {
         ...current, publicationState: "PUBLISHED", publishedAtMs: now, publishedVersion: input.expectedVersion,
+        searchTokens: buildMasterQuestionSearchTokens(version.content, version.provenance),
       };
       tx.update(questionRef, {
         publicationState: "PUBLISHED", publishedAtMs: now, publishedVersion: input.expectedVersion,
+        searchTokens: buildMasterQuestionSearchTokens(version.content, version.provenance),
         updatedAtMs: now, updatedBy: input.actorId,
       });
       tx.create(auditRef, {
