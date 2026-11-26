@@ -1,11 +1,11 @@
 # QUIZARE — Professional Readiness & Launch Audit
 
-**Audit source baseline:** main after suspension hardening and Creator Studio browser-selector correction (26 November 2026)  
+**Audit source baseline:** main after separate-role browser acceptance (26 November 2026)  
 **Audit date:** 26 November 2026  
 **Target:** controlled, invite-only, free-entry pilot  
 **Assessment type:** repository, implementation, test-evidence and deployment-documentation review. This is not a live production certification, legal opinion, penetration test or independent financial-controls audit.
 
-This assessment supersedes the earlier source audit against be06e644. It incorporates the saved-draft editing and complete competition-lifecycle increments, plus the consolidated local verification results supplied after commit ff17d0d. The operator has now supplied local passing results for the full frontend, backend, rules, Auth/Firestore emulator and desktop/tablet/mobile Playwright suites, including the follow-up suspension hardening and all 33 browser tests. This remains local/emulator evidence, not production certification.
+This assessment supersedes the earlier source audit against be06e644. It incorporates saved-draft editing, the complete competition-lifecycle emulator journey, suspension recovery hardening, and the separate-role browser acceptance journey committed as 6449a17. The operator supplied passing results for the frontend, backend, rules, Auth/Firestore emulator and desktop/tablet/mobile Playwright suites, including 33 existing browser tests and 3 additional role-acceptance browser tests. This remains local/emulator evidence, not production certification.
 
 ## 1. Executive decision
 
@@ -38,15 +38,15 @@ The operator supplied the following local results after pulling the suspension-h
 | Backend typecheck | Passed |
 | Backend unit tests | 113 passed |
 | Auth and Firestore authorization/lifecycle emulator suite | 11 passed |
-| Playwright desktop/tablet/mobile projects | 33 passed |
+| Existing Playwright desktop/tablet/mobile projects | 33 passed |\n| Separate-role browser acceptance (desktop/tablet/mobile) | 3 passed |
 
 The emulator logs contain PERMISSION_DENIED responses for deliberately unauthorized test operations. Those are expected negative cases; the corresponding tests passed.
 
-The 11 Auth/Firestore tests include role lifecycle and suspension/reinstatement recovery, master-question authoring/review, trusted draft editing, and a complete creator-to-participant free competition lifecycle through official result publication. The 33 Playwright tests include saved-draft edit/save/reload on desktop, tablet and mobile. PERMISSION_DENIED logs are expected negative authorization cases. These results are strong local evidence; they do not prove production Firebase, Hosting, Authentication settings, runtime identity, deployed rules/indexes, backup configuration or the production API.
+The 11 Auth/Firestore tests include role lifecycle and suspension/reinstatement recovery, master-question authoring/review, trusted draft editing, and a complete creator-to-participant free competition lifecycle through official result publication. The 33 baseline Playwright tests include saved-draft edit/save/reload on desktop, tablet and mobile. The additional 3 Playwright executions use separate authenticated browser contexts for creator, reviewer, moderator and participant, covering changes-requested resubmission, question-set approval, registration opening and free participant registration. PERMISSION_DENIED logs are expected negative authorization cases. These results are strong local evidence; they do not prove production Firebase, Hosting, Authentication settings, runtime identity, deployed rules/indexes, backup configuration or the production API.
 
 ## 3. Milestone 1 — finish the current development increment
 
-**Assessment: implementation and targeted browser acceptance verified; wider role-by-role browser/manual acceptance remains open.**
+**Assessment: automated role-based approval and registration acceptance verified; full browser competition and witnessed manual rehearsal remain open.**
 
 ### Implemented
 
@@ -76,9 +76,9 @@ The 11 Auth/Firestore tests include role lifecycle and suspension/reinstatement 
 
 ### Remaining evidence gap
 
-The saved-draft Playwright test passed on desktop, tablet and mobile. The complete lifecycle emulator test passed through creator draft creation/submission, independent review, moderation, free registration, live attempt, server scoring, result verification, finalization and official publication. These are verified automated results: the lifecycle journey uses trusted API/Auth/Firestore roles, but does not create separate browser contexts for every role. A witnessed manual rehearsal and role-specific browser journeys remain outstanding.
+The saved-draft Playwright test passed on desktop, tablet and mobile. The additional role-acceptance Playwright test passed on desktop, tablet and mobile using four separate authenticated browser contexts. It verifies creator submission, reviewer change request, creator edit/resubmission, reviewer approval, moderator registration opening and participant free registration. Separately, the complete lifecycle emulator test passed through live attempt, server scoring, result verification, finalization and official publication. A browser-driven live attempt/results journey and a witnessed manual rehearsal remain outstanding.
 
-**Closure:** saved-draft edit/save/reload is verified. Still add a changes-requested resubmission journey and perform a witnessed manual rehearsal with separate creator, reviewer, moderator and participant accounts.
+**Closure:** saved-draft editing and changes-requested resubmission are verified. Separate creator, reviewer, moderator and participant browser sessions are verified through free registration. Still perform a witnessed manual rehearsal and add browser-level coverage for live attempts, timeout handling, FairPlay appeals/disqualification, tie resolution and official result publication.
 
 ## 4. Readiness by business-critical area
 
@@ -86,14 +86,14 @@ The saved-draft Playwright test passed on desktop, tablet and mobile. The comple
 |---|---|---|
 | Authentication | Implemented; production acceptance outstanding | Firebase email/password and Google sign-in, registration, verification, resend, reset and sign-out flows exist. Emulator/browser evidence is not a substitute for testing the actual pilot domain, action links, provider settings and authorized domains. |
 | Permissions | Strong local evidence | Verified-token middleware, revoked-token checks, verified-email enforcement, custom-claim roles, suspension checks and route-level authorization exist. The Auth/Firestore emulator suite passed, including role lifecycle and suspension coverage. |
-| Quiz creation | Strong local evidence | Trusted creation, saved drafts, question-set revision editing and submission are covered by backend integration and desktop/tablet/mobile browser edit/reload tests. A changes-requested resubmission journey remains outstanding. |
+| Quiz creation | Strong local evidence | Trusted creation, saved drafts, question-set revision editing, submission, reviewer change request and creator resubmission are covered by backend integration and desktop/tablet/mobile browser tests. |
 | Question library | Strong local evidence | Canonical question records, immutable versions, separated answer keys, provenance/rights checks, CSV staging, moderation/publication and indexed search exist. Emulator integration verifies the main authoring and publication path. |
-| Competition engine | Backend lifecycle emulator journey verified; browser/manual acceptance outstanding | The Auth/Firestore lifecycle test covers free registration, server-owned attempts, protected question delivery, answer submission and scoring through final publication. Separate browser contexts and a witnessed manual run remain outstanding. |
+| Competition engine | Role approval and registration browser journey verified; live browser/manual acceptance outstanding | Separate browser contexts cover creator/reviewer/moderator/participant through free registration. The Auth/Firestore lifecycle test covers server-owned attempts, protected question delivery, answer submission and scoring through final publication. A witnessed manual run and browser-level live competition journey remain outstanding. |
 | Results | Trusted lifecycle integration verified; expanded operational acceptance outstanding | The lifecycle emulator test verifies pending result visibility, moderator clearance, finalization, published personal result and leaderboard. Expanded FairPlay appeal/disqualification/tie handling and browser/manual evidence remain open. |
-| Administration | Strong role controls; partial-failure recovery update pending verification | Custom-claim role assignment/revocation, suspension/reinstatement, category moderation, audit and transaction-read APIs exist. Existing role/suspension emulator tests passed. The new durable suspension-recovery flow and its retry test require a fresh local run; audit-history pagination/retention remains open. |
+| Administration | Strong role controls and local recovery evidence | Custom-claim role assignment/revocation, suspension/reinstatement, category moderation, audit and transaction-read APIs exist. The operator supplied 11/11 passing Auth/Firestore emulator tests, including durable suspension-recovery cases. Audit-history pagination/retention remains open. |
 | Data security | Strong local evidence | Default-deny Firestore rules, server-only writes for sensitive records and protected answer keys have passed 22 emulator tests and 16 static rule checks, alongside the Auth/Firestore integration suite. Production deployment of rules/indexes remains unverified. |
 | Reliability | Partial | Generic API errors, rate limiting, liveness/readiness endpoints, transactional writes and bounded result handling exist. The health tests use injected probes; live runtime health, alerting, backups, restore and incident recovery are not evidenced. |
-| User experience | Partial, with core creator journeys verified | Thirty-three Playwright tests passed across desktop, tablet and mobile, including saved-draft edit/reopen/save/reload. Role-specific reviewer, moderator and participant browser journeys remain open. |
+| User experience | Core creator and role-specific approval journeys verified | Thirty-three baseline Playwright tests plus three separate-role acceptance executions passed across desktop, tablet and mobile. Browser-level live attempts/results and witnessed manual acceptance remain open. |
 
 ## 5. P0 — required before inviting pilot users
 
@@ -135,7 +135,7 @@ Capture the tested domain and date. Do not infer success from emulator accounts.
 
 ### P0.3 Run one complete competition acceptance journey
 
-The current TESTING guide explicitly states that role-based authoring, reviewer/moderator workflows, registration, live attempts and finalized results do not yet have dedicated browser coverage.
+The role-based authoring, reviewer/moderator workflows and free registration now have dedicated browser coverage through separate authenticated contexts. Live attempts, timeout handling, FairPlay appeals/disqualification, tie resolution and official result publication still need browser-level and witnessed manual acceptance.
 
 Create deterministic emulator fixtures and exercise this sequence:
 
@@ -151,7 +151,7 @@ Create deterministic emulator fixtures and exercise this sequence:
 10. Moderator finalizes the results.
 11. Participants see only the officially published leaderboard and their verified results.
 
-Retain the emulator test output and Playwright diagnostics. Also perform one witnessed manual rehearsal using separate creator, reviewer, moderator and participant accounts.
+Retain the emulator test output and Playwright diagnostics. The separate-role browser test now verifies steps 1–6 through participant registration. The lifecycle emulator test verifies the trusted backend path through official publication. Add browser-level coverage for steps 7–11, then perform one witnessed manual rehearsal using separate creator, reviewer, moderator and participant accounts.
 
 ### P0.4 Establish backup and recovery before storing pilot records
 
