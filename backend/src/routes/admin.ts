@@ -143,8 +143,9 @@ adminRouter.patch("/users/:uid/suspension", async (req, res, next) => {
     const target = await adminAuth.getUser(uid);
     if (suspended && hasAdminClaim(target)) return fail(res, 409, "ADMIN_SUSPENSION_REQUIRES_TRANSFER", "Transfer administrator access before suspending this administrator.");
 
-    // Auth and Firestore cannot share a transaction. Persist a durable pending
-    // operation first so a retry can finish safely after interruption.
+    // Auth and Firestore cannot share a transaction. Persist a durable,
+    // fail-closed pending operation first so a retry can finish safely after
+    // interruption. The original requester remains immutable across retries.
     const stateRef = adminDb.collection("account_security_states").doc(uid);
     const profileRef = adminDb.collection("users").doc(uid);
     const proposedOperationId = randomUUID();
@@ -193,17 +194,17 @@ adminRouter.patch("/users/:uid/suspension", async (req, res, next) => {
         status: "PENDING", requestedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
       });
       const pendingProfile: Record<string, unknown> = {
+        // Every cross-system transition remains fail-closed until Auth and the
+        // final Firestore completion batch have both succeeded. This also
+        // repairs inconsistent profiles before a reinstatement is attempted.
+        suspended: true,
         suspensionSyncStatus: "PENDING",
         suspensionOperationId: operationId,
         suspensionRequestedBy: actor.uid,
         suspensionRequestedAt: FieldValue.serverTimestamp(),
       };
-      // Suspension is fail-closed immediately. Reinstatement keeps the profile
-      // block until Auth is enabled and the final Firestore batch commits.
-      if (suspended || !profileSnapshot.exists) {
-        pendingProfile.suspended = suspended;
-        pendingProfile.suspensionReason = suspended ? reason : null;
-      }
+      if (suspended) pendingProfile.suspensionReason = reason;
+      else if (!profileSnapshot.exists) pendingProfile.suspensionReason = null;
       transaction.set(profileRef, pendingProfile, { merge: true });
       transaction.create(
         adminDb.collection("audit_logs").doc(`security_${operationId}_requested`),
@@ -239,11 +240,15 @@ adminRouter.patch("/users/:uid/suspension", async (req, res, next) => {
       }, { merge: true });
       batch.set(stateRef, {
         uid, operationId, targetSuspended: suspended, reason: normalizedReason,
-        status: "COMPLETED", requestedBy: actor.uid,
+        // Preserve the original requester written by the durable pending
+        // operation. A different administrator may be completing recovery.
+        completedBy: actor.uid,
+        status: "COMPLETED",
         completedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
       batch.set(operationRef, {
         status: "COMPLETED",
+        completedBy: actor.uid,
         completedAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
