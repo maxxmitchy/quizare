@@ -63,7 +63,6 @@ export const CreatorWorkspace: React.FC = () => {
   const defaultStart = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString().slice(0, 16);
   const [startDateInput, setStartDateInput] = useState(defaultStart);
   const [questionTimerSeconds, setQuestionTimerSeconds] = useState(8);
-  const [entryFeeMajor, setEntryFeeMajor] = useState('1000');
   const [pointsPerCorrect, setPointsPerCorrect] = useState(10);
   const [firstPct, setFirstPct] = useState(50);
   const [secondPct, setSecondPct] = useState(30);
@@ -245,7 +244,8 @@ export const CreatorWorkspace: React.FC = () => {
   };
   const startTimeMs = new Date(startDateInput).getTime();
   const deadlineMs = computeEnforcedRegistrationDeadline(startTimeMs);
-  const entryFeeMinor = Math.max(0, Math.round(Number(entryFeeMajor || '0') * BRAND_CONFIG.minorUnitFactor));
+  // Paid registration is intentionally unavailable until payment processing is implemented.
+  const entryFeeMinor = 0;
   const prizeSum = firstPct + secondPct + thirdPct;
   const reviewer = users.find((user) => user.uid === reviewerId);
   const moderator = users.find((user) => user.uid === moderatorId);
@@ -273,7 +273,7 @@ export const CreatorWorkspace: React.FC = () => {
     if (categoryId === 'cat-custom' && (customCategoryName.trim().length < 3 || customCategoryDesc.trim().length < 15)) prerequisiteErrors.push('Basics: complete the proposed category name and description.');
     if (!Number.isFinite(startTimeMs) || startTimeMs <= Date.now() + 24 * 60 * 60 * 1000) prerequisiteErrors.push('Competition: choose a start time more than 24 hours from now.');
     if (![5, 6, 7, 8, 9, 10].includes(questionTimerSeconds)) prerequisiteErrors.push('Competition: choose a default timer from 5 to 10 seconds.');
-    if (!Number.isFinite(entryFeeMinor) || entryFeeMinor < 0 || entryFeeMinor > 10_000_000) prerequisiteErrors.push('Competition: enter a valid entry fee.');
+    if (entryFeeMinor !== 0) prerequisiteErrors.push('Competition: paid registration is not available yet.');
     if (prerequisiteErrors.length) {
       setFormErrors(prerequisiteErrors);
       setTab('wizard');
@@ -447,7 +447,7 @@ export const CreatorWorkspace: React.FC = () => {
     if (step === 2 || step === 6) {
       if (!Number.isFinite(startTimeMs) || startTimeMs <= Date.now() + 24 * 60 * 60 * 1000) errors.push('Competition: choose a start time more than 24 hours from now.');
       if (![5, 6, 7, 8, 9, 10].includes(questionTimerSeconds)) errors.push('Competition: choose a default timer from 5 to 10 seconds.');
-      if (!Number.isFinite(entryFeeMinor) || entryFeeMinor < 0 || entryFeeMinor > 10_000_000) errors.push('Competition: enter a valid entry fee.');
+      if (entryFeeMinor !== 0) errors.push('Competition: paid registration is not available yet.');
     }
     if (step === 3 || step === 6) {
       if (questions.length < 1 || questions.length > 200) errors.push('Questions: add between 1 and 200 questions.');
@@ -629,7 +629,7 @@ export const CreatorWorkspace: React.FC = () => {
                 <div className="grid gap-5 sm:grid-cols-2">
                   <label className={labelClass}>Start date and time<input className={inputClass} type="datetime-local" value={startDateInput} onChange={(event) => setStartDateInput(event.target.value)} /><span className="mt-1 block text-[10px] font-normal text-neutral-400">Registration closes automatically 24 hours before the start.</span></label>
                   <label className={labelClass}>Time per question<select className={inputClass} value={questionTimerSeconds} onChange={(event) => setQuestionTimerSeconds(Number(event.target.value))}>{[5,6,7,8,9,10].map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}</select><span className="mt-1 block text-[10px] font-normal text-neutral-400">A short, consistent window keeps the competition focused.</span></label>
-                  <label className={labelClass}>Entry fee (₦)<input className={inputClass} type="number" min={0} max={100000} step={100} value={entryFeeMajor} onChange={(event) => setEntryFeeMajor(event.target.value)} /><span className="mt-1 block text-[10px] font-normal text-neutral-400">Set to 0 for a free challenge.</span></label>
+                  <label className={labelClass}>Entry fee<input className={inputClass} type="text" value="Free — ₦0" readOnly disabled /><span className="mt-1 block text-[10px] font-normal text-neutral-400">All competitions are currently free to enter. Paid registration will be enabled only after secure payment processing is available.</span></label>
                   <div><span className={labelClass}>Who can participate?</span><div className="mt-2 grid gap-2 sm:grid-cols-2">
                     <button type="button" onClick={() => setVisibility('PUBLIC')} className={`rounded-xl border p-4 text-left transition ${visibility === 'PUBLIC' ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}><Compass className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" /><span className="mt-2 block text-xs font-semibold">Public</span><span className="mt-1 block text-[10px] text-neutral-500">Discoverable by everyone</span></button>
                     <button type="button" onClick={() => setVisibility('PRIVATE')} className={`rounded-xl border p-4 text-left transition ${visibility === 'PRIVATE' ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}><LockKeyhole className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" /><span className="mt-2 block text-xs font-semibold">Private</span><span className="mt-1 block text-[10px] text-neutral-500">Invite-only access</span></button>
