@@ -204,7 +204,7 @@ export class MasterQuestionRevisionStore {
       transaction.create(versionRef, version);
       transaction.create(answerKeyRef, answerKey);
       if (previousFingerprint !== nextFingerprint) {
-        if (previousFingerprintSnapshot.exists && previousFingerprintSnapshot.data()?.questionId === input.questionId) {
+        if (previousFingerprintSnapshot?.exists && previousFingerprintSnapshot.data()?.questionId === input.questionId) {
           transaction.delete(previousFingerprintRef);
         }
         if (!fingerprintSnapshot.exists) transaction.create(fingerprintRef, {
