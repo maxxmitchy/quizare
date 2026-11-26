@@ -69,7 +69,7 @@ async function main() {
         const existingIndex = await fingerprintRef.get();
         const indexedOwner = existingIndex.exists ? existingIndex.data()?.questionId : null;
         const owner = typeof indexedOwner === "string" ? indexedOwner : seenOwner;
-        if ((owner && owner !== doc.id) || (seenOwner && seenOwner !== doc.id)) {
+        if ((existingIndex.exists && indexedOwner !== doc.id) || (owner && owner !== doc.id) || (seenOwner && seenOwner !== doc.id)) {
           collisions += 1;
           if (collisionExamples.length < 25) collisionExamples.push(doc.id + " duplicates " + String(owner) + " → " + fingerprint);
         } else {
