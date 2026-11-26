@@ -184,6 +184,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         // Only a subsequent sign-out should reset the current route. The
         // initial signed-out session check can finish after public navigation.
         if (!isInitialAuthState) {
+          window.history.replaceState({ quizare: true }, '', '/');
           setActiveView('home');
           setSelectedQuizId('');
         }
@@ -386,7 +387,9 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
           showToast('Verify your email before creating a quiz.', 'error');
         } else {
           showToast('You do not have permission to access this workspace.', 'error');
+          window.history.replaceState({ quizare: true }, '', '/');
           setActiveView('home');
+          setSelectedQuizId('');
         }
         return;
       }
