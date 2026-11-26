@@ -81,6 +81,7 @@ interface QuizareContextValue {
   achievements: AchievementRecord[];
   auditLogs: AuditLogEntry[];
   getAnswerKeysForAuthorizedActor: (quizId: string) => QuizAnswerKey[];
+  refreshMyQuizWorkspace: () => Promise<void>;
   registerForQuiz: (quizId: string, inviteCode?: string) => Promise<{ ok: boolean; message: string }>;
   createQuizWithQuestions: (params: {
     quiz: Omit<Quiz, 'id' | 'registeredCount' | 'reviewerApproved' | 'moderatorApproved' | 'questionFlags' | 'createdAtMs' | 'updatedAtMs'>;
@@ -515,6 +516,22 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return answerKeysByQuiz[quizId] ?? [];
   };
 
+  const refreshMyQuizWorkspace = async () => {
+    if (!firebaseUser) throw new Error('Sign in to refresh your quiz workspace.');
+    const workspace = await fetchMyQuizWorkspace();
+    setQuizzes((previous) => {
+      const publicRemote = previous.filter((quiz) => quiz.visibility === 'PUBLIC');
+      const merged = new Map(publicRemote.map((quiz) => [quiz.id, quiz]));
+      workspace.quizzes.forEach((quiz) => merged.set(quiz.id, {
+        ...quiz,
+        ...(workspace.inviteCodesByQuiz[quiz.id] ? { inviteCode: workspace.inviteCodesByQuiz[quiz.id] } : {}),
+      }));
+      return Array.from(merged.values());
+    });
+    setQuestionsByQuiz((previous) => ({ ...previous, ...workspace.questionsByQuiz }));
+    setAnswerKeysByQuiz((previous) => ({ ...previous, ...workspace.answerKeysByQuiz }));
+  };
+
   const registerForQuiz = async (quizId: string, inviteCode?: string) => {
     const quiz = quizzes.find((item) => item.id === quizId);
     if (!quiz) return { ok: false, message: 'Quiz not found.' };
@@ -603,6 +620,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         achievements,
         auditLogs,
         getAnswerKeysForAuthorizedActor,
+        refreshMyQuizWorkspace,
         registerForQuiz,
         createQuizWithQuestions,
         submitReviewerAction,

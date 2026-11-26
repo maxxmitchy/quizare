@@ -5,6 +5,17 @@ const API_BASE = quizareApiBaseUrl;
 
 export const isTrustedApiConfigured = true;
 
+export class ApiRequestError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "ApiRequestError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const user = auth.currentUser;
   if (!user) throw new Error("Sign in with a QUIZARE account to continue.");
@@ -36,10 +47,14 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
     );
   }
   const payload = await response.json().catch(() => ({})) as {
-    error?: { message?: string };
+    error?: { message?: string; code?: string };
     message?: string;
   };
-  if (!response.ok) throw new Error(payload.error?.message || payload.message || `Request failed (${response.status}).`);
+  if (!response.ok) throw new ApiRequestError(
+    payload.error?.message || payload.message || `Request failed (${response.status}).`,
+    response.status,
+    payload.error?.code,
+  );
   return payload as T;
 }
 

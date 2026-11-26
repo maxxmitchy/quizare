@@ -9,7 +9,7 @@ import { computeEnforcedRegistrationDeadline } from '../domain/registration';
 import { validateQuestionWithKey, validateQuizDraft } from '../domain/validation';
 import { useQuizare } from '../services/QuizareContext';
 import type { DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
-import { submitCategoryProposal } from '../services/quizareApi';
+import { ApiRequestError, fetchMyQuizWorkspace, submitCategoryProposal, updateQuizQuestionSet } from '../services/quizareApi';
 import { QuestionBankPanel } from './QuestionBankPanel';
 import { MasterQuestionPicker } from './MasterQuestionPicker';
 import type { ApiMasterQuestion } from '../services/quizareApi';
@@ -46,7 +46,7 @@ const labelClass = 'block text-xs font-semibold text-neutral-700 dark:text-neutr
 export const CreatorWorkspace: React.FC = () => {
   const {
     currentUser, authReady, users, categories, quizzes, createQuizWithQuestions,
-    setAuthModalOpen, navigate, showToast,
+    setAuthModalOpen, navigate, showToast, refreshMyQuizWorkspace,
   } = useQuizare();
 
   const [tab, setTab] = useState<'pipeline' | 'wizard' | 'store'>('wizard');
@@ -83,6 +83,11 @@ export const CreatorWorkspace: React.FC = () => {
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [csvImportErrors, setCsvImportErrors] = useState<string[]>([]);
   const [csvImportCount, setCsvImportCount] = useState(0);
+  const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
+  const [editingRevision, setEditingRevision] = useState(1);
+  const [editingBusy, setEditingBusy] = useState(false);
+  const [editConflict, setEditConflict] = useState(false);
+  const [editError, setEditError] = useState('');
   useEffect(() => {
     if (!eligibleReviewers.some((user) => user.uid === reviewerId)) {
       setReviewerId(eligibleReviewers[0]?.uid ?? '');
@@ -100,6 +105,128 @@ export const CreatorWorkspace: React.FC = () => {
 
   const myQuizzes = useMemo(() => quizzes.filter((quiz) => currentUser && quiz.creatorId === currentUser.uid), [quizzes, currentUser]);
   const selectedCategory = categories.find((category) => category.id === categoryId);
+
+  const mapWorkspaceQuestionSet = (publicQuestions: QuizQuestionPublic[], answerKeys: QuizAnswerKey[]): EditableQuestionItem[] => {
+    const keysById = new Map(answerKeys.map((key) => [key.questionId, key]));
+    if (!publicQuestions.length || publicQuestions.length !== answerKeys.length) {
+      throw new Error('This draft is missing questions or protected answer keys. Refresh the workspace or contact support.');
+    }
+    return [...publicQuestions].sort((a, b) => a.orderIndex - b.orderIndex).map((question) => {
+      const key = keysById.get(question.id);
+      if (!key) throw new Error(`Question ${question.id} is missing its protected answer key.`);
+      return {
+        id: question.id, prompt: question.prompt, options: [...question.options],
+        correctOptionIndex: key.correctOptionIndex, explanation: key.explanation, sourceReference: key.sourceReference,
+        difficulty: question.difficulty, timerSeconds: question.timerSeconds, categoryTag: question.categoryTag,
+        sourceBankId: question.sourceBankId, sourceMasterQuestionId: question.sourceMasterQuestionId,
+        sourceMasterQuestionVersion: question.sourceMasterQuestionVersion, includeInPool: question.includeInPool,
+      };
+    });
+  };
+
+  const beginQuestionSetEdit = async (quizId: string) => {
+    setEditingBusy(true);
+    setEditError('');
+    setEditConflict(false);
+    try {
+      const workspace = await fetchMyQuizWorkspace();
+      const quiz = workspace.quizzes.find((item) => item.id === quizId);
+      if (!quiz || quiz.creatorId !== currentUser?.uid) throw new Error('This draft is no longer available in your creator workspace.');
+      if (!['DRAFT', 'CHANGES_REQUESTED'].includes(quiz.status)) throw new Error('Question editing is locked after submission.');
+      setQuestions(mapWorkspaceQuestionSet(workspace.questionsByQuiz[quizId] ?? [], workspace.answerKeysByQuiz[quizId] ?? []));
+      setExpandedQuestionIds(new Set());
+      setQuestionSearch('');
+      setQuestionTimerSeconds(quiz.questionTimerSeconds || 8);
+      setEditingRevision(quiz.questionSetRevision ?? 1);
+      setEditingQuizId(quizId);
+      setWizardStep(3);
+      setFormErrors([]);
+      setCsvImportErrors([]);
+      setCsvImportCount(0);
+      setTab('wizard');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to load this draft for editing.', 'error');
+    } finally { setEditingBusy(false); }
+  };
+
+  const cancelQuestionSetEdit = () => {
+    setEditingQuizId(null);
+    setEditConflict(false);
+    setEditError('');
+    setFormErrors([]);
+    setQuestions([{
+      id: `q_${Date.now().toString(36)}_1`, prompt: '', options: ['', '', '', ''],
+      correctOptionIndex: 0, explanation: '', sourceReference: '', difficulty: 'INTERMEDIATE',
+      timerSeconds: undefined, categoryTag: 'Core Concepts', includeInPool: true,
+    }]);
+    setWizardStep(1);
+    setTab('pipeline');
+  };
+
+  const reloadLatestQuestionSet = async () => {
+    if (!editingQuizId) return;
+    setEditingBusy(true);
+    try {
+      const workspace = await fetchMyQuizWorkspace();
+      const quiz = workspace.quizzes.find((item) => item.id === editingQuizId);
+      if (!quiz || quiz.creatorId !== currentUser?.uid || !['DRAFT', 'CHANGES_REQUESTED'].includes(quiz.status)) {
+        throw new Error('This quiz is no longer editable. Its status has changed; return to My quizzes to review it.');
+      }
+      setQuestions(mapWorkspaceQuestionSet(workspace.questionsByQuiz[editingQuizId] ?? [], workspace.answerKeysByQuiz[editingQuizId] ?? []));
+      setEditingRevision(quiz.questionSetRevision ?? 1);
+      setEditConflict(false);
+      setEditError('');
+      setExpandedQuestionIds(new Set());
+      showToast('Latest saved question set loaded. Review it before making further changes.', 'success');
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : 'Unable to reload the latest draft.');
+    } finally { setEditingBusy(false); }
+  };
+
+  const saveQuestionSetEdits = async () => {
+    if (!editingQuizId) return;
+    const errors: string[] = [];
+    if (questions.length < 1 || questions.length > 200) errors.push('Add between 1 and 200 questions.');
+    if (new Set(questions.map((item) => item.id)).size !== questions.length) errors.push('Duplicate question identifiers found. Reload the saved draft before continuing.');
+    const publicQuestions: QuizQuestionPublic[] = [];
+    const answerKeys: QuizAnswerKey[] = [];
+    questions.forEach((item, index) => {
+      const question: QuizQuestionPublic = {
+        id: item.id, quizId: editingQuizId, prompt: item.prompt, options: item.options, difficulty: item.difficulty,
+        ...(item.timerSeconds !== undefined ? { timerSeconds: item.timerSeconds } : {}),
+        orderIndex: index, categoryTag: item.categoryTag || 'General',
+        ...(item.sourceBankId ? { sourceBankId: item.sourceBankId } : {}),
+        ...(item.sourceMasterQuestionId ? { sourceMasterQuestionId: item.sourceMasterQuestionId, sourceMasterQuestionVersion: item.sourceMasterQuestionVersion } : {}),
+        includeInPool: item.includeInPool,
+      };
+      const key: QuizAnswerKey = {
+        questionId: item.id, quizId: editingQuizId, correctOptionIndex: item.correctOptionIndex,
+        explanation: item.explanation, sourceReference: item.sourceReference,
+      };
+      const check = validateQuestionWithKey(question, key);
+      if (!check.valid) errors.push(`Question ${index + 1}: ${check.errors.join(' ')}`);
+      publicQuestions.push(question);
+      answerKeys.push(key);
+    });
+    if (errors.length) { setFormErrors(errors); showToast('Correct the question issues before saving.', 'error'); return; }
+    setEditingBusy(true);
+    setEditError('');
+    try {
+      const result = await updateQuizQuestionSet({ quizId: editingQuizId, questions: publicQuestions, answerKeys, expectedRevision: editingRevision });
+      await refreshMyQuizWorkspace();
+      setEditingRevision(result.questionSetRevision);
+      setEditingQuizId(null);
+      setEditConflict(false);
+      setFormErrors([]);
+      setTab('pipeline');
+      showToast(result.message, 'success');
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 409) {
+        setEditConflict(true);
+        setEditError(error.message);
+      } else setEditError(error instanceof Error ? error.message : 'Unable to save the question set.');
+    } finally { setEditingBusy(false); }
+  };
   const startTimeMs = new Date(startDateInput).getTime();
   const deadlineMs = computeEnforcedRegistrationDeadline(startTimeMs);
   const entryFeeMinor = Math.max(0, Math.round(Number(entryFeeMajor || '0') * BRAND_CONFIG.minorUnitFactor));
@@ -406,12 +533,12 @@ export const CreatorWorkspace: React.FC = () => {
         <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#9A672F] dark:text-[#F3B76B]">QUIZARE / CREATOR STUDIO</p>
-            <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.05em] sm:text-4xl">Create a challenge</h1>
+            <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.05em] sm:text-4xl">{editingQuizId ? 'Edit question set' : 'Create a challenge'}</h1>
             <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">Turn what you know into a competition worth joining. We'll guide you through every decision.</p>
           </div>
           <div className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/10 dark:bg-[#111713]">
-            <button type="button" onClick={() => setTab('wizard')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
-            <button type="button" onClick={() => setTab('pipeline')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'pipeline' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>My quizzes <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
+            <button type="button" onClick={() => { setEditingQuizId(null); setTab('wizard'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
+            <button type="button" onClick={() => { setEditingQuizId(null); setTab('pipeline'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'pipeline' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>My quizzes <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
             <button type="button" onClick={() => setTab('store')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'store' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Question Store</button>
           </div>
         </header>
@@ -436,13 +563,16 @@ export const CreatorWorkspace: React.FC = () => {
                   {quiz.reviewNote && <p className="mt-2 text-xs text-neutral-500">Reviewer feedback: {quiz.reviewNote}</p>}
                   {quiz.visibility === 'PRIVATE' && quiz.inviteCode && <p className="mt-2 font-mono text-xs text-[#8A592A] dark:text-[#F3B76B]">Invite code: {quiz.inviteCode}</p>}
                 </div>
-                <button type="button" onClick={() => navigate('quiz-details', quiz.id)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Open challenge <ChevronRight className="h-4 w-4" /></button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {['DRAFT', 'CHANGES_REQUESTED'].includes(quiz.status) && <button type="button" onClick={() => void beginQuestionSetEdit(quiz.id)} disabled={editingBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{editingBusy ? 'Loading…' : 'Edit questions'}</button>}
+                  <button type="button" onClick={() => navigate('quiz-details', quiz.id)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Open challenge <ChevronRight className="h-4 w-4" /></button>
+                </div>
               </article>
             ))}
           </section>
         ) : (
-          <div className="grid gap-7 lg:grid-cols-[280px_minmax(0,1fr)]">
-            <aside className="h-fit rounded-[22px] border border-neutral-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#111713] lg:sticky lg:top-24">
+          <div className={editingQuizId ? 'grid gap-7 lg:grid-cols-1' : 'grid gap-7 lg:grid-cols-[280px_minmax(0,1fr)]'}>
+            {!editingQuizId && <aside className="h-fit rounded-[22px] border border-neutral-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#111713] lg:sticky lg:top-24">
               <div className="mb-4 flex items-center justify-between px-2"><span className="text-[10px] font-bold uppercase tracking-[0.16em] text-neutral-400">Your progress</span><span className="text-[10px] font-semibold tabular-nums text-[#8A592A] dark:text-[#F3B76B]">{wizardStep} of 6</span></div>
               <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="h-full rounded-full bg-[#F3B76B] transition-all" style={{ width: `${wizardStep / 6 * 100}%` }} /></div>
               <nav aria-label="Challenge creation steps" className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
@@ -458,7 +588,7 @@ export const CreatorWorkspace: React.FC = () => {
                 })}
               </nav>
               <div className="mt-3 hidden rounded-xl bg-[#F7F7F3] p-3 dark:bg-white/[0.04] lg:block"><div className="flex items-center gap-2 text-[10px] font-semibold text-[#8A592A] dark:text-[#F3B76B]"><Sparkles className="h-3.5 w-3.5" /> BUILT FOR FAIR PLAY</div><p className="mt-2 text-[10px] leading-relaxed text-neutral-500">An independent reviewer checks your questions. A separate moderator oversees the competition before registration opens.</p></div>
-            </aside>
+            </aside>}
 
             <section className="min-w-0 rounded-[24px] border border-neutral-200 bg-white p-5 shadow-sm shadow-neutral-900/[0.02] dark:border-white/[0.08] dark:bg-[#111713] sm:p-8">
               {formErrors.length > 0 && <div role="alert" aria-live="assertive" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900/50 dark:bg-red-950/20"><div className="flex items-center gap-2 text-xs font-semibold text-red-700 dark:text-red-300"><AlertCircle className="h-4 w-4" /> {formErrors.length} item{formErrors.length === 1 ? '' : 's'} need your attention</div><p className="mt-1 text-[10px] text-red-600 dark:text-red-300">Select an issue to open the section where you can correct it.</p><ul className="mt-2 space-y-1.5 text-xs text-red-700 dark:text-red-300">{formErrors.map((error, index) => <li key={index}><button type="button" onClick={() => focusValidationError(error)} className="w-full rounded-lg px-2 py-1 text-left underline decoration-red-300 underline-offset-2 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-400 dark:hover:bg-red-900/30">{error} <span aria-hidden="true">↗</span></button></li>)}</ul></div>}
@@ -493,7 +623,9 @@ export const CreatorWorkspace: React.FC = () => {
               </>}
 
               {wizardStep === 3 && <>
-                <StepHeading eyebrow="03 / The content" title="Build a great question set." description="Select reviewed questions from the master pool or write your own. Library questions retain their approved version; your original questions still go through independent review." />
+                {editConflict && <div role="alert" className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"><p className="font-semibold">This draft changed elsewhere</p><p className="mt-1 leading-relaxed">{editError || 'A newer revision exists. Your unsaved edits remain on screen but cannot overwrite it.'}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => void reloadLatestQuestionSet()} disabled={editingBusy} className="min-h-9 rounded-lg bg-[#172D29] px-3 font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">Reload latest saved version</button><button type="button" onClick={cancelQuestionSetEdit} className="min-h-9 rounded-lg border border-amber-400/60 px-3 font-semibold">Discard my edits</button></div></div>}
+                {editingQuizId && editError && !editConflict && <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300">{editError}</div>}
+                <StepHeading eyebrow={editingQuizId ? 'DRAFT / QUESTION SET' : '03 / The content'} title={editingQuizId ? 'Revise your questions.' : 'Build a great question set.'} description={editingQuizId ? 'Only the question set will change. Competition settings and assigned oversight remain untouched. Your changes are saved as a new revision.' : 'Select reviewed questions from the master pool or write your own. Library questions retain their approved version; your original questions still go through independent review.'} />
                 <MasterQuestionPicker selectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} onAdd={addMasterQuestions} showToast={showToast} />
                 <div className="mb-5 rounded-2xl border border-[#E7D6BE] bg-[#FFFCF6] p-4 dark:border-white/10 dark:bg-white/[0.03]">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -551,7 +683,7 @@ export const CreatorWorkspace: React.FC = () => {
                     </div>}
                   </article>)}
                 </div>
-                <StepFooter nextLabel="Continue to rewards" />
+                {editingQuizId ? <div className="mt-8 flex flex-col-reverse justify-between gap-3 border-t border-neutral-100 pt-5 dark:border-white/[0.07] sm:flex-row sm:items-center"><button type="button" onClick={cancelQuestionSetEdit} disabled={editingBusy} className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-xs font-semibold text-neutral-500 hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-white/[0.05]">Cancel</button><button type="button" onClick={() => void saveQuestionSetEdits()} disabled={editingBusy || editConflict} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">{editingBusy ? 'Saving…' : 'Save question changes'}</button></div> : <StepFooter nextLabel="Continue to rewards" />}
               </>}
 
               {wizardStep === 4 && <>
