@@ -49,6 +49,8 @@ export interface CanonicalQuestionRecord extends CanonicalQuestionContent {
   updatedBy: string;
   /** Bounded prefix-token index used only by trusted indexed search. */
   searchTokens?: string[];
+  /** SHA-256 of normalized question type, stem and order-independent option texts. */
+  contentFingerprint?: string;
   /** Trusted import provenance used only to make CSV staging retries idempotent. */
   importSource?: { batchId: string; rowNumber: number };
   currentReviewId?: string;
