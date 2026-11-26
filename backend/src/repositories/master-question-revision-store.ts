@@ -156,7 +156,10 @@ export class MasterQuestionRevisionStore {
       }
       if (fingerprintSnapshot.exists) {
         const owner = fingerprintSnapshot.data()?.questionId;
-        if (typeof owner === "string" && owner !== input.questionId) {
+        if (typeof owner !== "string" || !validId(owner)) {
+          throw new MasterQuestionRevisionError("The canonical duplicate registry contains an invalid owner reference.", "FINGERPRINT_REGISTRY_CORRUPT", 500);
+        }
+        if (owner !== input.questionId) {
           throw new MasterQuestionRevisionError("This revision duplicates another canonical question in the library.", "DUPLICATE_QUESTION_CONTENT", 409);
         }
       }
