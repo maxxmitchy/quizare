@@ -23,6 +23,8 @@ The new \`e2e/auth-acceptance.spec.ts\` covers in the isolated \`demo-quizare\` 
 
 The owner already supplied production smoke evidence: root 200, liveness 200, Firestore readiness 200, authenticated verified profile read 200 and CORS preflight 204. This verifies one authenticated profile read, not every production authentication journey.
 
+Run `npm run acceptance:sweep` from the project root for the full local/emulator acceptance batch. It runs lint, unit tests, Firestore rules, Auth/Firestore emulator tests, the export/import recovery drill, backend typecheck/tests, build, responsive browser tests, optional Terraform validation and (when a fresh token is supplied in the environment) read-only production smoke checks. Run `npm run ops:inspect-production` separately with a correctly selected `quizare-prod` gcloud project to inspect actual backup schedules, READY backups, uptime checks, alert policies and notification channels. Both commands are non-deploying; neither performs a managed production restore or sends an alert test.
+
 Live sign-off still requires new account registration, email delivery/link verification, login, password recovery, real Google sign-in, sign-out/session invalidation, private-route denial, unverified-account restrictions and suspended-account rejection. Record UTC timestamps only; never retain passwords, tokens, reset links or verification codes in tickets or CI logs.
 
 ## 2. Competition lifecycle acceptance
@@ -122,6 +124,7 @@ Official references:
 | Full browser competition journey | Role governance/registration covered; live attempt-to-results rehearsal outstanding | PENDING |
 | Post-disqualification appeal | Not implemented | OPEN PRODUCT GAP |
 | Emulator recovery drill | Script and CI step added; execution evidence required | PENDING |
+| Runtime and service identity | Source docs identify intended configurations; serving runtime and effective service identity need live confirmation | PENDING |
 | Managed production backup/restore | No schedule/READY backup/restore evidence; billing approval required | BLOCKED |
 | Monitoring and alert delivery | Terraform prepared; no apply or delivery test evidenced | BLOCKED |
 | Legal and participant safeguards | Checklist prepared; no counsel approval or final policies evidenced | BLOCKED |
