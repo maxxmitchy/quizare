@@ -12,7 +12,7 @@ import {
   type QuestionTaxonomyNode,
 } from "../domain/master-question.js";
 import { buildMasterQuestionSearchTokens } from "../domain/master-question-search.js";
-import { buildQuestionDuplicateFingerprint } from "../domain/master-question-duplicate.js";
+import { buildQuestionDuplicateCandidateTokens, buildQuestionDuplicateFingerprint } from "../domain/master-question-duplicate.js";
 
 export class MasterQuestionRevisionError extends Error {
   constructor(message: string, readonly code: string, readonly status: number) {
@@ -86,6 +86,12 @@ export class MasterQuestionRevisionStore {
     const versionRef = questionRef.collection("versions").doc(String(nextVersion));
     const answerKeyRef = questionRef.collection("answer_keys").doc(String(nextVersion));
     const fingerprintRef = this.db.collection("master_question_fingerprints").doc(nextFingerprint);
+    const fingerprintMeta = await this.db.collection("master_question_fingerprint_meta").doc("registry").get();
+    const legacyDuplicateQueries = fingerprintMeta.data()?.backfillComplete === true
+      ? []
+      : buildQuestionDuplicateCandidateTokens(content.stem).map((token) =>
+        this.db.collection("master_questions").where("searchTokens", "array-contains", token).limit(30),
+      );
     const taxonomy = input.draft.taxonomy;
     const subjectRef = this.db.collection("question_taxonomy").doc(taxonomy.subjectId);
     const topicRef = this.db.collection("question_taxonomy").doc(taxonomy.topicId);
@@ -114,6 +120,9 @@ export class MasterQuestionRevisionStore {
         transaction.get(topicRef),
         subtopicRef ? transaction.get(subtopicRef) : Promise.resolve(null),
       ]);
+      const legacyCandidatePages = legacyDuplicateQueries.length
+        ? await Promise.all(legacyDuplicateQueries.map((query) => transaction.get(query)))
+        : [];
       if (!questionSnapshot.exists) throw new MasterQuestionRevisionError("The question does not exist.", "QUESTION_NOT_FOUND", 404);
       const current = questionSnapshot.data() as CanonicalQuestionRecord;
       const previousFingerprint = current.contentFingerprint ?? buildQuestionDuplicateFingerprint(current);
@@ -133,6 +142,17 @@ export class MasterQuestionRevisionStore {
       }
       if (versionSnapshot.exists || keySnapshot.exists) {
         throw new MasterQuestionRevisionError("The next immutable version already exists. Reload the question before retrying.", "QUESTION_VERSION_CONFLICT", 409);
+      }
+      for (const page of legacyCandidatePages) {
+        for (const candidateDoc of page.docs) {
+          if (candidateDoc.id === input.questionId) continue;
+          const candidate = candidateDoc.data();
+          if (typeof candidate.questionType === "string" && typeof candidate.stem === "string" &&
+              Array.isArray(candidate.options) &&
+              buildQuestionDuplicateFingerprint(candidate as CanonicalQuestionContent) === nextFingerprint) {
+            throw new MasterQuestionRevisionError("This revision duplicates another canonical question in the library.", "DUPLICATE_QUESTION_CONTENT", 409);
+          }
+        }
       }
       if (fingerprintSnapshot.exists) {
         const owner = fingerprintSnapshot.data()?.questionId;
