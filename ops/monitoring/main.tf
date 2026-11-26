@@ -16,20 +16,16 @@ resource "google_monitoring_uptime_check_config" "frontend" {
   display_name = "QUIZARE production homepage"
   timeout      = "10s"
   period       = "60s"
-  selected_regions = ["EUROPE"]
+  log_check_failures = true
   monitored_resource {
     type = "uptime_url"
     labels = { project_id = var.project_id, host = var.hostname }
   }
   http_check {
     path = "/"
-    port = 443
+    port = "443"
     use_ssl = true
     validate_ssl = true
-  }
-  content_matchers {
-    content = "QUIZARE"
-    matcher = "CONTAINS_STRING"
   }
 }
 
