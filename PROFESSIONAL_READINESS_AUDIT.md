@@ -1,11 +1,11 @@
 # QUIZARE — Professional Readiness & Launch Audit
 
-**Audit source baseline:** main at ff17d0db9bdba62c888d334bb69714d875ee7e64 (pre-suspension-hardening baseline)  
+**Audit source baseline:** main after suspension hardening and Creator Studio browser-selector correction (26 November 2026)  
 **Audit date:** 26 November 2026  
 **Target:** controlled, invite-only, free-entry pilot  
 **Assessment type:** repository, implementation, test-evidence and deployment-documentation review. This is not a live production certification, legal opinion, penetration test or independent financial-controls audit.
 
-This assessment supersedes the earlier source audit against be06e644. It incorporates the saved-draft editing and complete competition-lifecycle increments, plus the consolidated local verification results supplied after commit ff17d0d. The operator reports the full frontend, backend, rules, Auth/Firestore emulator and desktop/tablet/mobile Playwright suites passing. This remains local emulator evidence, not production certification.
+This assessment supersedes the earlier source audit against be06e644. It incorporates the saved-draft editing and complete competition-lifecycle increments, plus the consolidated local verification results supplied after commit ff17d0d. The operator has now supplied local passing results for the full frontend, backend, rules, Auth/Firestore emulator and desktop/tablet/mobile Playwright suites, including the follow-up suspension hardening and all 33 browser tests. This remains local/emulator evidence, not production certification.
 
 ## 1. Executive decision
 
@@ -25,7 +25,7 @@ Do not enable payment collection or prize disbursement. The first pilot should r
 
 ## 2. Verification evidence on the audit baseline
 
-The operator supplied the following local results after pulling ff17d0d (26 November 2026):
+The operator supplied the following local results after pulling the suspension-hardening and browser-test fixes on main (26 November 2026):
 
 | Check | Result |
 |---|---:|
@@ -37,12 +37,12 @@ The operator supplied the following local results after pulling ff17d0d (26 Nove
 | Firestore rules static specification tests | 16 passed |
 | Backend typecheck | Passed |
 | Backend unit tests | 113 passed |
-| Auth and Firestore authorization/lifecycle emulator suite | 10 passed |
+| Auth and Firestore authorization/lifecycle emulator suite | 11 passed |
 | Playwright desktop/tablet/mobile projects | 33 passed |
 
 The emulator logs contain PERMISSION_DENIED responses for deliberately unauthorized test operations. Those are expected negative cases; the corresponding tests passed.
 
-The 10 Auth/Firestore tests include role lifecycle and suspension, master-question authoring/review, trusted draft editing, and a complete creator-to-participant free competition lifecycle through official result publication. The 33 Playwright tests include saved-draft edit/save/reload on desktop, tablet and mobile. PERMISSION_DENIED logs are expected negative authorization cases. These results are strong local evidence; they do not prove production Firebase, Hosting, Authentication settings, runtime identity, deployed rules/indexes, backup configuration or the production API.
+The 11 Auth/Firestore tests include role lifecycle and suspension/reinstatement recovery, master-question authoring/review, trusted draft editing, and a complete creator-to-participant free competition lifecycle through official result publication. The 33 Playwright tests include saved-draft edit/save/reload on desktop, tablet and mobile. PERMISSION_DENIED logs are expected negative authorization cases. These results are strong local evidence; they do not prove production Firebase, Hosting, Authentication settings, runtime identity, deployed rules/indexes, backup configuration or the production API.
 
 ## 3. Milestone 1 — finish the current development increment
 
@@ -204,7 +204,7 @@ The backend now requires explicit Firebase project selection outside E2E mode, p
 
 ### P1.3 Review account suspension partial-failure recovery
 
-The suspension route now persists a durable pending security operation before changing Firebase Auth. It blocks a suspended profile immediately and preserves an existing profile block through reinstatement until Auth is enabled and the final Firestore batch commits. Repeating the same request resumes the pending operation; completed repeats return an idempotent already-applied response. A new Auth/Firestore emulator test seeds a process-interruption state and verifies recovery and a single completion audit. The follow-up hardening keeps every pending transition fail-closed (including legacy/inconsistent pending records), preserves the original requester, records the completing administrator separately, repairs the profile block even when a conflicting request is rejected, and adds two reinstatement recovery tests covering cross-administrator retry, conflicting requests, idempotency and audit provenance. The Auth/Firestore emulator suite is now expected to contain 11 tests; local verification of this follow-up increment is still required before closing this item.
+The suspension route now persists a durable pending security operation before changing Firebase Auth. It blocks a suspended profile immediately and preserves an existing profile block through reinstatement until Auth is enabled and the final Firestore batch commits. Repeating the same request resumes the pending operation; completed repeats return an idempotent already-applied response. A new Auth/Firestore emulator test seeds a process-interruption state and verifies recovery and a single completion audit. The follow-up hardening keeps every pending transition fail-closed (including legacy/inconsistent pending records), preserves the original requester, records the completing administrator separately, repairs the profile block even when a conflicting request is rejected, and adds two reinstatement recovery tests covering cross-administrator retry, conflicting requests, idempotency and audit provenance. The operator subsequently ran the Auth/Firestore emulator suite successfully: 11/11 passed. P1.3 is CLOSED for the current implementation and test scope; production behavior still requires operational verification in the selected runtime.
 
 ### P1.4 Document and test pilot capacity limits
 
@@ -263,7 +263,7 @@ Do not collect entry fees or promise automated payouts in the pilot.
 
 | Gate | Required evidence | Decision |
 |---|---|---|
-| Gate A — current increment | Commit ff17d0d local suite passed: 30 frontend tests, 113 backend unit tests, 22 Firestore emulator tests, 16 static rule tests, 10 Auth/Firestore integration tests and 33 Playwright tests | Core creator draft-edit and trusted API lifecycle increments are verified locally; role-by-role browser/manual acceptance remains open |
+| Gate A — current increment | Local suite passed on main: 30 frontend tests, 113 backend unit tests, 22 Firestore emulator tests, 16 static rule tests, 11 Auth/Firestore integration tests and 33 Playwright tests | Current local verification is green; role-by-role browser/manual acceptance remains open |
 | Gate B — local end-to-end acceptance | Trusted API/Auth/Firestore lifecycle passes; separate browser contexts for all roles and witnessed manual rehearsal remain required | Partially evidenced; required before pilot invitation |
 | Gate C — production environment | One runtime selected, production Auth/domain/API/rules/indexes verified, health endpoints pass | Required before pilot invitation |
 | Gate D — operations and participant safeguards | Tested restore, terms/privacy/support, incident owner and pause procedure | Required before pilot invitation |
@@ -276,9 +276,9 @@ Do not add unrelated product features.
 
 The next work should be grouped into these coherent increments:
 
-1. Verify the suspension/reinstatement recovery hardening with the focused Auth/Firestore emulator suite, then rerun the full local verification suite and capture the resulting evidence.
-2. Select and verify the actual pilot runtime, production Authentication configuration, domain, API origin, rules and indexes.
-3. Prepare and rehearse backup/restore, participant policies, support and incident operations.
+1. Select and verify the actual pilot runtime, production Authentication configuration, domain, API origin, rules and indexes.
+2. Prepare and rehearse backup/restore, participant policies, support and incident operations.
+3. Add separate browser contexts for creator, reviewer, moderator and participant, then perform a witnessed manual competition rehearsal.
 4. Reassess the evidence and make an explicit pilot go/no-go decision.
 
 **Current final assessment: QUIZARE has passed a substantial local engineering verification suite and the draft-editing backend integration. It is not yet evidenced as an operational production service. Keep external invitations, production deployment, billing changes, payment collection and payouts on hold until the relevant gates above are explicitly closed.**
