@@ -1,0 +1,253 @@
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { deleteApp, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
+
+const authEmulator = 'http://127.0.0.1:9099';
+const apiKey = 'demo-api-key';
+const password = 'Quizare-Role-Acceptance-2026!';
+
+type Actor = { uid: string; email: string; displayName: string; password: string };
+
+async function createActor(
+  adminAuth: ReturnType<typeof getAuth>,
+  db: ReturnType<typeof getFirestore>,
+  suffix: string,
+  label: string,
+): Promise<Actor> {
+  const email = `${label}-${suffix}@quizare.test`;
+  const user = await adminAuth.createUser({ email, password, emailVerified: true, displayName: label });
+  await adminAuth.setCustomUserClaims(user.uid, { roles: [], admin: false });
+  await db.collection('users').doc(user.uid).set({
+    uid: user.uid,
+    displayName: label,
+    handle: `${label.toLowerCase()}_${suffix}`,
+    bio: '',
+    quizzesPlayed: 0,
+    quizzesWon: 0,
+    suspended: false,
+  });
+  return { uid: user.uid, email, displayName: label, password };
+}
+
+async function signIn(page: Page, actor: Actor): Promise<void> {
+  await page.goto('/');
+  if ((page.viewportSize()?.width ?? 1440) < 768) {
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    await page.getByRole('navigation', { name: 'Mobile navigation' })
+      .getByRole('button', { name: 'Sign in / Register' }).click();
+  } else {
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  }
+  await page.getByLabel('Email Address').fill(actor.email);
+  await page.getByLabel('Password').fill(actor.password);
+  await page.getByRole('button', { name: 'Sign in with Email' }).click();
+  if ((page.viewportSize()?.width ?? 1440) < 768) {
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    await expect(page.getByRole('navigation', { name: 'Mobile navigation' })
+      .getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
+  } else {
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
+  }
+}
+
+async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover'): Promise<void> {
+  if ((page.viewportSize()?.width ?? 1440) < 768) {
+    const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
+    if (await openMenu.isVisible()) await openMenu.click();
+    await page.getByRole('navigation', { name: 'Mobile navigation' })
+      .getByRole('button', { name: view, exact: true }).click();
+  } else {
+    await page.getByRole('navigation', { name: 'Primary navigation' })
+      .getByRole('button', { name: view, exact: true }).click();
+  }
+}
+
+async function openRolePage(
+  browser: Browser,
+  actor: Actor,
+  viewport: { width: number; height: number },
+): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await browser.newContext({ viewport });
+  const page = await context.newPage();
+  await signIn(page, actor);
+  return { context, page };
+}
+
+test('separate creator, reviewer, moderator and participant browser sessions complete the approval and registration journey', async ({
+  browser, request,
+}, testInfo) => {
+  test.setTimeout(150_000);
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
+  process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
+
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const adminApp = initializeApp({ projectId: 'demo-quizare' }, `quizare-role-acceptance-${suffix}`);
+  const adminAuth = getAuth(adminApp);
+  const db = getFirestore(adminApp);
+  const actors: Actor[] = [];
+  const contexts: BrowserContext[] = [];
+  const quizIdHolder: { value: string } = { value: '' };
+  const categoryId = `cat_role_acceptance_${suffix}`;
+  const title = `Role Acceptance ${suffix}`;
+  const viewport = testInfo.project.use.viewport ?? { width: 1440, height: 900 };
+
+  try {
+    const creator = await createActor(adminAuth, db, suffix, 'RoleCreator');
+    const reviewer = await createActor(adminAuth, db, suffix, 'RoleReviewer');
+    const moderator = await createActor(adminAuth, db, suffix, 'RoleModerator');
+    const participant = await createActor(adminAuth, db, suffix, 'RoleParticipant');
+    actors.push(creator, reviewer, moderator, participant);
+
+    await db.collection('categories').doc(categoryId).set({
+      id: categoryId,
+      name: 'Role acceptance category',
+      moderationStatus: 'APPROVED',
+      isOfficial: false,
+    });
+
+    const signInForApi = async (actor: Actor): Promise<string> => {
+      const response = await fetch(
+        `${authEmulator}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: actor.email, password: actor.password, returnSecureToken: true }),
+        },
+      );
+      const body = await response.json() as { idToken?: string; error?: { message?: string } };
+      if (!response.ok || !body.idToken) throw new Error(`Auth emulator sign-in failed: ${body.error?.message ?? response.status}`);
+      return body.idToken;
+    };
+
+    const creatorToken = await signInForApi(creator);
+    const created = await request.post('/v1/quizzes', {
+      headers: { Authorization: `Bearer ${creatorToken}` },
+      data: {
+        title,
+        description: 'A browser acceptance journey using separate authenticated role sessions.',
+        categoryId,
+        categoryName: 'Role acceptance category',
+        difficulty: 'INTERMEDIATE',
+        visibility: 'PUBLIC',
+        startTimeMs: Date.now() + 48 * 60 * 60 * 1000,
+        questionTimerSeconds: 10,
+        entryFeeMinor: 0,
+        currency: 'NGN',
+        prizeSplit: { firstPercent: 60, secondPercent: 30, thirdPercent: 10 },
+        scoringConfig: { pointsPerCorrect: 10, negativeMarking: 0, tieBreakerRule: 'FASTEST_TOTAL_TIME' },
+        tags: ['role-acceptance'],
+        reviewerId: reviewer.uid,
+        reviewerName: reviewer.displayName,
+        moderatorId: moderator.uid,
+        moderatorName: moderator.displayName,
+        questions: [{
+          id: `role_question_${suffix}`,
+          prompt: 'Which option is the verified answer for this role acceptance journey?',
+          options: ['Option A', 'Option B', 'Option C', 'Option D'],
+          difficulty: 'INTERMEDIATE',
+          timerSeconds: 10,
+          correctOptionIndex: 1,
+          explanation: 'Option B is the verified answer for this test.',
+          sourceReference: 'QUIZARE role acceptance fixture',
+          categoryTag: 'Integration',
+          includeInPool: true,
+        }],
+        submitImmediately: false,
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const createdBody = await created.json() as { quiz: { id: string } };
+    quizIdHolder.value = createdBody.quiz.id;
+
+    const initialSubmission = await request.post(`/v1/quizzes/${quizIdHolder.value}/submit`, {
+      headers: { Authorization: `Bearer ${creatorToken}` },
+      data: {},
+    });
+    expect(initialSubmission.status(), await initialSubmission.text()).toBe(200);
+
+    // Reviewer: request changes through the real Review Workbench.
+    const reviewerSession = await openRolePage(browser, reviewer, viewport);
+    contexts.push(reviewerSession.context);
+    await navigate(reviewerSession.page, 'Review');
+    await expect(reviewerSession.page.getByRole('heading', { name: 'Review & Moderation Workbench' })).toBeVisible();
+    await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible();
+    await reviewerSession.page.getByRole('button', { name: 'Request Changes', exact: true }).click();
+    await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
+      .toBe('CHANGES_REQUESTED');
+
+    // Creator: revise the saved question set and resubmit it.
+    const creatorSession = await openRolePage(browser, creator, viewport);
+    contexts.push(creatorSession.context);
+    await navigate(creatorSession.page, 'Create');
+    await creatorSession.page.getByRole('button', { name: /My quizzes/ }).click();
+    await expect(creatorSession.page.getByText(title, { exact: true })).toBeVisible();
+    await creatorSession.page.getByRole('button', { name: 'Edit questions' }).click();
+    await expect(creatorSession.page.getByRole('heading', { name: 'Edit question set' })).toBeVisible();
+    const questionRow = creatorSession.page.getByRole('button', { name: /Which option is the verified answer/ });
+    await expect(questionRow).toBeVisible();
+    await questionRow.click();
+    await creatorSession.page.getByLabel('Question prompt').fill('Which option is the updated verified answer for this role acceptance journey?');
+    await creatorSession.page.getByRole('button', { name: 'Save question changes' }).click();
+    await expect(creatorSession.page.getByText(title, { exact: true })).toBeVisible();
+    await creatorSession.page.getByRole('button', { name: 'Submit for review', exact: true }).click();
+    await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
+      .toBe('SUBMITTED_FOR_REVIEW');
+
+    // Reviewer: independently approve the corrected question set.
+    await reviewerSession.page.reload();
+    await navigate(reviewerSession.page, 'Review');
+    await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible();
+    await reviewerSession.page.getByRole('button', { name: 'Approve Question Set', exact: true }).click();
+    await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
+      .toBe('APPROVED');
+
+    // Moderator: approve the independently reviewed competition and open registration.
+    const moderatorSession = await openRolePage(browser, moderator, viewport);
+    contexts.push(moderatorSession.context);
+    await navigate(moderatorSession.page, 'Review');
+    await expect(moderatorSession.page.getByRole('heading', { name: 'Review & Moderation Workbench' })).toBeVisible();
+    await moderatorSession.page.getByRole('button', { name: /Moderator \(/ }).click();
+    await expect(moderatorSession.page.getByRole('heading', { name: title })).toBeVisible();
+    await moderatorSession.page.getByRole('button', { name: 'Approve & Open Registration', exact: true }).click();
+    await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
+      .toBe('REGISTRATION_OPEN');
+
+    // Participant: discover the public challenge and register through the UI.
+    const participantSession = await openRolePage(browser, participant, viewport);
+    contexts.push(participantSession.context);
+    await navigate(participantSession.page, 'Discover');
+    await participantSession.page.getByLabel('Search challenges').fill(title);
+    await participantSession.page.getByRole('button', { name: `Open ${title}` }).click();
+    await expect(participantSession.page.getByRole('heading', { name: title })).toBeVisible();
+    await participantSession.page.getByRole('button', { name: 'Register for Free', exact: true }).click();
+    await expect(participantSession.page.getByText('Registration confirmed', { exact: true })).toBeVisible();
+    const registration = await db.collection('quiz_registrations')
+      .where('quizId', '==', quizIdHolder.value).where('userId', '==', participant.uid).get();
+    expect(registration.size).toBe(1);
+    expect(registration.docs[0].data().paymentStatus).toBe('FREE_CONFIRMED');
+  } finally {
+    await Promise.all(contexts.map((context) => context.close().catch(() => {})));
+    const quizId = quizIdHolder.value;
+    if (quizId) {
+      const quizRef = db.collection('quizzes').doc(quizId);
+      for (const subcollection of ['questions', 'answer_keys']) {
+        const snapshot = await quizRef.collection(subcollection).get();
+        await Promise.all(snapshot.docs.map((doc) => doc.ref.delete()));
+      }
+      await quizRef.delete().catch(() => {});
+      for (const collectionName of ['quiz_registrations', 'quiz_reviews', 'quiz_moderation', 'audit_logs']) {
+        const snapshot = await db.collection(collectionName).where('quizId', '==', quizId).get();
+        await Promise.all(snapshot.docs.map((doc) => doc.ref.delete()));
+      }
+      const audit = await db.collection('audit_logs').where('targetId', '==', quizId).get();
+      await Promise.all(audit.docs.map((doc) => doc.ref.delete()));
+    }
+    await db.collection('categories').doc(categoryId).delete().catch(() => {});
+    await Promise.all(actors.map(async (actor) => {
+      await db.collection('users').doc(actor.uid).delete().catch(() => {});
+      await adminAuth.deleteUser(actor.uid).catch(() => {});
+    }));
+    await deleteApp(adminApp);
+  }
+});
