@@ -176,8 +176,9 @@ test("Google sign-in completes through the Firebase Auth emulator mock OAuth pro
   const finish = popup.getByRole("button", { name: "Sign in with Google.com", exact: true });
   await finish.scrollIntoViewIfNeeded();
   await expect(finish).toBeEnabled();
+  const popupClose = popup.waitForEvent("close", { timeout: 10_000 });
   await finish.click();
-  await expect(popup).toHaveEvent("close").catch(() => undefined);
+  await popupClose;
 
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 20_000 });
