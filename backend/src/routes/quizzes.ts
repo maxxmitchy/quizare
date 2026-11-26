@@ -75,7 +75,7 @@ async function resolveMasterQuestionSnapshots(raw: unknown): Promise<unknown> {
     const { sourceBankId: _ignoredSourceBankId, ...candidateFields } = candidate;
     return {
       ...candidateFields,
-      id: `qm_${randomUUID().replace(/-/g, "")}`,
+      id: typeof candidate.id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(candidate.id) ? candidate.id : `qm_${randomUUID().replace(/-/g, "")}`,
       prompt: snapshot.content.stem,
       options: snapshot.content.options.map((option) => option.text),
       difficulty: snapshot.content.difficulty,
@@ -216,6 +216,11 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
   if (!initial.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
   const initialQuiz = initial.data()!;
   if (initialQuiz.creatorId !== user.uid) return fail(res, 403, "QUESTION_SET_EDIT_FORBIDDEN", "Only the quiz creator can edit its question set.");
+  const expectedRevision = req.body?.expectedRevision;
+  const currentRevision = Number(initialQuiz.questionSetRevision ?? 1);
+  if (!Number.isSafeInteger(expectedRevision) || expectedRevision !== currentRevision) {
+    return fail(res, 409, "QUESTION_SET_REVISION_CONFLICT", "The saved question set has changed. Refresh the draft before editing it again.");
+  }
   if (!["DRAFT", "CHANGES_REQUESTED"].includes(String(initialQuiz.status))) {
     return fail(res, 409, "QUESTION_SET_LOCKED", "The question set is locked after submission. Create a new draft to make structural changes.");
   }
@@ -252,19 +257,42 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
     if (!["DRAFT", "CHANGES_REQUESTED"].includes(String(quiz.status))) {
       throw Object.assign(new Error("The question set is locked after submission."), { status: 409, code: "QUESTION_SET_LOCKED" });
     }
+    const liveRevision = Number(quiz.questionSetRevision ?? 1);
+    if (liveRevision !== expectedRevision) {
+      throw Object.assign(new Error("The saved question set has changed. Refresh the draft before editing it again."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
+    }
     const [existingQuestions, existingKeys] = await Promise.all([
       tx.get(quizRef.collection("questions")),
       tx.get(quizRef.collection("answer_keys")),
     ]);
-    for (const item of existingQuestions.docs) tx.delete(item.ref);
-    for (const item of existingKeys.docs) tx.delete(item.ref);
-    for (const item of nextQuestions) {
-      tx.create(quizRef.collection("questions").doc(item.publicQuestion.id), item.publicQuestion);
-      tx.create(quizRef.collection("answer_keys").doc(item.answerKey.questionId), item.answerKey);
+    const existingIds = new Set(existingQuestions.docs.map((item) => item.id));
+    const orderedExisting = existingQuestions.docs.sort((a, b) => Number(a.data().orderIndex ?? 0) - Number(b.data().orderIndex ?? 0));
+    const retainedIds = new Set<string>();
+    const reconciledQuestions = nextQuestions.map((item, index) => {
+      let questionId = item.publicQuestion.id;
+      if (!existingIds.has(questionId) && orderedExisting[index] && !retainedIds.has(orderedExisting[index].id)) {
+        questionId = orderedExisting[index].id;
+      }
+      retainedIds.add(questionId);
+      return {
+        publicQuestion: { ...item.publicQuestion, id: questionId },
+        answerKey: { ...item.answerKey, questionId },
+      };
+    });
+    const retainedQuestionIds = new Set(reconciledQuestions.map((item) => item.publicQuestion.id));
+    for (const item of existingQuestions.docs) {
+      if (!retainedQuestionIds.has(item.id)) tx.delete(item.ref);
+    }
+    for (const item of existingKeys.docs) {
+      if (!retainedQuestionIds.has(item.id)) tx.delete(item.ref);
+    }
+    for (const item of reconciledQuestions) {
+      tx.set(quizRef.collection("questions").doc(item.publicQuestion.id), item.publicQuestion);
+      tx.set(quizRef.collection("answer_keys").doc(item.answerKey.questionId), item.answerKey);
     }
     tx.update(quizRef, {
-      questionCount: nextQuestions.length,
-      questionSetRevision: Number(quiz.questionSetRevision ?? 1) + 1,
+      questionCount: reconciledQuestions.length,
+      questionSetRevision: liveRevision + 1,
       questionSetUpdatedAtMs: now,
       updatedAt: FieldValue.serverTimestamp(),
       updatedAtMs: now,
@@ -274,7 +302,7 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       actorName: user.displayName,
       action: "QUIZ_QUESTION_SET_UPDATED",
       targetId: quizId,
-      summary: `Updated question set: ${existingQuestions.size} previous questions replaced with ${nextQuestions.length} immutable snapshots.`,
+      summary: `Updated question set: ${existingQuestions.size} previous questions reconciled to ${reconciledQuestions.length} immutable snapshots.`,
       createdAt: FieldValue.serverTimestamp(),
     });
   });
@@ -282,7 +310,7 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
   return res.json({
     message: "Quiz question set updated.",
     questionCount: nextQuestions.length,
-    questionSetRevision: Number(initialQuiz.questionSetRevision ?? 1) + 1,
+    questionSetRevision: currentRevision + 1,
   });
 }));
 

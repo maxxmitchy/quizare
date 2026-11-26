@@ -392,6 +392,7 @@ export async function updateQuizQuestionSet(params: {
   quizId: string;
   questions: QuizQuestionPublic[];
   answerKeys: QuizAnswerKey[];
+  expectedRevision: number;
 }): Promise<{ message: string; questionCount: number; questionSetRevision: number }> {
   const keys = new Map(params.answerKeys.map((key) => [key.questionId, key]));
   const questions = params.questions.map((question) => {
@@ -406,7 +407,7 @@ export async function updateQuizQuestionSet(params: {
   });
   return apiRequest(`/v1/quizzes/${encodeURIComponent(params.quizId)}/questions`, {
     method: "PATCH",
-    body: JSON.stringify({ questions }),
+    body: JSON.stringify({ questions, expectedRevision: params.expectedRevision }),
   });
 }
 
