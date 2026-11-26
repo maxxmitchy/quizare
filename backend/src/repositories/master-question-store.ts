@@ -135,11 +135,12 @@ export class MasterQuestionStore {
     const fingerprint = record.contentFingerprint!;
     const fingerprintRef = this.db.collection("master_question_fingerprints").doc(fingerprint);
     const fingerprintMeta = await this.db.collection("master_question_fingerprint_meta").doc("registry").get();
-    const legacyDuplicateQueries = fingerprintMeta.data()?.backfillComplete === true
+    const legacyCandidateTokens = fingerprintMeta.data()?.backfillComplete === true
       ? []
-      : buildQuestionDuplicateCandidateTokens(content.stem).map((token) =>
-        this.db.collection("master_questions").where("searchTokens", "array-contains", token).limit(30),
-      );
+      : buildQuestionDuplicateCandidateTokens(content.stem);
+    const legacyDuplicateQuery = legacyCandidateTokens.length
+      ? this.db.collection("master_questions").where("searchTokens", "array-contains-any", legacyCandidateTokens).limit(60)
+      : null;
     const taxonomy = input.draft.taxonomy;
     const subjectRef = this.db.collection("question_taxonomy").doc(taxonomy.subjectId);
     const topicRef = this.db.collection("question_taxonomy").doc(taxonomy.topicId);
@@ -155,9 +156,7 @@ export class MasterQuestionStore {
         transaction.get(topicRef),
         subtopicRef ? transaction.get(subtopicRef) : Promise.resolve(null),
       ]);
-      const legacyCandidatePages = legacyDuplicateQueries.length
-        ? await Promise.all(legacyDuplicateQueries.map((query) => transaction.get(query)))
-        : [];
+      const legacyCandidatePage = legacyDuplicateQuery ? await transaction.get(legacyDuplicateQuery) : null;
 
       if (existing.exists) {
         const existingRecord = existing.data() as CanonicalQuestionRecord;
@@ -167,15 +166,13 @@ export class MasterQuestionStore {
         if (sameImportSource) return existingRecord;
         throw new MasterQuestionStoreError("A question with this stable ID already exists.", "QUESTION_ID_CONFLICT", 409);
       }
-      for (const page of legacyCandidatePages) {
-        for (const candidateDoc of page.docs) {
-          if (candidateDoc.id === input.id) continue;
-          const candidate = candidateDoc.data();
-          if (typeof candidate.questionType === "string" && typeof candidate.stem === "string" &&
-              Array.isArray(candidate.options) &&
-              buildQuestionDuplicateFingerprint(candidate as CanonicalQuestionContent) === fingerprint) {
-            throw new MasterQuestionStoreError("An equivalent question already exists in the canonical library.", "DUPLICATE_QUESTION_CONTENT", 409);
-          }
+      for (const candidateDoc of legacyCandidatePage?.docs ?? []) {
+        if (candidateDoc.id === input.id) continue;
+        const candidate = candidateDoc.data();
+        if (typeof candidate.questionType === "string" && typeof candidate.stem === "string" &&
+            Array.isArray(candidate.options) &&
+            buildQuestionDuplicateFingerprint(candidate as CanonicalQuestionContent) === fingerprint) {
+          throw new MasterQuestionStoreError("An equivalent question already exists in the canonical library.", "DUPLICATE_QUESTION_CONTENT", 409);
         }
       }
       if (fingerprintSnapshot?.exists) {
@@ -249,11 +246,10 @@ export class MasterQuestionStore {
     }
 
     const candidateTokens = buildQuestionDuplicateCandidateTokens(content.stem);
-    const candidatePages = await Promise.all(candidateTokens.map((token) =>
-      this.db.collection("master_questions").where("searchTokens", "array-contains", token).limit(30).get(),
-    ));
-    for (const page of candidatePages) {
-      for (const doc of page.docs) {
+    const candidatePage = candidateTokens.length
+      ? await this.db.collection("master_questions").where("searchTokens", "array-contains-any", candidateTokens).limit(60).get()
+      : null;
+    for (const doc of candidatePage?.docs ?? []) {
         if (seen.has(doc.id)) continue;
         seen.add(doc.id);
         const record = doc.data() as CanonicalQuestionRecord;
@@ -278,8 +274,6 @@ export class MasterQuestionStore {
             stemSimilarity: similarity.stemScore,
           });
         }
-      }
-    }
     possible.sort((a, b) => b.similarity - a.similarity || a.questionId.localeCompare(b.questionId));
     return { exact, possible: possible.slice(0, 5) };
   }
