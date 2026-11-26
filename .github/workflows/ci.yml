@@ -43,6 +43,7 @@ jobs:
         run: |
           bash -n scripts/production-smoke.sh
           bash -n scripts/recovery-drill.sh
+          bash -n scripts/inspect-production-ops.sh
       - run: npm run lint
       - run: npm test
       - run: npm run lint:rules
