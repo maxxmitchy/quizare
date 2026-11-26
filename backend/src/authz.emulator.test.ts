@@ -15,7 +15,7 @@ const app = createApp();
 const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
-  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods",
+  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods", "account_security_states", "account_security_operations",
   "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results",
 ];
 
@@ -1300,4 +1300,52 @@ test("draft editing resolves published master questions as immutable server-owne
     answerKey: (await masterRef.collection("answer_keys").doc("1").get()).data(),
   };
   assert.deepEqual(after, before);
+});
+
+
+test("account suspension recovery resumes a pending cross-system operation exactly once", async () => {
+  const admin = await createActor("suspension_recovery_admin", ["ADMIN"]);
+  const target = await createActor("suspension_recovery_target");
+  const operationId = `suspension_partial_${suffix}`;
+  const reason = "Recover after partial synchronization.";
+  const stateRef = adminDb.collection("account_security_states").doc(target.uid);
+  const operationRef = adminDb.collection("account_security_operations").doc(operationId);
+
+  // Simulate interruption after the durable pending marker and profile block
+  // were written, but before Auth and the completion batch were finished.
+  await stateRef.set({
+    uid: target.uid, operationId, targetSuspended: true, reason,
+    status: "PENDING", requestedBy: admin.uid,
+  });
+  await operationRef.set({
+    id: operationId, uid: target.uid, targetSuspended: true, reason,
+    requestedBy: admin.uid, status: "PENDING",
+  });
+  await adminDb.collection("users").doc(target.uid).set({
+    suspended: true, suspensionSyncStatus: "PENDING", suspensionOperationId: operationId,
+  }, { merge: true });
+
+  const resumed = await request(app).patch(`/v1/admin/users/${target.uid}/suspension`)
+    .set(auth(admin)).send({ suspended: true, reason });
+  assert.equal(resumed.status, 200, JSON.stringify(resumed.body));
+  assert.equal(resumed.body.operationId, operationId);
+  assert.equal(resumed.body.resumedPendingOperation, true);
+  assert.equal((await adminAuth.getUser(target.uid)).disabled, true);
+
+  const [completedState, completedOperation, completedProfile] = await Promise.all([
+    stateRef.get(), operationRef.get(), adminDb.collection("users").doc(target.uid).get(),
+  ]);
+  assert.equal(completedState.data()?.status, "COMPLETED");
+  assert.equal(completedOperation.data()?.status, "COMPLETED");
+  assert.equal(completedProfile.data()?.suspended, true);
+  assert.equal(completedProfile.data()?.suspensionSyncStatus, "SYNCED");
+
+  const repeated = await request(app).patch(`/v1/admin/users/${target.uid}/suspension`)
+    .set(auth(admin)).send({ suspended: true, reason });
+  assert.equal(repeated.status, 200, JSON.stringify(repeated.body));
+  assert.equal(repeated.body.alreadyApplied, true);
+  assert.equal(repeated.body.operationId, operationId);
+
+  const auditEntries = await adminDb.collection("audit_logs").where("targetId", "==", target.uid).get();
+  assert.equal(auditEntries.docs.filter((doc) => doc.data().action === "USER_SUSPENDED").length, 1);
 });

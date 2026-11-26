@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "../firebase.js";
@@ -138,15 +139,137 @@ adminRouter.patch("/users/:uid/suspension", async (req, res, next) => {
     const reason = clean(req.body?.reason, 500);
     if (!uid || uid === actor.uid) return fail(res, 400, "SELF_SUSPENSION_BLOCKED", "Administrators cannot suspend or reinstate their own account.");
     if (typeof suspended !== "boolean" || (suspended && reason.length < 8)) return fail(res, 400, "INVALID_SUSPENSION", "Provide a suspension state and a reason of at least eight characters when suspending.");
+
     const target = await adminAuth.getUser(uid);
     if (suspended && hasAdminClaim(target)) return fail(res, 409, "ADMIN_SUSPENSION_REQUIRES_TRANSFER", "Transfer administrator access before suspending this administrator.");
-    await adminAuth.updateUser(uid, { disabled: suspended });
-    if (suspended) await adminAuth.revokeRefreshTokens(uid);
-    const batch = adminDb.batch();
-    batch.set(adminDb.collection("users").doc(uid), { suspended, suspensionReason: suspended ? reason : null, suspensionUpdatedBy: actor.uid, suspensionUpdatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    batch.create(adminDb.collection("audit_logs").doc(), audit(actor, suspended ? "USER_SUSPENDED" : "USER_REINSTATED", uid, suspended ? `Suspended account: ${reason}` : "Reinstated account."));
-    await batch.commit();
-    return res.json({ uid, suspended, message: suspended ? "Account suspended and refresh tokens revoked." : "Account reinstated." });
+
+    // Auth and Firestore cannot share a transaction. Persist a durable pending
+    // operation first so a retry can finish safely after interruption.
+    const stateRef = adminDb.collection("account_security_states").doc(uid);
+    const profileRef = adminDb.collection("users").doc(uid);
+    const proposedOperationId = randomUUID();
+    const normalizedReason = suspended ? reason : "";
+    const operation = await adminDb.runTransaction(async (transaction) => {
+      const [stateSnapshot, profileSnapshot] = await Promise.all([
+        transaction.get(stateRef), transaction.get(profileRef),
+      ]);
+      const state = stateSnapshot.data();
+
+      if (state?.status === "PENDING") {
+        if (state.targetSuspended !== suspended || clean(state.reason, 500) !== normalizedReason) {
+          throw Object.assign(new Error("A different account security operation is already pending. Retry or reconcile that operation first."), {
+            status: 409, code: "SUSPENSION_OPERATION_PENDING",
+          });
+        }
+        const pendingOperationId = clean(state.operationId, 80);
+        if (!pendingOperationId) {
+          throw Object.assign(new Error("The pending account security operation is incomplete and requires operator reconciliation."), {
+            status: 503, code: "SUSPENSION_OPERATION_CORRUPT",
+          });
+        }
+        return { operationId: pendingOperationId, resumed: true, alreadyApplied: false };
+      }
+
+      const profile = profileSnapshot.data();
+      if (
+        state?.status === "COMPLETED" &&
+        state.targetSuspended === suspended &&
+        target.disabled === suspended &&
+        (profile?.suspended === true) === suspended &&
+        profile?.suspensionSyncStatus !== "PENDING"
+      ) {
+        return { operationId: clean(state.operationId, 80), resumed: false, alreadyApplied: true };
+      }
+
+      const operationId = proposedOperationId;
+      const operationRef = adminDb.collection("account_security_operations").doc(operationId);
+      transaction.create(operationRef, {
+        id: operationId, uid, targetSuspended: suspended, reason: normalizedReason || null,
+        requestedBy: actor.uid, status: "PENDING",
+        createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+      });
+      transaction.set(stateRef, {
+        uid, operationId, targetSuspended: suspended, reason: normalizedReason,
+        status: "PENDING", requestedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
+      });
+      const pendingProfile: Record<string, unknown> = {
+        suspensionSyncStatus: "PENDING",
+        suspensionOperationId: operationId,
+        suspensionRequestedBy: actor.uid,
+        suspensionRequestedAt: FieldValue.serverTimestamp(),
+      };
+      // Suspension is fail-closed immediately. Reinstatement keeps the profile
+      // block until Auth is enabled and the final Firestore batch commits.
+      if (suspended || !profileSnapshot.exists) {
+        pendingProfile.suspended = suspended;
+        pendingProfile.suspensionReason = suspended ? reason : null;
+      }
+      transaction.set(profileRef, pendingProfile, { merge: true });
+      transaction.create(
+        adminDb.collection("audit_logs").doc(`security_${operationId}_requested`),
+        audit(actor, suspended ? "USER_SUSPENSION_REQUESTED" : "USER_REINSTATEMENT_REQUESTED", uid,
+          suspended ? `Suspension requested: ${reason}` : "Reinstatement requested."),
+      );
+      return { operationId, resumed: false, alreadyApplied: false };
+    });
+
+    if (operation.alreadyApplied) {
+      return res.json({
+        uid, suspended, operationId: operation.operationId, alreadyApplied: true,
+        message: suspended ? "Account is already suspended and synchronized." : "Account is already reinstated and synchronized.",
+      });
+    }
+
+    try {
+      await adminAuth.updateUser(uid, { disabled: suspended });
+      if (suspended) await adminAuth.revokeRefreshTokens(uid);
+
+      const operationId = operation.operationId;
+      const operationRef = adminDb.collection("account_security_operations").doc(operationId);
+      const batch = adminDb.batch();
+      batch.set(profileRef, {
+        suspended,
+        suspensionReason: suspended ? reason : null,
+        suspensionUpdatedBy: actor.uid,
+        suspensionUpdatedAt: FieldValue.serverTimestamp(),
+        suspensionSyncStatus: "SYNCED",
+        suspensionOperationId: operationId,
+        suspensionRequestedBy: FieldValue.delete(),
+        suspensionRequestedAt: FieldValue.delete(),
+      }, { merge: true });
+      batch.set(stateRef, {
+        uid, operationId, targetSuspended: suspended, reason: normalizedReason,
+        status: "COMPLETED", requestedBy: actor.uid,
+        completedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      batch.set(operationRef, {
+        status: "COMPLETED",
+        completedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      batch.set(
+        adminDb.collection("audit_logs").doc(`security_${operationId}_completed`),
+        audit(actor, suspended ? "USER_SUSPENDED" : "USER_REINSTATED", uid,
+          suspended ? `Suspended account: ${reason}` : "Reinstated account."),
+      );
+      await batch.commit();
+      return res.json({
+        uid, suspended, operationId, alreadyApplied: false,
+        resumedPendingOperation: operation.resumed,
+        message: suspended ? "Account suspended and refresh tokens revoked." : "Account reinstated.",
+      });
+    } catch (error) {
+      console.error("Account security synchronization remains pending; retry the same request.", {
+        uid, operationId: operation.operationId, error,
+      });
+      return res.status(503).json({
+        error: {
+          code: "SUSPENSION_RECONCILIATION_REQUIRED",
+          message: "The account security change is pending synchronization. Retry the same request to complete it.",
+        },
+        operation: { id: operation.operationId, status: "PENDING", retrySameRequest: true },
+      });
+    }
   } catch (error) { next(error); }
 });
 

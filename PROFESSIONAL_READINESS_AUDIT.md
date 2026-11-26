@@ -1,11 +1,11 @@
 # QUIZARE — Professional Readiness & Launch Audit
 
-**Audit source baseline:** main at fe8ecb29bed4c954ea52adc82f0bd9e3d4487d7c (parent of this increment)  
+**Audit source baseline:** main at 498e9f326157709b56f5247171a462ff62ebd72a (pre-audit-refresh baseline)  
 **Audit date:** 26 November 2026  
 **Target:** controlled, invite-only, free-entry pilot  
 **Assessment type:** repository, implementation, test-evidence and deployment-documentation review. This is not a live production certification, legal opinion, penetration test or independent financial-controls audit.
 
-This assessment supersedes the earlier source audit against be06e644. It incorporates the saved-draft editing increment and the full local verification results supplied for aa5196d. This increment adds a browser saved-draft edit/reopen test, a complete trusted API/Auth/Firestore competition lifecycle emulator journey, and fail-closed backend Firebase project selection. The newly added tests still require the consolidated local run.
+This assessment supersedes the earlier source audit against be06e644. It incorporates the saved-draft editing and complete competition-lifecycle increments, plus the consolidated local verification results supplied after commit 498e9f3. The operator reports the full frontend, backend, rules, Auth/Firestore emulator and desktop/tablet/mobile Playwright suites passing. This remains local emulator evidence, not production certification.
 
 ## 1. Executive decision
 
@@ -25,7 +25,7 @@ Do not enable payment collection or prize disbursement. The first pilot should r
 
 ## 2. Verification evidence on the audit baseline
 
-The operator supplied the following local results after pulling aa5196d:
+The operator supplied the following local results after pulling 498e9f3 (26 November 2026):
 
 | Check | Result |
 |---|---:|
@@ -36,17 +36,17 @@ The operator supplied the following local results after pulling aa5196d:
 | Firestore rules emulator tests | 22 passed |
 | Firestore rules static specification tests | 16 passed |
 | Backend typecheck | Passed |
-| Backend unit tests | 108 passed |
-| Auth and Firestore authorization emulator suite | 8 passed |
-| Playwright desktop/tablet/mobile projects | 30 passed |
+| Backend unit tests | 113 passed |
+| Auth and Firestore authorization/lifecycle emulator suite | 9 passed |
+| Playwright desktop/tablet/mobile projects | 33 passed |
 
 The emulator logs contain PERMISSION_DENIED responses for deliberately unauthorized test operations. Those are expected negative cases; the corresponding tests passed.
 
-These results are strong local evidence. They do not prove the production Firebase project, Hosting domain, Authentication settings, runtime identity, deployed rules/indexes, backup configuration or production API are working.
+The 9 Auth/Firestore tests include role lifecycle and suspension, master-question authoring/review, trusted draft editing, and a complete creator-to-participant free competition lifecycle through official result publication. The 33 Playwright tests include saved-draft edit/save/reload on desktop, tablet and mobile. PERMISSION_DENIED logs are expected negative authorization cases. These results are strong local evidence; they do not prove production Firebase, Hosting, Authentication settings, runtime identity, deployed rules/indexes, backup configuration or the production API.
 
 ## 3. Milestone 1 — finish the current development increment
 
-**Assessment: implementation complete; backend integration verified; one explicit browser-acceptance gap remains.**
+**Assessment: implementation and targeted browser acceptance verified; wider role-by-role browser/manual acceptance remains open.**
 
 ### Implemented
 
@@ -78,7 +78,7 @@ These results are strong local evidence. They do not prove the production Fireba
 
 The new Playwright saved-draft test seeds a draft and exercises browser reopen/edit/save/reload/reopen against the emulator. The new lifecycle emulator suite exercises the trusted creator-to-participant API journey, but does not provide separate browser contexts for every role. Run both new tests and retain their output before treating these additions as verified.
 
-**Closure:** add one browser journey for saved-draft edit/save/reload and a changes-requested resubmission path. This can be included in the larger end-to-end acceptance pass rather than treated as another small standalone test cycle.
+**Closure:** saved-draft edit/save/reload is verified. Still add a changes-requested resubmission journey and perform a witnessed manual rehearsal with separate creator, reviewer, moderator and participant accounts.
 
 ## 4. Readiness by business-critical area
 
@@ -86,14 +86,14 @@ The new Playwright saved-draft test seeds a draft and exercises browser reopen/e
 |---|---|---|
 | Authentication | Implemented; production acceptance outstanding | Firebase email/password and Google sign-in, registration, verification, resend, reset and sign-out flows exist. Emulator/browser evidence is not a substitute for testing the actual pilot domain, action links, provider settings and authorized domains. |
 | Permissions | Strong local evidence | Verified-token middleware, revoked-token checks, verified-email enforcement, custom-claim roles, suspension checks and route-level authorization exist. The Auth/Firestore emulator suite passed, including role lifecycle and suspension coverage. |
-| Quiz creation | Implemented; browser edit acceptance outstanding | Trusted creation, saved drafts, question-set revision editing and submission exist. Add the browser edit/reload journey. |
+| Quiz creation | Strong local evidence | Trusted creation, saved drafts, question-set revision editing and submission are covered by backend integration and desktop/tablet/mobile browser edit/reload tests. A changes-requested resubmission journey remains outstanding. |
 | Question library | Strong local evidence | Canonical question records, immutable versions, separated answer keys, provenance/rights checks, CSV staging, moderation/publication and indexed search exist. Emulator integration verifies the main authoring and publication path. |
-| Competition engine | Implemented; full journey not yet accepted | Free registration, server-owned attempts, question delivery, timing, answer validation and scoring routes exist. The current Playwright suite does not exercise a complete participant competition journey. |
-| Results | Implemented; full journey not yet accepted | Result review, FairPlay appeals, tie-break decisions, finalization and official leaderboard publication exist. Add complete moderator and participant acceptance evidence, including result visibility before and after finalization. |
+| Competition engine | Backend lifecycle emulator journey verified; browser/manual acceptance outstanding | The Auth/Firestore lifecycle test covers free registration, server-owned attempts, protected question delivery, answer submission and scoring through final publication. Separate browser contexts and a witnessed manual run remain outstanding. |
+| Results | Trusted lifecycle integration verified; expanded operational acceptance outstanding | The lifecycle emulator test verifies pending result visibility, moderator clearance, finalization, published personal result and leaderboard. Expanded FairPlay appeal/disqualification/tie handling and browser/manual evidence remain open. |
 | Administration | Implemented; operational acceptance outstanding | Custom-claim role assignment/revocation, suspension/reinstatement, category moderation, audit and transaction-read APIs exist. Emulator role/suspension tests passed. Review partial-failure recovery and audit-history pagination/retention. |
 | Data security | Strong local evidence | Default-deny Firestore rules, server-only writes for sensitive records and protected answer keys have passed 22 emulator tests and 16 static rule checks, alongside the Auth/Firestore integration suite. Production deployment of rules/indexes remains unverified. |
 | Reliability | Partial | Generic API errors, rate limiting, liveness/readiness endpoints, transactional writes and bounded result handling exist. The health tests use injected probes; live runtime health, alerting, backups, restore and incident recovery are not evidenced. |
-| User experience | Partial | Thirty Playwright tests passed across desktop, tablet and mobile projects. They cover navigation, responsive viewport checks and the Creator Studio import/editor experience, not all role-based and competition journeys. |
+| User experience | Partial, with core creator journeys verified | Thirty-three Playwright tests passed across desktop, tablet and mobile, including saved-draft edit/reopen/save/reload. Role-specific reviewer, moderator and participant browser journeys remain open. |
 
 ## 5. P0 — required before inviting pilot users
 
@@ -198,25 +198,13 @@ Prepare:
 - A documented way to pause or suspend a competition safely.
 - A procedure to investigate scoring, registration or result-publication incidents without editing production records manually.
 
-### P1.2 Make local backend project selection fail-safe
+### P1.2 Make local backend project selection fail-safe — CLOSED
 
-The backend configuration defaults FIREBASE_PROJECT_ID to quizare-prod when the variable is absent. Firebase Admin also permits Application Default Credentials in development.
-
-This means a local process with valid Google credentials can target the production project if its environment is not explicitly set. This is avoidable operational risk.
-
-Recommended correction:
-
-- Make local development require an explicit project selection or use an isolated demo/development project by default.
-- Require the explicit E2E flag and both emulator hosts for emulator tests, as already implemented.
-- Refuse implicit production targeting from an ordinary local development environment.
-- Keep production project selection explicit in the approved deployment environment.
-- Add a test proving that an unconfigured local process cannot silently initialize against quizare-prod.
+The backend now requires explicit Firebase project selection outside E2E mode, pins E2E to `demo-quizare`, requires both Auth and Firestore emulator hosts for E2E, and blocks ordinary local access to `quizare-prod` unless a second explicit opt-in is supplied. Backend unit tests pass with the demo project selected explicitly. Production project selection remains explicit in the approved deployment environment.
 
 ### P1.3 Review account suspension partial-failure recovery
 
-The suspension route updates Firebase Auth, revokes refresh tokens, then writes the Firestore profile state and audit event. These systems do not share one atomic transaction.
-
-If the Firebase Auth operation succeeds but the later Firestore batch fails, the account state may be enforced by Auth while the profile/audit record is incomplete. Define and test an idempotent retry or reconciliation procedure for that partial outcome.
+The suspension route now persists a durable pending security operation before changing Firebase Auth. It blocks a suspended profile immediately and preserves an existing profile block through reinstatement until Auth is enabled and the final Firestore batch commits. Repeating the same request resumes the pending operation; completed repeats return an idempotent already-applied response. A new Auth/Firestore emulator test seeds a process-interruption state and verifies recovery and a single completion audit. Local verification of this follow-up increment is still required before closing this item.
 
 ### P1.4 Document and test pilot capacity limits
 
@@ -275,8 +263,8 @@ Do not collect entry fees or promise automated payouts in the pilot.
 
 | Gate | Required evidence | Decision |
 |---|---|---|
-| Gate A — current increment | aa5196d local suite passed; add saved-draft browser edit journey | Milestone 1 implementation can be closed; retain browser gap in acceptance |
-| Gate B — local end-to-end acceptance | Full creator/reviewer/moderator/participant journey passes in emulators and browser | Required before pilot invitation |
+| Gate A — current increment | Commit 498e9f3 local suite passed: 30 frontend tests, 113 backend unit tests, 22 Firestore emulator tests, 16 static rule tests, 9 Auth/Firestore integration tests and 33 Playwright tests | Core creator draft-edit and trusted API lifecycle increments are verified locally; role-by-role browser/manual acceptance remains open |
+| Gate B — local end-to-end acceptance | Trusted API/Auth/Firestore lifecycle passes; separate browser contexts for all roles and witnessed manual rehearsal remain required | Partially evidenced; required before pilot invitation |
 | Gate C — production environment | One runtime selected, production Auth/domain/API/rules/indexes verified, health endpoints pass | Required before pilot invitation |
 | Gate D — operations and participant safeguards | Tested restore, terms/privacy/support, incident owner and pause procedure | Required before pilot invitation |
 | Gate E — controlled free pilot | 5–10 creators, 3–5 reviewers/moderators, 30–50 participants, 5–10 competitions with a named operator | Proceed only after Gates A–D are closed |
