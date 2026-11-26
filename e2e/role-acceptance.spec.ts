@@ -32,7 +32,7 @@ async function createActor(
 
 async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.goto('/');
-  if ((page.viewportSize()?.width ?? 1440) < 768) {
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     await page.getByRole('navigation', { name: 'Mobile navigation' })
       .getByRole('button', { name: 'Sign in / Register' }).click();
@@ -42,7 +42,7 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.getByLabel('Email Address').fill(actor.email);
   await page.getByLabel('Password').fill(actor.password);
   await page.getByRole('button', { name: 'Sign in with Email' }).click();
-  if ((page.viewportSize()?.width ?? 1440) < 768) {
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     await expect(page.getByRole('navigation', { name: 'Mobile navigation' })
       .getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
@@ -52,7 +52,7 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
 }
 
 async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Rankings' | 'Governance'): Promise<void> {
-  if ((page.viewportSize()?.width ?? 1440) < 768) {
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
     const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
     if (await openMenu.isVisible()) await openMenu.click();
     await page.getByRole('navigation', { name: 'Mobile navigation' })
@@ -228,6 +228,12 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     // Reviewer: exercise canonical master-question review from Governance.
     const reviewerSession = await openRolePage(browser, reviewer, viewport);
     contexts.push(reviewerSession.context);
+    // Sign-out visibility only proves Firebase authentication. Wait for the
+    // trusted custom-claim profile hydration before attempting protected nav.
+    const governanceNavigation = reviewerSession.page.getByRole(
+      'navigation', { name: (viewport.width ?? 1440) < 1280 ? 'Mobile navigation' : 'Primary navigation' },
+    ).getByRole('button', { name: 'Governance', exact: true });
+    await expect(governanceNavigation).toBeVisible({ timeout: 20_000 });
     await navigate(reviewerSession.page, 'Governance');
     await expect(reviewerSession.page.getByRole('heading', { name: 'Canonical question operations' })).toBeVisible();
     await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
