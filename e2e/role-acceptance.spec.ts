@@ -51,7 +51,7 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   }
 }
 
-async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover'): Promise<void> {
+async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Rankings'): Promise<void> {
   if ((page.viewportSize()?.width ?? 1440) < 768) {
     const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
     if (await openMenu.isVisible()) await openMenu.click();
@@ -131,7 +131,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
         difficulty: 'INTERMEDIATE',
         visibility: 'PUBLIC',
         startTimeMs: Date.now() + 48 * 60 * 60 * 1000,
-        questionTimerSeconds: 10,
+        questionTimerSeconds: 5,
         entryFeeMinor: 0,
         currency: 'NGN',
         prizeSplit: { firstPercent: 60, secondPercent: 30, thirdPercent: 10 },
@@ -146,10 +146,21 @@ test('separate creator, reviewer, moderator and participant browser sessions com
           prompt: 'Which option is the verified answer for this role acceptance journey?',
           options: ['Option A', 'Option B', 'Option C', 'Option D'],
           difficulty: 'INTERMEDIATE',
-          timerSeconds: 10,
+          timerSeconds: 5,
           correctOptionIndex: 1,
           explanation: 'Option B is the verified answer for this test.',
           sourceReference: 'QUIZARE role acceptance fixture',
+          categoryTag: 'Integration',
+          includeInPool: true,
+        }, {
+          id: `role_timeout_question_${suffix}`,
+          prompt: 'Which question verifies automatic timeout handling?',
+          options: ['Option A', 'Option B', 'Option C', 'Option D'],
+          difficulty: 'INTERMEDIATE',
+          timerSeconds: 5,
+          correctOptionIndex: 2,
+          explanation: 'This question is intentionally left unanswered by the browser test.',
+          sourceReference: 'QUIZARE role acceptance timeout fixture',
           categoryTag: 'Integration',
           includeInPool: true,
         }],
@@ -226,6 +237,62 @@ test('separate creator, reviewer, moderator and participant browser sessions com
       .where('quizId', '==', quizIdHolder.value).where('userId', '==', participant.uid).get();
     expect(registration.size).toBe(1);
     expect(registration.docs[0].data().paymentStatus).toBe('FREE_CONFIRMED');
+
+    // Advance the approved fixture into its scheduled live window. The
+    // participant still enters through the real details page and trusted API.
+    await db.collection('quizzes').doc(quizIdHolder.value).update({
+      startTimeMs: Date.now() - 1_000,
+      registrationDeadlineMs: Date.now() - 24 * 60 * 60 * 1000,
+      status: 'LIVE',
+    });
+    await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
+      .toBe('LIVE');
+    await expect(participantSession.page.getByRole('button', { name: 'Start Live Quiz', exact: true })).toBeVisible();
+    await participantSession.page.getByRole('button', { name: 'Start Live Quiz', exact: true }).click();
+    await expect(participantSession.page.getByRole('heading', { name: 'Get ready.' })).toBeVisible();
+    await expect(participantSession.page.getByRole('heading', {
+      name: 'Which option is the updated verified answer for this role acceptance journey?',
+    })).toBeVisible({ timeout: 20_000 });
+    await participantSession.page.getByRole('button', { name: /Option B/ }).click();
+    await expect(participantSession.page.getByRole('heading', {
+      name: 'Which question verifies automatic timeout handling?',
+    })).toBeVisible({ timeout: 15_000 });
+    await expect(participantSession.page.getByRole('heading', {
+      name: 'You have completed the test.',
+    })).toBeVisible({ timeout: 15_000 });
+
+    const attempts = await db.collection('quiz_attempts')
+      .where('quizId', '==', quizIdHolder.value).where('userId', '==', participant.uid).get();
+    expect(attempts.size).toBe(1);
+    const attemptId = attempts.docs[0].id;
+    const savedResult = await db.collection('quiz_results').doc(attemptId).get();
+    expect(savedResult.exists).toBe(true);
+    expect(savedResult.data()?.score).toBe(10);
+    expect(savedResult.data()?.completionStatus).toBe('PENDING_VERIFICATION');
+
+    // Moderator: close the competition, verify the submitted result and publish.
+    await navigate(moderatorSession.page, 'Discover');
+    await moderatorSession.page.getByLabel('Search challenges').fill(title);
+    await moderatorSession.page.getByRole('button', { name: `Open ${title}` }).click();
+    await navigate(moderatorSession.page, 'Rankings');
+    await expect(moderatorSession.page.getByRole('heading', { name: 'Result verification' })).toBeVisible();
+    await moderatorSession.page.getByRole('button', { name: 'Close competition', exact: true }).click();
+    await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
+      .toBe('COMPLETED');
+    const reviewNote = moderatorSession.page.getByPlaceholder('Record the evidence and reason for your decision…');
+    await expect(reviewNote).toBeVisible({ timeout: 15_000 });
+    await reviewNote.fill('Verified the submitted answers and timeout record.');
+    await moderatorSession.page.getByRole('button', { name: 'Clear and verify', exact: true }).click();
+    await expect.poll(async () => (await db.collection('quiz_results').doc(attemptId).get()).data()?.completionStatus)
+      .toBe('VERIFIED');
+    await moderatorSession.page.getByRole('button', { name: 'Finalize results', exact: true }).click();
+    await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
+      .toBe('RESULTS_FINALIZED');
+
+    // Participant: only now can the official placement be opened.
+    await participantSession.page.getByRole('button', { name: 'Check published results', exact: true }).click();
+    await expect(participantSession.page.getByRole('heading', { name: 'The podium' })).toBeVisible();
+    await expect(participantSession.page.getByRole('region', { name: 'Your official placement' })).toBeVisible();
   } finally {
     await Promise.all(contexts.map((context) => context.close().catch(() => {})));
     const quizId = quizIdHolder.value;
@@ -236,7 +303,10 @@ test('separate creator, reviewer, moderator and participant browser sessions com
         await Promise.all(snapshot.docs.map((doc) => doc.ref.delete()));
       }
       await quizRef.delete().catch(() => {});
-      for (const collectionName of ['quiz_registrations', 'quiz_reviews', 'quiz_moderation', 'audit_logs']) {
+      for (const collectionName of [
+        'quiz_registrations', 'quiz_attempts', 'quiz_answers', 'quiz_results',
+        'fairplay_cases', 'leaderboards', 'quiz_reviews', 'quiz_moderation', 'audit_logs',
+      ]) {
         const snapshot = await db.collection(collectionName).where('quizId', '==', quizId).get();
         await Promise.all(snapshot.docs.map((doc) => doc.ref.delete()));
       }
