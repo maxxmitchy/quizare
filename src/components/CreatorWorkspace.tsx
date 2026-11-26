@@ -49,7 +49,25 @@ export const CreatorWorkspace: React.FC = () => {
     setAuthModalOpen, navigate, showToast, refreshMyQuizWorkspace,
   } = useQuizare();
 
-  const [tab, setTab] = useState<'pipeline' | 'wizard' | 'store'>('wizard');
+  const [tab, setTab] = useState<'pipeline' | 'wizard' | 'store'>(() => {
+    const value = new URLSearchParams(window.location.search).get('tab');
+    return value === 'question-store' ? 'store' : value === 'pipeline' ? 'pipeline' : 'wizard';
+  });
+  const changeTab = (next: 'pipeline' | 'wizard' | 'store') => {
+    setTab(next);
+    const url = new URL(window.location.href);
+    if (next === 'wizard') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', next === 'store' ? 'question-store' : 'pipeline');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  };
+  useEffect(() => {
+    const syncTabFromUrl = () => {
+      const value = new URLSearchParams(window.location.search).get('tab');
+      setTab(value === 'question-store' ? 'store' : value === 'pipeline' ? 'pipeline' : 'wizard');
+    };
+    window.addEventListener('popstate', syncTabFromUrl);
+    return () => window.removeEventListener('popstate', syncTabFromUrl);
+  }, []);
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
