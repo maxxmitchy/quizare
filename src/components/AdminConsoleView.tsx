@@ -45,6 +45,10 @@ export const AdminConsoleView: React.FC = () => {
     setBusy(true); setError('');
     try {
       if (!currentUserId || !isFirebaseAuthenticated) return;
+      if (isReviewer) {
+        setMembers([]); setProposals([]); setAudit([]); setTransactions([]); setRulesets([]);
+        return;
+      }
       if (!isAdmin) {
         const nextProposals = await fetchCategoryProposals();
         setProposals(nextProposals);
@@ -58,7 +62,7 @@ export const AdminConsoleView: React.FC = () => {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
     } finally { setBusy(false); }
-  }, [currentUserId, isAdmin, isFirebaseAuthenticated]);
+  }, [currentUserId, isAdmin, isFirebaseAuthenticated, isReviewer]);
 
   useEffect(() => {
     if (isFirebaseAuthenticated && currentUserId && (isAdmin || isModerator)) void refresh();
@@ -194,10 +198,10 @@ export const AdminConsoleView: React.FC = () => {
       <header className="flex flex-col gap-4 border-b border-neutral-200 pb-6 dark:border-neutral-800 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400"><Shield className="h-3.5 w-3.5" /> Trusted platform governance</div>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">{isAdmin ? "Administration Console" : "Moderation Workspace"}</h1>
+          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">{isAdmin ? "Administration Console" : isReviewer ? "Independent Review Workspace" : "Moderation Workspace"}</h1>
           <p className="mt-1 text-xs text-neutral-500">{isAdmin ? "Privileged account governance, moderation and audit records from the trusted API." : isReviewer ? "Independently review canonical question versions. Answer keys and administrative controls remain restricted." : "Review and decide custom category proposals. Administrative records remain restricted."}</p>
         </div>
-        <button type="button" onClick={() => void refresh()} disabled={busy} className="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium dark:border-neutral-700"><RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> Refresh records</button>
+        {!isReviewer && <button type="button" onClick={() => void refresh()} disabled={busy} className="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium dark:border-neutral-700"><RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> Refresh records</button>}
       </header>
 
       {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
