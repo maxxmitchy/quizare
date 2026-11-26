@@ -255,17 +255,21 @@ test('separate creator, reviewer, moderator and participant browser sessions com
       name: 'Which option is the updated verified answer for this role acceptance journey?',
     })).toBeVisible({ timeout: 20_000 });
     await participantSession.page.getByRole('button', { name: /Option B/ }).click();
-    await expect(participantSession.page.getByRole('heading', {
-      name: 'Which question verifies automatic timeout handling?',
-    })).toBeVisible({ timeout: 15_000 });
+    // The second question has a hard 10-second server timer. On slower tablet
+    // runs it can time out before Playwright paints its heading, so assert the
+    // durable timeout record after the arena reaches its completed state.
     await expect(participantSession.page.getByRole('heading', {
       name: 'You have completed the test.',
-    })).toBeVisible({ timeout: 15_000 });
+    })).toBeVisible({ timeout: 25_000 });
 
     const attempts = await db.collection('quiz_attempts')
       .where('quizId', '==', quizIdHolder.value).where('userId', '==', participant.uid).get();
     expect(attempts.size).toBe(1);
     const attemptId = attempts.docs[0].id;
+    const savedAnswers = await db.collection('quiz_answers').where('attemptId', '==', attemptId).get();
+    expect(savedAnswers.size).toBe(2);
+    expect(savedAnswers.docs.some((doc) => doc.data().selectedOptionIndex === 1 && doc.data().timedOut === false)).toBe(true);
+    expect(savedAnswers.docs.some((doc) => doc.data().selectedOptionIndex === -1 && doc.data().timedOut === true)).toBe(true);
     const savedResult = await db.collection('quiz_results').doc(attemptId).get();
     expect(savedResult.exists).toBe(true);
     expect(savedResult.data()?.score).toBe(10);
