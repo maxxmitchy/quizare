@@ -1,19 +1,21 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { BookOpen, Check, ChevronDown, CirclePlus, Pencil, Search, Upload, X } from "lucide-react";
 import type { Category, DifficultyLevel, QuizAnswerKey, QuizQuestionPublic } from "../types/domain";
-import { bulkReviewQuestionBankItems, fetchQuestionBank, fetchQuestionBankQuizPayload, reviewQuestionBankItem, submitQuestionBankItem, updateQuestionBankItem, type ApiQuestionBankItem } from "../services/quizareApi";
+import { bulkReviewQuestionBankItems, fetchQuestionBank, fetchQuestionBankQuizPayload, reviewQuestionBankItem, submitQuestionBankItem, updateQuestionBankItem, type ApiQuestionBankItem, type ApiMasterQuestion } from "../services/quizareApi";
+import { MasterQuestionPicker } from "./MasterQuestionPicker";
 
 type Props = {
   categories: Category[];
   isModerator: boolean;
   onImport: (question: QuizQuestionPublic, answerKey: QuizAnswerKey) => void;
+  onAddMasterQuestions: (questions: ApiMasterQuestion[]) => void;
   showToast: (message: string, tone?: "neutral" | "success" | "error") => void;
 };
 
 const field = "w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-xs text-[#172D29] outline-none focus:border-[#B7834B] dark:border-white/10 dark:bg-[#0D1410] dark:text-white";
 const difficulties: DifficultyLevel[] = ["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"];
 
-export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, onImport, showToast }) => {
+export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, onImport, onAddMasterQuestions, showToast }) => {
   const [questions, setQuestions] = useState<ApiQuestionBankItem[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -39,6 +41,7 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
     isModerator ? ["APPROVED", "MINE", "PENDING_REVIEW"] : ["APPROVED", "MINE"];
 
   const load = useCallback(async (cursor?: string, append = false) => {
+    if (scope === "APPROVED") { setQuestions([]); setNextCursor(null); setBusy(false); return; }
     setBusy(true);
     try {
       const result = await fetchQuestionBank({
@@ -161,6 +164,9 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
       <div className="flex flex-wrap gap-2">
         {scopes.map((value) => <button key={value} type="button" onClick={() => setScope(value)} className={`rounded-full border px-3 py-2 text-[10px] font-semibold ${scope === value ? "border-[#172D29] bg-[#172D29] text-white dark:border-[#F3B76B] dark:bg-[#F3B76B] dark:text-[#172D29]" : "border-neutral-200 bg-white text-neutral-500 dark:border-white/10 dark:bg-white/[0.03]"}`}>{value === "APPROVED" ? "Approved library" : value === "MINE" ? "My submissions" : "Review queue"}</button>)}
       </div>
+      {scope === "APPROVED" ? (
+        <MasterQuestionPicker selectedCount={0} remainingCapacity={200} onAdd={onAddMasterQuestions} showToast={showToast} />
+      ) : <>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_220px_180px]">
         <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /><input value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void load(); }} aria-label="Search question store" placeholder="Search questions, options, topics, explanations or sources" className={`${field} pl-9`} /></div>
         <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={field}><option value="">All disciplines</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
@@ -187,6 +193,7 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
         {scope === "MINE" && item.status === "CHANGES_REQUESTED" && <div className="mt-3 rounded-xl bg-[#F3B76B]/10 p-3"><p className="text-[10px] leading-5 text-neutral-600 dark:text-neutral-300">{item.reviewNote || "The moderator requested changes before this question can be published."}</p><button type="button" onClick={() => void editQuestion(item)} className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#B7834B]/40 px-3 text-[10px] font-semibold text-[#8A592A] dark:text-[#F3B76B]"><Pencil className="h-3 w-3" /> Edit and resubmit</button></div>}{scope === "PENDING_REVIEW" && isModerator && <div className="mt-3 space-y-2 border-t border-neutral-100 pt-3 dark:border-white/10"><textarea value={reviewNotes[item.id] ?? ""} onChange={(e) => setReviewNotes((old) => ({ ...old, [item.id]: e.target.value }))} rows={2} placeholder="Review note (minimum 8 characters)" className={field} /><div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => void decide(item, "CHANGES_REQUESTED")} className="rounded-lg border border-neutral-200 px-3 py-2 text-[10px] font-semibold dark:border-white/10">Request changes</button><button type="button" onClick={() => void decide(item, "REJECTED")} className="rounded-lg border border-red-200 px-3 py-2 text-[10px] font-semibold text-red-700 dark:border-red-900/40 dark:text-red-300">Reject</button><button type="button" onClick={() => void decide(item, "APPROVED")} className="inline-flex items-center gap-1 rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Check className="h-3 w-3" /> Approve</button></div></div>}
       </article>)}</div>}
       {nextCursor && <div className="flex justify-center"><button type="button" disabled={busy} onClick={() => void load(nextCursor, true)} className="min-h-10 rounded-xl border border-neutral-200 px-5 text-xs font-semibold text-[#172D29] disabled:opacity-50 dark:border-white/10 dark:text-white">{busy ? "Loading…" : "Load more questions"}</button></div>}
+      </>}
     </section>
   );
 };
