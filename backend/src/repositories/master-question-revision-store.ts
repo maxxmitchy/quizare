@@ -110,7 +110,6 @@ export class MasterQuestionRevisionStore {
         transaction.get(versionRef),
         transaction.get(answerKeyRef),
         transaction.get(fingerprintRef),
-        transaction.get(answerKeyRef),
         transaction.get(subjectRef),
         transaction.get(topicRef),
         subtopicRef ? transaction.get(subtopicRef) : Promise.resolve(null),
@@ -179,10 +178,12 @@ export class MasterQuestionRevisionStore {
       const identity = validateCanonicalQuestionIdentity(updated);
       if (!identity.valid) throw new MasterQuestionRevisionError("The revised question identity is invalid.", "INVALID_QUESTION_IDENTITY", 422);
 
+      const previousFingerprintSnapshot = previousFingerprint !== nextFingerprint
+        ? await transaction.get(previousFingerprintRef)
+        : null;
       transaction.create(versionRef, version);
       transaction.create(answerKeyRef, answerKey);
       if (previousFingerprint !== nextFingerprint) {
-        const previousFingerprintSnapshot = await transaction.get(previousFingerprintRef);
         if (previousFingerprintSnapshot.exists && previousFingerprintSnapshot.data()?.questionId === input.questionId) {
           transaction.delete(previousFingerprintRef);
         }
