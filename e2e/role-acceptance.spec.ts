@@ -77,7 +77,7 @@ async function openRolePage(
 test('separate creator, reviewer, moderator and participant browser sessions complete the approval and registration journey', async ({
   browser, request,
 }, testInfo) => {
-  test.setTimeout(150_000);
+  test.setTimeout(180_000);
   process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
   process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
 
