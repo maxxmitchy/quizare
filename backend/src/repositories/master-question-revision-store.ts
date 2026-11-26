@@ -53,9 +53,10 @@ function assertTaxonomyNode(value: unknown, expectedId: string, level: QuestionT
 }
 
 /**
- * Appends immutable editorial versions. Published, retired and archived records are
- * deliberately not editable here; a later publication workflow will introduce
- * explicit published-version pointers before supporting replacement revisions.
+ * Appends immutable editorial versions. A published question may receive a new
+ * draft version while its publishedVersion pointer continues serving the prior
+ * approved snapshot until the replacement completes independent review and publication.
+ * Retired and archived records remain immutable.
  */
 export class MasterQuestionRevisionStore {
   constructor(private readonly db: Firestore, private readonly now: () => number = Date.now) {}
