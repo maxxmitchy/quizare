@@ -300,7 +300,7 @@ The subsequent source-control sweep added preparation artifacts and a small edit
 ### Still open — not to be represented as completed
 
 - **Master-question global duplicate detection:** current automatic import duplicate detection is within a single CSV batch. It is not yet a cross-batch/global semantic duplicate service. The operating plan explicitly treats near-duplicate matching as a human editorial decision.
-- **Competition browser/manual acceptance:** the trusted backend contains server-timed attempts, reconnect by existing attempt, timeout enforcement, FairPlay signal/appeal submission, moderator review/disqualification, moderator tie resolution and official result finalization. The full live attempt-to-published-result journey still needs browser-level and witnessed manual acceptance on the current 36-test baseline.
+- **Competition browser/manual acceptance:** the trusted backend contains server-timed attempts, reconnect by existing attempt, timeout enforcement, FairPlay signal/appeal submission, moderator review/disqualification, moderator tie resolution and official result finalization. This sweep adds emulator assertions for deterministic attempt reconnect, unchanged active-question deadlines after reconnect, premature-timeout rejection and server-accepted timeout scoring. Those new assertions are committed but not yet verified by a passing workflow run. The full live attempt-to-published-result journey still needs browser-level and witnessed manual acceptance on the current 36-test baseline.
 - **Appeal scope:** the current participant appeal endpoint accepts an appeal while a FairPlay case is `FLAGGED_FOR_REVIEW`; it is an explanation submitted before moderator adjudication, not a post-disqualification appeal/appeal-of-appeal mechanism. Do not describe post-disqualification appeals as implemented.
 - **Audit history:** the current admin audit experience remains bounded and is not a retention-managed archive.
 - **Backup/restore:** the new runbook is a procedure and proposed policy, not a configured backup schedule or a completed restore rehearsal.
@@ -310,3 +310,8 @@ The subsequent source-control sweep added preparation artifacts and a small edit
 - **Production deployment and billing:** no deployment, Firebase rules/index deployment, billing change, live data mutation or restore was performed.
 
 **Updated decision: NOT YET READY for external pilot.** The repository now contains a clearer operational/deployment verification path, but Gates B–D in this audit remain open until the operator supplies live acceptance, backup/restore, monitoring, runtime identity and participant-safeguard evidence.
+
+
+### CI evidence caveat for this sweep
+
+GitHub Actions created new CI and Quality Gate runs for the sweep commits, but the latest runs report failed jobs with null step summaries and null log URLs; the job-log retrieval endpoint reports no log blob. A rerun of the CI workflow produced the same metadata-only failure. The available GitHub evidence does not expose a failing command or annotation, so the root cause cannot responsibly be attributed to the source changes or to runner infrastructure. Re-run the full workflows from the operator's GitHub Actions UI or inspect the run details once logs/annotations are available before accepting the code changes. Do not mark this sweep green based on the earlier local 36/36 Playwright result.
