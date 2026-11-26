@@ -147,11 +147,14 @@ export class MasterQuestionRevisionStore {
         createdAtMs: updatedAtMs,
         createdBy: input.actorId,
       };
+      const nextSearchTokens = current.publicationState === "PUBLISHED"
+        ? [...new Set([...(current.searchTokens ?? []), ...buildMasterQuestionSearchTokens(content, provenance)])]
+        : buildMasterQuestionSearchTokens(content, provenance);
       const updated: CanonicalQuestionRecord = {
         ...current,
         ...content,
         provenance,
-        searchTokens: buildMasterQuestionSearchTokens(content, provenance),
+        searchTokens: nextSearchTokens,
         version: nextVersion,
         reviewState: "DRAFT",
         updatedAtMs,
@@ -166,7 +169,7 @@ export class MasterQuestionRevisionStore {
       transaction.update(questionRef, {
         ...content,
         provenance,
-        searchTokens: buildMasterQuestionSearchTokens(content, provenance),
+        searchTokens: nextSearchTokens,
         version: nextVersion,
         reviewState: "DRAFT",
         updatedAtMs,
