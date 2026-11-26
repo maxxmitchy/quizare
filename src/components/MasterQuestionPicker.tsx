@@ -41,8 +41,10 @@ export const MasterQuestionPicker: React.FC<Props> = ({ selectedCount, remaining
 
   useEffect(() => {
     let active = true;
+    setBusy(true);
+    setCursor(null);
+    setResults([]);
     const timer = window.setTimeout(() => {
-      setBusy(true);
       void searchMasterQuestions({
         q: query.trim() || undefined, subjectId: subjectId || undefined,
         topicId: topicId || undefined, subtopicId: subtopicId || undefined,
