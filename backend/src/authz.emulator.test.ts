@@ -929,7 +929,7 @@ test("master-question review is independent, version-bound and publication is ad
   assert.equal(resubmitSameVersion.status, 409);
   const revise = await request(app).post(`/v1/master-questions/${returnedId}/revisions`).set(auth(admin)).send({
     expectedVersion: 1,
-    draft: { ...draft, explanation: "Paracetamol is an analgesic used for mild to moderate pain." },
+    draft: { ...returnedDraft, explanation: "This medicine reduces gastric acid secretion by inhibiting the proton pump." },
     correctOptionIds: ["option_a"], changeSummary: "Clarified clinical rationale after review",
   });
   assert.equal(revise.status, 201);
