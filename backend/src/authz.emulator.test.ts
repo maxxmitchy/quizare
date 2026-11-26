@@ -749,6 +749,31 @@ test("master-question review is independent, version-bound and publication is ad
   const submitted = await submit(questionId);
   assert.equal(submitted.status, 200);
   assert.equal(submitted.body.question.reviewState, "PENDING_REVIEW");
+  const editorialPageFixtures = Array.from({ length: 55 }, (_, index) => ({
+    id: `mq_editorial_page_${suffix}_${index}`,
+    version: 1,
+    stem: `Pagination fixture canonical question ${index}?`,
+    questionType: "SINGLE_CHOICE",
+    difficulty: "INTERMEDIATE",
+    taxonomy: { subjectId, topicId },
+    tags: ["pagination"],
+    provenance: { sourceTitle: "Editorial pagination fixture", rightsState: "ORIGINAL" },
+    reviewState: "DRAFT",
+    publicationState: "UNPUBLISHED",
+    createdBy: admin.uid,
+    updatedAtMs: Date.now() + index,
+  }));
+  await Promise.all(editorialPageFixtures.map((fixture) =>
+    adminDb.collection("master_questions").doc(fixture.id).set(fixture)));
+  const editorialPageOne = await request(app).get("/v1/master-questions/admin/list").set(auth(admin));
+  assert.equal(editorialPageOne.status, 200);
+  assert.equal(editorialPageOne.body.questions.length, 50);
+  assert.ok(editorialPageOne.body.nextCursor);
+  const editorialPageTwo = await request(app).get("/v1/master-questions/admin/list")
+    .query({ cursor: editorialPageOne.body.nextCursor }).set(auth(admin));
+  assert.equal(editorialPageTwo.status, 200);
+  const pageOneIds = new Set(editorialPageOne.body.questions.map((item: { id: string }) => item.id));
+  assert.equal(editorialPageTwo.body.questions.some((item: { id: string }) => pageOneIds.has(item.id)), false);
   const participantEditorialList = await request(app).get("/v1/master-questions/admin/list").set(auth(participant));
   assert.equal(participantEditorialList.status, 403);
   const reviewerQueue = await request(app).get("/v1/master-questions/admin/list").set(auth(reviewer));
