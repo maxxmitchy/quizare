@@ -282,3 +282,31 @@ The next work should be grouped into these coherent increments:
 4. Reassess the evidence and make an explicit pilot go/no-go decision.
 
 **Current final assessment: QUIZARE has passed a substantial local engineering verification suite and the draft-editing backend integration. It is not yet evidenced as an operational production service. Keep external invitations, production deployment, billing changes, payment collection and payouts on hold until the relevant gates above are explicitly closed.**
+
+
+## 10. Follow-up engineering sweep — 26 November 2026
+
+The subsequent source-control sweep added preparation artifacts and a small editorial correctness improvement. These additions do not close the production go/no-go gates.
+
+### Completed in repository
+
+- Added `OPERATIONS_AND_RECOVERY_RUNBOOK.md` covering the data inventory, proposed backup controls, isolated restore rehearsal, monitoring/alerting, incident severity, competition recovery and audit handling.
+- Added `PRODUCTION_RUNTIME_VERIFICATION.md` documenting the actual runtime decision required, Firebase project/database identity checks, runtime service identity, domain/Auth/CORS acceptance and the production go/no-go evidence packet.
+- Added `scripts/production-smoke.sh` and `npm run smoke:production`. It performs read-only HTTPS root, liveness and Firestore-readiness checks; optionally it verifies an authenticated `/v1/me` read and exact-origin CORS preflight. CI validates shell syntax.
+- Added `MASTER_QUESTION_POOL_5000_OPERATING_PLAN.md` documenting the current search/index bounds, taxonomy and editorial controls, 200-row resumable CSV batching, the 25-batch minimum for 5,000 rows, duplicate-detection scope and staged rollout acceptance.
+- Improved CSV duplicate detection so option reordering no longer causes an otherwise identical question to bypass same-import duplicate detection; added a regression test.
+- The repository's latest operator-supplied browser result is 36/36 Playwright tests passed across desktop, tablet and mobile. The previous audit's separate 33 + 3 breakdown should be read as 36 executions in total.
+
+### Still open — not to be represented as completed
+
+- **Master-question global duplicate detection:** current automatic import duplicate detection is within a single CSV batch. It is not yet a cross-batch/global semantic duplicate service. The operating plan explicitly treats near-duplicate matching as a human editorial decision.
+- **Competition browser/manual acceptance:** the trusted backend contains server-timed attempts, reconnect by existing attempt, timeout enforcement, FairPlay signal/appeal submission, moderator review/disqualification, moderator tie resolution and official result finalization. The full live attempt-to-published-result journey still needs browser-level and witnessed manual acceptance on the current 36-test baseline.
+- **Appeal scope:** the current participant appeal endpoint accepts an appeal while a FairPlay case is `FLAGGED_FOR_REVIEW`; it is an explanation submitted before moderator adjudication, not a post-disqualification appeal/appeal-of-appeal mechanism. Do not describe post-disqualification appeals as implemented.
+- **Audit history:** the current admin audit experience remains bounded and is not a retention-managed archive.
+- **Backup/restore:** the new runbook is a procedure and proposed policy, not a configured backup schedule or a completed restore rehearsal.
+- **Monitoring:** the new runbook defines the required checks but no live alert destination, uptime monitor, budget alert delivery or on-call assignment has been verified.
+- **Runtime selection:** source configuration establishes `quizare-prod/(default)` as intended. It does not establish whether the currently serving service is AI Studio full-stack or standalone Cloud Run. The owner must select one and supply live evidence.
+- **Firebase identity/domain/CORS:** these remain live verification tasks. The smoke script has not been run against a confirmed production origin in this repository sweep.
+- **Production deployment and billing:** no deployment, Firebase rules/index deployment, billing change, live data mutation or restore was performed.
+
+**Updated decision: NOT YET READY for external pilot.** The repository now contains a clearer operational/deployment verification path, but Gates B–D in this audit remain open until the operator supplies live acceptance, backup/restore, monitoring, runtime identity and participant-safeguard evidence.
