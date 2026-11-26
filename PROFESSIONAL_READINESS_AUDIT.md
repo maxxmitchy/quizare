@@ -1,102 +1,297 @@
-# QUIZARE professional readiness audit
+# QUIZARE — Professional Readiness & Launch Audit
 
-**Repository baseline:** `main` at `be06e644de890492bee0bd43999da11f59b3b0b8`  
-**Audit type:** source-based readiness review for a controlled pilot, not a production certification.
+**Audit baseline:** main at aa5196d184ad8671389cb1a5d61c725532f38b5d  
+**Audit date:** 26 November 2026  
+**Target:** controlled, invite-only, free-entry pilot  
+**Assessment type:** repository, implementation, test-evidence and deployment-documentation review. This is not a live production certification, legal opinion, penetration test or independent financial-controls audit.
 
-## Executive assessment
+This assessment supersedes the earlier source audit against be06e644. It incorporates the saved-draft editing increment and the full local verification results supplied for aa5196d.
 
-QUIZARE has a meaningful security and backend foundation: browser clients cannot write core competition records, answer keys are isolated, trusted API routes enforce authenticated workflows, master questions are published as immutable versions, and attempt scoring/results are server-authoritative.
+## 1. Executive decision
 
-The supplied local verification for this baseline reports:
-- Frontend TypeScript lint: passed.
-- Frontend production build plus backend TypeScript build: passed.
-- Frontend unit tests: 27 passed.
-- Backend unit/API tests: 108 passed.
+**Decision: NOT YET READY to invite external pilot users.**
 
-These are useful engineering checks. They do **not** establish that the deployed Firebase rules, production IAM, email flows, API hosting, backups, payment settlement, or end-to-end competition lifecycle have been verified in a live environment.
+QUIZARE now has a credible trusted-backend foundation. The creator draft-edit flow is implemented, the backend edit transaction has passed Firebase Auth and Firestore emulator integration tests, the master-question library has a tested editorial workflow, browser-facing writes to critical competition records are denied by Firestore rules, and the current local build and test suites are green.
 
-**Recommendation:** prepare an invite-only, free-entry pilot after the P0 items below are closed. Do not open public registration or collect/disburse real money yet.
+The remaining blockers are no longer primarily missing core features. They are:
 
-## P0 — required before inviting pilot users
+1. No verified, selected and operational pilot runtime with a known production API origin.
+2. No demonstrated production authentication/domain acceptance.
+3. No complete browser or manual acceptance evidence for the whole competition lifecycle.
+4. No evidenced backup-and-restore rehearsal.
+5. No completed pilot terms, privacy, participant support and incident-handling arrangements.
 
-### 1. Finish the draft question-set editing workflow
+Do not enable payment collection or prize disbursement. The first pilot should remain free-entry and should not promise payouts that the platform cannot process.
 
-**Finding:** the trusted backend now has `PATCH /v1/quizzes/:quizId/questions`, revision conflict protection, creator/status checks, server-side master-question snapshot resolution, transactional question/key replacement, and an audit event. The frontend API helper exists, but the creator UI is not yet wired to load an existing draft into an edit flow and call this endpoint. The current creator pipeline exposes “Open challenge”; the wizard submission path still calls the create endpoint.
+## 2. Verification evidence on the audit baseline
 
-**Required closure:**
-- Add a creator action for DRAFT and CHANGES_REQUESTED quizzes to edit the question set.
-- Load the draft's current question and protected answer-key workspace from the trusted API.
-- Carry `questionSetRevision` through the workspace model and submit it as `expectedRevision`.
-- Preserve stable question IDs and canonical master-question source ID/version.
-- Handle HTTP 409 by refreshing the draft and asking the creator to retry against the latest revision; never silently overwrite.
-- Add route-level tests for owner vs non-owner, locked status, stale revision, master-source resolution, removal/reorder, and duplicate-ID reconciliation.
-- Run a real Firestore emulator transaction test for the endpoint before pilot.
+The operator supplied the following local results after pulling aa5196d:
 
-**Baseline hardening included in this increment:** newly created quiz documents now explicitly persist `questionSetRevision: 1`; legacy documents continue to be interpreted as revision 1.
+| Check | Result |
+|---|---:|
+| Frontend TypeScript lint | Passed |
+| Frontend unit tests | 30 passed |
+| Production frontend build | Passed |
+| Backend TypeScript build included in production build | Passed |
+| Firestore rules emulator tests | 22 passed |
+| Firestore rules static specification tests | 16 passed |
+| Backend typecheck | Passed |
+| Backend unit tests | 108 passed |
+| Auth and Firestore authorization emulator suite | 8 passed |
+| Playwright desktop/tablet/mobile projects | 30 passed |
 
-### 2. Verify the deployed environment, not just local source
+The emulator logs contain PERMISSION_DENIED responses for deliberately unauthorized test operations. Those are expected negative cases; the corresponding tests passed.
 
-The deployment documentation identifies `quizare-prod` and `(default)` as authoritative. It also records Cloud Run deployment as blocked pending owner-approved billing and requires a dedicated least-privilege runtime identity. No live deployment or production acceptance evidence was supplied in this audit.
+These results are strong local evidence. They do not prove the production Firebase project, Hosting domain, Authentication settings, runtime identity, deployed rules/indexes, backup configuration or production API are working.
 
-**Required closure:**
-- Choose the actual pilot runtime (AI Studio full-stack runtime or a separately approved Cloud Run service) and document one authoritative API origin.
-- Confirm frontend build variables target `quizare-prod`; keep Admin credentials server-side only.
-- Confirm exact Firebase Auth authorized domains and test Google + email/password sign-in, verification, password reset and sign-out on the pilot domain.
-- Confirm the API runtime identity can access only the required Firebase services; test `/health/live` and `/health/ready`.
-- Deploy and verify Firestore rules and indexes against the intended project only after an explicit deployment decision.
-- Verify a tested backup/export and a practical restore procedure before real participant records are stored.
+## 3. Milestone 1 — finish the current development increment
 
-### 3. Keep the first pilot free-entry
+**Assessment: implementation complete; backend integration verified; one explicit browser-acceptance gap remains.**
 
-The repository includes payment-related domain and Firestore structures, but the reviewed deployment runbook explicitly says payment collection and prize disbursement are deferred for the beta. The pilot should therefore use free-entry competitions only. Do not treat a client-side fee display or a payment status enum as proof of payment processing.
+### Implemented
 
-Before paid competitions, require provider checkout creation, signed webhook verification, idempotent transaction reconciliation, refund/dispute handling, financial ledger reconciliation, and an operational payout approval process.
+- Creator Studio lists saved drafts and changes-requested quizzes with an Edit questions action.
+- The editor loads saved question documents and protected answer keys through the trusted API.
+- The editor carries questionSetRevision and submits expectedRevision.
+- Successful edits increment the revision and refresh the creator workspace.
+- A stale revision produces a conflict. The creator can reload the latest version or discard their unsaved edits.
+- Editing does not change competition settings or reviewer/moderator assignments.
+- Updated drafts can be resubmitted for independent review.
+- The backend authorizes the quiz creator, restricts edits to DRAFT and CHANGES_REQUESTED, rechecks status and revision inside a Firestore transaction, reconciles questions and protected keys, increments the revision and records a server audit event.
+- Master-library selections are resolved on the server from the published version and protected answer key; browser-supplied content is not authoritative.
+- New question IDs are not silently recycled from removed question IDs.
 
-### 4. Run security and browser acceptance against the current baseline
+### Verified by the Auth/Firestore emulator tests
 
-The user-supplied run confirms unit/API suites, but does not include a fresh run of the Firestore emulator rules suite, authz emulator suite, or the responsive browser suite after `be06e64`.
+- Unverified accounts cannot edit.
+- Participants, reviewers, moderators and administrators cannot edit another creator's draft.
+- Reordering, adding and removing questions work together.
+- Removed questions and matching protected keys are deleted.
+- Stable question IDs and corresponding answer keys are retained.
+- Stale revisions are rejected.
+- Two simultaneous updates using the same revision produce one success and one conflict.
+- A submitted quiz is locked against structural edits.
+- The saved quiz receives the canonical master-question content and answer key, while the source master question, version and protected key remain unchanged.
+- Successful edit events are recorded in the server audit collection.
 
-**Required local checks before pilot:**
-```bash
-npm run lint:rules
-npm run test:rules
-npm run test:authz
-npx playwright test --workers=1
-```
+### Remaining evidence gap
 
-Do not make GitHub Actions a release gate; use the local results and manual pilot acceptance evidence.
+The current Playwright Creator Studio test exercises the new-quiz authoring and 100-question CSV-import experience. It does not reopen a previously saved draft, edit it through the browser, save it, reload the workspace and verify the persisted result. The backend integration tests verify the protected transaction, but not that complete browser interaction.
 
-## P1 — required during pilot preparation
+**Closure:** add one browser journey for saved-draft edit/save/reload and a changes-requested resubmission path. This can be included in the larger end-to-end acceptance pass rather than treated as another small standalone test cycle.
 
-1. **Operational audit history:** verify admin, moderation, role, suspension, review, result-finalization and financial actions are visible from server-sourced audit records. Define retention and who can inspect them.
-2. **Support and incident process:** publish a support contact, incident severity levels, response owner, participant communication templates, and a way to pause a competition safely.
-3. **Privacy and legal readiness:** publish Terms, Privacy Notice, data retention/deletion approach, rules for minors (if applicable), competition eligibility and dispute process. Obtain appropriate Nigerian legal/privacy review before broad public launch.
-4. **Observability:** configure structured logs, error alerts, uptime checks, budget alerts and a documented escalation path. Never log ID tokens, service-account secrets, private profile data or answer keys.
-5. **Capacity boundaries:** review fixed query limits and the 200-question cap against the intended pilot. Several workspace and result-review queries are deliberately bounded; document expected maximum participant counts and ensure overflow fails safely rather than producing partial financial totals.
-6. **Content operations:** define who creates, reviews, approves, publishes and retires master questions; ensure provenance and commercial-use rights are recorded before publication.
-7. **Manual acceptance script:** exercise one complete free competition from creator draft through independent review, moderation, registration, live attempt, timeout, result review, tie resolution (if needed), finalization and participant result visibility.
+## 4. Readiness by business-critical area
 
-## P2 — can follow after the pilot
+| Area | Current assessment | Evidence and remaining work |
+|---|---|---|
+| Authentication | Implemented; production acceptance outstanding | Firebase email/password and Google sign-in, registration, verification, resend, reset and sign-out flows exist. Emulator/browser evidence is not a substitute for testing the actual pilot domain, action links, provider settings and authorized domains. |
+| Permissions | Strong local evidence | Verified-token middleware, revoked-token checks, verified-email enforcement, custom-claim roles, suspension checks and route-level authorization exist. The Auth/Firestore emulator suite passed, including role lifecycle and suspension coverage. |
+| Quiz creation | Implemented; browser edit acceptance outstanding | Trusted creation, saved drafts, question-set revision editing and submission exist. Add the browser edit/reload journey. |
+| Question library | Strong local evidence | Canonical question records, immutable versions, separated answer keys, provenance/rights checks, CSV staging, moderation/publication and indexed search exist. Emulator integration verifies the main authoring and publication path. |
+| Competition engine | Implemented; full journey not yet accepted | Free registration, server-owned attempts, question delivery, timing, answer validation and scoring routes exist. The current Playwright suite does not exercise a complete participant competition journey. |
+| Results | Implemented; full journey not yet accepted | Result review, FairPlay appeals, tie-break decisions, finalization and official leaderboard publication exist. Add complete moderator and participant acceptance evidence, including result visibility before and after finalization. |
+| Administration | Implemented; operational acceptance outstanding | Custom-claim role assignment/revocation, suspension/reinstatement, category moderation, audit and transaction-read APIs exist. Emulator role/suspension tests passed. Review partial-failure recovery and audit-history pagination/retention. |
+| Data security | Strong local evidence | Default-deny Firestore rules, server-only writes for sensitive records and protected answer keys have passed 22 emulator tests and 16 static rule checks, alongside the Auth/Firestore integration suite. Production deployment of rules/indexes remains unverified. |
+| Reliability | Partial | Generic API errors, rate limiting, liveness/readiness endpoints, transactional writes and bounded result handling exist. The health tests use injected probes; live runtime health, alerting, backups, restore and incident recovery are not evidenced. |
+| User experience | Partial | Thirty Playwright tests passed across desktop, tablet and mobile projects. They cover navigation, responsive viewport checks and the Creator Studio import/editor experience, not all role-based and competition journeys. |
 
-- Immutable full question-set revision snapshots and a creator-visible version history (the current edit audit event records the action/summary and revision, not a restorable copy of the previous set).
-- More granular operational dashboards and automated support tooling.
-- Larger-scale search/index optimization beyond the initial 5,000-question pool.
-- Automated payment and payout operations, only after the financial controls above are implemented.
-- Broader public growth, marketing and institutional onboarding.
+## 5. P0 — required before inviting pilot users
 
-## Evidence reviewed
+### P0.1 Select and verify one production runtime
 
-- `backend/src/app.ts`: Helmet, explicit CORS policy, JSON body limit, API rate limiting, health routes and generic error handling.
-- `backend/src/config.ts` and `backend/src/firebase-init.ts`: production project/database guard, production credential requirements, and controlled ADC allowance.
-- `backend/src/routes/quizzes.ts`: trusted quiz creation, role/status checks, draft question-set transaction, registration checks and audit events.
-- `backend/src/routes/attempts.ts`: server-side attempt creation, question delivery, timing and answer acceptance.
-- `backend/src/routes/results.ts`: moderator-only result review/finalization workflow and bounded query handling.
-- `backend/src/routes/admin.ts`: custom-claim role assignment, suspension/reinstatement and audit records.
-- `firestore.rules` and `firestore.rules.test.ts`: default-deny posture and server-only writes for quiz lifecycle, attempts, answer keys, results and audit records.
-- `CLOUD_RUN_DEPLOYMENT.md`, `FIREBASE_SETUP.md`, `SECURITY.md`, `TESTING.md`: deployment constraints, environment setup, security model and verification procedure.
+The repository documents both the AI Studio full-stack Node.js runtime and a standalone Cloud Run deployment path. Firebase setup describes same-origin API serving through the AI Studio server and describes standalone Cloud Run as optional/deferred. The Cloud Run runbook explicitly says deployment is blocked until billing is separately authorized.
 
-## Pilot go/no-go
+The pilot must have one authoritative runtime decision and one known API origin.
 
-**Current decision: NOT YET READY to invite external pilot users.**
+Required evidence:
 
-The immediate blockers are the missing creator-facing draft-edit flow, live environment verification, and fresh emulator/browser acceptance on this baseline. Once these are closed, start with a small, invited, free-entry pilot and a named operator watching each competition. This audit does not authorize billing enablement, production deployment, payment collection or payout.
+- Confirm the selected hosting/runtime arrangement with the owner.
+- Verify the frontend build points to quizare-prod and the intended default Firestore database.
+- Configure server-side Firebase Admin credentials or the approved runtime identity; never expose Admin credentials in frontend variables.
+- Configure the final HTTPS domain and exact Firebase Authentication authorized domains.
+- Verify CORS and the actual API origin.
+- Deploy the matching Firestore rules and indexes only after confirming the exact target project.
+- Verify the deployed homepage, API liveness and Firestore readiness endpoints.
+- Run live sign-in, profile provisioning, quiz creation and a free competition smoke test against the chosen runtime.
+
+No production deployment or billing change is authorized by this audit.
+
+### P0.2 Complete live authentication acceptance
+
+The source implements email/password and Google authentication, registration, verification, verification resend and password reset. The setup guide says the providers are configured, but the current evidence does not include a fresh acceptance run on the final pilot domain.
+
+Test with real pilot-domain configuration:
+
+- Register a new account.
+- Receive and complete the verification link.
+- Sign in with email/password.
+- Sign in with Google.
+- Request and complete password reset.
+- Sign out and confirm private views/API routes are inaccessible.
+- Confirm an unverified account can discover public competitions but cannot create, edit, review, moderate or participate in protected workflows.
+- Confirm a suspended account is blocked after token revocation.
+
+Capture the tested domain and date. Do not infer success from emulator accounts.
+
+### P0.3 Run one complete competition acceptance journey
+
+The current TESTING guide explicitly states that role-based authoring, reviewer/moderator workflows, registration, live attempts and finalized results do not yet have dedicated browser coverage.
+
+Create deterministic emulator fixtures and exercise this sequence:
+
+1. Creator creates and saves a free-entry draft.
+2. Creator leaves Creator Studio, reopens the saved draft, edits the questions, saves and reloads it.
+3. Creator submits the draft for review.
+4. Independent reviewer approves it or requests changes; if changes are requested, the creator edits and resubmits.
+5. Moderator approves/opens registration.
+6. Participant registers for free and cannot register twice.
+7. Participant starts the live competition, receives one question at a time, submits answers and experiences timeout handling.
+8. The server closes the competition and scores attempts.
+9. Moderator reviews FairPlay cases and appeals, handles disqualification and resolves ties where required.
+10. Moderator finalizes the results.
+11. Participants see only the officially published leaderboard and their verified results.
+
+Retain the emulator test output and Playwright diagnostics. Also perform one witnessed manual rehearsal using separate creator, reviewer, moderator and participant accounts.
+
+### P0.4 Establish backup and recovery before storing pilot records
+
+No repository-level backup schedule, restore procedure or restore-rehearsal evidence was found.
+
+Required:
+
+- Identify the actual backup/export mechanism available for the chosen Firebase/Google Cloud configuration.
+- Confirm storage location, access restrictions, retention, encryption and expected cost.
+- Define recovery-point and recovery-time expectations suitable for the pilot.
+- Perform a restore into an isolated non-production project and verify users/quiz records can be recovered without exposing protected answer keys.
+- Document who can initiate and approve recovery.
+
+Do not assume that having Firestore rules or a production project automatically provides a tested backup.
+
+### P0.5 Complete pilot participant and operator documentation
+
+No complete user-facing Terms of Service, Privacy Notice, retention/deletion policy, participant dispute procedure or pilot support/complaint workflow was found in the repository.
+
+Before inviting participants, prepare and review:
+
+- Pilot terms, eligibility and rules of participation.
+- Privacy notice covering collected data, purpose, access, retention, deletion and contact for privacy requests.
+- Minor/underage participation policy.
+- FairPlay review, appeal and disqualification process.
+- Competition cancellation, postponement and result-correction rules.
+- Support contact and a process for account access, complaints and incident escalation.
+- Appropriate Nigerian legal/privacy review before the pilot is opened.
+
+A configuration field or an email address in Firebase settings is not, by itself, evidence of an operational support process.
+
+## 6. P1 — close during pilot preparation
+
+### P1.1 Monitoring and incident operations
+
+The API has health endpoints and generic error handling, but no live uptime checks, error alerting, budget alert verification, on-call/response assignment or incident runbook is evidenced.
+
+Prepare:
+
+- Uptime checks for the frontend and API.
+- Structured application logs and an error-monitoring/alert path.
+- Budget notifications appropriate to the selected runtime.
+- Severity definitions, response owner and participant communication templates.
+- A documented way to pause or suspend a competition safely.
+- A procedure to investigate scoring, registration or result-publication incidents without editing production records manually.
+
+### P1.2 Make local backend project selection fail-safe
+
+The backend configuration defaults FIREBASE_PROJECT_ID to quizare-prod when the variable is absent. Firebase Admin also permits Application Default Credentials in development.
+
+This means a local process with valid Google credentials can target the production project if its environment is not explicitly set. This is avoidable operational risk.
+
+Recommended correction:
+
+- Make local development require an explicit project selection or use an isolated demo/development project by default.
+- Require the explicit E2E flag and both emulator hosts for emulator tests, as already implemented.
+- Refuse implicit production targeting from an ordinary local development environment.
+- Keep production project selection explicit in the approved deployment environment.
+- Add a test proving that an unconfigured local process cannot silently initialize against quizare-prod.
+
+### P1.3 Review account suspension partial-failure recovery
+
+The suspension route updates Firebase Auth, revokes refresh tokens, then writes the Firestore profile state and audit event. These systems do not share one atomic transaction.
+
+If the Firebase Auth operation succeeds but the later Firestore batch fails, the account state may be enforced by Auth while the profile/audit record is incomplete. Define and test an idempotent retry or reconciliation procedure for that partial outcome.
+
+### P1.4 Document and test pilot capacity limits
+
+The backend deliberately bounds result workspaces and several administrative/member queries. These limits are reasonable starting safeguards, but they must be explicit operational limits rather than surprises.
+
+For the proposed pilot:
+
+- Set a maximum number of participants per competition.
+- Set a maximum number of simultaneous live competitions.
+- Document the result-review/finalization limits and the behavior when a query reaches its bound.
+- Exercise the overflow/fail-safe paths in tests.
+- Record expected Firestore/API usage and an operator response if a limit is reached.
+
+The proposed 30–50 participant pilot is materially smaller than the current result-workspace bounds, but capacity has not been proven by load testing.
+
+### P1.5 Make audit history operationally useful
+
+Administrative actions and quiz/result lifecycle actions write server-side audit records. The Admin Console obtains its audit list from the trusted API. However, the admin audit endpoint currently returns a bounded recent window rather than a paginated, retention-managed history.
+
+Before larger use:
+
+- Verify all privileged actions create the expected server audit event.
+- Add pagination or a deliberate search/filter strategy.
+- Define retention and export access.
+- Test that the UI never presents browser-local activity as authoritative administrative history.
+
+## 7. P2 — deliberately deferred
+
+### Payments and prize disbursement
+
+Paid registration is explicitly rejected by the trusted API with PAID_REGISTRATION_UNAVAILABLE. The frontend payment domain includes sandbox/stub abstractions, not a completed production payment gateway.
+
+This is the correct boundary for the first pilot.
+
+Before monetization, implement and independently test:
+
+- Provider checkout initialization.
+- Signed webhook verification.
+- Idempotent payment reconciliation.
+- Failed-payment and refund handling.
+- Authoritative transaction ledger and reconciliation.
+- Prize allocation controls, payout approval, payout execution and audit.
+- Disputes and financial incident handling.
+
+Do not collect entry fees or promise automated payouts in the pilot.
+
+### Other post-pilot enhancements
+
+- Restorable full question-set revision history.
+- Advanced operations dashboards and support tooling.
+- Search optimization beyond current scale.
+- Public growth, institutional onboarding and broad marketing.
+- Progression/achievement activation only after the operating model and controls are accepted.
+
+## 8. Recommended go/no-go sequence
+
+| Gate | Required evidence | Decision |
+|---|---|---|
+| Gate A — current increment | aa5196d local suite passed; add saved-draft browser edit journey | Milestone 1 implementation can be closed; retain browser gap in acceptance |
+| Gate B — local end-to-end acceptance | Full creator/reviewer/moderator/participant journey passes in emulators and browser | Required before pilot invitation |
+| Gate C — production environment | One runtime selected, production Auth/domain/API/rules/indexes verified, health endpoints pass | Required before pilot invitation |
+| Gate D — operations and participant safeguards | Tested restore, terms/privacy/support, incident owner and pause procedure | Required before pilot invitation |
+| Gate E — controlled free pilot | 5–10 creators, 3–5 reviewers/moderators, 30–50 participants, 5–10 competitions with a named operator | Proceed only after Gates A–D are closed |
+| Gate F — monetization/public scale | Payment, refund, reconciliation, payout, legal and capacity controls independently accepted | Deferred; separate go/no-go decision |
+
+## 9. Immediate work order
+
+Do not add unrelated product features.
+
+The next work should be grouped into these coherent increments:
+
+1. Add the saved-draft Creator Studio Playwright journey and the full role-based competition lifecycle acceptance tests.
+2. Correct local backend project safety and address any issues those end-to-end tests expose.
+3. Select and verify the actual pilot runtime, production Authentication configuration, domain, API origin, rules and indexes.
+4. Prepare and rehearse backup/restore, participant policies, support and incident operations.
+5. Reassess the evidence and make an explicit pilot go/no-go decision.
+
+**Current final assessment: QUIZARE has passed a substantial local engineering verification suite and the draft-editing backend integration. It is not yet evidenced as an operational production service. Keep external invitations, production deployment, billing changes, payment collection and payouts on hold until the relevant gates above are explicitly closed.**
