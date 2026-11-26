@@ -1,0 +1,125 @@
+# QUIZARE Production Runtime Verification & Go-Live Gate
+
+**Current decision: NO-GO until live evidence is attached.** Source configuration is not proof of the active production deployment.
+
+## 1. What the repository currently establishes
+
+| Item | Source-backed intended configuration | Live status |
+|---|---|---|
+| Firebase project | `quizare-prod`, project number `162299343645` | Must verify in Console/CLI |
+| Firestore | `(default)`, region `europe-west3` | Must verify live |
+| Web Auth domain | `quizare-prod.firebaseapp.com` | Must verify authorized domains |
+| Hosting origin | Initial Firebase Hosting origin `https://quizare-prod.web.app` | Must verify actual domain/DNS |
+| Auth providers | Email/Password and Google | Must test on final domain |
+| API | Same-origin `/v1` on AI Studio full-stack server is the documented default; standalone Cloud Run `quizare-api` is prepared but deferred | Owner must select one |
+| Cloud Run | Project `quizare-prod`, region `europe-west3`, Node 22, port 8080 | Deployment blocked pending separate billing approval |
+| Admin identity | AI Studio server-side service-account secret or Cloud Run ADC/runtime service account | Must verify active runtime identity and project |
+| CORS | Same-origin mode for AI Studio; explicit `CORS_ORIGINS` for standalone API | Must verify exact origin behavior |
+
+Do not infer an actual production runtime from `server.ts`, `firebase.json`, documentation or a successful local build.
+
+## 2. Required owner decision
+
+Select exactly one of:
+
+- **A — AI Studio full-stack:** one HTTPS origin serves the React app and trusted API; configure the server-side Firebase Admin service-account secret for `quizare-prod`; leave `VITE_QUIZARE_API_URL` empty; verify `QUIZARE_SAME_ORIGIN_MODE` is active through the server bootstrap.
+- **B — Firebase Hosting + standalone Cloud Run API:** owner separately approves billing; Cloud Run uses a dedicated least-privilege runtime service account and `FIREBASE_PROJECT_ID=quizare-prod`, `FIRESTORE_DATABASE_ID=(default)`; configure exact `CORS_ORIGINS`; set `VITE_QUIZARE_API_URL` to the exact deployed Cloud Run URL; rebuild and deploy Hosting.
+
+Do not combine A and B in a partially configured hybrid. Do not enable billing or deploy Cloud Run without explicit approval.
+
+## 3. Read-only environment inspection
+
+Run from an authenticated operator terminal. These commands inspect; they do not deploy or modify configuration.
+
+```bash
+gcloud auth list
+gcloud config get-value project
+gcloud projects describe quizare-prod --format='value(projectId,projectNumber)'
+gcloud beta billing projects describe quizare-prod
+firebase projects:list
+firebase use
+```
+
+For Cloud Run only, after confirming the target project:
+
+```bash
+gcloud run services describe quizare-api --project quizare-prod --region europe-west3 --format='yaml(metadata.name,status.url,spec.template.spec.serviceAccountName,spec.template.spec.containers[0].env)'
+```
+
+If the service does not exist, do not treat that as a failure of the AI Studio option. If billing is disabled, stop; do not enable it.
+
+Never paste service-account JSON, private keys, access tokens, API keys or full environment dumps into chat or commit them.
+
+## 4. Firebase identity checks
+
+- Confirm the frontend Firebase project is `quizare-prod`; the Web API key and App ID are public client configuration, not Admin credentials.
+- Confirm backend Admin startup reports project ID `quizare-prod` and the expected credential mode (`service_account` for AI Studio secret or `adc` for Cloud Run).
+- For Cloud Run, verify the attached service account is the intended dedicated runtime identity and has only reviewed Firestore and Firebase Auth permissions.
+- For AI Studio, verify the secret's `project_id` is `quizare-prod`, its service account is the intended server identity, and the secret is available only to the server process.
+- Confirm Firestore database ID `(default)`; do not use the legacy project/database.
+- Confirm deployed Firestore rules and indexes correspond to this repository revision. Inspect first; deploy only after the owner approves the exact project and change window.
+
+## 5. Authentication and domain acceptance
+
+In Firebase Console → Authentication → Settings → Authorized domains, verify the exact final HTTPS hostname and any required action-link domains. No wildcard domains.
+
+On the final domain, use dedicated test accounts and verify:
+
+1. Email/password registration and sign-in.
+2. Email verification delivery and completion.
+3. Google sign-in popup/redirect.
+4. Password reset delivery and completion.
+5. Sign-out and access denial for private routes/API.
+6. Unverified users cannot use protected competition workflows.
+7. Suspended users are denied after token refresh/revocation.
+8. Reviewer, moderator and administrator claims are server-issued and correctly scoped.
+
+Record date, tested domain, browser, test account role (not email), result and evidence. Emulator acceptance is not a substitute.
+
+## 6. CORS/API acceptance
+
+- Same-origin runtime: browser API calls resolve to the same HTTPS origin; no external API URL is configured.
+- Split runtime: the API allows only the exact frontend origin(s), including scheme and hostname; preflight allows only required methods and headers.
+- An untrusted Origin must be rejected.
+- `GET /health/live` returns 200.
+- `GET /health/ready` returns 200 only when the backend can read Firestore with its runtime identity.
+- An unauthenticated protected API request is denied.
+- An authenticated, verified smoke identity can read its own `/v1/me` profile.
+
+## 7. Smoke test
+
+From a machine with `curl` installed:
+
+```bash
+QUIZARE_BASE_URL=https://YOUR-VERIFIED-HOST bash scripts/production-smoke.sh
+```
+
+For an authenticated smoke check, supply a short-lived Firebase ID token through the environment (do not put it in shell history):
+
+```bash
+QUIZARE_BASE_URL=https://YOUR-VERIFIED-HOST \
+QUIZARE_SMOKE_ID_TOKEN="$FIREBASE_ID_TOKEN" \
+bash scripts/production-smoke.sh
+```
+
+For a split frontend/API deployment, also set `QUIZARE_SMOKE_ORIGIN` to the exact frontend origin to test CORS preflight. The script performs read-only requests only. It does not create accounts, quizzes, registrations, attempts or results.
+
+After the read-only smoke test, a human operator must separately execute the approved live acceptance script with dedicated test accounts, a free test competition and explicit cleanup/retention instructions. Never use a real participant's account for destructive tests.
+
+## 8. Go/no-go evidence packet
+
+Attach all of the following before an external invitation:
+
+- Owner's written runtime selection (A or B) and exact production URL/domain.
+- Project ID, project number, database ID and region verified from the live console.
+- Backend runtime identity and credential mode verified without exposing credentials.
+- Auth provider, authorized-domain and action-link acceptance record.
+- CORS allow/deny evidence and smoke-test output.
+- Deployed rules/indexes revision and successful live authorization checks.
+- Full free competition live acceptance across creator, reviewer, moderator and participant accounts.
+- Backup configuration and isolated restore rehearsal sign-off.
+- Monitoring/alert delivery test, incident owner and support process.
+- Approved privacy/terms/minor participation/FairPlay policies.
+- Explicit owner go/no-go decision.
+
+A green CI run, local emulator suite, or HTTP liveness check alone does not close this gate.
