@@ -2,7 +2,7 @@
 
 This Terraform module defines two external uptime checks and two alert policies:
 
-- HTTPS homepage content check.
+- HTTPS homepage availability check (HTTP success and valid TLS).
 - API/Firestore readiness check at \`/health/ready\`.
 - Alert when either check is below 90% success for two minutes.
 - Both alerts notify the explicitly supplied Cloud Monitoring channels.
