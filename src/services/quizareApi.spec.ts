@@ -37,4 +37,104 @@ describe('quizareApi same-origin transport', () => {
     expect(calledUrl).toBe('/v1/me/profile');
     expect((calledInit.headers as Record<string, string>).Authorization).toBe('Bearer mock-firebase-id-token');
   });
+
+
+describe('quizareApi question-set editing transport', () => {
+  const question = {
+    id: 'question-1',
+    quizId: 'quiz/one',
+    prompt: 'Which option is correct?',
+    options: ['A', 'B', 'C', 'D'],
+    difficulty: 'INTERMEDIATE' as const,
+    orderIndex: 0,
+    categoryTag: 'General',
+    includeInPool: true,
+  };
+  const answerKey = {
+    questionId: 'question-1',
+    quizId: 'quiz/one',
+    correctOptionIndex: 1,
+    explanation: 'Option B is correct.',
+    sourceReference: 'QA reference',
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it('sends the expected revision and protected answer data to the encoded quiz endpoint', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      message: 'Quiz question set updated.',
+      questionCount: 1,
+      questionSetRevision: 3,
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { updateQuizQuestionSet } = await import('./quizareApi');
+    const result = await updateQuizQuestionSet({
+      quizId: 'quiz/one',
+      questions: [question],
+      answerKeys: [answerKey],
+      expectedRevision: 2,
+    });
+
+    expect(result.questionSetRevision).toBe(3);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/v1/quizzes/quiz%2Fone/questions');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(String(init.body))).toEqual({
+      expectedRevision: 2,
+      questions: [{
+        ...question,
+        correctOptionIndex: 1,
+        explanation: 'Option B is correct.',
+        sourceReference: 'QA reference',
+      }],
+    });
+  });
+
+  it('preserves the API conflict status and code for stale question-set revisions', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: {
+        code: 'QUESTION_SET_REVISION_CONFLICT',
+        message: 'The saved question set has changed. Refresh the draft before editing it again.',
+      },
+    }), { status: 409, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { ApiRequestError, updateQuizQuestionSet } = await import('./quizareApi');
+    await expect(updateQuizQuestionSet({
+      quizId: 'quiz-one',
+      questions: [question],
+      answerKeys: [answerKey],
+      expectedRevision: 2,
+    })).rejects.toMatchObject({
+      name: 'ApiRequestError',
+      status: 409,
+      code: 'QUESTION_SET_REVISION_CONFLICT',
+    });
+    await expect(updateQuizQuestionSet({
+      quizId: 'quiz-one',
+      questions: [question],
+      answerKeys: [answerKey],
+      expectedRevision: 2,
+    })).rejects.toBeInstanceOf(ApiRequestError);
+  });
+
+  it('refuses to submit a question without its protected answer key', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { updateQuizQuestionSet } = await import('./quizareApi');
+
+    await expect(updateQuizQuestionSet({
+      quizId: 'quiz-one',
+      questions: [question],
+      answerKeys: [],
+      expectedRevision: 1,
+    })).rejects.toThrow('Question "question-1" is missing its protected answer key.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
+
