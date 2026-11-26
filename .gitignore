@@ -8,3 +8,11 @@ coverage/
 .env.local
 .env*
 !.env.example
+
+# Terraform working directories and local state/plan artifacts
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
