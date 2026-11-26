@@ -51,6 +51,31 @@ Taxonomy administration lives in `backend/src/routes/question-taxonomy.ts`, with
 
 The revision adapter has focused tests for append-only version/key creation, stale-version conflicts and protection against in-place edits to published questions. The administrator-only authoring API is mounted at `/v1/master-questions`: it creates drafts, retrieves a question and its version history, and appends revisions. Request payloads use strict allowlists, and API responses never include protected answer keys. The emulator authorization test covers role denial, creation, retrieval, version history, revision, stale revision rejection and audit records. CSV imports now support administrator-only persisted batch retrieval and explicit staging. Each READY row receives a deterministic canonical question ID and trusted import provenance; staging creates the canonical record, immutable version and protected answer key through the existing persistence adapter. A retry after partial completion safely reuses the matching imported draft rather than creating a duplicate. Row-level staging failures are retained with actionable codes and can be retried. Staged records remain DRAFT and UNPUBLISHED; no review submission or publication is triggered. The administrator workspace supports question authoring, review and publication; a dedicated reviewer-assignment workflow remains a future increment. Indexed search is now available through an authenticated creator-facing endpoint: Firestore prefix tokens are generated from canonical content and provenance on creation and revision; queries are bounded, paginated, filterable by taxonomy, difficulty and question type, and return only the exact immutable published version. The search response excludes protected answer keys. Duplicate identity is a SHA-256 fingerprint of normalized question type, stem and order-independent option text; it deliberately excludes option IDs, taxonomy, explanation, difficulty, provenance and protected answer keys. Canonical creation reserves the fingerprint in the same Firestore transaction as the question, immutable version and protected key. Revisions atomically release the previous fingerprint and reserve the new one, rejecting collisions with another canonical question. CSV preview checks the exact registry and bounded token-indexed candidates, blocks exact library duplicates from staging, and displays likely matches as advisory warnings for administrator judgement. The registry is server-only under Firestore Security Rules. Existing records created before this feature require the dry-run-first `backend/scripts/backfill-master-question-fingerprints.ts` utility (`npm run backfill:master-question-fingerprints`; add `--apply` only after reviewing the dry-run output). The backfill reports fingerprint collisions without overwriting the existing owner; resolve any collisions before treating legacy enforcement as complete. Creator-facing selection is implemented through `src/components/MasterQuestionPicker.tsx`, including preview, multi-select and batch add. Quiz creation and question-set updates resolve selected canonical references on the trusted server, validate the exact currently published immutable version, retrieve the protected answer key server-side and persist a quiz-specific snapshot. Retirement behavior for historical snapshots still requires explicit implementation and tests. Independent version-specific review decisions and administrator-controlled publication are now implemented as a separate workflow: review decisions are append-only under each question version, authors cannot review their own questions, reviewer-only accounts make decisions, and publication requires an exact-version approval plus a valid version-bound protected answer key and publishable rights. Firestore Security Rules default-deny the new collections for browser clients; trusted Admin SDK routes must authorize before invoking store methods or returning protected data.
 
+
+
+## Starter taxonomy and first editorial batch
+
+The initial operational taxonomy is defined by `backend/scripts/seed-master-question-taxonomy.ts`: Science, Mathematics, English Language, Nigerian Studies and Digital Literacy, with topic and subtopic children. The script is idempotent, refuses conflicting existing IDs, uses the authenticated administrator API (therefore producing normal audit records), and is dry-run unless `--apply` is supplied.
+
+The original 15-question starter CSV is `backend/data/master-question-starter-batch.csv`. It is explicitly labelled as an AI-assisted QUIZARE editorial draft. The import helper previews it against the live library and blocks staging if any row is invalid or an exact duplicate. Staging creates DRAFT/UNPUBLISHED canonical records only; it never submits, reviews or publishes questions.
+
+To bootstrap after signing in as a verified administrator and obtaining a fresh Firebase ID token:
+
+```bash
+cd ~/projects/quizare/backend
+export QUIZARE_ADMIN_ID_TOKEN='YOUR_FRESH_ADMIN_FIREBASE_ID_TOKEN'
+npm run bootstrap:master-question-library
+```
+
+The command seeds taxonomy through the audited API and then previews and stages the starter batch. It defaults to `https://quizare.ai.studio`; set `QUIZARE_API_URL` only when intentionally targeting another environment. Inspect the persisted batch and draft questions in the administrator workspace. An independent reviewer must approve each exact version before an administrator can publish it.
+
+The emulator acceptance suite already exercises administrator-only taxonomy management, import preview and retry-safe staging, cross-library duplicate enforcement, independent version-bound review, administrator publication, published-only search, and quiz selection from an immutable canonical snapshot. Run it with the Auth and Firestore emulators available:
+
+```bash
+cd ~/projects/quizare/backend
+npm run test:authz
+```
+
 ## Suggested rollout
 1. [x] Canonical question model and validation tests.
 2. [x] Trusted Firestore draft persistence, immutable initial version, protected answer-key separation, taxonomy integrity checks and legacy compatibility boundary.
