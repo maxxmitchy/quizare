@@ -43,7 +43,9 @@ gcloud monitoring policies list --project="$PROJECT_ID" \
 
 echo
 echo "=== Cloud Monitoring notification channels ==="
-gcloud monitoring channels list --project="$PROJECT_ID" \
+# Notification channel commands are currently exposed on the beta release track
+# in some installed Google Cloud CLI distributions.
+gcloud beta monitoring channels list --project="$PROJECT_ID" \
   --format="table(displayName,type,enabled)"
 
 echo
