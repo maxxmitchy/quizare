@@ -129,6 +129,7 @@ export interface Quiz {
   entryFeeMinor: number;
   currency: string;
   questionCount: number;
+  questionSetRevision?: number;
   registeredCount: number;
   prizeSplit: PrizeSplit;
   scoringConfig: ScoringConfig;

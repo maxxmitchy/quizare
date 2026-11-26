@@ -143,7 +143,7 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
   const { quiz, questions, inviteCode } = createQuizDocument(input, user, Date.now());
   const batch = adminDb.batch();
   const quizRef = adminDb.collection("quizzes").doc(quiz.id);
-  batch.create(quizRef, { ...quiz, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  batch.create(quizRef, { ...quiz, questionSetRevision: 1, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   for (const item of questions) {
     batch.create(quizRef.collection("questions").doc(item.publicQuestion.id), item.publicQuestion);
     batch.create(quizRef.collection("answer_keys").doc(item.answerKey.questionId), item.answerKey);
@@ -165,7 +165,7 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
     });
   }
   await batch.commit();
-  return res.status(201).json({ quiz: { ...quiz, ...(inviteCode ? { inviteCode } : {}) }, message: input.submitImmediately ? "Quiz submitted for independent review." : "Quiz draft saved." });
+  return res.status(201).json({ quiz: { ...quiz, questionSetRevision: 1, ...(inviteCode ? { inviteCode } : {}) }, message: input.submitImmediately ? "Quiz submitted for independent review." : "Quiz draft saved." });
 }));
 
 quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
