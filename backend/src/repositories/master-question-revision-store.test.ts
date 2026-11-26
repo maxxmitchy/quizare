@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Firestore } from "firebase-admin/firestore";
 import type { CanonicalQuestionDraft, CanonicalQuestionRecord } from "../domain/master-question.js";
+import { buildQuestionDuplicateFingerprint } from "../domain/master-question-duplicate.js";
 import { MasterQuestionRevisionError, MasterQuestionRevisionStore } from "./master-question-revision-store.js";
 
 type Stored = Record<string, any>;
@@ -19,11 +20,12 @@ class Snapshot {
   data() { return this.value === undefined ? undefined : structuredClone(this.value); }
 }
 class Transaction {
-  writes: Array<{ kind: "create" | "update"; path: string; value: Stored }> = [];
+  writes: Array<{ kind: "create" | "update" | "delete"; path: string; value?: Stored }> = [];
   constructor(private db: FakeDb) {}
   async get(ref: Ref) { return this.db.snapshot(ref.path); }
   create(ref: Ref, value: Stored) { this.writes.push({ kind: "create", path: ref.path, value: structuredClone(value) }); }
   update(ref: Ref, value: Stored) { this.writes.push({ kind: "update", path: ref.path, value }); }
+  delete(ref: Ref) { this.writes.push({ kind: "delete", path: ref.path }); }
 }
 class FakeDb {
   docs = new Map<string, Stored>();
@@ -38,8 +40,9 @@ class FakeDb {
       if (write.kind === "update" && !this.docs.has(write.path)) throw new Error("NOT_FOUND");
     }
     for (const write of tx.writes) {
-      if (write.kind === "create") this.docs.set(write.path, write.value);
-      else this.docs.set(write.path, { ...this.docs.get(write.path), ...write.value });
+      if (write.kind === "create") this.docs.set(write.path, write.value!);
+      else if (write.kind === "update") this.docs.set(write.path, { ...this.docs.get(write.path), ...write.value });
+      else this.docs.delete(write.path);
     }
     return result;
   }
@@ -99,6 +102,36 @@ describe("immutable master-question revisions", () => {
     assert.equal(db.docs.get("master_questions/master_question_001")?.version, 2);
     assert.ok(Array.isArray(db.docs.get("master_questions/master_question_001")?.searchTokens));
     assert.ok((db.docs.get("master_questions/master_question_001")?.searchTokens as string[]).includes("paracetamol"));
+  });
+
+  it("releases the previous fingerprint and reserves the revised content atomically", async () => {
+    const db = setup();
+    const previous = buildQuestionDuplicateFingerprint(draft());
+    db.seed("master_question_fingerprints/" + previous, {
+      fingerprint: previous, questionId: "master_question_001", currentVersion: 1,
+    });
+    const revised = input();
+    revised.draft.stem = "Which medicine is commonly used to treat a bacterial infection?";
+    const next = buildQuestionDuplicateFingerprint(revised.draft);
+    const store = new MasterQuestionRevisionStore(db as unknown as Firestore, () => 300);
+    await store.appendDraftVersion(revised);
+    assert.equal(db.docs.has("master_question_fingerprints/" + previous), false);
+    assert.equal(db.docs.get("master_question_fingerprints/" + next)?.questionId, "master_question_001");
+    assert.equal(db.docs.get("master_questions/master_question_001")?.contentFingerprint, next);
+  });
+
+  it("rejects a revision that would collide with another canonical question", async () => {
+    const db = setup();
+    const revised = input();
+    revised.draft.stem = "Which medicine is commonly used to treat a bacterial infection?";
+    const duplicateFingerprint = buildQuestionDuplicateFingerprint(revised.draft);
+    db.seed("master_question_fingerprints/" + duplicateFingerprint, {
+      fingerprint: duplicateFingerprint, questionId: "master_question_002", currentVersion: 1,
+    });
+    const store = new MasterQuestionRevisionStore(db as unknown as Firestore, () => 300);
+    await assert.rejects(store.appendDraftVersion(revised), (error: unknown) =>
+      error instanceof MasterQuestionRevisionError && error.code === "DUPLICATE_QUESTION_CONTENT");
+    assert.equal(db.docs.has("master_questions/master_question_001/versions/2"), false);
   });
 
   it("rejects stale expected versions without writing anything", async () => {
