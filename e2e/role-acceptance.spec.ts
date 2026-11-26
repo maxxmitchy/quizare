@@ -249,7 +249,8 @@ test('separate creator, reviewer, moderator and participant browser sessions com
       .toBe('LIVE');
     await expect(participantSession.page.getByRole('button', { name: 'Start Live Quiz', exact: true })).toBeVisible();
     await participantSession.page.getByRole('button', { name: 'Start Live Quiz', exact: true }).click();
-    await expect(participantSession.page.getByRole('heading', { name: 'Get ready.' })).toBeVisible();
+    // Entry loads the first server-timed question directly; the "Get ready." transition
+    // is shown only between questions after an answer has been submitted.
     await expect(participantSession.page.getByRole('heading', {
       name: 'Which option is the updated verified answer for this role acceptance journey?',
     })).toBeVisible({ timeout: 20_000 });
