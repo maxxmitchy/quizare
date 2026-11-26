@@ -16,6 +16,7 @@ const createdUids: string[] = [];
 let quizId = "";
 let attemptId = "";
 let secondAttemptId = "";
+let thirdAttemptId = "";
 let categoryId = "";
 
 type Actor = { uid: string; email: string; password: string; token: string };
@@ -102,6 +103,7 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const moderator = await createActor("lifecycle_moderator");
   const participant = await createActor("lifecycle_participant");
   const secondParticipant = await createActor("lifecycle_second_participant");
+  const thirdParticipant = await createActor("lifecycle_third_participant");
 
   categoryId = `cat_lifecycle_${suffix}`;
   await adminDb.collection("categories").doc(categoryId).set({
@@ -184,10 +186,13 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const secondRegistration = await request(app).post(`/v1/quizzes/${quizId}/register`).set(auth(secondParticipant)).send({});
   assert.equal(secondRegistration.status, 201);
   assert.equal(secondRegistration.body.registration.paymentStatus, "FREE_CONFIRMED");
+  const thirdRegistration = await request(app).post(`/v1/quizzes/${quizId}/register`).set(auth(thirdParticipant)).send({});
+  assert.equal(thirdRegistration.status, 201);
+  assert.equal(thirdRegistration.body.registration.paymentStatus, "FREE_CONFIRMED");
   const duplicateRegistration = await request(app).post(`/v1/quizzes/${quizId}/register`).set(auth(participant)).send({});
   assert.equal(duplicateRegistration.status, 200);
   assert.equal(duplicateRegistration.body.alreadyRegistered, true);
-  assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.registeredCount, 2);
+  assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.registeredCount, 3);
 
   // Move the fixture's scheduled start into the past after registration. The
   // trusted start endpoint must own the transition to LIVE.
@@ -211,6 +216,16 @@ test("complete free competition lifecycle is trusted, role-separated and publish
     .set(auth(secondParticipant)).send({ selectedOptionIndex: 1 });
   assert.equal(secondAnswer.status, 200, JSON.stringify(secondAnswer.body));
   assert.equal(secondAnswer.body.complete, true);
+
+  const thirdStarted = await request(app).post(`/v1/attempts/quizzes/${quizId}/start`).set(auth(thirdParticipant)).send({});
+  assert.equal(thirdStarted.status, 201, JSON.stringify(thirdStarted.body));
+  thirdAttemptId = thirdStarted.body.attemptId as string;
+  const thirdQuestion = await request(app).get(`/v1/attempts/${thirdAttemptId}/question`).set(auth(thirdParticipant));
+  assert.equal(thirdQuestion.status, 200);
+  const thirdAnswer = await request(app).post(`/v1/attempts/${thirdAttemptId}/answer`)
+    .set(auth(thirdParticipant)).send({ selectedOptionIndex: 1 });
+  assert.equal(thirdAnswer.status, 200, JSON.stringify(thirdAnswer.body));
+  assert.equal(thirdAnswer.body.complete, true);
 
   const questionResponse = await request(app).get(`/v1/attempts/${attemptId}/question`).set(auth(participant));
   assert.equal(questionResponse.status, 200);
@@ -251,6 +266,13 @@ test("complete free competition lifecycle is trusted, role-separated and publish
     });
   assert.equal(secondResultReview.status, 200);
   assert.equal(secondResultReview.body.completionStatus, "VERIFIED");
+  const thirdResultReview = await request(app).post(`/v1/results/quizzes/${quizId}/attempts/${thirdAttemptId}/review`)
+    .set(auth(moderator)).send({
+      decision: "CLEARED",
+      note: "Third participant attempt and timing evidence reviewed.",
+    });
+  assert.equal(thirdResultReview.status, 200);
+  assert.equal(thirdResultReview.body.completionStatus, "VERIFIED");
 
   const blockedFinalize = await request(app).post(`/v1/results/quizzes/${quizId}/finalize`).set(auth(moderator)).send({});
   assert.equal(blockedFinalize.status, 409);
@@ -259,7 +281,7 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const incompleteTieBreak = await request(app).post(`/v1/results/quizzes/${quizId}/tie-break`)
     .set(auth(moderator)).send({
       score: 10,
-      attemptIds: [attemptId],
+      attemptIds: [attemptId, secondAttemptId],
       note: "Attempted incomplete tie ordering.",
     });
   assert.equal(incompleteTieBreak.status, 409);
@@ -268,18 +290,20 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const tieBreak = await request(app).post(`/v1/results/quizzes/${quizId}/tie-break`)
     .set(auth(moderator)).send({
       score: 10,
-      attemptIds: [secondAttemptId, attemptId],
-      note: "Second participant submitted the same score; moderator-reviewed order.",
+      attemptIds: [thirdAttemptId, secondAttemptId, attemptId],
+      note: "Third, second and first participants submitted the same score; moderator-reviewed order.",
     });
   assert.equal(tieBreak.status, 200, JSON.stringify(tieBreak.body));
 
   const finalized = await request(app).post(`/v1/results/quizzes/${quizId}/finalize`).set(auth(moderator)).send({});
   assert.equal(finalized.status, 200, JSON.stringify(finalized.body));
-  assert.equal(finalized.body.leaderboard.length, 2);
-  assert.equal(finalized.body.leaderboard[0].userId, secondParticipant.uid);
+  assert.equal(finalized.body.leaderboard.length, 3);
+  assert.equal(finalized.body.leaderboard[0].userId, thirdParticipant.uid);
   assert.equal(finalized.body.leaderboard[0].rank, 1);
-  assert.equal(finalized.body.leaderboard[1].userId, participant.uid);
+  assert.equal(finalized.body.leaderboard[1].userId, secondParticipant.uid);
   assert.equal(finalized.body.leaderboard[1].rank, 2);
+  assert.equal(finalized.body.leaderboard[2].userId, participant.uid);
+  assert.equal(finalized.body.leaderboard[2].rank, 3);
   assert.equal(finalized.body.leaderboard.every((entry: { score: number }) => entry.score === 10), true);
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "RESULTS_FINALIZED");
 
@@ -290,9 +314,10 @@ test("complete free competition lifecycle is trusted, role-separated and publish
 
   const publicBoard = await request(app).get(`/v1/results/quizzes/${quizId}/leaderboard`).set(auth(participant));
   assert.equal(publicBoard.status, 200);
-  assert.equal(publicBoard.body.participantCount, 2);
-  assert.equal(publicBoard.body.leaderboard[0].userId, secondParticipant.uid);
-  assert.equal(publicBoard.body.leaderboard[1].userId, participant.uid);
+  assert.equal(publicBoard.body.participantCount, 3);
+  assert.equal(publicBoard.body.leaderboard[0].userId, thirdParticipant.uid);
+  assert.equal(publicBoard.body.leaderboard[1].userId, secondParticipant.uid);
+  assert.equal(publicBoard.body.leaderboard[2].userId, participant.uid);
 
   const repeatedFinalize = await request(app).post(`/v1/results/quizzes/${quizId}/finalize`).set(auth(moderator)).send({});
   assert.equal(repeatedFinalize.status, 200);
