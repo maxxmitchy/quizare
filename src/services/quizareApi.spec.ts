@@ -110,19 +110,14 @@ describe('quizareApi question-set editing transport', () => {
       answerKeys: [answerKey],
       expectedRevision: 2,
     }).catch((reason: unknown) => reason);
+
     expect(error).toBeInstanceOf(ApiRequestError);
     expect(error).toMatchObject({
       name: 'ApiRequestError',
       status: 409,
       code: 'QUESTION_SET_REVISION_CONFLICT',
     });
-  });
-    await expect(updateQuizQuestionSet({
-      quizId: 'quiz-one',
-      questions: [question],
-      answerKeys: [answerKey],
-      expectedRevision: 2,
-    })).rejects.toBeInstanceOf(ApiRequestError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('refuses to submit a question without its protected answer key', async () => {
@@ -139,4 +134,3 @@ describe('quizareApi question-set editing transport', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
-
