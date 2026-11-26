@@ -207,6 +207,85 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   return res.json({ quizzes, questionsByQuiz, answerKeysByQuiz, inviteCodesByQuiz });
 }));
 
+quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
+  const user = actor(req);
+  if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before editing a quiz.");
+  const quizId = String(req.params.quizId ?? "");
+  const quizRef = adminDb.collection("quizzes").doc(quizId);
+  const initial = await quizRef.get();
+  if (!initial.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
+  const initialQuiz = initial.data()!;
+  if (initialQuiz.creatorId !== user.uid) return fail(res, 403, "QUESTION_SET_EDIT_FORBIDDEN", "Only the quiz creator can edit its question set.");
+  if (!["DRAFT", "CHANGES_REQUESTED"].includes(String(initialQuiz.status))) {
+    return fail(res, 409, "QUESTION_SET_LOCKED", "The question set is locked after submission. Create a new draft to make structural changes.");
+  }
+
+  let normalizedBody: unknown;
+  try {
+    normalizedBody = await resolveMasterQuestionSnapshots({
+      ...initialQuiz,
+      questions: req.body?.questions,
+      submitImmediately: false,
+    });
+  } catch (error) {
+    const typed = error as { status?: number; code?: string; message?: string };
+    if (typeof typed.status === "number" && typeof typed.code === "string" && typeof typed.message === "string") {
+      return fail(res, typed.status, typed.code, typed.message);
+    }
+    throw error;
+  }
+  const validation = validateCreateQuizInput(normalizedBody, user.uid);
+  if (!validation.ok) return fail(res, 400, "INVALID_QUESTION_SET", validation.message);
+  const prepared = createQuizDocument(validation.value, { uid: user.uid, displayName: user.displayName }, Date.now());
+  const nextQuestions = prepared.questions.map((item) => ({
+    publicQuestion: { ...item.publicQuestion, quizId },
+    answerKey: { ...item.answerKey, quizId },
+  }));
+  const auditRef = adminDb.collection("audit_logs").doc();
+  const now = Date.now();
+
+  await adminDb.runTransaction(async (tx) => {
+    const current = await tx.get(quizRef);
+    if (!current.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+    const quiz = current.data()!;
+    if (quiz.creatorId !== user.uid) throw Object.assign(new Error("Only the quiz creator can edit its question set."), { status: 403, code: "QUESTION_SET_EDIT_FORBIDDEN" });
+    if (!["DRAFT", "CHANGES_REQUESTED"].includes(String(quiz.status))) {
+      throw Object.assign(new Error("The question set is locked after submission."), { status: 409, code: "QUESTION_SET_LOCKED" });
+    }
+    const [existingQuestions, existingKeys] = await Promise.all([
+      tx.get(quizRef.collection("questions")),
+      tx.get(quizRef.collection("answer_keys")),
+    ]);
+    for (const item of existingQuestions.docs) tx.delete(item.ref);
+    for (const item of existingKeys.docs) tx.delete(item.ref);
+    for (const item of nextQuestions) {
+      tx.create(quizRef.collection("questions").doc(item.publicQuestion.id), item.publicQuestion);
+      tx.create(quizRef.collection("answer_keys").doc(item.answerKey.questionId), item.answerKey);
+    }
+    tx.update(quizRef, {
+      questionCount: nextQuestions.length,
+      questionSetRevision: Number(quiz.questionSetRevision ?? 1) + 1,
+      questionSetUpdatedAtMs: now,
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedAtMs: now,
+    });
+    tx.create(auditRef, {
+      actorId: user.uid,
+      actorName: user.displayName,
+      action: "QUIZ_QUESTION_SET_UPDATED",
+      targetId: quizId,
+      summary: `Updated question set: ${existingQuestions.size} previous questions replaced with ${nextQuestions.length} immutable snapshots.`,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+
+  return res.json({
+    message: "Quiz question set updated.",
+    questionCount: nextQuestions.length,
+    questionSetRevision: Number(initialQuiz.questionSetRevision ?? 1) + 1,
+  });
+}));
+
 quizzesRouter.post("/:quizId/register", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before registering for a competition.");

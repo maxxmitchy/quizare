@@ -388,6 +388,28 @@ export async function createQuizThroughApi(params: {
   });
 }
 
+export async function updateQuizQuestionSet(params: {
+  quizId: string;
+  questions: QuizQuestionPublic[];
+  answerKeys: QuizAnswerKey[];
+}): Promise<{ message: string; questionCount: number; questionSetRevision: number }> {
+  const keys = new Map(params.answerKeys.map((key) => [key.questionId, key]));
+  const questions = params.questions.map((question) => {
+    const key = keys.get(question.id);
+    if (!key) throw new Error(`Question "${question.id}" is missing its protected answer key.`);
+    return {
+      ...question,
+      correctOptionIndex: key.correctOptionIndex,
+      explanation: key.explanation,
+      sourceReference: key.sourceReference,
+    };
+  });
+  return apiRequest(`/v1/quizzes/${encodeURIComponent(params.quizId)}/questions`, {
+    method: "PATCH",
+    body: JSON.stringify({ questions }),
+  });
+}
+
 export async function submitQuizForReview(quizId: string): Promise<{ message: string }> {
   return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/submit`, { method: "POST", body: "{}" });
 }
