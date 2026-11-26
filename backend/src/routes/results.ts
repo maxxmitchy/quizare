@@ -181,15 +181,30 @@ resultsRouter.post("/quizzes/:quizId/tie-break", async (req, res, next) => {
     const refs = attemptIds.map((id: string) => adminDb.collection("quiz_results").doc(id));
     const quizRef = adminDb.collection("quizzes").doc(quizId);
     await adminDb.runTransaction(async (tx) => {
-      const [currentQuiz, ...docs] = await Promise.all([tx.get(quizRef), ...refs.map((ref) => tx.get(ref))]);
+      const allResultsQuery = adminDb.collection("quiz_results").where("quizId", "==", quizId).limit(451);
+      const [currentQuiz, allResults, ...docs] = await Promise.all([
+        tx.get(quizRef),
+        tx.get(allResultsQuery),
+        ...refs.map((ref) => tx.get(ref)),
+      ]);
       if (!currentQuiz.exists || currentQuiz.data()?.status !== "COMPLETED") {
         throw Object.assign(new Error("The competition has already been finalized or is no longer accepting tie-break decisions."), { status: 409, code: "RESULTS_LOCKED" });
+      }
+      if (allResults.size > 450) {
+        throw Object.assign(new Error("This competition exceeds the safe tie-review limit. Contact operations."), { status: 409, code: "RESULT_LIMIT_REACHED" });
       }
       if (docs.some((doc) => !doc.exists || doc.data()?.finalized === true || doc.data()?.quizId !== quizId || Number(doc.data()?.score) !== score || doc.data()?.completionStatus !== "VERIFIED")) {
         throw Object.assign(new Error("The supplied participants are not a valid verified tie group."), { status: 409, code: "TIE_GROUP_MISMATCH" });
       }
-      const ordered = docs.map((doc) => doc.data()!.attemptId ?? doc.id);
-      if (new Set(ordered).size !== attemptIds.length) throw Object.assign(new Error("The tie group contains duplicate attempts."), { status: 400, code: "INVALID_TIE_BREAK" });
+      const completeTieGroup = allResults.docs
+        .filter((doc) => Number(doc.data().score) === score && doc.data().completionStatus === "VERIFIED")
+        .map((doc) => doc.id)
+        .sort();
+      const suppliedTieGroup = [...attemptIds].sort();
+      if (completeTieGroup.length < 2 || completeTieGroup.length !== suppliedTieGroup.length
+        || completeTieGroup.some((id, index) => id !== suppliedTieGroup[index])) {
+        throw Object.assign(new Error("The supplied participants must include every verified participant tied at this score."), { status: 409, code: "TIE_GROUP_MISMATCH" });
+      }
       refs.forEach((ref, index) => tx.update(ref, { moderatorRank: index + 1, tieBreakNote: note, tieBrokenBy: uid, tieBrokenAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }));
       tx.create(adminDb.collection("audit_logs").doc(), {
         actorId: uid, actorName: String(req.firebaseUser?.name ?? "Competition Moderator"),
