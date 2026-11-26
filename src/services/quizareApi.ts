@@ -688,20 +688,24 @@ export interface ApiMasterQuestionImportRow {
   provenance?: ApiCanonicalQuestionDraft["provenance"];
   draft?: ApiCanonicalQuestionDraft;
   issues: Array<{ path: string; code: string; message: string }>;
+  libraryMatches?: {
+    exact: Array<{ questionId: string; stem: string; publicationState: string }>;
+    possible: Array<{ questionId: string; stem: string; publicationState: string; similarity: number; stemSimilarity: number }>;
+  };
   questionId?: string | null;
   stagingError?: { code: string; message: string } | null;
 }
 export interface ApiMasterQuestionImportPreview {
   batchId: string;
   status: string;
-  counts: { total: number; ready: number; invalid: number; duplicate: number };
+  counts: { total: number; ready: number; invalid: number; duplicate: number; possibleDuplicate: number };
   rows: ApiMasterQuestionImportRow[];
 }
 export interface ApiMasterQuestionImportBatch {
   id: string;
   sourceName: string;
   status: string;
-  counts: { total: number; ready: number; invalid: number; duplicate: number };
+  counts: { total: number; ready: number; invalid: number; duplicate: number; possibleDuplicate?: number };
   stagingSummary: { staged: number; failed: number; remaining: number };
   createdAtMs?: number | null;
   createdAt?: unknown;
