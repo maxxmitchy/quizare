@@ -69,6 +69,9 @@ describe("canonical master-question schema", () => {
     assert.equal(canPublishCanonicalQuestion({ ...base, provenance: { ...base.provenance, rightsState: "CC_BY_NC" } }), false);
     assert.equal(canPublishCanonicalQuestion({ ...base, reviewState: "PENDING_REVIEW" }), false);
     assert.equal(canPublishCanonicalQuestion({ ...base, publicationState: "PUBLISHED" }), false);
+    assert.equal(canPublishCanonicalQuestion({ ...base, publicationState: "PUBLISHED", version: 2, publishedVersion: 1 }), true);
+    assert.equal(canPublishCanonicalQuestion({ ...base, publicationState: "PUBLISHED", version: 2, publishedVersion: 2 }), false);
+
     assert.equal(canPublishCanonicalQuestion({ ...base, provenance: { ...base.provenance, permissionEvidenceRef: "" } }), false);
   });
   it("binds answer keys to option IDs and rejects unknown or duplicate answers", () => {
