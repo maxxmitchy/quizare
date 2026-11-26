@@ -15,7 +15,7 @@ const app = createApp();
 const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
-  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods", "account_security_states", "account_security_operations",
+  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_fingerprints", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods", "account_security_states", "account_security_operations",
   "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results",
 ];
 
@@ -94,6 +94,7 @@ async function cleanup() {
       createdUids.includes(String(doc.data().proposedBy ?? "")) ||
       createdUids.includes(String(doc.data().reporterId ?? "")) ||
       createdUids.includes(String(doc.data().creatorId ?? "")) ||
+      createdUids.includes(String(doc.data().questionId ?? "")) ||
       createdUids.includes(String(doc.data().reviewerId ?? "")) ||
       createdUids.includes(String(doc.data().moderatorId ?? "")) ||
       doc.id.endsWith(suffix) || doc.id.includes(suffix)
