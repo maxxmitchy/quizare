@@ -9,6 +9,7 @@ type Stored = Record<string, any>;
 class Ref {
   constructor(private db: FakeDb, readonly path: string) {}
   collection(name: string) { return new Collection(this.db, this.path + "/" + name); }
+  async get() { return this.db.snapshot(this.path); }
 }
 class Collection {
   constructor(private db: FakeDb, private path: string) {}
