@@ -301,7 +301,7 @@ masterQuestionsRouter.post("/:questionId/revisions", async (req, res, next) => {
       questionId: clean(req.params.questionId, 128), expectedVersion: expectedVersion as number,
       actorId: actor.uid, draft, correctOptionIds, changeSummary,
     });
-    await writeAudit(actor, "MASTER_QUESTION_REVISION_CREATED", question.id,
+    await writeAudit(actor, "MASTER_QUESTION_REVISED", question.id,
       `Created canonical question version ${question.version}.`);
     return res.status(201).json({ question });
   } catch (error) {
