@@ -1,30 +1,19 @@
-import "dotenv/config";
-import { getApps, initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
-import { QuestionTaxonomyStore } from "../src/repositories/question-taxonomy-store.js";
-
-const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
+const apiBase = (process.env.QUIZARE_API_URL || "https://quizare.ai.studio").replace(/\/$/, "");
+const token = process.env.QUIZARE_ADMIN_ID_TOKEN?.trim();
 const apply = process.argv.includes("--apply");
-const productionConfirmed = process.argv.includes("--confirm-production");
-if (!projectId) throw new Error("Set FIREBASE_PROJECT_ID explicitly.");
-if (projectId === "quizare-prod" && apply && !productionConfirmed) {
-  throw new Error("Production writes require both --apply and --confirm-production.");
-}
-const app = getApps()[0] ?? initializeApp({ projectId });
-const db = getFirestore(app);
-const store = new QuestionTaxonomyStore(db);
+if (!token) throw new Error("Set QUIZARE_ADMIN_ID_TOKEN to a fresh Firebase ID token for an authorized QUIZARE administrator.");
 
 type SeedNode = {
   id: string; name: string; slug: string; level: "SUBJECT" | "TOPIC" | "SUBTOPIC";
-  parentId: string | null; description: string; sortOrder: number;
+  parentId: string | null; description: string; active: boolean; sortOrder: number;
 };
 const definitions: SeedNode[] = [];
 const addSubject = (id: string, name: string, description: string, topics: Array<[string, string, string, Array<[string, string]>]>) => {
-  definitions.push({ id, name, slug: id.replaceAll("_", "-"), level: "SUBJECT", parentId: null, description, sortOrder: definitions.length });
+  definitions.push({ id, name, slug: id.replaceAll("_", "-"), level: "SUBJECT", parentId: null, description, active: true, sortOrder: definitions.length });
   for (const [topicId, topicName, topicDescription, subtopics] of topics) {
-    definitions.push({ id: topicId, name: topicName, slug: topicId.replaceAll("_", "-"), level: "TOPIC", parentId: id, description: topicDescription, sortOrder: definitions.length });
+    definitions.push({ id: topicId, name: topicName, slug: topicId.replaceAll("_", "-"), level: "TOPIC", parentId: id, description: topicDescription, active: true, sortOrder: definitions.length });
     for (const [subtopicId, subtopicName] of subtopics) {
-      definitions.push({ id: subtopicId, name: subtopicName, slug: subtopicId.replaceAll("_", "-"), level: "SUBTOPIC", parentId: topicId, description: topicDescription, sortOrder: definitions.length });
+      definitions.push({ id: subtopicId, name: subtopicName, slug: subtopicId.replaceAll("_", "-"), level: "SUBTOPIC", parentId: topicId, description: topicDescription, active: true, sortOrder: definitions.length });
     }
   }
 };
@@ -55,26 +44,45 @@ addSubject("digital_literacy", "Digital Literacy", "Computing, internet use and 
   ["cyber_safety", "Cyber Safety", "Privacy, security and responsible digital behaviour.", [["password_security", "Password security"], ["phishing_awareness", "Phishing awareness"]]],
 ]);
 
+async function call(path: string, init: RequestInit = {}) {
+  const response = await fetch(apiBase + path, {
+    ...init,
+    headers: { Authorization: `Bearer ${token}`, ...(init.headers || {}) },
+  });
+  const body = await response.json().catch(() => ({})) as any;
+  if (!response.ok) throw new Error(`${response.status} ${body?.error?.code || "REQUEST_FAILED"}: ${body?.error?.message || response.statusText}`);
+  return body;
+}
+
 async function main() {
-  let created = 0, existing = 0;
-  process.stdout.write(`QUIZARE taxonomy seed · ${projectId} · ${apply ? "APPLY" : "DRY RUN"}\n`);
-  for (const definition of definitions) {
-    const current = await store.getNode(definition.id);
-    if (current) {
-      const same = current.name === definition.name && current.slug === definition.slug &&
-        current.level === definition.level && current.parentId === definition.parentId &&
-        current.description === definition.description;
-      if (!same) throw new Error(`Existing taxonomy node conflicts with seed definition: ${definition.id}. No overwrite was attempted.`);
-      existing += 1;
-      continue;
-    }
-    if (apply) {
-      await store.createNode({ actorId: "quizare_seed", node: { ...definition, active: true } });
-    }
+  const current = await call("/v1/question-taxonomy?includeInactive=true") as { nodes: SeedNode[] };
+  const byId = new Map(current.nodes.map((node) => [node.id, node]));
+  const missing: SeedNode[] = [];
+  for (const node of definitions) {
+    const existing = byId.get(node.id);
+    if (!existing) { missing.push(node); continue; }
+    const same = existing.name === node.name && existing.slug === node.slug &&
+      existing.level === node.level && existing.parentId === node.parentId &&
+      existing.description === node.description && existing.active === true;
+    if (!same) throw new Error(`Existing taxonomy node conflicts with seed definition: ${node.id}. No overwrite was attempted.`);
+  }
+  process.stdout.write(JSON.stringify({
+    apiBase, apply, expectedNodes: definitions.length,
+    alreadyPresent: definitions.length - missing.length,
+    missing: missing.map((node) => ({ id: node.id, level: node.level, parentId: node.parentId })),
+  }, null, 2) + "\n");
+  if (!apply) {
+    process.stdout.write("Dry run only. Re-run with --apply to create missing taxonomy nodes through the audited administrator API.\n");
+    return;
+  }
+  let created = 0;
+  for (const node of missing) {
+    await call("/v1/question-taxonomy", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(node),
+    });
     created += 1;
   }
-  process.stdout.write(JSON.stringify({ projectId, apply, total: definitions.length, createdOrPlanned: created, alreadyPresent: existing }, null, 2) + "\n");
-  if (!apply) process.stdout.write("No writes made. Re-run with --apply to create missing nodes. Production also requires --confirm-production.\n");
+  process.stdout.write(`Created ${created} taxonomy nodes; ${definitions.length - created} were already present.\n`);
 }
 main().catch((error: unknown) => {
   process.stderr.write(`Taxonomy seed failed: ${error instanceof Error ? error.message : String(error)}\n`);
