@@ -58,6 +58,17 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(validateCreateQuizInput(input).ok, false);
   });
 
+  it("validates canonical master-question source references as an immutable ID/version pair", () => {
+    const input = validInput();
+    input.questions[0]!.sourceMasterQuestionId = "mq_canonical_123";
+    input.questions[0]!.sourceMasterQuestionVersion = 1;
+    assert.equal(validateCreateQuizInput(input).ok, true);
+    delete input.questions[0]!.sourceMasterQuestionVersion;
+    assert.equal(validateCreateQuizInput(input).ok, false);
+    input.questions[0]!.sourceMasterQuestionVersion = 0;
+    assert.equal(validateCreateQuizInput(input).ok, false);
+  });
+
   it("rejects missing question source references", () => {
     const input = validInput();
     input.questions[0]!.sourceReference = "";
@@ -91,6 +102,15 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(result.questions.length, 1);
     assert.equal("correctOptionIndex" in result.questions[0]!.publicQuestion, false);
     assert.equal(result.questions[0]!.answerKey.correctOptionIndex, 0);
+  });
+
+  it("persists canonical master source identity and version on the quiz snapshot", () => {
+    const input = validInput();
+    input.questions[0]!.sourceMasterQuestionId = "mq_canonical_123";
+    input.questions[0]!.sourceMasterQuestionVersion = 3;
+    const result = createQuizDocument(input, { uid: "creator-1", displayName: "Creator" }, Date.now());
+    assert.equal(result.questions[0]!.publicQuestion.sourceMasterQuestionId, "mq_canonical_123");
+    assert.equal(result.questions[0]!.publicQuestion.sourceMasterQuestionVersion, 3);
   });
 
   it("allows only the creator to submit drafts and requested changes", () => {

@@ -18,6 +18,9 @@ export interface QuizQuestionInput {
   categoryTag?: string;
   imageUrl?: string;
   sourceBankId?: string;
+  /** Immutable canonical library source selected by the creator. */
+  sourceMasterQuestionId?: string;
+  sourceMasterQuestionVersion?: number;
   includeInPool?: boolean;
   correctOptionIndex: number;
   explanation: string;
@@ -85,6 +88,7 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
   if (!Array.isArray(q.tags) || q.tags.length > 20 || !q.tags.every((tag) => isText(tag, 1, 40))) return { ok: false, message: "Quiz tags are invalid." };
   if (!Array.isArray(q.questions) || q.questions.length < 1 || q.questions.length > 200) return { ok: false, message: "A quiz must contain between 1 and 200 questions." };
   const suppliedQuestionIds = new Set<string>();
+  const suppliedMasterQuestionRefs = new Set<string>();
   for (let i = 0; i < q.questions.length; i += 1) {
     const item = q.questions[i];
     if (!isRecord(item) || !isText(item.prompt, 5, 600)) return { ok: false, message: `Question ${i + 1}: prompt must be between 5 and 600 characters.` };
@@ -93,6 +97,16 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
       suppliedQuestionIds.add(item.id);
     }
     if (item.sourceBankId !== undefined && !validId(item.sourceBankId)) return { ok: false, message: `Question ${i + 1}: source bank reference is invalid.` };
+    const hasMasterId = item.sourceMasterQuestionId !== undefined;
+    const hasMasterVersion = item.sourceMasterQuestionVersion !== undefined;
+    if (hasMasterId !== hasMasterVersion || (hasMasterId && (!validId(item.sourceMasterQuestionId) || !isInt(item.sourceMasterQuestionVersion, 1, Number.MAX_SAFE_INTEGER)))) {
+      return { ok: false, message: `Question ${i + 1}: canonical library source reference is invalid.` };
+    }
+    if (hasMasterId) {
+      const masterRef = `${String(item.sourceMasterQuestionId)}:${String(item.sourceMasterQuestionVersion)}`;
+      if (suppliedMasterQuestionRefs.has(masterRef)) return { ok: false, message: `Question ${i + 1}: the same canonical library version cannot be added twice.` };
+      suppliedMasterQuestionRefs.add(masterRef);
+    }
     if (item.categoryTag !== undefined && !isText(item.categoryTag, 0, 60)) return { ok: false, message: `Question ${i + 1}: category tag is invalid.` };
     if (item.includeInPool !== undefined && typeof item.includeInPool !== "boolean") return { ok: false, message: `Question ${i + 1}: pool selection must be true or false.` };
     if (item.imageUrl !== undefined) {
@@ -124,6 +138,10 @@ export function createQuizDocument(input: CreateQuizInput, creator: { uid: strin
         orderIndex: index, categoryTag: question.categoryTag?.trim().slice(0, 60) || "General",
         ...(question.imageUrl ? { imageUrl: question.imageUrl } : {}),
         ...(question.sourceBankId ? { sourceBankId: question.sourceBankId } : {}),
+        ...(question.sourceMasterQuestionId ? {
+          sourceMasterQuestionId: question.sourceMasterQuestionId,
+          sourceMasterQuestionVersion: question.sourceMasterQuestionVersion,
+        } : {}),
         includeInPool: question.includeInPool !== false,
       },
       answerKey: {

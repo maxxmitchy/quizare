@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth } from "../firebase.js";
@@ -8,6 +9,7 @@ import {
   canReviewQuiz, canSubmitQuiz, createQuizDocument,
   validateCreateQuizInput, type ModerationDecision, type ReviewDecision,
 } from "../domain/quiz-lifecycle.js";
+import { MasterQuestionStore } from "../repositories/master-question-store.js";
 
 export const quizzesRouter = Router();
 quizzesRouter.use(requireAuth, requireVerifiedEmail);
@@ -26,6 +28,68 @@ const actor = (req: { firebaseUser?: { uid: string; name?: string; email?: strin
   isModerator: req.firebaseUser?.admin === true || (Array.isArray(req.firebaseUser?.roles) && (req.firebaseUser.roles.includes("ADMIN") || req.firebaseUser.roles.includes("MODERATOR"))),
 });
 
+const masterQuestionStore = new MasterQuestionStore(adminDb);
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Resolve canonical references on the trusted server. The creator's submitted
+ * stem/options/answer are never authoritative for a library-sourced question.
+ * Only the currently published immutable version and its protected key qualify.
+ */
+async function resolveMasterQuestionSnapshots(raw: unknown): Promise<unknown> {
+  if (!isRecord(raw) || !Array.isArray(raw.questions)) return raw;
+  const seen = new Set<string>();
+  const questions = await Promise.all(raw.questions.map(async (candidate, index) => {
+    if (!isRecord(candidate)) return candidate;
+    const id = candidate.sourceMasterQuestionId;
+    const version = candidate.sourceMasterQuestionVersion;
+    if (id === undefined && version === undefined) return candidate;
+    if (typeof id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{1,127}$/.test(id) ||
+        !Number.isSafeInteger(version) || Number(version) < 1) {
+      throw Object.assign(new Error(`Question ${index + 1}: canonical library source reference is invalid.`), { status: 400, code: "INVALID_MASTER_QUESTION_REFERENCE" });
+    }
+    const refKey = `${id}:${String(version)}`;
+    if (seen.has(refKey)) {
+      throw Object.assign(new Error("The same canonical library version cannot be added twice."), { status: 400, code: "DUPLICATE_MASTER_QUESTION" });
+    }
+    seen.add(refKey);
+    const record = await masterQuestionStore.getQuestion(id);
+    if (!record || record.publicationState !== "PUBLISHED" || record.reviewState !== "APPROVED" ||
+        record.publishedVersion !== version) {
+      throw Object.assign(new Error("A selected library question is no longer published at the requested version. Refresh the library and select it again."), { status: 409, code: "MASTER_QUESTION_VERSION_UNAVAILABLE" });
+    }
+    const [snapshot, answerKey] = await Promise.all([
+      masterQuestionStore.getVersion(id, Number(version)),
+      masterQuestionStore.getProtectedAnswerKey(id, Number(version)),
+    ]);
+    if (!snapshot || !answerKey || snapshot.version !== version ||
+        snapshot.content.questionType === "MULTIPLE_CHOICE" || answerKey.correctOptionIds.length !== 1) {
+      throw Object.assign(new Error("The selected library question is incompatible with the current single-answer quiz format."), { status: 422, code: "MASTER_QUESTION_FORMAT_UNSUPPORTED" });
+    }
+    const correctOptionIndex = snapshot.content.options.findIndex((option) => answerKey.correctOptionIds.includes(option.id));
+    if (correctOptionIndex < 0) {
+      throw Object.assign(new Error("The selected library question has an invalid protected answer key."), { status: 422, code: "MASTER_QUESTION_ANSWER_KEY_INVALID" });
+    }
+    const { sourceBankId: _ignoredSourceBankId, ...candidateFields } = candidate;
+    return {
+      ...candidateFields,
+      id: `qm_${randomUUID().replace(/-/g, "")}`,
+      prompt: snapshot.content.stem,
+      options: snapshot.content.options.map((option) => option.text),
+      difficulty: snapshot.content.difficulty,
+      categoryTag: snapshot.content.tags[0] ?? snapshot.content.taxonomy.topicId,
+      correctOptionIndex,
+      explanation: snapshot.content.explanation,
+      sourceReference: snapshot.provenance.sourceReference || snapshot.provenance.sourceTitle,
+      sourceMasterQuestionId: id,
+      sourceMasterQuestionVersion: Number(version),
+    };
+  }));
+  return { ...raw, questions };
+}
+
 const quizFromDoc = (data: FirebaseFirestore.DocumentData): FirebaseFirestore.DocumentData => ({
   ...data,
   createdAtMs: data.createdAtMs ?? data.createdAt?.toMillis?.() ?? Date.now(),
@@ -35,7 +99,17 @@ const quizFromDoc = (data: FirebaseFirestore.DocumentData): FirebaseFirestore.Do
 quizzesRouter.post("/", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before creating a competition.");
-  const validation = validateCreateQuizInput(req.body, user.uid);
+  let normalizedBody: unknown;
+  try {
+    normalizedBody = await resolveMasterQuestionSnapshots(req.body);
+  } catch (error) {
+    const typed = error as { status?: number; code?: string; message?: string };
+    if (typeof typed.status === "number" && typeof typed.code === "string" && typeof typed.message === "string") {
+      return fail(res, typed.status, typed.code, typed.message);
+    }
+    throw error;
+  }
+  const validation = validateCreateQuizInput(normalizedBody, user.uid);
   if (!validation.ok) return fail(res, 400, "INVALID_QUIZ", validation.message);
   const input = validation.value;
   if (input.reviewerId === user.uid || input.moderatorId === user.uid) return fail(res, 400, "CONFLICT_OF_INTEREST", "Creators cannot appoint themselves as reviewer or moderator.");
