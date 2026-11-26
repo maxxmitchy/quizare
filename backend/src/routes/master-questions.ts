@@ -365,12 +365,14 @@ masterQuestionsRouter.get("/admin/list", async (req, res, next) => {
     const status = clean(req.query.status, 24).toUpperCase();
     const allowed = ["DRAFT", "PENDING_REVIEW", "CHANGES_REQUESTED", "APPROVED", "REJECTED", "PUBLISHED"];
     if (status && !allowed.includes(status)) return fail(res, 400, "INVALID_STATUS_FILTER", "Choose a valid editorial status.");
-    let query: FirebaseFirestore.Query = adminDb.collection("master_questions").orderBy("updatedAtMs", "desc").limit(200);
-    if (status && status !== "PUBLISHED") query = query.where("reviewState", "==", status);
-    if (status === "PUBLISHED") query = query.where("publicationState", "==", "PUBLISHED");
-    if (!admin) query = query.where("reviewState", "==", "PENDING_REVIEW");
-    const snapshot = await query.get();
-    return res.json({ questions: snapshot.docs.map((doc) => {
+    const snapshot = await adminDb.collection("master_questions").orderBy("updatedAtMs", "desc").limit(200).get();
+    const visible = snapshot.docs.filter((doc) => {
+      const data = doc.data();
+      if (!admin && data.reviewState !== "PENDING_REVIEW") return false;
+      if (status === "PUBLISHED") return data.publicationState === "PUBLISHED";
+      return !status || data.reviewState === status;
+    });
+    return res.json({ questions: visible.map((doc) => {
       const data = doc.data();
       return {
         id: doc.id, version: data.version, stem: data.stem, questionType: data.questionType,
