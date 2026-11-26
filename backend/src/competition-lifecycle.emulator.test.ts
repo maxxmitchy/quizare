@@ -15,6 +15,7 @@ const suffix = randomUUID().replace(/-/g, "").slice(0, 12);
 const createdUids: string[] = [];
 let quizId = "";
 let attemptId = "";
+let secondAttemptId = "";
 let categoryId = "";
 
 type Actor = { uid: string; email: string; password: string; token: string };
@@ -100,6 +101,7 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const reviewer = await createActor("lifecycle_reviewer");
   const moderator = await createActor("lifecycle_moderator");
   const participant = await createActor("lifecycle_participant");
+  const secondParticipant = await createActor("lifecycle_second_participant");
 
   categoryId = `cat_lifecycle_${suffix}`;
   await adminDb.collection("categories").doc(categoryId).set({
@@ -122,7 +124,7 @@ test("complete free competition lifecycle is trusted, role-separated and publish
     entryFeeMinor: 0,
     currency: "NGN",
     prizeSplit: { firstPercent: 60, secondPercent: 30, thirdPercent: 10 },
-    scoringConfig: { pointsPerCorrect: 10, negativeMarking: 0, tieBreakerRule: "FASTEST_TOTAL_TIME" },
+    scoringConfig: { pointsPerCorrect: 10, negativeMarking: 0, tieBreakerRule: "MODERATOR_REVIEW" },
     tags: ["lifecycle"],
     reviewerId: reviewer.uid,
     reviewerName: "Lifecycle Reviewer",
@@ -179,10 +181,13 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const registration = await request(app).post(`/v1/quizzes/${quizId}/register`).set(auth(participant)).send({});
   assert.equal(registration.status, 201);
   assert.equal(registration.body.registration.paymentStatus, "FREE_CONFIRMED");
+  const secondRegistration = await request(app).post(`/v1/quizzes/${quizId}/register`).set(auth(secondParticipant)).send({});
+  assert.equal(secondRegistration.status, 201);
+  assert.equal(secondRegistration.body.registration.paymentStatus, "FREE_CONFIRMED");
   const duplicateRegistration = await request(app).post(`/v1/quizzes/${quizId}/register`).set(auth(participant)).send({});
   assert.equal(duplicateRegistration.status, 200);
   assert.equal(duplicateRegistration.body.alreadyRegistered, true);
-  assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.registeredCount, 1);
+  assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.registeredCount, 2);
 
   // Move the fixture's scheduled start into the past after registration. The
   // trusted start endpoint must own the transition to LIVE.
@@ -196,6 +201,16 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   attemptId = started.body.attemptId as string;
   assert.equal(started.body.status, "IN_PROGRESS");
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "LIVE");
+
+  const secondStarted = await request(app).post(`/v1/attempts/quizzes/${quizId}/start`).set(auth(secondParticipant)).send({});
+  assert.equal(secondStarted.status, 201, JSON.stringify(secondStarted.body));
+  secondAttemptId = secondStarted.body.attemptId as string;
+  const secondQuestion = await request(app).get(`/v1/attempts/${secondAttemptId}/question`).set(auth(secondParticipant));
+  assert.equal(secondQuestion.status, 200);
+  const secondAnswer = await request(app).post(`/v1/attempts/${secondAttemptId}/answer`)
+    .set(auth(secondParticipant)).send({ selectedOptionIndex: 1 });
+  assert.equal(secondAnswer.status, 200, JSON.stringify(secondAnswer.body));
+  assert.equal(secondAnswer.body.complete, true);
 
   const questionResponse = await request(app).get(`/v1/attempts/${attemptId}/question`).set(auth(participant));
   assert.equal(questionResponse.status, 200);
@@ -229,12 +244,43 @@ test("complete free competition lifecycle is trusted, role-separated and publish
     });
   assert.equal(resultReview.status, 200);
   assert.equal(resultReview.body.completionStatus, "VERIFIED");
+  const secondResultReview = await request(app).post(`/v1/results/quizzes/${quizId}/attempts/${secondAttemptId}/review`)
+    .set(auth(moderator)).send({
+      decision: "CLEARED",
+      note: "Second participant attempt and timing evidence reviewed.",
+    });
+  assert.equal(secondResultReview.status, 200);
+  assert.equal(secondResultReview.body.completionStatus, "VERIFIED");
+
+  const blockedFinalize = await request(app).post(`/v1/results/quizzes/${quizId}/finalize`).set(auth(moderator)).send({});
+  assert.equal(blockedFinalize.status, 409);
+  assert.equal(blockedFinalize.body.error.code, "TIES_AWAITING_REVIEW");
+
+  const incompleteTieBreak = await request(app).post(`/v1/results/quizzes/${quizId}/tie-break`)
+    .set(auth(moderator)).send({
+      score: 10,
+      attemptIds: [attemptId],
+      note: "Attempted incomplete tie ordering.",
+    });
+  assert.equal(incompleteTieBreak.status, 409);
+  assert.equal(incompleteTieBreak.body.error.code, "TIE_GROUP_MISMATCH");
+
+  const tieBreak = await request(app).post(`/v1/results/quizzes/${quizId}/tie-break`)
+    .set(auth(moderator)).send({
+      score: 10,
+      attemptIds: [secondAttemptId, attemptId],
+      note: "Second participant submitted the same score; moderator-reviewed order.",
+    });
+  assert.equal(tieBreak.status, 200, JSON.stringify(tieBreak.body));
 
   const finalized = await request(app).post(`/v1/results/quizzes/${quizId}/finalize`).set(auth(moderator)).send({});
   assert.equal(finalized.status, 200, JSON.stringify(finalized.body));
-  assert.equal(finalized.body.leaderboard.length, 1);
-  assert.equal(finalized.body.leaderboard[0].userId, participant.uid);
-  assert.equal(finalized.body.leaderboard[0].score, 10);
+  assert.equal(finalized.body.leaderboard.length, 2);
+  assert.equal(finalized.body.leaderboard[0].userId, secondParticipant.uid);
+  assert.equal(finalized.body.leaderboard[0].rank, 1);
+  assert.equal(finalized.body.leaderboard[1].userId, participant.uid);
+  assert.equal(finalized.body.leaderboard[1].rank, 2);
+  assert.equal(finalized.body.leaderboard.every((entry: { score: number }) => entry.score === 10), true);
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "RESULTS_FINALIZED");
 
   const publishedResult = await request(app).get(`/v1/attempts/${attemptId}/result`).set(auth(participant));
@@ -244,8 +290,9 @@ test("complete free competition lifecycle is trusted, role-separated and publish
 
   const publicBoard = await request(app).get(`/v1/results/quizzes/${quizId}/leaderboard`).set(auth(participant));
   assert.equal(publicBoard.status, 200);
-  assert.equal(publicBoard.body.participantCount, 1);
-  assert.equal(publicBoard.body.leaderboard[0].userId, participant.uid);
+  assert.equal(publicBoard.body.participantCount, 2);
+  assert.equal(publicBoard.body.leaderboard[0].userId, secondParticipant.uid);
+  assert.equal(publicBoard.body.leaderboard[1].userId, participant.uid);
 
   const repeatedFinalize = await request(app).post(`/v1/results/quizzes/${quizId}/finalize`).set(auth(moderator)).send({});
   assert.equal(repeatedFinalize.status, 200);
