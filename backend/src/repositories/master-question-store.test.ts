@@ -89,7 +89,7 @@ describe("trusted master-question Firestore store", () => {
     assert.equal(db.documents.has("master_questions/master_question_001"), true);
     assert.equal(db.documents.has("master_questions/master_question_001/versions/1"), true);
     assert.equal(db.documents.has("master_questions/master_question_001/answer_keys/1"), true);
-    assert.equal(db.documents.get("master_questions/master_question_fingerprints/" + record.contentFingerprint)?.questionId, record.id);
+    assert.equal(db.documents.get("master_question_fingerprints/" + record.contentFingerprint)?.questionId, record.id);
 
     const storedVersion = db.documents.get("master_questions/master_question_001/versions/1")!;
     const storedKey = db.documents.get("master_questions/master_question_001/answer_keys/1")!;
