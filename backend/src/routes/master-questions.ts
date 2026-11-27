@@ -360,17 +360,19 @@ masterQuestionsRouter.post("/:questionId/review", async (req, res, next) => {
     if (isAdmin(actor) || !roles.includes("REVIEWER") || roles.includes("MODERATOR")) {
       return fail(res, 403, "INDEPENDENT_REVIEWER_REQUIRED", "A reviewer-only account must decide canonical question reviews; administrators and moderators cannot substitute.");
     }
-    if (!isObject(req.body) || !hasOnly(req.body, ["questionVersion", "decision", "note"]) ||
+    const selectedOptionIds = isObject(req.body) ? parseAnswerIds(req.body.selectedOptionIds) : null;
+    if (!isObject(req.body) || !hasOnly(req.body, ["questionVersion", "decision", "note", "selectedOptionIds"]) ||
         !Number.isSafeInteger(req.body.questionVersion) || (req.body.questionVersion as number) < 1 ||
         !["APPROVED", "REJECTED", "CHANGES_REQUESTED"].includes(String(req.body.decision)) ||
-        clean(req.body.note, 800).length < 8) {
-      return fail(res, 400, "INVALID_REVIEW_DECISION", "Provide a questionVersion, supported decision and review note of 8–800 characters.");
+        clean(req.body.note, 800).length < 8 || !selectedOptionIds) {
+      return fail(res, 400, "INVALID_REVIEW_DECISION", "Provide a questionVersion, supported decision, one or more selected answer option IDs and a review note of 8–800 characters.");
     }
     const decision = await workflowStore.decideReview({
       questionId: clean(req.params.questionId, 128),
       questionVersion: req.body.questionVersion as number,
       reviewerId: actor.uid,
       decision: req.body.decision as "APPROVED" | "REJECTED" | "CHANGES_REQUESTED",
+      selectedOptionIds,
       note: clean(req.body.note, 800),
     });
     return res.json({ decision });

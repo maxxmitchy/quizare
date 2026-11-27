@@ -82,6 +82,12 @@ export interface QuestionReviewDecision {
   questionVersion: number;
   reviewerId: string;
   decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED";
+  /** The reviewer's requested decision before the protected-key answer check. */
+  requestedDecision?: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED";
+  /** The reviewer’s own answer selection; never populated from the protected key. */
+  selectedOptionIds?: string[];
+  /** Server-side comparison result. The correct option IDs remain protected. */
+  answerVerification?: "MATCH" | "MISMATCH";
   note: string;
   decidedAtMs: number;
 }
@@ -246,4 +252,47 @@ export function validateProtectedAnswerKey(
     if (content.questionType !== "MULTIPLE_CHOICE" && answers.length !== 1) issues.push({ path: "correctOptionIds", code: "SINGLE_ANSWER_REQUIRED", message: "This question type requires exactly one correct option." });
   }
   return { valid: issues.length === 0, issues };
+}
+
+
+/** Validates an independent reviewer's answer selection against the immutable option set. */
+export function validateIndependentAnswerSelection(
+  content: Pick<CanonicalQuestionContent, "questionType" | "options">,
+  selectedOptionIds: unknown,
+): ValidationResult {
+  const issues: ValidationIssue[] = [];
+  if (!Array.isArray(selectedOptionIds) || selectedOptionIds.length < 1 || selectedOptionIds.length > 8) {
+    return {
+      valid: false,
+      issues: [{ path: "selectedOptionIds", code: "INVALID_SELECTION_COUNT", message: "Select one or more options before submitting the review." }],
+    };
+  }
+
+  const optionIds = new Set(content.options.map((option) => option.id));
+  const seen = new Set<string>();
+  selectedOptionIds.forEach((optionId, index) => {
+    if (typeof optionId !== "string" || !validId(optionId) || !optionIds.has(optionId)) {
+      issues.push({ path: `selectedOptionIds[${index}]`, code: "UNKNOWN_SELECTED_OPTION", message: "Every selected answer must belong to this question version." });
+      return;
+    }
+    if (seen.has(optionId)) {
+      issues.push({ path: `selectedOptionIds[${index}]`, code: "DUPLICATE_SELECTED_OPTION", message: "Selected options must be unique." });
+    }
+    seen.add(optionId);
+  });
+
+  if (content.questionType !== "MULTIPLE_CHOICE" && selectedOptionIds.length !== 1) {
+    issues.push({ path: "selectedOptionIds", code: "SINGLE_SELECTION_REQUIRED", message: "Select exactly one answer for this question type." });
+  }
+  return { valid: issues.length === 0, issues };
+}
+
+/** Compares answer selections as sets, so option order never affects verification. */
+export function answerSelectionMatchesProtectedKey(
+  correctOptionIds: string[],
+  selectedOptionIds: string[],
+): boolean {
+  const selected = new Set(selectedOptionIds);
+  const correct = new Set(correctOptionIds);
+  return selected.size === correct.size && [...correct].every((optionId) => selected.has(optionId));
 }

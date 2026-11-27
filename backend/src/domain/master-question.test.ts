@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   canPublishCanonicalQuestion, validateCanonicalQuestionDraft, validateCanonicalQuestionIdentity,
+  answerSelectionMatchesProtectedKey, validateIndependentAnswerSelection,
   validateProtectedAnswerKey, validateQuestionTaxonomyNode,
   type CanonicalQuestionDraft,
 } from "./master-question.js";
@@ -90,6 +91,29 @@ describe("canonical master-question schema", () => {
       createdAtMs: 1_800_000_000_000, createdBy: "editor_123",
     });
     assert.equal(result.valid, true);
+  });
+  it("validates a reviewer's selected option without exposing the protected answer", () => {
+    const valid = validateIndependentAnswerSelection(draft, ["option_b"]);
+    assert.equal(valid.valid, true);
+    assert.equal(answerSelectionMatchesProtectedKey(["option_a"], ["option_a"]), true);
+    assert.equal(answerSelectionMatchesProtectedKey(["option_a"], ["option_b"]), false);
+  });
+  it("requires a unique option from the immutable version and exactly one single-choice answer", () => {
+    const unknown = validateIndependentAnswerSelection(draft, ["missing_option"]);
+    assert.equal(unknown.valid, false);
+    assert.ok(unknown.issues.some((issue) => issue.code === "UNKNOWN_SELECTED_OPTION"));
+    const duplicate = validateIndependentAnswerSelection(draft, ["option_a", "option_a"]);
+    assert.equal(duplicate.valid, false);
+    assert.ok(duplicate.issues.some((issue) => issue.code === "DUPLICATE_SELECTED_OPTION"));
+    const multiple = validateIndependentAnswerSelection(draft, ["option_a", "option_b"]);
+    assert.equal(multiple.valid, false);
+    assert.ok(multiple.issues.some((issue) => issue.code === "SINGLE_SELECTION_REQUIRED"));
+  });
+  it("supports order-independent answer checking for multiple-choice questions", () => {
+    const content = { ...draft, questionType: "MULTIPLE_CHOICE" as const };
+    assert.equal(validateIndependentAnswerSelection(content, ["option_b", "option_a"]).valid, true);
+    assert.equal(answerSelectionMatchesProtectedKey(["option_a", "option_b"], ["option_b", "option_a"]), true);
+    assert.equal(answerSelectionMatchesProtectedKey(["option_a", "option_b"], ["option_a"]), false);
   });
   it("requires exactly two options for true/false questions", () => {
     const result = validateCanonicalQuestionDraft({ ...draft, questionType: "TRUE_FALSE" });

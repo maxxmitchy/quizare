@@ -630,7 +630,11 @@ export interface ApiMasterQuestionAdminRow {
 export interface ApiMasterQuestionAdminDetail {
   question: ApiMasterQuestionAdminRow & { createdAtMs: number; updatedBy: string };
   version: { questionId: string; version: number; content: Omit<ApiMasterQuestion, "id" | "version" | "provenance" | "reviewState" | "publicationState">; provenance: ApiMasterQuestion["provenance"]; changeSummary: string; createdAtMs: number; createdBy: string };
-  reviews: Array<{ id: string; questionId: string; questionVersion: number; reviewerId: string; decision: string; note: string; decidedAtMs: number }>;
+  reviews: Array<{
+    id: string; questionId: string; questionVersion: number; reviewerId: string; decision: string;
+    requestedDecision?: string; selectedOptionIds?: string[]; answerVerification?: "MATCH" | "MISMATCH";
+    note: string; decidedAtMs: number;
+  }>;
   correctOptionIds?: string[];
 }
 export interface ApiCanonicalQuestionDraft {
@@ -665,9 +669,23 @@ export async function submitMasterQuestionForReview(id: string, expectedVersion:
     method: "POST", body: JSON.stringify({ expectedVersion }),
   });
 }
-export async function decideMasterQuestionReview(id: string, questionVersion: number, decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED", note: string) {
-  return apiRequest("/v1/master-questions/" + encodeURIComponent(id) + "/review", {
-    method: "POST", body: JSON.stringify({ questionVersion, decision, note }),
+export interface ApiMasterQuestionReviewDecision {
+  id: string; questionId: string; questionVersion: number; reviewerId: string;
+  decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED";
+  requestedDecision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED";
+  selectedOptionIds: string[];
+  answerVerification: "MATCH" | "MISMATCH";
+  note: string; decidedAtMs: number;
+}
+export async function decideMasterQuestionReview(
+  id: string,
+  questionVersion: number,
+  decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED",
+  note: string,
+  selectedOptionIds: string[],
+) {
+  return apiRequest<{ decision: ApiMasterQuestionReviewDecision }>("/v1/master-questions/" + encodeURIComponent(id) + "/review", {
+    method: "POST", body: JSON.stringify({ questionVersion, decision, note, selectedOptionIds }),
   });
 }
 export async function publishMasterQuestion(id: string, expectedVersion: number) {

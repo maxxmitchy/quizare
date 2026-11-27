@@ -38,6 +38,7 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
   const [changeSummary, setChangeSummary] = useState("Initial editorial draft");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [reviewNote, setReviewNote] = useState("");
+  const [reviewSelectedOptionIds, setReviewSelectedOptionIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -89,6 +90,7 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
         setTab("author");
       } else if (reviewerOnly) {
         setReviewNote("");
+        setReviewSelectedOptionIds([]);
         setTab("review");
       } else if (isAdmin) {
         setTab("library");
@@ -138,12 +140,21 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
     finally { setBusy(false); }
   };
   const decide = async (decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED") => {
-    if (!selected || reviewNote.trim().length < 8) { setError("A review note of at least eight characters is required."); return; }
+    if (!selected) return;
+    if (reviewSelectedOptionIds.length < 1) { setError("Select the answer option(s) you believe are correct before submitting."); return; }
+    if (reviewNote.trim().length < 8) { setError("A review note of at least eight characters is required."); return; }
+    if (!window.confirm("Your answer selection and review decision will be recorded once for this question version and cannot be resubmitted. Continue?")) return;
     setBusy(true); setError(""); setSuccess("");
     try {
-      await decideMasterQuestionReview(selected.question.id, selected.question.version, decision, reviewNote.trim());
-      setSuccess("Version-specific review decision recorded.");
-      setSelected(null); setReviewNote(""); await refresh();
+      const result = await decideMasterQuestionReview(
+        selected.question.id, selected.question.version, decision, reviewNote.trim(), reviewSelectedOptionIds,
+      );
+      if (result.decision.answerVerification === "MISMATCH" && result.decision.requestedDecision === "APPROVED") {
+        setSuccess("Your selected answer did not match the protected answer key. Approval was blocked and this version was automatically routed to CHANGES REQUESTED. The correct option remains hidden.");
+      } else {
+        setSuccess(`Review recorded: ${result.decision.decision.replace(/_/g, " ")}. Independent answer check: ${result.decision.answerVerification.toLowerCase()}.`);
+      }
+      setSelected(null); setReviewNote(""); setReviewSelectedOptionIds([]); await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Review decision could not be recorded."); }
     finally { setBusy(false); }
   };
@@ -239,7 +250,7 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
         <div><p className="text-[9px] font-bold uppercase text-neutral-400">Options</p>{selected.version.content.options.map((option) => <p key={option.id} className="mt-1 text-xs leading-5">{option.id}. {option.text} {selected.correctOptionIds?.includes(option.id) ? <strong className="text-emerald-700 dark:text-emerald-400">· Correct</strong> : null}</p>)}</div>
         <div><p className="text-[9px] font-bold uppercase text-neutral-400">Explanation and source</p><p className="mt-1 text-xs leading-5">{selected.version.content.explanation}</p><p className="mt-2 text-[10px] text-neutral-500">{selected.version.provenance.sourceTitle} · {selected.version.provenance.rightsState}</p>{selected.version.provenance.sourceReference && <p className="mt-1 break-words text-[10px] text-neutral-500">{selected.version.provenance.sourceReference}</p>}</div>
       </div>
-      {selected.reviews.length > 0 && <div className="mt-3 border-t border-[#D9B27D]/30 pt-3"><p className="text-[9px] font-bold uppercase text-neutral-400">Review history</p>{selected.reviews.map((review) => <p key={review.id} className="mt-1 text-[10px] leading-5 text-neutral-600 dark:text-neutral-300">{review.decision} · {review.note}</p>)}</div>}
+      {selected.reviews.length > 0 && <div className="mt-3 border-t border-[#D9B27D]/30 pt-3"><p className="text-[9px] font-bold uppercase text-neutral-400">Review history</p>{selected.reviews.map((review) => <p key={review.id} className="mt-1 text-[10px] leading-5 text-neutral-600 dark:text-neutral-300">{review.decision}{review.answerVerification ? ` · Answer check: ${review.answerVerification}` : ""} · {review.note}</p>)}</div>}
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#D9B27D]/30 pt-3">
         <button type="button" onClick={() => navigateInspector(-1)} disabled={selectedIndex <= 0 || busy} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-[10px] font-semibold text-[#172D29] disabled:cursor-not-allowed disabled:opacity-35 dark:border-white/10 dark:bg-white/[0.04] dark:text-white"><ChevronLeft className="h-3.5 w-3.5"/> Previous</button>
         <span className="text-[9px] tabular-nums text-neutral-400">{selectedIndex >= 0 ? selectedIndex + 1 : "—"} of {visibleRows.length}</span>
@@ -303,7 +314,66 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
     </div>}
 
     {tab === "review" && <div className={panel}>
-      {selected && reviewerOnly ? <div className="space-y-4"><button type="button" onClick={()=>setSelected(null)} className="text-xs font-semibold text-[#8A592A]">← Back to queue</button><div><p className="text-[9px] font-bold uppercase tracking-wide text-neutral-400">Version {selected.question.version} · {selected.question.difficulty}</p><h3 className="mt-2 text-sm font-semibold leading-6">{selected.version.content.stem}</h3><div className="mt-3 grid gap-2 sm:grid-cols-2">{selected.version.content.options.map((o)=><div key={o.id} className="rounded-lg bg-neutral-50 p-3 text-xs dark:bg-neutral-900">{o.id}. {o.text}</div>)}</div><p className="mt-3 text-xs leading-5 text-neutral-600 dark:text-neutral-300">{selected.version.content.explanation}</p><p className="mt-2 text-[10px] text-neutral-400">Source: {selected.version.provenance.sourceTitle} · Rights: {selected.version.provenance.rightsState}</p></div><label className="block text-[10px] font-semibold">Independent review note<textarea className={field+" mt-1"} rows={3} value={reviewNote} onChange={(e)=>setReviewNote(e.target.value)} placeholder="Assess accuracy, clarity, answerability and source quality."/></label><div className="flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={()=>void decide("APPROVED")} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white">Approve version</button><button type="button" disabled={busy} onClick={()=>void decide("CHANGES_REQUESTED")} className="rounded-lg border border-amber-400 px-4 py-2 text-xs font-semibold text-amber-700">Request changes</button><button type="button" disabled={busy} onClick={()=>void decide("REJECTED")} className="rounded-lg border border-red-300 px-4 py-2 text-xs font-semibold text-red-700">Reject</button></div></div> : <div className="divide-y divide-neutral-100 dark:divide-neutral-800">{rows.filter((r)=>r.reviewState==="PENDING_REVIEW" && (r.publicationState==="UNPUBLISHED" || (r.publicationState==="PUBLISHED" && r.publishedVersion != null && r.publishedVersion<r.version))).map((row)=><article key={row.id} className="flex items-center justify-between gap-3 py-4"><div className="min-w-0"><p className="text-xs font-semibold">{row.stem}</p><p className="mt-1 text-[10px] text-neutral-400">{row.id} · v{row.version} · {row.difficulty}</p></div><button type="button" onClick={()=>void openQuestion(row)} className="shrink-0 rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">{reviewerOnly ? "Open review" : "Inspect"}</button></article>)}{!rows.some((r)=>r.reviewState==="PENDING_REVIEW" && (r.publicationState==="UNPUBLISHED" || (r.publicationState==="PUBLISHED" && Number(r.publishedVersion)<r.version))) && <p className="py-8 text-center text-xs text-neutral-500">No questions are awaiting independent review.</p>}</div>}{nextCursor && <div className="flex justify-center pt-3"><button type="button" onClick={loadMore} disabled={busy} className="rounded-lg border border-neutral-200 px-4 py-2 text-xs font-semibold disabled:opacity-40 dark:border-neutral-700">{busy ? "Loading…" : "Load more reviews"}</button></div>}
+      {selected && reviewerOnly ? <div className="space-y-5">
+        <button type="button" onClick={() => setSelected(null)} className="text-xs font-semibold text-[#8A592A]">← Back to queue</button>
+        <div>
+          <p className="text-[9px] font-bold uppercase tracking-wide text-neutral-400">Independent review · Version {selected.question.version} · {selected.version.content.difficulty} · {selected.version.content.questionType.replace(/_/g, " ")}</p>
+          <h3 className="mt-2 text-sm font-semibold leading-6">{selected.version.content.stem}</h3>
+          <p className="mt-2 text-xs leading-5 text-neutral-600 dark:text-neutral-300">{selected.version.content.explanation}</p>
+        </div>
+        <section className="rounded-xl border border-[#D9B27D]/50 p-4 dark:border-white/10">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h4 className="text-xs font-semibold">Your independent answer</h4>
+              <p className="mt-1 text-[10px] leading-4 text-neutral-500">Select the option(s) you believe are correct. The protected answer key is never shown; the server checks your selection when you submit your one-time decision.</p>
+            </div>
+            <span className="text-[9px] text-neutral-400">{reviewSelectedOptionIds.length} selected</span>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {selected.version.content.options.map((option, index) => {
+              const checked = reviewSelectedOptionIds.includes(option.id);
+              return <label key={option.id} className={"flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-xs transition " + (checked ? "border-[#B7834B] bg-[#FBF7EF] dark:bg-[#171A14]" : "border-neutral-200 dark:border-white/10")}>
+                <input
+                  type={selected.version.content.questionType === "MULTIPLE_CHOICE" ? "checkbox" : "radio"}
+                  name="independent-review-answer"
+                  checked={checked}
+                  onChange={() => setReviewSelectedOptionIds((current) =>
+                    selected.version.content.questionType === "MULTIPLE_CHOICE"
+                      ? (current.includes(option.id) ? current.filter((id) => id !== option.id) : [...current, option.id])
+                      : [option.id]
+                  )}
+                  aria-label={"Select option " + String.fromCharCode(65 + index)}
+                  className="mt-0.5 accent-[#172D29]"
+                />
+                <span className="w-4 shrink-0 font-bold">{String.fromCharCode(65 + index)}.</span>
+                <span className="leading-5">{option.text}</span>
+              </label>;
+            })}
+          </div>
+          <p className="mt-3 text-[10px] leading-4 text-neutral-500">A mismatch prevents approval and automatically records CHANGES REQUESTED. No correct option is disclosed, and this version cannot be reviewed a second time.</p>
+        </section>
+        <section className="rounded-xl border border-neutral-200 p-4 dark:border-white/10">
+          <h4 className="text-xs font-semibold">Source and rights evidence</h4>
+          <p className="mt-2 text-xs font-medium">{selected.version.provenance.sourceTitle}</p>
+          <p className="mt-1 text-[10px] text-neutral-500">{selected.version.provenance.authorOrPublisher || "Publisher not recorded"} · Rights: {selected.version.provenance.rightsState}</p>
+          {selected.version.provenance.sourceUrl
+            ? <a href={selected.version.provenance.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block break-all text-[10px] font-semibold text-[#8A592A] underline dark:text-[#F3B76B]">Open source document</a>
+            : <p className="mt-2 text-[10px] text-amber-700 dark:text-amber-300">No source URL supplied.</p>}
+          {selected.version.provenance.sourceReference && <p className="mt-2 break-words text-[10px] leading-4 text-neutral-500">Reference: {selected.version.provenance.sourceReference}</p>}
+          {selected.version.provenance.licenceName && <p className="mt-1 text-[10px] text-neutral-500">Licence: {selected.version.provenance.licenceName}</p>}
+          {selected.version.provenance.licenceUrl && <a href={selected.version.provenance.licenceUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block break-all text-[10px] text-[#8A592A] underline dark:text-[#F3B76B]">View licence</a>}
+          {selected.version.provenance.attributionText && <p className="mt-2 text-[10px] leading-4 text-neutral-500">Attribution: {selected.version.provenance.attributionText}</p>}
+          {selected.version.provenance.permissionEvidenceRef && <p className="mt-1 break-all text-[10px] text-neutral-500">Permission evidence: {selected.version.provenance.permissionEvidenceRef}</p>}
+        </section>
+        <label className="block text-[10px] font-semibold">Independent review note
+          <textarea className={field + " mt-1"} rows={3} maxLength={800} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} placeholder="Assess accuracy, clarity, answerability, answer-key agreement and source quality."/>
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy || reviewSelectedOptionIds.length === 0 || reviewNote.trim().length < 8} onClick={() => void decide("APPROVED")} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">Approve version</button>
+          <button type="button" disabled={busy || reviewSelectedOptionIds.length === 0 || reviewNote.trim().length < 8} onClick={() => void decide("CHANGES_REQUESTED")} className="rounded-lg border border-amber-400 px-4 py-2 text-xs font-semibold text-amber-700 disabled:opacity-40">Request changes</button>
+          <button type="button" disabled={busy || reviewSelectedOptionIds.length === 0 || reviewNote.trim().length < 8} onClick={() => void decide("REJECTED")} className="rounded-lg border border-red-300 px-4 py-2 text-xs font-semibold text-red-700 disabled:opacity-40">Reject</button>
+        </div>
+      </div> : <div className="divide-y divide-neutral-100 dark:divide-neutral-800">{rows.filter((r)=>r.reviewState==="PENDING_REVIEW" && (r.publicationState==="UNPUBLISHED" || (r.publicationState==="PUBLISHED" && r.publishedVersion != null && r.publishedVersion<r.version))).map((row)=><article key={row.id} className="flex items-center justify-between gap-3 py-4"><div className="min-w-0"><p className="text-xs font-semibold">{row.stem}</p><p className="mt-1 text-[10px] text-neutral-400">{row.id} · v{row.version} · {row.difficulty}</p></div><button type="button" onClick={()=>void openQuestion(row)} className="shrink-0 rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">{reviewerOnly ? "Open review" : "Inspect"}</button></article>)}{!rows.some((r)=>r.reviewState==="PENDING_REVIEW" && (r.publicationState==="UNPUBLISHED" || (r.publicationState==="PUBLISHED" && Number(r.publishedVersion)<r.version))) && <p className="py-8 text-center text-xs text-neutral-500">No questions are awaiting independent review.</p>}</div>}{nextCursor && <div className="flex justify-center pt-3"><button type="button" onClick={loadMore} disabled={busy} className="rounded-lg border border-neutral-200 px-4 py-2 text-xs font-semibold disabled:opacity-40 dark:border-neutral-700">{busy ? "Loading…" : "Load more reviews"}</button></div>}
     </div>}
 
     {tab === "imports" && isAdmin && <div className={panel+" space-y-4"}><div><h3 className="text-sm font-semibold">Bulk master-question import</h3><p className="mt-1 text-xs leading-5 text-neutral-500">Preview validates the full CSV, checks the existing library for exact and likely duplicates, and stores correct answers separately. Staging creates unpublished drafts only; every question still requires independent review and publication.</p></div>

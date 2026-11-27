@@ -1,7 +1,9 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { buildMasterQuestionSearchTokens } from "../domain/master-question-search.js";
 import {
+  answerSelectionMatchesProtectedKey,
   canPublishCanonicalQuestion,
+  validateIndependentAnswerSelection,
   validateProtectedAnswerKey,
   type CanonicalQuestionRecord,
   type CanonicalQuestionVersion,
@@ -32,6 +34,7 @@ export interface DecideMasterQuestionReviewInput {
   questionVersion: number;
   reviewerId: string;
   decision: QuestionReviewDecision["decision"];
+  selectedOptionIds: string[];
   note: string;
 }
 
@@ -96,8 +99,9 @@ export class MasterQuestionWorkflowStore {
     if (!validId(input.questionId) || !validId(input.reviewerId) ||
         !Number.isSafeInteger(input.questionVersion) || input.questionVersion < 1 ||
         !["APPROVED", "REJECTED", "CHANGES_REQUESTED"].includes(input.decision) ||
-        typeof input.note !== "string" || input.note.trim().length < 8 || input.note.trim().length > 800) {
-      throw new MasterQuestionWorkflowError("Provide a valid version-specific decision and a review note of 8–800 characters.", "INVALID_REVIEW_DECISION", 400);
+        typeof input.note !== "string" || input.note.trim().length < 8 || input.note.trim().length > 800 ||
+        !Array.isArray(input.selectedOptionIds)) {
+      throw new MasterQuestionWorkflowError("Provide a valid version-specific decision, answer selection and review note of 8–800 characters.", "INVALID_REVIEW_DECISION", 400);
     }
     const now = this.now();
     if (!Number.isSafeInteger(now) || now < 0) {
@@ -105,21 +109,13 @@ export class MasterQuestionWorkflowStore {
     }
     const questionRef = this.db.collection("master_questions").doc(input.questionId);
     const versionRef = questionRef.collection("versions").doc(String(input.questionVersion));
+    const answerKeyRef = questionRef.collection("answer_keys").doc(String(input.questionVersion));
     const reviewRef = questionRef.collection("reviews").doc(reviewIdFor(input.questionVersion, input.reviewerId));
     const auditRef = this.db.collection("audit_logs").doc();
-    const decision: QuestionReviewDecision = {
-      id: reviewRef.id,
-      questionId: input.questionId,
-      questionVersion: input.questionVersion,
-      reviewerId: input.reviewerId,
-      decision: input.decision,
-      note: input.note.trim(),
-      decidedAtMs: now,
-    };
 
     return this.db.runTransaction(async (tx) => {
-      const [questionSnapshot, versionSnapshot, existingReview] = await Promise.all([
-        tx.get(questionRef), tx.get(versionRef), tx.get(reviewRef),
+      const [questionSnapshot, versionSnapshot, answerKeySnapshot, existingReview] = await Promise.all([
+        tx.get(questionRef), tx.get(versionRef), tx.get(answerKeyRef), tx.get(reviewRef),
       ]);
       if (!questionSnapshot.exists) throw new MasterQuestionWorkflowError("The question does not exist.", "QUESTION_NOT_FOUND", 404);
       const current = questionSnapshot.data() as CanonicalQuestionRecord;
@@ -133,7 +129,9 @@ export class MasterQuestionWorkflowStore {
         throw new MasterQuestionWorkflowError("Only a new unpublished version awaiting review can receive a decision.", "QUESTION_NOT_PENDING", 409);
       }
       if (!versionSnapshot.exists) throw new MasterQuestionWorkflowError("The immutable question version is missing.", "QUESTION_VERSION_MISSING", 409);
+      if (!answerKeySnapshot.exists) throw new MasterQuestionWorkflowError("The protected answer key for this version is missing.", "QUESTION_ANSWER_KEY_MISSING", 409);
       const version = versionSnapshot.data() as CanonicalQuestionVersion;
+      const answerKey = answerKeySnapshot.data() as ProtectedCanonicalAnswerKey;
       if (version.createdBy === input.reviewerId || current.createdBy === input.reviewerId) {
         throw new MasterQuestionWorkflowError("Authors cannot independently review their own questions.", "INDEPENDENT_REVIEW_REQUIRED", 403);
       }
@@ -141,22 +139,49 @@ export class MasterQuestionWorkflowStore {
         throw new MasterQuestionWorkflowError("This reviewer has already decided this question version.", "REVIEW_ALREADY_RECORDED", 409);
       }
 
+      const answerKeyValidation = validateProtectedAnswerKey(version.content, answerKey);
+      if (!answerKeyValidation.valid || answerKey.questionId !== input.questionId || answerKey.version !== input.questionVersion) {
+        throw new MasterQuestionWorkflowError("The protected answer key for this version is invalid.", "INVALID_PROTECTED_ANSWER_KEY", 409);
+      }
+      const selectionValidation = validateIndependentAnswerSelection(version.content, input.selectedOptionIds);
+      if (!selectionValidation.valid) {
+        throw new MasterQuestionWorkflowError("Select valid answer option(s) from this exact question version before deciding the review.", "INVALID_REVIEW_ANSWER", 400);
+      }
+
+      const answerVerification = answerSelectionMatchesProtectedKey(answerKey.correctOptionIds, input.selectedOptionIds)
+        ? "MATCH" as const
+        : "MISMATCH" as const;
+      const recordedDecision = input.decision === "APPROVED" && answerVerification === "MISMATCH"
+        ? "CHANGES_REQUESTED" as const
+        : input.decision;
+      const decision: QuestionReviewDecision = {
+        id: reviewRef.id,
+        questionId: input.questionId,
+        questionVersion: input.questionVersion,
+        reviewerId: input.reviewerId,
+        decision: recordedDecision,
+        requestedDecision: input.decision,
+        selectedOptionIds: [...input.selectedOptionIds],
+        answerVerification,
+        note: input.note.trim(),
+        decidedAtMs: now,
+      };
+
       tx.create(reviewRef, decision);
       tx.update(questionRef, {
-        reviewState: input.decision,
+        reviewState: recordedDecision,
         currentReviewId: decision.id,
         updatedAtMs: now,
       });
       tx.create(auditRef, {
         actorId: input.reviewerId, action: "MASTER_QUESTION_REVIEW_DECIDED",
         targetId: input.questionId,
-        summary: `Version ${input.questionVersion}: ${input.decision}. ${decision.note}`,
+        summary: `Version ${input.questionVersion}: requested ${input.decision}, recorded ${recordedDecision}; independent answer check ${answerVerification}. ${decision.note}`,
         createdAt: FieldValue.serverTimestamp(),
       });
       return decision;
     });
   }
-
   async publish(input: PublishMasterQuestionInput): Promise<CanonicalQuestionRecord> {
     if (!validId(input.questionId) || !validId(input.actorId) ||
         !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1) {
