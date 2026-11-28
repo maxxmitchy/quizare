@@ -124,7 +124,7 @@ export const HomeView: React.FC = () => {
         <div className="relative mx-auto grid min-h-[570px] max-w-[1240px] items-center gap-10 px-5 py-16 sm:px-8 lg:min-h-[610px] lg:grid-cols-[1.08fr_0.92fr] lg:px-10 lg:py-20">
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#F3B76B]/35 bg-[#F3B76B]/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.2em] text-[#F3B76B]"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#F3B76B]" />The knowledge arena</div>
-            <h1 className="mt-7 max-w-2xl font-display text-5xl font-extrabold leading-[0.98] tracking-[-0.055em] sm:text-6xl lg:text-[5.2rem]">Know more.<br /><span className="text-[#F3B76B]">Play sharper.</span><br />Rise higher.</h1>
+            <h1 className="mt-7 max-w-2xl font-display text-4xl font-extrabold leading-[0.98] tracking-[-0.055em] sm:text-[2.75rem] lg:text-5xl">Know more.<br /><span className="text-[#F3B76B]">Play sharper.</span><br />Rise higher.</h1>
             <p className="mt-6 max-w-lg text-sm leading-7 text-white/65 sm:text-base">Step into timed knowledge challenges. Test what you know, compete on verified results, and earn your place on the leaderboard.</p>
             <div className="mt-9 flex flex-wrap gap-3">
               <button type="button" onClick={() => navigate('discover')} className="inline-flex h-13 items-center gap-3 rounded-xl bg-[#F3B76B] px-6 text-sm font-extrabold text-[#172D29] shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-[#F8C987]"><Play className="h-4 w-4 fill-current" />Explore challenges <ArrowRight className="h-4 w-4" /></button>
