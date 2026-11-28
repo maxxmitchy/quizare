@@ -61,18 +61,19 @@ const RotatingChallengePreview: React.FC<{
 }> = ({ quizzes, categories, onOpen, onBrowse, compact = false }) => {
   const slideCount = quizzes.length || categories.length;
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
 
   useEffect(() => {
     setActiveIndex(0);
   }, [quizzes.length, categories.length]);
 
   useEffect(() => {
-    if (slideCount < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (slideCount < 2 || isPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const interval = window.setInterval(() => {
       setActiveIndex((current) => (current + 1) % slideCount);
     }, 7000);
     return () => window.clearInterval(interval);
-  }, [slideCount]);
+  }, [slideCount, isPaused]);
 
   const quiz = quizzes.length ? quizzes[activeIndex % quizzes.length] : null;
   const category = !quiz && categories.length ? categories[activeIndex % categories.length] : null;
@@ -80,7 +81,7 @@ const RotatingChallengePreview: React.FC<{
   const isLive = quiz?.status === 'LIVE';
 
   return (
-    <div className={'relative overflow-hidden rounded-[1.4rem] border border-white/15 bg-[#10211C] ' + (compact ? 'min-h-[210px] p-5 sm:p-6' : 'min-h-[330px] p-6 sm:p-8')}>
+    <div onMouseEnter={() => setIsPaused(true)} onMouseLeave={() => setIsPaused(false)} onFocusCapture={() => setIsPaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsPaused(false); }} className={'relative overflow-hidden rounded-[1.4rem] border border-white/15 bg-[#10211C] ' + (compact ? 'min-h-[210px] p-5 sm:p-6' : 'min-h-[330px] p-6 sm:p-8')}>
       <div key={quiz?.id ?? category?.id ?? 'empty'} className="quizare-page-turn relative flex h-full min-h-[inherit] flex-col justify-between">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.17em] text-[#F3B76B]"><Sparkles className="h-4 w-4" />{quiz ? 'Challenge preview' : category ? 'Discipline spotlight' : 'The knowledge arena'}</div>
@@ -167,16 +168,8 @@ export const HomeView: React.FC = () => {
           <div className="relative mx-auto w-full max-w-[480px] lg:ml-auto">
             <div className="absolute -inset-5 rounded-[2rem] border border-[#F3B76B]/15 rotate-3" />
             <div className="relative overflow-hidden rounded-[1.8rem] border border-white/15 bg-[#0D1B17]/85 p-4 shadow-2xl shadow-black/40 backdrop-blur-md sm:p-5">
-              <div className="flex items-center justify-between border-b border-white/10 pb-4"><div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.17em] text-[#F3B76B]"><Flame className="h-4 w-4" /> {featured?.status === 'LIVE' ? 'Live arena' : 'Featured match'}</div><span className="rounded-full bg-white/10 px-2.5 py-1 text-[8px] font-bold uppercase tracking-wider text-white/65">{featured ? featured.status.replace(/_/g, ' ') : 'Awaiting next match'}</span></div>
-              {featured ? (
-                <button type="button" onClick={() => navigate('quiz-details', featured.id)} className="block w-full text-left">
-                  <div className="relative mt-4 h-44 overflow-hidden rounded-xl bg-[#172D29]"><ChallengeArt quiz={featured} /><div className="absolute inset-0 bg-gradient-to-t from-[#0D1B17]/95 via-transparent to-transparent" /><div className="absolute bottom-3 left-4 right-4"><p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#F3B76B]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p><h2 className="mt-1 font-display text-xl font-bold leading-tight">{featured.title}</h2></div></div>
-                  <div className="mt-4 grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-white/[0.06] p-3"><p className="font-display text-lg font-extrabold">{featured.questionCount}</p><p className="text-[8px] uppercase tracking-wider text-white/45">Questions</p></div><div className="rounded-lg bg-white/[0.06] p-3"><p className="font-display text-lg font-extrabold">{featured.questionTimerSeconds}s</p><p className="text-[8px] uppercase tracking-wider text-white/45">Per turn</p></div><div className="rounded-lg bg-white/[0.06] p-3"><p className="font-display text-lg font-extrabold">{featured.registeredCount}</p><p className="text-[8px] uppercase tracking-wider text-white/45">Players</p></div></div>
-                  <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F3B76B] px-4 py-3 text-xs font-extrabold text-[#172D29]"><span>{featured.status === 'LIVE' ? 'Enter the arena' : 'Challenge briefing'}</span><ArrowUpRight className="h-4 w-4" /></div>
-                </button>
-              ) : (
-                <RotatingChallengePreview quizzes={previewQuizzes} categories={approvedCategories} onOpen={(quizId) => navigate('quiz-details', quizId)} onBrowse={() => navigate('discover')} />
-              )}
+              <div className="flex items-center justify-between border-b border-white/10 pb-4"><div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.17em] text-[#F3B76B]"><Flame className="h-4 w-4" /> Featured challenges</div><span className="rounded-full bg-white/10 px-2.5 py-1 text-[8px] font-bold uppercase tracking-wider text-white/65">Auto preview</span></div>
+              <RotatingChallengePreview quizzes={previewQuizzes} categories={approvedCategories} onOpen={(quizId) => navigate('quiz-details', quizId)} onBrowse={() => navigate('discover')} />
             </div>
             <div className="absolute -bottom-6 -left-5 hidden items-center gap-3 rounded-xl border border-white/10 bg-[#203C33] px-4 py-3 shadow-xl sm:flex"><div className="grid h-9 w-9 place-items-center rounded-lg bg-[#F3B76B]/15 text-[#F3B76B]"><Clock3 className="h-4 w-4" /></div><div><p className="text-[10px] font-bold text-white">Beat the clock</p><p className="text-[9px] text-white/45">Every second counts</p></div></div>
           </div>
