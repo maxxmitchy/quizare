@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Lock, Shield, Users, RefreshCw } from 'lucide-react';
 import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
-import type { AuditLogEntry, Quiz } from '../types/domain';
+import type { AuditLogEntry } from '../types/domain';
 import { MasterQuestionAdminPanel } from './MasterQuestionAdminPanel';
 import {
   fetchAdminUsers, updateMemberRoles, setMemberSuspension, fetchCategoryProposals, setHomepageFeaturedQuiz,
@@ -225,7 +225,7 @@ export const AdminConsoleView: React.FC = () => {
       </section>}
 
       {tab === 'homepage' && isAdmin && (() => {
-        const eligibleQuizzes = quizzes.filter((quiz) => quiz.visibility === 'PUBLIC' && ['PUBLISHED', 'REGISTRATION_OPEN', 'LIVE'].includes(quiz.status) && quiz.reviewerApproved && quiz.moderatorApproved);
+        const eligibleQuizzes = quizzes.filter((quiz) => quiz.visibility === 'PUBLIC' && ['REGISTRATION_OPEN', 'LIVE'].includes(quiz.status) && quiz.reviewerApproved && quiz.moderatorApproved);
         const selectedQuiz = eligibleQuizzes.find((quiz) => quiz.id === featuredQuizId);
         const saveFeaturedQuiz = async () => {
           setFeaturedQuizBusy(true); setFeaturedQuizMessage(''); setError('');
