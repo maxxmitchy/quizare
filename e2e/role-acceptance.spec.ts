@@ -220,6 +220,9 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     });
     expect(masterCreated.status(), await masterCreated.text()).toBe(201);
     const masterQuestionId = (await masterCreated.json() as { question: { id: string } }).question.id;
+    const masterQuestionRef = db.collection('master_questions').doc(masterQuestionId);
+    const masterQuestionSnapshot = await masterQuestionRef.get();
+    const masterQuestionFingerprint = masterQuestionSnapshot.data()?.contentFingerprint as string | undefined;
     const masterSubmitted = await request.post(`/v1/master-questions/${masterQuestionId}/submit-for-review`, {
       headers: { Authorization: `Bearer ${masterAdminToken}` }, data: { expectedVersion: 1 },
     });
@@ -237,9 +240,15 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await navigate(reviewerSession.page, 'Governance');
     await expect(reviewerSession.page.getByRole('heading', { name: 'Canonical question operations' })).toBeVisible();
     await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
-    await reviewerSession.page.getByRole('button', { name: 'Open review', exact: true }).click();
+    const pendingQuestionRow = reviewerSession.page.locator('article').filter({ hasText: masterQuestionStem });
+    await expect(pendingQuestionRow).toHaveCount(1);
+    await pendingQuestionRow.getByRole('button', { name: 'Open review', exact: true }).click();
     await expect(reviewerSession.page.getByRole('heading', { name: masterQuestionStem })).toBeVisible();
+    // Independent review requires the reviewer to make their own answer selection.
+    // The fixture's protected answer is option_a, rendered as option A.
+    await reviewerSession.page.getByLabel('Select option A').check();
     await reviewerSession.page.getByLabel('Independent review note').fill('Verified factual accuracy, clarity and source provenance.');
+    await expect(reviewerSession.page.getByRole('button', { name: 'Approve version', exact: true })).toBeEnabled();
     await reviewerSession.page.getByRole('button', { name: 'Approve version', exact: true }).click();
     await expect.poll(async () => (await db.collection('master_questions').doc(masterQuestionId).get()).data()?.reviewState)
       .toBe('APPROVED');
@@ -435,6 +444,20 @@ test('separate creator, reviewer, moderator and participant browser sessions com
       const audit = await db.collection('audit_logs').where('targetId', '==', quizId).get();
       await Promise.all(audit.docs.map((doc) => doc.ref.delete()));
     }
+    // Remove the canonical question fixture and every versioned evidence record so
+    // repeated desktop/tablet/mobile projects do not pollute one another's review queue.
+    const masterQuestionId = `mq_role_acceptance_${suffix}`;
+    const masterQuestionRef = db.collection('master_questions').doc(masterQuestionId);
+    for (const subcollection of ['versions', 'answer_keys', 'reviews']) {
+      const snapshot = await masterQuestionRef.collection(subcollection).get().catch(() => null);
+      if (snapshot) await Promise.all(snapshot.docs.map((doc) => doc.ref.delete()));
+    }
+    await masterQuestionRef.delete().catch(() => {});
+    const masterReviewAudit = await db.collection('audit_logs').where('targetId', '==', masterQuestionId).get().catch(() => null);
+    if (masterReviewAudit) await Promise.all(masterReviewAudit.docs.map((doc) => doc.ref.delete()));
+    await db.collection('master_question_fingerprints').doc(masterQuestionFingerprint ?? '').delete().catch(() => {});
+    await db.collection('question_taxonomy').doc(`e2e_subject_${suffix}`).delete().catch(() => {});
+    await db.collection('question_taxonomy').doc(`e2e_topic_${suffix}`).delete().catch(() => {});
     await db.collection('categories').doc(categoryId).delete().catch(() => {});
     await Promise.all(actors.map(async (actor) => {
       await db.collection('users').doc(actor.uid).delete().catch(() => {});
