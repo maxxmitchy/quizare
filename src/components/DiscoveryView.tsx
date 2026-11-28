@@ -99,7 +99,7 @@ const FilterChip: React.FC<{ active: boolean; children: React.ReactNode; onClick
 export const DiscoveryView: React.FC = () => {
   const { quizzes, categories, registrations, currentUser, navigate } = useQuizare();
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('ALL');
+  const [category, setCategory] = useState(() => new URLSearchParams(window.location.search).get('category') || 'ALL');
   const [difficulty, setDifficulty] = useState<'ALL' | DifficultyLevel>('ALL');
   const [fee, setFee] = useState<'ALL' | 'FREE' | 'PAID'>('ALL');
   const [status, setStatus] = useState<StatusFilter>('ALL');
@@ -145,9 +145,18 @@ export const DiscoveryView: React.FC = () => {
   }), [quizzes, currentUser, registrations, search]);
 
   const approvedCategories = categories.filter((item) => item.moderationStatus === 'APPROVED');
+  const selectCategory = (nextCategory: string) => {
+    setCategory(nextCategory);
+    const params = new URLSearchParams(window.location.search);
+    if (nextCategory === 'ALL') params.delete('category');
+    else params.set('category', nextCategory);
+    const query = params.toString();
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+  };
+
   const resetFilters = () => {
     setSearch('');
-    setCategory('ALL');
+    selectCategory('ALL');
     setDifficulty('ALL');
     setFee('ALL');
     setStatus('ALL');
@@ -230,8 +239,8 @@ export const DiscoveryView: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap gap-1.5 border-b border-[#172D29]/10 pb-4 dark:border-white/10">
-            <button type="button" onClick={() => setCategory('ALL')} aria-pressed={category === 'ALL'} className={'rounded-lg px-3 py-2 text-[10px] font-bold transition ' + (category === 'ALL' ? 'bg-[#E5EDE8] text-[#172D29] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]' : 'text-neutral-500 hover:bg-white dark:hover:bg-white/5')}>All disciplines</button>
-            {approvedCategories.map((item) => <button key={item.id} type="button" onClick={() => setCategory(item.id)} aria-pressed={category === item.id} className={'rounded-lg px-3 py-2 text-[10px] font-bold transition ' + (category === item.id ? 'bg-[#E5EDE8] text-[#172D29] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]' : 'text-neutral-500 hover:bg-white dark:hover:bg-white/5')}>{item.name}</button>)}
+            <button type="button" onClick={() => selectCategory('ALL')} aria-pressed={category === 'ALL'} className={'rounded-lg px-3 py-2 text-[10px] font-bold transition ' + (category === 'ALL' ? 'bg-[#E5EDE8] text-[#172D29] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]' : 'text-neutral-500 hover:bg-white dark:hover:bg-white/5')}>All disciplines</button>
+            {approvedCategories.map((item) => <button key={item.id} type="button" onClick={() => selectCategory(item.id)} aria-pressed={category === item.id} className={'rounded-lg px-3 py-2 text-[10px] font-bold transition ' + (category === item.id ? 'bg-[#E5EDE8] text-[#172D29] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]' : 'text-neutral-500 hover:bg-white dark:hover:bg-white/5')}>{item.name}</button>)}
           </div>
 
           {filtersOpen && <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713]">
