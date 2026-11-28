@@ -398,7 +398,10 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const hasRegistration = registrations.some(
           (registration) => registration.quizId === targetQuizId && registration.userId === currentUser?.uid,
         );
-        if (!targetQuizId || !hasRegistration) {
+        const isAuthorizedAdminPreview = Boolean(
+          currentUser?.roles.includes('ADMIN') && quizzes.some((quiz) => quiz.id === targetQuizId),
+        );
+        if (!targetQuizId || (!hasRegistration && !isAuthorizedAdminPreview)) {
           showToast('Register for this competition before entering the Live Arena.', 'error');
           setActiveView('quiz-details');
           return;
