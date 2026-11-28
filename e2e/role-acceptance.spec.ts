@@ -511,6 +511,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
       await quizRef.delete().catch(() => {});
       for (const collectionName of [
         'quiz_registrations', 'quiz_attempts', 'quiz_answers', 'quiz_results',
+        'quiz_preview_attempts', 'quiz_preview_answers',
         'fairplay_cases', 'leaderboards', 'quiz_reviews', 'quiz_moderation', 'audit_logs',
       ]) {
         const snapshot = await db.collection(collectionName).where('quizId', '==', quizId).get();
