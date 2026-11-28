@@ -757,11 +757,11 @@ test("master-question review is independent, version-bound and publication is ad
   await adminDb.collection("master_questions").doc(selfAuthoredId).collection("versions").doc("1").update({ createdBy: reviewer.uid });
   assert.equal((await submit(selfAuthoredId)).status, 200);
   const reviewerSelfReview = await request(app).post(`/v1/master-questions/${selfAuthoredId}/review`)
-    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Author cannot review own work." });
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Author cannot review own work.", selectedOptionIds: ["option_a"] });
   assert.equal(reviewerSelfReview.status, 403);
   assert.equal(reviewerSelfReview.body.error.code, "INDEPENDENT_REVIEW_REQUIRED");
   const authorSelfReview = await request(app).post(`/v1/master-questions/${questionId}/review`)
-    .set(auth(adminReviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Attempted self review." });
+    .set(auth(adminReviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Attempted self review.", selectedOptionIds: ["option_a"] });
   assert.equal(authorSelfReview.status, 403);
 
   const submitted = await submit(questionId);
@@ -812,10 +812,10 @@ test("master-question review is independent, version-bound and publication is ad
   assert.deepEqual(adminEditorialDetail.body.correctOptionIds, ["option_a"]);
 
   const wrongVersion = await request(app).post(`/v1/master-questions/${questionId}/review`)
-    .set(auth(reviewer)).send({ questionVersion: 2, decision: "APPROVED", note: "Reviewing wrong version." });
+    .set(auth(reviewer)).send({ questionVersion: 2, decision: "APPROVED", note: "Reviewing wrong version.", selectedOptionIds: ["option_a"] });
   assert.equal(wrongVersion.status, 409);
   const missingNote = await request(app).post(`/v1/master-questions/${questionId}/review`)
-    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "short" });
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "short", selectedOptionIds: ["option_a"] });
   assert.equal(missingNote.status, 400);
 
   const denied = await Promise.all([
@@ -831,11 +831,11 @@ test("master-question review is independent, version-bound and publication is ad
   assert.deepEqual(denied.map((response) => response.status), [403, 403, 403, 403]);
 
   const approved = await request(app).post(`/v1/master-questions/${questionId}/review`)
-    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Verified clinical accuracy and provenance." });
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Verified clinical accuracy and provenance.", selectedOptionIds: ["option_a"] });
   assert.equal(approved.status, 200);
   assert.equal(approved.body.decision.questionVersion, 1);
   const duplicate = await request(app).post(`/v1/master-questions/${questionId}/review`)
-    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Second decision should be rejected." });
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Second decision should be rejected.", selectedOptionIds: ["option_a"] });
   assert.equal(duplicate.status, 409);
   const reviewRecord = await adminDb.collection("master_questions").doc(questionId).collection("reviews").doc("v1_" + reviewer.uid).get();
   assert.equal(reviewRecord.data()?.decision, "APPROVED");
@@ -887,7 +887,7 @@ test("master-question review is independent, version-bound and publication is ad
   assert.equal(publishedRevisionDetail.status, 200);
   assert.equal("correctOptionIds" in publishedRevisionDetail.body, false);
   const approvedReplacement = await request(app).post(`/v1/master-questions/${questionId}/review`)
-    .set(auth(reviewer)).send({ questionVersion: 2, decision: "APPROVED", note: "Replacement wording and answer are accurate." });
+    .set(auth(reviewer)).send({ questionVersion: 2, decision: "APPROVED", note: "Replacement wording and answer are accurate.", selectedOptionIds: ["option_a"] });
   assert.equal(approvedReplacement.status, 200);
   const republished = await request(app).post(`/v1/master-questions/${questionId}/publish`)
     .set(auth(admin)).send({ expectedVersion: 2 });
@@ -908,7 +908,7 @@ test("master-question review is independent, version-bound and publication is ad
   });
   assert.equal((await submit(nonCommercialId)).status, 200);
   const nonCommercialReview = await request(app).post(`/v1/master-questions/${nonCommercialId}/review`)
-    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Content is accurate and sourced." });
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Content is accurate and sourced.", selectedOptionIds: ["option_a"] });
   assert.equal(nonCommercialReview.status, 200);
   const blockedRightsPublication = await request(app).post(`/v1/master-questions/${nonCommercialId}/publish`)
     .set(auth(admin)).send({ expectedVersion: 1 });
@@ -922,7 +922,7 @@ test("master-question review is independent, version-bound and publication is ad
   const returnedId = await create(admin, draft.provenance, returnedDraft);
   assert.equal((await submit(returnedId)).status, 200);
   const returned = await request(app).post(`/v1/master-questions/${returnedId}/review`)
-    .set(auth(reviewer)).send({ questionVersion: 1, decision: "CHANGES_REQUESTED", note: "Clarify the clinical rationale." });
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "CHANGES_REQUESTED", note: "Clarify the clinical rationale.", selectedOptionIds: ["option_a"] });
   assert.equal(returned.status, 200);
   assert.equal(returned.body.decision.decision, "CHANGES_REQUESTED");
   const resubmitSameVersion = await submit(returnedId);
@@ -937,7 +937,7 @@ test("master-question review is independent, version-bound and publication is ad
   assert.equal(revise.body.question.reviewState, "DRAFT");
   assert.equal((await submit(returnedId, 2)).status, 200);
   const secondVersionReview = await request(app).post(`/v1/master-questions/${returnedId}/review`)
-    .set(auth(reviewer)).send({ questionVersion: 2, decision: "APPROVED", note: "Version two now meets the review standard." });
+    .set(auth(reviewer)).send({ questionVersion: 2, decision: "APPROVED", note: "Version two now meets the review standard.", selectedOptionIds: ["option_a"] });
   assert.equal(secondVersionReview.status, 200);
   const publishVersionTwo = await request(app).post(`/v1/master-questions/${returnedId}/publish`)
     .set(auth(admin)).send({ expectedVersion: 2 });
@@ -1113,7 +1113,7 @@ test("master-question indexed search exposes only published immutable versions w
   assert.equal((await request(app).post(`/v1/master-questions/${questionId}/submit-for-review`)
     .set(auth(admin)).send({ expectedVersion: 1 })).status, 200);
   assert.equal((await request(app).post(`/v1/master-questions/${questionId}/review`)
-    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Verified accuracy and provenance." })).status, 200);
+    .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Verified accuracy and provenance.", selectedOptionIds: ["option_a"] })).status, 200);
   assert.equal((await request(app).post(`/v1/master-questions/${questionId}/publish`)
     .set(auth(admin)).send({ expectedVersion: 1 })).status, 200);
 
@@ -1397,6 +1397,7 @@ test("draft editing resolves a fully reviewed and published master question as a
     .set(auth(reviewer)).send({
       questionVersion: 1, decision: "APPROVED",
       note: "Verified the answer, explanation and original editorial provenance.",
+      selectedOptionIds: ["option_b"],
     });
   assert.equal(reviewed.status, 200);
   const published = await request(app).post(`/v1/master-questions/${masterQuestionId}/publish`)
