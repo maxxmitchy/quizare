@@ -592,7 +592,7 @@ export const CreatorWorkspace: React.FC = () => {
               <article key={quiz.id} className="flex flex-col justify-between gap-4 rounded-[20px] border border-neutral-200 bg-white p-5 dark:border-white/[0.08] dark:bg-[#111713] sm:flex-row sm:items-center">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-400"><span>{quiz.categoryName}</span><span>·</span><span className="text-[#8A592A] dark:text-[#F3B76B]">{quiz.status.replace(/_/g, ' ')}</span>{quiz.visibility === 'PRIVATE' && <span>· Private</span>}</div>
-                  <h2 className="mt-2 truncate font-display text-lg font-semibold">{quiz.title}</h2>
+                  <h2 className="mt-2 max-w-3xl break-words font-display text-base font-semibold leading-snug text-[#172D29] dark:text-white sm:text-lg">{quiz.title}</h2>
                   <p className="mt-1 text-xs text-neutral-500">{quiz.questionCount} questions · {quiz.registeredCount} registered · Entry {formatMinorCurrency(quiz.entryFeeMinor, quiz.currency)}</p>
                   {quiz.reviewNote && <p className="mt-2 text-xs text-neutral-500">Reviewer feedback: {quiz.reviewNote}</p>}
                   {quiz.visibility === 'PRIVATE' && quiz.inviteCode && <p className="mt-2 font-mono text-xs text-[#8A592A] dark:text-[#F3B76B]">Invite code: {quiz.inviteCode}</p>}
