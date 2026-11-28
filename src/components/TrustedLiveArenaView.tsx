@@ -17,6 +17,7 @@ export const TrustedLiveArenaView: React.FC = () => {
   const { selectedQuizId, quizzes, navigate } = useQuizare();
   const quiz = quizzes.find((item) => item.id === selectedQuizId);
   const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [isAdminPreview, setIsAdminPreview] = useState(false);
   const [question, setQuestion] = useState<Question | null>(null);
   const [expiresAtMs, setExpiresAtMs] = useState<number | null>(null);
   const [serverClockOffsetMs, setServerClockOffsetMs] = useState(0);
@@ -55,6 +56,7 @@ export const TrustedLiveArenaView: React.FC = () => {
     void startCompetitionAttempt(quiz.id).then(async (started) => {
       if (!active) return;
       setAttemptId(started.attemptId);
+      setIsAdminPreview(started.isAdminPreview === true);
       if (started.status === "SUBMITTED") {
         if (active) setPhase("complete");
       } else {
@@ -136,13 +138,13 @@ export const TrustedLiveArenaView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!attemptId) return;
+    if (!attemptId || isAdminPreview) return;
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") void recordAttemptFocusLoss(attemptId).catch(() => undefined);
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);
-  }, [attemptId]);
+  }, [attemptId, isAdminPreview]);
 
   if (!quiz) return <main className="grid min-h-screen place-items-center p-6 text-sm text-neutral-500">Competition not found.</main>;
 
@@ -151,11 +153,15 @@ export const TrustedLiveArenaView: React.FC = () => {
       <main className="grid min-h-screen place-items-center bg-[#0B1511] px-4 py-10 text-white">
         <section className={`w-full max-w-xl p-7 text-center sm:p-10 ${panel}`}>
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#F3B76B] text-[#172D29]"><Check className="h-7 w-7" /></div>
-          <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">Test submitted</p>
-          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">You have completed the test.</h1>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-white/65">Your responses have been securely submitted. Scores, answers and standings will remain hidden until the competition results are officially published.</p>
+          <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">{isAdminPreview ? "Admin preview complete" : "Test submitted"}</p>
+          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">{isAdminPreview ? "You have completed the participant preview." : "You have completed the test."}</h1>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-white/65">{isAdminPreview ? "This was a private administrator preview. No contestant attempt, score, result, leaderboard position or competition statistic was created." : "Your responses have been securely submitted. Scores, answers and standings will remain hidden until the competition results are officially published."}</p>
           <div className="mt-7 grid gap-2 sm:grid-cols-2">
-            <button type="button" onClick={() => navigate("results", quiz.id)} className="rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-semibold text-[#172D29]">Check published results</button>
+            {isAdminPreview ? (
+              <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-semibold text-[#172D29]">Return to quiz details</button>
+            ) : (
+              <button type="button" onClick={() => navigate("results", quiz.id)} className="rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-semibold text-[#172D29]">Check published results</button>
+            )}
             <button type="button" onClick={() => navigate("discover")} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/5">Return to Discover</button>
           </div>
         </section>
@@ -198,12 +204,12 @@ export const TrustedLiveArenaView: React.FC = () => {
     <main data-testid="trusted-live-arena" data-state={phase} className="min-h-screen bg-[#0B1511] px-4 py-5 text-white sm:px-6 sm:py-7">
       <div className="mx-auto flex min-h-[calc(100vh-3.5rem)] w-full max-w-4xl flex-col">
         <header className="flex items-center justify-between gap-4 border-b border-white/10 pb-5">
-          <div className="min-w-0"><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#F3B76B]">QUIZARE · LIVE QUIZ</p><h1 className="mt-1 truncate font-display text-sm font-bold text-white sm:text-base">{quiz.title}</h1></div>
-          <div className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[9px] font-bold tracking-wider ${isOnline ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300" : "border-red-400/30 bg-red-400/10 text-red-200"}`}><Wifi className="h-3.5 w-3.5" />{isOnline ? "SECURE SESSION" : "CONNECTION LOST"}</div>
+          <div className="min-w-0"><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#F3B76B]">{isAdminPreview ? "QUIZARE · ADMIN PREVIEW · NOT RANKED" : "QUIZARE · LIVE QUIZ"}</p><h1 className="mt-1 truncate font-display text-sm font-bold text-white sm:text-base">{quiz.title}</h1></div>
+          <div className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[9px] font-bold tracking-wider ${isOnline ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300" : "border-red-400/30 bg-red-400/10 text-red-200"}`}><Wifi className="h-3.5 w-3.5" />{!isOnline ? "CONNECTION LOST" : isAdminPreview ? "PREVIEW SESSION" : "SECURE SESSION"}</div>
         </header>
         {!isOnline && <div role="status" className="mt-4 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-xs leading-5 text-red-100">Your device is offline. The official timer continues on the server. Reconnect to submit or confirm your response.</div>}
         <section className="mt-7 flex items-center justify-between gap-4">
-          <div><p className="font-display text-sm font-bold tracking-wide text-white">QUESTION {String(question.questionIndex + 1).padStart(2, "0")} <span className="mx-1 text-neutral-300">/</span> {String(question.questionCount).padStart(2, "0")}</p><p className="mt-1 text-[10px] text-white/45">Server-timed · FairPlay enabled</p></div>
+          <div><p className="font-display text-sm font-bold tracking-wide text-white">QUESTION {String(question.questionIndex + 1).padStart(2, "0")} <span className="mx-1 text-neutral-300">/</span> {String(question.questionCount).padStart(2, "0")}</p><p className="mt-1 text-[10px] text-white/45">{isAdminPreview ? "Timed participant preview · Not scored" : "Server-timed · FairPlay enabled"}</p></div>
           <div aria-live="off" data-testid="arena-timer" className={`flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-full border-4 font-mono tabular-nums shadow-[0_0_35px_rgba(243,183,107,0.12)] ${urgent ? "border-red-400 bg-red-950/50 text-red-300" : "border-[#F3B76B] bg-[#15251E] text-[#F3B76B]"}`}><span className="text-2xl font-bold leading-none">{String(secondsLeft).padStart(2, "0")}</span><span className="mt-1 text-[9px] font-sans font-bold tracking-[0.16em]">SECONDS</span></div>
         </section>
         <div role="progressbar" aria-label="Question time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10"><div className={`h-full transition-[width] duration-100 motion-reduce:transition-none ${urgent ? "bg-red-400" : "bg-[#F3B76B]"}`} style={{ width: `${progress}%` }} /></div>
@@ -213,7 +219,7 @@ export const TrustedLiveArenaView: React.FC = () => {
           <div className="mt-8 grid gap-3 sm:grid-cols-2">{question.options.map((option, index) => <button key={`${question.id}_${index}`} type="button" disabled={phase !== "active"} onClick={() => void submitChoice(index)} className={`group flex min-h-[76px] items-center gap-4 rounded-2xl border px-4 py-4 text-left text-sm font-semibold text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3B76B] disabled:cursor-not-allowed disabled:opacity-70 sm:px-5 ${selectedChoice === index ? "border-[#F3B76B] bg-[#F3B76B]/15 ring-2 ring-[#F3B76B]/40" : "border-white/10 bg-white/[0.045] hover:-translate-y-0.5 hover:border-[#F3B76B]/70 hover:bg-[#F3B76B]/[0.08]"}` }><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border font-mono text-xs font-black ${selectedChoice === index ? "border-[#F3B76B] bg-[#F3B76B] text-[#172D29]" : "border-white/10 bg-black/20 text-[#F3B76B] group-hover:border-[#F3B76B]/60"}`}>{selectedChoice === index ? <Check className="h-4 w-4" /> : String.fromCharCode(65 + index)}</span><span className="min-w-0 break-words leading-6">{option}</span></button>)}</div>
           {phase === "submitting" && <p role="status" className="mt-5 text-xs text-[#F3B76B]">{selectedChoice === null ? "Time expired. Recording your unanswered response…" : `Option ${String.fromCharCode(65 + selectedChoice)} selected. Your response is locked while the server confirms it.`}</p>}
         </section>
-        <footer className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-[10px] text-white/45"><span className="inline-flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5" />FAIR PLAY ON</span><span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" />Question {question.questionIndex + 1} of {question.questionCount}</span></footer>
+        <footer className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-[10px] text-white/45"><span className="inline-flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5" />{isAdminPreview ? "ADMIN PREVIEW · NOT RANKED" : "FAIR PLAY ON"}</span><span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" />Question {question.questionIndex + 1} of {question.questionCount}</span></footer>
       </div>
     </main>
   );
