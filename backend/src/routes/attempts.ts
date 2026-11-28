@@ -45,7 +45,13 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     const isAdmin = hasAdminPreviewAccess(req.firebaseUser);
     if (!initialQuizSnapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
     const isAdminPreview = isAdmin;
-    const attemptId = `${isAdminPreview ? "preview_att" : "att"}_${createHash("sha256").update(`${quizId}:${uid}`).digest("hex").slice(0, 40)}`;
+    const previewSessionId = typeof req.body?.previewSessionId === "string" && /^[A-Za-z0-9_-]{8,80}$/.test(req.body.previewSessionId)
+      ? req.body.previewSessionId
+      : "";
+    if (isAdminPreview && !previewSessionId) return fail(res, 400, "PREVIEW_SESSION_REQUIRED", "Start a fresh administrator preview session.");
+    const attemptId = isAdminPreview
+      ? `preview_att_${createHash("sha256").update(`${quizId}:${uid}:${previewSessionId}`).digest("hex").slice(0, 40)}`
+      : `att_${createHash("sha256").update(`${quizId}:${uid}`).digest("hex").slice(0, 40)}`;
     const attemptRef = adminDb.collection(isAdminPreview ? "quiz_preview_attempts" : "quiz_attempts").doc(attemptId);
     if (!isAdminPreview && (!registrationSnapshot.exists || !["FREE_CONFIRMED", "VERIFIED_PAID"].includes(String(registrationSnapshot.data()?.paymentStatus)))) {
       return fail(res, 403, "REGISTRATION_REQUIRED", "A confirmed registration is required to enter this competition.");
