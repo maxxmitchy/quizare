@@ -161,7 +161,7 @@ export const HomeView: React.FC = () => {
 
       <section className="mx-auto max-w-[1240px] px-5 py-16 sm:px-8 lg:px-10">
         <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#9A672F] dark:text-[#F3B76B]">Knowledge has no single lane</p><h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight">Choose your discipline.</h2></div><span className="text-[10px] text-neutral-500">{approvedCategories.length} available</span></div>
-        <div className="mt-6 flex flex-wrap gap-2">{approvedCategories.slice(0, 12).map((category) => <span key={category.id} className="rounded-full border border-[#172D29]/15 bg-white px-4 py-2.5 text-xs font-bold dark:border-white/10 dark:bg-[#111713]">{category.name}</span>)}</div>
+        <div className="mt-6 flex flex-wrap gap-2">{approvedCategories.slice(0, 12).map((category) => <button key={category.id} type="button" onClick={() => { navigate('discover'); const params = new URLSearchParams(window.location.search); params.set('category', category.id); window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params.toString()}`); }} className="rounded-full border border-[#172D29]/15 bg-white px-4 py-2.5 text-xs font-bold transition hover:border-[#B7834B]/60 hover:bg-[#F3B76B]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7834B] dark:border-white/10 dark:bg-[#111713] dark:hover:bg-white/10">{category.name}</button>)}</div>
       </section>
 
       <section className="bg-[#172D29] text-white">
