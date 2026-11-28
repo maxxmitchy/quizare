@@ -97,6 +97,10 @@ export const HomeView: React.FC = () => {
   ), [quizzes]);
   const liveQuizzes = publicQuizzes.filter((quiz) => quiz.status === 'LIVE');
   const openQuizzes = publicQuizzes.filter((quiz) => quiz.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved && quiz.moderatorApproved);
+  const previewQuizzes = [...publicQuizzes].sort((a, b) => {
+    const priority = (quiz: Quiz) => quiz.status === 'LIVE' ? 0 : quiz.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved && quiz.moderatorApproved ? 1 : quiz.status === 'PUBLISHED' || quiz.status === 'APPROVED' ? 2 : 3;
+    return priority(a) - priority(b) || b.updatedAtMs - a.updatedAtMs;
+  });
   const featured = liveQuizzes[0] ?? openQuizzes[0] ?? previewQuizzes[0] ?? null;
   const challenges = [...liveQuizzes, ...openQuizzes].filter((quiz, index, rows) => rows.findIndex((item) => item.id === quiz.id) === index && quiz.id !== featured?.id).slice(0, 4);
   const approvedCategories = categories.filter((category) => category.moderationStatus === 'APPROVED');
