@@ -415,6 +415,90 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await navigate(participantSession.page, 'Rankings');
     await expect(participantSession.page.getByRole('heading', { name: 'The podium' })).toBeVisible();
     await expect(participantSession.page.getByRole('region', { name: 'Your official placement' })).toBeVisible();
+
+    // Administrator: exercise the participant preview through the actual browser UI.
+    const adminPreviewSession = await openRolePage(browser, masterAdmin, viewport);
+    contexts.push(adminPreviewSession.context);
+    await navigate(adminPreviewSession.page, 'Discover');
+    await adminPreviewSession.page.getByLabel('Search challenges').fill(title);
+    await adminPreviewSession.page.getByRole('button', { name: `Open ${title}` }).click();
+    await expect(adminPreviewSession.page.getByRole('button', { name: 'Preview as Participant', exact: true })).toBeVisible();
+    const adminProfileRef = db.collection('users').doc(masterAdmin.uid);
+    const adminProfileBefore = (await adminProfileRef.get()).data()!;
+    const quizBeforePreview = (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()!;
+    const adminAuditBefore = await db.collection('audit_logs')
+      .where('targetId', '==', quizIdHolder.value).where('actorId', '==', masterAdmin.uid).get();
+
+    await adminPreviewSession.page.getByRole('button', { name: 'Preview as Participant', exact: true }).click();
+    await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
+    await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
+    const previewQuestion = adminPreviewSession.page.locator('[data-testid="trusted-live-arena"] h2');
+    await expect(previewQuestion).toBeVisible();
+    await adminPreviewSession.page.getByRole('button', { name: /Option [A-D]/ }).first().click();
+
+    const previewAttemptsRef = db.collection('quiz_preview_attempts');
+    await expect.poll(async () => (await previewAttemptsRef
+      .where('quizId', '==', quizIdHolder.value)
+      .where('userId', '==', masterAdmin.uid).get()).size).toBe(1);
+    const firstPreviewSnapshot = await previewAttemptsRef
+      .where('quizId', '==', quizIdHolder.value)
+      .where('userId', '==', masterAdmin.uid).get();
+    const firstPreview = firstPreviewSnapshot.docs[0];
+    await expect.poll(async () => (await firstPreview.ref.get()).data()?.currentQuestionIndex).toBe(1);
+    const firstPreviewAnswers = await db.collection('quiz_preview_answers')
+      .where('attemptId', '==', firstPreview.id).get();
+    expect(firstPreviewAnswers.size).toBe(1);
+    expect(firstPreview.data().isAdminPreview).toBe(true);
+
+    // Browser-back exits this preview. Reopening creates a different session;
+    // it must not inherit the first preview's answered question.
+    await adminPreviewSession.page.goBack();
+    await expect(adminPreviewSession.page.getByRole('heading', { name: title })).toBeVisible();
+    await adminPreviewSession.page.getByRole('button', { name: 'Preview as Participant', exact: true }).click();
+    await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
+    await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
+
+    await expect.poll(async () => (await previewAttemptsRef
+      .where('quizId', '==', quizIdHolder.value)
+      .where('userId', '==', masterAdmin.uid).get()).size).toBe(2);
+    const allPreviewAttempts = await previewAttemptsRef
+      .where('quizId', '==', quizIdHolder.value)
+      .where('userId', '==', masterAdmin.uid).get();
+    const secondPreview = allPreviewAttempts.docs.find((doc) => doc.id !== firstPreview.id)!;
+    expect(secondPreview).toBeTruthy();
+    expect(secondPreview.id).not.toBe(firstPreview.id);
+    expect(secondPreview.id.startsWith('preview_att_')).toBe(true);
+    expect(secondPreview.data().isAdminPreview).toBe(true);
+    expect(secondPreview.data().currentQuestionIndex).toBe(0);
+    expect((await db.collection('quiz_preview_answers').where('attemptId', '==', secondPreview.id).get()).size).toBe(0);
+
+    // The only persisted preview data is in the dedicated preview collections.
+    const allPreviewAnswers = await db.collection('quiz_preview_answers')
+      .where('quizId', '==', quizIdHolder.value)
+      .where('userId', '==', masterAdmin.uid).get();
+    expect(allPreviewAnswers.size).toBe(1);
+    expect(allPreviewAnswers.docs[0].data().attemptId).toBe(firstPreview.id);
+
+    // No official contestant artifacts, standings, audit event, or member-stat change.
+    expect((await db.collection('quiz_attempts')
+      .where('quizId', '==', quizIdHolder.value)
+      .where('userId', '==', masterAdmin.uid).get()).size).toBe(0);
+    expect((await db.collection('quiz_answers')
+      .where('quizId', '==', quizIdHolder.value)
+      .where('userId', '==', masterAdmin.uid).get()).size).toBe(0);
+    expect((await db.collection('quiz_results')
+      .where('quizId', '==', quizIdHolder.value)
+      .where('userId', '==', masterAdmin.uid).get()).size).toBe(0);
+    expect((await db.collection('leaderboards')
+      .where('quizId', '==', quizIdHolder.value)
+      .where('userId', '==', masterAdmin.uid).get()).size).toBe(0);
+    const adminProfileAfter = (await adminProfileRef.get()).data()!;
+    expect(adminProfileAfter.quizzesPlayed ?? 0).toBe(adminProfileBefore.quizzesPlayed ?? 0);
+    const quizAfterPreview = (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()!;
+    expect(quizAfterPreview.registeredCount).toBe(quizBeforePreview.registeredCount);
+    const adminAuditAfter = await db.collection('audit_logs')
+      .where('targetId', '==', quizIdHolder.value).where('actorId', '==', masterAdmin.uid).get();
+    expect(adminAuditAfter.size).toBe(adminAuditBefore.size);
   } finally {
     await Promise.all(contexts.map((context) => context.close().catch(() => {})));
     const quizId = quizIdHolder.value;
@@ -427,6 +511,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
       await quizRef.delete().catch(() => {});
       for (const collectionName of [
         'quiz_registrations', 'quiz_attempts', 'quiz_answers', 'quiz_results',
+        'quiz_preview_attempts', 'quiz_preview_answers',
         'fairplay_cases', 'leaderboards', 'quiz_reviews', 'quiz_moderation', 'audit_logs',
       ]) {
         const snapshot = await db.collection(collectionName).where('quizId', '==', quizId).get();
