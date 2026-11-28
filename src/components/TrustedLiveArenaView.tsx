@@ -12,6 +12,14 @@ type Question = {
 };
 const panel = "rounded-2xl border border-white/10 bg-[#13251E]";
 const QUESTION_TRANSITION_MS = 2_000;
+const ANSWER_REVEAL_MS = 1_000;
+
+const waitForAnswerReveal = async (selectedAtMs: number) => {
+  const remainingMs = Math.max(0, ANSWER_REVEAL_MS - (Date.now() - selectedAtMs));
+  if (remainingMs > 0) {
+    await new Promise<void>((resolve) => window.setTimeout(resolve, remainingMs));
+  }
+};
 
 export const TrustedLiveArenaView: React.FC = () => {
   const { selectedQuizId, quizzes, navigate } = useQuizare();
@@ -75,11 +83,13 @@ export const TrustedLiveArenaView: React.FC = () => {
   const submitChoice = useCallback(async (choice: number) => {
     if (!attemptId || phase !== "active" || submittingRef.current) return;
     submittingRef.current = true;
+    const selectedAtMs = Date.now();
     setSelectedChoice(choice >= 0 ? choice : null);
     setPhase("submitting");
     setError(null);
     try {
       const response = await submitAttemptAnswer(attemptId, choice);
+      await waitForAnswerReveal(selectedAtMs);
       if (response.complete) {
         setPhase("complete");
       } else {
@@ -88,6 +98,7 @@ export const TrustedLiveArenaView: React.FC = () => {
         setPhase("transition");
       }
     } catch (cause) {
+      await waitForAnswerReveal(selectedAtMs);
       // The request may have reached the server even if its response was lost.
       // Delay the next question fetch so its server-authoritative timer starts
       // only after the transition has finished.
@@ -216,7 +227,7 @@ export const TrustedLiveArenaView: React.FC = () => {
         <div role="progressbar" aria-label="Question time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10"><div className={`h-full transition-[width] duration-100 motion-reduce:transition-none ${urgent ? "bg-red-400" : "bg-[#F3B76B]"}`} style={{ width: `${progress}%` }} /></div>
         <section className="my-auto mt-7 rounded-[28px] border border-white/10 bg-gradient-to-br from-[#183329] to-[#102019] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.25)] sm:p-9">
           <div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-full bg-[#F3B76B]/15 px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.16em] text-[#F3B76B]">{question.categoryTag}</span><span className="text-[11px] text-white/45">{phase === "submitting" ? "Locking your answer…" : "Select one answer"}</span></div>
-          <h2 className="mt-7 max-w-3xl font-display text-2xl font-bold leading-tight tracking-tight text-white sm:text-4xl">{question.prompt}</h2>
+          <h2 className="mt-7 max-w-3xl font-display text-[1.125rem] font-bold leading-tight tracking-tight text-white sm:text-[1.6875rem]">{question.prompt}</h2>
           <div className="mt-8 grid gap-3 sm:grid-cols-2">{question.options.map((option, index) => <button key={`${question.id}_${index}`} type="button" disabled={phase !== "active"} onClick={() => void submitChoice(index)} className={`group flex min-h-[76px] items-center gap-4 rounded-2xl border px-4 py-4 text-left text-sm font-semibold text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3B76B] disabled:cursor-not-allowed disabled:opacity-70 sm:px-5 ${selectedChoice === index ? "border-[#F3B76B] bg-[#F3B76B]/15 ring-2 ring-[#F3B76B]/40" : "border-white/10 bg-white/[0.045] hover:-translate-y-0.5 hover:border-[#F3B76B]/70 hover:bg-[#F3B76B]/[0.08]"}` }><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border font-mono text-xs font-black ${selectedChoice === index ? "border-[#F3B76B] bg-[#F3B76B] text-[#172D29]" : "border-white/10 bg-black/20 text-[#F3B76B] group-hover:border-[#F3B76B]/60"}`}>{selectedChoice === index ? <Check className="h-4 w-4" /> : String.fromCharCode(65 + index)}</span><span className="min-w-0 break-words leading-6">{option}</span></button>)}</div>
           {phase === "submitting" && <p role="status" className="mt-5 text-xs text-[#F3B76B]">{selectedChoice === null ? "Time expired. Recording your unanswered response…" : `Option ${String.fromCharCode(65 + selectedChoice)} selected. Your response is locked while the server confirms it.`}</p>}
         </section>
