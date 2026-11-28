@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Lock, Shield, Users, RefreshCw } from 'lucide-react';
+import { Lock, Shield, Users } from 'lucide-react';
 import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
 import type { AuditLogEntry } from '../types/domain';
@@ -209,7 +209,7 @@ export const AdminConsoleView: React.FC = () => {
           <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">{isAdmin ? "Administration Console" : isReviewer ? "Independent Review Workspace" : "Moderation Workspace"}</h1>
           <p className="mt-1 text-xs text-neutral-500">{isAdmin ? "Privileged account governance, moderation and audit records from the trusted API." : isReviewer ? "Independently review canonical question versions. Answer keys and administrative controls remain restricted." : "Review and decide custom category proposals. Administrative records remain restricted."}</p>
         </div>
-        {!isReviewer && <button type="button" onClick={() => void refresh()} disabled={busy} className="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium dark:border-neutral-700"><RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> Refresh records</button>}
+
       </header>
 
       {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
