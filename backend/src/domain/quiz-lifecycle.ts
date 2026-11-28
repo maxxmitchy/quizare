@@ -118,7 +118,7 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
     if (!(["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"] as string[]).includes(String(item.difficulty))) return { ok: false, message: `Question ${i + 1}: invalid difficulty.` };
     if (item.timerSeconds !== undefined && !isInt(item.timerSeconds, 5, 10)) return { ok: false, message: `Question ${i + 1}: timer override must be between 5 and 10 seconds.` };
     if (!isInt(item.correctOptionIndex, 0, item.options.length - 1)) return { ok: false, message: `Question ${i + 1}: correct answer must reference an existing option.` };
-    if (!isText(item.explanation, 0, 800)) return { ok: false, message: `Question ${i + 1}: explanation is required and must be 800 characters or fewer.` };
+    if (!isText(item.explanation, 0, 4000)) return { ok: false, message: `Question ${i + 1}: explanation is required and must be 4,000 characters or fewer.` };
     if (!isText(item.sourceReference, 1, 280)) return { ok: false, message: `Question ${i + 1}: source reference is required.` };
   }
   const value = q as unknown as CreateQuizInput;
