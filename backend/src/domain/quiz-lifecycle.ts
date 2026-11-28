@@ -114,7 +114,7 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
       try { const imageUrl = new URL(item.imageUrl); if (imageUrl.protocol !== "https:") return { ok: false, message: `Question ${i + 1}: image URL must use HTTPS.` }; }
       catch { return { ok: false, message: `Question ${i + 1}: image URL is invalid.` }; }
     }
-    if (!Array.isArray(item.options) || item.options.length < 2 || item.options.length > 6 || !item.options.every((o) => isText(o, 1, 240)) || new Set(item.options.map((o) => String(o).trim().toLowerCase())).size !== item.options.length) return { ok: false, message: `Question ${i + 1}: provide 2–6 distinct non-empty options.` };
+    if (!Array.isArray(item.options) || item.options.length < 2 || item.options.length > 6 || !item.options.every((o) => isText(o, 1, 300)) || new Set(item.options.map((o) => String(o).trim().toLowerCase())).size !== item.options.length) return { ok: false, message: `Question ${i + 1}: provide 2–6 distinct non-empty options.` };
     if (!(["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"] as string[]).includes(String(item.difficulty))) return { ok: false, message: `Question ${i + 1}: invalid difficulty.` };
     if (item.timerSeconds !== undefined && !isInt(item.timerSeconds, 5, 10)) return { ok: false, message: `Question ${i + 1}: timer override must be between 5 and 10 seconds.` };
     if (!isInt(item.correctOptionIndex, 0, item.options.length - 1)) return { ok: false, message: `Question ${i + 1}: correct answer must reference an existing option.` };
