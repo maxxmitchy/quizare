@@ -31,7 +31,10 @@ const QuizareShell: React.FC = () => {
         quizzes,
       })
     : null;
-  const hasLiveRegistration = activeView !== 'live-arena' || registrations.some(
+  const isAdminPreview = activeView === 'live-arena' && Boolean(
+    currentUser?.roles.includes('ADMIN') && quizzes.some((quiz) => quiz.id === selectedQuizId),
+  );
+  const hasLiveRegistration = activeView !== 'live-arena' || isAdminPreview || registrations.some(
     (registration) => registration.quizId === selectedQuizId && registration.userId === currentUser?.uid,
   );
   const accessReason = access?.allowed === false ? access.reason : null;
