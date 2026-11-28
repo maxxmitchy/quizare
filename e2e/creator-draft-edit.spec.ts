@@ -15,7 +15,8 @@ async function enterCreatorStudio(page: Page): Promise<void> {
     await mobileNavigation.getByRole('button', { name: 'Create', exact: true }).click();
   } else {
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Primary navigation' })
+      .getByRole('button', { name: 'Create', exact: true }).click();
   }
   await expect(page.getByRole('heading', { name: 'Create a challenge' })).toBeVisible();
 }
