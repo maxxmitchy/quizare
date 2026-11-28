@@ -35,7 +35,10 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     const quizRef = adminDb.collection("quizzes").doc(quizId);
     const registrationRef = adminDb.collection("quiz_registrations").doc(`reg_${quizId}_${uid}`);
     const profileRef = adminDb.collection("users").doc(uid);
-    const isAdmin = req.firebaseUser?.admin === true || (Array.isArray(req.firebaseUser?.roles) && req.firebaseUser.roles.includes("ADMIN"));
+    const isAdmin = req.firebaseUser?.admin === true ||
+      (Array.isArray(req.firebaseUser?.roles) && req.firebaseUser.roles.includes("ADMIN")) ||
+      profileSnapshot.data()?.admin === true ||
+      (Array.isArray(profileSnapshot.data()?.roles) && profileSnapshot.data()!.roles.includes("ADMIN"));
     const attemptId = `att_${createHash("sha256").update(`${quizId}:${uid}`).digest("hex").slice(0, 40)}`;
     const attemptRef = adminDb.collection("quiz_attempts").doc(attemptId);
 
