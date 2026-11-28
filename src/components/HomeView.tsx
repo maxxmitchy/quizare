@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, ArrowUpRight, CheckCircle2, Clock3, Flame, Play, ShieldCheck, Sparkles, Trophy, Users } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { ArrowRight, ArrowUpRight, CheckCircle2, Clock3, Play, ShieldCheck, Sparkles, Trophy, Users } from 'lucide-react';
 import { formatMinorCurrency } from '../config/brand';
 import { calculateFeeBreakdown } from '../domain/payments';
 import { useQuizare } from '../services/QuizareContext';
@@ -139,7 +139,6 @@ export const HomeView: React.FC = () => {
           <div className="relative mx-auto w-full max-w-[480px] lg:ml-auto">
             <div className="absolute -inset-5 rounded-[2rem] border border-[#F3B76B]/15 rotate-3" />
             <div className="relative overflow-hidden rounded-[1.8rem] border border-white/15 bg-[#0D1B17] p-4 shadow-2xl shadow-black/40 sm:p-5">
-              <div className="flex items-center justify-between border-b border-white/10 pb-4"><div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.17em] text-[#F3B76B]"><Flame className="h-4 w-4" /> Featured challenges</div><span className="rounded-full bg-white/10 px-2.5 py-1 text-[8px] font-bold uppercase tracking-wider text-white/65">Auto preview</span></div>
               <FeaturedQuizCard quiz={featured} onOpen={(quizId) => navigate('quiz-details', quizId)} onBrowse={() => navigate('discover')} />
             </div>
             <div className="absolute -bottom-6 -left-5 hidden items-center gap-3 rounded-xl border border-white/10 bg-[#203C33] px-4 py-3 shadow-xl sm:flex"><div className="grid h-9 w-9 place-items-center rounded-lg bg-[#F3B76B]/15 text-[#F3B76B]"><Clock3 className="h-4 w-4" /></div><div><p className="text-[10px] font-bold text-white">Beat the clock</p><p className="text-[9px] text-white/45">Every second counts</p></div></div>
