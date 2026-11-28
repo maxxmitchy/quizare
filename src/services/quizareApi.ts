@@ -127,6 +127,7 @@ export async function startCompetitionAttempt(quizId: string): Promise<{
   currentQuestionIndex: number;
   questionCount: number;
   resumed?: boolean;
+  isAdminPreview?: boolean;
 }> {
   return apiRequest(`/v1/attempts/quizzes/${encodeURIComponent(quizId)}/start`, {
     method: "POST",
