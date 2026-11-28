@@ -262,7 +262,7 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
   return <section className="space-y-5">
     <header className="flex items-start justify-between gap-3">
       <div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A672F] dark:text-[#F3B76B]">QUIZARE / MASTER QUESTION POOL</p><h2 className="mt-1 font-display text-2xl font-semibold">Canonical question operations</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-neutral-500">Create sourced questions, preserve immutable versions, obtain independent review, and publish only approved content with traceable rights.</p></div>
-      <button type="button" onClick={() => void refresh()} disabled={busy} aria-label="Refresh question pool" title="Refresh question pool" className="mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-neutral-200 bg-white text-[#172D29] transition hover:bg-neutral-50 disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white"><RefreshCw className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"} /></button>
+      
     </header>
     {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
     {success && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{success}</div>}
