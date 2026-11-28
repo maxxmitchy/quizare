@@ -467,6 +467,12 @@ export interface ApiAdminTransaction {
   id: string; quizId: string; userId: string; provider: string; status: string;
   reference: string; amountMinor: number; currency: string; createdAtMs: number;
 }
+export async function setHomepageFeaturedQuiz(quizId: string | null): Promise<{ message: string }> {
+  return apiRequest("/v1/admin/homepage/featured-quiz", {
+    method: "PATCH",
+    body: JSON.stringify({ quizId }),
+  });
+}
 export async function fetchAdminTransactions(): Promise<ApiAdminTransaction[]> {
   return (await apiRequest<{ transactions: ApiAdminTransaction[] }>("/v1/admin/transactions")).transactions;
 }

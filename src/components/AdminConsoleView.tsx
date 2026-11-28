@@ -5,7 +5,7 @@ import { useQuizare } from '../services/QuizareContext';
 import type { AuditLogEntry } from '../types/domain';
 import { MasterQuestionAdminPanel } from './MasterQuestionAdminPanel';
 import {
-  fetchAdminUsers, updateMemberRoles, setMemberSuspension, fetchCategoryProposals,
+  fetchAdminUsers, updateMemberRoles, setMemberSuspension, fetchCategoryProposals, setHomepageFeaturedQuiz,
   decideCategoryProposal, fetchAdminAuditHistory,
   fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, enableProgression, processFinalizedQuizProgression, fetchProgressionAccount, adjustProgressionPoints, reverseProgressionAward, type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset,
 } from '../services/quizareApi';
@@ -15,12 +15,12 @@ type ManagedRole = ApiAdminUser['roles'][number];
 const MANAGED_ROLES: ManagedRole[] = ['REVIEWER', 'MODERATOR', 'ADMIN'];
 
 export const AdminConsoleView: React.FC = () => {
-  const { currentUser, isFirebaseAuthenticated, setAuthModalOpen } = useQuizare();
+  const { currentUser, quizzes, isFirebaseAuthenticated, setAuthModalOpen } = useQuizare();
   const currentUserId = currentUser?.uid ?? null;
   const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
   const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
   const isReviewer = isFirebaseAuthenticated && (currentUser?.roles.includes('REVIEWER') ?? false) && !isModerator && !isAdmin;
-  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions'>(isReviewer ? 'master-questions' : 'users');
+  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage'>(isReviewer ? 'master-questions' : 'users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
@@ -38,6 +38,9 @@ export const AdminConsoleView: React.FC = () => {
   const [reversalReason, setReversalReason] = useState('');
   const [reversalRequestKey, setReversalRequestKey] = useState('');
   const [progressionMessage, setProgressionMessage] = useState('');
+  const [featuredQuizId, setFeaturedQuizId] = useState('');
+  const [featuredQuizMessage, setFeaturedQuizMessage] = useState('');
+  const [featuredQuizBusy, setFeaturedQuizBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -67,6 +70,10 @@ export const AdminConsoleView: React.FC = () => {
   useEffect(() => {
     if (isFirebaseAuthenticated && currentUserId && (isAdmin || isModerator)) void refresh();
   }, [currentUserId, isAdmin, isModerator, isFirebaseAuthenticated, refresh]);
+
+  useEffect(() => {
+    setFeaturedQuizId(quizzes.find((quiz) => quiz.featuredOnHome)?.id ?? '');
+  }, [quizzes]);
 
   useEffect(() => {
     if (isReviewer) setTab('master-questions');
@@ -190,6 +197,7 @@ export const AdminConsoleView: React.FC = () => {
     { id: 'transactions' as const, label: `Ledger (${transactions.length})` },
     { id: 'audit' as const, label: `Audit history (${audit.length})` },
     { id: 'progression' as const, label: 'Progression' },
+    { id: 'homepage' as const, label: 'Homepage feature' },
     { id: 'master-questions' as const, label: 'Master question pool' },
   ] : isReviewer ? [{ id: 'master-questions' as const, label: 'Master question review' }] : [categoryTab];
 
@@ -215,6 +223,33 @@ export const AdminConsoleView: React.FC = () => {
         <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><span className="text-neutral-500">Platform fee</span><p className="mt-1 font-semibold">{(BRAND_CONFIG.platformRules.defaultPlatformFeeBps / 100).toFixed(2)}%</p></div>
         <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><span className="text-neutral-500">Payment mode</span><p className="mt-1 font-semibold text-amber-700 dark:text-amber-400">Sandbox</p></div>
       </section>}
+
+      {tab === 'homepage' && isAdmin && (() => {
+        const eligibleQuizzes = quizzes.filter((quiz) => quiz.visibility === 'PUBLIC' && ['REGISTRATION_OPEN', 'LIVE'].includes(quiz.status) && quiz.reviewerApproved && quiz.moderatorApproved);
+        const selectedQuiz = eligibleQuizzes.find((quiz) => quiz.id === featuredQuizId);
+        const saveFeaturedQuiz = async () => {
+          setFeaturedQuizBusy(true); setFeaturedQuizMessage(''); setError('');
+          try {
+            const result = await setHomepageFeaturedQuiz(featuredQuizId || null);
+            setFeaturedQuizMessage(result.message);
+          } catch (cause) {
+            setError(cause instanceof Error ? cause.message : 'Unable to update the homepage featured quiz.');
+          } finally { setFeaturedQuizBusy(false); }
+        };
+        return <section className="max-w-2xl space-y-4 rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
+          <div><h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Homepage featured quiz</h2><p className="mt-1 text-xs leading-5 text-neutral-500">Choose the single competition displayed in the homepage hero. Only public quizzes approved by both review and moderation are eligible. Saving a new choice replaces the previous feature.</p></div>
+          <label className="block space-y-2 text-xs font-medium"><span className="text-neutral-600 dark:text-neutral-300">Featured competition</span>
+            <select value={featuredQuizId} onChange={(event) => setFeaturedQuizId(event.target.value)} className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-3 text-xs dark:border-neutral-700">
+              <option value="">Automatic selection (no manual feature)</option>
+              {eligibleQuizzes.map((quiz) => <option key={quiz.id} value={quiz.id}>{quiz.title} · {quiz.status.replaceAll('_', ' ')}</option>)}
+            </select>
+          </label>
+          {selectedQuiz && <div className="rounded-lg bg-neutral-50 p-3 text-xs dark:bg-neutral-900"><p className="font-semibold text-neutral-900 dark:text-white">{selectedQuiz.title}</p><p className="mt-1 text-neutral-500">{selectedQuiz.categoryName} · {selectedQuiz.questionCount} questions · {selectedQuiz.status.replaceAll('_', ' ')}</p></div>}
+          {featuredQuizMessage && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{featuredQuizMessage}</p>}
+          <div className="flex justify-end"><button type="button" disabled={featuredQuizBusy} onClick={() => void saveFeaturedQuiz()} className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{featuredQuizBusy ? 'Saving…' : 'Save homepage feature'}</button></div>
+          {!eligibleQuizzes.length && <p className="text-xs text-neutral-500">No eligible public quizzes are available to feature yet.</p>}
+        </section>;
+      })()}
 
       {tab === 'master-questions' && <MasterQuestionAdminPanel isAdmin={isAdmin} isReviewer={isReviewer} />}
 
