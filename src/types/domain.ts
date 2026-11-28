@@ -141,6 +141,7 @@ export interface Quiz {
   questionFlags: QuestionFlag[];
   createdAtMs: number;
   updatedAtMs: number;
+  featuredOnHome?: boolean;
 }
 
 export interface QuizRegistration {
