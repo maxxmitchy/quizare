@@ -52,6 +52,15 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(validateCreateQuizInput(input, "creator-1").ok, false);
   });
 
+  it("accepts canonical explanations up to 4,000 characters and rejects longer explanations", () => {
+    const input = validInput();
+    input.questions[0]!.explanation = "E".repeat(4000);
+    assert.equal(validateCreateQuizInput(input, "creator-1").ok, true);
+
+    input.questions[0]!.explanation = "E".repeat(4001);
+    assert.equal(validateCreateQuizInput(input, "creator-1").ok, false);
+  });
+
   it("rejects creators appointing themselves", () => {
     const input = validInput();
     input.reviewerId = "creator-1";
