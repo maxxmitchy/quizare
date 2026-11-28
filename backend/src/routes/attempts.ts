@@ -7,6 +7,7 @@ import { adminDb } from "../firebase.js";
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
 import { canParticipantViewResult } from "../domain/result-visibility.js";
 import { resolveQuestionTimerSeconds } from "../domain/quiz-lifecycle.js";
+import { attemptCollectionName, hasAdminPreviewAccess, isAdminPreviewAttemptId } from "../domain/admin-preview.js";
 
 export const attemptsRouter = Router();
 attemptsRouter.use(requireAuth, requireVerifiedEmail);
@@ -17,10 +18,7 @@ const fail = (res: import("express").Response, status: number, code: string, mes
 const answerDocumentId = (attemptId: string, questionId: string) =>
   `answer_${createHash("sha256").update(`${attemptId}:${questionId}`).digest("hex").slice(0, 48)}`;
 
-const isAdminPreviewAttempt = (attemptId: string) => attemptId.startsWith("preview_att_");
-const attemptRefFor = (attemptId: string) => adminDb
-  .collection(isAdminPreviewAttempt(attemptId) ? "quiz_preview_attempts" : "quiz_attempts")
-  .doc(attemptId);
+const attemptRefFor = (attemptId: string) => adminDb.collection(attemptCollectionName(attemptId)).doc(attemptId);
 
 function shuffled<T>(items: T[]): T[] {
   const result = [...items];
@@ -44,8 +42,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     const [initialQuizSnapshot, registrationSnapshot, profileSnapshot] = await Promise.all([
       quizRef.get(), registrationRef.get(), profileRef.get(),
     ]);
-    const isAdmin = req.firebaseUser?.admin === true ||
-      (Array.isArray(req.firebaseUser?.roles) && req.firebaseUser.roles.includes("ADMIN"));
+    const isAdmin = hasAdminPreviewAccess(req.firebaseUser);
     if (!initialQuizSnapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
     const isAdminPreview = isAdmin;
     const attemptId = `${isAdminPreview ? "preview_att" : "att"}_${createHash("sha256").update(`${quizId}:${uid}`).digest("hex").slice(0, 40)}`;
@@ -391,7 +388,7 @@ attemptsRouter.get("/:attemptId/result", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
     const attemptId = String(req.params.attemptId ?? "");
-    if (isAdminPreviewAttempt(attemptId)) return fail(res, 404, "ATTEMPT_NOT_FOUND", "Admin preview sessions do not have official results.");
+    if (isAdminPreviewAttemptId(attemptId)) return fail(res, 404, "ATTEMPT_NOT_FOUND", "Admin preview sessions do not have official results.");
     const attemptSnapshot = await adminDb.collection("quiz_attempts").doc(attemptId).get();
     if (!attemptSnapshot.exists || attemptSnapshot.data()?.userId !== uid) return fail(res, 404, "ATTEMPT_NOT_FOUND", "Competition attempt not found.");
     const attempt = attemptSnapshot.data()!;
