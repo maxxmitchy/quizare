@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ArrowUpRight, CheckCircle2, Clock3, Flame, Play, ShieldCheck, Sparkles, Trophy, Users } from 'lucide-react';
 import { formatMinorCurrency } from '../config/brand';
 import { calculateFeeBreakdown } from '../domain/payments';
@@ -50,6 +50,72 @@ const HomeChallengeCard: React.FC<{ quiz: Quiz; onOpen: () => void }> = ({ quiz,
   );
 };
 
+
+
+const RotatingChallengePreview: React.FC<{
+  quizzes: Quiz[];
+  categories: { id: string; name: string }[];
+  onOpen: (quizId: string) => void;
+  onBrowse: () => void;
+  compact?: boolean;
+}> = ({ quizzes, categories, onOpen, onBrowse, compact = false }) => {
+  const slideCount = quizzes.length || categories.length;
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [quizzes.length, categories.length]);
+
+  useEffect(() => {
+    if (slideCount < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const interval = window.setInterval(() => {
+      setActiveIndex((current) => (current + 1) % slideCount);
+    }, 7000);
+    return () => window.clearInterval(interval);
+  }, [slideCount]);
+
+  const quiz = quizzes.length ? quizzes[activeIndex % quizzes.length] : null;
+  const category = !quiz && categories.length ? categories[activeIndex % categories.length] : null;
+  const isJoinable = quiz?.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved && quiz.moderatorApproved;
+  const isLive = quiz?.status === 'LIVE';
+
+  return (
+    <div className={'relative overflow-hidden rounded-[1.4rem] border border-white/15 bg-[#10211C] ' + (compact ? 'min-h-[210px] p-5 sm:p-6' : 'min-h-[330px] p-6 sm:p-8')}>
+      <div key={quiz?.id ?? category?.id ?? 'empty'} className="quizare-page-turn relative flex h-full min-h-[inherit] flex-col justify-between">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.17em] text-[#F3B76B]"><Sparkles className="h-4 w-4" />{quiz ? 'Challenge preview' : category ? 'Discipline spotlight' : 'The knowledge arena'}</div>
+          <span className="rounded-full bg-white/10 px-2.5 py-1 text-[8px] font-bold uppercase tracking-wider text-white/70">{quiz ? (isLive ? 'Live now' : isJoinable ? 'Registration open' : quiz.status.replace(/_/g, ' ')) : category ? 'Explore discipline' : 'Explore QUIZARE'}</span>
+        </div>
+        {quiz ? (
+          <button type="button" onClick={() => onOpen(quiz.id)} className="mt-7 block w-full text-left">
+            <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#F3B76B]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>
+            <h2 className="mt-2 max-w-xl break-words font-display text-2xl font-extrabold leading-tight text-white sm:text-3xl">{quiz.title}</h2>
+            <p className="mt-2 line-clamp-2 max-w-xl text-xs leading-5 text-white/65">{quiz.description || 'A focused knowledge challenge. Explore the competition details and see what is involved.'}</p>
+            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[10px] text-white/65">
+              <span>{quiz.questionCount} questions</span><span>{quiz.registeredCount.toLocaleString()} joined</span><span>{quiz.entryFeeMinor === 0 ? 'Free entry' : formatMinorCurrency(quiz.entryFeeMinor, quiz.currency) + ' entry'}</span>
+            </div>
+          </button>
+        ) : category ? (
+          <div className="mt-7">
+            <p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#F3B76B]">A world of knowledge to explore</p>
+            <h2 className="mt-2 max-w-xl break-words font-display text-2xl font-extrabold leading-tight text-white sm:text-3xl">{category.name}</h2>
+            <p className="mt-2 max-w-xl text-xs leading-5 text-white/65">Discover challenges, test what you know, and find your next competition in this discipline.</p>
+          </div>
+        ) : (
+          <div className="mt-7">
+            <h2 className="font-display text-2xl font-extrabold text-white">Your next challenge starts here.</h2>
+            <p className="mt-2 text-xs leading-5 text-white/65">New competitions will appear here as soon as they are ready to be shared.</p>
+          </div>
+        )}
+        <div className="mt-6 flex items-center justify-between gap-3">
+          <button type="button" onClick={quiz ? () => onOpen(quiz.id) : onBrowse} className="inline-flex items-center gap-2 rounded-xl bg-[#F3B76B] px-4 py-3 text-xs font-extrabold text-[#172D29] transition hover:bg-[#F8C987]">{quiz ? (isLive ? 'Enter arena' : isJoinable ? 'Join challenge' : 'View challenge') : 'Browse challenges'} <ArrowUpRight className="h-4 w-4" /></button>
+          {slideCount > 1 && <div className="flex items-center gap-1.5" aria-label={`Preview ${activeIndex + 1} of ${slideCount}`}>{Array.from({ length: slideCount }).slice(0, 5).map((_, index) => <span key={index} className={'h-1.5 rounded-full transition-all ' + (index === activeIndex % slideCount ? 'w-5 bg-[#F3B76B]' : 'w-1.5 bg-white/30')} />)}</div>}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const HomeView: React.FC = () => {
   const { quizzes, categories, leaderboardsByQuiz, navigate, currentUser, setAuthModalOpen } = useQuizare();
   const publicQuizzes = useMemo(() => quizzes.filter((quiz) =>
@@ -58,8 +124,13 @@ export const HomeView: React.FC = () => {
   ), [quizzes]);
   const liveQuizzes = publicQuizzes.filter((quiz) => quiz.status === 'LIVE');
   const openQuizzes = publicQuizzes.filter((quiz) => quiz.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved && quiz.moderatorApproved);
-  const featured = liveQuizzes[0] ?? openQuizzes[0] ?? null;
+  const previewQuizzes = [...publicQuizzes].sort((a, b) => {
+    const priority = (quiz: Quiz) => quiz.status === 'LIVE' ? 0 : quiz.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved && quiz.moderatorApproved ? 1 : quiz.status === 'PUBLISHED' || quiz.status === 'APPROVED' ? 2 : 3;
+    return priority(a) - priority(b) || b.updatedAtMs - a.updatedAtMs;
+  });
+  const featured = liveQuizzes[0] ?? openQuizzes[0] ?? previewQuizzes[0] ?? null;
   const challenges = [...liveQuizzes, ...openQuizzes].filter((quiz, index, rows) => rows.findIndex((item) => item.id === quiz.id) === index && quiz.id !== featured?.id).slice(0, 4);
+  const challengePreviews = previewQuizzes.filter((quiz) => quiz.id !== featured?.id).slice(0, 5);
   const approvedCategories = categories.filter((category) => category.moderationStatus === 'APPROVED');
   const latestFinalizedQuiz = quizzes
     .filter((quiz) => quiz.visibility === 'PUBLIC' && quiz.status === 'RESULTS_FINALIZED')
@@ -104,7 +175,7 @@ export const HomeView: React.FC = () => {
                   <div className="mt-4 flex items-center justify-between rounded-xl bg-[#F3B76B] px-4 py-3 text-xs font-extrabold text-[#172D29]"><span>{featured.status === 'LIVE' ? 'Enter the arena' : 'Challenge briefing'}</span><ArrowUpRight className="h-4 w-4" /></div>
                 </button>
               ) : (
-                <div className="flex min-h-[330px] flex-col items-center justify-center px-6 text-center"><Trophy className="h-12 w-12 text-[#F3B76B]" strokeWidth={1.2} /><h2 className="mt-5 font-display text-xl font-bold">Your next match starts here.</h2><p className="mt-2 text-xs leading-6 text-white/55">Explore the arena and be ready when a new competition opens.</p><button type="button" onClick={() => navigate('discover')} className="mt-5 rounded-lg bg-[#F3B76B] px-4 py-2.5 text-xs font-extrabold text-[#172D29]">Browse challenges</button></div>
+                <RotatingChallengePreview quizzes={previewQuizzes} categories={approvedCategories} onOpen={(quizId) => navigate('quiz-details', quizId)} onBrowse={() => navigate('discover')} />
               )}
             </div>
             <div className="absolute -bottom-6 -left-5 hidden items-center gap-3 rounded-xl border border-white/10 bg-[#203C33] px-4 py-3 shadow-xl sm:flex"><div className="grid h-9 w-9 place-items-center rounded-lg bg-[#F3B76B]/15 text-[#F3B76B]"><Clock3 className="h-4 w-4" /></div><div><p className="text-[10px] font-bold text-white">Beat the clock</p><p className="text-[9px] text-white/45">Every second counts</p></div></div>
@@ -114,7 +185,7 @@ export const HomeView: React.FC = () => {
 
       <section className="mx-auto max-w-[1240px] space-y-10 px-5 py-16 sm:px-8 lg:px-10 lg:py-20">
         <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#9A672F] dark:text-[#F3B76B]">Choose your arena</p><h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">Challenges worth showing up for.</h2></div><button type="button" onClick={() => navigate('discover')} className="inline-flex items-center gap-2 text-xs font-extrabold text-[#8A592A] hover:gap-3 dark:text-[#F3B76B]">All challenges <ArrowRight className="h-4 w-4" /></button></div>
-        {challenges.length ? <div className="grid gap-3 lg:grid-cols-2">{challenges.map((quiz) => <HomeChallengeCard key={quiz.id} quiz={quiz} onOpen={() => navigate('quiz-details', quiz.id)} />)}</div> : <div className="rounded-2xl border border-dashed border-[#172D29]/20 bg-white/70 px-6 py-9 text-center dark:border-white/10 dark:bg-white/[0.02]"><Sparkles className="mx-auto h-6 w-6 text-[#B7834B]" /><p className="mt-3 font-display text-base font-bold">The next challenge is taking shape.</p><p className="mt-1 text-xs text-neutral-500">Explore the lobby to see all available competitions.</p><button type="button" onClick={() => navigate('discover')} className="mt-4 text-xs font-extrabold text-[#8A592A] dark:text-[#F3B76B]">Enter challenge lobby <ArrowRight className="ml-1 inline h-3 w-3" /></button></div>}
+        {challenges.length ? <div className="grid gap-3 lg:grid-cols-2">{challenges.map((quiz) => <HomeChallengeCard key={quiz.id} quiz={quiz} onOpen={() => navigate('quiz-details', quiz.id)} />)}</div> : <RotatingChallengePreview quizzes={challengePreviews} categories={approvedCategories} onOpen={(quizId) => navigate('quiz-details', quizId)} onBrowse={() => navigate('discover')} compact />}
       </section>
 
       <section className="border-y border-[#172D29]/10 bg-[#EDEFE7] dark:border-white/10 dark:bg-[#111713]">
