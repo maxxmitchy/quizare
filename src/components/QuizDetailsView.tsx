@@ -165,6 +165,18 @@ export const QuizDetailsView: React.FC = () => {
 
             {/* Primary Actions */}
             <div className="space-y-2.5 pt-1">
+              {currentUser?.roles.includes('ADMIN') && (
+                <div className="space-y-2 rounded-xl border border-[#D9A45F]/40 bg-[#F3B76B]/10 p-3 dark:border-[#F3B76B]/25">
+                  <button
+                    type="button"
+                    onClick={() => navigate('live-arena', quiz.id)}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23443D] dark:bg-[#F3B76B] dark:text-[#172D29]"
+                  >
+                    <Play className="h-4 w-4" /> Preview as Participant
+                  </button>
+                  <p className="text-center text-[10px] leading-4 text-[#68451F] dark:text-[#F3B76B]">Admin-only test session. No entry fee, official attempt, score, ranking or competition statistics.</p>
+                </div>
+              )}
               {quiz.status === 'RESULTS_FINALIZED' ? (
                 <button
                   type="button"
