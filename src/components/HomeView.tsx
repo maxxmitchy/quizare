@@ -81,8 +81,10 @@ const RotatingChallengePreview: React.FC<{
   const isLive = quiz?.status === 'LIVE';
 
   return (
-    <div onMouseEnter={() => setIsPaused(true)} onMouseLeave={() => setIsPaused(false)} onFocusCapture={() => setIsPaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsPaused(false); }} className={'relative overflow-hidden rounded-[1.4rem] border border-white/15 bg-[#10211C] ' + (compact ? 'min-h-[210px] p-5 sm:p-6' : 'min-h-[330px] p-6 sm:p-8')}>
-      <div key={quiz?.id ?? category?.id ?? 'empty'} className="quizare-page-turn relative flex h-full min-h-[inherit] flex-col justify-between">
+    <div onMouseEnter={() => setIsPaused(true)} onMouseLeave={() => setIsPaused(false)} onFocusCapture={() => setIsPaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsPaused(false); }} className={'relative isolate overflow-hidden rounded-[1.4rem] border border-white/15 bg-[#10211C] ' + (compact ? 'min-h-[210px] p-5 sm:p-6' : 'min-h-[330px] p-6 sm:p-8')}>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-7 bottom-3 rounded-[1.1rem] bg-[#294A41]/80 opacity-70 blur-[3px]" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-5 top-5 bottom-5 rounded-[1.1rem] bg-[#203C33] opacity-90 blur-[1.5px]" />
+      <div key={quiz?.id ?? category?.id ?? 'empty'} className="quizare-page-turn relative z-10 flex h-full min-h-[inherit] flex-col justify-between rounded-[1.1rem] bg-[#10211C] p-4 shadow-xl shadow-black/20 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.17em] text-[#F3B76B]"><Sparkles className="h-4 w-4" />{quiz ? 'Challenge preview' : category ? 'Discipline spotlight' : 'The knowledge arena'}</div>
           <span className="rounded-full bg-white/10 px-2.5 py-1 text-[8px] font-bold uppercase tracking-wider text-white/70">{quiz ? (isLive ? 'Live now' : isJoinable ? 'Registration open' : quiz.status.replace(/_/g, ' ')) : category ? 'Explore discipline' : 'Explore QUIZARE'}</span>
@@ -167,7 +169,7 @@ export const HomeView: React.FC = () => {
           </div>
           <div className="relative mx-auto w-full max-w-[480px] lg:ml-auto">
             <div className="absolute -inset-5 rounded-[2rem] border border-[#F3B76B]/15 rotate-3" />
-            <div className="relative overflow-hidden rounded-[1.8rem] border border-white/15 bg-[#0D1B17]/85 p-4 shadow-2xl shadow-black/40 backdrop-blur-md sm:p-5">
+            <div className="relative overflow-hidden rounded-[1.8rem] border border-white/15 bg-[#0D1B17] p-4 shadow-2xl shadow-black/40 sm:p-5">
               <div className="flex items-center justify-between border-b border-white/10 pb-4"><div className="flex items-center gap-2 text-[9px] font-black uppercase tracking-[0.17em] text-[#F3B76B]"><Flame className="h-4 w-4" /> Featured challenges</div><span className="rounded-full bg-white/10 px-2.5 py-1 text-[8px] font-bold uppercase tracking-wider text-white/65">Auto preview</span></div>
               <RotatingChallengePreview quizzes={previewQuizzes} categories={approvedCategories} onOpen={(quizId) => navigate('quiz-details', quizId)} onBrowse={() => navigate('discover')} />
             </div>
