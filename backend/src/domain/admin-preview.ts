@@ -4,8 +4,9 @@ export interface AdminPreviewIdentity {
 }
 
 /** Only trusted Firebase custom claims grant administrator preview access. */
-export function hasAdminPreviewAccess(identity: AdminPreviewIdentity | undefined): boolean {
-  return identity?.admin === true || (Array.isArray(identity?.roles) && identity.roles.includes("ADMIN"));
+export function hasAdminPreviewAccess<T extends object>(identity: T | undefined): boolean {
+  const claims = identity as (AdminPreviewIdentity & { admin?: unknown; roles?: unknown }) | undefined;
+  return claims?.admin === true || (Array.isArray(claims?.roles) && claims.roles.includes("ADMIN"));
 }
 
 export function isAdminPreviewAttemptId(attemptId: string): boolean {
