@@ -17,6 +17,11 @@ const fail = (res: import("express").Response, status: number, code: string, mes
 const answerDocumentId = (attemptId: string, questionId: string) =>
   `answer_${createHash("sha256").update(`${attemptId}:${questionId}`).digest("hex").slice(0, 48)}`;
 
+const isAdminPreviewAttempt = (attemptId: string) => attemptId.startsWith("preview_att_");
+const attemptRefFor = (attemptId: string) => adminDb
+  .collection(isAdminPreviewAttempt(attemptId) ? "quiz_preview_attempts" : "quiz_attempts")
+  .doc(attemptId);
+
 function shuffled<T>(items: T[]): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i -= 1) {
@@ -35,19 +40,16 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     const quizRef = adminDb.collection("quizzes").doc(quizId);
     const registrationRef = adminDb.collection("quiz_registrations").doc(`reg_${quizId}_${uid}`);
     const profileRef = adminDb.collection("users").doc(uid);
-    const attemptId = `att_${createHash("sha256").update(`${quizId}:${uid}`).digest("hex").slice(0, 40)}`;
-    const attemptRef = adminDb.collection("quiz_attempts").doc(attemptId);
 
     const [initialQuizSnapshot, registrationSnapshot, profileSnapshot] = await Promise.all([
       quizRef.get(), registrationRef.get(), profileRef.get(),
     ]);
     const isAdmin = req.firebaseUser?.admin === true ||
-      (Array.isArray(req.firebaseUser?.roles) && req.firebaseUser.roles.includes("ADMIN")) ||
-      profileSnapshot.data()?.admin === true ||
-      (Array.isArray(profileSnapshot.data()?.roles) && profileSnapshot.data()!.roles.includes("ADMIN"));
+      (Array.isArray(req.firebaseUser?.roles) && req.firebaseUser.roles.includes("ADMIN"));
     if (!initialQuizSnapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
-    const initialQuiz = initialQuizSnapshot.data()!;
-    const isAdminPreview = isAdmin && initialQuiz.creatorId === uid;
+    const isAdminPreview = isAdmin;
+    const attemptId = `${isAdminPreview ? "preview_att" : "att"}_${createHash("sha256").update(`${quizId}:${uid}`).digest("hex").slice(0, 40)}`;
+    const attemptRef = adminDb.collection(isAdminPreview ? "quiz_preview_attempts" : "quiz_attempts").doc(attemptId);
     if (!isAdminPreview && (!registrationSnapshot.exists || !["FREE_CONFIRMED", "VERIFIED_PAID"].includes(String(registrationSnapshot.data()?.paymentStatus)))) {
       return fail(res, 403, "REGISTRATION_REQUIRED", "A confirmed registration is required to enter this competition.");
     }
@@ -75,7 +77,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       quizSnapshot = await quizRef.get();
       quiz = quizSnapshot.data()!;
     }
-    if ((!isAdminPreview && quiz.status !== "LIVE") || (!isAdminPreview && Number(quiz.startTimeMs) > Date.now()) || (isAdminPreview && !["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS", "APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED", "LIVE"].includes(String(quiz.status)))) {
+    if (!isAdminPreview && (quiz.status !== "LIVE" || Number(quiz.startTimeMs) > Date.now())) {
       return fail(res, 409, "COMPETITION_NOT_LIVE", "This competition is not live yet.");
     }
 
@@ -99,7 +101,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     const questionOrder = shuffled(questions);
     await adminDb.runTransaction(async (tx) => {
       const [current, currentQuiz] = await Promise.all([tx.get(attemptRef), tx.get(quizRef)]);
-      if (!currentQuiz.exists || (!isAdminPreview && currentQuiz.data()?.status !== "LIVE") || (isAdminPreview && !["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS", "APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED", "LIVE"].includes(String(currentQuiz.data()?.status)))) {
+      if (!currentQuiz.exists || (!isAdminPreview && currentQuiz.data()?.status !== "LIVE")) {
         throw Object.assign(new Error("This competition has closed and is no longer accepting new attempts."), { status: 409, code: "COMPETITION_NOT_LIVE" });
       }
       if (current.exists) return;
@@ -117,14 +119,16 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
         updatedAt: FieldValue.serverTimestamp(),
         createdAt: FieldValue.serverTimestamp(),
       });
-      tx.create(adminDb.collection("audit_logs").doc(), {
-        actorId: uid,
-        actorName: String(profileSnapshot.data()?.displayName ?? "QUIZARE member"),
-        action: "ATTEMPT_STARTED",
-        targetId: quizId,
-        summary: "Participant entered the live competition arena.",
-        createdAt: FieldValue.serverTimestamp(),
-      });
+      if (!isAdminPreview) {
+        tx.create(adminDb.collection("audit_logs").doc(), {
+          actorId: uid,
+          actorName: String(profileSnapshot.data()?.displayName ?? "QUIZARE member"),
+          action: "ATTEMPT_STARTED",
+          targetId: quizId,
+          summary: "Participant entered the live competition arena.",
+          createdAt: FieldValue.serverTimestamp(),
+        });
+      }
     });
     const latest = await attemptRef.get();
     const data = latest.data()!;
@@ -134,6 +138,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       currentQuestionIndex: data.currentQuestionIndex,
       questionCount: questionOrder.length,
       resumed: false,
+      isAdminPreview,
     });
   } catch (error) {
     next(error);
@@ -143,7 +148,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
 attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const attemptRef = adminDb.collection("quiz_attempts").doc(String(req.params.attemptId ?? ""));
+    const attemptRef = attemptRefFor(String(req.params.attemptId ?? ""));
     const attemptSnapshot = await attemptRef.get();
     if (!attemptSnapshot.exists || attemptSnapshot.data()?.userId !== uid) return fail(res, 404, "ATTEMPT_NOT_FOUND", "Competition attempt not found.");
     const attempt = attemptSnapshot.data()!;
@@ -196,7 +201,7 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
 attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const attemptRef = adminDb.collection("quiz_attempts").doc(String(req.params.attemptId ?? ""));
+    const attemptRef = attemptRefFor(String(req.params.attemptId ?? ""));
     const selectedOptionIndex = req.body?.selectedOptionIndex;
     if (!Number.isInteger(selectedOptionIndex) || selectedOptionIndex < -1 || selectedOptionIndex > 5) {
       return fail(res, 400, "INVALID_ANSWER", "Select one of the available options or submit a timed-out answer.");
@@ -216,7 +221,7 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
 
       const quizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
       const questionRef = quizRef.collection("questions").doc(questionId);
-      const answerRef = adminDb.collection("quiz_answers").doc(answerDocumentId(attemptRef.id, questionId));
+      const answerRef = adminDb.collection(attempt.isAdminPreview === true ? "quiz_preview_answers" : "quiz_answers").doc(answerDocumentId(attemptRef.id, questionId));
       const [quizSnapshot, questionSnapshot, answerSnapshot] = await Promise.all([tx.get(quizRef), tx.get(questionRef), tx.get(answerRef)]);
       if (!quizSnapshot.exists || (!attempt.isAdminPreview && quizSnapshot.data()?.status !== "LIVE")) throw Object.assign(new Error("This competition is no longer live."), { status: 409, code: "COMPETITION_NOT_LIVE" });
       if (!questionSnapshot.exists) throw Object.assign(new Error("The active question is unavailable."), { status: 409, code: "QUESTION_UNAVAILABLE" });
@@ -367,13 +372,13 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
 attemptsRouter.post("/:attemptId/focus-loss", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const attemptRef = adminDb.collection("quiz_attempts").doc(String(req.params.attemptId ?? ""));
+    const attemptRef = attemptRefFor(String(req.params.attemptId ?? ""));
     await adminDb.runTransaction(async (tx) => {
       const snapshot = await tx.get(attemptRef);
       if (!snapshot.exists || snapshot.data()?.userId !== uid) {
         throw Object.assign(new Error("Competition attempt not found."), { status: 404, code: "ATTEMPT_NOT_FOUND" });
       }
-      if (snapshot.data()?.status !== "IN_PROGRESS") return;
+      if (snapshot.data()?.status !== "IN_PROGRESS" || snapshot.data()?.isAdminPreview === true) return;
       tx.update(attemptRef, { focusLossCount: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
     });
     return res.status(204).end();
@@ -385,7 +390,9 @@ attemptsRouter.post("/:attemptId/focus-loss", async (req, res, next) => {
 attemptsRouter.get("/:attemptId/result", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const attemptSnapshot = await adminDb.collection("quiz_attempts").doc(String(req.params.attemptId ?? "")).get();
+    const attemptId = String(req.params.attemptId ?? "");
+    if (isAdminPreviewAttempt(attemptId)) return fail(res, 404, "ATTEMPT_NOT_FOUND", "Admin preview sessions do not have official results.");
+    const attemptSnapshot = await adminDb.collection("quiz_attempts").doc(attemptId).get();
     if (!attemptSnapshot.exists || attemptSnapshot.data()?.userId !== uid) return fail(res, 404, "ATTEMPT_NOT_FOUND", "Competition attempt not found.");
     const attempt = attemptSnapshot.data()!;
     const quizSnapshot = await adminDb.collection("quizzes").doc(String(attempt.quizId)).get();
