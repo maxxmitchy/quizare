@@ -88,6 +88,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
   const actors: Actor[] = [];
   const contexts: BrowserContext[] = [];
   const quizIdHolder: { value: string } = { value: '' };
+  const masterQuestionFixture: { id?: string; fingerprint?: string } = {};
   const categoryId = `cat_role_acceptance_${suffix}`;
   const title = `Role Acceptance ${suffix}`;
   const viewport = testInfo.project.use.viewport ?? { width: 1440, height: 900 };
@@ -220,9 +221,10 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     });
     expect(masterCreated.status(), await masterCreated.text()).toBe(201);
     const masterQuestionId = (await masterCreated.json() as { question: { id: string } }).question.id;
+    masterQuestionFixture.id = masterQuestionId;
     const masterQuestionRef = db.collection('master_questions').doc(masterQuestionId);
     const masterQuestionSnapshot = await masterQuestionRef.get();
-    const masterQuestionFingerprint = masterQuestionSnapshot.data()?.contentFingerprint as string | undefined;
+    masterQuestionFixture.fingerprint = masterQuestionSnapshot.data()?.contentFingerprint as string | undefined;
     const masterSubmitted = await request.post(`/v1/master-questions/${masterQuestionId}/submit-for-review`, {
       headers: { Authorization: `Bearer ${masterAdminToken}` }, data: { expectedVersion: 1 },
     });
@@ -446,16 +448,20 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     }
     // Remove the canonical question fixture and every versioned evidence record so
     // repeated desktop/tablet/mobile projects do not pollute one another's review queue.
-    const masterQuestionId = `mq_role_acceptance_${suffix}`;
-    const masterQuestionRef = db.collection('master_questions').doc(masterQuestionId);
-    for (const subcollection of ['versions', 'answer_keys', 'reviews']) {
-      const snapshot = await masterQuestionRef.collection(subcollection).get().catch(() => null);
-      if (snapshot) await Promise.all(snapshot.docs.map((doc) => doc.ref.delete()));
+    const masterQuestionId = masterQuestionFixture.id;
+    if (masterQuestionId) {
+      const masterQuestionRef = db.collection('master_questions').doc(masterQuestionId);
+      for (const subcollection of ['versions', 'answer_keys', 'reviews']) {
+        const snapshot = await masterQuestionRef.collection(subcollection).get().catch(() => null);
+        if (snapshot) await Promise.all(snapshot.docs.map((doc) => doc.ref.delete()));
+      }
+      await masterQuestionRef.delete().catch(() => {});
+      const masterReviewAudit = await db.collection('audit_logs').where('targetId', '==', masterQuestionId).get().catch(() => null);
+      if (masterReviewAudit) await Promise.all(masterReviewAudit.docs.map((doc) => doc.ref.delete()));
     }
-    await masterQuestionRef.delete().catch(() => {});
-    const masterReviewAudit = await db.collection('audit_logs').where('targetId', '==', masterQuestionId).get().catch(() => null);
-    if (masterReviewAudit) await Promise.all(masterReviewAudit.docs.map((doc) => doc.ref.delete()));
-    await db.collection('master_question_fingerprints').doc(masterQuestionFingerprint ?? '').delete().catch(() => {});
+    if (masterQuestionFixture.fingerprint) {
+      await db.collection('master_question_fingerprints').doc(masterQuestionFixture.fingerprint).delete().catch(() => {});
+    }
     await db.collection('question_taxonomy').doc(`e2e_subject_${suffix}`).delete().catch(() => {});
     await db.collection('question_taxonomy').doc(`e2e_topic_${suffix}`).delete().catch(() => {});
     await db.collection('categories').doc(categoryId).delete().catch(() => {});
