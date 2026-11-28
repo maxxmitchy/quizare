@@ -82,7 +82,7 @@ async function resolveMasterQuestionSnapshots(raw: unknown): Promise<unknown> {
       categoryTag: snapshot.content.tags[0] ?? snapshot.content.taxonomy.topicId,
       correctOptionIndex,
       explanation: snapshot.content.explanation,
-      sourceReference: (typeof snapshot.provenance.sourceReference === "string" && snapshot.provenance.sourceReference.trim()) || (typeof snapshot.provenance.sourceTitle === "string" && snapshot.provenance.sourceTitle.trim()) || `QUIZARE Master Question Library: ${id} (published version ${version})`,
+      sourceReference: ((typeof snapshot.provenance.sourceReference === "string" && snapshot.provenance.sourceReference.trim()) || (typeof snapshot.provenance.sourceTitle === "string" && snapshot.provenance.sourceTitle.trim()) || `QUIZARE Master Question Library: ${id} (published version ${version})`).slice(0, 280),
       sourceMasterQuestionId: id,
       sourceMasterQuestionVersion: Number(version),
     };
