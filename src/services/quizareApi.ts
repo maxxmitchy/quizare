@@ -121,7 +121,7 @@ export interface ApiAttemptResult {
   focusLossCount: number;
 }
 
-export async function startCompetitionAttempt(quizId: string): Promise<{
+export async function startCompetitionAttempt(quizId: string, previewSessionId?: string): Promise<{
   attemptId: string;
   status: string;
   currentQuestionIndex: number;
@@ -131,7 +131,7 @@ export async function startCompetitionAttempt(quizId: string): Promise<{
 }> {
   return apiRequest(`/v1/attempts/quizzes/${encodeURIComponent(quizId)}/start`, {
     method: "POST",
-    body: "{}",
+    body: JSON.stringify({ ...(previewSessionId ? { previewSessionId } : {}) }),
   });
 }
 
