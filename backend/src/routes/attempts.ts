@@ -85,10 +85,10 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     if (existingAttempt.exists) {
       const data = existingAttempt.data()!;
       if (data.status === "SUBMITTED") {
-        return res.json({ attemptId, status: data.status, currentQuestionIndex: data.currentQuestionIndex, questionCount: data.questionOrder?.length ?? 0 });
+        return res.json({ attemptId, status: data.status, currentQuestionIndex: data.currentQuestionIndex, questionCount: data.questionOrder?.length ?? 0, isAdminPreview: data.isAdminPreview === true });
       }
       if (data.status !== "IN_PROGRESS") return fail(res, 409, "ATTEMPT_CLOSED", "This competition attempt is already closed.");
-      return res.json({ attemptId, status: data.status, currentQuestionIndex: data.currentQuestionIndex, questionCount: data.questionOrder?.length ?? 0, resumed: true });
+      return res.json({ attemptId, status: data.status, currentQuestionIndex: data.currentQuestionIndex, questionCount: data.questionOrder?.length ?? 0, resumed: true, isAdminPreview: data.isAdminPreview === true });
     }
 
     const questionSnapshot = await quizRef.collection("questions").orderBy("orderIndex").get();
