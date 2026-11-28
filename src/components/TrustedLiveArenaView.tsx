@@ -30,6 +30,7 @@ export const TrustedLiveArenaView: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
   const submittingRef = useRef(false);
+  const previewSessionIdRef = useRef(`preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`);
 
   const loadQuestion = useCallback(async (id: string) => {
     const response = await fetchAttemptQuestion(id);
@@ -53,7 +54,7 @@ export const TrustedLiveArenaView: React.FC = () => {
     let active = true;
     if (!quiz) return;
     setPhase("loading");
-    void startCompetitionAttempt(quiz.id).then(async (started) => {
+    void startCompetitionAttempt(quiz.id, previewSessionIdRef.current).then(async (started) => {
       if (!active) return;
       setAttemptId(started.attemptId);
       setIsAdminPreview(started.isAdminPreview === true);
