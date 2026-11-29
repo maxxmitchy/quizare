@@ -281,7 +281,7 @@ export function confirmRewardRefundWithEvidence(
   const evidenceReference = input.evidenceReference.trim();
   const note = input.note.trim();
   if (!validId(input.administratorId) || input.administratorId === record.requestedBy
-    || !validId(evidenceReference) || note.length < 12
+    || !/^[A-Za-z0-9._:/-]{8,128}$/.test(evidenceReference) || note.length < 12
     || !Number.isSafeInteger(input.nowMs) || input.nowMs < record.requestedAtMs) {
     return failure("REFUND_DUAL_CONTROL_REQUIRED", "A different administrator, a provider evidence reference and a substantive reconciliation note are required.");
   }
