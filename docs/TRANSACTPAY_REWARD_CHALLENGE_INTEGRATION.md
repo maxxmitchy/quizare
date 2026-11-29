@@ -117,7 +117,7 @@ Never put these credentials in Vite variables, frontend source, Firebase client 
 1. TransactPay confirms in writing that QUIZARE's business model and reward-challenge use case are permitted for the merchant account.
 2. TransactPay approves the NGN collection and payout products, merchant category, expected volumes, limits, fees, settlement timing, chargeback handling and refund flow.
 3. TransactPay supplies webhook signing/authentication details and test vectors. Until then webhooks are untrusted.
-4. TransactPay confirms the webhook signing/authentication mechanism, test vectors, the checkout URL response shape, name-enquiry encryption envelope, payout status finality and refund idempotency/status contract.
+4. TransactPay confirms the webhook signing/authentication mechanism and test vectors, checkout URL response shape, name-enquiry encryption envelope, payout status finality, and refund request reference semantics, retrieval host/authentication/ID mapping, terminal status values and idempotency contract.
 5. QUIZARE completes Nigerian legal/compliance review for promotional rewards, platform role, consumer disclosures, KYC/AML, tax and dispute handling.
 6. Operations procedures exist for duplicate callbacks, delayed settlement, provider timeouts, failed/reversed payouts, reconciliation and refunds.
 7. Separate production secrets are installed in a managed secret store and live access is explicitly approved through a later controlled release.
