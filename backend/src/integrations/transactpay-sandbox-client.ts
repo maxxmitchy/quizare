@@ -85,6 +85,124 @@ export class TransactPaySandboxClient {
     return { reference: input.reference, checkoutUrl, providerResponse: envelope };
   }
 
+  async verifyFundingOrder(reference: string): Promise<{
+    reference: string;
+    processorReference: string | null;
+    status: "INITIATED" | "PAID" | "FAILED" | "UNKNOWN";
+    amountMinor: number | null;
+    currency: string | null;
+    providerResponse: JsonRecord;
+  }> {
+    this.requireEnabled();
+    if (!this.config.encryptionPublicKeyPem) throw new Error("TRANSACTPAY_ENCRYPTION_PUBLIC_KEY is required for order status verification.");
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(reference)) throw new Error("A valid TransactPay order reference is required.");
+    const encrypted = encryptTransactPayPayload({ reference }, this.config.encryptionPublicKeyPem);
+    const response = await this.fetcher(`${this.config.apiBaseUrl}/payment/order/status`, {
+      method: "POST",
+      headers: { "api-key": this.config.publicApiKey, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ data: encrypted }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error(`TransactPay sandbox order verification failed with HTTP ${response.status}.`);
+    const envelope = requireSuccessEnvelope(await response.json(), ["00", "01"]);
+    const root = isRecord(envelope.data) ? envelope.data : {};
+    const data = isRecord(root.order) ? root.order : root;
+    const providerStatus = textValue(data.status, 40).toLowerCase();
+    const amount = Number(data.amount);
+    const amountMinor = Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : null;
+    return {
+      reference: textValue(data.reference, 128) || reference,
+      processorReference: textValue(data.processorReference, 128) || null,
+      status: providerStatus === "successful" || providerStatus === "success"
+        ? "PAID"
+        : providerStatus === "failed" ? "FAILED"
+          : providerStatus === "initiated" || providerStatus === "pending" ? "INITIATED" : "UNKNOWN",
+      amountMinor,
+      currency: textValue(data.currency, 8).toUpperCase() || null,
+      providerResponse: envelope,
+    };
+  }
+
+  async verifyPayoutBeneficiary(input: {
+    accountNumber: string;
+    bankCode: string;
+  }): Promise<{ accountNumber: string; bankCode: string; accountName: string }> {
+    this.requireEnabled();
+    if (!this.config.encryptionPublicKeyPem) throw new Error("TRANSACTPAY_ENCRYPTION_PUBLIC_KEY is required for account name enquiry.");
+    if (!/^\\d{10}$/.test(input.accountNumber) || !/^\\d{6}$/.test(input.bankCode)) {
+      throw new Error("A 10-digit Nigerian account number and six-digit bank code are required.");
+    }
+    const encrypted = encryptTransactPayPayload({
+      accountNumber: input.accountNumber,
+      bankCode: input.bankCode,
+    }, this.config.encryptionPublicKeyPem);
+    const response = await this.fetcher(`${this.config.apiBaseUrl}/payout/name-enquiry`, {
+      method: "POST",
+      headers: {
+        "api-key": this.config.publicApiKey,
+        encryption: "RSA",
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ data: encrypted }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error(`TransactPay sandbox beneficiary enquiry failed with HTTP ${response.status}.`);
+    const envelope = requireSuccessEnvelope(await response.json(), ["00", "01"]);
+    const data = isRecord(envelope.data) ? envelope.data : envelope;
+    const accountName = textValue(data.accountName, 100);
+    const accountNumber = textValue(data.accountNumber, 10);
+    const bankCode = textValue(data.bankCode, 6);
+    if (!accountName || accountNumber !== input.accountNumber || bankCode !== input.bankCode) {
+      throw new Error("TransactPay beneficiary enquiry did not return a matching verified account.");
+    }
+    return { accountNumber, bankCode, accountName };
+  }
+
+  async requestRefund(input: {
+    originalProviderReference: string;
+    amountMinor: number;
+    currency: "NGN";
+    reason: string;
+  }): Promise<{
+    originalProviderReference: string;
+    refundReference: string | null;
+    status: "REFUND_PENDING";
+    providerResponse: JsonRecord;
+  }> {
+    this.requireEnabled();
+    if (!this.config.secretApiKey) throw new Error("TRANSACTPAY_SECRET_KEY is required for refund requests.");
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(input.originalProviderReference)
+      || !Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0
+      || input.currency !== "NGN" || !textValue(input.reason, 120)) {
+      throw new Error("A valid original transaction reference, NGN amount and refund reason are required.");
+    }
+    const response = await this.fetcher(`${this.config.apiBaseUrl}/payment/order/refund`, {
+      method: "POST",
+      headers: { "api-key": this.config.secretApiKey, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        reference: input.originalProviderReference,
+        Reason: textValue(input.reason, 120),
+        Amount: (input.amountMinor / 100).toFixed(2),
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error(`TransactPay sandbox refund request failed with HTTP ${response.status}.`);
+    const envelope = requireSuccessEnvelope(await response.json(), ["00", "01"]);
+    const data = isRecord(envelope.data) ? envelope.data : {};
+    const transaction = isRecord(data.transaction) ? data.transaction : {};
+    const status = textValue(data.status, 40).toLowerCase();
+    if (status && !["pending", "processing", "queued"].includes(status)) {
+      throw new Error("TransactPay returned an unexpected refund state. Reconcile the refund before retrying.");
+    }
+    return {
+      originalProviderReference: input.originalProviderReference,
+      refundReference: textValue(transaction.reference, 128) || null,
+      status: "REFUND_PENDING",
+      providerResponse: envelope,
+    };
+  }
+
   async initiatePayout(input: TransactPayPayoutInput): Promise<{
     clientReference: string;
     payoutReference: string | null;
