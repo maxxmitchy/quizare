@@ -252,7 +252,7 @@ Audit records remain backend-written. Firestore client writes to `audit_logs` re
 
 ### Phase 6F — payout and refund obligation monitoring
 
-A new administrator workspace scans Reward Challenge payout and refund ledgers and highlights unresolved provider states, including pending, processing, failed and reconciliation-required obligations. It shows the obligation amount, last recorded update age, whether a provider reference is present and a specific manual follow-up instruction. It never exposes private beneficiary details.
+A new administrator workspace scans Reward Challenge payout and refund ledgers and highlights unresolved provider states, including confirmed winners awaiting beneficiary verification, verified beneficiaries awaiting manual release, pending, processing, failed and reconciliation-required obligations. It shows the obligation amount, last recorded update age, whether a provider reference is present and a specific manual follow-up instruction. It never exposes private beneficiary details.
 
 The 24-hour age indicator is an advisory operational review prompt, not a contractual provider settlement SLA. A reconciliation-required state is escalated immediately and explicitly warns operators not to resubmit an uncertain provider operation. The workspace does not retry, release, settle, refund or mutate financial records. It is cursor-paginated and its counts are limited to the loaded challenge page.
 
