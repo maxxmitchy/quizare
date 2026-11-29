@@ -70,6 +70,12 @@ describe("TransactPay provider contract", () => {
     assert.ok(/^[A-Za-z0-9+/]+=*$/.test(encrypted));
     assert.equal(Buffer.from(encrypted, "base64").length, 256);
     assert.ok(privateKey.includes("BEGIN PRIVATE KEY"));
+    const jwk = publicKey.export({ format: "jwk" });
+    const fromBase64Url = (value: string) => Buffer.from(value.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("base64");
+    const xmlKey = `2048!<RSAKeyValue><Modulus>${fromBase64Url(jwk.n!)}</Modulus><Exponent>${fromBase64Url(jwk.e!)}</Exponent></RSAKeyValue>`;
+    const transactPayKey = Buffer.from(xmlKey, "utf8").toString("base64");
+    const xmlEncrypted = encryptTransactPayPayload({ hello: "QUIZARE" }, transactPayKey);
+    assert.equal(Buffer.from(xmlEncrypted, "base64").length, 256);
     assert.throws(() => encryptTransactPayPayload({ hello: "QUIZARE" }, "not-a-key"));
   });
 
