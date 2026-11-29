@@ -523,6 +523,37 @@ export async function verifyRewardFundingAttempt(quizId: string, attemptId: stri
   );
 }
 
+export interface ApiRewardPayoutStatus {
+  quizId: string;
+  winnerConfirmed: boolean;
+  beneficiary: null | { verified: boolean; accountName: string; bankCode: string; accountNumberLast4: string };
+  payout: null | { status: string; amountMinor: number; currency: string; createdAtMs: number | null; updatedAtMs: number | null };
+}
+export interface ApiRewardPayoutQueueItem {
+  quizId: string; title: string; quizStatus: string; rewardStatus: string;
+  winnerUserId: string; winnerName: string; amountMinor: number; currency: string;
+  fundingStatus: string;
+  beneficiary: null | { verified: boolean; accountName: string; accountNumberLast4: string; bankCode: string };
+  payout: null | { status: string; providerReference: string | null; amountMinor: number; currency: string };
+}
+export async function fetchRewardPayoutStatus(quizId: string): Promise<ApiRewardPayoutStatus> {
+  return apiRequest<ApiRewardPayoutStatus>(`/v1/quizzes/${encodeURIComponent(quizId)}/reward-payout`);
+}
+export async function submitRewardPayoutBeneficiary(quizId: string, bankCode: string, accountNumber: string): Promise<{ verified: boolean; accountName: string; bankCode: string; accountNumberLast4: string; message: string }> {
+  return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/reward-payout/beneficiary`, {
+    method: "POST", body: JSON.stringify({ bankCode, accountNumber }),
+  });
+}
+export async function fetchAdminRewardPayouts(): Promise<ApiRewardPayoutQueueItem[]> {
+  return (await apiRequest<{ payouts: ApiRewardPayoutQueueItem[] }>("/v1/admin/reward-payouts")).payouts;
+}
+export async function releaseAdminRewardPayout(quizId: string): Promise<{ payout: { status: string; amountMinor: number }; message: string }> {
+  return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/reward-payout/release`, { method: "POST", body: "{}" });
+}
+export async function requeryAdminRewardPayout(quizId: string): Promise<{ status: string; message: string }> {
+  return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/reward-payout/requery`, { method: "POST", body: "{}" });
+}
+
 export async function submitQuizForReview(quizId: string): Promise<{ message: string }> {
   return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/submit`, { method: "POST", body: "{}" });
 }
