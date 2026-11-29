@@ -137,7 +137,7 @@ test('rejects E2E emulator configuration in production mode', () => {
       VITE_FIREBASE_STORAGE_BUCKET: 'demo-quizare.appspot.com',
       MODE: 'production',
     }),
-    /cannot be enabled in a production build/
+    /cannot be enabled in a production or staging build/
   );
 });
 
