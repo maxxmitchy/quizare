@@ -1,6 +1,6 @@
 # QUIZARE isolated staging environment
 
-**Status: staging configuration support is committed; the actual staging project and runtime are not provisioned. No provider-backed test is authorized yet.**
+**Status: the dedicated Firebase staging project, default Firestore database and staging Web App are provisioned. Frontend/backend runtime configuration and provider-backed testing remain incomplete. No provider-backed test is authorized yet.**
 
 This guide establishes the separate Firebase and API configuration needed for the controlled Reward Challenge rehearsal. It does not create cloud resources, link billing, deploy a service, enable a feature flag or call TransactPay.
 
@@ -9,7 +9,7 @@ This guide establishes the separate Firebase and API configuration needed for th
 Create or nominate a dedicated Google Cloud/Firebase project for staging. It must:
 
 - Be a project separate from quizare-prod and the demo-quizare emulator project.
-- Use the default Firestore database (default); choose europe-west3 to align with the production data-region architecture.
+- Use the default Firestore database (default); use the already-created europe-west1 (Belgium) database; this location is permanent.
 - Have its own Firebase Authentication users and test identities.
 - Have a separately registered Firebase Web App.
 - Have a separate runtime service account and secret bindings.
@@ -19,12 +19,12 @@ Do not link a billing account or enable paid services as part of this guide. If 
 
 ## 2. Firebase project setup
 
-After the project ID has been selected:
+The selected staging project is `quizare` (project number `326593631852`). Its default Firestore database and Web App have already been created. Do not recreate them.
 
-1. Create/confirm the Firebase project and record its exact project ID.
-2. Enable Firestore and create the (default) database in europe-west3.
+1. Confirm the Firebase project ID is `quizare`.
+2. Confirm the existing (default) Firestore Native database is in europe-west1 (Belgium), with delete protection enabled.
 3. Enable the required Authentication providers (Email/Password and Google) and configure only the staging authorized domains.
-4. Register a separate Web App and obtain its public Firebase Web SDK configuration.
+4. Use the existing Web App `QUIZARE Staging` (App ID `1:326593631852:web:e0347e83b95be08341ea49`) and its public Firebase Web SDK configuration.
 5. Keep staging test accounts isolated from production.
 6. Add a staging Firebase CLI alias with firebase use --add. Preserve the existing default and production aliases; both currently point to quizare-prod.
 7. For every staging rules/index deployment, pass the exact staging project explicitly:
@@ -103,6 +103,6 @@ Keep provider webhooks out of the financial state machine; webhook signature ver
 
 ## 7. Current blockers
 
-The repository does not identify a dedicated staging Firebase project, staging API URL, runtime service account, hosting/billing approval or TransactPay sandbox merchant account. Those are external environment facts and must not be guessed. The .firebaserc production/default aliases remain unchanged.
+The dedicated staging Firebase project (`quizare`), Firestore database and Web App now exist. Remaining blockers include staging Authentication provider configuration, staging API URL/runtime service account, hosting/billing approval and a TransactPay sandbox merchant account. Those are external environment facts and must not be guessed. The .firebaserc production/default aliases remain unchanged.
 
 **Until those facts and approvals are supplied, staging remains unprovisioned, the staging feature flag stays false, TransactPay stays disabled, and production remains NO-GO for public Reward Challenge activation and live money movement.**
