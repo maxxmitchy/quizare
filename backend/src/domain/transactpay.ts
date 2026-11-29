@@ -121,7 +121,7 @@ function resolveTransactPayEncryptionKey(encodedKey: string) {
   // (RSAKeyValue with Modulus and Exponent), sometimes prefixed by a key-size marker.
   const normalized = encodedKey.trim().replace(/^\d{3,5}!/, "");
   let xml = "";
-  try { xml = Buffer.from(normalized, "base64").toString("utf8").replace(/^\\d{3,5}!/, ""); } catch {
+  try { xml = Buffer.from(normalized, "base64").toString("utf8").replace(/^\d{3,5}!/, ""); } catch {
     throw new Error("TransactPay RSA encryption key is not valid base64 XML or PEM.");
   }
   const modulus = xml.match(/<Modulus>([^<]+)<\/Modulus>/i)?.[1];
