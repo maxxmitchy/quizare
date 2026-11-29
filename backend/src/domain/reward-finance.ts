@@ -195,6 +195,109 @@ export function prepareRewardRefund(input: {
   return { ok: true, value: { ...input.record, status: "REFUND_PENDING" } };
 }
 
+export function createRewardRefundIntent(input: {
+  quizId: string;
+  creatorId: string;
+  provider: RewardMoneyProvider;
+  originalProviderReference: string;
+  amountMinor: number;
+  currency: string;
+  requestedBy: string;
+  nowMs: number;
+  eligibility: Parameters<typeof canReleaseRewardRefund>[0];
+}): RewardFinanceResult<RewardRefundLedgerRecord> {
+  if (!validId(input.quizId) || !validId(input.creatorId) || !validId(input.requestedBy)) {
+    return failure("INVALID_REFUND_IDENTITY", "A valid challenge, creator and administrator identity are required.");
+  }
+  if (!validAmount(input.amountMinor) || input.currency !== "NGN"
+    || input.originalProviderReference.trim().length < 8
+    || input.originalProviderReference.trim().length > 128
+    || !Number.isSafeInteger(input.nowMs) || input.nowMs < 1) {
+    return failure("INVALID_REFUND_DETAILS", "A valid original provider reference, NGN amount and trusted timestamp are required.");
+  }
+  if (!canReleaseRewardRefund(input.eligibility)) {
+    return failure("REWARD_REFUND_NOT_ELIGIBLE", "Refund requires an expired, unclaimed challenge after all accepted submissions have finished scoring.");
+  }
+  return {
+    ok: true,
+    value: {
+      id: `reward_refund_${input.quizId}`,
+      quizId: input.quizId,
+      creatorId: input.creatorId,
+      provider: input.provider,
+      originalProviderReference: input.originalProviderReference.trim(),
+      refundReference: null,
+      amountMinor: input.amountMinor,
+      currency: "NGN",
+      status: "PENDING",
+      requestedBy: input.requestedBy,
+      requestedAtMs: input.nowMs,
+      acknowledgedAtMs: null,
+      reconciliationRequestedBy: null,
+      reconciliationNote: null,
+      reconciliationEvidenceReference: null,
+      confirmedBy: null,
+      confirmedAtMs: null,
+    },
+  };
+}
+
+/** A provider acknowledgement only proves receipt/queueing, never a completed refund. */
+export function acknowledgeRewardRefund(
+  record: RewardRefundLedgerRecord,
+  input: { originalProviderReference: string; refundReference: string | null; nowMs: number },
+): RewardFinanceResult<RewardRefundLedgerRecord> {
+  if (record.status !== "PENDING" || input.originalProviderReference !== record.originalProviderReference
+    || !Number.isSafeInteger(input.nowMs) || input.nowMs < record.requestedAtMs) {
+    return failure("REFUND_ACKNOWLEDGEMENT_MISMATCH", "The refund acknowledgement does not match the persisted refund intent.");
+  }
+  return {
+    ok: true,
+    value: {
+      ...record,
+      refundReference: input.refundReference?.trim() || null,
+      status: "REFUND_PENDING",
+      acknowledgedAtMs: input.nowMs,
+    },
+  };
+}
+
+export function markRewardRefundOutcomeUnknown(
+  record: RewardRefundLedgerRecord,
+): RewardRefundLedgerRecord {
+  if (record.status === "REFUNDED" || record.status === "RECONCILIATION_REQUIRED") return record;
+  return { ...record, status: "RECONCILIATION_REQUIRED" };
+}
+
+/** Public TransactPay docs expose no verifiable refund-status lookup. Require two-person evidence review. */
+export function confirmRewardRefundWithEvidence(
+  record: RewardRefundLedgerRecord,
+  input: { administratorId: string; evidenceReference: string; note: string; nowMs: number },
+): RewardFinanceResult<RewardRefundLedgerRecord> {
+  if (!["REFUND_PENDING", "RECONCILIATION_REQUIRED"].includes(record.status)) {
+    return failure("REFUND_NOT_RECONCILABLE", "Only a pending or uncertain refund can be reconciled.");
+  }
+  const evidenceReference = input.evidenceReference.trim();
+  const note = input.note.trim();
+  if (!validId(input.administratorId) || input.administratorId === record.requestedBy
+    || !validId(evidenceReference) || note.length < 12
+    || !Number.isSafeInteger(input.nowMs) || input.nowMs < record.requestedAtMs) {
+    return failure("REFUND_DUAL_CONTROL_REQUIRED", "A different administrator, a provider evidence reference and a substantive reconciliation note are required.");
+  }
+  return {
+    ok: true,
+    value: {
+      ...record,
+      status: "REFUNDED",
+      reconciliationRequestedBy: record.reconciliationRequestedBy ?? input.administratorId,
+      reconciliationNote: note,
+      reconciliationEvidenceReference: evidenceReference,
+      confirmedBy: input.administratorId,
+      confirmedAtMs: input.nowMs,
+    },
+  };
+}
+
 export function prepareRewardPayout(input: {
   quizId: string;
   claimId: string;
