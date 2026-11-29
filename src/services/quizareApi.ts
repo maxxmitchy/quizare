@@ -8,11 +8,13 @@ export const isTrustedApiConfigured = true;
 export class ApiRequestError extends Error {
   readonly status: number;
   readonly code?: string;
-  constructor(message: string, status: number, code?: string) {
+  readonly details?: Record<string, unknown>;
+  constructor(message: string, status: number, code?: string, details?: Record<string, unknown>) {
     super(message);
     this.name = "ApiRequestError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -47,13 +49,14 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
     );
   }
   const payload = await response.json().catch(() => ({})) as {
-    error?: { message?: string; code?: string };
+    error?: { message?: string; code?: string; attemptId?: string };
     message?: string;
   };
   if (!response.ok) throw new ApiRequestError(
     payload.error?.message || payload.message || `Request failed (${response.status}).`,
     response.status,
     payload.error?.code,
+    payload.error?.attemptId ? { attemptId: payload.error.attemptId } : undefined,
   );
   return payload as T;
 }
