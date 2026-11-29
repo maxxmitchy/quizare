@@ -1,5 +1,11 @@
 export const REWARD_WINNER_RULE = "FIRST_PERFECT_SCORE" as const;
 
+/** Reward Challenges are opt-in outside production while live-money approval is pending. */
+export function canCreateOrActivateRewardChallenges(env: NodeJS.ProcessEnv): boolean {
+  return env.QUIZARE_REWARD_CHALLENGES_ENABLED === "true" && env.NODE_ENV !== "production";
+}
+
+
 export type RewardChallengeStatus =
   | "DRAFT"
   | "AWAITING_REVIEW"
