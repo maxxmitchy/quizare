@@ -490,6 +490,36 @@ export async function updateQuizQuestionSet(params: {
   });
 }
 
+export interface ApiRewardCheckout {
+  attemptId: string;
+  status: string;
+  checkoutUrl: string;
+  reused: boolean;
+}
+
+export interface ApiRewardFundingVerification {
+  attemptId: string;
+  status: string;
+  verified: boolean;
+  reconciliationRequired: boolean;
+  duplicate?: boolean;
+}
+
+export async function createRewardFundingCheckout(quizId: string, idempotencyKey: string): Promise<ApiRewardCheckout> {
+  return apiRequest<ApiRewardCheckout>(`/v1/quizzes/${encodeURIComponent(quizId)}/reward-funding/checkout`, {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: "{}",
+  });
+}
+
+export async function verifyRewardFundingAttempt(quizId: string, attemptId: string): Promise<ApiRewardFundingVerification> {
+  return apiRequest<ApiRewardFundingVerification>(
+    `/v1/quizzes/${encodeURIComponent(quizId)}/reward-funding/attempts/${encodeURIComponent(attemptId)}/verify`,
+    { method: "POST", body: "{}" },
+  );
+}
+
 export async function submitQuizForReview(quizId: string): Promise<{ message: string }> {
   return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/submit`, { method: "POST", body: "{}" });
 }
