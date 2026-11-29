@@ -33,8 +33,8 @@ interface EditableQuestionItem {
 
 const STEPS = [
   { id: 1, title: 'Basics', subtitle: 'Name your challenge', icon: FileText },
-  { id: 2, title: 'Competition', subtitle: 'Set the format', icon: Flag },
-  { id: 3, title: 'Questions', subtitle: 'Build the quiz', icon: BookOpen },
+  { id: 2, title: 'Format', subtitle: 'Set the challenge format', icon: Flag },
+  { id: 3, title: 'Questions', subtitle: 'Build the question set', icon: BookOpen },
   { id: 4, title: 'Rewards', subtitle: 'Define the prizes', icon: Gift },
   { id: 5, title: 'People', subtitle: 'Assign independent roles', icon: Users },
   { id: 6, title: 'Publish', subtitle: 'Review and submit', icon: ShieldCheck },
@@ -626,7 +626,7 @@ export const CreatorWorkspace: React.FC = () => {
     return (
       <main className="mx-auto flex min-h-[55vh] max-w-xl flex-col items-center justify-center gap-4 px-5 text-center">
         <h1 className="font-display text-2xl font-semibold text-[#172D29] dark:text-white">Sign in to enter Creator Studio</h1>
-        <p className="text-sm text-neutral-500">Quiz creation is available to signed-in QUIZARE members.</p>
+        <p className="text-sm text-neutral-500">Challenge creation is available to signed-in QUIZARE members.</p>
         <button type="button" onClick={() => setAuthModalOpen(true)} className="rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in</button>
       </main>
     );
@@ -636,7 +636,7 @@ export const CreatorWorkspace: React.FC = () => {
     return (
       <main className="mx-auto flex min-h-[55vh] max-w-xl flex-col items-center justify-center gap-4 px-5 text-center">
         <h1 className="font-display text-2xl font-semibold text-[#172D29] dark:text-white">Verify your email first</h1>
-        <p className="text-sm text-neutral-500">Email verification is required before you can create and submit a competition.</p>
+        <p className="text-sm text-neutral-500">Email verification is required before you can create and submit a challenge.</p>
         <button type="button" onClick={() => setAuthModalOpen(true)} className="rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Open account</button>
       </main>
     );
@@ -648,12 +648,12 @@ export const CreatorWorkspace: React.FC = () => {
         <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
             <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">QUIZARE / CREATOR STUDIO</p>
-            <h1 className={editingQuizId ? 'mt-2 text-[23px] font-semibold leading-tight tracking-tight sm:text-4xl' : 'mt-2 type-page-title'}>{editingQuizId ? 'Edit question set' : 'Create a challenge'}</h1>
-            <p className={editingQuizId ? 'mt-2 max-w-xl text-[12px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400' : 'mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400'}>Turn what you know into a competition worth joining. We'll guide you through every decision.</p>
+            <h1 className={editingQuizId ? 'mt-2 text-[23px] font-semibold leading-tight tracking-tight sm:text-4xl' : 'mt-2 type-page-title'}>{editingQuizId ? 'Edit question set' : 'Create a knowledge challenge'}</h1>
+            <p className={editingQuizId ? 'mt-2 max-w-xl text-[12px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400' : 'mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400'}>Contribute your knowledge by creating a well-structured challenge. We'll guide you through each step.</p>
           </div>
           {!editingQuizId && <div className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/10 dark:bg-[#111713]">
             <button type="button" onClick={() => { setEditingQuizId(null); changeTab('wizard'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
-            <button type="button" onClick={() => { setEditingQuizId(null); changeTab('pipeline'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'pipeline' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>My quizzes <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
+            <button type="button" onClick={() => { setEditingQuizId(null); changeTab('pipeline'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'pipeline' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>My challenges <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
             <button type="button" onClick={() => changeTab('store')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'store' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Question Store</button>
           </div>}
         </header>
