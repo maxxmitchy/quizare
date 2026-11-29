@@ -111,6 +111,9 @@ describe("Reward financial controls", () => {
     assert.equal(pending.value.status, "REFUND_PENDING");
     assert.equal(prepareRewardRefund({ ...input, scoredSubmissionCount: 2 }).ok, false);
     assert.equal(prepareRewardRefund({ ...input, claimStatus: "RESERVED" }).ok, false);
+    assert.equal(prepareRewardRefund({ ...input, acceptedSubmissionCount: -1, scoredSubmissionCount: -1 }).ok, false);
+    assert.equal(prepareRewardRefund({ ...input, endsAtMs: -1 }).ok, false);
+    assert.equal(prepareRewardRefund({ ...input, nowMs: 0 }).ok, false);
     const refunded = applyRewardFundingProviderEvent(pending.value, event({
       eventId: "refund_evt_123", type: "REFUND_SUCCEEDED",
     }));
