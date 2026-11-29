@@ -372,6 +372,16 @@ export async function fetchMyQuizWorkspace(): Promise<ApiQuizWorkspace> {
   return apiRequest<ApiQuizWorkspace>("/v1/quizzes/mine");
 }
 
+export interface ApiQuizQuestionSet {
+  quiz: Quiz;
+  questions: QuizQuestionPublic[];
+  answerKeys: QuizAnswerKey[];
+}
+
+export async function fetchQuizQuestionSet(quizId: string): Promise<ApiQuizQuestionSet> {
+  return apiRequest<ApiQuizQuestionSet>(`/v1/quizzes/${encodeURIComponent(quizId)}`);
+}
+
 export async function fetchEligibleMembers(): Promise<Pick<UserProfile, "uid" | "displayName" | "handle">[]> {
   const result = await apiRequest<{ users: Pick<UserProfile, "uid" | "displayName" | "handle">[] }>("/v1/users/eligible");
   return result.users;

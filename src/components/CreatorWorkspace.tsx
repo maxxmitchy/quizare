@@ -9,7 +9,7 @@ import { computeEnforcedRegistrationDeadline } from '../domain/registration';
 import { validateQuestionWithKey, validateQuizDraft } from '../domain/validation';
 import { useQuizare } from '../services/QuizareContext';
 import type { DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
-import { ApiRequestError, fetchMyQuizWorkspace, submitCategoryProposal, submitQuizForReview, updateQuizQuestionSet } from '../services/quizareApi';
+import { ApiRequestError, fetchQuizQuestionSet, submitCategoryProposal, submitQuizForReview, updateQuizQuestionSet } from '../services/quizareApi';
 import { QuestionBankPanel } from './QuestionBankPanel';
 import { MasterQuestionPicker } from './MasterQuestionPicker';
 import type { ApiMasterQuestion } from '../services/quizareApi';
@@ -156,15 +156,12 @@ export const CreatorWorkspace: React.FC = () => {
     setViewingQuestionSetBusyId(quizId);
     setViewingQuestionSetError('');
     try {
-      const workspace = await fetchMyQuizWorkspace();
-      const quiz = workspace.quizzes.find((item) => item.id === quizId);
-      if (!quiz || quiz.creatorId !== currentUser?.uid) {
+      const questionSet = await fetchQuizQuestionSet(quizId);
+      const quiz = questionSet.quiz;
+      if (quiz.creatorId !== currentUser?.uid) {
         throw new Error('Only the owner can view this question set.');
       }
-      const mapped = mapWorkspaceQuestionSet(
-        workspace.questionsByQuiz[quizId] ?? [],
-        workspace.answerKeysByQuiz[quizId] ?? [],
-      );
+      const mapped = mapWorkspaceQuestionSet(questionSet.questions, questionSet.answerKeys);
       setViewingQuestionSetQuestions(mapped);
       setViewingQuestionSetQuizId(quizId);
       setTab('pipeline');
@@ -190,12 +187,12 @@ export const CreatorWorkspace: React.FC = () => {
     setEditError('');
     setEditConflict(false);
     try {
-      const workspace = await fetchMyQuizWorkspace();
-      const quiz = workspace.quizzes.find((item) => item.id === quizId);
-      if (!quiz || quiz.creatorId !== currentUser?.uid) throw new Error('This draft is no longer available in your creator workspace.');
+      const questionSet = await fetchQuizQuestionSet(quizId);
+      const quiz = questionSet.quiz;
+      if (quiz.creatorId !== currentUser?.uid) throw new Error('This quiz is not owned by the signed-in account.');
       if (!QUESTION_EDITABLE_STATUSES.has(String(quiz.status))) throw new Error('This quiz is not in an editable lifecycle stage.');
       if (quiz.startTimeMs - Date.now() <= QUESTION_EDIT_CUTOFF_MS) throw new Error('Question editing closes 24 hours before the scheduled quiz start. You can still view the questions.');
-      setQuestions(mapWorkspaceQuestionSet(workspace.questionsByQuiz[quizId] ?? [], workspace.answerKeysByQuiz[quizId] ?? []));
+      setQuestions(mapWorkspaceQuestionSet(questionSet.questions, questionSet.answerKeys));
       setExpandedQuestionIds(new Set());
       setQuestionSearch('');
       setQuestionTimerSeconds(quiz.questionTimerSeconds || BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
@@ -230,13 +227,13 @@ export const CreatorWorkspace: React.FC = () => {
     if (!editingQuizId) return;
     setEditingBusy(true);
     try {
-      const workspace = await fetchMyQuizWorkspace();
-      const quiz = workspace.quizzes.find((item) => item.id === editingQuizId);
-      if (!quiz || quiz.creatorId !== currentUser?.uid || !QUESTION_EDITABLE_STATUSES.has(String(quiz.status))
+      const questionSet = await fetchQuizQuestionSet(editingQuizId);
+      const quiz = questionSet.quiz;
+      if (quiz.creatorId !== currentUser?.uid || !QUESTION_EDITABLE_STATUSES.has(String(quiz.status))
           || quiz.startTimeMs - Date.now() <= QUESTION_EDIT_CUTOFF_MS) {
         throw new Error('This quiz is no longer editable. Editing closes 24 hours before the scheduled start.');
       }
-      setQuestions(mapWorkspaceQuestionSet(workspace.questionsByQuiz[editingQuizId] ?? [], workspace.answerKeysByQuiz[editingQuizId] ?? []));
+      setQuestions(mapWorkspaceQuestionSet(questionSet.questions, questionSet.answerKeys));
       setEditingRevision(quiz.questionSetRevision ?? 1);
       setEditConflict(false);
       setEditError('');

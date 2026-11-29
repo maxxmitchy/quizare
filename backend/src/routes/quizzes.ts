@@ -188,10 +188,10 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   const inviteCodesByQuiz: Record<string, string> = {};
   await Promise.all(Array.from(unique.values()).map(async (item) => {
     const data = item.data();
-    const creatorOwnsQuiz = data.creatorId === user.uid;
+    const creatorNeedsDraft = data.creatorId === user.uid && ["DRAFT", "CHANGES_REQUESTED"].includes(data.status);
     const reviewerNeedsReview = data.reviewerId === user.uid && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(data.status);
     const adminNeedsReview = user.isAdmin && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(data.status);
-    if (creatorOwnsQuiz || reviewerNeedsReview || adminNeedsReview) {
+    if (creatorNeedsDraft || reviewerNeedsReview || adminNeedsReview) {
       const [questions, keys] = await Promise.all([
         item.ref.collection("questions").orderBy("orderIndex").get(),
         item.ref.collection("answer_keys").get(),

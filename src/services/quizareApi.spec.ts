@@ -63,6 +63,24 @@ describe('quizareApi question-set editing transport', () => {
     vi.clearAllMocks();
   });
 
+  it('fetches one quiz question set from its scoped endpoint', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      quiz: { id: 'quiz/one', creatorId: 'user-1', status: 'REGISTRATION_OPEN', questionSetRevision: 4 },
+      questions: [question],
+      answerKeys: [answerKey],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { fetchQuizQuestionSet } = await import('./quizareApi');
+    const result = await fetchQuizQuestionSet('quiz/one');
+
+    expect(result.quiz.creatorId).toBe('user-1');
+    expect(result.questions).toEqual([question]);
+    expect(result.answerKeys).toEqual([answerKey]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/v1/quizzes/quiz%2Fone');
+  });
+
   it('sends the expected revision and protected answer data to the encoded quiz endpoint', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       message: 'Quiz question set updated.',
