@@ -149,6 +149,8 @@ export const PlayerProfileView: React.FC = () => {
         <div className="flex justify-end"><button type="submit" disabled={saving} className="rounded-xl bg-[#172D29] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save profile"}</button></div>
       </form>}
 
+      <p className="rounded-xl border border-neutral-200 bg-white px-4 py-3 text-xs leading-5 text-neutral-500 dark:border-neutral-800 dark:bg-[#111318] dark:text-neutral-400">QUIZARE participation records and platform achievements reflect activity within the platform. They are not professional qualifications, licences, certifications or regulatory endorsements.</p>
+
       <section className="grid gap-5 lg:grid-cols-[1.3fr_0.7fr]">
         <div className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
           <div className="flex items-center justify-between gap-3"><div><p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">Participation record</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Verified challenge history</h2></div><Trophy className="h-5 w-5 text-[#C58B3A]" /></div>
