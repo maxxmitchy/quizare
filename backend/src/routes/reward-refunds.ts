@@ -118,6 +118,7 @@ rewardRefundRouter.get("/admin/reward-refunds", async (req, res, next) => {
       const claim = claimSnapshot.data();
       const eligible = quiz.rewardChallenge?.status === "EXPIRED"
         && funding?.status === "VERIFIED" && funding.provider === "TRANSACTPAY"
+        && quiz.rewardChallenge?.fundingStatus === "VERIFIED"
         && Number(funding.amountMinor) === Number(quiz.rewardChallenge?.amountMinor)
         && String(funding.currency ?? "").toUpperCase() === "NGN"
         && String(quiz.rewardChallenge?.currency ?? "").toUpperCase() === "NGN"
@@ -179,6 +180,7 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/release", async (r
       const funding = fundingSnapshot.data() as RewardFundingLedgerRecord | undefined;
       const claim = claimSnapshot.data() as RewardClaim | undefined;
       if (!funding || funding.status !== "VERIFIED" || funding.provider !== "TRANSACTPAY"
+        || quiz.rewardChallenge?.fundingStatus !== "VERIFIED"
         || !funding.providerReference || !Number.isSafeInteger(funding.amountMinor)
         || funding.amountMinor !== Number(quiz.rewardChallenge?.amountMinor)
         || funding.currency !== "NGN" || String(quiz.rewardChallenge?.currency).toUpperCase() !== "NGN") {
