@@ -8,6 +8,7 @@ import {
   markRewardCheckoutOutcomeUnknown,
 } from "./reward-payment-attempts.js";
 import {
+  applyRewardPayoutStatusLookup,
   markRewardPayoutOutcomeUnknown,
   markRewardPayoutSubmitted,
   prepareRewardPayout,
@@ -138,6 +139,18 @@ describe("Reward Challenge financial lifecycle integration", () => {
     assert.equal(settledLookup.providerReference, providerPayoutReference);
     assert.equal(settledLookup.amountMinor, amountMinor);
     assert.equal(settledLookup.currency, "NGN");
+    const settled = applyRewardPayoutStatusLookup(processing.value, {
+      clientReference: settledLookup.clientReference,
+      providerReference: settledLookup.providerReference,
+      amountMinor: settledLookup.amountMinor,
+      currency: settledLookup.currency,
+      status: settledLookup.status,
+    }, 13_000);
+    assert.equal(settled.ok, true);
+    if (settled.ok) {
+      assert.equal(settled.value.status, "PAID");
+      assert.equal(settled.value.paidAtMs, 13_000);
+    }
     assert.deepEqual(calls, [
       "/payment/order/create", "/payment/order/status", "/payout/name-enquiry",
       "/payout/initiate", "/payout/requery",
