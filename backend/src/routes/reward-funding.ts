@@ -14,6 +14,7 @@ import {
   type RewardPaymentAttempt,
 } from "../domain/reward-payment-attempts.js";
 import { TransactPaySandboxClient } from "../integrations/transactpay-sandbox-client.js";
+import { canCreateOrActivateRewardChallenges } from "../domain/reward-challenges.js";
 
 export const rewardFundingRouter = Router();
 rewardFundingRouter.use(requireAuth, requireVerifiedEmail);
@@ -69,6 +70,7 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/checkout", async (req:
     const mobileInput = asText(req.body?.mobile, 32);
     if (!uid) return fail(res, 401, "UNAUTHENTICATED", "Authentication is required.");
     if (!validId(quizId)) return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid Reward Challenge reference is required.");
+    if (!canCreateOrActivateRewardChallenges(process.env)) return fail(res, 503, "REWARD_CHALLENGES_DISABLED", "New Reward Challenge funding is disabled outside the approved non-production testing environment.");
     if (!/^[A-Za-z0-9_-]{8,128}$/.test(idempotencyKey)) {
       return fail(res, 400, "IDEMPOTENCY_KEY_REQUIRED", "A unique Idempotency-Key header is required for each checkout attempt.");
     }
