@@ -449,6 +449,19 @@ export const ReviewModerationView: React.FC = () => {
                             ))}
                           </ol>
                         )}
+                        {claim?.status === 'RESERVED' && currentCandidate?.fairPlayCase && (
+                          <div className="space-y-1 rounded-md border border-amber-200 bg-white/80 p-3 text-xs dark:border-amber-900/60 dark:bg-neutral-950/40">
+                            <p className="font-semibold text-amber-800 dark:text-amber-300">
+                              FairPlay evidence · {currentCandidate.fairPlayCase.status.replace(/_/g, ' ')} · Signal score {currentCandidate.fairPlayCase.riskScore}/100
+                            </p>
+                            <ul className="list-disc space-y-1 pl-4 text-neutral-600 dark:text-neutral-300">
+                              {currentCandidate.fairPlayCase.signals.map((signal, index) => <li key={index}>{signal}</li>)}
+                            </ul>
+                            {currentCandidate.fairPlayCase.appealNote && (
+                              <p className="text-neutral-700 dark:text-neutral-200"><strong>Participant appeal:</strong> {currentCandidate.fairPlayCase.appealNote}</p>
+                            )}
+                          </div>
+                        )}
                         {claim?.status === 'RESERVED' && currentCandidate && (
                           <div className="space-y-2 border-t border-amber-200 pt-3 dark:border-amber-900/60">
                             <p className="text-xs text-neutral-700 dark:text-neutral-200">
