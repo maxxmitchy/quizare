@@ -167,3 +167,11 @@ test('Reward Challenge funding, payout and refund ledgers are inaccessible to br
     assert.match(block, /allow read, write: if false;/);
   }
 });
+
+ 
+test('Dispute cases and immutable decision history are backend-only', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  const disputeBlock = rules.match(/match \/reward_disputes\/\{disputeId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  assert.match(disputeBlock, /allow read, write: if false;/);
+  assert.match(disputeBlock, /match \/decisions\/\{decisionId\} \{\s*allow read, write: if false;/);
+});
