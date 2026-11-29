@@ -435,6 +435,11 @@ export const ReviewModerationView: React.FC = () => {
                           {candidates.length} qualifying perfect-score candidate(s) retained in server-accepted order.
                           {claim?.provisionalWinnerAttemptId ? ' The current provisional winner requires a human decision.' : ' No provisional winner is currently awaiting review.'}
                         </p>
+                        {!workspace.rewardReviewReady && (
+                          <p className="rounded-md border border-amber-200 bg-white/80 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-neutral-950/40 dark:text-amber-300">
+                            Winner review is locked while final submissions finish scoring ({workspace.rewardScoringProgress.scored}/{workspace.rewardScoringProgress.accepted}). This ensures no earlier accepted perfect score is overlooked.
+                          </p>
+                        )}
                         {candidates.length > 0 && (
                           <ol className="space-y-1.5">
                             {candidates.map((candidate, index) => (
@@ -477,10 +482,10 @@ export const ReviewModerationView: React.FC = () => {
                               className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-neutral-950 dark:text-white"
                             />
                             <div className="flex flex-wrap gap-2">
-                              <button type="button" disabled={busy || rewardReviewBusy !== null || note.trim().length < 8} onClick={() => void handleRewardWinnerDecision(quiz.id, 'CONFIRM')} className="rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-40">
+                              <button type="button" disabled={busy || rewardReviewBusy !== null || note.trim().length < 8 || !workspace.rewardReviewReady} onClick={() => void handleRewardWinnerDecision(quiz.id, 'CONFIRM')} className="rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-40">
                                 {busy ? 'Saving…' : 'Verify & confirm winner'}
                               </button>
-                              <button type="button" disabled={busy || rewardReviewBusy !== null || note.trim().length < 8} onClick={() => void handleRewardWinnerDecision(quiz.id, 'DISQUALIFIED')} className="rounded-lg border border-red-300 px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 disabled:opacity-40">
+                              <button type="button" disabled={busy || rewardReviewBusy !== null || note.trim().length < 8 || !workspace.rewardReviewReady} onClick={() => void handleRewardWinnerDecision(quiz.id, 'DISQUALIFIED')} className="rounded-lg border border-red-300 px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 disabled:opacity-40">
                                 Disqualify & promote next
                               </button>
                             </div>
