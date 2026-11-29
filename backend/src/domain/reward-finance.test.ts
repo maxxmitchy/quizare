@@ -315,6 +315,16 @@ describe("Reward financial controls", () => {
     }, 20_000);
     assert.equal(pending.ok, true);
     if (pending.ok) assert.equal(pending.value.status, "PROCESSING");
+
+    for (const terminalStatus of ["PAID", "FAILED", "REVERSED"] as const) {
+      const terminal = { ...payout(), status: terminalStatus };
+      const staleLookup = applyRewardPayoutStatusLookup(terminal, {
+        clientReference: terminal.id, providerReference: terminal.providerReference,
+        amountMinor: terminal.amountMinor, currency: terminal.currency, status: "PROCESSING",
+      }, 21_000);
+      assert.equal(staleLookup.ok, false, `${terminalStatus} must not be overwritten by a later lookup`);
+      if (!staleLookup.ok) assert.equal(staleLookup.code, "PAYOUT_NOT_RECONCILABLE");
+    }
   });
 
   it("accepts payout success only from a signed exact-match provider event", () => {
