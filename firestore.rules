@@ -468,6 +468,17 @@ service cloud.firestore {
       allow delete: if isValidId(notificationId) && (existing().userId == request.auth.uid || isAdmin());
     }
 
+    // Reward payout bank details and settlement records are backend-only.
+    // Even the confirmed winner uses authenticated API responses; browser Firestore
+    // access must never expose full account numbers or provider reconciliation data.
+    match /reward_payout_private/{quizId} {
+      allow read, write: if false;
+    }
+
+    match /reward_payouts/{payoutId} {
+      allow read, write: if false;
+    }
+
     match /audit_logs/{logId} {
       allow get: if isValidId(logId) && isAdmin();
       allow list: if isAdmin();
