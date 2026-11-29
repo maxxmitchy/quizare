@@ -50,6 +50,7 @@ export type RewardProviderEventType =
   | "FUNDING_SUCCEEDED"
   | "FUNDING_FAILED"
   | "REFUND_SUCCEEDED"
+  | "REFUND_FAILED"
   | "PAYOUT_PROCESSING"
   | "PAYOUT_SUCCEEDED"
   | "PAYOUT_FAILED"
@@ -141,7 +142,35 @@ export function applyRewardFundingProviderEvent(
   if (event.type === "FUNDING_FAILED") {
     return { ok: true, value: { ...record, status: "FAILED", processedEventIds: [...record.processedEventIds, event.eventId] } };
   }
+  if (event.type === "REFUND_SUCCEEDED" && record.status === "REFUND_PENDING") {
+    return { ok: true, value: { ...record, status: "REFUNDED", processedEventIds: [...record.processedEventIds, event.eventId] } };
+  }
+  if (event.type === "REFUND_FAILED" && record.status === "REFUND_PENDING") {
+    return { ok: true, value: { ...record, status: "RECONCILIATION_REQUIRED", processedEventIds: [...record.processedEventIds, event.eventId] } };
+  }
   return failure("UNEXPECTED_FUNDING_EVENT", "This provider event cannot change the funding record.");
+}
+
+export function prepareRewardRefund(input: {
+  record: RewardFundingLedgerRecord;
+  challengeStatus: string;
+  claimStatus: string;
+  acceptedSubmissionCount: number;
+  scoredSubmissionCount: number;
+  nowMs: number;
+  endsAtMs: number;
+}): RewardFinanceResult<RewardFundingLedgerRecord> {
+  if (input.record.status !== "VERIFIED") return failure("REWARD_NOT_FUNDED", "Only verified reward funding can be refunded.");
+  if (input.challengeStatus !== "EXPIRED" || input.claimStatus !== "OPEN"
+    || !Number.isSafeInteger(input.acceptedSubmissionCount)
+    || !Number.isSafeInteger(input.scoredSubmissionCount)
+    || input.acceptedSubmissionCount !== input.scoredSubmissionCount
+    || !Number.isSafeInteger(input.nowMs)
+    || !Number.isSafeInteger(input.endsAtMs)
+    || input.nowMs <= input.endsAtMs) {
+    return failure("REWARD_REFUND_NOT_ELIGIBLE", "Refund requires an expired, unclaimed challenge after all accepted submissions have finished scoring.");
+  }
+  return { ok: true, value: { ...input.record, status: "REFUND_PENDING" } };
 }
 
 export function prepareRewardPayout(input: {
@@ -212,15 +241,33 @@ export function applyRewardPayoutProviderEvent(
   if (event.type === "PAYOUT_PROCESSING") return { ok: true, value: { ...record, processedEventIds } };
   if (event.type === "PAYOUT_SUCCEEDED") return { ok: true, value: { ...record, status: "PAID", paidAtMs: event.occurredAtMs, processedEventIds } };
   if (event.type === "PAYOUT_FAILED") return { ok: true, value: { ...record, status: "FAILED", processedEventIds } };
-  if (event.type === "PAYOUT_REVERSED") return { ok: true, value: { ...record, status: "REVERSED", processedEventIds } };
   return failure("UNEXPECTED_PAYOUT_EVENT", "This provider event cannot change the payout record.");
+}
+
+/** A provider may reverse a previously settled transfer; preserve that as a separate terminal state. */
+export function applyRewardPayoutReversal(
+  record: RewardPayoutLedgerRecord,
+  event: VerifiedRewardProviderEvent,
+): RewardFinanceResult<RewardPayoutLedgerRecord> {
+  if (!event.signatureVerified) return failure("PROVIDER_SIGNATURE_INVALID", "The provider event signature has not been verified.");
+  if (!validId(event.eventId) || !Number.isSafeInteger(event.occurredAtMs) || event.occurredAtMs < 1) {
+    return failure("INVALID_PROVIDER_EVENT", "The provider event identity or timestamp is invalid.");
+  }
+  if (record.processedEventIds.includes(event.eventId)) return { ok: true, value: record, duplicate: true };
+  if (record.status !== "PAID" || event.type !== "PAYOUT_REVERSED"
+    || event.provider !== record.provider || !record.providerReference
+    || event.providerReference !== record.providerReference
+    || event.amountMinor !== record.amountMinor || event.currency !== record.currency) {
+    return { ok: true, value: { ...record, status: "RECONCILIATION_REQUIRED" } };
+  }
+  return { ok: true, value: { ...record, status: "REVERSED", processedEventIds: [...record.processedEventIds, event.eventId] } };
 }
 
 /** A timeout or unknown provider outcome must be reconciled, never blindly retried. */
 export function markRewardPayoutOutcomeUnknown(
   record: RewardPayoutLedgerRecord,
 ): RewardPayoutLedgerRecord {
-  if (record.status === "PAID" || record.status === "REVERSED") return record;
+  if (["PAID", "FAILED", "REVERSED", "RECONCILIATION_REQUIRED"].includes(record.status)) return record;
   return { ...record, status: "RECONCILIATION_REQUIRED" };
 }
 
