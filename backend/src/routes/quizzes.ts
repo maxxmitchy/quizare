@@ -6,7 +6,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import {
-  canReviewQuiz, canSubmitQuiz, createQuizDocument,
+  canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, createQuizDocument,
   validateCreateQuizInput, type ModerationDecision, type ReviewDecision,
 } from "../domain/quiz-lifecycle.js";
 import { MasterQuestionStore } from "../repositories/master-question-store.js";
