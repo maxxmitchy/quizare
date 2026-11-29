@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import {
   acknowledgeRewardRefund,
@@ -51,7 +51,13 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
     if (!isAdmin(req)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required to expire Reward Challenges.");
     const uid = req.firebaseUser!.uid;
     const nowMs = Date.now();
-    const challenges = await adminDb.collection("quizzes").where("challengeType", "==", "REWARD").limit(100).get();
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? "100"), 10);
+    const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 100;
+    const cursor = clean(req.query.cursor, 128);
+    let challengeQuery = adminDb.collection("quizzes").where("challengeType", "==", "REWARD")
+      .orderBy(FieldPath.documentId()).limit(pageSize);
+    if (cursor) challengeQuery = challengeQuery.startAfter(cursor);
+    const challenges = await challengeQuery.get();
     let expired = 0;
     let waitingForScoring = 0;
     let protectedClaims = 0;
@@ -126,6 +132,7 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
       if (result === "PROTECTED") protectedClaims += 1;
     }
     return res.json({ scanned: challenges.size, expired, waitingForScoring, protectedClaims,
+      nextCursor: challenges.size === pageSize ? challenges.docs[challenges.docs.length - 1]?.id ?? null : null,
       message: "Only past-expiry, fully scored, funded challenges with no reserved or confirmed winner were expired." });
   } catch (error) { next(error); }
 });
@@ -133,7 +140,13 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
 rewardRefundRouter.get("/admin/reward-refunds", async (req, res, next) => {
   try {
     if (!isAdmin(req)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required to view Reward Challenge refunds.");
-    const challenges = await adminDb.collection("quizzes").where("challengeType", "==", "REWARD").limit(100).get();
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? "100"), 10);
+    const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 100;
+    const cursor = clean(req.query.cursor, 128);
+    let challengeQuery = adminDb.collection("quizzes").where("challengeType", "==", "REWARD")
+      .orderBy(FieldPath.documentId()).limit(pageSize);
+    if (cursor) challengeQuery = challengeQuery.startAfter(cursor);
+    const challenges = await challengeQuery.get();
     const rows = await Promise.all(challenges.docs.map(async (snapshot) => {
       const [claimSnapshot, fundingSnapshot, refundSnapshot] = await Promise.all([
         claimRef(snapshot.id).get(), fundingRef(snapshot.id).get(), refundRef(snapshot.id).get(),
@@ -176,7 +189,8 @@ rewardRefundRouter.get("/admin/reward-refunds", async (req, res, next) => {
         } : null,
       };
     }));
-    return res.json({ refunds: rows.filter((item): item is NonNullable<typeof item> => item !== null) });
+    return res.json({ refunds: rows.filter((item): item is NonNullable<typeof item> => item !== null),
+      nextCursor: challenges.size === pageSize ? challenges.docs[challenges.docs.length - 1]?.id ?? null : null });
   } catch (error) { next(error); }
 });
 
