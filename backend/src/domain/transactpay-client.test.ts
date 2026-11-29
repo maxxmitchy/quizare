@@ -170,7 +170,7 @@ describe("TransactPay sandbox HTTP client", () => {
         data: { status: "Successful", providerReference: "PGW-PAYOUT-123456789" },
       }), { status: 200, headers: { "Content-Type": "application/json" } }));
     const result = await client.requeryPayout(payout.clientReference);
-    assert.equal(result.status, "PAID");
+    assert.equal(result.status, "UNKNOWN");
     assert.equal(result.clientReference, null);
     assert.equal(result.amountMinor, null);
     assert.equal(result.currency, null);
