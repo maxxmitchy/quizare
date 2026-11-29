@@ -252,19 +252,24 @@ export class TransactPaySandboxClient {
     const envelope = requireSuccessEnvelope(await response.json());
     const data = isRecord(envelope.data) ? envelope.data : {};
     const status = textValue(data.status, 40).toLowerCase();
-    const normalized = status === "successful" || status === "success"
-      ? "PAID"
-      : status === "failed" ? "FAILED"
-        : status === "pending" || status === "processing" ? "PROCESSING" : "UNKNOWN";
     const amountMajor = Number(data.amount);
     const amountMinor = Number.isFinite(amountMajor) && amountMajor > 0 ? Math.round(amountMajor * 100) : null;
+    const returnedClientReference = textValue(data.clientReference ?? data.reference, 128) || null;
+    const providerReference = textValue(data.providerReference ?? data.payoutReference, 128) || null;
+    const currency = textValue(data.currency, 8).toUpperCase() || null;
+    const hasExactSettlementFields = !!returnedClientReference && !!providerReference
+      && amountMinor !== null && currency === "NGN";
+    const normalized = !hasExactSettlementFields ? "UNKNOWN"
+      : status === "successful" || status === "success" ? "PAID"
+        : status === "failed" ? "FAILED"
+          : status === "pending" || status === "processing" ? "PROCESSING" : "UNKNOWN";
     return {
-      // Never echo the request value as if it came from TransactPay. Exact response
-      // identity and amount matching is required before QUIZARE can mark a payout paid.
-      clientReference: textValue(data.clientReference ?? data.reference, 128) || null,
-      providerReference: textValue(data.providerReference ?? data.payoutReference, 128) || null,
+      // Never echo the request value as if it came from TransactPay. Settlement fields
+      // must be present in the provider response before a terminal status is trusted.
+      clientReference: returnedClientReference,
+      providerReference,
       amountMinor,
-      currency: textValue(data.currency, 8).toUpperCase() || null,
+      currency,
       status: normalized,
       providerResponse: envelope,
     };
