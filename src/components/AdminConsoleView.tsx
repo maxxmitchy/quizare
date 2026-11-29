@@ -9,8 +9,8 @@ import {
   decideCategoryProposal, fetchAdminAuditHistory,
   fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, enableProgression, processFinalizedQuizProgression, fetchProgressionAccount, adjustProgressionPoints, reverseProgressionAward,
   fetchAdminRewardPayouts, releaseAdminRewardPayout, requeryAdminRewardPayout,
-  fetchAdminRewardRefunds, expireRewardChallenges, releaseAdminRewardRefund, confirmAdminRewardRefund,
-  type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset, type ApiRewardPayoutQueueItem, type ApiRewardRefundQueueItem,
+  fetchAdminRewardRefunds, expireRewardChallenges, releaseAdminRewardRefund, confirmAdminRewardRefund, fetchAdminRewardReconciliation,
+  type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset, type ApiRewardPayoutQueueItem, type ApiRewardRefundQueueItem, type ApiRewardReconciliationPage,
 } from '../services/quizareApi';
 
 type ManagedRole = ApiAdminUser['roles'][number];
@@ -23,13 +23,14 @@ export const AdminConsoleView: React.FC = () => {
   const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
   const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
   const isReviewer = isFirebaseAuthenticated && (currentUser?.roles.includes('REVIEWER') ?? false) && !isModerator && !isAdmin;
-  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage' | 'reward-payouts' | 'reward-refunds' | 'reward-operations'>(isReviewer ? 'master-questions' : 'users');
+  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage' | 'reward-payouts' | 'reward-refunds' | 'reward-operations' | 'reward-reconciliation'>(isReviewer ? 'master-questions' : 'users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
   const [transactions, setTransactions] = useState<ApiAdminTransaction[]>([]);
   const [rewardPayouts, setRewardPayouts] = useState<ApiRewardPayoutQueueItem[]>([]);
   const [rewardRefunds, setRewardRefunds] = useState<ApiRewardRefundQueueItem[]>([]);
+  const [rewardReconciliation, setRewardReconciliation] = useState<ApiRewardReconciliationPage | null>(null);
   const [refundBusyQuizId, setRefundBusyQuizId] = useState<string | null>(null);
   const [refundMessage, setRefundMessage] = useState("");
   const [expirySweepCursor, setExpirySweepCursor] = useState<string | null>(null);
@@ -59,7 +60,7 @@ export const AdminConsoleView: React.FC = () => {
     try {
       if (!currentUserId || !isFirebaseAuthenticated) return;
       if (isReviewer) {
-        setMembers([]); setProposals([]); setAudit([]); setTransactions([]); setRulesets([]); setRewardPayouts([]); setRewardRefunds([]);
+        setMembers([]); setProposals([]); setAudit([]); setTransactions([]); setRulesets([]); setRewardPayouts([]); setRewardRefunds([]); setRewardReconciliation(null);
         return;
       }
       if (!isAdmin) {
@@ -68,9 +69,9 @@ export const AdminConsoleView: React.FC = () => {
         setMembers([]); setAudit([]); setTransactions([]); setRewardPayouts([]); setRewardRefunds([]);
         return;
       }
-      const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus, nextRewardPayouts, nextRewardRefunds] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(), fetchAdminRewardPayouts(), fetchAdminRewardRefunds()]);
+      const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus, nextRewardPayouts, nextRewardRefunds, nextRewardReconciliation] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(), fetchAdminRewardPayouts(), fetchAdminRewardRefunds(), fetchAdminRewardReconciliation()]);
       setMembers(nextMembers); setProposals(nextProposals); setAudit(nextAudit);
-      setTransactions(nextTransactions); setRulesets(nextRulesets); setRewardPayouts(nextRewardPayouts); setRewardRefunds(nextRewardRefunds);
+      setTransactions(nextTransactions); setRulesets(nextRulesets); setRewardPayouts(nextRewardPayouts); setRewardRefunds(nextRewardRefunds); setRewardReconciliation(nextRewardReconciliation);
       setProgressionEnabled(progressionStatus.enabled); setProgressionActiveRulesetId(progressionStatus.activeRulesetId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
@@ -279,6 +280,7 @@ export const AdminConsoleView: React.FC = () => {
     categoryTab,
     { id: 'transactions' as const, label: `Ledger (${transactions.length})` },
     { id: 'reward-operations' as const, label: `Reward overview (${rewardAttention.length} attention)` },
+    { id: 'reward-reconciliation' as const, label: `Financial reconciliation (${rewardReconciliation?.issueCount ?? '—'})` },
     { id: 'reward-payouts' as const, label: `Reward payouts (${rewardPayouts.length})` },
     { id: 'reward-refunds' as const, label: `Reward refunds (${rewardRefunds.length})` },
     { id: 'audit' as const, label: `Audit history (${audit.length})` },
@@ -385,6 +387,40 @@ export const AdminConsoleView: React.FC = () => {
           <button type="button" onClick={() => setTab('reward-payouts')} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">Open payout queue</button>
           <button type="button" onClick={() => setTab('reward-refunds')} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">Open refund & expiry queue</button>
         </div>
+      </section>}
+
+
+      {tab === 'reward-reconciliation' && isAdmin && <section className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Reward financial reconciliation</h2><p className="mt-1 text-xs text-neutral-500">Server-side comparison of each Reward Challenge against its funding, claim, refund and payout records. This report is read-only and never repairs or changes money records.</p></div>
+          <button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">{busy ? 'Checking…' : 'Run reconciliation'}</button>
+        </div>
+        {rewardReconciliation && <>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">Challenges scanned</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardReconciliation.scanned}</p></div>
+            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">With exceptions</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardReconciliation.issueCount}</p></div>
+            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">No detected mismatch</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardReconciliation.cleanCount}</p></div>
+          </div>
+          <div className="rounded-xl border border-neutral-200 bg-white p-4 text-xs dark:border-neutral-800 dark:bg-[#111318]">
+            <p className="font-semibold text-neutral-900 dark:text-white">Expected reward obligations by currency · current page</p>
+            {Object.entries(rewardReconciliation.totalsByCurrency).map(([currency, total]) => <p key={currency} className="mt-2 text-neutral-600 dark:text-neutral-300">{currency}: {formatMinorCurrency(total.expectedAmountMinor, currency)} across {total.challengeCount} challenges</p>)}
+            <p className="mt-2 text-[11px] text-neutral-500">Page scope: up to 100 challenges. {rewardReconciliation.nextCursor ? 'More records exist; this is not a lifetime total.' : 'All records in the current query were scanned.'}</p>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
+            <div className="border-b border-neutral-200 px-4 py-3 dark:border-neutral-800"><h3 className="text-sm font-semibold text-neutral-950 dark:text-white">Ledger comparison</h3><p className="mt-0.5 text-[11px] text-neutral-500">Only records with detected inconsistencies are expanded below.</p></div>
+            {rewardReconciliation.rows.filter((row) => row.issues.length > 0).map((row) => <article key={row.quizId} className="space-y-2 border-b border-neutral-100 p-4 text-xs last:border-0 dark:border-neutral-800">
+              <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-semibold text-neutral-950 dark:text-white">{row.title}</p><p className="mt-1 text-[11px] text-neutral-500">{row.quizId} · {row.challengeStatus} · {row.rewardStatus}</p></div><p className="font-semibold tabular-nums">{row.expectedAmountMinor === null ? 'Invalid amount' : formatMinorCurrency(row.expectedAmountMinor, row.currency)}</p></div>
+              <div className="grid gap-2 sm:grid-cols-4">
+                <div className="rounded-lg bg-neutral-50 p-2.5 dark:bg-neutral-900"><p className="text-[10px] text-neutral-500">Funding</p><p className="mt-1 font-semibold">{row.funding?.status ?? 'Missing'}</p></div>
+                <div className="rounded-lg bg-neutral-50 p-2.5 dark:bg-neutral-900"><p className="text-[10px] text-neutral-500">Claim</p><p className="mt-1 font-semibold">{row.claim?.status ?? 'Missing'}</p></div>
+                <div className="rounded-lg bg-neutral-50 p-2.5 dark:bg-neutral-900"><p className="text-[10px] text-neutral-500">Refund</p><p className="mt-1 font-semibold">{row.refund?.status ?? 'None'}</p></div>
+                <div className="rounded-lg bg-neutral-50 p-2.5 dark:bg-neutral-900"><p className="text-[10px] text-neutral-500">Payout</p><p className="mt-1 font-semibold">{row.payout?.status ?? 'None'}</p></div>
+              </div>
+              <div className="flex flex-wrap gap-1.5">{row.issues.map((issue) => <span key={issue} className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">{issue.replaceAll('_', ' ')}</span>)}</div>
+            </article>)}
+            {!rewardReconciliation.issueCount && <p className="p-5 text-xs text-neutral-500">No cross-ledger inconsistencies were detected in the scanned page.</p>}
+          </div>
+        </>}
       </section>}
 
       {tab === 'reward-payouts' && isAdmin && <section className="space-y-4">
