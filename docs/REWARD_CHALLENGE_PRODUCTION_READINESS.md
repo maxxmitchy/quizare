@@ -39,6 +39,7 @@ For controlled sandbox testing, set `QUIZARE_REWARD_CHALLENGES_ENABLED=true` onl
 - Expiry closes the parent quiz as COMPLETED as well as marking the reward EXPIRED.
 - When a winner is still awaiting moderator review at the close time, the parent quiz closes but the reward remains WINNER_PENDING_VERIFICATION.
 - A missing claim with candidate records is protected from refund. An OPEN claim with any candidate history that is not explicitly disqualified (or a candidate history exceeding the reviewed limit) is also protected. A reserved/awaiting-review/confirmed/settled claim is never treated as a no-winner refund.
+- Suspended challenges are excluded from automatic expiry/refund processing and remain subject to explicit moderation/operations resolution.
 - The refund path rechecks the parent quiz, challenge state, claim state, verified funding provider, full amount, NGN currency and scoring counters in a trusted transaction.
 
 ### Financial controls
