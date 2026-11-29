@@ -159,7 +159,7 @@ test('Master question import batches and protected row answer keys are server-on
 
 test('Reward Challenge funding, payout and refund ledgers are inaccessible to browser clients', () => {
   const rules = fs.readFileSync(rulesPath, 'utf8');
-  for (const collection of ['reward_payout_private', 'reward_payouts', 'reward_refunds']) {
+  for (const collection of ['reward_funding', 'reward_funding_idempotency', 'reward_payout_private', 'reward_payouts', 'reward_refunds']) {
     const start = rules.indexOf('match /' + collection + '/');
     assert.notEqual(start, -1);
     const next = rules.indexOf('\n    match /', start + 1);
