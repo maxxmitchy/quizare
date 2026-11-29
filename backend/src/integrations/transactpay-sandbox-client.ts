@@ -190,14 +190,13 @@ export class TransactPaySandboxClient {
     if (!response.ok) throw new Error(`TransactPay sandbox refund request failed with HTTP ${response.status}.`);
     const envelope = requireSuccessEnvelope(await response.json(), ["00", "01"]);
     const data = isRecord(envelope.data) ? envelope.data : {};
-    const transaction = isRecord(data.transaction) ? data.transaction : {};
     const status = textValue(data.status, 40).toLowerCase();
     if (status && !["pending", "processing", "queued"].includes(status)) {
       throw new Error("TransactPay returned an unexpected refund state. Reconcile the refund before retrying.");
     }
     return {
       originalProviderReference: input.originalProviderReference,
-      refundReference: textValue(transaction.reference, 128) || null,
+      refundReference: textValue(data.refundReference ?? data.refundId, 128) || null,
       status: "REFUND_PENDING",
       providerResponse: envelope,
     };
