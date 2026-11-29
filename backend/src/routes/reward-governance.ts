@@ -217,18 +217,31 @@ rewardGovernanceRouter.get("/admin/reward-obligations", async (req, res, next) =
     const challenges = await query.get();
     const nowMs = Date.now();
     const rows = (await Promise.all(challenges.docs.map(async (doc) => {
-      const [payoutSnapshot, refundSnapshot] = await Promise.all([
+      const [payoutSnapshot, refundSnapshot, claimSnapshot, beneficiarySnapshot] = await Promise.all([
         adminDb.collection("reward_payouts").doc(`reward_payout_${doc.id}`).get(),
         adminDb.collection("reward_refunds").doc(doc.id).get(),
+        adminDb.collection("reward_challenge_claims").doc(doc.id).get(),
+        adminDb.collection("reward_payout_private").doc(doc.id).get(),
       ]);
       const quiz = doc.data();
       const candidates = [
         payoutSnapshot.exists ? { kind: "PAYOUT", data: payoutSnapshot.data()! } : null,
         refundSnapshot.exists ? { kind: "REFUND", data: refundSnapshot.data()! } : null,
+        !payoutSnapshot.exists && !refundSnapshot.exists && claimSnapshot.data()?.confirmedWinnerUserId
+          && ["CONFIRMED", "SETTLED"].includes(String(claimSnapshot.data()?.status))
+          ? {
+            kind: "PAYOUT",
+            data: {
+              status: beneficiarySnapshot.data()?.verified === true ? "AWAITING_ADMIN_RELEASE" : "AWAITING_BENEFICIARY",
+              amountMinor: claimSnapshot.data()?.amountMinor,
+              currency: claimSnapshot.data()?.currency,
+              confirmedAtMs: claimSnapshot.data()?.confirmedAtMs,
+            },
+          } : null,
       ].filter((item): item is { kind: string; data: FirebaseFirestore.DocumentData } => item !== null);
       return candidates.map(({ kind, data }) => {
         const status = clean(data.status, 40) || "UNKNOWN";
-        const updatedAtMs = data.updatedAt?.toMillis?.() ?? data.createdAt?.toMillis?.() ?? 0;
+        const updatedAtMs = data.updatedAt?.toMillis?.() ?? data.createdAt?.toMillis?.() ?? (Number.isSafeInteger(data.confirmedAtMs) ? Number(data.confirmedAtMs) : 0);
         const ageMs = updatedAtMs > 0 ? Math.max(0, nowMs - updatedAtMs) : null;
         const classification = classifyRewardObligation({ kind: kind as "PAYOUT" | "REFUND", status, ageMs });
         if (!classification) return null;
