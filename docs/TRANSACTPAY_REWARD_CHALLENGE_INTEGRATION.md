@@ -151,3 +151,10 @@ Payout initiation acknowledgement is recorded as `PROCESSING`, never `PAID`. An 
 Full beneficiary account details are held only in a backend-only Firestore collection. Firestore rules explicitly deny browser reads and writes to both the private beneficiary and payout collections. The public API never returns a full account number. Administrator payout release is stricter than winner review: a moderator role alone cannot release money.
 
 This is still a sandbox control path, not a live payout service. TransactPay's public requery response fields must include the matching client reference, provider reference, amount and currency for automated settlement; if any are absent, QUIZARE deliberately leaves the payout in reconciliation. Confirm this response contract with the merchant account before production. Webhooks remain untrusted because a documented signature-verification contract is still outstanding.
+
+
+### Phase 5F — Participant and administrator interfaces
+
+The participant profile now shows Reward Challenges for which the signed-in participant is the confirmed winner. The winner can submit a six-digit Nigerian bank code and 10-digit account number, request TransactPay name enquiry, and see only the verified account name and final four digits. The full account number is not rendered back into the browser.
+
+The administrator console includes a dedicated Reward payouts workspace. It lists confirmed reward obligations, funding and beneficiary readiness, masked account details, and payout state. Administrators can explicitly release one full reward or requery an existing provider transfer. A winner cannot release their own payout, even if their account also has an administrator claim. The queue is limited to the most recent 100 Reward Challenge documents returned by the backend query; operational pagination is a later scale improvement.
