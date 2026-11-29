@@ -143,6 +143,34 @@ export function validateRewardChallengeConfig(
   };
 }
 
+/** Assign an ordinal only to the final answer of an eligible, funded challenge. */
+export function allocateRewardAcceptanceOrdinal(input: {
+  challengeType: unknown;
+  challengeStatus: unknown;
+  fundingStatus: unknown;
+  endsAtMs: unknown;
+  acceptedSubmissionCount: unknown;
+  isAdminPreview: boolean;
+  isFinalSubmission: boolean;
+  acceptedAtMs: number;
+}): number | null {
+  const count = Number(input.acceptedSubmissionCount ?? 0);
+  const endsAtMs = Number(input.endsAtMs);
+  if (input.challengeType !== "REWARD"
+    || input.isAdminPreview
+    || !input.isFinalSubmission
+    || !["LIVE", "WINNER_PENDING_VERIFICATION"].includes(String(input.challengeStatus))
+    || input.fundingStatus !== "VERIFIED"
+    || !Number.isSafeInteger(endsAtMs)
+    || !Number.isSafeInteger(input.acceptedAtMs)
+    || input.acceptedAtMs < 1
+    || input.acceptedAtMs > endsAtMs
+    || !Number.isSafeInteger(count)
+    || count < 0
+    || count >= Number.MAX_SAFE_INTEGER) return null;
+  return count + 1;
+}
+
 /** A reward qualifier must be a complete, exact, all-correct submission. */
 export function isPerfectScoreQualifier(candidate: Omit<RewardQualifier, "acceptedOrdinal" | "acceptedAtMs">): boolean {
   return isValidId(candidate.attemptId)
