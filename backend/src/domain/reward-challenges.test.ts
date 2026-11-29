@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  REWARD_WINNER_RULE,
+  canAcceptRewardQualifier,
+  canRefundReward,
+  canSettleRewardPayout,
+  confirmRewardWinner,
+  disqualifyRewardWinner,
+  isPerfectScoreQualifier,
+  reserveRewardClaim,
+  selectFirstPerfectScoreQualifier,
+  validateRewardChallengeConfig,
+  type RewardClaim,
+  type RewardQualifier,
+} from "./reward-challenges.js";
+
+const config = () => ({
+  quizId: "quiz_123",
+  creatorId: "creator_123",
+  amountMinor: 10_000_000,
+  currency: "ngn",
+  startsAtMs: 2_000,
+  endsAtMs: 5_000,
+  winnerRule: REWARD_WINNER_RULE,
+});
+
+const qualifier = (attemptId: string, acceptedOrdinal: number, extra: Partial<RewardQualifier> = {}): RewardQualifier => ({
+  attemptId,
+  quizId: "quiz_123",
+  userId: `user_${attemptId}`,
+  correctCount: 10,
+  incorrectCount: 0,
+  unansweredCount: 0,
+  totalQuestions: 10,
+  acceptedOrdinal,
+  acceptedAtMs: 3_000 + acceptedOrdinal,
+  ...extra,
+});
+
+const claim = (overrides: Partial<RewardClaim> = {}): RewardClaim => ({
+  quizId: "quiz_123",
+  amountMinor: 10_000_000,
+  currency: "NGN",
+  status: "OPEN",
+  provisionalWinnerUserId: null,
+  provisionalWinnerAttemptId: null,
+  confirmedWinnerUserId: null,
+  confirmedWinnerAttemptId: null,
+  reservedAtMs: null,
+  confirmedAtMs: null,
+  ...overrides,
+});
+
+describe("Reward Challenge domain foundation", () => {
+  it("validates and normalizes a funded-reward configuration", () => {
+    const result = validateRewardChallengeConfig(config(), 1_000);
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.value.currency, "NGN");
+      assert.equal(result.value.amountMinor, 10_000_000);
+      assert.equal(result.value.winnerRule, "FIRST_PERFECT_SCORE");
+    }
+  });
+
+  it("rejects zero, fractional, unsafe and excessive reward amounts", () => {
+    for (const amountMinor of [0, -1, 1.5, Number.MAX_SAFE_INTEGER, "1000"]) {
+      assert.equal(validateRewardChallengeConfig({ ...config(), amountMinor }, 1_000).ok, false);
+    }
+  });
+
+  it("rejects invalid currency, dates, identifiers and winner rules", () => {
+    assert.equal(validateRewardChallengeConfig({ ...config(), currency: "NG" }, 1_000).ok, false);
+    assert.equal(validateRewardChallengeConfig({ ...config(), startsAtMs: 1_000 }, 1_000).ok, false);
+    assert.equal(validateRewardChallengeConfig({ ...config(), endsAtMs: 2_000 }, 1_000).ok, false);
+    assert.equal(validateRewardChallengeConfig({ ...config(), quizId: "../bad" }, 1_000).ok, false);
+    assert.equal(validateRewardChallengeConfig({ ...config(), winnerRule: "HIGHEST_SCORE" }, 1_000).ok, false);
+  });
+
+  it("requires every question to be answered correctly for a perfect score", () => {
+    assert.equal(isPerfectScoreQualifier(qualifier("attempt_1", 1)), true);
+    assert.equal(isPerfectScoreQualifier(qualifier("attempt_2", 2, { incorrectCount: 1, correctCount: 9 })), false);
+    assert.equal(isPerfectScoreQualifier(qualifier("attempt_3", 3, { unansweredCount: 1, correctCount: 9 })), false);
+    assert.equal(isPerfectScoreQualifier(qualifier("attempt_4", 4, { totalQuestions: 0 })), false);
+  });
+
+  it("selects the earliest trusted transaction ordinal, not array order or client time", () => {
+    const first = qualifier("attempt_first", 1, { acceptedAtMs: 9_000 });
+    const later = qualifier("attempt_later", 2, { acceptedAtMs: 1_000 });
+    assert.equal(selectFirstPerfectScoreQualifier([later, first])?.attemptId, "attempt_first");
+  });
+
+  it("ignores candidates without a trusted server ordinal and timestamp", () => {
+    const untrusted = qualifier("attempt_untrusted", 0);
+    assert.equal(selectFirstPerfectScoreQualifier([untrusted]), null);
+  });
+
+  it("only accepts a qualifier while the challenge is live, funded and unclaimed", () => {
+    assert.equal(canAcceptRewardQualifier("LIVE", "VERIFIED", "OPEN", 4_000, 5_000), true);
+    assert.equal(canAcceptRewardQualifier("LIVE", "PENDING", "OPEN", 4_000, 5_000), false);
+    assert.equal(canAcceptRewardQualifier("EXPIRED", "VERIFIED", "OPEN", 4_000, 5_000), false);
+    assert.equal(canAcceptRewardQualifier("LIVE", "VERIFIED", "RESERVED", 4_000, 5_000), false);
+    assert.equal(canAcceptRewardQualifier("LIVE", "VERIFIED", "OPEN", 5_001, 5_000), false);
+  });
+
+  it("atomically reserves the full reward for one qualifying participant", () => {
+    const reserved = reserveRewardClaim(claim(), qualifier("attempt_first", 1), 3_001);
+    assert.equal(reserved?.status, "RESERVED");
+    assert.equal(reserved?.provisionalWinnerUserId, "user_attempt_first");
+    assert.equal(reserved?.amountMinor, 10_000_000);
+    assert.equal(reserveRewardClaim(reserved!, qualifier("attempt_second", 2), 3_002), null);
+  });
+
+  it("does not reserve for a non-perfect submission or an untrusted ordinal", () => {
+    assert.equal(reserveRewardClaim(claim(), qualifier("attempt_bad", 1, { correctCount: 9 }), 3_001), null);
+    assert.equal(reserveRewardClaim(claim(), qualifier("attempt_bad", 0), 3_001), null);
+  });
+
+  it("confirms a reserved winner only after the review gate", () => {
+    const reserved = reserveRewardClaim(claim(), qualifier("attempt_first", 1), 3_001)!;
+    const awaiting = { ...reserved, status: "AWAITING_REVIEW" as const };
+    const confirmed = confirmRewardWinner(awaiting, 3_500);
+    assert.equal(confirmed?.status, "CONFIRMED");
+    assert.equal(confirmed?.confirmedWinnerUserId, "user_attempt_first");
+    assert.equal(confirmRewardWinner(claim(), 3_500), null);
+  });
+
+  it("clears a disqualified winner claim so the next eligible qualifier can be considered", () => {
+    const reserved = reserveRewardClaim(claim(), qualifier("attempt_first", 1), 3_001)!;
+    const cleared = disqualifyRewardWinner({ ...reserved, status: "AWAITING_REVIEW" });
+    assert.equal(cleared?.status, "DISQUALIFIED");
+    assert.equal(cleared?.confirmedWinnerUserId, null);
+    assert.equal(reserveRewardClaim(cleared!, qualifier("attempt_second", 2), 3_100), null);
+  });
+
+  it("requires a confirmed winner and verified funding before payout settlement", () => {
+    const reserved = reserveRewardClaim(claim(), qualifier("attempt_first", 1), 3_001)!;
+    const confirmed = confirmRewardWinner(reserved, 3_500)!;
+    assert.equal(canSettleRewardPayout(confirmed, "VERIFIED"), true);
+    assert.equal(canSettleRewardPayout(confirmed, "PENDING"), false);
+    assert.equal(canSettleRewardPayout(reserved, "VERIFIED"), false);
+  });
+
+  it("permits refund only after expiry with verified funding and no reward claim", () => {
+    assert.equal(canRefundReward("EXPIRED", "VERIFIED", "OPEN", 5_001, 5_000), true);
+    assert.equal(canRefundReward("LIVE", "VERIFIED", "OPEN", 5_001, 5_000), false);
+    assert.equal(canRefundReward("EXPIRED", "PENDING", "OPEN", 5_001, 5_000), false);
+    assert.equal(canRefundReward("EXPIRED", "VERIFIED", "RESERVED", 5_001, 5_000), false);
+  });
+});
