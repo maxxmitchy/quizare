@@ -109,7 +109,7 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
     if (!isInt(q.rewardChallenge.endsAtMs, Number(q.startTimeMs) + 1, Number.MAX_SAFE_INTEGER)) return { ok: false, message: "Reward challenge expiry must be after its scheduled start." };
     if (q.rewardChallenge.winnerRule !== "FIRST_PERFECT_SCORE") return { ok: false, message: "Reward challenges must use the first-perfect-score winner rule." };
     if (q.entryFeeMinor !== 0) return { ok: false, message: "Reward challenges must be free to enter." };
-  } else if (q.rewardChallenge !== undefined) {
+  } else if (q.rewardChallenge !== undefined && q.rewardChallenge !== null) {
     return { ok: false, message: "Standard quizzes cannot include reward challenge settings." };
   }
   if (!validId(q.reviewerId) || !validId(q.moderatorId)) return { ok: false, message: "Independent reviewer and moderator assignments are required." };
