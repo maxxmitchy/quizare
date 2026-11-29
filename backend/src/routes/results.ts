@@ -63,7 +63,20 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       registrationsCount: registrations.size,
       fairPlayCases: flaggedCases.docs.map((item) => ({ ...item.data(), id: item.id })),
       rewardClaim: rewardClaim.exists ? rewardClaim.data() : null,
-      rewardCandidates: rewardCandidates.docs.map((item) => ({ ...item.data(), id: item.id })),
+      rewardCandidates: rewardCandidates.docs.map((item) => {
+        const candidate = item.data();
+        const fairPlay = flaggedCases.docs.find((entry) => entry.data().attemptId === item.id)?.data();
+        return {
+          ...candidate,
+          id: item.id,
+          ...(fairPlay ? { fairPlayCase: {
+            status: String(fairPlay.status ?? ""),
+            riskScore: Number(fairPlay.riskScore ?? 0),
+            signals: Array.isArray(fairPlay.signals) ? fairPlay.signals : [],
+            appealNote: typeof fairPlay.appealNote === "string" ? fairPlay.appealNote : "",
+          } } : {}),
+        };
+      }),
       canFinalize: quiz.challengeType !== "REWARD"
         && quiz.status === "COMPLETED"
         && results.docs.length > 0
@@ -204,9 +217,11 @@ resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next
       const resultRef = adminDb.collection("quiz_results").doc(attemptId);
       const attemptRef = adminDb.collection("quiz_attempts").doc(attemptId);
       const candidateRef = claimRef.collection("candidates").doc(attemptId);
-      const [resultSnapshot, attemptSnapshot, candidateSnapshot, candidatesSnapshot] = await Promise.all([
+      const fairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${attemptId}`);
+      const [resultSnapshot, attemptSnapshot, candidateSnapshot, candidatesSnapshot, fairPlaySnapshot] = await Promise.all([
         tx.get(resultRef), tx.get(attemptRef), tx.get(candidateRef),
         tx.get(claimRef.collection("candidates").orderBy("acceptedOrdinal").limit(450)),
+        tx.get(fairPlayRef),
       ]);
       if (!resultSnapshot.exists || !attemptSnapshot.exists || !candidateSnapshot.exists
         || resultSnapshot.data()?.userId !== claim.provisionalWinnerUserId
@@ -222,6 +237,10 @@ resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next
         tx.update(resultRef, { completionStatus: "VERIFIED", moderatorDecision: "REWARD_WINNER_CONFIRMED", moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
         tx.update(attemptRef, { status: "VERIFIED", updatedAt: FieldValue.serverTimestamp() });
         tx.update(candidateRef, { reviewStatus: "CONFIRMED", reviewedBy: uid, reviewNote: note, reviewedAt: FieldValue.serverTimestamp() });
+        if (fairPlaySnapshot.exists) tx.update(fairPlayRef, {
+          status: "CLEARED_BY_MODERATOR", moderatorDecisionNote: note,
+          resolvedBy: uid, resolvedAt: FieldValue.serverTimestamp(),
+        });
         tx.create(adminDb.collection("audit_logs").doc(), {
           actorId: uid, actorName: String(profileSnapshot.data()?.displayName ?? "Competition Moderator"),
           action: "REWARD_WINNER_CONFIRMED", targetId: quizId,
@@ -236,6 +255,10 @@ resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next
       tx.update(resultRef, { completionStatus: "DISQUALIFIED", moderatorDecision: "DISQUALIFIED", moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       tx.update(attemptRef, { status: "DISQUALIFIED", updatedAt: FieldValue.serverTimestamp() });
       tx.update(candidateRef, { reviewStatus: "DISQUALIFIED", reviewedBy: uid, reviewNote: note, reviewedAt: FieldValue.serverTimestamp() });
+      if (fairPlaySnapshot.exists) tx.update(fairPlayRef, {
+        status: "DISQUALIFIED_BY_MODERATOR", moderatorDecisionNote: note,
+        resolvedBy: uid, resolvedAt: FieldValue.serverTimestamp(),
+      });
       const candidates = candidatesSnapshot.docs
         .filter((item) => item.data().reviewStatus !== "DISQUALIFIED")
         .map((item) => item.data() as RewardQualifier);
