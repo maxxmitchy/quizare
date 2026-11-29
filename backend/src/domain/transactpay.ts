@@ -157,7 +157,9 @@ export function parseTransactPayWebhook(payload: unknown): TransactPayWebhookDis
   );
   const merchantReference = clean(data.orderReference ?? data.OrderReference ?? data.clientReference, 128) || null;
   const currency = clean(data.currencyName ?? data.CurrencyName ?? data.Currency, 8).toUpperCase();
-  const amountMajor = Number(data.totalAmountCharged ?? data.TotalAmountCharged ?? data.amount ?? data.Amount);
+  const amountMajor = Number(product === "collection" || product === "account funding"
+    ? data.orderAmount ?? data.OrderAmount ?? data.totalAmountCharged ?? data.TotalAmountCharged
+    : data.amount ?? data.Amount ?? data.totalAmountCharged ?? data.TotalAmountCharged);
   if (!providerReference || !Number.isFinite(amountMajor) || amountMajor <= 0 || currency !== "NGN") {
     return { accepted: false, reason: "INVALID_PAYLOAD" };
   }
