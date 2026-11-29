@@ -1,13 +1,7 @@
 import React, { useMemo } from 'react';
 import { ArrowRight, ArrowUpRight, CheckCircle2, Clock3, Play, ShieldCheck, Sparkles, Trophy, Users } from 'lucide-react';
-import { formatMinorCurrency } from '../config/brand';
-import { calculateFeeBreakdown } from '../domain/payments';
 import { useQuizare } from '../services/QuizareContext';
 import type { Quiz } from '../types/domain';
-
-const getPool = (quiz: Quiz) => quiz.entryFeeMinor > 0 && quiz.registeredCount > 0
-  ? calculateFeeBreakdown(quiz.entryFeeMinor, quiz.currency).netPrizeContributionMinor * quiz.registeredCount
-  : 0;
 
 const ChallengeArt: React.FC<{ quiz?: Quiz }> = ({ quiz }) => {
   if (quiz?.coverImage) {
@@ -26,7 +20,6 @@ const ChallengeArt: React.FC<{ quiz?: Quiz }> = ({ quiz }) => {
 };
 
 const HomeChallengeCard: React.FC<{ quiz: Quiz; onOpen: () => void }> = ({ quiz, onOpen }) => {
-  const pool = getPool(quiz);
   const live = quiz.status === 'LIVE';
   return (
     <button type="button" onClick={onOpen} className="group flex w-full items-center gap-4 rounded-2xl border border-[#172D29]/10 bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-[#B7834B]/50 hover:shadow-xl hover:shadow-[#172D29]/[0.06] dark:border-white/10 dark:bg-[#111713] sm:gap-5 sm:p-4">
@@ -42,8 +35,8 @@ const HomeChallengeCard: React.FC<{ quiz: Quiz; onOpen: () => void }> = ({ quiz,
         <h3 className="mt-2 line-clamp-2 type-card-title text-[#172D29] dark:text-white sm:text-lg">{quiz.title}</h3>
         <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">{quiz.questionCount} questions <span className="px-1">·</span> {quiz.questionTimerSeconds}s each <span className="px-1">·</span> {quiz.registeredCount.toLocaleString()} joined</p>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[#172D29] dark:text-white">{pool > 0 ? formatMinorCurrency(pool, quiz.currency) + ' pool' : quiz.entryFeeMinor === 0 ? 'Free entry' : formatMinorCurrency(quiz.entryFeeMinor, quiz.currency) + ' entry'}</span>
-          <span className={'inline-flex items-center gap-1 text-[11px] font-bold ' + (live ? 'text-red-600 dark:text-red-400' : 'text-[#8A592A] dark:text-[#F3B76B]')}>{live ? 'ENTER ARENA' : 'VIEW CHALLENGE'} <ArrowUpRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></span>
+          <span className="text-xs font-bold text-[#172D29] dark:text-white">{quiz.entryFeeMinor === 0 ? 'Free participation' : 'Paid entry unavailable'}</span>
+          <span className={'inline-flex items-center gap-1 text-[11px] font-bold ' + (live ? 'text-red-600 dark:text-red-400' : 'text-[#8A592A] dark:text-[#F3B76B]')}>{live ? 'ENTER CHALLENGE' : 'VIEW CHALLENGE'} <ArrowUpRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></span>
         </div>
       </div>
     </button>
@@ -73,17 +66,17 @@ const FeaturedQuizCard: React.FC<{
           <h2 className="mt-2 max-w-xl break-words font-display text-xl font-semibold leading-tight text-white sm:text-2xl">{quiz.title}</h2>
           <p className="mt-2 line-clamp-2 max-w-xl text-xs leading-5 text-white/65">{quiz.description || 'A focused professional knowledge challenge. Explore the details and take part.'}</p>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-white/65">
-            <span>{quiz.questionCount} questions</span><span>{quiz.registeredCount.toLocaleString()} joined</span><span>{quiz.entryFeeMinor === 0 ? 'Free entry' : formatMinorCurrency(quiz.entryFeeMinor, quiz.currency) + ' entry'}</span>
+            <span>{quiz.questionCount} questions</span><span>{quiz.registeredCount.toLocaleString()} joined</span><span>{quiz.entryFeeMinor === 0 ? 'Free participation' : 'Paid entry unavailable'}</span>
           </div>
         </button>
       ) : (
         <div className="mt-7">
           <h2 className="font-display text-2xl font-bold text-white">The next challenge is taking shape.</h2>
-          <p className="mt-2 text-xs leading-5 text-white/65">New competitions will appear here as soon as they are ready to be shared.</p>
+          <p className="mt-2 text-xs leading-5 text-white/65">New knowledge challenges will appear here when they are ready for participation.</p>
         </div>
       )}
       <div className="mt-6 flex items-center justify-between gap-3">
-        <button type="button" onClick={quiz ? () => onOpen(quiz.id) : onBrowse} className="inline-flex items-center gap-2 rounded-xl bg-[#F3B76B] px-4 py-3 text-xs font-bold text-[#172D29] transition hover:bg-[#F8C987]">{quiz ? (isLive ? 'Enter arena' : isJoinable ? 'Join challenge' : 'View challenge') : 'Explore challenges'} <ArrowUpRight className="h-4 w-4" /></button>
+        <button type="button" onClick={quiz ? () => onOpen(quiz.id) : onBrowse} className="inline-flex items-center gap-2 rounded-xl bg-[#F3B76B] px-4 py-3 text-xs font-bold text-[#172D29] transition hover:bg-[#F8C987]">{quiz ? (isLive ? 'Enter challenge' : isJoinable ? 'Join challenge' : 'View challenge') : 'Explore challenges'} <ArrowUpRight className="h-4 w-4" /></button>
       </div>
     </div>
   );
@@ -140,7 +133,7 @@ export const HomeView: React.FC = () => {
             <div className="relative overflow-hidden rounded-[1.8rem] border border-white/15 bg-[#0D1B17] p-4 shadow-2xl shadow-black/40 sm:p-5">
               <FeaturedQuizCard quiz={featured} onOpen={(quizId) => navigate('quiz-details', quizId)} onBrowse={() => navigate('discover')} />
             </div>
-            <div className="absolute -bottom-6 -left-5 hidden items-center gap-3 rounded-xl border border-white/10 bg-[#203C33] px-4 py-3 shadow-xl sm:flex"><div className="grid h-9 w-9 place-items-center rounded-lg bg-[#F3B76B]/15 text-[#F3B76B]"><Clock3 className="h-4 w-4" /></div><div><p className="text-[11px] font-bold text-white">Beat the clock</p><p className="text-[11px] text-white/45">Every second counts</p></div></div>
+            <div className="absolute -bottom-6 -left-5 hidden items-center gap-3 rounded-xl border border-white/10 bg-[#203C33] px-4 py-3 shadow-xl sm:flex"><div className="grid h-9 w-9 place-items-center rounded-lg bg-[#F3B76B]/15 text-[#F3B76B]"><Clock3 className="h-4 w-4" /></div><div><p className="text-[11px] font-bold text-white">Focused participation</p><p className="text-[11px] text-white/45">One question at a time</p></div></div>
           </div>
         </div>
       </section>
