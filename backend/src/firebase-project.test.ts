@@ -46,6 +46,21 @@ describe("Firebase Admin project selection safety", () => {
     );
   });
 
+  it("requires a dedicated Firebase project for staging", () => {
+    assert.equal(
+      resolveFirebaseProjectId({ FIREBASE_PROJECT_ID: "quizare-staging" }, "staging", false),
+      "quizare-staging",
+    );
+    assert.throws(
+      () => resolveFirebaseProjectId({ FIREBASE_PROJECT_ID: PRODUCTION_FIREBASE_PROJECT_ID }, "staging", false),
+      /dedicated non-production/,
+    );
+    assert.throws(
+      () => resolveFirebaseProjectId({ FIREBASE_PROJECT_ID: E2E_FIREBASE_PROJECT_ID }, "staging", false),
+      /dedicated non-production/,
+    );
+  });
+
   it("pins E2E mode to the demo project and rejects production mode", () => {
     assert.equal(resolveFirebaseProjectId({}, "development", true), E2E_FIREBASE_PROJECT_ID);
     assert.throws(
