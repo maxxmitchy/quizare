@@ -1721,6 +1721,7 @@ test("Reward Challenge expiry sweep expires only fully scored, unclaimed funded 
   assert.equal(response.body.waitingForScoring, 1);
   assert.equal(response.body.protectedClaims, 1);
   assert.equal((await adminDb.collection("quizzes").doc(eligibleId).get()).data()?.rewardChallenge?.status, "EXPIRED");
+  assert.equal((await adminDb.collection("quizzes").doc(eligibleId).get()).data()?.status, "COMPLETED");
   assert.equal((await adminDb.collection("reward_challenge_claims").doc(eligibleId).get()).data()?.status, "OPEN");
   assert.equal((await adminDb.collection("quizzes").doc(scoringId).get()).data()?.rewardChallenge?.status, "LIVE");
   assert.equal((await adminDb.collection("quizzes").doc(protectedId).get()).data()?.status, "COMPLETED");
