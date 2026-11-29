@@ -20,7 +20,9 @@ Do not confuse this with similarly named payment products or unrelated `transact
 - Header: `api-key` (public key for the documented example)
 - JSON body: `{ "data": "<base64 RSA ciphertext>" }`
 - The inner order payload contains customer, order and payment sections.
-- Payload encryption: RSA PKCS#1 v1.5.
+- Payload encryption: RSA PKCS#1 v1.5 using the account public encryption key. The published encryption guide describes this key as Base64-encoded XML containing RSA Modulus and Exponent; it is not necessarily PEM.
+- New order creation may return `statusCode: "01"` with `status: "success"`; this means the order was created, not that the payment settled.
+- Order status verification: `POST /payment/order/status` with an encrypted `{ reference }` payload.
 - Amount is major currency units with at most two decimal places. QUIZARE stores NGN in kobo and converts to naira only at the provider boundary.
 - The documented sandbox API host is the same API hostname with Test credentials; Test and Live credentials are not interchangeable.
 
@@ -30,7 +32,7 @@ Do not confuse this with similarly named payment products or unrelated `transact
 - Payout initiation: `POST /payout/initiate` with a `payoutDetails` array. NGN fields include clientReference, accountNumber, bankCode, amount, description, accountName, creditCurrency and debitCurrency.
 - Payout requery: `GET /payout/requery?clientReference=...`; documentation specifies the Secret Key for this status lookup.
 - The initiation response supplies payout/batch references and says the payout has been logged for processing. QUIZARE records this as PROCESSING, never PAID.
-- Payout status must be checked separately.
+- Payout status must be checked separately through the documented requery endpoint. QUIZARE marks a successful status response as paid only after matching the provider reference, amount, currency and merchant reference to the stored payout intent.
 
 ### Webhooks
 
@@ -42,7 +44,7 @@ TransactPay documents JSON collection and payout webhook payloads. Collection no
 - do not configure the production webhook to activate rewards until TransactPay confirms the signature/authentication mechanism in writing and provides test vectors;
 - provider-side status requery must be used as an independent verification path.
 
-The public docs also do not fully specify the Create Order verification request body/response schema or a definitive refund endpoint and idempotency contract. Those are provider-support questions, not assumptions to hard-code.
+The public docs describe a refund endpoint at `POST /payment/order/refund`, authenticated with the Secret Key and a body containing the original reference, reason and amount in major currency units. The refund response can be queued/pending; it is not proof of completion. The public docs do not specify a provider-side idempotency key for refunds. QUIZARE must persist a refund intent first and route timeouts/duplicate attempts to reconciliation rather than blindly retrying. Confirm the merchant-account refund policy and exact refund status verification path with TransactPay.
 
 ## Implemented code
 
@@ -51,6 +53,10 @@ The public docs also do not fully specify the Create Order verification request 
   - kobo-to-naira conversion;
   - RSA PKCS#1 v1.5 encryption;
   - NGN payout payload builder;
+  - encrypted order status verification request;
+  - RSA-encrypted beneficiary name enquiry;
+  - sandbox payout status requery;
+  - sandbox refund request (records REFUND_PENDING only);
   - untrusted webhook event classifier;
   - explicit live-money execution guard.
 - `backend/src/integrations/transactpay-sandbox-client.ts`
@@ -82,7 +88,7 @@ Never put these credentials in Vite variables, frontend source, Firebase client 
 1. TransactPay confirms in writing that QUIZARE's business model and reward-challenge use case are permitted for the merchant account.
 2. TransactPay approves the NGN collection and payout products, merchant category, expected volumes, limits, fees, settlement timing, chargeback handling and refund flow.
 3. TransactPay supplies webhook signing/authentication details and test vectors. Until then webhooks are untrusted.
-4. TransactPay confirms the exact Create Order verify request and response, payout/name-enquiry encryption envelope, and refund API/idempotency contract.
+4. TransactPay confirms the webhook signing/authentication mechanism, test vectors, the checkout URL response shape, name-enquiry encryption envelope, payout status finality and refund idempotency/status contract.
 5. QUIZARE completes Nigerian legal/compliance review for promotional rewards, platform role, consumer disclosures, KYC/AML, tax and dispute handling.
 6. Operations procedures exist for duplicate callbacks, delayed settlement, provider timeouts, failed/reversed payouts, reconciliation and refunds.
 7. Separate production secrets are installed in a managed secret store and live access is explicitly approved through a later controlled release.
