@@ -85,6 +85,16 @@ describe("Reward payment attempt lifecycle", () => {
     assert.equal(markRewardCheckoutOutcomeUnknown(attempt, 1_500).status, "RECONCILIATION_REQUIRED");
   });
 
+  it("allows a definitive provider lookup to resolve a previously ambiguous attempt", () => {
+    const uncertain = markRewardCheckoutOutcomeUnknown(checkout(), 1_300);
+    const stillPending = applyRewardFundingLookup(uncertain, lookup({ status: "INITIATED" }), 1_400);
+    assert.equal(stillPending.ok, true);
+    if (stillPending.ok) assert.equal(stillPending.value.status, "RECONCILIATION_REQUIRED");
+    const resolved = applyRewardFundingLookup(uncertain, lookup(), 1_500);
+    assert.equal(resolved.ok, true);
+    if (resolved.ok) assert.equal(resolved.value.status, "VERIFIED");
+  });
+
   it("treats repeated verification of an already verified attempt as idempotent", () => {
     const attempt = checkout();
     const first = applyRewardFundingLookup(attempt, lookup(), 1_500);
