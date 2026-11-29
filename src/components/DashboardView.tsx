@@ -49,7 +49,7 @@ export const DashboardView: React.FC = () => {
   if (!currentUser) {
     return (
       <main className="mx-auto max-w-[900px] px-4 py-16 sm:px-6 text-center space-y-4">
-        <h1 className="font-display text-2xl font-semibold text-neutral-950 dark:text-white">
+        <h1 className="font-display text-xl font-semibold text-neutral-950 dark:text-white">
           Sign in to view your QUIZARE Dashboard
         </h1>
         <p className="text-sm text-neutral-500 dark:text-neutral-400">
@@ -60,7 +60,7 @@ export const DashboardView: React.FC = () => {
           onClick={() => setAuthModalOpen(true)}
           className="rounded-lg bg-neutral-950 px-5 py-2.5 text-sm font-medium text-white dark:bg-white dark:text-neutral-950"
         >
-          Sign in or Select Sandbox Persona
+          Sign in to continue
         </button>
       </main>
     );
