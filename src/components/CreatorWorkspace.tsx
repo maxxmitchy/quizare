@@ -743,9 +743,10 @@ export const CreatorWorkspace: React.FC = () => {
             ) : myQuizzes.map((quiz) => (
               <article key={quiz.id} className="flex flex-col justify-between gap-4 rounded-[20px] border border-neutral-200 bg-white p-5 dark:border-white/[0.08] dark:bg-[#111713] sm:flex-row sm:items-center">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400"><span>{quiz.categoryName}</span><span>·</span><span className="text-[#8A592A] dark:text-[#F3B76B]">{quiz.status.replace(/_/g, ' ')}</span>{quiz.visibility === 'PRIVATE' && <span>· Private</span>}</div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400"><span>{quiz.categoryName}</span>{quiz.challengeType === 'REWARD' && <span className="rounded-full bg-[#F3B76B]/20 px-2 py-0.5 text-[#704A27] dark:text-[#F3B76B]">Reward Challenge</span>}<span>·</span><span className="text-[#8A592A] dark:text-[#F3B76B]">{quiz.status.replace(/_/g, ' ')}</span>{quiz.visibility === 'PRIVATE' && <span>· Private</span>}</div>
                   <h2 className="mt-2 max-w-3xl break-words font-display text-base font-semibold leading-snug text-[#172D29] dark:text-white sm:text-lg">{quiz.title}</h2>
                   <p className="mt-1 text-xs text-neutral-500">{quiz.questionCount} questions · {quiz.registeredCount} registered · Entry {formatMinorCurrency(quiz.entryFeeMinor, quiz.currency)}</p>
+                  {quiz.challengeType === 'REWARD' && quiz.rewardChallenge && <p className="mt-2 text-xs font-medium text-[#8A592A] dark:text-[#F3B76B]">Reward: {formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)} · {quiz.rewardChallenge.fundingStatus === 'VERIFIED' ? 'Funding verified' : 'Funding pending — activation locked'}</p>}
                   {quiz.reviewNote && <p className="mt-2 text-xs text-neutral-500">Reviewer feedback: {quiz.reviewNote}</p>}
                   {quiz.visibility === 'PRIVATE' && quiz.inviteCode && <p className="mt-2 font-mono text-xs text-[#8A592A] dark:text-[#F3B76B]">Invite code: {quiz.inviteCode}</p>}
                 </div>
@@ -775,7 +776,7 @@ export const CreatorWorkspace: React.FC = () => {
                   </button>;
                 })}
               </nav>
-              <div className="mt-3 hidden rounded-xl bg-[#F7F7F3] p-3 dark:bg-white/[0.04] lg:block"><div className="flex items-center gap-2 text-[11px] font-semibold text-[#8A592A] dark:text-[#F3B76B]"><Sparkles className="h-3.5 w-3.5" /> BUILT FOR FAIR PLAY</div><p className="mt-2 type-helper text-neutral-500">An independent reviewer checks your questions. A separate moderator oversees the competition before registration opens.</p></div>
+              <div className="mt-3 hidden rounded-xl bg-[#F7F7F3] p-3 dark:bg-white/[0.04] lg:block"><div className="flex items-center gap-2 text-[11px] font-semibold text-[#8A592A] dark:text-[#F3B76B]"><Sparkles className="h-3.5 w-3.5" /> BUILT FOR FAIR PLAY</div><p className="mt-2 type-helper text-neutral-500">{challengeType === 'REWARD' ? 'An independent reviewer checks your questions. The reward must also be fully funded and verified before activation.' : 'An independent reviewer checks your questions. A separate moderator oversees the competition before registration opens.'}</p></div>
             </aside>}
 
             <section className="min-w-0 rounded-[24px] border border-neutral-200 bg-white p-5 shadow-sm shadow-neutral-900/[0.02] dark:border-white/[0.08] dark:bg-[#111713] sm:p-8">
