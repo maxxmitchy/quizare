@@ -319,7 +319,7 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/requery", async (req, re
         }
         const updates: Record<string, unknown> = {
           status: finalStatus, lastReconciledAt: FieldValue.serverTimestamp(),
-          providerReference: lookup.providerReference, updatedAt: FieldValue.serverTimestamp(),
+          providerReference: reconciled.value.providerReference, updatedAt: FieldValue.serverTimestamp(),
         };
         if (finalStatus === "PAID") updates.paidAt = FieldValue.serverTimestamp();
         tx.update(freshPayout.ref, updates);
