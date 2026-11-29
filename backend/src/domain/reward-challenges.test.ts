@@ -12,6 +12,7 @@ import {
   isPerfectScoreQualifier,
   reserveRewardClaim,
   requireRewardClaimReview,
+  promoteNextRewardQualifier,
   reopenRewardClaimAfterDisqualification,
   selectFirstPerfectScoreQualifier,
   validateRewardChallengeConfig,
@@ -175,6 +176,20 @@ describe("Reward Challenge domain foundation", () => {
     const reopened = reopenRewardClaimAfterDisqualification(cleared!);
     assert.equal(reopened?.status, "OPEN");
     assert.equal(reserveRewardClaim(reopened!, qualifier("attempt_second", 2), 3_100)?.provisionalWinnerUserId, "user_attempt_second");
+  });
+
+  it("promotes the next earliest eligible candidate after a winner is disqualified", () => {
+    const reserved = reserveRewardClaim(claim(), qualifier("attempt_first", 1), 3_001)!;
+    const disqualified = disqualifyRewardWinner({ ...reserved, status: "AWAITING_REVIEW" });
+    const promoted = promoteNextRewardQualifier(
+      disqualified!,
+      [qualifier("attempt_first", 1), qualifier("attempt_third", 3), qualifier("attempt_second", 2)],
+      ["attempt_first"],
+      3_500,
+    );
+    assert.equal(promoted?.status, "RESERVED");
+    assert.equal(promoted?.provisionalWinnerAttemptId, "attempt_second");
+    assert.equal(promoted?.provisionalWinnerOrdinal, 2);
   });
 
   it("requires the claim to pass through the human-review state before confirmation", () => {
