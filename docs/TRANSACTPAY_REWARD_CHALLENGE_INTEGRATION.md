@@ -130,7 +130,7 @@ Never put these credentials in Vite variables, frontend source, Firebase client 
 - A payout is allowed only after moderator confirmation, verified funding and a verified beneficiary.
 - A provider's initial payout acknowledgement is not proof of beneficiary credit.
 - Unknown outcomes enter reconciliation; no blind retry.
-- Refund requests use the documented TransactPay refund endpoint only after expiry, no-winner and complete-scoring gates. Provider acknowledgement remains pending; because the public docs do not expose a verifiable refund-status lookup or signature contract, final settlement requires independent provider evidence and a second administrator.
+- Refund requests use the documented TransactPay refund endpoint only after expiry, no-winner and complete-scoring gates. Provider acknowledgement remains pending; because the public docs' refund retrieval examples conflict on host and authentication and do not establish the create-response refund ID mapping for this merchant account, final settlement requires independent provider evidence and a second administrator.
 - Standard quiz entry-fee transactions and top-three prize allocations remain separate from creator-funded Reward Challenges.
 
 ## Operational next step
