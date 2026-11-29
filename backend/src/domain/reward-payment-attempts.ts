@@ -140,7 +140,8 @@ export function applyRewardFundingLookup(
     };
   }
   if (attempt.status === "VERIFIED") return { ok: true, value: attempt, duplicate: true };
-  if (attempt.status === "FAILED" || attempt.status === "RECONCILIATION_REQUIRED") {
+  if (attempt.status === "FAILED") return { ok: true, value: attempt, duplicate: true };
+  if (attempt.status === "RECONCILIATION_REQUIRED" && lookup.status !== "PAID" && lookup.status !== "FAILED") {
     return { ok: true, value: attempt, duplicate: true };
   }
   if (lookup.status === "PAID") {
