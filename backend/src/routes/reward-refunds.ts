@@ -70,6 +70,7 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
           || !Number.isSafeInteger(rewardAmountMinor) || rewardAmountMinor <= 0
           || String(reward.currency ?? "").toUpperCase() !== "NGN"
           || reward.fundingStatus !== "VERIFIED" || fundingSnapshot.data()?.status !== "VERIFIED"
+          || fundingSnapshot.data()?.provider !== "TRANSACTPAY"
           || Number(fundingSnapshot.data()?.amountMinor) !== rewardAmountMinor
           || String(fundingSnapshot.data()?.currency ?? "").toUpperCase() !== "NGN") return "SKIPPED";
         const claim = claimSnapshot.exists ? claimSnapshot.data() as RewardClaim : null;
