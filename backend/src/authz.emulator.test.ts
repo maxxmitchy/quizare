@@ -16,7 +16,7 @@ const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
   "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_fingerprints", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods", "account_security_states", "account_security_operations",
-  "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results", "reward_challenge_claims", "reward_funding", "reward_payout_private", "reward_payouts", "reward_refunds",
+  "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results", "reward_challenge_claims", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds",
 ];
 
 type Actor = { uid: string; email: string; password: string; token: string };
@@ -129,6 +129,16 @@ async function cleanup() {
             children.docs.slice(offset, offset + 400).forEach((doc) => childBatch.delete(doc.ref));
             await childBatch.commit();
           }
+        }
+      }
+    }
+    if (collectionName === "reward_funding") {
+      for (const funding of owned) {
+        const attempts = await funding.ref.collection("attempts").get();
+        for (let offset = 0; offset < attempts.docs.length; offset += 400) {
+          const batch = adminDb.batch();
+          attempts.docs.slice(offset, offset + 400).forEach((doc) => batch.delete(doc.ref));
+          await batch.commit();
         }
       }
     }
