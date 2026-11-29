@@ -1,0 +1,102 @@
+# QUIZARE + TransactPay integration (Phase 5B)
+
+## Provider identity and API surface
+
+Selected provider: **TransactPay** — https://www.transactpay.ai/
+
+Official developer hub: https://transactpay.readme.io/
+
+The implementation targets the TransactPay API host documented by its developer hub:
+
+`https://payment-api-service.transactpay.ai`
+
+Do not confuse this with similarly named payment products or unrelated `transacty.ai` documentation.
+
+## Confirmed API contract from public documentation
+
+### Hosted NGN collection
+
+- `POST /payment/order/create`
+- Header: `api-key` (public key for the documented example)
+- JSON body: `{ "data": "<base64 RSA ciphertext>" }`
+- The inner order payload contains customer, order and payment sections.
+- Payload encryption: RSA PKCS#1 v1.5.
+- Amount is major currency units with at most two decimal places. QUIZARE stores NGN in kobo and converts to naira only at the provider boundary.
+- The documented sandbox API host is the same API hostname with Test credentials; Test and Live credentials are not interchangeable.
+
+### NGN payout
+
+- Account-name enquiry: `POST /payout/name-enquiry`; documentation requires an `api-key`, an `encryption: RSA` header and RSA PKCS#1 v1.5 encrypted request data.
+- Payout initiation: `POST /payout/initiate` with a `payoutDetails` array. NGN fields include clientReference, accountNumber, bankCode, amount, description, accountName, creditCurrency and debitCurrency.
+- Payout requery: `GET /payout/requery?clientReference=...`; documentation specifies the Secret Key for this status lookup.
+- The initiation response supplies payout/batch references and says the payout has been logged for processing. QUIZARE records this as PROCESSING, never PAID.
+- Payout status must be checked separately.
+
+### Webhooks
+
+TransactPay documents JSON collection and payout webhook payloads. Collection notifications include orderReference, paymentReference, totalAmountCharged, status, currencyName and productName. Payout notifications use a differently cased Data envelope with PayoutReference, Amount, Status and Currency.
+
+**Security blocker:** the public webhook documentation currently inspected does not specify a signature header, signing algorithm, or a verifiable callback-authentication procedure. Therefore:
+- the webhook parser is classification-only and returns `verified: false`;
+- no provider webhook can mark a Reward Challenge funded or paid;
+- do not configure the production webhook to activate rewards until TransactPay confirms the signature/authentication mechanism in writing and provides test vectors;
+- provider-side status requery must be used as an independent verification path.
+
+The public docs also do not fully specify the Create Order verification request body/response schema or a definitive refund endpoint and idempotency contract. Those are provider-support questions, not assumptions to hard-code.
+
+## Implemented code
+
+- `backend/src/domain/transactpay.ts`
+  - NGN order payload builder;
+  - kobo-to-naira conversion;
+  - RSA PKCS#1 v1.5 encryption;
+  - NGN payout payload builder;
+  - untrusted webhook event classifier;
+  - explicit live-money execution guard.
+- `backend/src/integrations/transactpay-sandbox-client.ts`
+  - sandbox-only hosted checkout order creation;
+  - sandbox-only payout initiation;
+  - payout status requery;
+  - injectable fetch for deterministic tests;
+  - no API key or account credential is committed.
+- `backend/src/domain/transactpay.test.ts`
+- `backend/src/domain/transactpay-client.test.ts`
+
+The sandbox client is disabled by default. It requires explicit `TRANSACTPAY_ENABLED=true`, sandbox public and secret keys, and the account-specific RSA encryption public key. It rejects live mode and any attempt to set `TRANSACTPAY_LIVE_MONEY_ENABLED=true`.
+
+## Environment variables (server-side only)
+
+```dotenv
+TRANSACTPAY_ENABLED=false
+TRANSACTPAY_MODE=sandbox
+TRANSACTPAY_API_BASE_URL=https://payment-api-service.transactpay.ai
+TRANSACTPAY_PUBLIC_KEY=
+TRANSACTPAY_SECRET_KEY=
+TRANSACTPAY_ENCRYPTION_PUBLIC_KEY=
+```
+
+Never put these credentials in Vite variables, frontend source, Firebase client config, GitHub commits, or browser storage. Store them in the backend deployment's secret manager. Do not paste credentials into ChatGPT or a repository issue.
+
+## Still blocked before real collections or payouts
+
+1. TransactPay confirms in writing that QUIZARE's business model and reward-challenge use case are permitted for the merchant account.
+2. TransactPay approves the NGN collection and payout products, merchant category, expected volumes, limits, fees, settlement timing, chargeback handling and refund flow.
+3. TransactPay supplies webhook signing/authentication details and test vectors. Until then webhooks are untrusted.
+4. TransactPay confirms the exact Create Order verify request and response, payout/name-enquiry encryption envelope, and refund API/idempotency contract.
+5. QUIZARE completes Nigerian legal/compliance review for promotional rewards, platform role, consumer disclosures, KYC/AML, tax and dispute handling.
+6. Operations procedures exist for duplicate callbacks, delayed settlement, provider timeouts, failed/reversed payouts, reconciliation and refunds.
+7. Separate production secrets are installed in a managed secret store and live access is explicitly approved through a later controlled release.
+
+## Financial boundaries
+
+- A creator's reward is funded in full before the challenge can become LIVE.
+- The reward amount is a gross NGN amount in kobo. Provider fees and who bears them must be agreed before checkout; never silently reduce the advertised winner reward.
+- A payout is allowed only after moderator confirmation, verified funding and a verified beneficiary.
+- A provider's initial payout acknowledgement is not proof of beneficiary credit.
+- Unknown outcomes enter reconciliation; no blind retry.
+- A refund is not implemented against an assumed endpoint. No automated refund is permitted until TransactPay confirms the API and the existing no-winner/expiry/scoring gates are applied.
+- Standard quiz entry-fee transactions and top-three prize allocations remain separate from creator-funded Reward Challenges.
+
+## Operational next step
+
+Run the repository test suite. Then use TransactPay's sandbox dashboard credentials only in a local secret file ignored by Git or in a protected development secret manager. Exercise the sandbox client and inspect provider responses with test values only. Do not enable live mode.
