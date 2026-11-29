@@ -70,9 +70,8 @@ describe("TransactPay sandbox HTTP client", () => {
     assert.equal(requestedUrl, "https://payment-api-service.transactpay.ai/payment/order/status");
     assert.equal(typeof requestBody.data, "string");
     assert.equal(result.status, "PAID");
-    assert.equal(result.clientReference, payout.clientReference);
-    assert.equal(result.amountMinor, payout.amountMinor);
-    assert.equal(result.currency, "NGN");
+    assert.equal(result.reference, order.reference);
+    assert.equal(result.processorReference, "TRNPAY-123456789");
     assert.equal(result.amountMinor, 250_000);
     assert.equal(result.currency, "NGN");
   });
