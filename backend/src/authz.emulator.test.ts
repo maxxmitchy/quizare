@@ -1787,7 +1787,7 @@ test("Reward Challenge start endpoint rejects expired and past-deadline particip
     await adminDb.collection("quiz_registrations").doc(`reg_${quizId}_${participant.uid}`).set({
       id: `reg_${quizId}_${participant.uid}`, quizId, userId: participant.uid, paymentStatus: "FREE_CONFIRMED",
     });
-    const response = await request(app).post(`/v1/quizzes/${quizId}/start`).set(auth(participant)).send({});
+    const response = await request(app).post(`/v1/attempts/quizzes/${quizId}/start`).set(auth(participant)).send({});
     assert.equal(response.status, 409, JSON.stringify(response.body));
     assert.equal(response.body.error.code, "REWARD_CHALLENGE_CLOSED");
     assert.equal((await adminDb.collection("quiz_attempts").where("quizId", "==", quizId).get()).empty, true);
