@@ -121,7 +121,7 @@ rewardRefundRouter.get("/admin/reward-refunds", async (req, res, next) => {
       const funding = fundingSnapshot.data();
       const refund = refundSnapshot.data();
       const claim = claimSnapshot.data();
-      const eligible = quiz.rewardChallenge?.status === "EXPIRED"
+      const eligible = quiz.status === "COMPLETED" && quiz.rewardChallenge?.status === "EXPIRED"
         && funding?.status === "VERIFIED" && funding.provider === "TRANSACTPAY"
         && quiz.rewardChallenge?.fundingStatus === "VERIFIED"
         && Number(funding.amountMinor) === Number(quiz.rewardChallenge?.amountMinor)
@@ -192,6 +192,7 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/release", async (r
         throw Object.assign(new Error("Exact verified TransactPay funding is required before a refund can be prepared."), { status: 409, code: "REWARD_FUNDING_NOT_REFUNDABLE" });
       }
       const claimStatus = claim ? String(claim.status ?? "") : "OPEN";
+      if (quiz.status !== "COMPLETED") throw Object.assign(new Error("The parent challenge must be completed before a no-winner refund can be released."), { status: 409, code: "REWARD_CHALLENGE_NOT_COMPLETED" });
       const eligibility = {
         challengeStatus: String(quiz.rewardChallenge?.status ?? ""),
         fundingStatus: String(funding.status),
@@ -292,7 +293,7 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/confirm", async (r
       const funding = fundingSnapshot.data()!;
       const quiz = quizSnapshot.data()!;
       if (refund.status === "REFUNDED") return { duplicate: true, refund };
-      if (quiz.challengeType !== "REWARD" || refund.quizId !== quizId
+      if (quiz.challengeType !== "REWARD" || quiz.status !== "COMPLETED" || refund.quizId !== quizId
         || refund.provider !== "TRANSACTPAY" || funding.provider !== "TRANSACTPAY"
         || !["REFUND_PENDING", "RECONCILIATION_REQUIRED"].includes(String(funding.status))
         || funding.status !== quiz.rewardChallenge?.fundingStatus
