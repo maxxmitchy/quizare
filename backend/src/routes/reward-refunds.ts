@@ -186,8 +186,9 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/release", async (r
       if (!quizSnapshot.exists || quizSnapshot.data()?.challengeType !== "REWARD") {
         throw Object.assign(new Error("Reward Challenge not found."), { status: 404, code: "REWARD_CHALLENGE_NOT_FOUND" });
       }
-      if (refundSnapshot.exists) return { existing: true as const, data: refundSnapshot.data()! };
       const quiz = quizSnapshot.data()!;
+      if (quiz.creatorId === uid) throw Object.assign(new Error("An administrator who created this Reward Challenge cannot request its refund."), { status: 403, code: "REFUND_CONFLICT_OF_INTEREST" });
+      if (refundSnapshot.exists) return { existing: true as const, data: refundSnapshot.data()! };
       const funding = fundingSnapshot.data() as RewardFundingLedgerRecord | undefined;
       const claim = claimSnapshot.data() as RewardClaim | undefined;
       if (!funding || funding.status !== "VERIFIED" || funding.provider !== "TRANSACTPAY"
@@ -298,6 +299,7 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/confirm", async (r
       const refund = refundSnapshot.data() as RewardRefundLedgerRecord;
       const funding = fundingSnapshot.data()!;
       const quiz = quizSnapshot.data()!;
+      if (quiz.creatorId === uid) throw Object.assign(new Error("A challenge creator cannot independently confirm their own reward refund."), { status: 403, code: "REFUND_CONFLICT_OF_INTEREST" });
       if (refund.status === "REFUNDED") return { duplicate: true, refund };
       if (quiz.challengeType !== "REWARD" || quiz.status !== "COMPLETED" || refund.quizId !== quizId
         || refund.provider !== "TRANSACTPAY" || funding.provider !== "TRANSACTPAY"
