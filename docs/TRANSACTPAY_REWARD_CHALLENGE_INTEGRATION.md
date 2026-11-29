@@ -93,6 +93,12 @@ Attempt references are distinct from the parent funding obligation. Unknown chec
 
 Set `QUIZARE_REWARD_RETURN_URL` to an HTTPS URL whose origin is included in `CORS_ORIGINS`. The return page should ask the authenticated creator to verify the specific attempt; the redirect itself is never proof of payment.
 
+The Creator Studio funding pipeline collects the creator's mobile number at checkout time because the existing public profile does not yet expose a contact-phone field. The backend normalizes and validates it, while the creator name and email continue to come from the trusted QUIZARE profile and verified Firebase identity. The mobile number is sent only to TransactPay as checkout customer data; it is not written back to the public profile.
+
+After returning to the configured Creator Studio URL, the app reads the challenge and attempt references, calls the authenticated verification endpoint, displays the authoritative result, and refreshes the creator's challenge list. If checkout creation had an ambiguous outcome, the API returns the attempt ID and the UI exposes a reconciliation check rather than allowing a duplicate checkout.
+
+
+
 ## Environment variables (server-side only)
 
 ```dotenv
