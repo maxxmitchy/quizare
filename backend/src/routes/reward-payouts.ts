@@ -160,7 +160,11 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/release", async (req, re
       if (!claim || claim.status !== "CONFIRMED" || !claim.confirmedWinnerUserId || !claim.confirmedWinnerAttemptId) {
         throw Object.assign(new Error("A moderator-confirmed winner is required before payout."), { status: 409, code: "REWARD_WINNER_NOT_CONFIRMED" });
       }
-      if (quiz.rewardChallenge?.fundingStatus !== "VERIFIED" || fundingSnapshot.data()?.status !== "VERIFIED") {
+      if (quiz.rewardChallenge?.fundingStatus !== "VERIFIED" || fundingSnapshot.data()?.status !== "VERIFIED"
+        || Number(fundingSnapshot.data()?.amountMinor) !== claim.amountMinor
+        || String(fundingSnapshot.data()?.currency ?? "") !== claim.currency
+        || Number(quiz.rewardChallenge?.amountMinor) !== claim.amountMinor
+        || String(quiz.rewardChallenge?.currency ?? "") !== claim.currency) {
         throw Object.assign(new Error("Verified full reward funding is required before payout."), { status: 409, code: "REWARD_NOT_FUNDED" });
       }
       if (!bank || bank.verified !== true || bank.userId !== claim.confirmedWinnerUserId
