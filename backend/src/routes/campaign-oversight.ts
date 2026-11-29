@@ -5,7 +5,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 
 export const campaignOversightRouter = Router();
-campaignOversightRouter.use(requireAuth, requireVerifiedEmail);
+campaignOversightRouter.use("/admin", requireAuth, requireVerifiedEmail);
 
 const clean = (value: unknown, max = 180) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const fail = (res: Response, status: number, code: string, message: string) =>
