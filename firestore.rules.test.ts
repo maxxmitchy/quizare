@@ -155,3 +155,12 @@ test('Master question import batches and protected row answer keys are server-on
   assert.match(imports, /allow read, write: if false;/);
   assert.match(imports, /match \/\{nestedCollection\}\/\{nestedDocument\}/);
 });
+
+
+test('Reward Challenge funding, payout and refund ledgers are inaccessible to browser clients', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  for (const collection of ['reward_payout_private', 'reward_payouts', 'reward_refunds']) {
+    const block = rules.match(new RegExp('match /' + collection + '/\\\\{[^}]+\\\\} \\\\{[\\\\s\\\\S]*?\\\\n    \\\\}'))?.[0] ?? '';
+    assert.match(block, /allow read, write: if false;/);
+  }
+});
