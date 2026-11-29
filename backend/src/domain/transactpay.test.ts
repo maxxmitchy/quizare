@@ -32,6 +32,7 @@ describe("TransactPay provider contract", () => {
     assert.equal(config.liveMoneyEnabled, false);
     assert.equal(config.apiBaseUrl, TRANSACTPAY_API_BASE_URL);
     assert.throws(() => loadTransactPayEnvironment({ TRANSACTPAY_MODE: "live" }), /live money movement is disabled/i);
+    assert.throws(() => loadTransactPayEnvironment({ TRANSACTPAY_MODE: "production-ish" }), /must be either sandbox or live/i);
     assert.throws(() => loadTransactPayEnvironment({ TRANSACTPAY_LIVE_MONEY_ENABLED: "true" }), /live money movement is disabled/i);
     assert.throws(() => loadTransactPayEnvironment({ TRANSACTPAY_API_BASE_URL: "http://localhost:8080" }), /documented HTTPS API host/i);
   });
