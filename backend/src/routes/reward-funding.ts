@@ -293,6 +293,9 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
       if (current.merchantReference !== attempt.merchantReference || current.amountMinor !== attempt.amountMinor) {
         throw new Error("Reward funding attempt identity changed during verification.");
       }
+      // A failed attempt may already have been replaced by a newer checkout.
+      // Its late verification response must not clear or overwrite the newer attempt.
+      if (!freshFunding.exists || freshFunding.data()?.currentAttemptId !== attemptId) return current;
       if (freshQuiz.data()?.creatorId !== uid || !canResolveRewardFundingStatus(String(freshQuiz.data()?.rewardChallenge?.fundingStatus ?? ""))) {
         throw new Error("Reward Challenge funding state changed during verification.");
       }
