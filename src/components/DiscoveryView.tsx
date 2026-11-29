@@ -54,7 +54,7 @@ const QuizArtwork: React.FC<{ quiz: Quiz; compact?: boolean }> = ({ quiz, compac
 
 const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> = ({ quiz, now, onOpen }) => {
   const live = quiz.status === 'LIVE' && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && now <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
-  const open = quiz.status === 'REGISTRATION_OPEN';
+  const open = quiz.status === 'REGISTRATION_OPEN' && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && now <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
   const rewardPending = isRewardFundingPending(quiz);
   const rewardStatus = quiz.challengeType === 'REWARD' ? quiz.rewardChallenge?.status : undefined;
   const completed = ['RESULTS_FINALIZED', 'COMPLETED'].includes(quiz.status);
