@@ -55,7 +55,7 @@ export type Validation<T> = { ok: true; value: T } | { ok: false; message: strin
 export const QUESTION_SET_EDIT_LEAD_MS = 86_400_000;
 const QUESTION_SET_EDITABLE_STATUSES = new Set([
   "DRAFT", "CHANGES_REQUESTED", "SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS",
-  "APPROVED", "PUBLISHED", "REGISTRATION_OPEN",
+  "APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED",
 ]);
 
 export function canEditQuizQuestionSet(

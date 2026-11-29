@@ -120,6 +120,7 @@ describe("trusted quiz lifecycle domain", () => {
     const startTimeMs = 200_000_000;
     const nowMs = startTimeMs - 25 * 60 * 60 * 1000;
     assert.equal(canEditQuizQuestionSet("REGISTRATION_OPEN", "owner", "owner", startTimeMs, nowMs, false), true);
+    assert.equal(canEditQuizQuestionSet("REGISTRATION_CLOSED", "owner", "owner", startTimeMs, nowMs, false), true);
     assert.equal(canEditQuizQuestionSet("REGISTRATION_OPEN", "owner", "other", startTimeMs, nowMs, false), false);
     assert.equal(canEditQuizQuestionSet("LIVE", "owner", "owner", startTimeMs, nowMs, false), false);
     assert.equal(canEditQuizQuestionSet("REGISTRATION_OPEN", "owner", "owner", startTimeMs, nowMs, true), false);
