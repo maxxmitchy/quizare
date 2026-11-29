@@ -63,6 +63,9 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
 
     let quizSnapshot = initialQuizSnapshot;
     let quiz = quizSnapshot.data()!;
+    if (!isAdminPreview && quiz.challengeType === "REWARD" && quiz.creatorId === uid) {
+      return fail(res, 403, "REWARD_CREATOR_INELIGIBLE", "Challenge creators cannot participate in their own Reward Challenge.");
+    }
     if (!isAdminPreview && ["REGISTRATION_OPEN", "REGISTRATION_CLOSED"].includes(String(quiz.status)) && Number(quiz.startTimeMs) <= Date.now()) {
       await adminDb.runTransaction(async (tx) => {
         const current = await tx.get(quizRef);
@@ -259,8 +262,12 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
         && rewardChallenge?.fundingStatus === "VERIFIED"
         && Number.isSafeInteger(Number(rewardChallenge?.endsAtMs))
         && submittedAtMs <= Number(rewardChallenge.endsAtMs);
-      const rewardAcceptedOrdinal = rewardAccepting && index + 1 >= order.length
-        ? Number(rewardChallenge.acceptedSubmissionCount ?? 0) + 1
+      const acceptedSubmissionCount = Number(rewardChallenge?.acceptedSubmissionCount ?? 0);
+      const rewardAcceptedOrdinal = rewardAccepting
+        && index + 1 >= order.length
+        && Number.isSafeInteger(acceptedSubmissionCount)
+        && acceptedSubmissionCount >= 0
+        ? acceptedSubmissionCount + 1
         : null;
       tx.create(answerRef, {
         id: answerRef.id,
