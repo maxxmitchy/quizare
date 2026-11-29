@@ -37,7 +37,7 @@ export const QuizDetailsView: React.FC = () => {
 
   const isHostOwnQuiz = Boolean(currentUser && quiz.creatorId === currentUser.uid);
   const isRewardChallenge = quiz.challengeType === 'REWARD' && Boolean(quiz.rewardChallenge);
-  const rewardFundingPending = isRewardChallenge && quiz.rewardChallenge?.fundingStatus !== 'VERIFIED';
+  const rewardFundingPending = isRewardChallenge && !['VERIFIED', 'REFUND_PENDING', 'REFUNDED'].includes(String(quiz.rewardChallenge?.fundingStatus ?? ''));
   const rewardRegistrationUnavailable = isRewardChallenge && (rewardFundingPending || quiz.status !== 'REGISTRATION_OPEN');
   const shareChallenge = async () => {
     const shareData = { title: quiz.title, text: `Explore this QUIZARE knowledge challenge: ${quiz.title}`, url: window.location.href };
