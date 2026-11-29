@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  applyRewardFundingLookup,
+  createRewardPaymentAttempt,
+  markRewardCheckoutCreated,
+  markRewardCheckoutOutcomeUnknown,
+} from "./reward-payment-attempts.js";
+
+const create = () => {
+  const result = createRewardPaymentAttempt({
+    id: "attempt_123", quizId: "quiz_123", creatorId: "creator_123",
+    merchantReference: "qrf_quiz_123_abcdef", idempotencyKey: "idem_key_123456",
+    amountMinor: 250_000, currency: "NGN", challengeStatus: "AWAITING_FUNDING",
+    fundingStatus: "PENDING", nowMs: 1_000,
+  });
+  assert.equal(result.ok, true);
+  if (!result.ok) throw new Error(result.message);
+  return result.value;
+};
+
+const checkout = () => {
+  const result = markRewardCheckoutCreated(create(), {
+    checkoutUrl: "https://checkout.transactpay.ai/session/abc", nowMs: 1_100,
+  });
+  assert.equal(result.ok, true);
+  if (!result.ok) throw new Error(result.message);
+  return result.value;
+};
+
+const lookup = (overrides: Record<string, unknown> = {}) => ({
+  merchantReference: "qrf_quiz_123_abcdef", providerReference: "tp_ref_12345678",
+  status: "PAID" as const, amountMinor: 250_000, currency: "NGN", ...overrides,
+});
+
+describe("Reward payment attempt lifecycle", () => {
+  it("creates an immutable per-attempt reference only for a reviewed unfunded challenge", () => {
+    const attempt = create();
+    assert.equal(attempt.status, "CREATED");
+    assert.equal(attempt.provider, "TRANSACTPAY");
+    assert.equal(attempt.amountMinor, 250_000);
+    assert.equal(createRewardPaymentAttempt({
+      id: "attempt_123", quizId: "quiz_123", creatorId: "creator_123",
+      merchantReference: "qrf_quiz_123_abcdef", idempotencyKey: "idem_key_123456",
+      amountMinor: 250_000, currency: "NGN", challengeStatus: "LIVE",
+      fundingStatus: "PENDING", nowMs: 1_000,
+    }).ok, false);
+  });
+
+  it("accepts only HTTPS checkout URLs and only once", () => {
+    assert.equal(markRewardCheckoutCreated(create(), { checkoutUrl: "http://evil.example", nowMs: 1_100 }).ok, false);
+    const attempt = checkout();
+    assert.equal(attempt.status, "AWAITING_PAYMENT");
+    assert.equal(markRewardCheckoutCreated(attempt, { checkoutUrl: "https://checkout.example", nowMs: 1_200 }).ok, false);
+  });
+
+  it("verifies funding only when merchant reference, provider reference, exact amount and currency match", () => {
+    const attempt = checkout();
+    const verified = applyRewardFundingLookup(attempt, lookup(), 1_500);
+    assert.equal(verified.ok, true);
+    if (verified.ok) {
+      assert.equal(verified.value.status, "VERIFIED");
+      assert.equal(verified.value.verifiedAtMs, 1_500);
+    }
+    for (const mismatch of [
+      lookup({ merchantReference: "another_reference_123" }),
+      lookup({ providerReference: null }),
+      lookup({ amountMinor: 249_999 }),
+      lookup({ currency: "USD" }),
+    ]) {
+      const result = applyRewardFundingLookup(attempt, mismatch, 1_500);
+      assert.equal(result.ok, true);
+      if (result.ok) assert.equal(result.value.status, "RECONCILIATION_REQUIRED");
+    }
+  });
+
+  it("keeps pending provider states pending and routes unknown outcomes to reconciliation", () => {
+    const attempt = checkout();
+    const pending = applyRewardFundingLookup(attempt, lookup({ status: "INITIATED" }), 1_500);
+    assert.equal(pending.ok, true);
+    if (pending.ok) assert.equal(pending.value.status, "AWAITING_PAYMENT");
+    const unknown = applyRewardFundingLookup(attempt, lookup({ status: "UNKNOWN" }), 1_500);
+    assert.equal(unknown.ok, true);
+    if (unknown.ok) assert.equal(unknown.value.status, "RECONCILIATION_REQUIRED");
+    assert.equal(markRewardCheckoutOutcomeUnknown(attempt, 1_500).status, "RECONCILIATION_REQUIRED");
+  });
+
+  it("treats repeated verification of an already verified attempt as idempotent", () => {
+    const attempt = checkout();
+    const first = applyRewardFundingLookup(attempt, lookup(), 1_500);
+    assert.equal(first.ok, true);
+    if (!first.ok) return;
+    const second = applyRewardFundingLookup(first.value, lookup(), 1_600);
+    assert.equal(second.ok, true);
+    if (second.ok) {
+      assert.equal(second.duplicate, true);
+      assert.equal(second.value.verifiedAtMs, 1_500);
+    }
+  });
+
+  it("does not turn an unknown checkout-creation outcome into a fresh retry", () => {
+    const uncertain = markRewardCheckoutOutcomeUnknown(create(), 1_500);
+    assert.equal(uncertain.status, "RECONCILIATION_REQUIRED");
+    assert.equal(markRewardCheckoutCreated(uncertain, {
+      checkoutUrl: "https://checkout.example", nowMs: 1_600,
+    }).ok, false);
+  });
+});
