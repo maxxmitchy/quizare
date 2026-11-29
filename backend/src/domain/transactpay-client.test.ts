@@ -43,7 +43,7 @@ describe("TransactPay sandbox HTTP client", () => {
       requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
       apiKey = new Headers(init?.headers).get("api-key") ?? "";
       return new Response(JSON.stringify({
-        status: "success", statusCode: "00",
+        status: "success", statusCode: "01",
         data: { paymentUrl: "https://checkout.transactpay.ai/session/abc" },
       }), { status: 200, headers: { "Content-Type": "application/json" } });
     });
