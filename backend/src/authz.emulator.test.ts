@@ -1730,3 +1730,30 @@ test("Reward Challenge expiry sweep expires only fully scored, unclaimed funded 
   assert.equal(queue.status, 200, JSON.stringify(queue.body));
   assert.ok(queue.body.refunds.some((item: { quizId: string; eligible: boolean }) => item.quizId === eligibleId && item.eligible));
 });
+
+test("Reward Challenge start endpoint rejects expired and past-deadline participation", async () => {
+  const participant = await createActor("reward_closed_attempt_participant");
+  const now = Date.now();
+  for (const [suffixLabel, rewardStatus, endsAtMs] of [
+    ["expired_state", "EXPIRED", now + 60_000],
+    ["past_deadline", "LIVE", now - 1_000],
+  ] as const) {
+    const quizId = `reward_closed_${suffixLabel}_${suffix}`;
+    await adminDb.collection("quizzes").doc(quizId).set({
+      id: quizId, title: quizId, challengeType: "REWARD", creatorId: "another_creator",
+      status: "LIVE", startTimeMs: now - 60_000, questionCount: 1,
+      rewardChallenge: {
+        status: rewardStatus, fundingStatus: "VERIFIED", amountMinor: 250_000,
+        currency: "NGN", endsAtMs, acceptedSubmissionCount: 0, scoredSubmissionCount: 0,
+      },
+    });
+    await adminDb.collection("quiz_registrations").doc(`reg_${quizId}_${participant.uid}`).set({
+      id: `reg_${quizId}_${participant.uid}`, quizId, userId: participant.uid, paymentStatus: "FREE_CONFIRMED",
+    });
+    const response = await request(app).post(`/v1/quizzes/${quizId}/start`).set(auth(participant)).send({});
+    assert.equal(response.status, 409, JSON.stringify(response.body));
+    assert.equal(response.body.error.code, "REWARD_CHALLENGE_CLOSED");
+    const attemptId = `att_${Buffer.from(quizId + ":" + participant.uid).toString("hex").slice(0, 40)}`;
+    assert.equal((await adminDb.collection("quiz_attempts").doc(attemptId).get()).exists, false);
+  }
+});
