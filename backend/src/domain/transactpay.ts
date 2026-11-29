@@ -60,7 +60,11 @@ const validRef = (value: string) => /^[A-Za-z0-9_-]{8,100}$/.test(value);
 const validAmount = (value: number) => Number.isSafeInteger(value) && value > 0 && value <= 1_000_000_000_000;
 
 export function loadTransactPayEnvironment(env: NodeJS.ProcessEnv): TransactPayEnvironment {
-  const mode = env.TRANSACTPAY_MODE === "live" ? "live" : "sandbox";
+  const requestedMode = env.TRANSACTPAY_MODE?.trim() || "sandbox";
+  if (requestedMode !== "sandbox" && requestedMode !== "live") {
+    throw new Error("TRANSACTPAY_MODE must be either sandbox or live.");
+  }
+  const mode = requestedMode;
   const enabled = env.TRANSACTPAY_ENABLED === "true";
   const apiBaseUrl = clean(env.TRANSACTPAY_API_BASE_URL, 300) || TRANSACTPAY_API_BASE_URL;
   const parsedBase = new URL(apiBaseUrl);
