@@ -211,7 +211,7 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/checkout", async (req:
         tx.set(attemptRef, { ...uncertain, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
         tx.set(fundingRef, { status: "RECONCILIATION_REQUIRED", currentAttemptId: attemptId, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       });
-      return fail(res, 503, "CHECKOUT_OUTCOME_UNKNOWN", "The provider checkout outcome could not be confirmed. QUIZARE has locked further attempts until this payment is reconciled.");
+      return res.status(503).json({ error: { code: "CHECKOUT_OUTCOME_UNKNOWN", message: "The provider checkout outcome could not be confirmed. QUIZARE has locked further attempts until this payment is reconciled.", attemptId } });
     }
   } catch (error) {
     next(error);
@@ -235,7 +235,7 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
     const attempt = attemptSnapshot.data() as RewardPaymentAttempt;
     if (attempt.creatorId !== uid || attempt.quizId !== quizId) return fail(res, 403, "PAYMENT_ATTEMPT_FORBIDDEN", "This payment attempt does not belong to your Reward Challenge.");
     if (attempt.status === "VERIFIED") return res.json({ attemptId, status: "VERIFIED", verified: true, duplicate: true });
-    if (attempt.status === "FAILED" || attempt.status === "RECONCILIATION_REQUIRED") {
+    if (attempt.status === "FAILED") {
       return res.status(409).json({ attemptId, status: attempt.status, verified: false, reconciliationRequired: attempt.status === "RECONCILIATION_REQUIRED" });
     }
     if (!["AWAITING_PAYMENT", "CHECKOUT_CREATED"].includes(attempt.status)) {
