@@ -1,7 +1,7 @@
 export const BRAND_CONFIG = {
   appName: 'QUIZARE',
-  tagline: 'LEARN. CHALLENGE. COMPETE. DISCUSS. WIN.',
-  description: 'Independent knowledge assessment, verified competitive quizzes, and transparent reward pools.',
+  tagline: 'LEARN. PARTICIPATE. CONNECT. GROW.',
+  description: 'A professional knowledge and engagement platform bringing people together through continuous learning, knowledge challenges, participation, and recognition.',
   defaultCurrency: 'NGN' as const,
   currencySymbol: '₦',
   minorUnitFactor: 100, // 100 kobo = 1 NGN
