@@ -22,7 +22,7 @@ Do not infer an actual production runtime from `server.ts`, `firebase.json`, doc
 
 Select exactly one of:
 
-- **A — AI Studio full-stack:** one HTTPS origin serves the React app and trusted API; configure the server-side Firebase Admin service-account secret for `quizare-prod`; leave `VITE_QUIZARE_API_URL` empty; verify `QUIZARE_SAME_ORIGIN_MODE` is active through the server bootstrap.
+- **A — AI Studio full-stack:** one HTTPS origin serves the React app and trusted API; configure the server-side Firebase Admin service-account secret for `quizare-prod`; leave `VITE_QUIZARE_API_URL` empty; verify `QUIZARE_SAME_ORIGIN_MODE` is active through the server bootstrap. If the hosted process runs with `NODE_ENV` other than `production`, production Firebase access remains blocked unless the owner deliberately sets `QUIZARE_ALLOW_PRODUCTION_FIREBASE=true` in the server-only environment. AI Studio runtime detection does not grant this permission automatically.
 - **B — Firebase Hosting + standalone Cloud Run API:** owner separately approves billing; Cloud Run uses a dedicated least-privilege runtime service account and `FIREBASE_PROJECT_ID=quizare-prod`, `FIRESTORE_DATABASE_ID=(default)`; configure exact `CORS_ORIGINS`; set `VITE_QUIZARE_API_URL` to the exact deployed Cloud Run URL; rebuild and deploy Hosting.
 
 Do not combine A and B in a partially configured hybrid. Do not enable billing or deploy Cloud Run without explicit approval.
@@ -56,6 +56,7 @@ Never paste service-account JSON, private keys, access tokens, API keys or full 
 - Confirm backend Admin startup reports project ID `quizare-prod` and the expected credential mode (`service_account` for AI Studio secret or `adc` for Cloud Run).
 - For Cloud Run, verify the attached service account is the intended dedicated runtime identity and has only reviewed Firestore and Firebase Auth permissions.
 - For AI Studio, verify the secret's `project_id` is `quizare-prod`, its service account is the intended server identity, and the secret is available only to the server process.
+- If AI Studio runs with `NODE_ENV` other than `production`, require the owner's explicit server-only `QUIZARE_ALLOW_PRODUCTION_FIREBASE=true` opt-in. The bootstrap must never infer permission to access production data merely from AI Studio runtime detection.
 - Confirm Firestore database ID `(default)`; do not use the legacy project/database.
 - Confirm deployed Firestore rules and indexes correspond to this repository revision. Inspect first; deploy only after the owner approves the exact project and change window.
 
