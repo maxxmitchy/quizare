@@ -116,7 +116,10 @@ rewardRefundRouter.get("/admin/reward-refunds", async (req, res, next) => {
       const refund = refundSnapshot.data();
       const claim = claimSnapshot.data();
       const eligible = quiz.rewardChallenge?.status === "EXPIRED"
-        && funding?.status === "VERIFIED"
+        && funding?.status === "VERIFIED" && funding.provider === "TRANSACTPAY"
+        && Number(funding.amountMinor) === Number(quiz.rewardChallenge?.amountMinor)
+        && String(funding.currency ?? "").toUpperCase() === "NGN"
+        && String(quiz.rewardChallenge?.currency ?? "").toUpperCase() === "NGN"
         && (!claim || claim.status === "OPEN")
         && Number.isSafeInteger(Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0))
         && Number.isSafeInteger(Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0))
