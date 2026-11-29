@@ -228,7 +228,7 @@ rewardGovernanceRouter.get("/admin/reward-obligations", async (req, res, next) =
         payoutSnapshot.exists ? { kind: "PAYOUT", data: payoutSnapshot.data()! } : null,
         refundSnapshot.exists ? { kind: "REFUND", data: refundSnapshot.data()! } : null,
         !payoutSnapshot.exists && !refundSnapshot.exists && claimSnapshot.data()?.confirmedWinnerUserId
-          && ["CONFIRMED", "SETTLED"].includes(String(claimSnapshot.data()?.status))
+          && String(claimSnapshot.data()?.status) === "CONFIRMED"
           ? {
             kind: "PAYOUT",
             data: {
