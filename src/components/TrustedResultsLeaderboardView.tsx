@@ -4,10 +4,10 @@ import { formatMinorCurrency } from "../config/brand";
 import { useQuizare } from "../services/QuizareContext";
 import type { QuizStatus } from "../types/domain";
 import {
-  closeCompetitionForResults, fetchMyResults, fetchResultReviewWorkspace, submitFairPlayAppealThroughApi,
+  closeCompetitionForResults, fetchMyResults, fetchResultReviewWorkspace, submitFairPlayAppealThroughApi, submitChallengeDispute,
   fetchVerifiedLeaderboard, finalizeCompetitionResults, resolveCompetitionTie,
   reviewParticipantResult, type ApiLeaderboardEntry, type ApiModerationResult,
-  type ApiResultReviewWorkspace,
+  type ApiResultReviewWorkspace, type ApiDisputeType,
 } from "../services/quizareApi";
 
 export const TrustedResultsLeaderboardView: React.FC = () => {
@@ -24,6 +24,9 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [appealNotes, setAppealNotes] = useState<Record<string, string>>({});
+  const [disputeType, setDisputeType] = useState<ApiDisputeType>("RESULT");
+  const [disputeReason, setDisputeReason] = useState("");
+  const [disputeEvidence, setDisputeEvidence] = useState("");
   const [tieNotes, setTieNotes] = useState<Record<number, string>>({});
   const [tieOrders, setTieOrders] = useState<Record<number, string[]>>({});
 
@@ -234,6 +237,29 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
             <section className="rounded-2xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#111318]">
               <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Your challenge result</h2>
               {myResults.length === 0 ? <p className="mt-2 text-sm text-neutral-500">No submitted result is available for this challenge yet.</p> : myResults.map((item) => <div key={item.attemptId} className="mt-4"><p className="text-sm font-semibold text-neutral-900 dark:text-white">{item.score} points · {item.correctCount}/{item.totalQuestions} correct</p><p className="mt-1 text-xs text-neutral-500">Status: {item.completionStatus.replace(/_/g, " ").toLowerCase()}. The verified leaderboard will appear after moderator review.</p>{item.completionStatus === "UNDER_REVIEW" && !item.finalized && !item.appealNote && <div className="mt-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20"><p className="text-xs font-semibold text-amber-950 dark:text-amber-200">Your attempt has been referred for a human FairPlay review.</p><p className="text-xs text-amber-800 dark:text-amber-300">This is an advisory review, not an automatic disqualification. You may provide context for the moderator.</p><textarea value={appealNotes[item.attemptId] ?? ""} onChange={(event) => setAppealNotes((previous) => ({ ...previous, [item.attemptId]: event.target.value }))} rows={3} maxLength={1000} placeholder="Explain any circumstances the moderator should consider…" className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-[#111318] dark:text-white" /><button type="button" disabled={busy || (appealNotes[item.attemptId] ?? "").trim().length < 12} onClick={() => void perform(() => submitFairPlayAppealThroughApi(item.attemptId, appealNotes[item.attemptId] ?? ""), "Your appeal has been submitted.")} className="rounded-lg bg-[#172D29] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Submit appeal</button></div>}{item.appealNote && <p className="mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-400">Your appeal has been submitted for moderator consideration.</p>}</div>)}
+            </section>
+          )}
+          {!isModerator && myResults.length > 0 && (
+            <section className="rounded-2xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#111318]">
+              <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Raise a formal challenge dispute</h2>
+              <p className="mt-1 text-xs leading-5 text-neutral-500">Use this for a result, FairPlay, winner, payout or refund concern. A separate administrator must review it. Add evidence references only; do not paste private URLs, bank details or sensitive documents here.</p>
+              <div className="mt-4 space-y-3">
+                <select value={disputeType} onChange={(event) => setDisputeType(event.target.value as ApiDisputeType)} className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700">
+                  <option value="RESULT">Challenge result</option>
+                  <option value="FAIRPLAY">FairPlay review</option>
+                  {quiz?.challengeType === "REWARD" && <><option value="REWARD_WINNER">Winner selection</option><option value="PAYOUT">Reward payout</option><option value="REFUND">Reward refund</option></>}
+                </select>
+                <textarea value={disputeReason} onChange={(event) => setDisputeReason(event.target.value)} rows={4} maxLength={2000} placeholder="Explain what you are disputing and what outcome you are requesting (minimum 20 characters)." className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" />
+                <input value={disputeEvidence} onChange={(event) => setDisputeEvidence(event.target.value)} placeholder="Evidence references, comma-separated (optional; maximum 5)" className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" />
+                <div className="flex justify-end"><button type="button" disabled={busy || disputeReason.trim().length < 20} onClick={() => void perform(async () => {
+                  await submitChallengeDispute({
+                    quizId: quiz!.id, type: disputeType, reason: disputeReason.trim(),
+                    attemptId: myResults[0]?.attemptId,
+                    evidenceReferences: disputeEvidence.split(",").map((value) => value.trim()).filter(Boolean),
+                  });
+                  setDisputeReason(""); setDisputeEvidence("");
+                }, "Your dispute has been recorded for independent review.")} className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Submit dispute</button></div>
+              </div>
             </section>
           )}
         </>
