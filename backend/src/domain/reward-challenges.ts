@@ -72,6 +72,7 @@ export interface RewardClaim {
   confirmedWinnerAttemptId: string | null;
   reservedAtMs: number | null;
   confirmedAtMs: number | null;
+  provisionalWinnerOrdinal?: number | null;
 }
 
 export interface RewardFundingRecord {
@@ -197,6 +198,7 @@ export function reserveRewardClaim(
     provisionalWinnerUserId: qualifier.userId,
     provisionalWinnerAttemptId: qualifier.attemptId,
     reservedAtMs: nowMs,
+    provisionalWinnerOrdinal: qualifier.acceptedOrdinal,
   };
 }
 
@@ -222,7 +224,7 @@ export function considerRewardQualifier(
   if (claim.status === "OPEN") return reserveRewardClaim(claim, qualifier, nowMs);
   if (claim.status !== "RESERVED") return null;
 
-  const currentOrdinal = Number((claim as RewardClaim & { provisionalWinnerOrdinal?: number }).provisionalWinnerOrdinal ?? Number.MAX_SAFE_INTEGER);
+  const currentOrdinal = Number(claim.provisionalWinnerOrdinal ?? Number.MAX_SAFE_INTEGER);
   if (qualifier.acceptedOrdinal >= currentOrdinal) return claim;
   return {
     ...claim,
@@ -230,7 +232,7 @@ export function considerRewardQualifier(
     provisionalWinnerUserId: qualifier.userId,
     provisionalWinnerAttemptId: qualifier.attemptId,
     reservedAtMs: nowMs,
-    ...({ provisionalWinnerOrdinal: qualifier.acceptedOrdinal } as Partial<RewardClaim>),
+    provisionalWinnerOrdinal: qualifier.acceptedOrdinal,
   };
 }
 
@@ -262,6 +264,7 @@ export function disqualifyRewardWinner(claim: RewardClaim): RewardClaim | null {
     confirmedWinnerAttemptId: null,
     reservedAtMs: null,
     confirmedAtMs: null,
+    provisionalWinnerOrdinal: null,
   };
 }
 
