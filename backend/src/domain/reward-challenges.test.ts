@@ -97,7 +97,7 @@ describe("Reward Challenge domain foundation", () => {
     assert.equal(selectFirstPerfectScoreQualifier([untrusted]), null);
   });
 
-  it("only accepts a qualifier while the challenge is live, funded and unclaimed", () => {
+  it("accepts qualifying submissions while the funded challenge is active, including during winner review", () => {
     assert.equal(canAcceptRewardQualifier("LIVE", "VERIFIED", "OPEN", 4_000, 5_000), true);
     assert.equal(canAcceptRewardQualifier("LIVE", "PENDING", "OPEN", 4_000, 5_000), false);
     assert.equal(canAcceptRewardQualifier("EXPIRED", "VERIFIED", "OPEN", 4_000, 5_000), false);
@@ -150,7 +150,8 @@ describe("Reward Challenge domain foundation", () => {
 
   it("requires a confirmed winner and verified funding before payout settlement", () => {
     const reserved = reserveRewardClaim(claim(), qualifier("attempt_first", 1), 3_001)!;
-    const confirmed = confirmRewardWinner(reserved, 3_500)!;
+    const awaiting = requireRewardClaimReview(reserved)!;
+    const confirmed = confirmRewardWinner(awaiting, 3_500)!;
     assert.equal(canSettleRewardPayout(confirmed, "VERIFIED"), true);
     assert.equal(canSettleRewardPayout(confirmed, "PENDING"), false);
     assert.equal(canSettleRewardPayout(reserved, "VERIFIED"), false);
