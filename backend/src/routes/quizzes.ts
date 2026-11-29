@@ -797,6 +797,7 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
     if (!canReviewQuiz(quiz.status, quiz.reviewerId, user.uid)) throw Object.assign(new Error("Only the appointed independent reviewer can review this quiz."), { status: 403, code: "REVIEW_FORBIDDEN" });
     tx.update(ref, {
       status: decision, reviewerApproved: decision === "APPROVED",
+      ...(quiz.challengeType === "REWARD" ? { "rewardChallenge.status": decision === "APPROVED" ? "AWAITING_FUNDING" : "DRAFT" } : {}),
       reviewNote: note, questionFlags: flags, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now(),
     });
     tx.set(adminDb.collection("quiz_reviews").doc(ref.id), {
