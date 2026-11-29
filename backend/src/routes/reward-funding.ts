@@ -275,18 +275,14 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
     } catch {
       return fail(res, 503, "PROVIDER_VERIFICATION_UNAVAILABLE", "TransactPay could not confirm this payment yet. The attempt remains pending; retry verification later.");
     }
-    const applied = applyRewardFundingLookup(attempt, {
+    const lookupInput = {
       merchantReference: lookup.reference,
       providerReference: lookup.processorReference,
       status: lookup.status,
       amountMinor: lookup.amountMinor,
       currency: lookup.currency,
-    }, Date.now());
-    if (!applied.ok) return fail(res, 409, applied.code, applied.message);
-    const nextAttempt = applied.value;
-    const verified = nextAttempt.status === "VERIFIED";
-
-    await adminDb.runTransaction(async (tx) => {
+    };
+    const nextAttempt = await adminDb.runTransaction(async (tx) => {
       const [freshQuiz, freshAttempt, freshFunding] = await Promise.all([
         tx.get(adminDb.collection("quizzes").doc(quizId)),
         tx.get(adminDb.collection("reward_funding").doc(quizId).collection("attempts").doc(attemptId)),
@@ -294,18 +290,23 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
       ]);
       if (!freshQuiz.exists || !freshAttempt.exists) throw new Error("Reward funding records changed during verification.");
       const current = freshAttempt.data() as RewardPaymentAttempt;
-      if (current.status === "VERIFIED") return;
       if (current.merchantReference !== attempt.merchantReference || current.amountMinor !== attempt.amountMinor) {
         throw new Error("Reward funding attempt identity changed during verification.");
       }
       if (freshQuiz.data()?.creatorId !== uid || !canResolveRewardFundingStatus(String(freshQuiz.data()?.rewardChallenge?.fundingStatus ?? ""))) {
         throw new Error("Reward Challenge funding state changed during verification.");
       }
-      tx.update(freshAttempt.ref, { ...nextAttempt, updatedAt: FieldValue.serverTimestamp() });
-      if (verified) {
+      // Apply the provider result to the transaction's fresh record, never the stale pre-lookup snapshot.
+      // Concurrent verification must not overwrite a terminal result from another request.
+      const applied = applyRewardFundingLookup(current, lookupInput, Date.now());
+      if (!applied.ok) throw Object.assign(new Error(applied.message), { status: 409, code: applied.code });
+      const resolved = applied.value;
+      if (current.status === "VERIFIED") return current;
+      tx.update(freshAttempt.ref, { ...resolved, updatedAt: FieldValue.serverTimestamp() });
+      if (resolved.status === "VERIFIED") {
         tx.set(freshFunding.ref, {
           status: "VERIFIED", provider: "TRANSACTPAY",
-          providerReference: nextAttempt.providerReference,
+          providerReference: resolved.providerReference,
           verifiedAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
         }, { merge: true });
@@ -314,15 +315,17 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
           "rewardChallenge.fundedAt": FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
         });
-      } else if (nextAttempt.status === "RECONCILIATION_REQUIRED") {
+      } else if (resolved.status === "RECONCILIATION_REQUIRED") {
         tx.set(freshFunding.ref, { status: "RECONCILIATION_REQUIRED", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-      } else if (nextAttempt.status === "FAILED") {
+      } else if (resolved.status === "FAILED") {
         tx.set(freshFunding.ref, {
           status: "PENDING", currentAttemptId: FieldValue.delete(),
           lastFailedAttemptId: attemptId, updatedAt: FieldValue.serverTimestamp(),
         }, { merge: true });
       }
+      return resolved;
     });
+    const verified = nextAttempt.status === "VERIFIED";
 
     if (nextAttempt.status === "RECONCILIATION_REQUIRED") {
       emitRewardReconciliationEvent({ subsystem: "FUNDING", quizId, operationId: attemptId, reasonCode: "FUNDING_LOOKUP_NOT_EXACT" });
