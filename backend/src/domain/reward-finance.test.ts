@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  acknowledgeRewardRefund,
   applyRewardFundingProviderEvent,
   applyRewardPayoutProviderEvent,
   applyRewardPayoutStatusLookup,
   applyRewardPayoutReversal,
   canReleaseRewardRefund,
+  confirmRewardRefundWithEvidence,
+  createRewardRefundIntent,
+  markRewardRefundOutcomeUnknown,
   createRewardFundingLedgerRecord,
   markRewardPayoutOutcomeUnknown,
   markRewardPayoutSubmitted,
@@ -117,6 +121,114 @@ describe("Reward financial controls", () => {
     }));
     assert.equal(failedRefund.ok, true);
     if (failedRefund.ok) assert.equal(failedRefund.value.status, "RECONCILIATION_REQUIRED");
+  });
+
+  it("creates one full-value refund intent only after expiry and complete scoring", () => {
+    const eligibility = {
+      challengeStatus: "EXPIRED", fundingStatus: "VERIFIED", claimStatus: "OPEN",
+      acceptedSubmissionCount: 3, scoredSubmissionCount: 3, nowMs: 6_000, endsAtMs: 5_000,
+    };
+    const created = createRewardRefundIntent({
+      quizId: "quiz_123", creatorId: "creator_123", provider: "TRANSACTPAY",
+      originalProviderReference: "provider_funding_123456",
+      amountMinor: 5_000_000, currency: "NGN", requestedBy: "admin_first_123",
+      nowMs: 6_000, eligibility,
+    });
+    assert.equal(created.ok, true);
+    if (created.ok) {
+      assert.equal(created.value.id, "reward_refund_quiz_123");
+      assert.equal(created.value.amountMinor, 5_000_000);
+      assert.equal(created.value.status, "PENDING");
+    }
+    assert.equal(createRewardRefundIntent({
+      quizId: "quiz_123", creatorId: "creator_123", provider: "TRANSACTPAY",
+      originalProviderReference: "provider_funding_123456",
+      amountMinor: 5_000_000, currency: "NGN", requestedBy: "admin_first_123",
+      nowMs: 6_000, eligibility: { ...eligibility, scoredSubmissionCount: 2 },
+    }).ok, false);
+  });
+
+  it("records provider refund acknowledgement as pending and never as refunded", () => {
+    const created = createRewardRefundIntent({
+      quizId: "quiz_123", creatorId: "creator_123", provider: "TRANSACTPAY",
+      originalProviderReference: "provider_funding_123456",
+      amountMinor: 5_000_000, currency: "NGN", requestedBy: "admin_first_123",
+      nowMs: 6_000, eligibility: {
+        challengeStatus: "EXPIRED", fundingStatus: "VERIFIED", claimStatus: "OPEN",
+        acceptedSubmissionCount: 0, scoredSubmissionCount: 0, nowMs: 6_000, endsAtMs: 5_000,
+      },
+    });
+    assert.equal(created.ok, true);
+    if (!created.ok) return;
+    const acknowledged = acknowledgeRewardRefund(created.value, {
+      originalProviderReference: "provider_funding_123456",
+      refundReference: "refund_provider_123456", nowMs: 7_000,
+    });
+    assert.equal(acknowledged.ok, true);
+    if (acknowledged.ok) {
+      assert.equal(acknowledged.value.status, "REFUND_PENDING");
+      assert.equal(acknowledged.value.refundReference, "refund_provider_123456");
+    }
+    assert.equal(acknowledgeRewardRefund(created.value, {
+      originalProviderReference: "different_reference_123",
+      refundReference: null, nowMs: 7_000,
+    }).ok, false);
+  });
+
+  it("requires a second administrator and provider evidence to confirm a refund", () => {
+    const created = createRewardRefundIntent({
+      quizId: "quiz_123", creatorId: "creator_123", provider: "TRANSACTPAY",
+      originalProviderReference: "provider_funding_123456",
+      amountMinor: 5_000_000, currency: "NGN", requestedBy: "admin_first_123",
+      nowMs: 6_000, eligibility: {
+        challengeStatus: "EXPIRED", fundingStatus: "VERIFIED", claimStatus: "OPEN",
+        acceptedSubmissionCount: 0, scoredSubmissionCount: 0, nowMs: 6_000, endsAtMs: 5_000,
+      },
+    });
+    assert.equal(created.ok, true);
+    if (!created.ok) return;
+    const pending = acknowledgeRewardRefund(created.value, {
+      originalProviderReference: "provider_funding_123456",
+      refundReference: "refund_provider_123456", nowMs: 7_000,
+    });
+    assert.equal(pending.ok, true);
+    if (!pending.ok) return;
+    assert.equal(confirmRewardRefundWithEvidence(pending.value, {
+      administratorId: "admin_first_123", evidenceReference: "refund_evidence_123",
+      note: "Provider dashboard confirms the refund settled.", nowMs: 8_000,
+    }).ok, false);
+    const confirmed = confirmRewardRefundWithEvidence(pending.value, {
+      administratorId: "admin_second_123", evidenceReference: "refund_evidence_123",
+      note: "Provider dashboard confirms the refund settled.", nowMs: 8_000,
+    });
+    assert.equal(confirmed.ok, true);
+    if (confirmed.ok) {
+      assert.equal(confirmed.value.status, "REFUNDED");
+      assert.equal(confirmed.value.confirmedBy, "admin_second_123");
+      assert.equal(confirmed.value.requestedBy, "admin_first_123");
+    }
+  });
+
+  it("locks an uncertain refund against automatic resubmission", () => {
+    const created = createRewardRefundIntent({
+      quizId: "quiz_123", creatorId: "creator_123", provider: "TRANSACTPAY",
+      originalProviderReference: "provider_funding_123456",
+      amountMinor: 5_000_000, currency: "NGN", requestedBy: "admin_first_123",
+      nowMs: 6_000, eligibility: {
+        challengeStatus: "EXPIRED", fundingStatus: "VERIFIED", claimStatus: "OPEN",
+        acceptedSubmissionCount: 0, scoredSubmissionCount: 0, nowMs: 6_000, endsAtMs: 5_000,
+      },
+    });
+    assert.equal(created.ok, true);
+    if (created.ok) {
+      const uncertain = markRewardRefundOutcomeUnknown(created.value);
+      assert.equal(uncertain.status, "RECONCILIATION_REQUIRED");
+      assert.equal(markRewardRefundOutcomeUnknown(uncertain).status, "RECONCILIATION_REQUIRED");
+      assert.equal(acknowledgeRewardRefund(uncertain, {
+        originalProviderReference: "provider_funding_123456",
+        refundReference: null, nowMs: 7_000,
+      }).ok, false);
+    }
   });
 
   it("prepares one deterministic payout only after winner, funding and beneficiary verification", () => {
