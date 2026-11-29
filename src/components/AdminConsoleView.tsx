@@ -10,7 +10,8 @@ import {
   fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, enableProgression, processFinalizedQuizProgression, fetchProgressionAccount, adjustProgressionPoints, reverseProgressionAward,
   fetchAdminRewardPayouts, releaseAdminRewardPayout, requeryAdminRewardPayout,
   fetchAdminRewardRefunds, expireRewardChallenges, releaseAdminRewardRefund, confirmAdminRewardRefund, fetchAdminRewardReconciliation, fetchAdminCampaignOversight,
-  type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset, type ApiRewardPayoutQueueItem, type ApiRewardRefundQueueItem, type ApiRewardReconciliationPage, type ApiCampaignOversightPage,
+  fetchAdminRewardDisputes, decideAdminRewardDispute, fetchAdminRewardObligations, fetchAdminAuditHistoryPage,
+  type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset, type ApiRewardPayoutQueueItem, type ApiRewardRefundQueueItem, type ApiRewardReconciliationPage, type ApiCampaignOversightPage, type ApiRewardDispute, type ApiRewardObligation,
 } from '../services/quizareApi';
 
 type ManagedRole = ApiAdminUser['roles'][number];
@@ -23,7 +24,7 @@ export const AdminConsoleView: React.FC = () => {
   const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
   const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
   const isReviewer = isFirebaseAuthenticated && (currentUser?.roles.includes('REVIEWER') ?? false) && !isModerator && !isAdmin;
-  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage' | 'reward-payouts' | 'reward-refunds' | 'reward-operations' | 'reward-reconciliation' | 'campaign-oversight'>(isReviewer ? 'master-questions' : 'users');
+  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage' | 'reward-payouts' | 'reward-refunds' | 'reward-operations' | 'reward-reconciliation' | 'campaign-oversight' | 'disputes' | 'obligations'>(isReviewer ? 'master-questions' : 'users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
@@ -32,6 +33,17 @@ export const AdminConsoleView: React.FC = () => {
   const [rewardRefunds, setRewardRefunds] = useState<ApiRewardRefundQueueItem[]>([]);
   const [rewardReconciliation, setRewardReconciliation] = useState<ApiRewardReconciliationPage | null>(null);
   const [campaignOversight, setCampaignOversight] = useState<ApiCampaignOversightPage | null>(null);
+  const [disputes, setDisputes] = useState<ApiRewardDispute[]>([]);
+  const [disputeNextCursor, setDisputeNextCursor] = useState<string | null>(null);
+  const [disputeNotes, setDisputeNotes] = useState<Record<string, string>>({});
+  const [disputeBusyId, setDisputeBusyId] = useState<string | null>(null);
+  const [obligations, setObligations] = useState<ApiRewardObligation[]>([]);
+  const [obligationNextCursor, setObligationNextCursor] = useState<string | null>(null);
+  const [auditNextCursor, setAuditNextCursor] = useState<string | null>(null);
+  const [auditSearch, setAuditSearch] = useState('');
+  const [auditAction, setAuditAction] = useState('');
+  const [auditActorId, setAuditActorId] = useState('');
+  const [auditTargetId, setAuditTargetId] = useState('');
   const [refundBusyQuizId, setRefundBusyQuizId] = useState<string | null>(null);
   const [refundMessage, setRefundMessage] = useState("");
   const [expirySweepCursor, setExpirySweepCursor] = useState<string | null>(null);
@@ -61,18 +73,18 @@ export const AdminConsoleView: React.FC = () => {
     try {
       if (!currentUserId || !isFirebaseAuthenticated) return;
       if (isReviewer) {
-        setMembers([]); setProposals([]); setAudit([]); setTransactions([]); setRulesets([]); setRewardPayouts([]); setRewardRefunds([]); setRewardReconciliation(null); setCampaignOversight(null);
+        setMembers([]); setProposals([]); setAudit([]); setTransactions([]); setRulesets([]); setRewardPayouts([]); setRewardRefunds([]); setRewardReconciliation(null); setCampaignOversight(null); setDisputes([]); setObligations([]);
         return;
       }
       if (!isAdmin) {
         const nextProposals = await fetchCategoryProposals();
         setProposals(nextProposals);
-        setMembers([]); setAudit([]); setTransactions([]); setRewardPayouts([]); setRewardRefunds([]);
+        setMembers([]); setAudit([]); setTransactions([]); setRewardPayouts([]); setRewardRefunds([]); setDisputes([]); setObligations([]);
         return;
       }
-      const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus, nextRewardPayouts, nextRewardRefunds, nextRewardReconciliation, nextCampaignOversight] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(), fetchAdminRewardPayouts(), fetchAdminRewardRefunds(), fetchAdminRewardReconciliation(), fetchAdminCampaignOversight()]);
-      setMembers(nextMembers); setProposals(nextProposals); setAudit(nextAudit);
-      setTransactions(nextTransactions); setRulesets(nextRulesets); setRewardPayouts(nextRewardPayouts); setRewardRefunds(nextRewardRefunds); setRewardReconciliation(nextRewardReconciliation); setCampaignOversight(nextCampaignOversight);
+      const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus, nextRewardPayouts, nextRewardRefunds, nextRewardReconciliation, nextCampaignOversight, nextDisputes, nextObligations] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistoryPage(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(), fetchAdminRewardPayouts(), fetchAdminRewardRefunds(), fetchAdminRewardReconciliation(), fetchAdminCampaignOversight(), fetchAdminRewardDisputes(), fetchAdminRewardObligations()]);
+      setMembers(nextMembers); setProposals(nextProposals); setAudit(nextAudit.entries); setAuditNextCursor(nextAudit.nextCursor);
+      setTransactions(nextTransactions); setRulesets(nextRulesets); setRewardPayouts(nextRewardPayouts); setRewardRefunds(nextRewardRefunds); setRewardReconciliation(nextRewardReconciliation); setCampaignOversight(nextCampaignOversight); setDisputes(nextDisputes.disputes); setDisputeNextCursor(nextDisputes.nextCursor); setObligations(nextObligations.rows); setObligationNextCursor(nextObligations.nextCursor);
       setProgressionEnabled(progressionStatus.enabled); setProgressionActiveRulesetId(progressionStatus.activeRulesetId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
@@ -214,6 +226,41 @@ export const AdminConsoleView: React.FC = () => {
     } finally { setBusy(false); }
   };
 
+  const loadNextDisputePage = async () => {
+    if (!disputeNextCursor) return;
+    setBusy(true); setError('');
+    try { const page = await fetchAdminRewardDisputes(disputeNextCursor); setDisputes((previous) => [...previous, ...page.disputes]); setDisputeNextCursor(page.nextCursor); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load more disputes.'); }
+    finally { setBusy(false); }
+  };
+
+  const decideDispute = async (item: ApiRewardDispute, outcome: 'UPHELD' | 'OVERTURNED' | 'DISMISSED') => {
+    const note = (disputeNotes[item.id] ?? '').trim();
+    if (note.length < 12) { setError('Add a decision reason of at least 12 characters.'); return; }
+    if (!window.confirm('Record the independent ' + outcome.toLowerCase().replaceAll('_', ' ') + ' decision for this dispute? The decision will be retained in the case history.')) return;
+    setDisputeBusyId(item.id); setError('');
+    try { await decideAdminRewardDispute(item.id, outcome, note); setDisputeNotes((previous) => ({ ...previous, [item.id]: '' })); await refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to record the dispute decision.'); }
+    finally { setDisputeBusyId(null); }
+  };
+
+  const loadNextObligationPage = async () => {
+    if (!obligationNextCursor) return;
+    setBusy(true); setError('');
+    try { const page = await fetchAdminRewardObligations(obligationNextCursor); setObligations((previous) => [...previous, ...page.rows]); setObligationNextCursor(page.nextCursor); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load more reward obligations.'); }
+    finally { setBusy(false); }
+  };
+
+  const searchAuditHistory = async (cursor?: string | null, append = false) => {
+    setBusy(true); setError('');
+    try {
+      const page = await fetchAdminAuditHistoryPage({ q: auditSearch.trim(), action: auditAction.trim(), actorId: auditActorId.trim(), targetId: auditTargetId.trim(), cursor });
+      setAudit((previous) => append ? [...previous, ...page.entries] : page.entries); setAuditNextCursor(page.nextCursor);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to search audit history.'); }
+    finally { setBusy(false); }
+  };
+
   const releaseRewardPayout = async (item: ApiRewardPayoutQueueItem) => {
     if (!window.confirm(`Release the full ${formatMinorCurrency(item.amountMinor, item.currency)} reward to ${item.winnerName} for “${item.title}”? This creates the one permitted payout request.`)) return;
     setPayoutBusyQuizId(item.quizId); setPayoutMessage(''); setError('');
@@ -294,6 +341,8 @@ export const AdminConsoleView: React.FC = () => {
     { id: 'reward-operations' as const, label: `Reward overview (${rewardAttention.length} attention)` },
     { id: 'reward-reconciliation' as const, label: `Financial reconciliation (${rewardReconciliation?.issueCount ?? '—'})` },
     { id: 'campaign-oversight' as const, label: `Campaign oversight (${campaignOversight?.flaggedCount ?? '—'})` },
+    { id: 'disputes' as const, label: `Disputes & appeals (${disputes.filter((item) => item.status === 'OPEN').length} open)` },
+    { id: 'obligations' as const, label: `Payout monitoring (${obligations.length})` },
     { id: 'reward-payouts' as const, label: `Reward payouts (${rewardPayouts.length})` },
     { id: 'reward-refunds' as const, label: `Reward refunds (${rewardRefunds.length})` },
     { id: 'audit' as const, label: `Audit history (${audit.length})` },
@@ -570,7 +619,34 @@ export const AdminConsoleView: React.FC = () => {
         </div>
       </section>}
 
-      {tab === 'audit' && <section className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{audit.map((entry) => <article key={entry.id} className="flex flex-wrap items-center justify-between gap-2 p-4"><div><p className="font-semibold text-neutral-950 dark:text-white">{entry.action}</p><p className="mt-1 text-neutral-500">{entry.summary}</p></div><p className="text-neutral-400">{entry.actorName} · {new Date(entry.createdAtMs).toLocaleString()}</p></article>)}{!audit.length && <p className="p-5 text-neutral-500">No audit entries returned.</p>}</section>}
+      {tab === 'disputes' && <section className="space-y-4">
+        <div className="rounded-xl border border-[#D7B477]/50 bg-[#F3B76B]/10 p-4 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/5"><p className="text-xs font-semibold text-[#172D29] dark:text-[#F3B76B]">Independent dispute review</p><p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">Decisions are restricted to administrators who are not the submitter, campaign creator, moderator or reviewer. Evidence is shown as opaque references; no private file contents are exposed here.</p></div>
+        <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
+          {disputes.map((item) => <article key={item.id} className="space-y-3 border-b border-neutral-100 p-4 last:border-0 dark:border-neutral-800">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm font-semibold text-neutral-950 dark:text-white">{item.quizTitle} · {item.type.replaceAll('_', ' ')}</p><p className="mt-1 text-[11px] text-neutral-500">{item.quizId} · {item.status} · Submitted {item.createdAtMs ? new Date(item.createdAtMs).toLocaleString() : 'date unavailable'}</p><p className="mt-1 text-[11px] text-neutral-500">Participant {item.submittedBy}{item.attemptId ? ' · Attempt ' + item.attemptId : ''}{item.appealOf ? ' · Appeal of ' + item.appealOf : ''}</p></div><span className="rounded-md bg-neutral-100 px-2 py-1 text-[10px] font-semibold text-neutral-600 dark:bg-neutral-900 dark:text-neutral-300">{item.status}</span></div>
+            <p className="whitespace-pre-wrap text-xs leading-5 text-neutral-700 dark:text-neutral-300">{item.reason}</p>
+            {item.evidenceReferences.length > 0 && <div className="rounded-lg bg-neutral-50 p-3 text-[11px] dark:bg-neutral-900"><p className="font-semibold">Evidence references</p><p className="mt-1 break-all text-neutral-600 dark:text-neutral-300">{item.evidenceReferences.join(' · ')}</p></div>}
+            {item.decision && <div className="rounded-lg bg-neutral-50 p-3 text-xs dark:bg-neutral-900"><p className="font-semibold">{item.decision.outcome} · {item.decision.reviewedBy}</p><p className="mt-1 text-neutral-600 dark:text-neutral-300">{item.decision.note}</p></div>}
+            {item.status === 'OPEN' && <div className="space-y-2"><textarea value={disputeNotes[item.id] ?? ''} onChange={(event) => setDisputeNotes((previous) => ({ ...previous, [item.id]: event.target.value }))} rows={2} maxLength={1000} placeholder="Independent decision rationale (minimum 12 characters)" className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700" /><div className="flex flex-wrap justify-end gap-2">{(['UPHELD', 'OVERTURNED', 'DISMISSED'] as const).map((outcome) => <button key={outcome} type="button" disabled={disputeBusyId === item.id || (disputeNotes[item.id] ?? '').trim().length < 12} onClick={() => void decideDispute(item, outcome)} className="rounded-lg border border-neutral-300 px-3 py-2 text-[11px] font-semibold disabled:opacity-40 dark:border-neutral-700">{disputeBusyId === item.id ? 'Saving…' : outcome.replaceAll('_', ' ')}</button>)}</div></div>}
+          </article>)}
+          {!disputes.length && <p className="p-5 text-xs text-neutral-500">No disputes have been submitted in the loaded page.</p>}
+        </div>
+        {disputeNextCursor && <div className="flex justify-end"><button type="button" disabled={busy} onClick={() => void loadNextDisputePage()} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">Load next dispute page</button></div>}
+      </section>}
+
+      {tab === 'obligations' && <section className="space-y-4">
+        <div className="rounded-xl border border-[#D7B477]/50 bg-[#F3B76B]/10 p-4 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/5"><p className="text-xs font-semibold text-[#172D29] dark:text-[#F3B76B]">Operational follow-up only</p><p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">The 24-hour indicator is an age-based review prompt, not a contractual settlement SLA. This view never retries a provider request or marks an obligation settled.</p></div>
+        <div className="grid grid-cols-3 gap-2 text-xs"><div className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-neutral-500">Reconciliation</p><p className="mt-1 text-xl font-semibold">{obligations.filter((item) => item.attention === 'RECONCILIATION_REQUIRED').length}</p></div><div className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-neutral-500">Over 24 hours</p><p className="mt-1 text-xl font-semibold">{obligations.filter((item) => item.attention === 'OLDER_THAN_24_HOURS').length}</p></div><div className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-neutral-500">Follow-up</p><p className="mt-1 text-xl font-semibold">{obligations.filter((item) => item.attention === 'FOLLOW_UP').length}</p></div></div>
+        <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">{obligations.map((item) => <article key={item.kind + item.quizId} className="space-y-2 border-b border-neutral-100 p-4 text-xs last:border-0 dark:border-neutral-800"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-neutral-950 dark:text-white">{item.title} · {item.kind}</p><p className="mt-1 text-[11px] text-neutral-500">{item.quizId} · {item.status} · {item.ageHours === null ? 'Age unavailable' : item.ageHours + 'h since last update'}</p></div><p className="font-semibold">{formatMinorCurrency(item.amountMinor, item.currency)}</p></div><p className="text-neutral-600 dark:text-neutral-300">{item.guidance}</p><p className="text-[10px] text-neutral-500">Provider reference {item.providerReferencePresent ? 'recorded' : 'missing'} · {item.attention.replaceAll('_', ' ')}</p></article>)}{!obligations.length && <p className="p-5 text-xs text-neutral-500">No unresolved payout or refund obligations were found in the loaded page.</p>}</div>
+        {obligationNextCursor && <div className="flex justify-end"><button type="button" disabled={busy} onClick={() => void loadNextObligationPage()} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">Load next obligation page</button></div>}
+      </section>}
+
+      {tab === 'audit' && <section className="space-y-3">
+        <div className="grid gap-2 rounded-xl border border-neutral-200 bg-white p-4 sm:grid-cols-2 dark:border-neutral-800 dark:bg-[#111318]"><input value={auditSearch} onChange={(event) => setAuditSearch(event.target.value)} placeholder="Search action, summary or actor" className="rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700" /><input value={auditAction} onChange={(event) => setAuditAction(event.target.value)} placeholder="Action contains…" className="rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700" /><input value={auditActorId} onChange={(event) => setAuditActorId(event.target.value)} placeholder="Exact actor UID" className="rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700" /><input value={auditTargetId} onChange={(event) => setAuditTargetId(event.target.value)} placeholder="Exact target ID" className="rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700" /><div className="sm:col-span-2 flex justify-end"><button type="button" disabled={busy} onClick={() => void searchAuditHistory()} className="rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Search audit history</button></div></div>
+        <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{audit.map((entry) => <article key={entry.id} className="flex flex-wrap items-center justify-between gap-2 p-4"><div><p className="font-semibold text-neutral-950 dark:text-white">{entry.action}</p><p className="mt-1 text-neutral-500">{entry.summary}</p><p className="mt-1 text-[10px] text-neutral-400">Actor {entry.actorId} · Target {entry.targetId}</p></div><p className="text-neutral-400">{entry.actorName} · {new Date(entry.createdAtMs).toLocaleString()}</p></article>)}{!audit.length && <p className="p-5 text-neutral-500">No audit entries matched this page and filter.</p>}</div>
+        <p className="text-[11px] text-neutral-500">Search filters are applied to each scanned page of the append-only audit log. Load subsequent pages to continue through older history.</p>
+        {auditNextCursor && <div className="flex justify-end"><button type="button" disabled={busy} onClick={() => void searchAuditHistory(auditNextCursor, true)} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">Load older audit entries</button></div>}
+      </section>}
     </main>
   );
 };
