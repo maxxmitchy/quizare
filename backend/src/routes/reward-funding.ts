@@ -252,7 +252,7 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
     if (attempt.status === "FAILED") {
       return res.status(409).json({ attemptId, status: attempt.status, verified: false, reconciliationRequired: attempt.status === "RECONCILIATION_REQUIRED" });
     }
-    if (!["AWAITING_PAYMENT", "CHECKOUT_CREATED"].includes(attempt.status)) {
+    if (!["AWAITING_PAYMENT", "CHECKOUT_CREATED", "RECONCILIATION_REQUIRED"].includes(attempt.status)) {
       return fail(res, 409, "PAYMENT_ATTEMPT_NOT_VERIFIABLE", "This payment attempt is not ready for provider verification.");
     }
 
@@ -264,7 +264,7 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
     }
     const applied = applyRewardFundingLookup(attempt, {
       merchantReference: lookup.reference,
-      providerReference: lookup.processorReference || attempt.merchantReference,
+      providerReference: lookup.processorReference,
       status: lookup.status,
       amountMinor: lookup.amountMinor,
       currency: lookup.currency,
