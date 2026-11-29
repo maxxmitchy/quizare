@@ -81,6 +81,9 @@ describe("trusted quiz lifecycle domain", () => {
     input.rewardChallenge.endsAtMs = input.startTimeMs;
     assert.equal(validateCreateQuizInput(input).ok, false);
     input.rewardChallenge.endsAtMs = input.startTimeMs + 60_000;
+    input.rewardChallenge.currency = "USD";
+    assert.equal(validateCreateQuizInput(input).ok, false);
+    input.rewardChallenge.currency = "NGN";
     input.rewardChallenge.winnerRule = "TOP_THREE" as "FIRST_PERFECT_SCORE";
     assert.equal(validateCreateQuizInput(input).ok, false);
     input.rewardChallenge.winnerRule = "FIRST_PERFECT_SCORE";
@@ -197,6 +200,8 @@ describe("trusted quiz lifecycle domain", () => {
     const result = createQuizDocument(input, { uid: "creator-1", displayName: "Creator" }, now);
     assert.equal(result.quiz.registrationDeadlineMs, input.startTimeMs - 86_400_000);
     assert.equal(result.quiz.status, "SUBMITTED_FOR_REVIEW");
+    assert.equal(result.quiz.challengeType, "STANDARD");
+    assert.equal(result.quiz.rewardChallenge, null);
     assert.equal(result.questions.length, 1);
     assert.equal("correctOptionIndex" in result.questions[0]!.publicQuestion, false);
     assert.equal(result.questions[0]!.answerKey.correctOptionIndex, 0);
