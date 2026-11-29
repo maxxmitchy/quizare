@@ -200,6 +200,40 @@ export function reserveRewardClaim(
   };
 }
 
+/** Keep the earliest server-accepted perfect score as provisional until review begins.
+ * Later-arriving scoring work may belong to an earlier accepted submission, so
+ * a RESERVED claim can be corrected by a lower trusted ordinal. Once review
+ * starts, the provisional candidate is frozen and later candidates are retained.
+ */
+export function considerRewardQualifier(
+  claim: RewardClaim,
+  qualifier: RewardQualifier,
+  nowMs: number,
+): RewardClaim | null {
+  if (!isPerfectScoreQualifier(qualifier)
+    || qualifier.quizId !== claim.quizId
+    || !Number.isSafeInteger(qualifier.acceptedOrdinal)
+    || qualifier.acceptedOrdinal < 1
+    || !Number.isSafeInteger(qualifier.acceptedAtMs)
+    || qualifier.acceptedAtMs < 1
+    || !Number.isSafeInteger(nowMs)
+    || nowMs < 1) return null;
+
+  if (claim.status === "OPEN") return reserveRewardClaim(claim, qualifier, nowMs);
+  if (claim.status !== "RESERVED") return null;
+
+  const currentOrdinal = Number((claim as RewardClaim & { provisionalWinnerOrdinal?: number }).provisionalWinnerOrdinal ?? Number.MAX_SAFE_INTEGER);
+  if (qualifier.acceptedOrdinal >= currentOrdinal) return claim;
+  return {
+    ...claim,
+    status: "RESERVED",
+    provisionalWinnerUserId: qualifier.userId,
+    provisionalWinnerAttemptId: qualifier.attemptId,
+    reservedAtMs: nowMs,
+    ...({ provisionalWinnerOrdinal: qualifier.acceptedOrdinal } as Partial<RewardClaim>),
+  };
+}
+
 export function requireRewardClaimReview(claim: RewardClaim): RewardClaim | null {
   if (claim.status !== "RESERVED") return null;
   return { ...claim, status: "AWAITING_REVIEW" };
