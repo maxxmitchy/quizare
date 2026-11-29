@@ -19,7 +19,9 @@ describe("reward operational events", () => {
     }
 
     assert.equal(lines.length, 1);
-    const event = JSON.parse(lines[0]);
+    const firstLine = lines[0];
+    assert.ok(firstLine, "expected the reconciliation event to be logged");
+    const event = JSON.parse(firstLine);
     assert.equal(event.severity, "WARNING");
     assert.equal(event.event, "QUIZARE_REWARD_OPERATION_RECONCILIATION_REQUIRED");
     assert.equal(event.subsystem, "PAYOUT");
