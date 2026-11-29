@@ -9,6 +9,8 @@ import {
   disqualifyRewardWinner,
   isPerfectScoreQualifier,
   reserveRewardClaim,
+  requireRewardClaimReview,
+  reopenRewardClaimAfterDisqualification,
   selectFirstPerfectScoreQualifier,
   validateRewardChallengeConfig,
   type RewardClaim,
@@ -118,10 +120,11 @@ describe("Reward Challenge domain foundation", () => {
 
   it("confirms a reserved winner only after the review gate", () => {
     const reserved = reserveRewardClaim(claim(), qualifier("attempt_first", 1), 3_001)!;
-    const awaiting = { ...reserved, status: "AWAITING_REVIEW" as const };
+    const awaiting = requireRewardClaimReview(reserved)!;
     const confirmed = confirmRewardWinner(awaiting, 3_500);
     assert.equal(confirmed?.status, "CONFIRMED");
     assert.equal(confirmed?.confirmedWinnerUserId, "user_attempt_first");
+    assert.equal(confirmRewardWinner(reserved, 3_500), null);
     assert.equal(confirmRewardWinner(claim(), 3_500), null);
   });
 
@@ -131,6 +134,16 @@ describe("Reward Challenge domain foundation", () => {
     assert.equal(cleared?.status, "DISQUALIFIED");
     assert.equal(cleared?.confirmedWinnerUserId, null);
     assert.equal(reserveRewardClaim(cleared!, qualifier("attempt_second", 2), 3_100), null);
+    const reopened = reopenRewardClaimAfterDisqualification(cleared!);
+    assert.equal(reopened?.status, "OPEN");
+    assert.equal(reserveRewardClaim(reopened!, qualifier("attempt_second", 2), 3_100)?.provisionalWinnerUserId, "user_attempt_second");
+  });
+
+  it("requires the claim to pass through the human-review state before confirmation", () => {
+    const reserved = reserveRewardClaim(claim(), qualifier("attempt_first", 1), 3_001)!;
+    assert.equal(confirmRewardWinner(reserved, 3_500), null);
+    assert.equal(requireRewardClaimReview(reserved)?.status, "AWAITING_REVIEW");
+    assert.equal(requireRewardClaimReview(claim()), null);
   });
 
   it("requires a confirmed winner and verified funding before payout settlement", () => {
