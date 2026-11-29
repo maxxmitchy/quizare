@@ -74,7 +74,7 @@ const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> =
             <span className="inline-flex items-center gap-1 text-neutral-400"><Clock3 className="h-3 w-3" />{quiz.questionTimerSeconds}s per question</span>
           </div>
           <h3 className="mt-2 line-clamp-2 min-h-[42px] font-display text-[16px] font-bold leading-[1.3] tracking-tight text-[#172D29] group-hover:text-[#8A592A] dark:text-white dark:group-hover:text-[#F3B76B]">{quiz.title}</h3>
-          <p className="mt-1.5 line-clamp-2 min-h-[32px] text-xs leading-5 text-neutral-500 dark:text-neutral-400">{quiz.description || 'A QUIZARE competition. Open the challenge to review its details and participation requirements.'}</p>
+          <p className="mt-1.5 line-clamp-2 min-h-[32px] text-xs leading-5 text-neutral-500 dark:text-neutral-400">{quiz.description || 'A QUIZARE knowledge challenge. Open it to review the subject, format and participation requirements.'}</p>
           <div className="mt-4 grid grid-cols-2 gap-3 border-y border-neutral-100 py-3 dark:border-white/[0.08]">
             <div><p className="text-[11px] uppercase tracking-wider text-neutral-400">Questions</p><p className="mt-0.5 text-sm font-bold tabular-nums text-[#172D29] dark:text-white">{quiz.questionCount}</p></div>
             <div><p className="text-[11px] uppercase tracking-wider text-neutral-400">Participants</p><p className="mt-0.5 inline-flex items-center gap-1 text-sm font-bold tabular-nums text-[#172D29] dark:text-white"><Users className="h-3 w-3 text-neutral-400" />{quiz.registeredCount.toLocaleString()}</p></div>
@@ -176,9 +176,9 @@ export const DiscoveryView: React.FC = () => {
       <div className="mx-auto max-w-[1240px] space-y-7">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="flex items-center gap-2 type-eyebrow text-[#A66C2D] dark:text-[#F3B76B]"><span className="h-px w-5 bg-[#D99B4D]" />THE CHALLENGE LOBBY</p>
-            <h1 className="mt-2 type-page-title">Find your next challenge.</h1>
-            <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400 sm:text-sm">Choose a competition. Put your knowledge to the test.</p>
+            <p className="flex items-center gap-2 type-eyebrow text-[#A66C2D] dark:text-[#F3B76B]"><span className="h-px w-5 bg-[#D99B4D]" />DISCOVER KNOWLEDGE</p>
+            <h1 className="mt-2 type-page-title">Find a knowledge challenge.</h1>
+            <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400 sm:text-sm">Explore professional knowledge challenges and find opportunities to take part.</p>
           </div>
           <button type="button" onClick={() => navigate('create')} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-bold text-white shadow-lg shadow-[#172D29]/10 transition hover:bg-[#29483F] dark:bg-[#F3B76B] dark:text-[#172D29]"><Sparkles className="h-4 w-4" />Create quiz</button>
         </header>
@@ -193,7 +193,7 @@ export const DiscoveryView: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={'rounded-full px-3 py-1.5 type-eyebrow ' + (featured.status === 'LIVE' ? 'bg-[#FCE5E2] text-[#A9433B]' : 'bg-[#F3B76B] text-[#172D29]')}>{featured.status === 'LIVE' ? '● Live now' : 'Registration open'}</span>
                   {featured.reviewerApproved && featured.moderatorApproved && <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white/85">Reviewed challenge</span>}
-                  <span className="text-[11px] font-semibold text-white/55">Featured competition</span>
+                  <span className="text-[11px] font-semibold text-white/55">Featured knowledge challenge</span>
                 </div>
                 <p className="mt-5 type-eyebrow text-[#F3B76B]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p>
                 <h2 className="mt-2 max-w-2xl font-display text-[21px] font-semibold leading-[1.2] tracking-tight text-white sm:text-2xl">{featured.title}</h2>
@@ -220,16 +220,16 @@ export const DiscoveryView: React.FC = () => {
             <div className="relative max-w-xl">
               <p className="type-eyebrow text-[#F3B76B]">Your next challenge starts here</p>
               <h2 className="mt-2 font-display text-xl font-bold sm:text-2xl">The lobby is ready when you are.</h2>
-              <p className="mt-2 text-xs leading-5 text-white/65">Explore available competitions below, or check back when a new challenge opens.</p>
+              <p className="mt-2 text-xs leading-5 text-white/65">Explore the available knowledge challenges below, or check back as new opportunities open.</p>
             </div>
           </section>
         )}
 
-        <section className="space-y-5" aria-label="Discover competitions">
+        <section className="space-y-5" aria-label="Discover knowledge challenges">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div><h2 className="type-section-title">Explore challenges <span className="ml-1 align-middle text-xs font-semibold text-neutral-400">{visibleQuizzes.length.toLocaleString()}</span></h2><p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Find a subject. Choose your competition. Make your mark.</p></div>
+            <div><h2 className="type-section-title">Explore knowledge challenges <span className="ml-1 align-middle text-xs font-semibold text-neutral-400">{visibleQuizzes.length.toLocaleString()}</span></h2><p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Explore a subject. Take part. Keep learning.</p></div>
             <div className="flex w-full gap-2 sm:max-w-[470px]">
-              <label className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search competitions, subjects or topics" aria-label="Search challenges" className="h-11 w-full rounded-xl border border-neutral-200 bg-white pl-9 pr-3 text-xs placeholder:text-xs outline-none transition focus:border-[#B7834B] focus:ring-2 focus:ring-[#F3B76B]/20 dark:border-white/10 dark:bg-[#111713]" /></label>
+              <label className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search challenges, subjects or topics" aria-label="Search challenges" className="h-11 w-full rounded-xl border border-neutral-200 bg-white pl-9 pr-3 text-xs placeholder:text-xs outline-none transition focus:border-[#B7834B] focus:ring-2 focus:ring-[#F3B76B]/20 dark:border-white/10 dark:bg-[#111713]" /></label>
               <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-label="Toggle advanced filters" className={'grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition ' + (filtersOpen ? 'border-[#172D29] bg-[#172D29] text-white dark:border-[#F3B76B] dark:bg-[#F3B76B] dark:text-[#172D29]' : 'border-neutral-200 bg-white text-[#172D29] dark:border-white/10 dark:bg-[#111713] dark:text-white')}><Filter className="h-4 w-4" /></button>
             </div>
           </div>
@@ -250,7 +250,7 @@ export const DiscoveryView: React.FC = () => {
           </div>}
 
           <div className="flex items-center justify-between gap-3 pt-1">
-            <h3 className="font-display text-sm font-bold">{hasActiveFilters ? 'Matching challenges' : 'In the lobby'}</h3>
+            <h3 className="font-display text-sm font-bold">{hasActiveFilters ? 'Matching challenges' : 'Available challenges'}</h3>
             <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Sorted by relevance</span>
           </div>
 
@@ -262,8 +262,8 @@ export const DiscoveryView: React.FC = () => {
             <div className="relative overflow-hidden rounded-[20px] border border-dashed border-[#172D29]/20 bg-white px-5 py-12 text-center dark:border-white/15 dark:bg-[#111713] sm:py-16">
               <div className="absolute -right-12 -top-16 h-48 w-48 rounded-full border border-[#172D29]/[0.05] dark:border-white/[0.04]" />
               <div className="relative mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#F3B76B]/20 text-[#A66C2D] dark:text-[#F3B76B]"><Trophy className="h-7 w-7" strokeWidth={1.5} /></div>
-              <h3 className="relative mt-4 font-display text-lg font-bold text-[#172D29] dark:text-white">{hasActiveFilters ? 'No challenges match those filters' : featured ? 'You’ve found the featured challenge' : 'No challenges in the lobby just yet'}</h3>
-              <p className="relative mx-auto mt-1.5 max-w-sm text-xs leading-5 text-neutral-500">{hasActiveFilters ? 'Try another discipline or adjust your search to see more competitions.' : featured ? 'That’s the current featured competition. More challenges will appear here as they open.' : 'New competitions will appear here as soon as they open for participation.'}</p>
+              <h3 className="relative mt-4 font-display text-lg font-bold text-[#172D29] dark:text-white">{hasActiveFilters ? 'No challenges match those filters' : featured ? 'You’ve found the featured challenge' : 'No knowledge challenges just yet'}</h3>
+              <p className="relative mx-auto mt-1.5 max-w-sm text-xs leading-5 text-neutral-500">{hasActiveFilters ? 'Try another discipline or adjust your search to see more competitions.' : featured ? 'That’s the current featured competition. More challenges will appear here as they open.' : 'New knowledge challenges will appear here as they open for participation.'}</p>
               {hasActiveFilters && <button type="button" onClick={resetFilters} className="relative mt-5 inline-flex items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-[11px] font-bold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Clear filters <ArrowRight className="h-3.5 w-3.5" /></button>}
             </div>
           )}
@@ -271,7 +271,7 @@ export const DiscoveryView: React.FC = () => {
 
         {currentUser && privateQuizzes.length > 0 && (
           <section className="space-y-3">
-            <div className="flex items-center justify-between gap-3"><div><h2 className="font-display text-lg font-bold">Private challenges</h2><p className="mt-0.5 text-[11px] text-neutral-500">Competitions you've been invited to or joined</p></div><span className="rounded-full bg-[#E5EDE8] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#172D29] dark:bg-white/10 dark:text-white">Invite only</span></div>
+            <div className="flex items-center justify-between gap-3"><div><h2 className="font-display text-lg font-bold">Private knowledge challenges</h2><p className="mt-0.5 text-[11px] text-neutral-500">Challenges you've been invited to or joined</p></div><span className="rounded-full bg-[#E5EDE8] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#172D29] dark:bg-white/10 dark:text-white">Invite only</span></div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{privateQuizzes.map((quiz) => <button key={quiz.id} type="button" onClick={() => navigate('quiz-details', quiz.id)} className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-4 text-left transition hover:border-[#B7834B]/50 hover:shadow-md dark:border-white/10 dark:bg-[#111713]"><span className="min-w-0"><span className="block truncate text-xs font-bold">{quiz.title}</span><span className="mt-1 block text-[11px] text-neutral-500">{quiz.categoryName} · {quiz.questionCount} questions</span></span><span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-[#9A672F] dark:text-[#F3B76B]">Open <ArrowRight className="h-3 w-3" /></span></button>)}</div>
           </section>
         )}
