@@ -293,3 +293,13 @@ This additional coverage has been committed, but the expanded suite must be reru
 7. **CI runner execution is currently unreliable:** recent GitHub Actions jobs were created with runner ID 0 and no executed steps. Local verification is required; those workflow failures must not be mistaken for code test failures.
 
 **Audit disposition: application controls remain sandbox-only and production remains NO-GO for public Reward Challenge activation and live money movement.** Do not weaken the production feature flag or live-money guard to bypass any of these requirements.
+
+
+## Phase 7 — production-readiness evidence pack
+
+The detailed external-dependency and release-approval records are maintained in two focused documents:
+
+- [TransactPay merchant contract acceptance pack](TRANSACTPAY_MERCHANT_CONTRACT_ACCEPTANCE.md): written merchant eligibility, exact API and webhook contract questions, evidence retention, sandbox acceptance scenarios and adapter change-control.
+- [Reward Challenge production release gate](REWARD_CHALLENGE_PRODUCTION_RELEASE_GATE.md): mandatory evidence owners, deployment and operations requirements, release sequence, safety invariants and the formal NO-GO/GO record.
+
+These documents do not change the current release decision. Provider contract evidence, legal/compliance approval, authenticated webhook verification, real merchant-account sandbox acceptance, production runtime approval, scheduler, monitoring delivery, backup/restore rehearsal and private evidence storage remain open. The live-money code guard and production feature kill switch remain unchanged.
