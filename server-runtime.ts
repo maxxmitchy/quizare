@@ -53,14 +53,10 @@ export function configureAiStudioServerEnv(env: Record<string, string | undefine
     }
   }
 
-  if (
-    isAiStudioRuntime &&
-    env.NODE_ENV !== "production" &&
-    env.FIREBASE_PROJECT_ID?.trim() === "quizare-prod" &&
-    env.QUIZARE_ALLOW_PRODUCTION_FIREBASE === undefined
-  ) {
-    env.QUIZARE_ALLOW_PRODUCTION_FIREBASE = "true";
-  }
+  // Deliberately do not set QUIZARE_ALLOW_PRODUCTION_FIREBASE here.
+  // backend/src/firebase-project.ts requires an explicit operator opt-in before
+  // any non-production process can access production data. Runtime detection
+  // alone is not authorization to use the live project.
 }
 
 function readCliFlag(argv: string[], flagName: string): string | undefined {
