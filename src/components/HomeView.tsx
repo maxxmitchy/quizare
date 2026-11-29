@@ -27,7 +27,7 @@ const HomeChallengeCard: React.FC<{ quiz: Quiz; onOpen: () => void }> = ({ quiz,
     <button type="button" onClick={onOpen} className="group flex w-full items-center gap-4 rounded-2xl border border-[#172D29]/10 bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-[#B7834B]/50 hover:shadow-xl hover:shadow-[#172D29]/[0.06] dark:border-white/10 dark:bg-[#111713] sm:gap-5 sm:p-4">
       <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-[#172D29] sm:h-28 sm:w-28">
         <ChallengeArt quiz={quiz} />
-        <span className="absolute bottom-2 left-2 rounded-md bg-black/45 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white">{live ? 'Live' : rewardPending ? 'Funding pending' : quiz.difficulty}</span>
+        <span className="absolute bottom-2 left-2 rounded-md bg-black/45 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white">{live ? 'Live' : rewardPending ? (quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Funding attention' : 'Funding pending') : quiz.difficulty}</span>
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2 type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">
@@ -60,7 +60,7 @@ const FeaturedQuizCard: React.FC<{
     <div className={'relative flex flex-col justify-between overflow-hidden rounded-[1.4rem] border border-white/15 bg-[#10211C] ' + (compact ? 'min-h-[210px] p-5 sm:p-6' : 'min-h-[330px] p-6 sm:p-8')}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 type-eyebrow text-[#F3B76B]"><Sparkles className="h-4 w-4" />{quiz ? 'Featured challenge' : 'Challenge preview'}</div>
-        <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/70">{quiz ? (isLive ? 'Live now' : isJoinable ? 'Registration open' : quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'AWAITING_FUNDING' && quiz.rewardChallenge.fundingStatus !== 'VERIFIED' ? 'Reward funding pending' : quiz.status.replace(/_/g, ' ')) : 'Coming soon'}</span>
+        <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/70">{quiz ? (isLive ? 'Live now' : isJoinable ? 'Registration open' : quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'AWAITING_FUNDING' && quiz.rewardChallenge.fundingStatus !== 'VERIFIED' ? (quiz.rewardChallenge.fundingStatus === 'FAILED' ? 'Reward funding needs attention' : 'Reward funding pending') : quiz.status.replace(/_/g, ' ')) : 'Coming soon'}</span>
       </div>
       {quiz ? (
         <button type="button" onClick={() => onOpen(quiz.id)} className="mt-7 block w-full text-left">
