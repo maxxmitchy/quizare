@@ -270,7 +270,7 @@ export function markRewardRefundOutcomeUnknown(
   return { ...record, status: "RECONCILIATION_REQUIRED" };
 }
 
-/** Public TransactPay docs expose no verifiable refund-status lookup. Require two-person evidence review. */
+/** Public TransactPay refund lookup docs conflict on host/auth/ID mapping; require two-person evidence review until confirmed. */
 export function confirmRewardRefundWithEvidence(
   record: RewardRefundLedgerRecord,
   input: { administratorId: string; evidenceReference: string; note: string; nowMs: number },
