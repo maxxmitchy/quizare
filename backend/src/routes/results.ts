@@ -4,6 +4,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import { buildFinalStandings, unresolvedModeratorTies, type ResultCandidate } from "../domain/results.js";
+import { confirmRewardWinner, disqualifyRewardWinner, promoteNextRewardQualifier, type RewardClaim, type RewardQualifier } from "../domain/reward-challenges.js";
 import { collectAllQueryPages, normalizeResultsForUser, requireCompleteFinancialFallback, runIndexedQueryWithFallback, type UserResultRow } from "../domain/firestore-queries.js";
 
 export const resultsRouter = Router();
@@ -46,11 +47,14 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     const { snapshot, quiz } = await loadQuiz(String(req.params.quizId ?? ""));
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
     if (!isQuizModerator(quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed competition moderator can review and finalize results.");
-    const [attempts, results, registrations, flaggedCases] = await Promise.all([
+    const rewardClaimRef = adminDb.collection("reward_challenge_claims").doc(snapshot.id);
+    const [attempts, results, registrations, flaggedCases, rewardClaim, rewardCandidates] = await Promise.all([
       adminDb.collection("quiz_attempts").where("quizId", "==", snapshot.id).limit(450).get(),
       adminDb.collection("quiz_results").where("quizId", "==", snapshot.id).limit(450).get(),
       adminDb.collection("quiz_registrations").where("quizId", "==", snapshot.id).limit(450).get(),
       adminDb.collection("fairplay_cases").where("quizId", "==", snapshot.id).limit(450).get(),
+      rewardClaimRef.get(),
+      rewardClaimRef.collection("candidates").orderBy("acceptedOrdinal").limit(450).get(),
     ]);
     return res.json({
       quiz: { id: snapshot.id, title: quiz.title, status: quiz.status, moderatorId: quiz.moderatorId, questionCount: quiz.questionCount, currency: quiz.currency, tieBreakerRule: quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME" },
@@ -58,6 +62,8 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       results: results.docs.map((item) => ({ ...item.data(), attemptId: item.id })),
       registrationsCount: registrations.size,
       fairPlayCases: flaggedCases.docs.map((item) => ({ ...item.data(), id: item.id })),
+      rewardClaim: rewardClaim.exists ? rewardClaim.data() : null,
+      rewardCandidates: rewardCandidates.docs.map((item) => ({ ...item.data(), id: item.id })),
       canFinalize: quiz.status === "COMPLETED"
         && results.docs.length > 0
         && results.docs.every((item) => ["VERIFIED", "DISQUALIFIED"].includes(String(item.data().completionStatus)))
@@ -161,6 +167,99 @@ resultsRouter.post("/quizzes/:quizId/attempts/:attemptId/review", async (req, re
       return { attemptId, completionStatus: status, moderatorDecision: decision };
     });
     return res.json({ ...result, message: decision === "CLEARED" ? "Result cleared and marked verified." : "Attempt disqualified. The decision has been recorded." });
+  } catch (error) { next(error); }
+});
+
+resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const quizId = String(req.params.quizId ?? "");
+    const decision = req.body?.decision;
+    const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
+    if (!["CONFIRM", "DISQUALIFIED"].includes(decision) || note.length < 8) {
+      return fail(res, 400, "INVALID_REWARD_REVIEW", "Choose a valid reward-winner decision and provide an evidence-based note of at least 8 characters.");
+    }
+    const quizRef = adminDb.collection("quizzes").doc(quizId);
+    const claimRef = adminDb.collection("reward_challenge_claims").doc(quizId);
+    const profileRef = adminDb.collection("users").doc(uid);
+    const now = Date.now();
+    const outcome = await adminDb.runTransaction(async (tx) => {
+      const [quizSnapshot, claimSnapshot, profileSnapshot] = await Promise.all([
+        tx.get(quizRef), tx.get(claimRef), tx.get(profileRef),
+      ]);
+      if (!quizSnapshot.exists || quizSnapshot.data()?.challengeType !== "REWARD") {
+        throw Object.assign(new Error("Reward Challenge not found."), { status: 404, code: "REWARD_CHALLENGE_NOT_FOUND" });
+      }
+      const quiz = quizSnapshot.data()!;
+      if (!isQuizModerator(quiz, uid, req.firebaseUser!)) {
+        throw Object.assign(new Error("Only the appointed moderator can verify a Reward Challenge winner."), { status: 403, code: "MODERATOR_REQUIRED" });
+      }
+      if (!claimSnapshot.exists) throw Object.assign(new Error("No provisional reward claim is available for review."), { status: 409, code: "REWARD_CLAIM_NOT_FOUND" });
+      const claim = claimSnapshot.data() as RewardClaim;
+      if (claim.status !== "RESERVED" || !claim.provisionalWinnerAttemptId || !claim.provisionalWinnerUserId) {
+        throw Object.assign(new Error("There is no provisional winner awaiting review."), { status: 409, code: "REWARD_CLAIM_NOT_REVIEWABLE" });
+      }
+      const attemptId = claim.provisionalWinnerAttemptId;
+      const resultRef = adminDb.collection("quiz_results").doc(attemptId);
+      const attemptRef = adminDb.collection("quiz_attempts").doc(attemptId);
+      const candidateRef = claimRef.collection("candidates").doc(attemptId);
+      const [resultSnapshot, attemptSnapshot, candidateSnapshot, candidatesSnapshot] = await Promise.all([
+        tx.get(resultRef), tx.get(attemptRef), tx.get(candidateRef),
+        tx.get(claimRef.collection("candidates").orderBy("acceptedOrdinal").limit(450)),
+      ]);
+      if (!resultSnapshot.exists || !attemptSnapshot.exists || !candidateSnapshot.exists
+        || resultSnapshot.data()?.userId !== claim.provisionalWinnerUserId
+        || resultSnapshot.data()?.quizId !== quizId
+        || attemptSnapshot.data()?.quizId !== quizId) {
+        throw Object.assign(new Error("The provisional winner's verified attempt record could not be reconciled."), { status: 409, code: "REWARD_CANDIDATE_MISMATCH" });
+      }
+      if (decision === "CONFIRM") {
+        const confirmed = confirmRewardWinner({ ...claim, status: "AWAITING_REVIEW" }, now);
+        if (!confirmed) throw Object.assign(new Error("The provisional winner could not be confirmed."), { status: 409, code: "REWARD_CONFIRMATION_FAILED" });
+        tx.update(claimRef, { ...confirmed, reviewedBy: uid, reviewNote: note, updatedAt: FieldValue.serverTimestamp() });
+        tx.update(quizRef, { "rewardChallenge.status": "AWARDED", "rewardChallenge.provisionalWinnerUserId": null, "rewardChallenge.confirmedWinnerUserId": confirmed.confirmedWinnerUserId, updatedAt: FieldValue.serverTimestamp() });
+        tx.update(resultRef, { completionStatus: "VERIFIED", moderatorDecision: "REWARD_WINNER_CONFIRMED", moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+        tx.update(attemptRef, { status: "VERIFIED", updatedAt: FieldValue.serverTimestamp() });
+        tx.update(candidateRef, { reviewStatus: "CONFIRMED", reviewedBy: uid, reviewNote: note, reviewedAt: FieldValue.serverTimestamp() });
+        tx.create(adminDb.collection("audit_logs").doc(), {
+          actorId: uid, actorName: String(profileSnapshot.data()?.displayName ?? "Competition Moderator"),
+          action: "REWARD_WINNER_CONFIRMED", targetId: quizId,
+          summary: `Moderator confirmed the first-perfect-score Reward Challenge winner: ${note}`,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        return { status: "CONFIRMED", winnerAttemptId: attemptId, promotedAttemptId: null };
+      }
+
+      const disqualified = disqualifyRewardWinner(claim);
+      if (!disqualified) throw Object.assign(new Error("The provisional winner could not be disqualified."), { status: 409, code: "REWARD_DISQUALIFICATION_FAILED" });
+      tx.update(resultRef, { completionStatus: "DISQUALIFIED", moderatorDecision: "DISQUALIFIED", moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(attemptRef, { status: "DISQUALIFIED", updatedAt: FieldValue.serverTimestamp() });
+      tx.update(candidateRef, { reviewStatus: "DISQUALIFIED", reviewedBy: uid, reviewNote: note, reviewedAt: FieldValue.serverTimestamp() });
+      const candidates = candidatesSnapshot.docs.map((item) => item.data() as RewardQualifier);
+      const promoted = promoteNextRewardQualifier(disqualified, candidates, [attemptId], now);
+      if (!promoted) throw Object.assign(new Error("Unable to reopen the reward claim after disqualification."), { status: 409, code: "REWARD_REOPEN_FAILED" });
+      tx.update(claimRef, { ...promoted, reviewedBy: uid, reviewNote: note, updatedAt: FieldValue.serverTimestamp() });
+      tx.update(quizRef, {
+        "rewardChallenge.status": promoted.status === "RESERVED" ? "WINNER_PENDING_VERIFICATION" : (now <= Number(quiz.rewardChallenge?.endsAtMs ?? 0) ? "LIVE" : "EXPIRED"),
+        "rewardChallenge.provisionalWinnerUserId": promoted.provisionalWinnerUserId,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: uid, actorName: String(profileSnapshot.data()?.displayName ?? "Competition Moderator"),
+        action: "REWARD_WINNER_DISQUALIFIED", targetId: quizId,
+        summary: `Moderator disqualified a provisional Reward Challenge winner and advanced the claim: ${note}`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return { status: promoted.status, winnerAttemptId: attemptId, promotedAttemptId: promoted.provisionalWinnerAttemptId };
+    });
+    return res.json({
+      ...outcome,
+      message: outcome.status === "CONFIRMED"
+        ? "Reward winner verified. The reward is recorded as awarded and remains unpaid pending payout integration."
+        : outcome.promotedAttemptId
+          ? "Provisional winner disqualified. The next eligible perfect-score candidate is now awaiting review."
+          : "Provisional winner disqualified. No further perfect-score candidate is currently available.",
+    });
   } catch (error) { next(error); }
 });
 
