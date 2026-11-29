@@ -174,9 +174,9 @@ export function canAcceptRewardQualifier(
   nowMs: number,
   endsAtMs: number,
 ): boolean {
-  return challengeStatus === "LIVE"
+  return ["LIVE", "WINNER_PENDING_VERIFICATION"].includes(challengeStatus)
     && fundingStatus === "VERIFIED"
-    && claimStatus === "OPEN"
+    && ["OPEN", "RESERVED", "AWAITING_REVIEW", "DISQUALIFIED"].includes(claimStatus)
     && Number.isSafeInteger(nowMs)
     && Number.isSafeInteger(endsAtMs)
     && nowMs <= endsAtMs;
