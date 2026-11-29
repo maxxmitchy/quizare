@@ -231,9 +231,29 @@ describe("Reward Challenge financial lifecycle integration", () => {
       } });
       throw new Error("Unexpected provider request");
     });
+    const prepared = prepareRewardPayout({
+      quizId, claimId: quizId, claim: claim(), fundingStatus: "VERIFIED",
+      provider: "TRANSACTPAY", providerRecipientReference: `reward_beneficiary_${quizId}`,
+      beneficiaryVerified: true,
+    });
+    assert.equal(prepared.ok, true);
+    if (!prepared.ok) return;
+    const processing = markRewardPayoutSubmitted(prepared.value, providerPayoutReference);
+    assert.equal(processing.ok, true);
+    if (!processing.ok) return;
+
     const result = await client.requeryPayout(clientReference);
-    assert.equal(result.status, "UNKNOWN");
+    assert.equal(result.status, "PAID");
     assert.equal(result.amountMinor, amountMinor + 100);
+    const reconciled = applyRewardPayoutStatusLookup(processing.value, {
+      clientReference: result.clientReference,
+      providerReference: result.providerReference,
+      amountMinor: result.amountMinor,
+      currency: result.currency,
+      status: result.status,
+    }, 13_000);
+    assert.equal(reconciled.ok, true);
+    if (reconciled.ok) assert.equal(reconciled.value.status, "RECONCILIATION_REQUIRED");
   });
 
   it("uses a deterministic one-payout-per-challenge identity and cannot prepare a second distinct obligation", () => {
@@ -257,7 +277,7 @@ describe("Reward Challenge financial lifecycle integration", () => {
   it("runs the no-winner refund request but requires independent evidence before settlement", async () => {
     const client = lifecycleClient((url) => {
       if (url.endsWith("/payment/order/refund")) return response({
-        status: true, data: { transaction: { reference: "refund_provider_123456" }, status: "pending" },
+        status: true, data: { refundReference: "refund_provider_123456", status: "pending" },
       });
       throw new Error("Unexpected provider request");
     });
