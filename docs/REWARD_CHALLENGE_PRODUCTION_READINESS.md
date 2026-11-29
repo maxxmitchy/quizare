@@ -213,3 +213,22 @@ The reconciliation checks include:
 The response includes page-scoped scanned, clean and exception counts plus expected reward obligations grouped by currency. The interface explicitly labels these figures as current-page results; they are not lifetime financial totals while a continuation cursor exists.
 
 This endpoint is deliberately read-only. It does not repair ledger records, change settlement states, issue provider calls, retry transfers/refunds or override the existing financial controls. Exceptions must be investigated against provider evidence and resolved through a separately authorized workflow with an audit trail. It is not a substitute for provider settlement confirmation, scheduled monitoring or live-money approval.
+
+
+### Phase 6C — campaign oversight and explainable review signals
+
+The Admin Console now provides a Campaign Oversight workspace backed by an authenticated administrator endpoint. It scans campaigns in bounded, cursor-paginated pages and identifies concrete data-integrity or governance conditions that warrant human review.
+
+Current signals include:
+
+- A campaign beyond draft/review stages without the required reviewer or moderator approval recorded.
+- Creator/reviewer or creator/moderator assignment conflicts.
+- Reviewer and moderator responsibilities assigned to the same account.
+- Missing reviewer/moderator assignments on campaigns that have progressed.
+- Reward configuration missing or containing an invalid amount/currency.
+- Reward state marked live/awarded without verified funding.
+- Missing funding ledger documents or disagreement between the challenge and funding ledger amount, currency or status.
+
+Signals are explanatory and advisory. They do not establish intent, fraud or misconduct, and they do not automatically suspend accounts, reject campaigns, change campaign status or alter financial records. Administrators must inspect the underlying records and use the existing separately authorized workflows for any action.
+
+The endpoint is read-only, returns at most 100 campaigns per page and exposes a continuation cursor. The workspace labels its counts as page-scoped; it does not claim a full-platform risk score or a complete historical scan until every page has been traversed. These checks are a first integrity layer, not a replacement for behavioural abuse detection, participant-level FairPlay review or a durable case-management workflow.
