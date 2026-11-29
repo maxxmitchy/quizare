@@ -1000,3 +1000,58 @@ export async function fetchAdminCampaignOversight(cursor?: string | null): Promi
   if (cursor) params.set("cursor", cursor);
   return apiRequest<ApiCampaignOversightPage>(`/v1/admin/campaign-oversight?${params.toString()}`);
 }
+
+
+export type ApiDisputeType = "RESULT" | "FAIRPLAY" | "REWARD_WINNER" | "PAYOUT" | "REFUND" | "CAMPAIGN";
+export interface ApiRewardDispute {
+  id: string; quizId: string; quizTitle: string; type: ApiDisputeType; status: string;
+  reason: string; submittedBy: string; attemptId: string | null; appealOf: string | null;
+  evidenceReferences: string[]; createdAtMs: number;
+  decision: null | { outcome: string; note: string; reviewedBy: string; decidedAtMs: number };
+}
+export interface ApiRewardDisputePage { disputes: ApiRewardDispute[]; scanned: number; nextCursor: string | null; scope: "CURRENT_PAGE_ONLY"; }
+export async function submitChallengeDispute(input: {
+  quizId: string; type: ApiDisputeType; reason: string; attemptId?: string;
+  evidenceReferences?: string[]; appealOf?: string;
+}): Promise<{ dispute: { id: string; quizId: string; type: ApiDisputeType; status: string }; message: string }> {
+  const { quizId, ...body } = input;
+  return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/disputes`, { method: "POST", body: JSON.stringify(body) });
+}
+export async function fetchAdminRewardDisputes(cursor?: string | null): Promise<ApiRewardDisputePage> {
+  const params = new URLSearchParams({ limit: "50" });
+  if (cursor) params.set("cursor", cursor);
+  return apiRequest<ApiRewardDisputePage>(`/v1/admin/disputes?${params.toString()}`);
+}
+export async function decideAdminRewardDispute(id: string, outcome: "UPHELD" | "OVERTURNED" | "DISMISSED", note: string): Promise<{ message: string }> {
+  return apiRequest(`/v1/admin/disputes/${encodeURIComponent(id)}/decision`, {
+    method: "PATCH", body: JSON.stringify({ outcome, note }),
+  });
+}
+
+export interface ApiRewardObligation {
+  quizId: string; title: string; kind: "PAYOUT" | "REFUND"; status: string;
+  amountMinor: number; currency: string; providerReferencePresent: boolean;
+  updatedAtMs: number | null; ageHours: number | null;
+  attention: "RECONCILIATION_REQUIRED" | "OLDER_THAN_24_HOURS" | "FOLLOW_UP"; guidance: string;
+}
+export interface ApiRewardObligationsPage {
+  rows: ApiRewardObligation[]; scanned: number; reconciliationCount: number;
+  olderThan24HoursCount: number; followUpCount: number; nextCursor: string | null;
+  scope: "CURRENT_PAGE_ONLY"; slaPolicy: string;
+}
+export async function fetchAdminRewardObligations(cursor?: string | null): Promise<ApiRewardObligationsPage> {
+  const params = new URLSearchParams({ limit: "100" });
+  if (cursor) params.set("cursor", cursor);
+  return apiRequest<ApiRewardObligationsPage>(`/v1/admin/reward-obligations?${params.toString()}`);
+}
+
+export interface ApiAdminAuditPage {
+  entries: AuditLogEntry[]; scanned: number; nextCursor: string | null; scope: "CURRENT_PAGE_ONLY";
+}
+export async function fetchAdminAuditHistoryPage(params: {
+  q?: string; action?: string; actorId?: string; targetId?: string; cursor?: string | null;
+} = {}): Promise<ApiAdminAuditPage> {
+  const query = new URLSearchParams({ limit: "100" });
+  Object.entries(params).forEach(([key, value]) => { if (value) query.set(key, value); });
+  return apiRequest<ApiAdminAuditPage>(`/v1/admin/audit-history?${query.toString()}`);
+}
