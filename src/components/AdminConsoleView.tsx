@@ -84,7 +84,7 @@ export const AdminConsoleView: React.FC = () => {
     return (
       <main className="mx-auto max-w-[800px] px-4 py-16 text-center space-y-4">
         <Lock className="mx-auto h-8 w-8 text-neutral-400" />
-        <h1 className="font-display text-xl font-semibold text-neutral-950 dark:text-white">Governance Access Required</h1>
+        <h1 className="font-display text-xl font-semibold text-neutral-950 dark:text-white">Governance access required</h1>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">This workspace is available to accounts with an active reviewer, moderator or administrator claim.</p>
         <button type="button" onClick={() => setAuthModalOpen(true)} className="rounded-lg bg-neutral-950 px-4 py-2 text-xs font-medium text-white dark:bg-white dark:text-neutral-950">Open Account</button>
       </main>
@@ -205,9 +205,9 @@ export const AdminConsoleView: React.FC = () => {
     <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 space-y-7">
       <header className="flex flex-col gap-4 border-b border-neutral-200 pb-6 dark:border-neutral-800 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400"><Shield className="h-3.5 w-3.5" /> Trusted platform governance</div>
-          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">{isAdmin ? "Administration Console" : isReviewer ? "Independent Review Workspace" : "Moderation Workspace"}</h1>
-          <p className="mt-1 text-xs text-neutral-500">{isAdmin ? "Privileged account governance, moderation and audit records from the trusted API." : isReviewer ? "Independently review canonical question versions. Answer keys and administrative controls remain restricted." : "Review and decide custom category proposals. Administrative records remain restricted."}</p>
+          <div className="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400"><Shield className="h-3.5 w-3.5" /> Platform integrity & governance</div>
+          <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">{isAdmin ? "Platform administration" : isReviewer ? "Independent question review" : "Content moderation"}</h1>
+          <p className="mt-1 text-xs text-neutral-500">{isAdmin ? "Manage access, content decisions, platform records and oversight through the trusted administration service." : isReviewer ? "Independently assess question quality and accuracy. Protected answer keys and administrative controls remain restricted." : "Review proposed knowledge categories. Privileged account and platform records remain restricted."}</p>
         </div>
 
       </header>
@@ -237,8 +237,8 @@ export const AdminConsoleView: React.FC = () => {
           } finally { setFeaturedQuizBusy(false); }
         };
         return <section className="max-w-2xl space-y-4 rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
-          <div><h2 className="text-base font-semibold text-neutral-950 dark:text-white">Homepage featured quiz</h2><p className="mt-1 text-xs leading-5 text-neutral-500">Choose the single competition displayed in the homepage hero. Only public quizzes approved by both review and moderation are eligible. Saving a new choice replaces the previous feature.</p></div>
-          <label className="block space-y-2 text-xs font-medium"><span className="text-neutral-600 dark:text-neutral-300">Featured competition</span>
+          <div><h2 className="text-base font-semibold text-neutral-950 dark:text-white">Featured knowledge challenge</h2><p className="mt-1 text-xs leading-5 text-neutral-500">Choose the public, independently reviewed and moderated challenge highlighted on the homepage. Saving a new choice replaces the current feature.</p></div>
+          <label className="block space-y-2 text-xs font-medium"><span className="text-neutral-600 dark:text-neutral-300">Featured challenge</span>
             <select value={featuredQuizId} onChange={(event) => setFeaturedQuizId(event.target.value)} className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-3 text-xs dark:border-neutral-700">
               <option value="">Automatic selection (no manual feature)</option>
               {eligibleQuizzes.map((quiz) => <option key={quiz.id} value={quiz.id}>{quiz.title} · {quiz.status.replaceAll('_', ' ')}</option>)}
@@ -247,7 +247,7 @@ export const AdminConsoleView: React.FC = () => {
           {selectedQuiz && <div className="rounded-lg bg-neutral-50 p-3 text-xs dark:bg-neutral-900"><p className="font-semibold text-neutral-900 dark:text-white">{selectedQuiz.title}</p><p className="mt-1 text-neutral-500">{selectedQuiz.categoryName} · {selectedQuiz.questionCount} questions · {selectedQuiz.status.replaceAll('_', ' ')}</p></div>}
           {featuredQuizMessage && <p role="status" className="text-xs text-emerald-700 dark:text-emerald-300">{featuredQuizMessage}</p>}
           <div className="flex justify-end"><button type="button" disabled={featuredQuizBusy} onClick={() => void saveFeaturedQuiz()} className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{featuredQuizBusy ? 'Saving…' : 'Save homepage feature'}</button></div>
-          {!eligibleQuizzes.length && <p className="text-xs text-neutral-500">No eligible public quizzes are available to feature yet.</p>}
+          {!eligibleQuizzes.length && <p className="text-xs text-neutral-500">No eligible public challenges are available to feature yet.</p>}
         </section>;
       })()}
 
@@ -267,11 +267,11 @@ export const AdminConsoleView: React.FC = () => {
         {!proposals.length && <p className="p-5 text-xs text-neutral-500">No category proposals have been submitted.</p>}
       </section>}
 
-      {tab === 'transactions' && <section className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{transactions.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-mono font-semibold">{item.reference}</p><p className="text-neutral-500">{item.provider} · {item.status} · {item.quizId || 'Unassigned competition'}</p></div><div className="text-right"><p className="font-semibold">{formatMinorCurrency(item.amountMinor, item.currency)}</p><p className="text-neutral-500">User {item.userId || 'Unknown'}</p></div></article>)}{!transactions.length && <p className="p-5 text-neutral-500">No trusted transaction records have been recorded yet. Payment settlement remains disabled.</p>}</section>}
+      {tab === 'transactions' && <section className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{transactions.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-mono font-semibold">{item.reference}</p><p className="text-neutral-500">{item.provider} · {item.status} · {item.quizId || 'Unassigned challenge'}</p></div><div className="text-right"><p className="font-semibold">{formatMinorCurrency(item.amountMinor, item.currency)}</p><p className="text-neutral-500">User {item.userId || 'Unknown'}</p></div></article>)}{!transactions.length && <p className="p-5 text-neutral-500">No trusted transaction records have been recorded yet. Payment settlement remains disabled.</p>}</section>}
 
       {tab === 'progression' && isAdmin && <section className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]">
-          <div><p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">Progression processing</p><p className="mt-1 text-sm font-semibold text-neutral-950 dark:text-white">{progressionEnabled ? 'Enabled' : 'Disabled'}</p><p className="mt-1 text-xs text-neutral-500">Awards are created only from finalized quiz results. Existing records are never erased when disabled.</p></div>
+          <div><p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">Progression processing</p><p className="mt-1 text-sm font-semibold text-neutral-950 dark:text-white">{progressionEnabled ? 'Enabled' : 'Disabled'}</p><p className="mt-1 text-xs text-neutral-500">Participation awards are created only from finalized, verified challenge results. Existing records are preserved when awards are disabled.</p></div>
           {progressionEnabled ? <button type="button" onClick={() => void turnOffProgression()} className="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-900 dark:text-red-300">Disable awards</button> : progressionActiveRulesetId ? <button type="button" onClick={() => void turnOnProgression()} className="rounded-lg border border-emerald-300 px-3 py-2 text-xs font-semibold text-emerald-700 dark:border-emerald-900 dark:text-emerald-300">Enable awards</button> : null}
         </div>
         {progressionMessage && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-xs text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">{progressionMessage}</p>}
@@ -287,7 +287,7 @@ export const AdminConsoleView: React.FC = () => {
           {!rulesets.length && <p className="p-5 text-xs text-neutral-500">No progression rulesets have been created.</p>}
         </div>
         <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
-          <h2 className="text-base font-semibold text-neutral-950 dark:text-white">Participant progression record</h2>
+          <h2 className="text-base font-semibold text-neutral-950 dark:text-white">Participant recognition record</h2>
           <p className="mt-1 text-xs text-neutral-500">Inspect the trusted balance and append a reasoned correction. Adjustments cannot reduce a balance below zero.</p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row"><input value={progressionAccountUid} onChange={(event) => setProgressionAccountUid(event.target.value)} placeholder="Participant UID" className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" /><button type="button" disabled={!progressionAccountUid.trim()} onClick={() => void inspectProgressionAccount()} className="rounded-lg border border-neutral-300 px-4 py-2.5 text-xs font-semibold dark:border-neutral-700">Inspect record</button></div>
           {progressionAccount && <div className="mt-4 space-y-3">
@@ -298,9 +298,9 @@ export const AdminConsoleView: React.FC = () => {
           </div>}
         </div>
         <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
-          <h2 className="text-base font-semibold text-neutral-950 dark:text-white">Process a finalized quiz</h2>
-          <p className="mt-1 text-xs text-neutral-500">Safe to retry: each participant and quiz is processed once per source event. Only verified leaderboard entries are eligible.</p>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row"><input value={processQuizId} onChange={(event) => setProcessQuizId(event.target.value)} placeholder="Finalized quiz ID" className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" /><button type="button" disabled={!processQuizId.trim()} onClick={() => void processQuiz()} className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Process progression</button></div>
+          <h2 className="text-base font-semibold text-neutral-950 dark:text-white">Process finalized challenge results</h2>
+          <p className="mt-1 text-xs text-neutral-500">Safe to retry: each participant and challenge is processed once per source event. Only verified result records are eligible.</p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row"><input value={processQuizId} onChange={(event) => setProcessQuizId(event.target.value)} placeholder="Finalized challenge ID" className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" /><button type="button" disabled={!processQuizId.trim()} onClick={() => void processQuiz()} className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Process progression</button></div>
         </div>
       </section>}
 
