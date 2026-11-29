@@ -203,6 +203,17 @@ export const AdminConsoleView: React.FC = () => {
   };
 
 
+  const loadNextCampaignOversightPage = async () => {
+    const cursor = campaignOversight?.nextCursor;
+    if (!cursor) return;
+    setBusy(true); setError('');
+    try {
+      setCampaignOversight(await fetchAdminCampaignOversight(cursor));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to load the next campaign oversight page.');
+    } finally { setBusy(false); }
+  };
+
   const releaseRewardPayout = async (item: ApiRewardPayoutQueueItem) => {
     if (!window.confirm(`Release the full ${formatMinorCurrency(item.amountMinor, item.currency)} reward to ${item.winnerName} for “${item.title}”? This creates the one permitted payout request.`)) return;
     setPayoutBusyQuizId(item.quizId); setPayoutMessage(''); setError('');
@@ -455,6 +466,7 @@ export const AdminConsoleView: React.FC = () => {
             {!campaignOversight.flaggedCount && <p className="p-5 text-xs text-neutral-500">No review signals were detected in the scanned page. This is not a guarantee that every campaign is risk-free.</p>}
           </div>
           <p className="text-[11px] text-neutral-500">Page scope: {campaignOversight.scanned} campaigns. {campaignOversight.nextCursor ? 'Additional campaign records remain beyond this page.' : 'The current query has no further page.'} Medium severity signals: {campaignOversight.mediumSeverityCount}.</p>
+          {campaignOversight.nextCursor && <div className="flex justify-end"><button type="button" onClick={() => void loadNextCampaignOversightPage()} disabled={busy} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">{busy ? 'Loading…' : 'Load next campaign page'}</button></div>}
         </>}
       </section>}
 
