@@ -70,7 +70,7 @@ For controlled sandbox testing, set `QUIZARE_REWARD_CHALLENGES_ENABLED=true` onl
 | Refund retrieval | Public docs describe list/detail endpoints but examples conflict on host and auth scheme | Manual independent evidence only |
 | Webhooks | Parser classifies payloads but does not authenticate signatures | Do not use for money state |
 | Legal/compliance | External sign-off not recorded in repository | No-go |
-| Operations | Manual runbook below; scheduled expiry and pagination outstanding | Controlled pilot only |
+| Operations | Cursor pagination for expiry, refund and payout queues implemented; expiry remains administrator-triggered; scheduled processing and exception monitoring remain outstanding | Controlled pilot only |
 
 ## TransactPay contract confirmations required
 
@@ -153,3 +153,18 @@ Do not infer a production contract from an HTTP 200, a queued response, a sample
 - Feature rollout is explicitly approved, monitored and reversible.
 
 **Until every required approval is recorded, production Reward Challenge creation and activation remain disabled.**
+
+
+## Phase 5J.1 — operational pagination
+
+The expiry sweep, refund queue and payout queue now use cursor-based Firestore pagination:
+
+- Each request accepts an optional `cursor` and a bounded `limit` (1–100; default 100).
+- Responses include `nextCursor`; a missing cursor means the query is exhausted.
+- The cursor is the final quiz document ID from the ordered page. Clients must pass it back unchanged and must not synthesize or skip cursor values.
+- The Admin Console expiry action processes up to ten pages (at most 1,000 reward challenges) per click and retains the continuation cursor when more records remain.
+- The admin payout/refund queue clients follow pages sequentially, with a defensive maximum of 100 pages per refresh.
+
+Pagination does not change any funding, scoring, winner, payout or refund eligibility rule. It only changes how candidate challenge documents are traversed. The expiry operation remains idempotent and revalidates each challenge inside its existing Firestore transaction.
+
+**Still outstanding in Phase 5J:** a production scheduler with an explicitly authorized workload identity, financial exception metrics/alert thresholds, and a consolidated reconciliation dashboard. These must be implemented and validated before claiming scheduled expiry or operational monitoring is live. Do not configure a generic unauthenticated cron call to the administrator endpoint.
