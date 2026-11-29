@@ -81,7 +81,7 @@ export interface RewardFundingRecord {
   creatorId: string;
   amountMinor: number;
   currency: string;
-  provider: "PAYSTACK" | "FLUTTERWAVE" | "SANDBOX";
+  provider: "TRANSACTPAY" | "PAYSTACK" | "FLUTTERWAVE" | "SANDBOX";
   providerReference: string;
   status: RewardFundingStatus;
 }
