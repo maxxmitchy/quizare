@@ -1,157 +1,163 @@
 # QUIZARE — Product Screen Design Specification
 
-**Companion:** GAME_EXPERIENCE_BLUEPRINT.md  
-**Direction:** Professional quiz and assessment platform with a strong gaming experience: engaging challenges, timed play, progression, achievements, rankings and satisfying feedback, all grounded in fair competition.  
-**Scope:** Transform the complete experience while preserving existing capabilities and backend contracts unless a separately approved product change is required.
+**Companion:** [Product Experience Blueprint](./GAME_EXPERIENCE_BLUEPRINT.md)  
+**Direction:** A professional knowledge and engagement platform, beginning with pharmacy and designed to expand across professions.  
+**Scope:** Improve clarity, usability and consistency while preserving current features, backend contracts, permissions and security boundaries.
 
-## 1. Discover — the discovery hub
+This specification describes the current application experience and the standards for refining it. It must not be used to imply that future capabilities are already implemented.
 
-Discover is the first screen, not a conventional marketing homepage.
+## 1. Home — understand QUIZARE
+
+Home introduces QUIZARE as a professional knowledge platform, not simply a quiz or competition website.
+
+It should communicate:
+- Professionals come together through knowledge, learning and participation.
+- Pharmacy is the initial professional community.
+- Knowledge challenges are a current way to participate.
+- Other professional communities are a future expansion direction, not a claim of current availability.
+
+Keep the primary action clear: explore available knowledge challenges. The page may feature live or registration-open challenges and verified results where real data exists. Do not fabricate activity, participant counts, rankings or recognition.
+
+Avoid language that equates speed with professional competence. Timed questions are an interaction format, not a general measure of professional ability.
+
+## 2. Discover — find available knowledge challenges
+
+Discover is the current challenge-discovery experience.
 
 **Hierarchy**
-1. Compact main navigation: brand, Discover, My Dashboard, Rankings; auth-aware Create; role-aware Governance; participant/account control.
-2. One concise assessment-period banner, only when current assessment period data exists.
-3. One discipline selector.
-4. One compact search and advanced-filter control.
-5. Compact lifecycle selector for supported states.
-6. Quiz or Competition cards grouped only when grouping improves orientation (for example Live, Registration Open, Upcoming, Recently Completed).
+1. Compact page title and concise explanation.
+2. Featured live or registration-open challenge only when one exists.
+3. Search and compact lifecycle filters.
+4. One discipline selector.
+5. Advanced filters for supported attributes.
+6. Scannable challenge cards and clear empty states.
 
-**Quiz or Competition cards**
-- Discipline, status, title, concise description.
-- Start time or registration deadline, as appropriate.
-- Authoritative participant count only if available.
-- Eligibility and action: View Details, Register, Enter Quiz, View Results.
-- Use artwork and a strong visual state to make quizzes and competitions feel engaging and easy to understand.
+**Challenge cards**
+- Discipline, title, difficulty and lifecycle state.
+- Question count and timer where relevant.
+- Participant count only when authoritative.
+- Review status where available.
+- Clear action: view details, enter a live challenge or view finalized results.
+- Entry status must reflect current platform capability.
 
-Do not show duplicate subject controls, repeated category rows, long page explanations, invented countdowns or fake participant totals. The Discover screen is a challenge lobby: compact title, featured live/open challenge, discipline chips, search/filter and scannable challenge cards. No marketing-style hero, long introduction, community feed or promotional sections competing with the challenges.
+**Payment truthfulness**
+- Real payments and prize disbursement are disabled in the current application.
+- Never present configured entry fees as payable amounts or calculated prize pools as available rewards.
+- If a challenge has a non-zero entry configuration, clearly state that paid entry is unavailable.
+- Free participation may be labelled as such when the challenge is configured with no entry fee.
+- Preserve existing configuration and filtering behavior unless a separate product decision changes it.
 
-**Discover states:** first visit, returning participant, no competitions, no results for filters, loading, network error, assessment period transition, signed-out visitor and suspended account where relevant.
+**Empty states**
+- Distinguish no available challenges from no matches for the selected filters.
+- Offer a legitimate next step such as clearing filters or returning later.
+- Do not imply that a future feature or community is already available.
 
-## 2. Quiz Details — before participation
-
-Treat each quiz or competition as an quiz overview.
+## 3. Challenge Details — before participation
 
 Show:
-- Quiz or Competition title, discipline, host and lifecycle state.
-- Start time, registration deadline, question count, timer and rules.
-- Entry/fee information only as supported by current beta behavior.
+- Challenge title, discipline, host and lifecycle state.
+- Start time, registration deadline, question count, timer and relevant rules.
 - Visibility and invitation requirements.
 - Eligibility and registration state.
-- Participant roster/count only when authorized and authoritative.
-- One prominent action with correct lifecycle state.
-- Quiz countdown only when derived from a real server-backed schedule.
+- Authoritative participant count where appropriate.
+- One prominent action that reflects the actual lifecycle and the user's eligibility.
 
-The lobby must not expose answer keys, private invite secrets or restricted participant data.
+For challenges with paid-entry configuration, state clearly that paid entry is disabled and no real payment or payout is available. Any displayed fee or prize calculations must be unmistakably illustrative and must not look like a payable checkout or guaranteed reward.
 
-## 3. Live Quiz — participation
+Never expose answer keys, private invite secrets or restricted participant data.
 
-This is the actual quiz screen. Preserve existing server-authoritative timer, answer lock, randomized question order/options, reconnect handling and FairPlay telemetry.
+## 4. Live Challenge — focused participation
+
+Preserve the existing server-authoritative timer, answer locking, randomized question and option order, reconnect handling and FairPlay telemetry.
 
 Visual hierarchy:
-1. Quiz identity and current question progress.
-2. Dominant countdown/timer.
-3. Question text/media.
-4. Large, accessible answer choices.
-5. Submission/locked/expired feedback.
+1. Challenge identity and question progress.
+2. Clear countdown/timer.
+3. Question content.
+4. Accessible answer choices.
+5. Submitted, locked or expired feedback.
 6. Minimal connection and integrity status.
 
-Do not show global navigation, unrelated discussions, Points popups, leaderboard shifts or distracting animations during a live quiz. Transitions must not interfere with server timer semantics. Respect reduced-motion settings.
+Keep global navigation and unrelated content out of the live experience. Timing transitions must preserve server semantics. Respect reduced-motion settings. Timed participation must not be presented as a comprehensive measure of professional competence.
 
-## 4. Quiz Results — post-game
+## 5. Results — verified outcomes
 
 Show:
-- Completion and result finality state (pending, under review, finalized where supported).
-- Quiz or Competition identity.
-- Verified score, accuracy, placement and tie-break explanation as appropriate.
+- Completion and result finality state.
+- Challenge identity.
+- Verified score, accuracy, placement and tie-break explanation where supported.
 - Personal performance summary.
-- Question review/explanations only when allowed by competition lifecycle and access policy.
-- Progression awards only after backend evaluation has completed.
-- Clear next action: standings, profile or return to Discover.
+- Question review only when permitted by lifecycle and access policy.
+- Available recognition only after trusted backend evaluation.
+- A clear next action: standings, profile or Discover.
 
-Never imply that a pending score is an official final placement.
+Never present pending or unfinalized results as official final placements. Challenge results describe performance in that challenge; they are not professional qualifications or universal competence rankings.
 
-## 5. Rankings — competition and assessment period
+## 6. Results and standings
 
-Provide distinct, clearly labeled scopes:
-- Quiz or Competition leaderboard: one competition's verified standings.
-- Assessment period leaderboard: aggregation across eligible assessment period competitions using an approved formula.
-- All-time participant record: only if a meaningful authoritative metric is defined.
+Keep standings tied to a clearly identified challenge and its finalized, verified results.
 
-Show scope, date/assessment period, final/provisional state, rank, participant identity and the relevant competitive metric. Highlight the current participant. A top-three podium is useful where it fits, but the rest of the table must remain easy to scan on mobile.
+Do not introduce assessment-period or cross-challenge rankings until their aggregation rules, correction handling and release gates have been approved and implemented. Points and levels must never be substituted for challenge scores.
 
-Points and level must never be displayed as quiz or competition score. Assessment period ranking must not silently use Points unless explicitly approved as the assessment period formula.
+## 7. My Activity
 
-## 6. My Dashboard
-
-A signed-in participant dashboard (`My Dashboard`):
-- Next action / next registered competition.
-- Current assessment period and assessment period standing, when available.
-- Participant level and Points progress, when implemented.
+The signed-in participant view should prioritize:
+- Registered challenges and relevant next actions.
 - Recent verified results.
-- Registered/upcoming competitions.
-- Milestone highlights.
-- Recent activity and history.
-- Fast entry to profile and rankings.
+- Available participation history and recognition.
+- Progression information only when its backend rules are active.
 
-The dashboard is a game hub, not an account report. Prioritize the next challenge, a compact level/Points strip when enabled, upcoming challenges and recent finishes. Move payment ledger, audit activity and secondary account details out of the primary participant home. Empty states should guide a new participant to Discover.
+Empty states should explain what will appear and provide a useful next action, normally Discover. Do not fabricate upcoming challenges, registrations, scores, points, awards or activity.
 
-## 7. Profile
+## 8. Participant Profile
 
-A private, authenticated participant identity page containing:
-- Display name, avatar treatment and member identity.
-- Progress level and lifetime Points, when backed by the progression system.
-- Current assessment period summary.
-- Milestones with earned dates and criteria.
-- Quiz or Competition history and verified placements.
-- Discipline participation/record where supported.
-- Public/private profile settings only if the product supports them. The current Profile route is private to its owner; public profile discovery is not implemented.
+The authenticated profile may show:
+- Display name and participant identity.
+- Verified challenge history and results.
+- Available recognition or progression backed by persisted records.
+- Profile details the participant is allowed to manage.
 
-Do not expose email, private account information, private competition participation or moderation records on a public profile.
+Do not expose private account information, private challenge participation or moderation records to other users. Participation history and platform recognition must not be described as professional licences, qualifications or accredited CPD.
 
-## 8. Assessment period Experience
+## 9. Contribute — create knowledge challenges
 
-A assessment period page or focused section shows:
-- Assessment period name, start/end dates and current state.
-- How assessment period standings are calculated.
-- Eligible quizzes and competitions.
-- Current participant standing and movement, if historical snapshots exist.
-- Past assessment period archive and final standings.
-- Transition from active to finalized/archive state.
+Retain the current creator workflow, fields, validation and review gates. Explain contribution as creating a quality knowledge challenge and question set.
 
-Do not invent assessment periodal rewards or reset lifetime progression at assessment period end.
+- Keep independent question review and moderation explicit.
+- Preserve the current lifecycle and submission requirements.
+- Do not imply that creating a challenge bypasses review.
+- Paid-entry and prize configuration must remain clearly marked as unavailable for real transactions while payments are disabled.
 
-## 9. Creator Studio
+## 10. Quality, review and governance
 
-Retain existing wizard fields, validation and workflow. Present it as quiz or competition setup:
-1. Basics and discipline.
-2. Competition format and schedule.
-3. Questions and scoring.
-4. Entry/reward configuration according to enabled beta rules.
-5. People: independent reviewer and moderator.
-6. Preview and submit.
+Reviewer workspaces must preserve assigned review scope, question/source inspection, flags, notes, approval and change-request actions.
 
-One focused step at a time; clear progress; compact fields; inline validation; save draft and pipeline. Preserve the current underlying lifecycle and review gates. Do not expose create wizard to anonymous users or unverified accounts where verification is required.
+Moderation and administration must preserve:
+- Role and assignment authorization.
+- Conflict-of-interest safeguards.
+- FairPlay review and appeals.
+- Category decisions.
+- Role assignment/revocation and account controls.
+- Audit history and least-privilege boundaries.
 
-## 10. Governance
+Keep operational controls distinct from participant-facing content.
 
-Reviewer: assigned review queue, question/source inspection, flags/notes, approve/request changes and conflict status.
+## 11. Shared UX requirements
 
-Moderator: authorized moderation queue, quiz or competition configuration checks, category decisions, FairPlay cases/appeals and audit trail.
-
-Administrator: role assignment/revocation, account suspension/reinstatement, category decisions, reports and backend-sourced audit history.
-
-Each workspace should feel like an operations station within the same game product, not a generic admin template. Preserve least privilege and independent roles.
-
-## 11. Community
-
-Keep existing discussions and moderation functions. Community should support the competition ecosystem, not distract from the core match loop. Browse access and authenticated participation follow existing policy.
-
-## 12. Shared UX requirements
-
-- One clear primary action per screen. Keep default participant screens concise: one heading, minimal supporting copy and only essential facts; use collapsed disclosures for secondary rules and operational detail.
-- Compact copy, no redundant headings/filters.
-- Responsive desktop/tablet/mobile layouts.
-- Keyboard accessibility, clear focus, sufficient contrast and touch targets.
+- One clear primary action per screen.
+- Compact typography consistent with the established QUIZARE scale.
+- Preserve the established palette and heading/body/technical fonts.
+- Responsive desktop, tablet and mobile layouts.
+- Consistent light and dark themes.
+- Keyboard accessibility, semantic controls, visible focus and sufficient contrast.
 - Reduced-motion support.
 - Designed loading, empty, error, pending, unauthorized and suspended states.
-- No dead controls or fake game data.
+- No dead controls, fabricated data or misleading capability claims.
+
+## 12. Release and scope rules
+
+- Audit existing behavior before changing it.
+- Preserve current functionality unless a separately approved change explicitly alters it.
+- Do not add community forums, CPD accreditation, professional networking, subscriptions, payments or other future capabilities as part of a messaging or visual refresh.
+- Describe only implemented and available functionality in present tense.
+- Verify relevant workflows, authorization, accessibility and responsive behavior before declaring a change complete.
