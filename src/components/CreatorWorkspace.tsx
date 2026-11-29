@@ -86,7 +86,7 @@ export const CreatorWorkspace: React.FC = () => {
   const [inviteCode] = useState(() => `QZ${Math.random().toString(36).slice(2, 7).toUpperCase()}`);
   const defaultStart = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString().slice(0, 16);
   const [startDateInput, setStartDateInput] = useState(defaultStart);
-  const [questionTimerSeconds, setQuestionTimerSeconds] = useState(BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
+  const [questionTimerSeconds, setQuestionTimerSeconds] = useState<number>(BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
   const [pointsPerCorrect, setPointsPerCorrect] = useState(10);
   const [firstPct, setFirstPct] = useState(50);
   const [secondPct, setSecondPct] = useState(30);
