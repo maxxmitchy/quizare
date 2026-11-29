@@ -97,9 +97,9 @@ export const MasterQuestionPicker: React.FC<Props> = ({ selectedCount, remaining
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#D9B27D]/30 p-4 dark:border-white/10">
         <div className="flex items-start gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><BookOpen className="h-4 w-4" /></span>
-          <div><p className="text-xs font-semibold">Reviewed master question pool</p><p className="mt-1 max-w-xl text-[10px] leading-5 text-neutral-500">Search approved, published questions and add several at once. Their reviewed wording and answer keys are locked to the selected version.</p></div>
+          <div><p className="text-xs font-semibold">Reviewed master question pool</p><p className="mt-1 max-w-xl text-[11px] leading-5 text-neutral-500">Search approved, published questions and add several at once. Their reviewed wording and answer keys are locked to the selected version.</p></div>
         </div>
-        <span className="text-[10px] font-semibold text-neutral-500">{selectedCount} already in quiz · {selectedQuestions.length} selected</span>
+        <span className="text-xs font-semibold text-neutral-500">{selectedCount} already in quiz · {selectedQuestions.length} selected</span>
       </div>
       <div className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="relative sm:col-span-2 lg:col-span-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search question pool…" aria-label="Search master question pool" className={field + " pl-9"} /></div>
@@ -109,7 +109,7 @@ export const MasterQuestionPicker: React.FC<Props> = ({ selectedCount, remaining
         <select aria-label="Difficulty filter" value={difficulty} onChange={(event) => setDifficulty(event.target.value)} className={field}><option value="">All difficulty levels</option>{levels.map((level) => <option key={level} value={level}>{level.replaceAll("_", " ")}</option>)}</select>
         <select aria-label="Question format" value={questionType} onChange={(event) => setQuestionType(event.target.value as "SINGLE_CHOICE" | "TRUE_FALSE")} className={field}><option value="SINGLE_CHOICE">Single correct answer</option><option value="TRUE_FALSE">True / False</option></select>
       </div>
-      {taxonomyError && <p role="alert" className="px-4 pb-3 text-[10px] text-red-600">{taxonomyError}</p>}
+      {taxonomyError && <p role="alert" className="px-4 pb-3 text-[11px] text-red-600">{taxonomyError}</p>}
       <div className="space-y-2 px-4 pb-4">
         {results.length === 0 && !busy ? <div className="rounded-xl border border-dashed border-[#D9B27D]/60 p-6 text-center text-xs text-neutral-500">No published questions match these filters. Try a broader search.</div> : results.map((item) => {
           const key = item.id + ":" + item.version;
@@ -118,20 +118,20 @@ export const MasterQuestionPicker: React.FC<Props> = ({ selectedCount, remaining
             <div className="flex items-start gap-3">
               <button type="button" role="checkbox" aria-checked={checked} aria-label={checked ? "Remove question from selection" : "Select question"} onClick={() => toggle(item)} className={"mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border " + (checked ? "border-[#172D29] bg-[#172D29] text-white dark:border-[#F3B76B] dark:bg-[#F3B76B] dark:text-[#172D29]" : "border-neutral-300 dark:border-white/20")}>{checked && <Check className="h-3.5 w-3.5" />}</button>
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2 text-[9px] font-bold uppercase tracking-wide text-neutral-400"><span>{item.difficulty}</span><span>·</span><span>{item.questionType.replaceAll("_", " ")}</span><span>·</span><span>v{item.version}</span></div>
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-neutral-400"><span>{item.difficulty}</span><span>·</span><span>{item.questionType.replaceAll("_", " ")}</span><span>·</span><span>v{item.version}</span></div>
                 <p className="mt-1 text-xs font-semibold leading-5 text-[#172D29] dark:text-white">{item.stem}</p>
-                <div className="mt-2 grid gap-1 sm:grid-cols-2">{item.options.map((option, index) => <p key={option.id} className="text-[10px] leading-5 text-neutral-500"><span className="mr-1 font-semibold text-neutral-400">{String.fromCharCode(65 + index)}.</span>{option.text}</p>)}</div>
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[9px] text-neutral-400"><span>{nodes.find((node) => node.id === item.taxonomy.subjectId)?.name || item.taxonomy.subjectId}</span><span>{nodes.find((node) => node.id === item.taxonomy.topicId)?.name || item.taxonomy.topicId}</span><span>Source: {item.provenance.sourceTitle}</span></div>
-                <details className="mt-2"><summary className="cursor-pointer text-[9px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">View explanation and source details</summary><p className="mt-2 text-[10px] leading-5 text-neutral-500">{item.explanation}</p>{item.provenance.authorOrPublisher && <p className="mt-1 text-[9px] text-neutral-400">Author / publisher: {item.provenance.authorOrPublisher}</p>}{item.provenance.attributionText && <p className="mt-1 text-[9px] text-neutral-400">{item.provenance.attributionText}</p>}</details>
+                <div className="mt-2 grid gap-1 sm:grid-cols-2">{item.options.map((option, index) => <p key={option.id} className="text-[11px] leading-5 text-neutral-500"><span className="mr-1 font-semibold text-neutral-400">{String.fromCharCode(65 + index)}.</span>{option.text}</p>)}</div>
+                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-neutral-400"><span>{nodes.find((node) => node.id === item.taxonomy.subjectId)?.name || item.taxonomy.subjectId}</span><span>{nodes.find((node) => node.id === item.taxonomy.topicId)?.name || item.taxonomy.topicId}</span><span>Source: {item.provenance.sourceTitle}</span></div>
+                <details className="mt-2"><summary className="cursor-pointer text-[11px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">View explanation and source details</summary><p className="mt-2 text-[11px] leading-5 text-neutral-500">{item.explanation}</p>{item.provenance.authorOrPublisher && <p className="mt-1 text-[11px] text-neutral-400">Author / publisher: {item.provenance.authorOrPublisher}</p>}{item.provenance.attributionText && <p className="mt-1 text-[11px] text-neutral-400">{item.provenance.attributionText}</p>}</details>
               </div>
             </div>
           </article>;
         })}
-        {busy && <div className="flex items-center justify-center gap-2 py-3 text-[10px] text-neutral-500"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Searching reviewed questions…</div>}
-        {cursor && !busy && <div className="flex justify-center"><button type="button" onClick={() => void loadMore()} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-neutral-200 px-4 text-[10px] font-semibold dark:border-white/10"><ChevronDown className="h-3.5 w-3.5" /> Load more</button></div>}
+        {busy && <div className="flex items-center justify-center gap-2 py-3 text-[11px] text-neutral-500"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Searching reviewed questions…</div>}
+        {cursor && !busy && <div className="flex justify-center"><button type="button" onClick={() => void loadMore()} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-neutral-200 px-4 text-[11px] font-semibold dark:border-white/10"><ChevronDown className="h-3.5 w-3.5" /> Load more</button></div>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D9B27D]/30 p-4 dark:border-white/10">
-        <p className="text-[10px] text-neutral-500">{selectedQuestions.length} selected · {Math.max(0, remainingCapacity)} spaces available</p>
+        <p className="text-[11px] text-neutral-500">{selectedQuestions.length} selected · {Math.max(0, remainingCapacity)} spaces available</p>
         <button type="button" disabled={!selectedQuestions.length || remainingCapacity <= 0} onClick={() => { onAdd(selectedQuestions); setSelected({}); }} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><Plus className="h-4 w-4" /> Add selected questions</button>
       </div>
     </section>

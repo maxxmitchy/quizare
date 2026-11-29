@@ -114,8 +114,8 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
       </div>
 
       <header className="overflow-hidden rounded-[24px] border border-[#172D29]/10 bg-[#172D29] px-5 py-5 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:px-7 sm:py-6">
-        <div className="flex flex-wrap items-center gap-2 text-[9px] font-black uppercase tracking-[0.16em] text-[#F3B76B]"><span>{quiz.categoryName}</span><span className="text-white/30">·</span><span>{effectiveStatus === "RESULTS_FINALIZED" ? "Official results" : "Under review"}</span></div>
-        <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">{quiz.title}</h1>
+        <div className="flex flex-wrap items-center gap-2 type-eyebrow text-[#F3B76B]"><span>{quiz.categoryName}</span><span className="text-white/30">·</span><span>{effectiveStatus === "RESULTS_FINALIZED" ? "Official results" : "Under review"}</span></div>
+        <h1 className="mt-2 font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">{quiz.title}</h1>
       </header>
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</div>}
@@ -143,7 +143,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                   <div className="flex items-center gap-2 text-sm font-semibold text-amber-950 dark:text-amber-200"><AlertTriangle className="h-4 w-4" />FairPlay review signals</div>
                   <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">These are advisory signals, not automatic findings of misconduct. Review the participant's explanation before deciding.</p>
                   <div className="mt-3 space-y-2">
-                    {workspace.fairPlayCases.map((item) => <div key={item.id} className="rounded-lg border border-amber-200/80 bg-white p-3 dark:border-amber-900/50 dark:bg-[#111318]"><div className="flex flex-wrap justify-between gap-2"><span className="text-xs font-semibold text-neutral-900 dark:text-white">{item.userName}</span><span className="text-[11px] text-neutral-500">{item.status.replace(/_/g, " ")} · signal score {item.riskScore}</span></div><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">{item.signals.join(" ")}</p>{item.appealNote && <p className="mt-2 rounded-md bg-neutral-50 p-2 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"><strong>Participant appeal:</strong> {item.appealNote}</p>}</div>)}
+                    {workspace.fairPlayCases.map((item) => <div key={item.id} className="rounded-lg border border-amber-200/80 bg-white p-3 dark:border-amber-900/50 dark:bg-[#111318]"><div className="flex flex-wrap justify-between gap-2"><span className="text-xs font-semibold text-neutral-900 dark:text-white">{item.userName}</span><span className="text-xs text-neutral-500">{item.status.replace(/_/g, " ")} · signal score {item.riskScore}</span></div><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">{item.signals.join(" ")}</p>{item.appealNote && <p className="mt-2 rounded-md bg-neutral-50 p-2 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"><strong>Participant appeal:</strong> {item.appealNote}</p>}</div>)}
                   </div>
                 </div>
               )}
@@ -154,7 +154,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                     <article key={result.attemptId} className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0"><p className="text-sm font-semibold text-neutral-950 dark:text-white">{result.userName} <span className="font-normal text-neutral-500">@{result.handle}</span></p><p className="mt-1 text-xs text-neutral-500">{result.correctCount}/{result.totalQuestions} correct · {result.score} points · {(result.totalResponseMs / 1000).toFixed(2)}s total · {result.focusLossCount} focus-loss events</p></div>
-                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${result.completionStatus === "VERIFIED" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300" : result.completionStatus === "DISQUALIFIED" ? "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300"}`}>{result.completionStatus.replace(/_/g, " ")}</span>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${result.completionStatus === "VERIFIED" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300" : result.completionStatus === "DISQUALIFIED" ? "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300"}`}>{result.completionStatus.replace(/_/g, " ")}</span>
                       </div>
                       {result.completionStatus !== "VERIFIED" && result.completionStatus !== "DISQUALIFIED" && effectiveStatus === "COMPLETED" && (
                         <div className="mt-4 space-y-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
@@ -182,7 +182,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                 };
                 return (
                   <div key={score} className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
-                    <h3 className="text-sm font-semibold text-amber-950 dark:text-amber-200">Resolve tied score · {score} points</h3>
+                    <h3 className="text-base font-semibold text-amber-950 dark:text-amber-200">Resolve tied score · {score} points</h3>
                     <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">This competition requires moderator ordering for equal scores. Use the arrows to set the final order and record your rationale.</p>
                     <ol className="mt-3 space-y-2">
                       {order.map((attemptId, index) => {
@@ -207,25 +207,25 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
 
           {effectiveStatus === "RESULTS_FINALIZED" && (
             <section className="space-y-5">
-              <div className="flex items-center justify-between"><div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#9A672B] dark:text-[#F3B76B]">Final standings</p><h2 className="mt-1 font-display text-2xl font-bold text-neutral-950 dark:text-white">The podium</h2></div><span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[10px] font-bold text-neutral-500 dark:bg-neutral-900">{leaderboard.length} verified players</span></div>
+              <div className="flex items-center justify-between"><div><p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">Final standings</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">The podium</h2></div><span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[11px] font-bold text-neutral-500 dark:bg-neutral-900">{leaderboard.length} verified players</span></div>
               {leaderboard.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700">No published standings are available.</p> : (
                 <div className="rounded-[24px] border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
                   <div className="grid grid-cols-3 items-end gap-2 sm:gap-4">
                     {[leaderboard.find((entry) => entry.rank === 2), leaderboard.find((entry) => entry.rank === 1), leaderboard.find((entry) => entry.rank === 3)].map((entry, index) => entry ? (
                       <div key={entry.attemptId} className="flex min-w-0 flex-col items-center text-center">
-                        <div className={"mb-2 grid h-11 w-11 place-items-center rounded-full font-display text-lg font-black " + (entry.rank === 1 ? "bg-[#F3B76B] text-[#172D29]" : entry.rank === 2 ? "bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-white" : "bg-[#C58B3A]/15 text-[#9A672B] dark:text-[#F3B76B]")}>{entry.userName.trim().charAt(0).toUpperCase()}</div>
-                        <p className="w-full truncate text-[11px] font-bold text-neutral-900 dark:text-white sm:text-sm">{entry.userName}</p>
-                        {entry.userId === currentUser?.uid && <span className="mt-1 rounded-full bg-[#172D29] px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-white dark:bg-[#F3B76B] dark:text-[#172D29]">You</span>}
-                        <p className="mt-0.5 text-[9px] text-neutral-500">@{entry.handle}</p>
-                        <p className="mt-1 font-display text-lg font-black tabular-nums text-[#172D29] dark:text-[#F3B76B] sm:text-2xl">{entry.score}</p>
-                        <div className={"mt-2 flex w-full items-center justify-center rounded-t-xl text-xs font-black " + (entry.rank === 1 ? "h-24 bg-[#F3B76B] text-[#172D29] sm:h-32" : entry.rank === 2 ? "h-16 bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-white sm:h-24" : "h-12 bg-[#D9B98D]/45 text-[#68451F] dark:bg-[#8A592A]/30 dark:text-[#F3B76B] sm:h-20")}>#{entry.rank}</div>
+                        <div className={"mb-2 grid h-11 w-11 place-items-center rounded-full font-display text-lg font-bold " + (entry.rank === 1 ? "bg-[#F3B76B] text-[#172D29]" : entry.rank === 2 ? "bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-white" : "bg-[#C58B3A]/15 text-[#9A672B] dark:text-[#F3B76B]")}>{entry.userName.trim().charAt(0).toUpperCase()}</div>
+                        <p className="w-full truncate text-xs font-bold text-neutral-900 dark:text-white sm:text-sm">{entry.userName}</p>
+                        {entry.userId === currentUser?.uid && <span className="mt-1 rounded-full bg-[#172D29] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white dark:bg-[#F3B76B] dark:text-[#172D29]">You</span>}
+                        <p className="mt-0.5 text-[11px] text-neutral-500">@{entry.handle}</p>
+                        <p className="mt-1 font-display text-lg font-bold tabular-nums text-[#172D29] dark:text-[#F3B76B] sm:text-2xl">{entry.score}</p>
+                        <div className={"mt-2 flex w-full items-center justify-center rounded-t-xl text-xs font-bold " + (entry.rank === 1 ? "h-24 bg-[#F3B76B] text-[#172D29] sm:h-32" : entry.rank === 2 ? "h-16 bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-white sm:h-24" : "h-12 bg-[#D9B98D]/45 text-[#68451F] dark:bg-[#8A592A]/30 dark:text-[#F3B76B] sm:h-20")}>#{entry.rank}</div>
                       </div>
                     ) : <div key={"empty-" + index} />)}
                   </div>
-                  <div className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[10px] text-neutral-500"><span>Verified results</span><span>·</span><span>Official placement</span>{leaderboard[0]?.prizeAllocationMinor ? <><span>·</span><span>{formatMinorCurrency(leaderboard[0].prizeAllocationMinor, quiz.currency)} top prize</span></> : null}</div>
+                  <div className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[11px] text-neutral-500"><span>Verified results</span><span>·</span><span>Official placement</span>{leaderboard[0]?.prizeAllocationMinor ? <><span>·</span><span>{formatMinorCurrency(leaderboard[0].prizeAllocationMinor, quiz.currency)} top prize</span></> : null}</div>
                 </div>
               )}
-              {myPublishedEntry && <section aria-label="Your official placement" className="rounded-2xl border border-[#D7B477] bg-[#F3B76B]/10 p-4 dark:border-[#8D6A39] sm:p-5"><p className="text-[9px] font-black uppercase tracking-[0.18em] text-[#8A5A22] dark:text-[#F3B76B]">Your official placement</p><div className="mt-2 flex flex-wrap items-end justify-between gap-4"><div><p className="font-display text-3xl font-bold tabular-nums text-[#172D29] dark:text-white">#{myPublishedEntry.rank}</p><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">{myPublishedEntry.score} points · {myPublishedEntry.correctCount}/{myPublishedEntry.totalQuestions} correct</p></div><div className="text-right"><p className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">Verified field</p><p className="mt-1 text-sm font-semibold text-neutral-900 dark:text-white">{leaderboard.length} participants</p></div></div></section>}
+              {myPublishedEntry && <section aria-label="Your official placement" className="rounded-2xl border border-[#D7B477] bg-[#F3B76B]/10 p-4 dark:border-[#8D6A39] sm:p-5"><p className="type-eyebrow text-[#8A5A22] dark:text-[#F3B76B]">Your official placement</p><div className="mt-2 flex flex-wrap items-end justify-between gap-4"><div><p className="font-display text-3xl font-bold tabular-nums text-[#172D29] dark:text-white">#{myPublishedEntry.rank}</p><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">{myPublishedEntry.score} points · {myPublishedEntry.correctCount}/{myPublishedEntry.totalQuestions} correct</p></div><div className="text-right"><p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Verified field</p><p className="mt-1 text-sm font-semibold text-neutral-900 dark:text-white">{leaderboard.length} participants</p></div></div></section>}
               {leaderboard.length > 3 && <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]"><div className="border-b border-neutral-100 px-4 py-3 text-xs font-semibold text-neutral-700 dark:border-neutral-800 dark:text-neutral-300">All participants</div>{leaderboard.slice(3).map((entry) => <div key={entry.attemptId} className={`flex items-center gap-3 border-b px-4 py-3 text-xs last:border-0 dark:border-neutral-800 ${entry.userId === currentUser?.uid ? "bg-[#F3B76B]/15 dark:bg-[#F3B76B]/10" : "border-neutral-100"}`}><span className="w-8 font-mono text-neutral-500">#{entry.rank}</span><span className="min-w-0 flex-1 truncate font-medium text-neutral-900 dark:text-white">{entry.userName}{entry.userId === currentUser?.uid ? " · You" : ""}</span><span className="font-mono text-neutral-600 dark:text-neutral-300">{entry.score} pts</span></div>)}</section>}
             </section>
           )}

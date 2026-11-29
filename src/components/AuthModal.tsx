@@ -141,7 +141,7 @@ export const AuthModal: React.FC = () => {
                   Connected via Firebase Authentication
                 </p>
                 {isFirebaseAuthenticated && currentUser.email && (
-                  <p className={`mt-1 text-[11px] ${currentUser.emailVerified ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                  <p className={`mt-1 text-xs ${currentUser.emailVerified ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
                     {currentUser.emailVerified ? 'Email verified' : 'Email verification required for competitions'}
                   </p>
                 )}

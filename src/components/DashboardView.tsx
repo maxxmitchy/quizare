@@ -90,11 +90,11 @@ export const DashboardView: React.FC = () => {
       {/* Header & Admin Entry */}
       <div className="flex flex-col gap-5 overflow-hidden rounded-[26px] border border-[#172D29]/10 bg-[#172D29] px-5 py-5 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-6">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">YOUR GAME</p>
+          <p className="type-eyebrow text-[#F3B76B]">YOUR GAME</p>
           <h1 className="mt-1.5 font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
             Welcome back, {currentUser.displayName}
           </h1>
-          <p className="mt-1 text-[11px] text-white/60">@{currentUser.handle}</p>
+          <p className="mt-1 text-xs text-white/60">@{currentUser.handle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -119,7 +119,7 @@ export const DashboardView: React.FC = () => {
       {nextQuiz && (
         <section className="flex flex-col gap-4 rounded-2xl border border-[#F3B76B]/40 bg-[#F3B76B]/10 p-5 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/[0.06] sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="space-y-1">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#9A672B] dark:text-[#F3B76B]">
+            <p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">
               {registeredQuizzes.some((r) => r.id === nextQuiz.id)
                 ? 'Next Registered Competition'
                 : 'Recommended Next Action'}
@@ -146,16 +146,16 @@ export const DashboardView: React.FC = () => {
 
       {isFirebaseAuthenticated && (
         <section className="rounded-2xl border border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#111318] sm:px-5">
-          {progressionLoading ? <p className="text-[11px] text-neutral-500">Loading progress…</p> : progressionError ? <p role="status" className="text-[11px] text-amber-700 dark:text-amber-300">Progress temporarily unavailable.</p> : progression?.enabled ? (
+          {progressionLoading ? <p className="text-xs text-neutral-500">Loading progress…</p> : progressionError ? <p role="status" className="text-xs text-amber-700 dark:text-amber-300">Progress temporarily unavailable.</p> : progression?.enabled ? (
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <div><span className="text-[10px] uppercase tracking-wider text-neutral-500">Level</span><strong className="ml-2 text-sm text-[#172D29] dark:text-[#F3B76B]">{progression.level ? String(progression.level.level) + ' · ' + progression.level.title : '—'}</strong></div>
-              <div><span className="text-[10px] uppercase tracking-wider text-neutral-500">Points</span><strong className="ml-2 font-display text-lg tabular-nums text-neutral-950 dark:text-white">{progression.totalPoints.toLocaleString()}</strong></div>
-              <div className="min-w-[130px] flex-1"><div className="mb-1 flex justify-between text-[9px] text-neutral-400"><span>Next level</span><span>{progression.level?.pointsToNextLevel?.toLocaleString() ?? '—'} to go</span></div><div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div className="h-full rounded-full bg-[#F3B76B]" style={{ width: (progression.level?.progressPercent ?? 0) + '%' }} /></div></div>
-              {milestoneProgress.some((item) => !item.earned) && (() => { const next = [...milestoneProgress].filter((item) => !item.earned).sort((a, b) => b.progressPercent - a.progressPercent)[0]; return next ? <div className="min-w-[145px]"><div className="mb-1 flex justify-between gap-2 text-[9px] text-neutral-400"><span className="truncate">{next.title}</span><span>{next.progressPercent}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div className="h-full rounded-full bg-emerald-500" style={{ width: next.progressPercent + '%' }} /></div></div> : null; })()}
-              {progression.ledger[0] && <div className="text-[9px] text-neutral-500"><span className="block uppercase tracking-wider">Latest points</span><strong className={Number(progression.ledger[0].pointsDelta) >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600"}>{Number(progression.ledger[0].pointsDelta) > 0 ? "+" : ""}{Number(progression.ledger[0].pointsDelta).toLocaleString()} pts</strong></div>}
-              <button type="button" onClick={() => navigate('profile')} className="text-[10px] font-semibold text-[#8A592A] hover:underline dark:text-[#F3B76B]">Achievements <ArrowRight className="ml-1 inline h-3 w-3" /></button>
+              <div><span className="text-[11px] uppercase tracking-wider text-neutral-500">Level</span><strong className="ml-2 text-sm text-[#172D29] dark:text-[#F3B76B]">{progression.level ? String(progression.level.level) + ' · ' + progression.level.title : '—'}</strong></div>
+              <div><span className="text-[11px] uppercase tracking-wider text-neutral-500">Points</span><strong className="ml-2 font-display text-lg tabular-nums text-neutral-950 dark:text-white">{progression.totalPoints.toLocaleString()}</strong></div>
+              <div className="min-w-[130px] flex-1"><div className="mb-1 flex justify-between text-[11px] text-neutral-400"><span>Next level</span><span>{progression.level?.pointsToNextLevel?.toLocaleString() ?? '—'} to go</span></div><div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div className="h-full rounded-full bg-[#F3B76B]" style={{ width: (progression.level?.progressPercent ?? 0) + '%' }} /></div></div>
+              {milestoneProgress.some((item) => !item.earned) && (() => { const next = [...milestoneProgress].filter((item) => !item.earned).sort((a, b) => b.progressPercent - a.progressPercent)[0]; return next ? <div className="min-w-[145px]"><div className="mb-1 flex justify-between gap-2 text-[11px] text-neutral-400"><span className="truncate">{next.title}</span><span>{next.progressPercent}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div className="h-full rounded-full bg-emerald-500" style={{ width: next.progressPercent + '%' }} /></div></div> : null; })()}
+              {progression.ledger[0] && <div className="text-[11px] text-neutral-500"><span className="block uppercase tracking-wider">Latest points</span><strong className={Number(progression.ledger[0].pointsDelta) >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600"}>{Number(progression.ledger[0].pointsDelta) > 0 ? "+" : ""}{Number(progression.ledger[0].pointsDelta).toLocaleString()} pts</strong></div>}
+              <button type="button" onClick={() => navigate('profile')} className="text-[11px] font-semibold text-[#8A592A] hover:underline dark:text-[#F3B76B]">Achievements <ArrowRight className="ml-1 inline h-3 w-3" /></button>
             </div>
-          ) : <p className="text-[11px] text-neutral-500">Progression is not active yet.</p>}
+          ) : <p className="text-xs text-neutral-500">Progression is not active yet.</p>}
         </section>
       )}
 
@@ -163,7 +163,7 @@ export const DashboardView: React.FC = () => {
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
+            <h2 className="font-display text-base font-semibold text-neutral-950 dark:text-white">
               Your challenges
             </h2>
             <Calendar className="h-4 w-4 text-neutral-400" />
@@ -180,7 +180,7 @@ export const DashboardView: React.FC = () => {
                     <p className="truncate text-xs font-semibold text-neutral-900 dark:text-white">
                       {q.title}
                     </p>
-                    <p className="text-[11px] text-neutral-500 tabular-nums">
+                    <p className="text-xs text-neutral-500 tabular-nums">
                       {new Date(q.startTimeMs).toLocaleString()}
                     </p>
                   </div>
@@ -199,7 +199,7 @@ export const DashboardView: React.FC = () => {
 
         <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
+            <h2 className="font-display text-base font-semibold text-neutral-950 dark:text-white">
               Recent finishes
             </h2>
             <Trophy className="h-4 w-4 text-neutral-400" />
@@ -219,7 +219,7 @@ export const DashboardView: React.FC = () => {
                 >
                   <div>
                     <p className="text-xs font-semibold text-neutral-900 dark:text-white">{quiz.title}</p>
-                    <p className="text-[11px] text-neutral-500 tabular-nums">
+                    <p className="text-xs text-neutral-500 tabular-nums">
                       Rank #{row.rank} · Score {row.score} · {row.correctCount}/{row.totalQuestions}
                     </p>
                   </div>

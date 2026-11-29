@@ -251,7 +251,7 @@ export const ReviewModerationView: React.FC = () => {
                             ))}
                           </div>
                           {key && (
-                            <p className="text-[11px] text-neutral-500">
+                            <p className="text-xs text-neutral-500">
                               Source: {key.sourceReference}
                             </p>
                           )}
@@ -435,7 +435,7 @@ export const ReviewModerationView: React.FC = () => {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="font-display text-sm font-semibold text-neutral-950 dark:text-white">
+                    <h3 className="font-display text-base font-semibold text-neutral-950 dark:text-white">
                       {fp.userName} · Attempt {fp.attemptId}
                     </h3>
                     <p className="text-xs text-neutral-500 tabular-nums">

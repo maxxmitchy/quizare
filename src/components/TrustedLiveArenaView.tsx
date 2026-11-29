@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Clock3, ShieldCheck, Wifi } from "lucide-react";
+import { ArrowLeft, Check, Clock3, Play, ShieldCheck, Wifi } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
 import {
   fetchAttemptQuestion, recordAttemptFocusLoss,
@@ -22,7 +22,7 @@ const waitForAnswerReveal = async (selectedAtMs: number) => {
 };
 
 export const TrustedLiveArenaView: React.FC = () => {
-  const { selectedQuizId, quizzes, navigate } = useQuizare();
+  const { selectedQuizId, quizzes, currentUser, navigate } = useQuizare();
   const quiz = quizzes.find((item) => item.id === selectedQuizId);
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [isAdminPreview, setIsAdminPreview] = useState(false);
@@ -32,12 +32,13 @@ export const TrustedLiveArenaView: React.FC = () => {
   const [remainingMs, setRemainingMs] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
-  const [phase, setPhase] = useState<"loading" | "active" | "submitting" | "transition" | "complete" | "error">("loading");
+  const [phase, setPhase] = useState<"ready" | "loading" | "active" | "submitting" | "transition" | "complete" | "error">("ready");
   const [transitionEndsAtMs, setTransitionEndsAtMs] = useState<number | null>(null);
   const [transitionRemainingMs, setTransitionRemainingMs] = useState(QUESTION_TRANSITION_MS);
   const [error, setError] = useState<string | null>(null);
-  const [retry, setRetry] = useState(0);
   const submittingRef = useRef(false);
+  const launchingRef = useRef(false);
+  const isAdminUser = Boolean(currentUser?.roles.includes("ADMIN"));
   const previewSessionIdRef = useRef(`preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`);
 
   const loadQuestion = useCallback(async (id: string) => {
@@ -59,26 +60,43 @@ export const TrustedLiveArenaView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    if (!quiz) return;
+    setAttemptId(null);
+    setIsAdminPreview(false);
+    setQuestion(null);
+    setExpiresAtMs(null);
+    setRemainingMs(0);
+    setSelectedChoice(null);
+    setTransitionEndsAtMs(null);
+    setTransitionRemainingMs(QUESTION_TRANSITION_MS);
+    setError(null);
+    setPhase("ready");
+    submittingRef.current = false;
+    launchingRef.current = false;
+    previewSessionIdRef.current = `preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+  }, [quiz?.id]);
+
+  const beginQuiz = useCallback(async () => {
+    if (!quiz || launchingRef.current || (phase !== "ready" && phase !== "error")) return;
+    launchingRef.current = true;
     setPhase("loading");
-    void startCompetitionAttempt(quiz.id, previewSessionIdRef.current).then(async (started) => {
-      if (!active) return;
+    setError(null);
+    try {
+      // The attempt is created or resumed only after the participant chooses Start quiz.
+      const started = await startCompetitionAttempt(quiz.id, previewSessionIdRef.current);
       setAttemptId(started.attemptId);
       setIsAdminPreview(started.isAdminPreview === true);
       if (started.status === "SUBMITTED") {
-        if (active) setPhase("complete");
+        setPhase("complete");
       } else {
         await loadQuestion(started.attemptId);
       }
-    }).catch((cause: unknown) => {
-      if (active) {
-        setError(cause instanceof Error ? cause.message : "Unable to enter this competition.");
-        setPhase("error");
-      }
-    });
-    return () => { active = false; };
-  }, [quiz?.id, retry, loadQuestion]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to enter this competition.");
+      setPhase("error");
+    } finally {
+      launchingRef.current = false;
+    }
+  }, [quiz, phase, loadQuestion]);
 
   const submitChoice = useCallback(async (choice: number) => {
     if (!attemptId || phase !== "active" || submittingRef.current) return;
@@ -160,13 +178,60 @@ export const TrustedLiveArenaView: React.FC = () => {
 
   if (!quiz) return <main className="grid min-h-screen place-items-center p-6 text-sm text-neutral-500">Competition not found.</main>;
 
+  if (phase === "ready") {
+    return (
+      <main data-testid="trusted-live-arena-start-gate" className="grid min-h-screen place-items-center bg-[#0B1511] px-4 py-8 text-white sm:px-6">
+        <section role="dialog" aria-modal="true" aria-labelledby="arena-start-title" className={`w-full max-w-lg p-6 sm:p-8 ${panel}`}>
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#F3B76B]/15 text-[#F3B76B]">
+            <Play className="h-5 w-5 fill-current" />
+          </div>
+          <p className="type-eyebrow mt-5 text-center text-[#F3B76B]">
+            {isAdminUser ? "Administrator preview · Not ranked" : "Competition entry"}
+          </p>
+          <h1 id="arena-start-title" className="mt-2 text-center font-display text-2xl font-semibold tracking-tight sm:text-[28px]">
+            Ready to begin?
+          </h1>
+          <p className="mx-auto mt-2 max-w-md text-center text-sm leading-6 text-white/65">
+            Review the session details before entering the live arena.
+          </p>
+          <div className="mt-6 rounded-xl border border-white/10 bg-black/15 p-4">
+            <p className="type-eyebrow text-[#F3B76B]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>
+            <h2 className="mt-2 font-display text-lg font-semibold leading-snug text-white">{quiz.title}</h2>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-xs text-white/45">Questions</p>
+                <p className="mt-0.5 text-sm font-semibold text-white">{quiz.questionCount}</p>
+              </div>
+              <div>
+                <p className="text-xs text-white/45">Time per question</p>
+                <p className="mt-0.5 text-sm font-semibold text-white">{quiz.questionTimerSeconds} seconds</p>
+              </div>
+            </div>
+          </div>
+          <p className="mt-4 rounded-xl bg-white/[0.04] px-4 py-3 text-xs leading-5 text-white/60">
+            {isAdminUser
+              ? "This is a private participant preview. It will not create an official score, ranking or competition statistic."
+              : "Your first question timer begins when the question loads. If you are returning to an active attempt, QUIZARE will resume your saved position using the official server timer."}
+          </p>
+          <button type="button" onClick={() => void beginQuiz()} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-bold text-[#172D29] transition hover:bg-[#F8C987] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#13251E] focus-visible:ring-[#F3B76B]">
+            <Play className="h-4 w-4 fill-current" />
+            Start quiz
+          </button>
+          <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold text-white/65 transition hover:bg-white/[0.05] hover:text-white">
+            Not now
+          </button>
+        </section>
+      </main>
+    );
+  }
+
   if (phase === "complete") {
     return (
       <main className="grid min-h-screen place-items-center bg-[#0B1511] px-4 py-10 text-white">
         <section className={`w-full max-w-xl p-7 text-center sm:p-10 ${panel}`}>
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#F3B76B] text-[#172D29]"><Check className="h-7 w-7" /></div>
-          <p className="mt-5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">{isAdminPreview ? "Admin preview complete" : "Test submitted"}</p>
-          <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">{isAdminPreview ? "You have completed the participant preview." : "You have completed the test."}</h1>
+          <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-[#F3B76B]">{isAdminPreview ? "Admin preview complete" : "Test submitted"}</p>
+          <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight">{isAdminPreview ? "You have completed the participant preview." : "You have completed the test."}</h1>
           <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-white/65">{isAdminPreview ? "This was a private administrator preview. No contestant attempt, score, result, leaderboard position or competition statistic was created." : "Your responses have been securely submitted. Scores, answers and standings will remain hidden until the competition results are officially published."}</p>
           <div className="mt-7 grid gap-2 sm:grid-cols-2">
             {isAdminPreview ? (
@@ -186,7 +251,7 @@ export const TrustedLiveArenaView: React.FC = () => {
     return (
       <main data-testid="trusted-live-arena-transition" data-state="transition" className="grid min-h-screen place-items-center bg-[#0B1511] px-4 py-10 text-white">
         <section className={`w-full max-w-md p-8 text-center ${panel}`}>
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#F3B76B]">QUIZARE · LIVE QUIZ</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">QUIZARE · LIVE QUIZ</p>
           <h1 className="mt-5 font-display text-2xl font-semibold">Get ready.</h1>
           <p className="mt-2 text-sm text-white/60">Next question incoming</p>
           <div aria-live="off" data-testid="arena-transition-timer" className="mx-auto mt-6 grid h-24 w-24 place-items-center rounded-full border-4 border-[#F3B76B] bg-[#15251E] font-mono text-4xl font-bold tabular-nums text-[#F3B76B]">{seconds}</div>
@@ -195,17 +260,19 @@ export const TrustedLiveArenaView: React.FC = () => {
     );
   }
 
-  if (phase === "loading" || !question) return (
+  if (phase === "loading") return (
     <main className="grid min-h-screen place-items-center bg-[#0B1511] p-6 text-white">
-      <div className="text-center"><div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-[#F3B76B] border-r-transparent" /><p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-neutral-500">Quiz details</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Preparing your quiz</h1><p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Your secure quiz session is being loaded from the server.</p></div>
+      <div className="text-center"><div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-[#F3B76B] border-r-transparent" /><p className="mt-6 text-xs font-bold uppercase tracking-[0.2em] text-neutral-500">Quiz details</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Preparing your quiz</h1><p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Your secure quiz session is being loaded from the server.</p></div>
     </main>
   );
 
   if (phase === "error") return (
     <main className="grid min-h-screen place-items-center bg-[#FBFAF6] p-6 dark:bg-[#090A0D]">
-      <section className={`w-full max-w-md p-6 sm:p-8 ${panel}`}><p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#9A672B]">Quiz connection</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Unable to continue</h1><p role="alert" className="mt-3 text-sm leading-6 text-red-300">{error}</p><button type="button" onClick={() => setRetry((value) => value + 1)} className="mt-6 w-full rounded-xl bg-[#172D29] px-4 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Reconnect to quiz</button><button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 py-3 text-sm dark:border-neutral-700 dark:text-neutral-200"><ArrowLeft className="h-4 w-4" />Return to quiz details</button></section>
+      <section className={`w-full max-w-md p-6 sm:p-8 ${panel}`}><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9A672B]">Quiz connection</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Unable to continue</h1><p role="alert" className="mt-3 text-sm leading-6 text-red-300">{error}</p><button type="button" onClick={() => void beginQuiz()} className="mt-6 w-full rounded-xl bg-[#172D29] px-4 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Reconnect to quiz</button><button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 py-3 text-sm dark:border-neutral-700 dark:text-neutral-200"><ArrowLeft className="h-4 w-4" />Return to quiz details</button></section>
     </main>
   );
+
+  if (!question) return <main className="grid min-h-screen place-items-center bg-[#0B1511] p-6 text-sm text-neutral-400">Preparing your quiz…</main>;
 
   const secondsLeft = Math.ceil(remainingMs / 1000);
   const durationMs = question.timerSeconds * 1000;
@@ -216,22 +283,22 @@ export const TrustedLiveArenaView: React.FC = () => {
     <main data-testid="trusted-live-arena" data-state={phase} className="min-h-screen bg-[#0B1511] px-4 py-5 text-white sm:px-6 sm:py-7">
       <div className="mx-auto flex min-h-[calc(100vh-3.5rem)] w-full max-w-4xl flex-col">
         <header className="flex items-center justify-between gap-4 border-b border-white/10 pb-5">
-          <div className="min-w-0"><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#F3B76B]">{isAdminPreview ? "QUIZARE · ADMIN PREVIEW · NOT RANKED" : "QUIZARE · LIVE QUIZ"}</p><h1 className="mt-1 truncate font-display text-sm font-bold text-white sm:text-base">{quiz.title}</h1></div>
-          <div className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[9px] font-bold tracking-wider ${isOnline ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300" : "border-red-400/30 bg-red-400/10 text-red-200"}`}><Wifi className="h-3.5 w-3.5" />{!isOnline ? "CONNECTION LOST" : isAdminPreview ? "PREVIEW SESSION" : "SECURE SESSION"}</div>
+          <div className="min-w-0"><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">{isAdminPreview ? "QUIZARE · ADMIN PREVIEW · NOT RANKED" : "QUIZARE · LIVE QUIZ"}</p><h1 className="mt-1 truncate font-display text-sm font-bold text-white sm:text-base">{quiz.title}</h1></div>
+          <div className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold tracking-wider ${isOnline ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300" : "border-red-400/30 bg-red-400/10 text-red-200"}`}><Wifi className="h-3.5 w-3.5" />{!isOnline ? "CONNECTION LOST" : isAdminPreview ? "PREVIEW SESSION" : "SECURE SESSION"}</div>
         </header>
         {!isOnline && <div role="status" className="mt-4 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-xs leading-5 text-red-100">Your device is offline. The official timer continues on the server. Reconnect to submit or confirm your response.</div>}
         <section className="mt-7 flex items-center justify-between gap-4">
-          <div><p className="font-display text-sm font-bold tracking-wide text-white">QUESTION {String(question.questionIndex + 1).padStart(2, "0")} <span className="mx-1 text-neutral-300">/</span> {String(question.questionCount).padStart(2, "0")}</p><p className="mt-1 text-[10px] text-white/45">{isAdminPreview ? "Timed participant preview · Not scored" : "Server-timed · FairPlay enabled"}</p></div>
-          <div aria-live="off" data-testid="arena-timer" className={`flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-full border-4 font-mono tabular-nums shadow-[0_0_35px_rgba(243,183,107,0.12)] ${urgent ? "border-red-400 bg-red-950/50 text-red-300" : "border-[#F3B76B] bg-[#15251E] text-[#F3B76B]"}`}><span className="text-2xl font-bold leading-none">{String(secondsLeft).padStart(2, "0")}</span><span className="mt-1 text-[9px] font-sans font-bold tracking-[0.16em]">SECONDS</span></div>
+          <div><p className="font-display text-sm font-bold tracking-wide text-white">QUESTION {String(question.questionIndex + 1).padStart(2, "0")} <span className="mx-1 text-neutral-300">/</span> {String(question.questionCount).padStart(2, "0")}</p><p className="mt-1 text-[11px] text-white/45">{isAdminPreview ? "Timed participant preview · Not scored" : "Server-timed · FairPlay enabled"}</p></div>
+          <div aria-live="off" data-testid="arena-timer" className={`flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-full border-4 font-mono tabular-nums shadow-[0_0_35px_rgba(243,183,107,0.12)] ${urgent ? "border-red-400 bg-red-950/50 text-red-300" : "border-[#F3B76B] bg-[#15251E] text-[#F3B76B]"}`}><span className="text-2xl font-bold leading-none">{String(secondsLeft).padStart(2, "0")}</span><span className="mt-1 text-[11px] font-sans font-bold tracking-[0.16em]">SECONDS</span></div>
         </section>
         <div role="progressbar" aria-label="Question time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10"><div className={`h-full transition-[width] duration-100 motion-reduce:transition-none ${urgent ? "bg-red-400" : "bg-[#F3B76B]"}`} style={{ width: `${progress}%` }} /></div>
         <section className="my-auto mt-7 rounded-[28px] border border-white/10 bg-gradient-to-br from-[#183329] to-[#102019] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.25)] sm:p-9">
-          <div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-full bg-[#F3B76B]/15 px-3 py-1.5 text-[9px] font-black uppercase tracking-[0.16em] text-[#F3B76B]">{question.categoryTag}</span><span className="text-[11px] text-white/45">{phase === "submitting" ? "Locking your answer…" : "Select one answer"}</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-full bg-[#F3B76B]/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#F3B76B]">{question.categoryTag}</span><span className="text-xs text-white/45">{phase === "submitting" ? "Locking your answer…" : "Select one answer"}</span></div>
           <h2 className="mt-7 max-w-3xl font-display text-[1.125rem] font-bold leading-tight tracking-tight text-white sm:text-[1.6875rem]">{question.prompt}</h2>
-          <div className="mt-8 grid gap-3 sm:grid-cols-2">{question.options.map((option, index) => <button key={`${question.id}_${index}`} type="button" disabled={phase !== "active"} onClick={() => void submitChoice(index)} className={`group flex min-h-[76px] items-center gap-4 rounded-2xl border px-4 py-4 text-left text-sm font-semibold text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3B76B] disabled:cursor-not-allowed disabled:opacity-70 sm:px-5 ${selectedChoice === index ? "border-[#F3B76B] bg-[#F3B76B]/15 ring-2 ring-[#F3B76B]/40" : "border-white/10 bg-white/[0.045] hover:-translate-y-0.5 hover:border-[#F3B76B]/70 hover:bg-[#F3B76B]/[0.08]"}` }><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border font-mono text-xs font-black ${selectedChoice === index ? "border-[#F3B76B] bg-[#F3B76B] text-[#172D29]" : "border-white/10 bg-black/20 text-[#F3B76B] group-hover:border-[#F3B76B]/60"}`}>{selectedChoice === index ? <Check className="h-4 w-4" /> : String.fromCharCode(65 + index)}</span><span className="min-w-0 break-words leading-6">{option}</span></button>)}</div>
+          <div className="mt-8 grid gap-3 sm:grid-cols-2">{question.options.map((option, index) => <button key={`${question.id}_${index}`} type="button" disabled={phase !== "active"} onClick={() => void submitChoice(index)} className={`group flex min-h-[76px] items-center gap-4 rounded-2xl border px-4 py-4 text-left text-sm font-semibold text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3B76B] disabled:cursor-not-allowed disabled:opacity-70 sm:px-5 ${selectedChoice === index ? "border-[#F3B76B] bg-[#F3B76B]/15 ring-2 ring-[#F3B76B]/40" : "border-white/10 bg-white/[0.045] hover:-translate-y-0.5 hover:border-[#F3B76B]/70 hover:bg-[#F3B76B]/[0.08]"}` }><span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border font-mono text-xs font-bold ${selectedChoice === index ? "border-[#F3B76B] bg-[#F3B76B] text-[#172D29]" : "border-white/10 bg-black/20 text-[#F3B76B] group-hover:border-[#F3B76B]/60"}`}>{selectedChoice === index ? <Check className="h-4 w-4" /> : String.fromCharCode(65 + index)}</span><span className="min-w-0 break-words leading-6">{option}</span></button>)}</div>
           {phase === "submitting" && <p role="status" className="mt-5 text-xs text-[#F3B76B]">{selectedChoice === null ? "Time expired. Recording your unanswered response…" : `Option ${String.fromCharCode(65 + selectedChoice)} selected. Your response is locked while the server confirms it.`}</p>}
         </section>
-        <footer className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-[10px] text-white/45"><span className="inline-flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5" />{isAdminPreview ? "ADMIN PREVIEW · NOT RANKED" : "FAIR PLAY ON"}</span><span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" />Question {question.questionIndex + 1} of {question.questionCount}</span></footer>
+        <footer className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-[11px] text-white/45"><span className="inline-flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5" />{isAdminPreview ? "ADMIN PREVIEW · NOT RANKED" : "FAIR PLAY ON"}</span><span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" />Question {question.questionIndex + 1} of {question.questionCount}</span></footer>
       </div>
     </main>
   );
