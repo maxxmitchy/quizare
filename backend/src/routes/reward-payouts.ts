@@ -160,7 +160,8 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/release", async (req, re
       if (!claim || claim.status !== "CONFIRMED" || !claim.confirmedWinnerUserId || !claim.confirmedWinnerAttemptId) {
         throw Object.assign(new Error("A moderator-confirmed winner is required before payout."), { status: 409, code: "REWARD_WINNER_NOT_CONFIRMED" });
       }
-      if (quiz.rewardChallenge?.fundingStatus !== "VERIFIED" || fundingSnapshot.data()?.status !== "VERIFIED"
+      if (quiz.status !== "COMPLETED" || quiz.rewardChallenge?.status !== "AWARDED"
+        || quiz.rewardChallenge?.fundingStatus !== "VERIFIED" || fundingSnapshot.data()?.status !== "VERIFIED"
         || Number(fundingSnapshot.data()?.amountMinor) !== claim.amountMinor
         || String(fundingSnapshot.data()?.currency ?? "") !== claim.currency
         || Number(quiz.rewardChallenge?.amountMinor) !== claim.amountMinor
@@ -173,7 +174,7 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/release", async (req, re
       }
       const domain = prepareRewardPayout({
         quizId, claimId: quizId, claim, fundingStatus: "VERIFIED",
-        provider: "TRANSACTPAY", providerRecipientReference: bankRef.id,
+        provider: "TRANSACTPAY", providerRecipientReference: `reward_beneficiary_${quizId}`,
         beneficiaryVerified: true,
       });
       if (!domain.ok) throw Object.assign(new Error(domain.message), { status: 409, code: domain.code });
