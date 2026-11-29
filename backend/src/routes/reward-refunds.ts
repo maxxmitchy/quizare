@@ -49,6 +49,7 @@ const sandboxClient = () => {
 rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res, next) => {
   try {
     if (!isAdmin(req)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required to expire Reward Challenges.");
+    const uid = req.firebaseUser!.uid;
     const nowMs = Date.now();
     const challenges = await adminDb.collection("quizzes").where("challengeType", "==", "REWARD").limit(100).get();
     let expired = 0;
@@ -77,7 +78,11 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
         const claim = claimSnapshot.exists ? claimSnapshot.data() as RewardClaim : null;
         if ((!claimSnapshot.exists && !candidateSnapshot.empty)
           || (reward.status === "WINNER_PENDING_VERIFICATION" && !claimSnapshot.exists)) {
-          if (quiz.status !== "COMPLETED") tx.update(ref, { status: "COMPLETED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs });
+          if (quiz.status !== "COMPLETED") {
+            tx.update(ref, { status: "COMPLETED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs });
+            tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_CHALLENGE_CLOSED_FOR_CANDIDATE_RECONCILIATION", snapshot.id,
+              "Participation closed after expiry, but orphaned perfect-score candidate records require reconciliation before any refund."));
+          }
           return "PROTECTED";
         }
         const accepted = reward.acceptedSubmissionCount;
@@ -85,7 +90,11 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
         if (!Number.isSafeInteger(accepted) || !Number.isSafeInteger(scored) || accepted < 0 || scored < 0 || scored > accepted) return "SKIPPED";
         if (accepted !== scored) return "SCORING";
         if (claim && claim.status !== "OPEN") {
-          if (quiz.status !== "COMPLETED") tx.update(ref, { status: "COMPLETED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs });
+          if (quiz.status !== "COMPLETED") {
+            tx.update(ref, { status: "COMPLETED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs });
+            tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_CHALLENGE_CLOSED_PENDING_WINNER_REVIEW", snapshot.id,
+              "Participation closed after expiry while a provisional or otherwise protected reward claim remains under review."));
+          }
           return "PROTECTED";
         }
         if (!claimSnapshot.exists) {
@@ -104,6 +113,8 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
           updatedAt: FieldValue.serverTimestamp(),
           updatedAtMs: nowMs,
         });
+        tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_CHALLENGE_EXPIRED_NO_WINNER", snapshot.id,
+          "Reward Challenge expired after all accepted submissions were scored with no eligible winner claim."));
         return "EXPIRED";
       });
       if (result === "EXPIRED") expired += 1;
@@ -272,6 +283,8 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/release", async (r
         tx.set(refundRef(quizId), { ...uncertain, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
         tx.update(fundingRef(quizId), { status: "RECONCILIATION_REQUIRED", updatedAt: FieldValue.serverTimestamp() });
         tx.update(quizRef(quizId), { "rewardChallenge.fundingStatus": "RECONCILIATION_REQUIRED", updatedAt: FieldValue.serverTimestamp() });
+        tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_REFUND_OUTCOME_UNKNOWN", quizId,
+          "TransactPay refund submission outcome was uncertain. The existing intent was locked for reconciliation; no retry was issued."));
       });
       return res.status(202).json({
         refund: { status: "RECONCILIATION_REQUIRED", amountMinor: prepared.data.amountMinor },
