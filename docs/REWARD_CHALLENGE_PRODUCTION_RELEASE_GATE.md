@@ -60,6 +60,8 @@ The repository's Terraform modules are declarations, not proof that infrastructu
 
 ## Controlled staging rehearsal
 
+Complete the [isolated staging environment setup](REWARD_CHALLENGE_STAGING_ENVIRONMENT.md) before any provider-backed rehearsal. The frontend staging build and backend staging runtime have explicit project-isolation guards, but the actual staging project/runtime and merchant sandbox still require external provisioning and evidence.
+
 The step-by-step staging rehearsal, entry controls, funded-winner scenario, no-winner refund scenario, adversarial cases and evidence template are maintained in [Reward Challenge controlled staging rehearsal](REWARD_CHALLENGE_STAGING_REHEARSAL.md). This runbook is for isolated non-production validation only; it does not change the current NO-GO release decision.
 
 ## Release sequence
