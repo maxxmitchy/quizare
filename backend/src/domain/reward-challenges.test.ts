@@ -5,6 +5,7 @@ import {
   canAcceptRewardQualifier,
   canRefundReward,
   canSettleRewardPayout,
+  considerRewardQualifier,
   confirmRewardWinner,
   disqualifyRewardWinner,
   isPerfectScoreQualifier,
@@ -113,6 +114,20 @@ describe("Reward Challenge domain foundation", () => {
     assert.equal(reserved?.provisionalWinnerUserId, "user_attempt_first");
     assert.equal(reserved?.amountMinor, 10_000_000);
     assert.equal(reserveRewardClaim(reserved!, qualifier("attempt_second", 2), 3_002), null);
+  });
+
+  it("corrects delayed scoring work when an earlier accepted perfect score arrives, but freezes once review starts", () => {
+    const later = considerRewardQualifier(claim(), qualifier("attempt_later", 2), 3_002)!;
+    assert.equal(later.provisionalWinnerAttemptId, "attempt_later");
+    assert.equal(later.provisionalWinnerOrdinal, 2);
+    const earlier = considerRewardQualifier(later, qualifier("attempt_earlier", 1), 3_003)!;
+    assert.equal(earlier.provisionalWinnerAttemptId, "attempt_earlier");
+    assert.equal(earlier.provisionalWinnerOrdinal, 1);
+    const underReview = { ...earlier, status: "AWAITING_REVIEW" as const };
+    const frozen = considerRewardQualifier(underReview, qualifier("attempt_zero", 0), 3_004);
+    assert.equal(frozen, null);
+    const laterValid = considerRewardQualifier(underReview, qualifier("attempt_third", 3), 3_005);
+    assert.equal(laterValid, null);
   });
 
   it("does not reserve for a non-perfect submission or an untrusted ordinal", () => {
