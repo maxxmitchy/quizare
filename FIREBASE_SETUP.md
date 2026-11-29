@@ -107,7 +107,10 @@ Run this only after the account exists in Firebase Authentication and its email 
 
 AI Studio's Node.js full-stack server (`server.ts`) mounts the trusted Express API (`/health/*`, `/v1/*`) alongside the React frontend (Vite middleware in development, static `dist/` in production) on the same origin.
 
-- **Server-side credential:** Configure `FIREBASE_SERVICE_ACCOUNT_JSON` (for `quizare-server-runtime@quizare-prod.iam.gserviceaccount.com`) in AI Studio's server-side Secrets panel. Do not store it in `.env`, `.env.local`, GitHub files, or `VITE_*` variables.
+- **Project selection is explicit:** Set the server-side `FIREBASE_PROJECT_ID` to the intended project. The runtime never infers `quizare-prod` merely because it is running in AI Studio. If the variable is unset, a valid `FIREBASE_SERVICE_ACCOUNT_JSON` may supply its `project_id`; otherwise startup stops with a clear configuration error.
+- **Development preview:** Prefer a dedicated non-production Firebase project. Configure its project ID, its matching server-side service-account JSON (or deliberately configured ADC), and matching `VITE_FIREBASE_*` web-app settings. The frontend and backend must target the same project. Do not use the production web-app settings with a development backend or vice versa.
+- **Production runtime credential:** For the production deployment, configure `FIREBASE_PROJECT_ID=quizare-prod` and `FIREBASE_SERVICE_ACCOUNT_JSON` for `quizare-server-runtime@quizare-prod.iam.gserviceaccount.com` in the hosting platform's server-side Secrets panel. Do not store service-account JSON in `.env`, `.env.local`, GitHub files, or `VITE_*` variables.
+- **Production-data guard:** A non-production process targeting `quizare-prod` remains blocked unless an operator deliberately sets `QUIZARE_ALLOW_PRODUCTION_FIREBASE=true`. Do not set this in shared preview configuration or as a workaround for missing development credentials.
 - **Standalone Cloud Run deployment (optional / deferred):** Billing and standalone Cloud Run deployment remain deferred unless separately authorized.
 
 ## 9. AI Studio preview and environment verification
