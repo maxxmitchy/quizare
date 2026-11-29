@@ -275,6 +275,8 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/release", async (req, re
         reconciliationReason: "PROVIDER_OUTCOME_UNKNOWN",
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
+      await adminDb.collection("audit_logs").doc(randomUUID()).set(audit(uid, "REWARD_PAYOUT_OUTCOME_UNKNOWN", quizId,
+        "TransactPay payout submission outcome was uncertain. The existing payout intent was locked for reconciliation; no retry was issued."));
       return res.status(202).json({
         payout: { status: "RECONCILIATION_REQUIRED", amountMinor: prepared.data.amountMinor },
         message: "The provider outcome is uncertain. Do not retry or create another payout; reconcile the existing reference.",
