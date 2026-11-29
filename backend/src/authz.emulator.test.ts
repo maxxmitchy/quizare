@@ -132,6 +132,16 @@ async function cleanup() {
         }
       }
     }
+    if (collectionName === "reward_challenge_claims") {
+      for (const claim of owned) {
+        const candidates = await claim.ref.collection("candidates").get();
+        for (let offset = 0; offset < candidates.docs.length; offset += 400) {
+          const batch = adminDb.batch();
+          candidates.docs.slice(offset, offset + 400).forEach((doc) => batch.delete(doc.ref));
+          await batch.commit();
+        }
+      }
+    }
     if (collectionName === "reward_funding") {
       for (const funding of owned) {
         const attempts = await funding.ref.collection("attempts").get();
@@ -1735,6 +1745,7 @@ test("Reward Challenge expiry sweep expires only fully scored, unclaimed funded 
   const queue = await request(app).get("/v1/admin/reward-refunds").set(auth(administrator));
   assert.equal(queue.status, 200, JSON.stringify(queue.body));
   assert.ok(queue.body.refunds.some((item: { quizId: string; eligible: boolean }) => item.quizId === eligibleId && item.eligible));
+  await adminDb.collection("reward_challenge_claims").doc(orphanId).collection("candidates").doc("orphan_candidate").delete();
 });
 
 test("Reward Challenge start endpoint rejects expired and past-deadline participation", async () => {
