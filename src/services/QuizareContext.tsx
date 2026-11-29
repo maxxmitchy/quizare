@@ -238,6 +238,9 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const persisted = await fetchMyProfile();
         if (!active) return;
         setUsers([{ ...fallbackProfile, ...persisted, email: persisted.email || fbUser.email || '',
+          // Firebase Authentication is authoritative for email verification.
+          // The persisted application profile may contain an older/stale value.
+          emailVerified: fbUser.emailVerified,
           roles: [...new Set<UserRole>([
             ...roles,
             ...(Array.isArray(persisted.roles) ? persisted.roles.filter((role): role is UserRole =>
