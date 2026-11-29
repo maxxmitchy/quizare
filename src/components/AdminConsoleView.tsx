@@ -7,7 +7,9 @@ import { MasterQuestionAdminPanel } from './MasterQuestionAdminPanel';
 import {
   fetchAdminUsers, updateMemberRoles, setMemberSuspension, fetchCategoryProposals, setHomepageFeaturedQuiz,
   decideCategoryProposal, fetchAdminAuditHistory,
-  fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, enableProgression, processFinalizedQuizProgression, fetchProgressionAccount, adjustProgressionPoints, reverseProgressionAward, type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset,
+  fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, enableProgression, processFinalizedQuizProgression, fetchProgressionAccount, adjustProgressionPoints, reverseProgressionAward,
+  fetchAdminRewardPayouts, releaseAdminRewardPayout, requeryAdminRewardPayout,
+  type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset, type ApiRewardPayoutQueueItem,
 } from '../services/quizareApi';
 
 type ManagedRole = ApiAdminUser['roles'][number];
@@ -20,11 +22,14 @@ export const AdminConsoleView: React.FC = () => {
   const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
   const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
   const isReviewer = isFirebaseAuthenticated && (currentUser?.roles.includes('REVIEWER') ?? false) && !isModerator && !isAdmin;
-  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage'>(isReviewer ? 'master-questions' : 'users');
+  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage' | 'reward-payouts'>(isReviewer ? 'master-questions' : 'users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
   const [transactions, setTransactions] = useState<ApiAdminTransaction[]>([]);
+  const [rewardPayouts, setRewardPayouts] = useState<ApiRewardPayoutQueueItem[]>([]);
+  const [payoutBusyQuizId, setPayoutBusyQuizId] = useState<string | null>(null);
+  const [payoutMessage, setPayoutMessage] = useState('');
   const [rulesets, setRulesets] = useState<ApiProgressionRuleset[]>([]);
   const [progressionEnabled, setProgressionEnabled] = useState(false);
   const [progressionActiveRulesetId, setProgressionActiveRulesetId] = useState<string | null>(null);
@@ -49,18 +54,18 @@ export const AdminConsoleView: React.FC = () => {
     try {
       if (!currentUserId || !isFirebaseAuthenticated) return;
       if (isReviewer) {
-        setMembers([]); setProposals([]); setAudit([]); setTransactions([]); setRulesets([]);
+        setMembers([]); setProposals([]); setAudit([]); setTransactions([]); setRulesets([]); setRewardPayouts([]);
         return;
       }
       if (!isAdmin) {
         const nextProposals = await fetchCategoryProposals();
         setProposals(nextProposals);
-        setMembers([]); setAudit([]); setTransactions([]);
+        setMembers([]); setAudit([]); setTransactions([]); setRewardPayouts([]);
         return;
       }
-      const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus()]);
+      const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus, nextRewardPayouts] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(), fetchAdminRewardPayouts()]);
       setMembers(nextMembers); setProposals(nextProposals); setAudit(nextAudit);
-      setTransactions(nextTransactions); setRulesets(nextRulesets);
+      setTransactions(nextTransactions); setRulesets(nextRulesets); setRewardPayouts(nextRewardPayouts);
       setProgressionEnabled(progressionStatus.enabled); setProgressionActiveRulesetId(progressionStatus.activeRulesetId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
@@ -190,11 +195,34 @@ export const AdminConsoleView: React.FC = () => {
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to process finalized quiz progression.'); }
   };
 
+
+  const releaseRewardPayout = async (item: ApiRewardPayoutQueueItem) => {
+    if (!window.confirm(`Release the full ${formatMinorCurrency(item.amountMinor, item.currency)} reward to ${item.winnerName} for “${item.title}”? This creates the one permitted payout request.`)) return;
+    setPayoutBusyQuizId(item.quizId); setPayoutMessage(''); setError('');
+    try {
+      const result = await releaseAdminRewardPayout(item.quizId);
+      setPayoutMessage(result.message);
+      await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to release the reward payout.'); }
+    finally { setPayoutBusyQuizId(null); }
+  };
+
+  const requeryRewardPayout = async (item: ApiRewardPayoutQueueItem) => {
+    setPayoutBusyQuizId(item.quizId); setPayoutMessage(''); setError('');
+    try {
+      const result = await requeryAdminRewardPayout(item.quizId);
+      setPayoutMessage(result.message);
+      await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to reconcile the reward payout.'); }
+    finally { setPayoutBusyQuizId(null); }
+  };
+
   const categoryTab = { id: 'categories' as const, label: `Category proposals (${proposals.filter((item) => item.status === 'PENDING').length})` };
   const tabs = isAdmin ? [
     { id: 'users' as const, label: `Users (${members.length})` },
     categoryTab,
     { id: 'transactions' as const, label: `Ledger (${transactions.length})` },
+    { id: 'reward-payouts' as const, label: `Reward payouts (${rewardPayouts.length})` },
     { id: 'audit' as const, label: `Audit history (${audit.length})` },
     { id: 'progression' as const, label: 'Progression' },
     { id: 'homepage' as const, label: 'Homepage feature' },
@@ -265,6 +293,40 @@ export const AdminConsoleView: React.FC = () => {
       {tab === 'categories' && <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
         {proposals.map((proposal) => <article key={proposal.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 p-4 text-xs last:border-0 dark:border-neutral-800"><div><p className="font-semibold text-neutral-950 dark:text-white">{proposal.name} <span className="font-normal text-neutral-500">· {proposal.status}</span></p><p className="mt-1 text-neutral-500">{proposal.description}</p><p className="mt-1 text-neutral-400">Proposed by {proposal.proposedByName || 'QUIZARE member'}</p></div>{proposal.status === 'PENDING' && <div className="flex gap-2"><button type="button" onClick={() => void decideProposal(proposal, 'APPROVED')} className="rounded bg-emerald-600 px-3 py-1.5 font-medium text-white">Approve</button><button type="button" onClick={() => void decideProposal(proposal, 'REJECTED')} className="rounded border border-red-300 px-3 py-1.5 font-medium text-red-700">Reject</button></div>}</article>)}
         {!proposals.length && <p className="p-5 text-xs text-neutral-500">No category proposals have been submitted.</p>}
+      </section>}
+
+      {tab === 'reward-payouts' && isAdmin && <section className="space-y-4">
+        <div className="rounded-xl border border-[#D7B477]/50 bg-[#F3B76B]/10 p-4 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/5">
+          <p className="text-xs font-semibold text-[#172D29] dark:text-[#F3B76B]">Sandbox payout controls</p>
+          <p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">Only confirmed Reward Challenge winners with verified full funding and a TransactPay-verified beneficiary are eligible. Provider acceptance is not proof of credit. Live money movement remains disabled.</p>
+        </div>
+        {payoutMessage && <p role="status" className="rounded-lg bg-neutral-100 px-4 py-3 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">{payoutMessage}</p>}
+        <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
+          <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3 dark:border-neutral-800"><div><h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Confirmed reward obligations</h2><p className="mt-0.5 text-[11px] text-neutral-500">Showing up to 100 Reward Challenges with a confirmed winner.</p></div><button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-neutral-200 px-3 py-2 text-[11px] font-semibold dark:border-neutral-700">{busy ? 'Refreshing…' : 'Refresh'}</button></div>
+          {rewardPayouts.map((item) => {
+            const status = item.payout?.status ?? (item.beneficiary?.verified ? 'AWAITING_ADMIN_RELEASE' : 'AWAITING_BENEFICIARY');
+            const canRelease = !item.payout && item.beneficiary?.verified && item.fundingStatus === 'VERIFIED' && item.rewardStatus === 'AWARDED';
+            const canRequery = Boolean(item.payout && ['PENDING', 'PROCESSING', 'RECONCILIATION_REQUIRED'].includes(item.payout.status));
+            return <article key={item.quizId} className="space-y-3 border-b border-neutral-100 p-4 last:border-0 dark:border-neutral-800">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0"><p className="text-sm font-semibold text-neutral-950 dark:text-white">{item.title}</p><p className="mt-1 text-xs text-neutral-500">{item.winnerName} · {item.winnerUserId}</p><p className="mt-1 text-[11px] text-neutral-400">Challenge {item.quizId}</p></div>
+                <div className="text-right"><p className="font-display text-base font-semibold tabular-nums text-neutral-950 dark:text-white">{formatMinorCurrency(item.amountMinor, item.currency)}</p><span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{status.replaceAll('_', ' ')}</span></div>
+              </div>
+              <div className="grid gap-2 text-xs sm:grid-cols-3">
+                <div className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Funding</p><p className="mt-1 font-semibold text-neutral-800 dark:text-neutral-200">{item.fundingStatus.replaceAll('_', ' ')}</p></div>
+                <div className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Beneficiary</p><p className="mt-1 font-semibold text-neutral-800 dark:text-neutral-200">{item.beneficiary?.verified ? `${item.beneficiary.accountName} · •••• ${item.beneficiary.accountNumberLast4}` : 'Not verified yet'}</p></div>
+                <div className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Challenge</p><p className="mt-1 font-semibold text-neutral-800 dark:text-neutral-200">{item.rewardStatus.replaceAll('_', ' ')}</p></div>
+              </div>
+              <div className="flex flex-wrap justify-end gap-2">
+                {canRelease && <button type="button" disabled={payoutBusyQuizId === item.quizId} onClick={() => void releaseRewardPayout(item)} className="rounded-lg bg-[#172D29] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{payoutBusyQuizId === item.quizId ? 'Working…' : 'Release full reward'}</button>}
+                {canRequery && <button type="button" disabled={payoutBusyQuizId === item.quizId} onClick={() => void requeryRewardPayout(item)} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200">{payoutBusyQuizId === item.quizId ? 'Checking…' : 'Reconcile status'}</button>}
+                {item.payout?.status === 'PAID' && <span className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">Provider confirms paid</span>}
+                {item.payout?.status === 'FAILED' && <span className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800 dark:bg-red-950/30 dark:text-red-300">Failed · manual review required</span>}
+              </div>
+            </article>;
+          })}
+          {!rewardPayouts.length && <p className="p-5 text-xs text-neutral-500">No confirmed Reward Challenge winners are awaiting payout at this time.</p>}
+        </div>
       </section>}
 
       {tab === 'transactions' && <section className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{transactions.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-mono font-semibold">{item.reference}</p><p className="text-neutral-500">{item.provider} · {item.status} · {item.quizId || 'Unassigned challenge'}</p></div><div className="text-right"><p className="font-semibold">{formatMinorCurrency(item.amountMinor, item.currency)}</p><p className="text-neutral-500">User {item.userId || 'Unknown'}</p></div></article>)}{!transactions.length && <p className="p-5 text-neutral-500">No trusted transaction records have been recorded yet. Payment settlement remains disabled.</p>}</section>}
