@@ -63,6 +63,8 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       registrationsCount: registrations.size,
       fairPlayCases: flaggedCases.docs.map((item) => ({ ...item.data(), id: item.id })),
       rewardClaim: rewardClaim.exists ? rewardClaim.data() : null,
+      rewardReviewReady: quiz.challengeType === "REWARD"
+        && Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0) >= Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0),
       rewardCandidates: rewardCandidates.docs.map((item) => {
         const candidate = item.data();
         const fairPlay = flaggedCases.docs.find((entry) => entry.data().attemptId === item.id)?.data();
@@ -212,6 +214,11 @@ resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next
       const claim = claimSnapshot.data() as RewardClaim;
       if (claim.status !== "RESERVED" || !claim.provisionalWinnerAttemptId || !claim.provisionalWinnerUserId) {
         throw Object.assign(new Error("There is no provisional winner awaiting review."), { status: 409, code: "REWARD_CLAIM_NOT_REVIEWABLE" });
+      }
+      const acceptedSubmissionCount = Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0);
+      const scoredSubmissionCount = Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0);
+      if (scoredSubmissionCount < acceptedSubmissionCount) {
+        throw Object.assign(new Error("Winner review is paused until every server-accepted final submission has completed scoring. This protects the true first-perfect-score order."), { status: 409, code: "REWARD_SCORING_IN_PROGRESS" });
       }
       const attemptId = claim.provisionalWinnerAttemptId;
       const resultRef = adminDb.collection("quiz_results").doc(attemptId);
