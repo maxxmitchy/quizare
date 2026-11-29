@@ -121,6 +121,7 @@ export const CreatorWorkspace: React.FC = () => {
   const [viewingQuestionSetQuestions, setViewingQuestionSetQuestions] = useState<EditableQuestionItem[]>([]);
   const [viewingQuestionSetBusyId, setViewingQuestionSetBusyId] = useState<string | null>(null);
   const [viewingQuestionSetError, setViewingQuestionSetError] = useState('');
+  const [fundingMobile, setFundingMobile] = useState("");
   const [fundingBusyQuizId, setFundingBusyQuizId] = useState<string | null>(null);
   const [fundingVerifyBusy, setFundingVerifyBusy] = useState(false);
   const [fundingNotice, setFundingNotice] = useState<{ quizId: string; attemptId: string; message: string; status: string } | null>(null);
@@ -183,13 +184,17 @@ export const CreatorWorkspace: React.FC = () => {
   }, [authReady, currentUser?.uid, verifyReturnedFunding]);
 
   const startRewardFunding = async (quizId: string) => {
+    if (!/^\\+?[0-9]{10,15}$/.test(fundingMobile.replace(/[\\s()-]/g, ""))) {
+      showToast("Enter a valid mobile number for the payment checkout.", "error");
+      return;
+    }
     setFundingBusyQuizId(quizId);
     setFundingNotice(null);
     try {
       const idempotencyKey = typeof crypto !== "undefined" && "randomUUID" in crypto
         ? crypto.randomUUID()
         : `qrf_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-      const checkout = await createRewardFundingCheckout(quizId, idempotencyKey);
+      const checkout = await createRewardFundingCheckout(quizId, idempotencyKey, fundingMobile.trim());
       if (!checkout.checkoutUrl || !checkout.checkoutUrl.startsWith("https://")) {
         throw new Error("The payment provider did not return a secure checkout link.");
       }
@@ -828,10 +833,14 @@ export const CreatorWorkspace: React.FC = () => {
                   {quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.fundingStatus !== 'VERIFIED'
                     && quiz.status === 'APPROVED' && quiz.rewardChallenge?.status === 'AWAITING_FUNDING' && (
                     <div className="mt-3 flex flex-wrap items-center gap-2">
-                      <span className="text-xs text-neutral-500">Fund the full reward before registration can open.</span>
-                      <button type="button" onClick={() => void startRewardFunding(quiz.id)} disabled={fundingBusyQuizId !== null || fundingVerifyBusy} className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-[#172D29] px-3 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">
+                      <div className="flex min-w-[220px] flex-col gap-1">
+                        <label htmlFor={`reward-mobile-${quiz.id}`} className="text-[11px] font-medium text-neutral-500">Mobile number for payment</label>
+                        <input id={`reward-mobile-${quiz.id}`} type="tel" inputMode="tel" autoComplete="tel" value={fundingMobile} onChange={(event) => setFundingMobile(event.target.value)} placeholder="+234 800 000 0000" className="min-h-9 rounded-lg border border-neutral-200 bg-white px-3 text-xs text-[#172D29] outline-none focus:border-[#B7834B] dark:border-white/10 dark:bg-[#0D1410] dark:text-white" />
+                      </div>
+                      <button type="button" onClick={() => void startRewardFunding(quiz.id)} disabled={fundingBusyQuizId !== null || fundingVerifyBusy || !fundingMobile.trim()} className="mt-4 inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-[#172D29] px-3 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">
                         <Wallet className="h-3.5 w-3.5" />{fundingBusyQuizId === quiz.id ? 'Preparing checkout…' : 'Fund reward'}
                       </button>
+                      <span className="basis-full text-[11px] text-neutral-500">The full reward must be funded before registration can open.</span>
                     </div>
                   )}
                   {quiz.reviewNote && <p className="mt-2 text-xs text-neutral-500">Reviewer feedback: {quiz.reviewNote}</p>}
