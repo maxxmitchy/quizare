@@ -194,3 +194,22 @@ Phase 6 is the platform administration and monitoring milestone. Its agreed scop
 The first implementation slice adds a Reward Overview tab to the Admin Console. It consolidates the currently loaded payout and refund queues into operational counts and an exception list, with direct navigation to the existing controlled payout and refund workflows.
 
 The overview is intentionally read-only. It does not settle payments, retry provider operations, alter eligibility, or assert that Cloud Monitoring alerts are deployed. Counts are derived from the trusted queue responses loaded by the Admin Console and are not lifetime ledger totals. Subsequent Phase 6 work will add server-side reconciliation data, campaign risk signals, disputes/appeals and durable audit filtering.
+
+
+### Phase 6B — server-authoritative financial reconciliation
+
+The Admin Console now includes a read-only Financial Reconciliation workspace backed by an authenticated administrator endpoint. For each Reward Challenge in the requested cursor page, the backend loads the canonical challenge terms and independently compares the funding ledger, winner claim, refund intent and payout record.
+
+The reconciliation checks include:
+
+- Missing funding records where the challenge has advanced into a funded or awarded state.
+- Funding amount, currency and status differences against the challenge's canonical reward terms.
+- Missing provider references on records marked as verified.
+- Refund original-reference, amount, currency and settlement-state mismatches against funding.
+- Payout winner and amount/currency differences against the confirmed claim.
+- Paid payout records not reflected in the claim and challenge state.
+- Reversed payouts and overlapping refund/payout obligations that require operator review.
+
+The response includes page-scoped scanned, clean and exception counts plus expected reward obligations grouped by currency. The interface explicitly labels these figures as current-page results; they are not lifetime financial totals while a continuation cursor exists.
+
+This endpoint is deliberately read-only. It does not repair ledger records, change settlement states, issue provider calls, retry transfers/refunds or override the existing financial controls. Exceptions must be investigated against provider evidence and resolved through a separately authorized workflow with an audit trail. It is not a substitute for provider settlement confirmation, scheduled monitoring or live-money approval.
