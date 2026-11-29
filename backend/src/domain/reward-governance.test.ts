@@ -44,6 +44,12 @@ describe("reward governance policies", () => {
     assert.match(result?.guidance ?? "", /manual/);
   });
 
+  it("escalates reversed payouts for evidence reconciliation", () => {
+    const result = classifyRewardObligation({ kind: "PAYOUT", status: "REVERSED", ageMs: 1000 });
+    assert.equal(result?.attention, "RECONCILIATION_REQUIRED");
+    assert.match(result?.guidance ?? "", /reversed payout/);
+  });
+
   it("uses a transparent 24-hour age indicator rather than claiming settlement SLA", () => {
     assert.equal(classifyRewardObligation({ kind: "REFUND", status: "REFUND_PENDING", ageMs: 86_399_999 })?.attention, "FOLLOW_UP");
     assert.equal(classifyRewardObligation({ kind: "REFUND", status: "REFUND_PENDING", ageMs: 86_400_000 })?.attention, "OLDER_THAN_24_HOURS");
