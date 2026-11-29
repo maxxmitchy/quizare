@@ -28,6 +28,10 @@ export function resolveFirebaseProjectId(
     );
   }
 
+  if (nodeEnv === "staging" && (configured === PRODUCTION_FIREBASE_PROJECT_ID || configured === E2E_FIREBASE_PROJECT_ID)) {
+    throw new Error("Staging API must use a dedicated non-production, non-emulator Firebase project.");
+  }
+
   if (nodeEnv === "production" && configured !== PRODUCTION_FIREBASE_PROJECT_ID) {
     throw new Error('Production API must connect to the authoritative "quizare-prod" Firebase project.');
   }
