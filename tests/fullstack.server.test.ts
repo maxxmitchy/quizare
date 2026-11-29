@@ -150,6 +150,12 @@ describe("AI Studio full-stack server integration", () => {
     assert.equal(apiUnauth.status, 401);
     assert.equal(apiUnauth.body.error.code, "UNAUTHENTICATED");
 
+    const protectedRewardRoute = await request(app)
+      .post("/v1/quizzes/challenge-123/reward-funding/checkout")
+      .send({});
+    assert.equal(protectedRewardRoute.status, 401);
+    assert.equal(protectedRewardRoute.body.error.code, "UNAUTHENTICATED");
+
     const unknownApiRoute = await request(app).get("/v1/does-not-exist");
     assert.equal(unknownApiRoute.status, 404);
     assert.equal(unknownApiRoute.body.error.code, "NOT_FOUND");
