@@ -64,6 +64,7 @@ describe("Reward Challenge domain foundation", () => {
     assert.equal(canCreateOrActivateRewardChallenges({ NODE_ENV: "test" } as NodeJS.ProcessEnv), false);
     assert.equal(canCreateOrActivateRewardChallenges({ NODE_ENV: "test", QUIZARE_REWARD_CHALLENGES_ENABLED: "true" } as NodeJS.ProcessEnv), true);
     assert.equal(canCreateOrActivateRewardChallenges({ NODE_ENV: "production", QUIZARE_REWARD_CHALLENGES_ENABLED: "true" } as NodeJS.ProcessEnv), false);
+    assert.equal(canCreateOrActivateRewardChallenges({ QUIZARE_REWARD_CHALLENGES_ENABLED: "true" } as NodeJS.ProcessEnv), false);
     assert.equal(canCreateOrActivateRewardChallenges({ NODE_ENV: "development", QUIZARE_REWARD_CHALLENGES_ENABLED: "TRUE" } as NodeJS.ProcessEnv), false);
   });
 
