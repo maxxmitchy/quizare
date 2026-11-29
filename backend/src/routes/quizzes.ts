@@ -824,6 +824,9 @@ quizzesRouter.post("/:quizId/moderation", asyncRoute(async (req, res) => {
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
     const quiz = snap.data()!;
     if ((!user.isModerator && user.uid !== quiz.moderatorId) || !quiz.reviewerApproved) throw Object.assign(new Error("Only the appointed moderator may act after independent question approval."), { status: 403, code: "MODERATION_FORBIDDEN" });
+    if (decision === "APPROVED" && quiz.challengeType === "REWARD" && quiz.rewardChallenge?.fundingStatus !== "VERIFIED") {
+      throw Object.assign(new Error("This Reward Challenge cannot be activated until its full reward funding has been verified."), { status: 409, code: "REWARD_FUNDING_REQUIRED" });
+    }
     if (["APPROVED", "REJECTED"].includes(decision) && quiz.status !== "APPROVED") throw Object.assign(new Error("Publication approval or rejection is only available after question review."), { status: 409, code: "INVALID_MODERATION_STAGE" });
     if (decision === "SUSPENDED" && !["APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED", "LIVE", "COMPLETED"].includes(quiz.status)) throw Object.assign(new Error("This competition cannot be suspended from its current state."), { status: 409, code: "INVALID_MODERATION_STAGE" });
     const nowMs = Date.now();
