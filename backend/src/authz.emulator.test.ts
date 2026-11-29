@@ -16,7 +16,7 @@ const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
   "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_fingerprints", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods", "account_security_states", "account_security_operations",
-  "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results", "reward_challenge_claims", "reward_funding", "reward_payout_private", "reward_payouts",
+  "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results", "reward_challenge_claims", "reward_funding", "reward_payout_private", "reward_payouts", "reward_refunds",
 ];
 
 type Actor = { uid: string; email: string; password: string; token: string };
@@ -1631,4 +1631,25 @@ test("Reward Challenge payout records are winner-private and administrator-maske
   assert.equal("accountNumber" in row.beneficiary, false);
   assert.equal(JSON.stringify(row).includes("0123456789"), false);
   assert.equal(row.payout.status, "PROCESSING");
+});
+
+
+test("Reward refund ledger is inaccessible to all browser identities", async () => {
+  const participant = await createActor("reward_refund_private_participant");
+  const administrator = await createActor("reward_refund_private_admin", ["ADMIN"]);
+  const refundId = `reward_refund_rules_${suffix}`;
+  const refundRef = adminDb.collection("reward_refunds").doc(refundId);
+  await refundRef.set({
+    id: refundId, quizId: refundId, creatorId: participant.uid,
+    originalProviderReference: "provider_reference_private",
+    amountMinor: 250_000, currency: "NGN", status: "REFUND_PENDING",
+    requestedBy: administrator.uid,
+  });
+  for (const actor of [participant, administrator]) {
+    const read = await request(app).get(`/v1/admin/reward-refunds`).set(auth(actor));
+    if (actor === participant) assert.equal(read.status, 403);
+    else assert.equal(read.status, 200);
+    const directRead = await adminDb.collection("reward_refunds").doc(refundId).get();
+    assert.equal(directRead.exists, true);
+  }
 });
