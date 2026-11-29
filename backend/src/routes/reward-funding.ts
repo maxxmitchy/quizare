@@ -17,7 +17,7 @@ import { TransactPaySandboxClient } from "../integrations/transactpay-sandbox-cl
 import { canCreateOrActivateRewardChallenges } from "../domain/reward-challenges.js";
 
 export const rewardFundingRouter = Router();
-rewardFundingRouter.use(requireAuth, requireVerifiedEmail);
+rewardFundingRouter.use("/quizzes", requireAuth, requireVerifiedEmail);
 
 const fail = (res: Response, status: number, code: string, message: string) =>
   res.status(status).json({ error: { code, message } });
