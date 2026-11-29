@@ -349,7 +349,7 @@ export const CreatorWorkspace: React.FC = () => {
   // Paid registration is intentionally unavailable until payment processing is implemented.
   const entryFeeMinor = 0;
   const prizeSum = firstPct + secondPct + thirdPct;
-  const rewardAmountMinor = /^\\d+(?:\\.\\d{1,2})?$/.test(rewardAmountNaira.trim()) ? Math.round(Number(rewardAmountNaira) * 100) : 0;
+  const rewardAmountMinor = /^\d+(?:\.\d{1,2})?$/.test(rewardAmountNaira.trim()) ? Math.round(Number(rewardAmountNaira) * 100) : 0;
   const rewardEndsAtMs = new Date(rewardEndDateInput).getTime();
   const effectivePrizeSplit = challengeType === 'REWARD'
     ? { firstPercent: 100, secondPercent: 0, thirdPercent: 0 }
