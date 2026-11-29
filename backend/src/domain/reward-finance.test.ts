@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  applyRewardFundingProviderEvent,
+  applyRewardPayoutProviderEvent,
+  canReleaseRewardRefund,
+  createRewardFundingLedgerRecord,
+  markRewardPayoutOutcomeUnknown,
+  markRewardPayoutSubmitted,
+  prepareRewardPayout,
+  type RewardFundingLedgerRecord,
+  type RewardPayoutLedgerRecord,
+  type VerifiedRewardProviderEvent,
+} from "./reward-finance.js";
+import type { RewardClaim } from "./reward-challenges.js";
+
+const funding = (): RewardFundingLedgerRecord => ({
+  id: "reward_funding_quiz_123", quizId: "quiz_123", creatorId: "creator_123",
+  provider: "PAYSTACK", providerReference: "fund_ref_12345678",
+  idempotencyKey: "reward-fund-quiz_123", amountMinor: 5_000_000, currency: "NGN",
+  status: "PENDING", verifiedAtMs: null, processedEventIds: [],
+});
+const claim = (overrides: Partial<RewardClaim> = {}): RewardClaim => ({
+  quizId: "quiz_123", amountMinor: 5_000_000, currency: "NGN", status: "CONFIRMED",
+  provisionalWinnerUserId: null, provisionalWinnerAttemptId: null,
+  confirmedWinnerUserId: "winner_123", confirmedWinnerAttemptId: "attempt_123",
+  reservedAtMs: 100, confirmedAtMs: 200, ...overrides,
+});
+const payout = (): RewardPayoutLedgerRecord => ({
+  id: "reward_payout_quiz_123", quizId: "quiz_123", claimId: "quiz_123",
+  winnerUserId: "winner_123", provider: "PAYSTACK", providerRecipientReference: "recipient_12345678",
+  providerReference: "transfer_ref_12345678", idempotencyKey: "reward-payout-quiz_123-quiz_123",
+  amountMinor: 5_000_000, currency: "NGN", status: "PROCESSING",
+  paidAtMs: null, processedEventIds: [],
+});
+const event = (overrides: Partial<VerifiedRewardProviderEvent> = {}): VerifiedRewardProviderEvent => ({
+  signatureVerified: true, eventId: "evt_12345678", provider: "PAYSTACK",
+  providerReference: "fund_ref_12345678", type: "FUNDING_SUCCEEDED",
+  amountMinor: 5_000_000, currency: "NGN", occurredAtMs: 10_000, ...overrides,
+});
+
+describe("Reward financial controls", () => {
+  it("creates a deterministic funding record only for a reviewed challenge awaiting funding", () => {
+    const result = createRewardFundingLedgerRecord({
+      quizId: "quiz_123", creatorId: "creator_123", provider: "PAYSTACK",
+      providerReference: "fund_ref_12345678", amountMinor: 5_000_000,
+      currency: "NGN", challengeStatus: "AWAITING_FUNDING", fundingStatus: "PENDING",
+    });
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.value.idempotencyKey, "reward-fund-quiz_123");
+      assert.equal(result.value.status, "PENDING");
+    }
+    assert.equal(createRewardFundingLedgerRecord({
+      quizId: "quiz_123", creatorId: "creator_123", provider: "PAYSTACK",
+      providerReference: "fund_ref_12345678", amountMinor: 5_000_000,
+      currency: "NGN", challengeStatus: "LIVE", fundingStatus: "PENDING",
+    }).ok, false);
+  });
+
+  it("requires a verified provider signature and exact reference, amount and currency to verify funding", () => {
+    assert.equal(applyRewardFundingProviderEvent(funding(), event({ signatureVerified: false })).ok, false);
+    const mismatch = applyRewardFundingProviderEvent(funding(), event({ amountMinor: 4_999_999 }));
+    assert.equal(mismatch.ok, true);
+    if (mismatch.ok) assert.equal(mismatch.value.status, "RECONCILIATION_REQUIRED");
+    const wrongCurrency = applyRewardFundingProviderEvent(funding(), event({ currency: "USD" }));
+    assert.equal(wrongCurrency.ok, true);
+    if (wrongCurrency.ok) assert.equal(wrongCurrency.value.status, "RECONCILIATION_REQUIRED");
+    const verified = applyRewardFundingProviderEvent(funding(), event());
+    assert.equal(verified.ok, true);
+    if (verified.ok) {
+      assert.equal(verified.value.status, "VERIFIED");
+      assert.equal(verified.value.verifiedAtMs, 10_000);
+    }
+  });
+
+  it("deduplicates provider events and does not downgrade verified funding", () => {
+    const first = applyRewardFundingProviderEvent(funding(), event());
+    assert.equal(first.ok, true);
+    if (!first.ok) return;
+    const duplicate = applyRewardFundingProviderEvent(first.value, event());
+    assert.equal(duplicate.ok, true);
+    if (duplicate.ok) {
+      assert.equal(duplicate.duplicate, true);
+      assert.equal(duplicate.value.status, "VERIFIED");
+    }
+    const laterFailure = applyRewardFundingProviderEvent(first.value, event({ eventId: "evt_failure_123", type: "FUNDING_FAILED" }));
+    assert.equal(laterFailure.ok, true);
+    if (laterFailure.ok) assert.equal(laterFailure.value.status, "VERIFIED");
+  });
+
+  it("prepares one deterministic payout only after winner, funding and beneficiary verification", () => {
+    const input = {
+      quizId: "quiz_123", claimId: "quiz_123", claim: claim(), fundingStatus: "VERIFIED",
+      provider: "PAYSTACK" as const, providerRecipientReference: "recipient_12345678", beneficiaryVerified: true,
+    };
+    const result = prepareRewardPayout(input);
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.value.status, "PENDING");
+      assert.equal(result.value.idempotencyKey, "reward-payout-quiz_123-quiz_123");
+      assert.equal(result.value.amountMinor, 5_000_000);
+    }
+    assert.equal(prepareRewardPayout({ ...input, fundingStatus: "PENDING" }).ok, false);
+    assert.equal(prepareRewardPayout({ ...input, beneficiaryVerified: false }).ok, false);
+    assert.equal(prepareRewardPayout({ ...input, claim: claim({ status: "RESERVED" }) }).ok, false);
+  });
+
+  it("requires a provider transfer reference before payout status can enter processing", () => {
+    const result = markRewardPayoutSubmitted({ ...payout(), status: "PENDING", providerReference: null }, "transfer_ref_12345678");
+    assert.equal(result.ok, true);
+    if (result.ok) assert.equal(result.value.status, "PROCESSING");
+    assert.equal(markRewardPayoutSubmitted(payout(), "transfer_ref_12345678").ok, false);
+  });
+
+  it("accepts payout success only from a signed exact-match provider event", () => {
+    const base = payout();
+    const invalid = applyRewardPayoutProviderEvent(base, event({
+      type: "PAYOUT_SUCCEEDED", providerReference: base.providerReference!, signatureVerified: false,
+    }));
+    assert.equal(invalid.ok, false);
+    const mismatch = applyRewardPayoutProviderEvent(base, event({
+      type: "PAYOUT_SUCCEEDED", providerReference: base.providerReference!, amountMinor: 1,
+    }));
+    assert.equal(mismatch.ok, true);
+    if (mismatch.ok) assert.equal(mismatch.value.status, "RECONCILIATION_REQUIRED");
+    const paid = applyRewardPayoutProviderEvent(base, event({
+      type: "PAYOUT_SUCCEEDED", providerReference: base.providerReference!, eventId: "payout_evt_123",
+    }));
+    assert.equal(paid.ok, true);
+    if (paid.ok) {
+      assert.equal(paid.value.status, "PAID");
+      assert.equal(paid.value.paidAtMs, 10_000);
+    }
+  });
+
+  it("deduplicates payout events and sends ambiguous provider outcomes to reconciliation", () => {
+    const base = payout();
+    const first = applyRewardPayoutProviderEvent(base, event({
+      type: "PAYOUT_SUCCEEDED", providerReference: base.providerReference!, eventId: "payout_evt_123",
+    }));
+    assert.equal(first.ok, true);
+    if (first.ok) {
+      const duplicate = applyRewardPayoutProviderEvent(first.value, event({
+        type: "PAYOUT_SUCCEEDED", providerReference: base.providerReference!, eventId: "payout_evt_123",
+      }));
+      assert.equal(duplicate.ok, true);
+      if (duplicate.ok) assert.equal(duplicate.duplicate, true);
+      assert.equal(markRewardPayoutOutcomeUnknown(first.value).status, "PAID");
+    }
+    assert.equal(markRewardPayoutOutcomeUnknown(base).status, "RECONCILIATION_REQUIRED");
+  });
+
+  it("releases an unclaimed reward only after expiry and all accepted submissions have been scored", () => {
+    const base = {
+      challengeStatus: "EXPIRED", fundingStatus: "VERIFIED", claimStatus: "OPEN",
+      acceptedSubmissionCount: 4, scoredSubmissionCount: 4, nowMs: 6_000, endsAtMs: 5_000,
+    };
+    assert.equal(canReleaseRewardRefund(base), true);
+    assert.equal(canReleaseRewardRefund({ ...base, scoredSubmissionCount: 3 }), false);
+    assert.equal(canReleaseRewardRefund({ ...base, claimStatus: "RESERVED" }), false);
+    assert.equal(canReleaseRewardRefund({ ...base, nowMs: 5_000 }), false);
+    assert.equal(canReleaseRewardRefund({ ...base, fundingStatus: "PENDING" }), false);
+  });
+});
