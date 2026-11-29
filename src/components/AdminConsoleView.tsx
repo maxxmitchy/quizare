@@ -23,7 +23,7 @@ export const AdminConsoleView: React.FC = () => {
   const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
   const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
   const isReviewer = isFirebaseAuthenticated && (currentUser?.roles.includes('REVIEWER') ?? false) && !isModerator && !isAdmin;
-  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage' | 'reward-payouts' | 'reward-refunds'>(isReviewer ? 'master-questions' : 'users');
+  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage' | 'reward-payouts' | 'reward-refunds' | 'reward-operations'>(isReviewer ? 'master-questions' : 'users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
@@ -261,11 +261,24 @@ export const AdminConsoleView: React.FC = () => {
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to confirm the refund. A different administrator may be required.'); }
     finally { setRefundBusyQuizId(null); }
   };
+  const payoutAttention = rewardPayouts.filter((item) =>
+    Boolean(item.payout && ['PENDING', 'PROCESSING', 'RECONCILIATION_REQUIRED', 'FAILED'].includes(item.payout.status))
+  );
+  const refundAttention = rewardRefunds.filter((item) =>
+    Boolean(item.refund && ['PENDING', 'REFUND_PENDING', 'RECONCILIATION_REQUIRED'].includes(item.refund.status))
+  );
+  const payoutReady = rewardPayouts.filter((item) => !item.payout && item.beneficiary?.verified && item.fundingStatus === 'VERIFIED' && item.rewardStatus === 'AWARDED');
+  const refundReady = rewardRefunds.filter((item) => item.eligible && !item.refund);
+  const rewardAttention = [
+    ...payoutAttention.map((item) => ({ id: item.quizId, title: item.title, type: 'Payout', status: item.payout?.status ?? 'UNKNOWN', amount: item.amountMinor, currency: item.currency })),
+    ...refundAttention.map((item) => ({ id: item.quizId, title: item.title, type: 'Refund', status: item.refund?.status ?? 'UNKNOWN', amount: item.amountMinor, currency: item.currency })),
+  ];
   const categoryTab = { id: 'categories' as const, label: `Category proposals (${proposals.filter((item) => item.status === 'PENDING').length})` };
   const tabs = isAdmin ? [
     { id: 'users' as const, label: `Users (${members.length})` },
     categoryTab,
     { id: 'transactions' as const, label: `Ledger (${transactions.length})` },
+    { id: 'reward-operations' as const, label: `Reward overview (${rewardAttention.length} attention)` },
     { id: 'reward-payouts' as const, label: `Reward payouts (${rewardPayouts.length})` },
     { id: 'reward-refunds' as const, label: `Reward refunds (${rewardRefunds.length})` },
     { id: 'audit' as const, label: `Audit history (${audit.length})` },
@@ -338,6 +351,40 @@ export const AdminConsoleView: React.FC = () => {
       {tab === 'categories' && <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
         {proposals.map((proposal) => <article key={proposal.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 p-4 text-xs last:border-0 dark:border-neutral-800"><div><p className="font-semibold text-neutral-950 dark:text-white">{proposal.name} <span className="font-normal text-neutral-500">· {proposal.status}</span></p><p className="mt-1 text-neutral-500">{proposal.description}</p><p className="mt-1 text-neutral-400">Proposed by {proposal.proposedByName || 'QUIZARE member'}</p></div>{proposal.status === 'PENDING' && <div className="flex gap-2"><button type="button" onClick={() => void decideProposal(proposal, 'APPROVED')} className="rounded bg-emerald-600 px-3 py-1.5 font-medium text-white">Approve</button><button type="button" onClick={() => void decideProposal(proposal, 'REJECTED')} className="rounded border border-red-300 px-3 py-1.5 font-medium text-red-700">Reject</button></div>}</article>)}
         {!proposals.length && <p className="p-5 text-xs text-neutral-500">No category proposals have been submitted.</p>}
+      </section>}
+
+      {tab === 'reward-operations' && isAdmin && <section className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Reward Challenge operations</h2><p className="mt-1 text-xs text-neutral-500">A consolidated view of the loaded payout and refund queues. This is an operational triage surface, not a live payment settlement authority.</p></div>
+          <button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">{busy ? 'Refreshing…' : 'Refresh operations'}</button>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">Confirmed winner queue</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardPayouts.length}</p></div>
+          <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">Ready for payout</p><p className="mt-1 text-2xl font-semibold tabular-nums">{payoutReady.length}</p></div>
+          <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">Ready for refund</p><p className="mt-1 text-2xl font-semibold tabular-nums">{refundReady.length}</p></div>
+          <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">Needs attention</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardAttention.length}</p></div>
+        </div>
+        <div className="rounded-xl border border-[#D7B477]/50 bg-[#F3B76B]/10 p-4 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/5">
+          <p className="text-xs font-semibold text-[#172D29] dark:text-[#F3B76B]">Operational guardrails</p>
+          <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-neutral-600 dark:text-neutral-300">
+            <li>Provider acceptance is not proof of payout or refund settlement.</li>
+            <li>Uncertain outcomes must be reconciled against the original provider operation; do not submit a duplicate.</li>
+            <li>Live-money movement remains disabled. This dashboard does not change rollout or payment-provider gates.</li>
+            <li>Counts reflect the current trusted queue responses; they are not lifetime financial totals or proof of deployed alerting.</li>
+          </ul>
+        </div>
+        <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
+          <div className="border-b border-neutral-200 px-4 py-3 dark:border-neutral-800"><h3 className="text-sm font-semibold text-neutral-950 dark:text-white">Financial exceptions requiring attention</h3><p className="mt-0.5 text-[11px] text-neutral-500">Pending, processing, failed or uncertain payout/refund records.</p></div>
+          {rewardAttention.map((item) => <article key={item.type + ':' + item.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 p-4 text-xs last:border-0 dark:border-neutral-800">
+            <div className="min-w-0"><p className="font-semibold text-neutral-950 dark:text-white">{item.title}</p><p className="mt-1 text-neutral-500">{item.type} · {item.status.replaceAll('_', ' ')} · {item.id}</p></div>
+            <div className="text-right"><p className="font-semibold tabular-nums">{formatMinorCurrency(item.amount, item.currency)}</p><p className="text-[10px] text-neutral-500">Requires operator review</p></div>
+          </article>)}
+          {!rewardAttention.length && <p className="p-5 text-xs text-neutral-500">No payout or refund exceptions are present in the loaded queues.</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setTab('reward-payouts')} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">Open payout queue</button>
+          <button type="button" onClick={() => setTab('reward-refunds')} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">Open refund & expiry queue</button>
+        </div>
       </section>}
 
       {tab === 'reward-payouts' && isAdmin && <section className="space-y-4">
