@@ -213,6 +213,28 @@ describe("Reward financial controls", () => {
     }
   });
 
+  it("allows an interrupted pre-provider refund intent to be reconciled from independent evidence", () => {
+    const created = createRewardRefundIntent({
+      quizId: "quiz_123", creatorId: "creator_123", provider: "TRANSACTPAY",
+      originalProviderReference: "provider_funding_123456",
+      amountMinor: 5_000_000, currency: "NGN", requestedBy: "admin_first_123",
+      nowMs: 6_000, eligibility: {
+        challengeStatus: "EXPIRED", fundingStatus: "VERIFIED", claimStatus: "OPEN",
+        acceptedSubmissionCount: 0, scoredSubmissionCount: 0, nowMs: 6_000, endsAtMs: 5_000,
+      },
+    });
+    assert.equal(created.ok, true);
+    if (!created.ok) return;
+    const confirmed = confirmRewardRefundWithEvidence(created.value, {
+      administratorId: "admin_second_123",
+      evidenceReference: "TP/REFUND.123456",
+      note: "Provider dashboard confirms refund already settled.",
+      nowMs: 7_000,
+    });
+    assert.equal(confirmed.ok, true);
+    if (confirmed.ok) assert.equal(confirmed.value.status, "REFUNDED");
+  });
+
   it("locks an uncertain refund against automatic resubmission", () => {
     const created = createRewardRefundIntent({
       quizId: "quiz_123", creatorId: "creator_123", provider: "TRANSACTPAY",
