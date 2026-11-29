@@ -430,9 +430,9 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
         });
         if (!existingClaim.exists && nextClaim) {
           tx.create(rewardClaimRef, { ...nextClaim, candidateCount: 1, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-        } else if (existingClaim.exists && nextClaim) {
+        } else if (existingClaim.exists) {
           tx.update(rewardClaimRef, {
-            ...nextClaim,
+            ...(nextClaim ?? {}),
             candidateCount: FieldValue.increment(1),
             updatedAt: FieldValue.serverTimestamp(),
           });
