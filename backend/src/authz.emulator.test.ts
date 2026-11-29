@@ -1687,6 +1687,7 @@ test("Reward Challenge expiry sweep expires only fully scored, unclaimed funded 
   const eligibleId = `reward_expiry_eligible_${suffix}`;
   const scoringId = `reward_expiry_scoring_${suffix}`;
   const protectedId = `reward_expiry_protected_${suffix}`;
+  const orphanId = `reward_expiry_orphan_${suffix}`;
   const now = Date.now();
   const seed = async (quizId: string, accepted: number, scored: number, status: string, claimStatus?: string) => {
     await adminDb.collection("quizzes").doc(quizId).set({
@@ -1714,18 +1715,22 @@ test("Reward Challenge expiry sweep expires only fully scored, unclaimed funded 
   await seed(eligibleId, 0, 0, "LIVE");
   await seed(scoringId, 2, 1, "LIVE");
   await seed(protectedId, 1, 1, "WINNER_PENDING_VERIFICATION", "RESERVED");
+  await seed(orphanId, 1, 1, "WINNER_PENDING_VERIFICATION");
+  await adminDb.collection("reward_challenge_claims").doc(orphanId).collection("candidates").doc("orphan_candidate").set({ attemptId: "orphan_candidate", acceptedOrdinal: 1, reviewStatus: "PENDING" });
 
   const response = await request(app).post("/v1/admin/reward-challenges/expire-sweep").set(auth(administrator)).send({});
   assert.equal(response.status, 200, JSON.stringify(response.body));
   assert.equal(response.body.expired, 1);
   assert.equal(response.body.waitingForScoring, 1);
-  assert.equal(response.body.protectedClaims, 1);
+  assert.equal(response.body.protectedClaims, 2);
   assert.equal((await adminDb.collection("quizzes").doc(eligibleId).get()).data()?.rewardChallenge?.status, "EXPIRED");
   assert.equal((await adminDb.collection("quizzes").doc(eligibleId).get()).data()?.status, "COMPLETED");
   assert.equal((await adminDb.collection("reward_challenge_claims").doc(eligibleId).get()).data()?.status, "OPEN");
   assert.equal((await adminDb.collection("quizzes").doc(scoringId).get()).data()?.rewardChallenge?.status, "LIVE");
   assert.equal((await adminDb.collection("quizzes").doc(protectedId).get()).data()?.status, "COMPLETED");
   assert.equal((await adminDb.collection("quizzes").doc(protectedId).get()).data()?.rewardChallenge?.status, "WINNER_PENDING_VERIFICATION");
+  assert.equal((await adminDb.collection("quizzes").doc(orphanId).get()).data()?.status, "COMPLETED");
+  assert.equal((await adminDb.collection("quizzes").doc(orphanId).get()).data()?.rewardChallenge?.status, "WINNER_PENDING_VERIFICATION");
 
   const queue = await request(app).get("/v1/admin/reward-refunds").set(auth(administrator));
   assert.equal(queue.status, 200, JSON.stringify(queue.body));
