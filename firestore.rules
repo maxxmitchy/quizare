@@ -497,6 +497,15 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Dispute statements, evidence references and immutable decision history are
+    // private case records. Access is mediated by authenticated backend routes.
+    match /reward_disputes/{disputeId} {
+      allow read, write: if false;
+      match /decisions/{decisionId} {
+        allow read, write: if false;
+      }
+    }
+
     match /audit_logs/{logId} {
       allow get: if isValidId(logId) && isAdmin();
       allow list: if isAdmin();
