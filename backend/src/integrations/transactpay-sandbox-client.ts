@@ -111,7 +111,7 @@ export class TransactPaySandboxClient {
     const amount = Number(data.amount);
     const amountMinor = Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : null;
     return {
-      reference: textValue(data.reference, 128) || reference,
+      reference: textValue(data.reference, 128),
       processorReference: textValue(data.processorReference, 128) || null,
       status: providerStatus === "successful" || providerStatus === "success"
         ? "PAID"
