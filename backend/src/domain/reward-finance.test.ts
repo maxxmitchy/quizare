@@ -197,7 +197,7 @@ describe("Reward financial controls", () => {
     assert.equal(pending.ok, true);
     if (!pending.ok) return;
     assert.equal(confirmRewardRefundWithEvidence(pending.value, {
-      administratorId: "admin_first_123", evidenceReference: "refund_evidence_123",
+      administratorId: "admin_first_123", evidenceReference: "TP/REFUND.123456",
       note: "Provider dashboard confirms the refund settled.", nowMs: 8_000,
     }).ok, false);
     const confirmed = confirmRewardRefundWithEvidence(pending.value, {
@@ -208,6 +208,7 @@ describe("Reward financial controls", () => {
     if (confirmed.ok) {
       assert.equal(confirmed.value.status, "REFUNDED");
       assert.equal(confirmed.value.confirmedBy, "admin_second_123");
+      assert.equal(confirmed.value.reconciliationEvidenceReference, "TP/REFUND.123456");
       assert.equal(confirmed.value.requestedBy, "admin_first_123");
     }
   });
