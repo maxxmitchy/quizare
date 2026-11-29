@@ -64,7 +64,8 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       fairPlayCases: flaggedCases.docs.map((item) => ({ ...item.data(), id: item.id })),
       rewardClaim: rewardClaim.exists ? rewardClaim.data() : null,
       rewardCandidates: rewardCandidates.docs.map((item) => ({ ...item.data(), id: item.id })),
-      canFinalize: quiz.status === "COMPLETED"
+      canFinalize: quiz.challengeType !== "REWARD"
+        && quiz.status === "COMPLETED"
         && results.docs.length > 0
         && results.docs.every((item) => ["VERIFIED", "DISQUALIFIED"].includes(String(item.data().completionStatus)))
         && unresolvedModeratorTies(results.docs.map(toCandidate), quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME").length === 0,
@@ -338,6 +339,7 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
         if (!quizSnapshot.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
         const quiz = quizSnapshot.data()!;
         if (!isQuizModerator(quiz, uid, req.firebaseUser!)) throw Object.assign(new Error("Only the appointed competition moderator can finalize results."), { status: 403, code: "MODERATOR_REQUIRED" });
+        if (quiz.challengeType === "REWARD") throw Object.assign(new Error("Reward Challenges use the dedicated single-winner verification workflow and cannot enter standard prize-pool finalization."), { status: 409, code: "REWARD_FINALIZATION_SEPARATE" });
         if (quiz.status === "RESULTS_FINALIZED" && existingBoard.exists) {
           return { alreadyFinalized: true, leaderboard: existingBoard.data()?.entries ?? [], prizePoolMinor: Number(existingBoard.data()?.prizePoolMinor ?? 0) };
         }
