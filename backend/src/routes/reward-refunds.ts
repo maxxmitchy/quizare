@@ -277,7 +277,7 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/confirm", async (r
       const quiz = quizSnapshot.data()!;
       if (refund.status === "REFUNDED") return { duplicate: true, refund };
       if (quiz.challengeType !== "REWARD" || refund.quizId !== quizId
-        || refund.provider !== "TRANSACTPAY"
+        || refund.provider !== "TRANSACTPAY" || funding.provider !== "TRANSACTPAY"
         || !["REFUND_PENDING", "RECONCILIATION_REQUIRED"].includes(String(funding.status))
         || funding.status !== quiz.rewardChallenge?.fundingStatus
         || funding.providerReference !== refund.originalProviderReference
