@@ -151,6 +151,10 @@ export interface QuestionFlag {
   resolved: boolean;
 }
 
+export type QuizCreationInput = Omit<Quiz, 'id' | 'registeredCount' | 'reviewerApproved' | 'moderatorApproved' | 'questionFlags' | 'createdAtMs' | 'updatedAtMs' | 'rewardChallenge'> & {
+  rewardChallenge?: Pick<RewardChallengeSummary, 'amountMinor' | 'currency' | 'winnerRule' | 'endsAtMs'> | null;
+};
+
 export interface Quiz {
   id: string;
   /** Missing on legacy documents; consumers must interpret it as STANDARD. */
