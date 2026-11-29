@@ -45,6 +45,60 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(validateCreateQuizInput(validInput(), "creator-1").ok, true);
   });
 
+  it("validates and persists a single-winner Reward Challenge without changing standard quiz defaults", () => {
+    const input = validInput();
+    input.entryFeeMinor = 0;
+    input.challengeType = "REWARD";
+    input.rewardChallenge = {
+      amountMinor: 5_000_000,
+      currency: "NGN",
+      endsAtMs: input.startTimeMs + 7 * 24 * 60 * 60 * 1000,
+      winnerRule: "FIRST_PERFECT_SCORE",
+    };
+    assert.equal(validateCreateQuizInput(input, "creator-1").ok, true);
+    const result = createQuizDocument(input, { uid: "creator-1", displayName: "Creator" }, Date.now());
+    assert.equal(result.quiz.challengeType, "REWARD");
+    assert.equal(result.quiz.rewardChallenge?.amountMinor, 5_000_000);
+    assert.equal(result.quiz.rewardChallenge?.winnerRule, "FIRST_PERFECT_SCORE");
+    assert.equal(result.quiz.rewardChallenge?.fundingStatus, "PENDING");
+    assert.equal(result.quiz.rewardChallenge?.status, "AWAITING_REVIEW");
+  });
+
+  it("rejects Reward Challenges with invalid funding amounts, expiry, winner rule, or paid entry", () => {
+    const input = validInput();
+    input.entryFeeMinor = 0;
+    input.challengeType = "REWARD";
+    input.rewardChallenge = {
+      amountMinor: 5_000_000,
+      currency: "NGN",
+      endsAtMs: input.startTimeMs + 60_000,
+      winnerRule: "FIRST_PERFECT_SCORE",
+    };
+    assert.equal(validateCreateQuizInput(input).ok, true);
+    input.rewardChallenge.amountMinor = 0;
+    assert.equal(validateCreateQuizInput(input).ok, false);
+    input.rewardChallenge.amountMinor = 5_000_000;
+    input.rewardChallenge.endsAtMs = input.startTimeMs;
+    assert.equal(validateCreateQuizInput(input).ok, false);
+    input.rewardChallenge.endsAtMs = input.startTimeMs + 60_000;
+    input.rewardChallenge.winnerRule = "TOP_THREE" as "FIRST_PERFECT_SCORE";
+    assert.equal(validateCreateQuizInput(input).ok, false);
+    input.rewardChallenge.winnerRule = "FIRST_PERFECT_SCORE";
+    input.entryFeeMinor = 100;
+    assert.equal(validateCreateQuizInput(input).ok, false);
+  });
+
+  it("rejects reward metadata on standard quizzes", () => {
+    const input = validInput();
+    input.rewardChallenge = {
+      amountMinor: 5_000_000,
+      currency: "NGN",
+      endsAtMs: input.startTimeMs + 60_000,
+      winnerRule: "FIRST_PERFECT_SCORE",
+    };
+    assert.equal(validateCreateQuizInput(input).ok, false);
+  });
+
   it("accepts canonical options up to 300 characters and rejects longer options", () => {
     const input = validInput();
     input.questions[0]!.options[0] = "A".repeat(248);
