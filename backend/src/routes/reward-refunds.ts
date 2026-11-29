@@ -60,7 +60,7 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
       const result = await adminDb.runTransaction(async (tx) => {
         const [freshQuiz, claimSnapshot, fundingSnapshot, candidateSnapshot] = await Promise.all([
           tx.get(ref), tx.get(claimRef(snapshot.id)), tx.get(fundingRef(snapshot.id)),
-          tx.get(claimRef(snapshot.id).collection("candidates").limit(1)),
+          tx.get(claimRef(snapshot.id).collection("candidates").limit(451)),
         ]);
         if (!freshQuiz.exists || freshQuiz.data()?.challengeType !== "REWARD") return "SKIPPED";
         const quiz = freshQuiz.data()!;
@@ -76,8 +76,11 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
           || fundingSnapshot.data()?.amountMinor !== rewardAmountMinor
           || String(fundingSnapshot.data()?.currency ?? "").toUpperCase() !== "NGN") return "SKIPPED";
         const claim = claimSnapshot.exists ? claimSnapshot.data() as RewardClaim : null;
+        const candidateHistoryTruncated = candidateSnapshot.size > 450;
+        const unresolvedCandidates = candidateSnapshot.docs.some((candidate) => candidate.data().reviewStatus !== "DISQUALIFIED");
         if ((!claimSnapshot.exists && !candidateSnapshot.empty)
-          || (reward.status === "WINNER_PENDING_VERIFICATION" && !claimSnapshot.exists)) {
+          || (reward.status === "WINNER_PENDING_VERIFICATION" && !claimSnapshot.exists)
+          || (claim?.status === "OPEN" && (candidateHistoryTruncated || unresolvedCandidates))) {
           if (quiz.status !== "COMPLETED") {
             tx.update(ref, { status: "COMPLETED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs });
             tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_CHALLENGE_CLOSED_FOR_CANDIDATE_RECONCILIATION", snapshot.id,
