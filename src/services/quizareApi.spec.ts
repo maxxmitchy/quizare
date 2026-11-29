@@ -77,6 +77,7 @@ describe('quizareApi question-set editing transport', () => {
       questions: [question],
       answerKeys: [answerKey],
       expectedRevision: 2,
+      questionTimerSeconds: 15,
     });
 
     expect(result.questionSetRevision).toBe(3);
@@ -86,6 +87,7 @@ describe('quizareApi question-set editing transport', () => {
     expect(init.method).toBe('PATCH');
     expect(JSON.parse(String(init.body))).toEqual({
       expectedRevision: 2,
+      questionTimerSeconds: 15,
       questions: [{
         ...question,
         correctOptionIndex: 1,

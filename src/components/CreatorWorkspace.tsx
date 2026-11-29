@@ -287,7 +287,7 @@ export const CreatorWorkspace: React.FC = () => {
     setEditingBusy(true);
     setEditError('');
     try {
-      const result = await updateQuizQuestionSet({ quizId: editingQuizId, questions: publicQuestions, answerKeys, expectedRevision: editingRevision });
+      const result = await updateQuizQuestionSet({ quizId: editingQuizId, questions: publicQuestions, answerKeys, expectedRevision: editingRevision, questionTimerSeconds });
       setEditingRevision(result.questionSetRevision);
       setEditingQuizId(null);
       setViewingQuestionSetQuizId(null);

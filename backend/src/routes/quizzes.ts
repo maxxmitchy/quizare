@@ -229,6 +229,7 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
   try {
     normalizedBody = await resolveMasterQuestionSnapshots({
       ...initialQuiz,
+      questionTimerSeconds: req.body?.questionTimerSeconds ?? initialQuiz.questionTimerSeconds,
       questions: req.body?.questions,
       submitImmediately: false,
     });
@@ -311,6 +312,7 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
     const resubmittedForReview = !["DRAFT", "CHANGES_REQUESTED"].includes(String(quiz.status));
     tx.update(quizRef, {
       questionCount: reconciledQuestions.length,
+      questionTimerSeconds: validation.value.questionTimerSeconds,
       questionSetRevision: nextRevision,
       questionSetUpdatedAtMs: now,
       ...(resubmittedForReview ? {
