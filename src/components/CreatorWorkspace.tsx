@@ -137,7 +137,7 @@ export const CreatorWorkspace: React.FC = () => {
   const mapWorkspaceQuestionSet = useCallback((publicQuestions: QuizQuestionPublic[], answerKeys: QuizAnswerKey[]): EditableQuestionItem[] => {
     const keysById = new Map(answerKeys.map((key) => [key.questionId, key]));
     if (!publicQuestions.length || publicQuestions.length !== answerKeys.length) {
-      throw new Error('This draft is missing questions or protected answer keys. Refresh the workspace or contact support.');
+      throw new Error('This quiz is missing questions or protected answer keys. Refresh the workspace or contact support.');
     }
     return [...publicQuestions].sort((a, b) => a.orderIndex - b.orderIndex).map((question) => {
       const key = keysById.get(question.id);
@@ -803,7 +803,13 @@ export const CreatorWorkspace: React.FC = () => {
                   {csvImportErrors.length > 0 && <ul role="alert" className="mt-3 list-disc space-y-1 pl-5 text-[11px] text-red-600">{csvImportErrors.map((error, index) => <li key={index}>{error}</li>)}</ul>}
                   <p className="mt-3 text-[11px] leading-relaxed text-neutral-500">Required columns: prompt, option_a–option_f, correct_option (A–F), explanation, source_reference, difficulty, topic_tag, timer_seconds. Leave timer_seconds blank to use the competition default.</p><p className="mt-2 text-[11px] leading-relaxed text-amber-700 dark:text-[#F3B76B]">AI-generated source references are not verified automatically. Check them against the original material before submission.</p>
                 </div>
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7F7F3] p-4 dark:bg-white/[0.04]"><div><p className="text-xs font-semibold">{questions.length} question{questions.length === 1 ? '' : 's'} added</p><p className="mt-1 text-[11px] text-neutral-500">Questions stay compact until you open one to edit it.</p></div><button type="button" onClick={addQuestion} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Plus className="h-4 w-4" /> Add question</button></div>
+                <div className="mb-5 flex flex-wrap items-end justify-between gap-3 rounded-xl bg-[#F7F7F3] p-4 dark:bg-white/[0.04]">
+                  <div><p className="text-xs font-semibold">{questions.length} question{questions.length === 1 ? '' : 's'} added</p><p className="mt-1 text-[11px] text-neutral-500">Questions stay compact until you open one to edit it.</p></div>
+                  <div className="flex flex-wrap items-end gap-3">
+                    {editingQuizId && <label className={labelClass}>Competition default timer<select className="mt-1 min-h-10 rounded-xl border border-neutral-200 bg-white px-3 text-xs text-[#172D29] outline-none focus:border-[#B7834B] dark:border-white/10 dark:bg-[#0D1410] dark:text-white" value={questionTimerSeconds} onChange={(event) => setQuestionTimerSeconds(Number(event.target.value))}>{QUESTION_TIMER_OPTIONS.map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}</select></label>}
+                    <button type="button" onClick={addQuestion} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Plus className="h-4 w-4" /> Add question</button>
+                  </div>
+                </div>
                 <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><label className="min-w-0 flex-1"><span className="sr-only">Find a question</span><input value={questionSearch} onChange={(event) => setQuestionSearch(event.target.value)} className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-[#B7834B] dark:border-white/10 dark:bg-[#0D1410]" placeholder="Find by question text or topic…" /></label><span className="text-[11px] text-neutral-400">Showing {questions.filter((item) => `${item.prompt} ${item.categoryTag}`.toLowerCase().includes(questionSearch.trim().toLowerCase())).length} of {questions.length}</span></div>
                 <div className="space-y-2">
                   {questions.map((question, index) => ({ question, index })).filter(({ question }) => `${question.prompt} ${question.categoryTag}`.toLowerCase().includes(questionSearch.trim().toLowerCase())).map(({ question, index }) => <article key={question.id} className={`overflow-hidden rounded-xl border dark:border-white/10 ${(questionValidationById.get(question.id)?.length ?? 0) ? 'border-red-300 dark:border-red-900/60' : 'border-neutral-200'}`}>
