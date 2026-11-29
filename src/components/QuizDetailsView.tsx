@@ -175,26 +175,60 @@ export const QuizDetailsView: React.FC = () => {
             )}
 
             {/* Primary Actions */}
-            <div className="space-y-2.5 pt-1">
-              {isHostOwnQuiz && (
-                <div className="rounded-xl border border-[#D9C6AB] bg-[#FBF5EC] p-3 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/[0.06]">
-                  <button type="button" onClick={openOwnerQuestionManager} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23443D] dark:bg-[#F3B76B] dark:text-[#172D29]">
-                    <BookOpen className="h-4 w-4" /> Manage question set
-                  </button>
-                  <p className="mt-2 text-center text-[11px] leading-4 text-[#68451F] dark:text-[#F3B76B]">View every question, correct answer, explanation and source. Editing closes 24 hours before the quiz starts.</p>
+            <div className="space-y-3 pt-1">
+              {(isHostOwnQuiz || currentUser?.roles.includes('ADMIN')) && (
+                <div className="flex items-end justify-between gap-3 px-0.5">
+                  <h2 className="text-sm font-bold tracking-[-0.01em] text-[#172D29] dark:text-white">Your controls</h2>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-[#87938E]">Host &amp; admin</span>
                 </div>
               )}
+              {isHostOwnQuiz && (
+                <section aria-label="Manage question set" className="relative overflow-hidden rounded-[17px] border border-[#C8DCCD] bg-gradient-to-br from-[#F1F7F1] to-[#F8FAF6] p-4 pl-5 dark:border-[#315448] dark:from-[#14231E] dark:to-[#17251F]">
+                  <span aria-hidden="true" className="absolute bottom-0 left-0 top-0 w-1 bg-[#173F35] dark:bg-[#76A994]" />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-[9px] font-extrabold uppercase tracking-[0.13em] text-[#386052] dark:text-[#9CC4B0]">
+                      <span aria-hidden="true" className="text-xs">✦</span> Host workspace
+                    </span>
+                    <span className="whitespace-nowrap rounded-full bg-[#E1EEE3] px-2 py-1 text-[9px] font-extrabold text-[#3E7054] dark:bg-[#254638] dark:text-[#B8D9C6]">Owner access</span>
+                  </div>
+                  <div className="mt-4 grid h-[37px] w-[37px] place-items-center rounded-[11px] bg-[#DCEADE] text-[#173F35] dark:bg-[#29483B] dark:text-[#B8D9C6]">
+                    <BookOpen className="h-5 w-5" />
+                  </div>
+                  <h3 className="mt-3 text-base font-bold leading-tight tracking-[-0.025em] text-[#172D29] dark:text-white">Manage question set</h3>
+                  <p className="mt-1.5 text-[11px] leading-[1.65] text-[#62726A] dark:text-[#B0C0B7]">Review every question, correct answer, explanation and source. Update timers and make permitted edits before the 24-hour cutoff.</p>
+                  <button
+                    type="button"
+                    onClick={openOwnerQuestionManager}
+                    className="mt-4 flex min-h-[43px] w-full items-center justify-center gap-2 rounded-[10px] bg-[#173F35] px-3.5 py-2.5 text-xs font-bold text-white shadow-[0_5px_12px_rgba(23,63,53,0.12)] transition hover:-translate-y-px hover:bg-[#225548] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6D9D88] focus-visible:ring-offset-2 dark:bg-[#79AD95] dark:text-[#132B23] dark:hover:bg-[#92BEA8] dark:focus-visible:ring-offset-[#14231E]"
+                  >
+                    Manage question set <span aria-hidden="true">→</span>
+                  </button>
+                </section>
+              )}
               {currentUser?.roles.includes('ADMIN') && (
-                <div className="space-y-2 rounded-xl border border-[#D9A45F]/40 bg-[#F3B76B]/10 p-3 dark:border-[#F3B76B]/25">
+                <section aria-label="Preview as participant" className="rounded-[17px] border border-[#D9D9FA] bg-white p-4 dark:border-[#45467E] dark:bg-[#151624]">
+                  <div className="flex items-start gap-3">
+                    <div className="grid h-[35px] w-[35px] shrink-0 place-items-center rounded-[10px] bg-[#F2F2FF] text-[#5556C9] dark:bg-[#292A4A] dark:text-[#A8A9FF]">
+                      <Play className="h-[17px] w-[17px]" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#6869BD] dark:text-[#A8A9FF]">Admin test mode</p>
+                      <h3 className="mt-1 text-sm font-bold leading-tight tracking-[-0.025em] text-[#172D29] dark:text-white">Preview as participant</h3>
+                      <p className="mt-1.5 text-[10.5px] leading-[1.55] text-[#77818D] dark:text-[#B4B5C8]">Run a practice session to check the participant experience before the competition.</p>
+                    </div>
+                  </div>
                   <button
                     type="button"
                     onClick={() => navigate('live-arena', quiz.id)}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23443D] dark:bg-[#F3B76B] dark:text-[#172D29]"
+                    className="mt-3.5 flex min-h-[39px] w-full items-center justify-center gap-2 rounded-[9px] border border-[#BDBEF0] bg-[#F7F7FF] px-3 py-2 text-[11px] font-extrabold text-[#4D4FBC] transition hover:-translate-y-px hover:border-[#9B9CE8] hover:bg-[#EEEEFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8586DD] focus-visible:ring-offset-2 dark:border-[#55568F] dark:bg-[#242541] dark:text-[#B9BAFF] dark:hover:border-[#7778C1] dark:hover:bg-[#2C2D50] dark:focus-visible:ring-offset-[#151624]"
                   >
-                    <Play className="h-4 w-4" /> Preview as Participant
+                    <Play className="h-3.5 w-3.5" /> Preview as participant
                   </button>
-                  <p className="text-center text-[11px] leading-4 text-[#68451F] dark:text-[#F3B76B]">Admin-only test session. No entry fee, official attempt, score, ranking or competition statistics.</p>
-                </div>
+                  <p className="mt-2 flex items-start gap-1.5 text-[9.5px] leading-[1.55] text-[#89919C] dark:text-[#A5A7BC]">
+                    <Lock className="mt-px h-3 w-3 shrink-0" />
+                    Admin-only simulation. No official attempt, score, ranking or competition statistics.
+                  </p>
+                </section>
               )}
               {quiz.status === 'RESULTS_FINALIZED' ? (
                 <button
