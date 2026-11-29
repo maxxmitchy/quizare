@@ -102,6 +102,14 @@ describe("Reward payment attempt lifecycle", () => {
     const failed = applyRewardFundingLookup(uncertain, lookup({ status: "FAILED" }), 1_600);
     assert.equal(failed.ok, true);
     if (failed.ok) assert.equal(failed.value.status, "FAILED");
+    if (failed.ok) {
+      const staleSuccess = applyRewardFundingLookup(failed.value, lookup({ status: "PAID" }), 1_700);
+      assert.equal(staleSuccess.ok, true);
+      if (staleSuccess.ok) {
+        assert.equal(staleSuccess.value.status, "FAILED");
+        assert.equal(staleSuccess.duplicate, true);
+      }
+    }
   });
 
   it("treats repeated verification of an already verified attempt as idempotent", () => {
