@@ -1,3 +1,47 @@
+export type ChallengeType = 'STANDARD' | 'REWARD';
+
+export type RewardChallengeStatus =
+  | 'DRAFT'
+  | 'AWAITING_REVIEW'
+  | 'AWAITING_FUNDING'
+  | 'LIVE'
+  | 'WINNER_PENDING_VERIFICATION'
+  | 'AWARDED'
+  | 'PAID'
+  | 'EXPIRED'
+  | 'REFUND_PENDING'
+  | 'REFUNDED'
+  | 'CANCELLED';
+
+export type RewardFundingStatus =
+  | 'NOT_REQUIRED'
+  | 'PENDING'
+  | 'VERIFIED'
+  | 'FAILED'
+  | 'REFUND_PENDING'
+  | 'REFUNDED';
+
+export type RewardClaimStatus =
+  | 'OPEN'
+  | 'RESERVED'
+  | 'AWAITING_REVIEW'
+  | 'CONFIRMED'
+  | 'DISQUALIFIED'
+  | 'SETTLED';
+
+export interface RewardChallengeSummary {
+  quizId: string;
+  creatorId: string;
+  amountMinor: number;
+  currency: string;
+  winnerRule: 'FIRST_PERFECT_SCORE';
+  status: RewardChallengeStatus;
+  fundingStatus: RewardFundingStatus;
+  endsAtMs: number;
+  provisionalWinnerUserId?: string | null;
+  confirmedWinnerUserId?: string | null;
+}
+
 export type UserRole = 'PARTICIPANT' | 'CREATOR' | 'REVIEWER' | 'MODERATOR' | 'ADMIN';
 
 export type DifficultyLevel = 'FOUNDATIONAL' | 'INTERMEDIATE' | 'ADVANCED' | 'EXPERT';
