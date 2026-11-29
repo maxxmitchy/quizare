@@ -44,22 +44,22 @@ const QuizareShell: React.FC = () => {
     <div className="min-h-screen flex w-full min-w-0 flex-col overflow-x-clip bg-[#FAFAFB] text-[#0F1115] dark:bg-[#090A0D] dark:text-[#F4F5F7]">
       <Navbar />
 
-      <Suspense fallback={<div className="flex min-h-[55vh] flex-1 items-center justify-center text-sm text-neutral-500 dark:text-neutral-400"><span className="inline-flex items-center gap-3"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Loading your arena…</span></div>}>
+      <Suspense fallback={<div className="flex min-h-[55vh] flex-1 items-center justify-center text-sm text-neutral-500 dark:text-neutral-400"><span className="inline-flex items-center gap-3"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Loading QUIZARE…</span></div>}>
         <div className="min-w-0 w-full flex-1">
           {blockedView ? (
             <main className="mx-auto flex min-h-[60vh] max-w-[720px] flex-col items-center justify-center px-5 py-16 text-center">
               <div className="rounded-full border border-[#F3B76B]/30 bg-[#F3B76B]/10 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.15em] text-[#8A592A]">QUIZARE access check</div>
-              <h1 className="mt-4 text-[24px] font-semibold leading-tight tracking-tight text-[#172D29] sm:mt-5 sm:text-4xl dark:text-white">
+              <h1 className="mt-4 text-[24px] font-semibold leading-tight tracking-tight text-[#172D29] sm:mt-5 sm:text-[24px] dark:text-white">
                 {!authReady ? 'Checking your access…' : accessReason === 'AUTH_REQUIRED' ? 'Sign in to continue' : accessReason === 'EMAIL_VERIFICATION_REQUIRED' ? 'Verify your email to continue' : 'This area is not available to your account'}
               </h1>
               <p className="mt-2 max-w-md text-[12px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400">
-                {!authReady ? 'We are confirming your account and permissions.' : activeView === 'live-arena' && !hasLiveRegistration ? 'You need a valid registration for this competition before entering the live match.' : 'Your account does not currently have permission to open this workspace.'}
+                {!authReady ? 'We are confirming your account and permissions.' : activeView === 'live-arena' && !hasLiveRegistration ? 'A valid challenge registration is required before you can enter the live activity.' : 'Your account does not currently have permission to open this workspace.'}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 {authReady && (!isFirebaseAuthenticated || accessReason === 'EMAIL_VERIFICATION_REQUIRED') && (
                   <button type="button" onClick={() => setAuthModalOpen(true)} className="rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in / verify email</button>
                 )}
-                <button type="button" onClick={() => navigate('discover')} className="rounded-xl border border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">Return to Arena</button>
+                <button type="button" onClick={() => navigate('discover')} className="rounded-xl border border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">Return to Discover</button>
               </div>
             </main>
           ) : (
