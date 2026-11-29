@@ -145,6 +145,25 @@ export function validateRewardChallengeConfig(
   };
 }
 
+/** A Reward Challenge accepts attempts only while funded and inside its live window.
+ * WINNER_PENDING_VERIFICATION remains open so later perfect-score candidates are retained.
+ */
+export function isRewardParticipationOpen(input: {
+  challengeType: unknown;
+  challengeStatus: unknown;
+  fundingStatus: unknown;
+  endsAtMs: unknown;
+  nowMs: number;
+}): boolean {
+  if (input.challengeType !== "REWARD") return true;
+  const endsAtMs = Number(input.endsAtMs);
+  return ["LIVE", "WINNER_PENDING_VERIFICATION"].includes(String(input.challengeStatus))
+    && input.fundingStatus === "VERIFIED"
+    && Number.isSafeInteger(endsAtMs) && endsAtMs > 0
+    && Number.isSafeInteger(input.nowMs) && input.nowMs > 0
+    && input.nowMs <= endsAtMs;
+}
+
 /** Assign an ordinal only to the final answer of an eligible, funded challenge. */
 export function allocateRewardAcceptanceOrdinal(input: {
   challengeType: unknown;
