@@ -235,7 +235,9 @@ resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next
       tx.update(resultRef, { completionStatus: "DISQUALIFIED", moderatorDecision: "DISQUALIFIED", moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       tx.update(attemptRef, { status: "DISQUALIFIED", updatedAt: FieldValue.serverTimestamp() });
       tx.update(candidateRef, { reviewStatus: "DISQUALIFIED", reviewedBy: uid, reviewNote: note, reviewedAt: FieldValue.serverTimestamp() });
-      const candidates = candidatesSnapshot.docs.map((item) => item.data() as RewardQualifier);
+      const candidates = candidatesSnapshot.docs
+        .filter((item) => item.data().reviewStatus !== "DISQUALIFIED")
+        .map((item) => item.data() as RewardQualifier);
       const promoted = promoteNextRewardQualifier(disqualified, candidates, [attemptId], now);
       if (!promoted) throw Object.assign(new Error("Unable to reopen the reward claim after disqualification."), { status: 409, code: "REWARD_REOPEN_FAILED" });
       tx.update(claimRef, { ...promoted, reviewedBy: uid, reviewNote: note, updatedAt: FieldValue.serverTimestamp() });
