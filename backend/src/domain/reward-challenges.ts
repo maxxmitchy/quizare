@@ -279,6 +279,7 @@ export function reopenRewardClaimAfterDisqualification(claim: RewardClaim): Rewa
     confirmedWinnerAttemptId: null,
     reservedAtMs: null,
     confirmedAtMs: null,
+    provisionalWinnerOrdinal: null,
   };
 }
 
