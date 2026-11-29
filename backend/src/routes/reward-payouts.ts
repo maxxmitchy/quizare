@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
@@ -44,7 +44,13 @@ const audit = (uid: string, action: string, quizId: string, summary: string) => 
 rewardPayoutRouter.get("/admin/reward-payouts", async (req, res, next) => {
   try {
     if (!isAdmin(req)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required to view the Reward Challenge payout queue.");
-    const challenges = await adminDb.collection("quizzes").where("challengeType", "==", "REWARD").limit(100).get();
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? "100"), 10);
+    const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 100;
+    const cursor = clean(req.query.cursor, 128);
+    let challengeQuery = adminDb.collection("quizzes").where("challengeType", "==", "REWARD")
+      .orderBy(FieldPath.documentId()).limit(pageSize);
+    if (cursor) challengeQuery = challengeQuery.startAfter(cursor);
+    const challenges = await challengeQuery.get();
     const rows = await Promise.all(challenges.docs.map(async (quizDoc) => {
       const quiz = quizDoc.data();
       const quizId = quizDoc.id;
@@ -82,7 +88,8 @@ rewardPayoutRouter.get("/admin/reward-payouts", async (req, res, next) => {
         } : null,
       };
     }));
-    return res.json({ payouts: rows.filter((item): item is NonNullable<typeof item> => item !== null) });
+    return res.json({ payouts: rows.filter((item): item is NonNullable<typeof item> => item !== null),
+      nextCursor: challenges.size === pageSize ? challenges.docs[challenges.docs.length - 1]?.id ?? null : null });
   } catch (error) { next(error); }
 });
 
