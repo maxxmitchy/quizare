@@ -142,6 +142,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [categories] = useState<Category[]>(OFFICIAL_CATEGORIES);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const [quizDiscoveryStatus, setQuizDiscoveryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [questionsByQuiz, setQuestionsByQuiz] = useState<Record<string, QuizQuestionPublic[]>>({});
   const [answerKeysByQuiz, setAnswerKeysByQuiz] = useState<Record<string, QuizAnswerKey[]>>({});
   const [registrations, setRegistrations] = useState<QuizRegistration[]>([]);
