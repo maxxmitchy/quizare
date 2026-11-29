@@ -135,3 +135,19 @@ Never put these credentials in Vite variables, frontend source, Firebase client 
 ## Operational next step
 
 Run the repository test suite. Then use TransactPay's sandbox dashboard credentials only in a local secret file ignored by Git or in a protected development secret manager. Exercise the sandbox client and inspect provider responses with test values only. Do not enable live mode.
+
+
+## Phase 5E — Winner beneficiary and payout controls
+
+The sandbox-only payout API is mounted under `/v1`:
+
+- `GET /quizzes/:quizId/reward-payout`: the confirmed winner or an administrator can view the payout state and a masked beneficiary summary.
+- `POST /quizzes/:quizId/reward-payout/beneficiary`: only the moderator-confirmed winner can submit a Nigerian bank code and 10-digit account number. The backend performs TransactPay name enquiry and stores the verified details in the backend-only `reward_payout_private` collection. The API returns the account name and last four digits only.
+- `POST /quizzes/:quizId/reward-payout/release`: administrator-only. It requires the confirmed winner, exact full reward amount, verified funding and a verified beneficiary. A unique payout intent is written before the provider call. One payout record per challenge prevents a second transfer request.
+- `POST /quizzes/:quizId/reward-payout/requery`: administrator-only. It checks the stored client reference against TransactPay's response, and requires exact provider reference, NGN amount and currency before it can mark the challenge paid.
+
+Payout initiation acknowledgement is recorded as `PROCESSING`, never `PAID`. An exception or unknown provider response is recorded as `RECONCILIATION_REQUIRED`; the endpoint will not issue a second transfer. Only a successful provider requery with exact response identity, amount and currency marks the claim `SETTLED` and the challenge `PAID`. A definitive failed status is recorded without an automatic retry.
+
+Full beneficiary account details are held only in a backend-only Firestore collection. Firestore rules explicitly deny browser reads and writes to both the private beneficiary and payout collections. The public API never returns a full account number. Administrator payout release is stricter than winner review: a moderator role alone cannot release money.
+
+This is still a sandbox control path, not a live payout service. TransactPay's public requery response fields must include the matching client reference, provider reference, amount and currency for automated settlement; if any are absent, QUIZARE deliberately leaves the payout in reconciliation. Confirm this response contract with the merchant account before production. Webhooks remain untrusted because a documented signature-verification contract is still outstanding.
