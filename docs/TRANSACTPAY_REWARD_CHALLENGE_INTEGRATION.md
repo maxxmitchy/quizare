@@ -70,6 +70,29 @@ The public docs describe a refund endpoint at `POST /payment/order/refund`, auth
 
 The sandbox client is disabled by default. It requires explicit `TRANSACTPAY_ENABLED=true`, sandbox public and secret keys, and the account-specific RSA encryption public key. It rejects live mode and any attempt to set `TRANSACTPAY_LIVE_MONEY_ENABLED=true`.
 
+## QUIZARE funding attempt API
+
+The sandbox-only backend exposes two creator-authenticated endpoints:
+
+- `POST /v1/quizzes/:quizId/reward-funding/checkout`
+  - Requires a verified Firebase identity and an `Idempotency-Key` header.
+  - Only the creator of an approved Reward Challenge in `AWAITING_FUNDING` may use it.
+  - Creates a unique payment-attempt record under `reward_funding/{quizId}/attempts/{attemptId}` before contacting TransactPay.
+  - Uses the creator's verified profile name, email and phone; the browser cannot supply or override the payment amount or customer identity.
+  - Returns the hosted checkout URL and attempt ID. Repeating the same idempotency key returns the same checkout attempt.
+  - A second concurrent checkout is blocked while an earlier attempt is awaiting payment.
+- `POST /v1/quizzes/:quizId/reward-funding/attempts/:attemptId/verify`
+  - Calls TransactPay's server-to-server encrypted order-status endpoint.
+  - Requires an exact match on merchant reference, NGN amount in kobo and currency.
+  - Only an exact provider-confirmed successful status updates the funding ledger and the challenge's `fundingStatus` to `VERIFIED`.
+  - Pending status remains pending. Missing/mismatched provider fields or ambiguous outcomes require reconciliation.
+  - A previously ambiguous attempt can be rechecked and resolved by a later definitive provider status.
+  - This endpoint does not activate the challenge or bypass moderator approval.
+
+Attempt references are distinct from the parent funding obligation. Unknown checkout-creation outcomes lock further attempts and return the attempt ID so operations can reconcile the original provider order. Do not manually change the funding state in Firestore.
+
+Set `QUIZARE_REWARD_RETURN_URL` to an HTTPS URL whose origin is included in `CORS_ORIGINS`. The return page should ask the authenticated creator to verify the specific attempt; the redirect itself is never proof of payment.
+
 ## Environment variables (server-side only)
 
 ```dotenv
