@@ -89,9 +89,11 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
           } satisfies RewardClaim);
         }
         tx.update(ref, {
+          status: "COMPLETED",
           "rewardChallenge.status": "EXPIRED",
           "rewardChallenge.expiredAt": FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
+          updatedAtMs: nowMs,
         });
         return "EXPIRED";
       });
