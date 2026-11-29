@@ -84,7 +84,7 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
           if (quiz.status !== "COMPLETED") {
             tx.update(ref, { status: "COMPLETED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs });
             tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_CHALLENGE_CLOSED_FOR_CANDIDATE_RECONCILIATION", snapshot.id,
-              "Participation closed after expiry, but orphaned perfect-score candidate records require reconciliation before any refund."));
+              "Participation closed after expiry, but unresolved perfect-score candidate history or claim state requires reconciliation before any refund."));
           }
           return "PROTECTED";
         }
