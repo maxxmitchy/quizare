@@ -129,7 +129,7 @@ export class TransactPaySandboxClient {
   }): Promise<{ accountNumber: string; bankCode: string; accountName: string }> {
     this.requireEnabled();
     if (!this.config.encryptionPublicKeyPem) throw new Error("TRANSACTPAY_ENCRYPTION_PUBLIC_KEY is required for account name enquiry.");
-    if (!/^\\d{10}$/.test(input.accountNumber) || !/^\\d{6}$/.test(input.bankCode)) {
+    if (!/^\d{10}$/.test(input.accountNumber) || !/^\d{6}$/.test(input.bankCode)) {
       throw new Error("A 10-digit Nigerian account number and six-digit bank code are required.");
     }
     const encrypted = encryptTransactPayPayload({
