@@ -92,6 +92,34 @@ test('allows the demo project only with the explicit non-production E2E flag', (
   assert.equal(result.useEmulators, true);
 });
 
+test('allows a dedicated non-production Firebase project only in an explicit staging build', () => {
+  const stagingEnv = {
+    ...VALID_ENV,
+    VITE_QUIZARE_ENV: 'staging',
+    VITE_FIREBASE_AUTH_DOMAIN: 'quizare-staging.firebaseapp.com',
+    VITE_FIREBASE_PROJECT_ID: 'quizare-staging',
+    VITE_FIREBASE_STORAGE_BUCKET: 'quizare-staging.firebasestorage.app',
+    MODE: 'staging',
+  };
+  assert.equal(getValidatedFirebaseClientConfig(stagingEnv).firebaseConfig.projectId, 'quizare-staging');
+  assert.throws(
+    () => getValidatedFirebaseClientConfig({ ...stagingEnv, MODE: 'production' }),
+    /requires a Vite staging build/
+  );
+  assert.throws(
+    () => getValidatedFirebaseClientConfig({ ...stagingEnv, VITE_FIREBASE_PROJECT_ID: 'quizare-prod' }),
+    /dedicated Firebase project/
+  );
+  assert.throws(
+    () => getValidatedFirebaseClientConfig({ ...stagingEnv, VITE_FIREBASE_PROJECT_ID: 'demo-quizare' }),
+    /dedicated Firebase project/
+  );
+  assert.throws(
+    () => getValidatedFirebaseClientConfig({ ...stagingEnv, VITE_QUIZARE_ENV: undefined }),
+    /VITE_QUIZARE_ENV=staging/
+  );
+});
+
 test('rejects the demo project without the explicit E2E flag', () => {
   assert.throws(
     () => getValidatedFirebaseClientConfig({ ...VALID_ENV, VITE_FIREBASE_PROJECT_ID: 'demo-quizare' }),
