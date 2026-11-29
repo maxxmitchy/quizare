@@ -5,7 +5,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
-import { considerRewardQualifier, type RewardClaim } from "../domain/reward-challenges.js";
+import { allocateRewardAcceptanceOrdinal, considerRewardQualifier, type RewardClaim } from "../domain/reward-challenges.js";
 import { canParticipantViewResult } from "../domain/result-visibility.js";
 import { resolveQuestionTimerSeconds } from "../domain/quiz-lifecycle.js";
 import { attemptCollectionName, hasAdminPreviewAccess, isAdminPreviewAttemptId } from "../domain/admin-preview.js";
@@ -256,19 +256,16 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       const responseMs = selectedOptionIndex === -1 ? timerMs : Math.min(timerMs, elapsedMs);
       const submittedAtMs = Date.now();
       const rewardChallenge = quizSnapshot.data()?.rewardChallenge;
-      const rewardAccepting = attempt.isAdminPreview !== true
-        && quizSnapshot.data()?.challengeType === "REWARD"
-        && ["LIVE", "WINNER_PENDING_VERIFICATION"].includes(String(rewardChallenge?.status))
-        && rewardChallenge?.fundingStatus === "VERIFIED"
-        && Number.isSafeInteger(Number(rewardChallenge?.endsAtMs))
-        && submittedAtMs <= Number(rewardChallenge.endsAtMs);
-      const acceptedSubmissionCount = Number(rewardChallenge?.acceptedSubmissionCount ?? 0);
-      const rewardAcceptedOrdinal = rewardAccepting
-        && index + 1 >= order.length
-        && Number.isSafeInteger(acceptedSubmissionCount)
-        && acceptedSubmissionCount >= 0
-        ? acceptedSubmissionCount + 1
-        : null;
+      const rewardAcceptedOrdinal = allocateRewardAcceptanceOrdinal({
+        challengeType: quizSnapshot.data()?.challengeType,
+        challengeStatus: rewardChallenge?.status,
+        fundingStatus: rewardChallenge?.fundingStatus,
+        endsAtMs: rewardChallenge?.endsAtMs,
+        acceptedSubmissionCount: rewardChallenge?.acceptedSubmissionCount,
+        isAdminPreview: attempt.isAdminPreview === true,
+        isFinalSubmission: index + 1 >= order.length,
+        acceptedAtMs: submittedAtMs,
+      });
       tx.create(answerRef, {
         id: answerRef.id,
         attemptId: attemptRef.id,
