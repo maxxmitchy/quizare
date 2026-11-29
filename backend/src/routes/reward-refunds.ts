@@ -64,7 +64,7 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
         const quiz = freshQuiz.data()!;
         const reward = quiz.rewardChallenge ?? {};
         const endsAtMs = Number(reward.endsAtMs);
-        if (!["LIVE", "WINNER_PENDING_VERIFICATION"].includes(String(reward.status))
+        if (reward.status !== "LIVE"
           || !Number.isSafeInteger(endsAtMs) || nowMs <= endsAtMs
           || reward.fundingStatus !== "VERIFIED" || fundingSnapshot.data()?.status !== "VERIFIED") return "SKIPPED";
         const claim = claimSnapshot.exists ? claimSnapshot.data() as RewardClaim : null;
