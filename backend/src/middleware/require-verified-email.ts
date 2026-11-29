@@ -6,7 +6,7 @@ export const requireVerifiedEmail: RequestHandler = (req, res, next) => {
     return;
   }
   if (req.firebaseUser.email_verified !== true) {
-    res.status(403).json({ error: { code: "EMAIL_VERIFICATION_REQUIRED", message: "Verify your email before accessing production competition workflows." } });
+    res.status(403).json({ error: { code: "EMAIL_VERIFICATION_REQUIRED", message: "Verify your email before accessing protected competition workflows." } });
     return;
   }
   next();
