@@ -170,7 +170,7 @@ export const DiscoveryView: React.FC = () => {
             <h1 className="mt-2 type-page-title">Find a knowledge challenge.</h1>
             <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400 sm:text-sm">Explore professional knowledge challenges and find opportunities to take part.</p>
           </div>
-          <button type="button" onClick={() => navigate('create')} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-bold text-white shadow-lg shadow-[#172D29]/10 transition hover:bg-[#29483F] dark:bg-[#F3B76B] dark:text-[#172D29]"><Sparkles className="h-4 w-4" />Create quiz</button>
+          <button type="button" onClick={() => navigate('create')} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-bold text-white shadow-lg shadow-[#172D29]/10 transition hover:bg-[#29483F] dark:bg-[#F3B76B] dark:text-[#172D29]"><Sparkles className="h-4 w-4" />Create challenge</button>
         </header>
 
         {featured ? (
