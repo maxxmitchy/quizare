@@ -757,15 +757,15 @@ export const CreatorWorkspace: React.FC = () => {
                 {editConflict && <div role="alert" className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"><p className="font-semibold">This draft changed elsewhere</p><p className="mt-1 leading-relaxed">{editError || 'A newer revision exists. Your unsaved edits remain on screen but cannot overwrite it.'}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => void reloadLatestQuestionSet()} disabled={editingBusy} className="min-h-9 rounded-lg bg-[#172D29] px-3 font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">Reload latest saved version</button><button type="button" onClick={cancelQuestionSetEdit} className="min-h-9 rounded-lg border border-amber-400/60 px-3 font-semibold">Discard my edits</button></div></div>}
                 {editingQuizId && editError && !editConflict && <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300">{editError}</div>}
                 {editingQuizId ? (
-                  <details className="mb-5 overflow-hidden rounded-2xl border border-[#D9C6AB] bg-white dark:border-[#F3B76B]/20 dark:bg-[#111713]">
+                  <details className="group mb-5 overflow-hidden rounded-2xl border border-[#D9C6AB] bg-white dark:border-[#F3B76B]/20 dark:bg-[#111713]">
                     <summary className="flex cursor-pointer list-none items-start gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
                       <div className="min-w-0 flex-1">
                         <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">DRAFT / QUESTION SET</p>
                         <h2 className="mt-2 text-[21px] font-semibold leading-tight tracking-tight text-[#172D29] sm:text-2xl dark:text-white">Revise your questions.</h2>
                         <p className="mt-2 max-w-2xl text-[13px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400">Only the question set will change. Competition settings and assigned oversight remain untouched. Your changes are saved as a new revision.</p>
-                        <p className="mt-3 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{questions.length} question{questions.length === 1 ? '' : 's'} currently in this set <span className="mx-1 text-neutral-300">·</span> <span className="text-[#8A592A] dark:text-[#F3B76B]">Tap to { 'expand' } question tools</span></p>
+                        <p className="mt-3 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{questions.length} question{questions.length === 1 ? '' : 's'} currently in this set <span className="mx-1 text-neutral-300">·</span> <span className="text-[#8A592A] dark:text-[#F3B76B]">Tap to expand question tools</span></p>
                       </div>
-                      <ChevronDown className="mt-1 h-5 w-5 shrink-0 text-neutral-500 transition-transform duration-200 group-open:rotate-180 [[open]_&]:rotate-180" />
+                      <ChevronDown className="mt-1 h-5 w-5 shrink-0 text-neutral-500 transition-transform duration-200 group-open:rotate-180 group-open:rotate-180" />
                     </summary>
                     <div className="border-t border-neutral-100 p-3 dark:border-white/[0.06] sm:p-5">
                       <MasterQuestionPicker selectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} onAdd={addMasterQuestions} showToast={showToast} />
