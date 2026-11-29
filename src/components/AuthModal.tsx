@@ -88,7 +88,7 @@ export const AuthModal: React.FC = () => {
               {currentUser ? 'Account & Session' : `Sign in to ${BRAND_CONFIG.appName}`}
             </h2>
             <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-              Secure Firebase Authentication
+              Secure account access
             </p>
           </div>
           <button
@@ -138,11 +138,11 @@ export const AuthModal: React.FC = () => {
                   @{currentUser.handle} · {currentUser.roles.join(', ')}
                 </p>
                 <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                  Connected via Firebase Authentication
+                  Secure account connection active
                 </p>
                 {isFirebaseAuthenticated && currentUser.email && (
                   <p className={`mt-1 text-xs ${currentUser.emailVerified ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
-                    {currentUser.emailVerified ? 'Email verified' : 'Email verification required for competitions'}
+                    {currentUser.emailVerified ? 'Email verified' : 'Verify your email to participate in challenges'}
                   </p>
                 )}
               </div>
@@ -154,7 +154,7 @@ export const AuthModal: React.FC = () => {
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
               >
-                View Profile
+                Open Dashboard
               </button>
               <button
                 type="button"
