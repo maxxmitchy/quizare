@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
-import { fetchResultReviewWorkspace, reviewParticipantResult } from '../services/quizareApi';
+import { fetchResultReviewWorkspace, reviewParticipantResult, reviewRewardChallengeWinner, type ApiResultReviewWorkspace } from '../services/quizareApi';
 import type { QuestionFlag } from '../types/domain';
 
 type FairPlayQueueItem = {
@@ -39,6 +39,9 @@ export const ReviewModerationView: React.FC = () => {
   const [fairPlayError, setFairPlayError] = useState('');
   const [fairPlayDecisionNotes, setFairPlayDecisionNotes] = useState<Record<string, string>>({});
   const [fairPlayDecisionBusy, setFairPlayDecisionBusy] = useState<string | null>(null);
+  const [rewardWorkspaces, setRewardWorkspaces] = useState<Record<string, ApiResultReviewWorkspace>>({});
+  const [rewardReviewNotes, setRewardReviewNotes] = useState<Record<string, string>>({});
+  const [rewardReviewBusy, setRewardReviewBusy] = useState<string | null>(null);
 
   const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
   const isGlobalModerator = isAdmin || (currentUser?.roles.includes('MODERATOR') ?? false);
@@ -89,6 +92,49 @@ export const ReviewModerationView: React.FC = () => {
   }, [isFirebaseAuthenticated, completedModerationQuizIds]);
 
   const fairPlayQueue = trustedFairPlayCases;
+
+  const rewardModerationQuizIds = moderationQueue
+    .filter((quiz) => quiz.challengeType === 'REWARD' && quiz.rewardChallenge)
+    .map((quiz) => quiz.id)
+    .sort()
+    .join(',');
+
+  useEffect(() => {
+    if (!isFirebaseAuthenticated || !rewardModerationQuizIds) {
+      setRewardWorkspaces({});
+      return;
+    }
+    let active = true;
+    const ids = rewardModerationQuizIds.split(',');
+    void Promise.all(ids.map(async (quizId) => [quizId, await fetchResultReviewWorkspace(quizId)] as const))
+      .then((entries) => {
+        if (active) setRewardWorkspaces(Object.fromEntries(entries));
+      })
+      .catch((error: unknown) => {
+        if (active) showToast(error instanceof Error ? error.message : 'Unable to load Reward Challenge winner review.', 'error');
+      });
+    return () => { active = false; };
+  }, [isFirebaseAuthenticated, rewardModerationQuizIds, showToast]);
+
+  const handleRewardWinnerDecision = async (quizId: string, decision: 'CONFIRM' | 'DISQUALIFIED') => {
+    const note = (rewardReviewNotes[quizId] ?? '').trim();
+    if (note.length < 8) {
+      showToast('Record at least 8 characters explaining the winner decision.', 'error');
+      return;
+    }
+    setRewardReviewBusy(quizId);
+    try {
+      const result = await reviewRewardChallengeWinner(quizId, decision, note);
+      const workspace = await fetchResultReviewWorkspace(quizId);
+      setRewardWorkspaces((previous) => ({ ...previous, [quizId]: workspace }));
+      setRewardReviewNotes((previous) => ({ ...previous, [quizId]: '' }));
+      showToast(result.message, 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to save the Reward Challenge winner decision.', 'error');
+    } finally {
+      setRewardReviewBusy(null);
+    }
+  };
 
   useEffect(() => {
     if (moderationQueue.length > 0 && !hasReviewerRole && reviewQueue.length === 0) {
@@ -356,6 +402,81 @@ export const ReviewModerationView: React.FC = () => {
                   {quiz.status.replace(/_/g, ' ')}
                 </span>
               </div>
+
+              {quiz.challengeType === 'REWARD' && quiz.rewardChallenge && (() => {
+                const workspace = rewardWorkspaces[quiz.id];
+                const claim = workspace?.rewardClaim;
+                const candidates = workspace?.rewardCandidates ?? [];
+                const currentCandidate = candidates.find((candidate) => candidate.attemptId === claim?.provisionalWinnerAttemptId);
+                const busy = rewardReviewBusy === quiz.id;
+                const note = rewardReviewNotes[quiz.id] ?? '';
+                return (
+                  <section className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold text-amber-900 dark:text-amber-300">Reward Challenge · Single-winner review</p>
+                        <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-200">
+                          {formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)} · First perfect score wins
+                        </p>
+                      </div>
+                      <span className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+                        {claim ? claim.status.replace(/_/g, ' ') : 'No qualifying claim'}
+                      </span>
+                    </div>
+                    {!workspace ? (
+                      <p className="text-xs text-neutral-500">Loading accepted perfect-score candidates…</p>
+                    ) : (
+                      <>
+                        <p className="text-xs text-neutral-600 dark:text-neutral-300">
+                          {candidates.length} qualifying perfect-score candidate(s) retained in server-accepted order.
+                          {claim?.provisionalWinnerAttemptId ? ' The current provisional winner requires a human decision.' : ' No provisional winner is currently awaiting review.'}
+                        </p>
+                        {candidates.length > 0 && (
+                          <ol className="space-y-1.5">
+                            {candidates.map((candidate, index) => (
+                              <li key={candidate.attemptId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200/70 bg-white/80 px-3 py-2 text-xs dark:border-amber-900/50 dark:bg-neutral-950/40">
+                                <span className="min-w-0 text-neutral-800 dark:text-neutral-200">
+                                  <strong>{index + 1}. {candidate.userName}</strong>
+                                  <span className="ml-2 text-neutral-500">Accepted #{candidate.acceptedOrdinal}</span>
+                                  {candidate.attemptId === claim?.provisionalWinnerAttemptId && <span className="ml-2 font-semibold text-amber-700 dark:text-amber-300">Provisional winner</span>}
+                                </span>
+                                <span className="text-neutral-500">{candidate.reviewStatus ?? candidate.completionStatus ?? 'Awaiting review'}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                        {claim?.status === 'RESERVED' && currentCandidate && (
+                          <div className="space-y-2 border-t border-amber-200 pt-3 dark:border-amber-900/60">
+                            <p className="text-xs text-neutral-700 dark:text-neutral-200">
+                              Review <strong>{currentCandidate.userName}</strong> against the attempt record and any FairPlay evidence before deciding.
+                            </p>
+                            <textarea
+                              aria-label={`Reward winner review note for ${quiz.title}`}
+                              value={note}
+                              onChange={(event) => setRewardReviewNotes((previous) => ({ ...previous, [quiz.id]: event.target.value }))}
+                              rows={2}
+                              maxLength={1000}
+                              placeholder="Record the evidence reviewed and the reason for your decision…"
+                              className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-neutral-950 dark:text-white"
+                            />
+                            <div className="flex flex-wrap gap-2">
+                              <button type="button" disabled={busy || rewardReviewBusy !== null || note.trim().length < 8} onClick={() => void handleRewardWinnerDecision(quiz.id, 'CONFIRM')} className="rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-40">
+                                {busy ? 'Saving…' : 'Verify & confirm winner'}
+                              </button>
+                              <button type="button" disabled={busy || rewardReviewBusy !== null || note.trim().length < 8} onClick={() => void handleRewardWinnerDecision(quiz.id, 'DISQUALIFIED')} className="rounded-lg border border-red-300 px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 disabled:opacity-40">
+                                Disqualify & promote next
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        {claim?.status === 'CONFIRMED' && (
+                          <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Winner verified. Payment remains pending payout integration.</p>
+                        )}
+                      </>
+                    )}
+                  </section>
+                );
+              })()}
 
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
