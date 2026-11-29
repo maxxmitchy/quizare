@@ -213,6 +213,17 @@ export interface ApiResultReviewWorkspace {
     id: string; title: string; status: QuizStatus; moderatorId: string;
     questionCount: number; currency: string; tieBreakerRule: string;
   };
+  rewardClaim: {
+    status: string; amountMinor: number; currency: string;
+    provisionalWinnerUserId: string | null; provisionalWinnerAttemptId: string | null;
+    confirmedWinnerUserId: string | null; confirmedWinnerAttemptId: string | null;
+    provisionalWinnerOrdinal?: number | null; candidateCount?: number;
+  } | null;
+  rewardCandidates: {
+    id: string; attemptId: string; userId: string; userName: string;
+    acceptedOrdinal: number; acceptedAtMs: number; score: number;
+    correctCount: number; totalQuestions: number; completionStatus?: string; reviewStatus?: string;
+  }[];
   attempts: { id: string; userId: string; status: string; focusLossCount: number; startedAtMs: number; completedAtMs?: number }[];
   results: ApiModerationResult[];
   registrationsCount: number;
@@ -245,6 +256,16 @@ export async function closeCompetitionForResults(quizId: string): Promise<{ mess
 
 export async function reviewParticipantResult(quizId: string, attemptId: string, decision: "CLEARED" | "DISQUALIFIED", note: string): Promise<{ message: string; completionStatus: string }> {
   return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/attempts/${encodeURIComponent(attemptId)}/review`, {
+    method: "POST", body: JSON.stringify({ decision, note }),
+  });
+}
+
+export async function reviewRewardChallengeWinner(
+  quizId: string,
+  decision: "CONFIRM" | "DISQUALIFIED",
+  note: string,
+): Promise<{ message: string; status: string; winnerAttemptId: string; promotedAttemptId: string | null }> {
+  return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/reward-claim/review`, {
     method: "POST", body: JSON.stringify({ decision, note }),
   });
 }
