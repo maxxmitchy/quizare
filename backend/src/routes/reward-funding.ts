@@ -103,7 +103,7 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/checkout", async (req:
       : null;
     if (!customer) return fail(res, 422, "CREATOR_PAYMENT_PROFILE_INCOMPLETE", "Add your full name, email and mobile number to your QUIZARE profile before funding this reward.");
 
-    const idempotencyId = createHash("sha256").update(`${uid}:${idempotencyKey}`).digest("hex");
+    const idempotencyId = createHash("sha256").update(`${uid}:${quizId}:${idempotencyKey}`).digest("hex");
     const idempotencyRef = adminDb.collection("reward_funding_idempotency").doc(idempotencyId);
     const fundingRef = adminDb.collection("reward_funding").doc(quizId);
     const attemptId = randomUUID().replace(/-/g, "");
