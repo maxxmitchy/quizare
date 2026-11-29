@@ -15,7 +15,6 @@ const create = () => {
     amountMinor: 250_000, currency: "NGN", challengeStatus: "AWAITING_FUNDING",
     fundingStatus: "PENDING", nowMs: 1_000,
   });
-  assert.equal(result.ok, true);
   if (result.ok === false) throw new Error(result.message);
   return result.value;
 };
@@ -24,7 +23,6 @@ const checkout = () => {
   const result = markRewardCheckoutCreated(create(), {
     checkoutUrl: "https://checkout.transactpay.ai/session/abc", nowMs: 1_100,
   });
-  assert.equal(result.ok, true);
   if (result.ok === false) throw new Error(result.message);
   return result.value;
 };
