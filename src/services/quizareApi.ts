@@ -955,3 +955,25 @@ export async function searchMasterQuestions(params: {
   Object.entries(params).forEach(([key, value]) => { if (value !== undefined && value !== "") query.set(key, String(value)); });
   return apiRequest("/v1/master-questions/search?" + query.toString());
 }
+
+
+export interface ApiRewardReconciliationRow {
+  quizId: string; title: string; challengeStatus: string; rewardStatus: string;
+  expectedAmountMinor: number | null; currency: string;
+  funding: null | { status: string; amountMinor: number | null; currency: string; provider: string; referencePresent: boolean };
+  claim: null | { status: string; winnerPresent: boolean };
+  refund: null | { status: string; amountMinor: number | null };
+  payout: null | { status: string; amountMinor: number | null };
+  issues: string[];
+}
+export interface ApiRewardReconciliationPage {
+  rows: ApiRewardReconciliationRow[];
+  scanned: number; issueCount: number; cleanCount: number;
+  totalsByCurrency: Record<string, { challengeCount: number; expectedAmountMinor: number }>;
+  nextCursor: string | null; scope: "CURRENT_PAGE_ONLY"; readOnly: true;
+}
+export async function fetchAdminRewardReconciliation(cursor?: string | null): Promise<ApiRewardReconciliationPage> {
+  const params = new URLSearchParams({ limit: "100" });
+  if (cursor) params.set("cursor", cursor);
+  return apiRequest<ApiRewardReconciliationPage>(`/v1/admin/reward-reconciliation?${params.toString()}`);
+}
