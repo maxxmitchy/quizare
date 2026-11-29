@@ -78,7 +78,7 @@ The sandbox-only backend exposes two creator-authenticated endpoints:
   - Requires a verified Firebase identity and an `Idempotency-Key` header.
   - Only the creator of an approved Reward Challenge in `AWAITING_FUNDING` may use it.
   - Creates a unique payment-attempt record under `reward_funding/{quizId}/attempts/{attemptId}` before contacting TransactPay.
-  - Uses the creator's verified profile name, email and phone; the browser cannot supply or override the payment amount or customer identity.
+  - Uses the creator's verified profile name and email, plus a mobile number supplied at checkout; the browser cannot supply or override the payment amount or verified profile identity.
   - Returns the hosted checkout URL and attempt ID. Repeating the same idempotency key returns the same checkout attempt.
   - A second concurrent checkout is blocked while an earlier attempt is awaiting payment.
 - `POST /v1/quizzes/:quizId/reward-funding/attempts/:attemptId/verify`
