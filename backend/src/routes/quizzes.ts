@@ -279,20 +279,34 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       });
     }
 
-    // Question IDs are stable identities, not reusable slots. Retained IDs remain
-    // stable; new IDs stay new even when another question is removed.
-    const retainedIds = new Set<string>();
-    const reconciledQuestions = nextQuestions.map((item) => {
-      const questionId = item.publicQuestion.id;
-      if (retainedIds.has(questionId)) {
+    // Keep existing question IDs stable. When a question is removed and a new
+    // one is added in the same edit, reuse the removed ID for that new question.
+    // This bounds transaction writes to max(previousCount, nextCount) per
+    // collection, even when a creator replaces a full 200-question set.
+    const submittedIds = new Set<string>();
+    for (const item of nextQuestions) {
+      const submittedId = item.publicQuestion.id;
+      if (submittedIds.has(submittedId)) {
         throw Object.assign(new Error("Question IDs must be unique within an edited question set."), {
           status: 400,
           code: "DUPLICATE_QUESTION_ID",
         });
       }
-      retainedIds.add(questionId);
+      submittedIds.add(submittedId);
+    }
+    const previousIds = new Set(existingQuestions.docs.map((item) => item.id));
+    const claimedPreviousIds = new Set(Array.from(submittedIds).filter((id) => previousIds.has(id)));
+    const reusablePreviousIds = existingQuestions.docs
+      .map((item) => item.id)
+      .filter((id) => !claimedPreviousIds.has(id));
+    let reusableIdIndex = 0;
+    const reconciledQuestions = nextQuestions.map((item) => {
+      const submittedId = item.publicQuestion.id;
+      const questionId = previousIds.has(submittedId)
+        ? submittedId
+        : (reusablePreviousIds[reusableIdIndex++] ?? submittedId);
       return {
-        publicQuestion: item.publicQuestion,
+        publicQuestion: { ...item.publicQuestion, id: questionId },
         answerKey: { ...item.answerKey, questionId },
       };
     });
