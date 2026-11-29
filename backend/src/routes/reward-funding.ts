@@ -36,7 +36,7 @@ const sandboxClient = (): TransactPaySandboxClient => {
   return new TransactPaySandboxClient(process.env);
 };
 
-const resolveReturnUrl = (): string => {
+const resolveReturnUrl = (quizId: string, attemptId: string): string => {
   const configured = asText(process.env.QUIZARE_REWARD_RETURN_URL, 500);
   if (!configured) throw Object.assign(new Error("Reward checkout return URL is not configured."), { status: 503, code: "REWARD_RETURN_URL_NOT_CONFIGURED" });
   let parsed: URL;
@@ -46,6 +46,8 @@ const resolveReturnUrl = (): string => {
   if (parsed.protocol !== "https:" || !config.allowedOrigins.includes(parsed.origin)) {
     throw Object.assign(new Error("Reward checkout return URL must be HTTPS and belong to a configured trusted application origin."), { status: 503, code: "REWARD_RETURN_URL_INVALID" });
   }
+  parsed.searchParams.set("quizId", quizId);
+  parsed.searchParams.set("attemptId", attemptId);
   return parsed.toString();
 };
 
@@ -70,10 +72,8 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/checkout", async (req:
     }
 
     let client: TransactPaySandboxClient;
-    let returnUrl: string;
     try {
       client = sandboxClient();
-      returnUrl = resolveReturnUrl();
     } catch (error) {
       const typed = error as { status?: number; code?: string; message?: string };
       return fail(res, typed.status ?? 503, typed.code ?? "REWARD_CHECKOUT_UNAVAILABLE", typed.message ?? "Reward checkout is unavailable.");
@@ -109,6 +109,13 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/checkout", async (req:
     const attemptId = randomUUID().replace(/-/g, "");
     const merchantReference = `qrf_${randomUUID().replace(/-/g, "")}`;
     const attemptRef = fundingRef.collection("attempts").doc(attemptId);
+    let returnUrl: string;
+    try {
+      returnUrl = resolveReturnUrl(quizId, attemptId);
+    } catch (error) {
+      const typed = error as { status?: number; code?: string; message?: string };
+      return fail(res, typed.status ?? 503, typed.code ?? "REWARD_RETURN_URL_INVALID", typed.message ?? "Reward checkout return URL is unavailable.");
+    }
     const nowMs = Date.now();
 
     const created = createRewardPaymentAttempt({
