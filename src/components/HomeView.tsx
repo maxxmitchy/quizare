@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { ArrowRight, ArrowUpRight, CheckCircle2, Clock3, Play, ShieldCheck, Sparkles, Trophy, Users } from 'lucide-react';
 import { useQuizare } from '../services/QuizareContext';
+import { formatMinorCurrency } from '../config/brand';
 import type { Quiz } from '../types/domain';
 
 const ChallengeArt: React.FC<{ quiz?: Quiz }> = ({ quiz }) => {
@@ -21,11 +22,12 @@ const ChallengeArt: React.FC<{ quiz?: Quiz }> = ({ quiz }) => {
 
 const HomeChallengeCard: React.FC<{ quiz: Quiz; onOpen: () => void }> = ({ quiz, onOpen }) => {
   const live = quiz.status === 'LIVE';
+  const rewardPending = quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'AWAITING_FUNDING' && quiz.rewardChallenge.fundingStatus !== 'VERIFIED';
   return (
     <button type="button" onClick={onOpen} className="group flex w-full items-center gap-4 rounded-2xl border border-[#172D29]/10 bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-[#B7834B]/50 hover:shadow-xl hover:shadow-[#172D29]/[0.06] dark:border-white/10 dark:bg-[#111713] sm:gap-5 sm:p-4">
       <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-[#172D29] sm:h-28 sm:w-28">
         <ChallengeArt quiz={quiz} />
-        <span className="absolute bottom-2 left-2 rounded-md bg-black/45 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white">{live ? 'Live' : quiz.difficulty}</span>
+        <span className="absolute bottom-2 left-2 rounded-md bg-black/45 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white">{live ? 'Live' : rewardPending ? 'Funding pending' : quiz.difficulty}</span>
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2 type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">
@@ -58,7 +60,7 @@ const FeaturedQuizCard: React.FC<{
     <div className={'relative flex flex-col justify-between overflow-hidden rounded-[1.4rem] border border-white/15 bg-[#10211C] ' + (compact ? 'min-h-[210px] p-5 sm:p-6' : 'min-h-[330px] p-6 sm:p-8')}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 type-eyebrow text-[#F3B76B]"><Sparkles className="h-4 w-4" />{quiz ? 'Featured challenge' : 'Challenge preview'}</div>
-        <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/70">{quiz ? (isLive ? 'Live now' : isJoinable ? 'Registration open' : quiz.status.replace(/_/g, ' ')) : 'Coming soon'}</span>
+        <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/70">{quiz ? (isLive ? 'Live now' : isJoinable ? 'Registration open' : quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'AWAITING_FUNDING' && quiz.rewardChallenge.fundingStatus !== 'VERIFIED' ? 'Reward funding pending' : quiz.status.replace(/_/g, ' ')) : 'Coming soon'}</span>
       </div>
       {quiz ? (
         <button type="button" onClick={() => onOpen(quiz.id)} className="mt-7 block w-full text-left">
@@ -66,7 +68,7 @@ const FeaturedQuizCard: React.FC<{
           <h2 className="mt-2 max-w-xl break-words font-display text-xl font-semibold leading-tight text-white sm:text-2xl">{quiz.title}</h2>
           <p className="mt-2 line-clamp-2 max-w-xl text-xs leading-5 text-white/65">{quiz.description || 'A focused professional knowledge challenge. Explore the details and take part.'}</p>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-white/65">
-            <span>{quiz.questionCount} questions</span><span>{quiz.registeredCount.toLocaleString()} joined</span><span>{quiz.entryFeeMinor === 0 ? 'Free participation' : 'Paid entry unavailable'}</span>
+            <span>{quiz.questionCount} questions</span><span>{quiz.registeredCount.toLocaleString()} joined</span><span>{quiz.challengeType === 'REWARD' && quiz.rewardChallenge ? `Full reward ${formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)}` : quiz.entryFeeMinor === 0 ? 'Free participation' : 'Paid entry unavailable'}</span>
           </div>
         </button>
       ) : (
@@ -85,8 +87,10 @@ const FeaturedQuizCard: React.FC<{
 export const HomeView: React.FC = () => {
   const { quizzes, categories, leaderboardsByQuiz, navigate, currentUser, setAuthModalOpen } = useQuizare();
   const publicQuizzes = useMemo(() => quizzes.filter((quiz) =>
-    quiz.visibility === 'PUBLIC' &&
-    !['DRAFT', 'SUSPENDED', 'SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS', 'CHANGES_REQUESTED', 'APPROVED', 'PUBLISHED'].includes(quiz.status)
+    quiz.visibility === 'PUBLIC' && (
+      !['DRAFT', 'SUSPENDED', 'SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS', 'CHANGES_REQUESTED', 'APPROVED', 'PUBLISHED'].includes(quiz.status) ||
+      (quiz.status === 'APPROVED' && quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'AWAITING_FUNDING' && quiz.rewardChallenge.fundingStatus !== 'VERIFIED')
+    )
   ), [quizzes]);
   const liveQuizzes = publicQuizzes.filter((quiz) => quiz.status === 'LIVE');
   const openQuizzes = publicQuizzes.filter((quiz) => quiz.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved && quiz.moderatorApproved);
@@ -95,7 +99,8 @@ export const HomeView: React.FC = () => {
     return priority(a) - priority(b) || b.updatedAtMs - a.updatedAtMs;
   });
   const featured = publicQuizzes.find((quiz) => quiz.featuredOnHome && quiz.reviewerApproved && quiz.moderatorApproved) ?? liveQuizzes[0] ?? openQuizzes[0] ?? previewQuizzes[0] ?? null;
-  const challenges = [...liveQuizzes, ...openQuizzes].filter((quiz, index, rows) => rows.findIndex((item) => item.id === quiz.id) === index && quiz.id !== featured?.id).slice(0, 4);
+  const pendingRewardQuizzes = publicQuizzes.filter((quiz) => quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'AWAITING_FUNDING' && quiz.rewardChallenge.fundingStatus !== 'VERIFIED');
+  const challenges = [...liveQuizzes, ...openQuizzes, ...pendingRewardQuizzes].filter((quiz, index, rows) => rows.findIndex((item) => item.id === quiz.id) === index && quiz.id !== featured?.id).slice(0, 4);
   const approvedCategories = categories.filter((category) => category.moderationStatus === 'APPROVED');
   const latestFinalizedQuiz = quizzes
     .filter((quiz) => quiz.visibility === 'PUBLIC' && quiz.status === 'RESULTS_FINALIZED')
