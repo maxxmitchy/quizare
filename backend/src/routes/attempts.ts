@@ -5,6 +5,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
+import { considerRewardQualifier, type RewardClaim } from "../domain/reward-challenges.js";
 import { canParticipantViewResult } from "../domain/result-visibility.js";
 import { resolveQuestionTimerSeconds } from "../domain/quiz-lifecycle.js";
 import { attemptCollectionName, hasAdminPreviewAccess, isAdminPreviewAttemptId } from "../domain/admin-preview.js";
@@ -251,6 +252,16 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
 
       const responseMs = selectedOptionIndex === -1 ? timerMs : Math.min(timerMs, elapsedMs);
       const submittedAtMs = Date.now();
+      const rewardChallenge = quizSnapshot.data()?.rewardChallenge;
+      const rewardAccepting = attempt.isAdminPreview !== true
+        && quizSnapshot.data()?.challengeType === "REWARD"
+        && ["LIVE", "WINNER_PENDING_VERIFICATION"].includes(String(rewardChallenge?.status))
+        && rewardChallenge?.fundingStatus === "VERIFIED"
+        && Number.isSafeInteger(Number(rewardChallenge?.endsAtMs))
+        && submittedAtMs <= Number(rewardChallenge.endsAtMs);
+      const rewardAcceptedOrdinal = rewardAccepting
+        ? Number(rewardChallenge.acceptedSubmissionCount ?? 0) + 1
+        : null;
       tx.create(answerRef, {
         id: answerRef.id,
         attemptId: attemptRef.id,
@@ -268,9 +279,28 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
         currentQuestionIndex: nextIndex,
         questionStartedAtMs: null,
         updatedAt: FieldValue.serverTimestamp(),
-        ...(nextIndex >= order.length ? { status: "SUBMITTED", completedAtMs: submittedAtMs } : {}),
+        ...(nextIndex >= order.length ? {
+          status: "SUBMITTED",
+          completedAtMs: submittedAtMs,
+          ...(rewardAcceptedOrdinal !== null ? {
+            rewardAcceptedOrdinal,
+            rewardAcceptedAtMs: submittedAtMs,
+          } : {}),
+        } : {}),
       });
-      return { accepted: true, nextQuestionIndex: nextIndex, complete: nextIndex >= order.length, responseMs };
+      if (rewardAcceptedOrdinal !== null) {
+        tx.update(quizRef, {
+          "rewardChallenge.acceptedSubmissionCount": rewardAcceptedOrdinal,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+      return {
+        accepted: true,
+        nextQuestionIndex: nextIndex,
+        complete: nextIndex >= order.length,
+        responseMs,
+        ...(rewardAcceptedOrdinal !== null ? { rewardAcceptedOrdinal } : {}),
+      };
     });
 
     if (!result.complete) return res.json({ ...result, message: "Answer recorded." });
@@ -331,9 +361,13 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
     };
     const resultRef = adminDb.collection("quiz_results").doc(attemptRef.id);
     const memberRef = adminDb.collection("users").doc(uid);
+    const rewardQuizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
+    const rewardClaimRef = adminDb.collection("reward_challenge_claims").doc(String(attempt.quizId));
+    const rewardCandidateRef = rewardClaimRef.collection("candidates").doc(attemptRef.id);
     await adminDb.runTransaction(async (tx) => {
-      const [current, existingResult, member] = await Promise.all([
-        tx.get(attemptRef), tx.get(resultRef), tx.get(memberRef),
+      const [current, existingResult, member, rewardQuiz, existingClaim, existingCandidate] = await Promise.all([
+        tx.get(attemptRef), tx.get(resultRef), tx.get(memberRef), tx.get(rewardQuizRef),
+        tx.get(rewardClaimRef), tx.get(rewardCandidateRef),
       ]);
       if (!current.exists || current.data()?.userId !== uid) return;
       tx.set(resultRef, resultRecord, { merge: true });
@@ -343,6 +377,70 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
         correctCount: resultRecord.correctCount,
         updatedAt: FieldValue.serverTimestamp(),
       });
+
+      const currentReward = rewardQuiz.data()?.rewardChallenge;
+      const acceptedOrdinal = Number(current.data()?.rewardAcceptedOrdinal ?? 0);
+      const acceptedAtMs = Number(current.data()?.rewardAcceptedAtMs ?? 0);
+      const isRewardQualifier = rewardQuiz.data()?.challengeType === "REWARD"
+        && acceptedOrdinal > 0
+        && acceptedAtMs > 0
+        && resultRecord.correctCount === resultRecord.totalQuestions
+        && resultRecord.incorrectCount === 0
+        && resultRecord.unansweredCount === 0;
+      if (isRewardQualifier && !existingCandidate.exists && rewardQuiz.exists
+        && currentReward?.fundingStatus === "VERIFIED"
+        && ["LIVE", "WINNER_PENDING_VERIFICATION"].includes(String(currentReward.status))) {
+        const qualifier = {
+          attemptId: attemptRef.id,
+          quizId: String(attempt.quizId),
+          userId: uid,
+          correctCount: resultRecord.correctCount,
+          incorrectCount: resultRecord.incorrectCount,
+          unansweredCount: resultRecord.unansweredCount,
+          totalQuestions: resultRecord.totalQuestions,
+          acceptedOrdinal,
+          acceptedAtMs,
+        };
+        const emptyClaim: RewardClaim = {
+          quizId: String(attempt.quizId),
+          amountMinor: Number(currentReward.amountMinor),
+          currency: String(currentReward.currency ?? "NGN"),
+          status: "OPEN",
+          provisionalWinnerUserId: null,
+          provisionalWinnerAttemptId: null,
+          confirmedWinnerUserId: null,
+          confirmedWinnerAttemptId: null,
+          reservedAtMs: null,
+          confirmedAtMs: null,
+          provisionalWinnerOrdinal: null,
+        };
+        const priorClaim = existingClaim.exists
+          ? existingClaim.data() as RewardClaim
+          : emptyClaim;
+        const nextClaim = considerRewardQualifier(priorClaim, qualifier, acceptedAtMs);
+        tx.create(rewardCandidateRef, {
+          ...qualifier,
+          userName: resultRecord.userName,
+          score: resultRecord.score,
+          completionStatus: resultRecord.completionStatus,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        if (!existingClaim.exists && nextClaim) {
+          tx.create(rewardClaimRef, { ...nextClaim, candidateCount: 1, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+        } else if (existingClaim.exists && nextClaim) {
+          tx.update(rewardClaimRef, {
+            ...nextClaim,
+            candidateCount: FieldValue.increment(1),
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+        }
+        if (nextClaim?.status === "RESERVED" && currentReward.status !== "WINNER_PENDING_VERIFICATION") {
+          tx.update(rewardQuizRef, {
+            "rewardChallenge.status": "WINNER_PENDING_VERIFICATION",
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+        }
+      }
       if (!existingResult.exists && member.exists) {
         tx.update(memberRef, {
           quizzesPlayed: FieldValue.increment(1),
