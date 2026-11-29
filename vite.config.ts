@@ -51,6 +51,19 @@ export default defineConfig(({mode}) => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // Local-only staging rehearsal: keep browser API calls same-origin and proxy
+      // them to the local API. This is never enabled for production builds/hosts.
+      ...(mode === 'staging' && env.VITE_QUIZARE_LOCAL_API_PROXY === 'true' ? {
+        proxy: {
+          '/v1': {
+            target: 'http://127.0.0.1:8080',
+            changeOrigin: true,
+            configure: (proxy) => {
+              proxy.on('proxyReq', (proxyReq) => proxyReq.removeHeader('origin'));
+            },
+          },
+        },
+      } : {}),
     },
     build: {
       rolldownOptions: {
