@@ -505,11 +505,11 @@ export interface ApiRewardFundingVerification {
   duplicate?: boolean;
 }
 
-export async function createRewardFundingCheckout(quizId: string, idempotencyKey: string): Promise<ApiRewardCheckout> {
+export async function createRewardFundingCheckout(quizId: string, idempotencyKey: string, mobile: string): Promise<ApiRewardCheckout> {
   return apiRequest<ApiRewardCheckout>(`/v1/quizzes/${encodeURIComponent(quizId)}/reward-funding/checkout`, {
     method: "POST",
     headers: { "Idempotency-Key": idempotencyKey },
-    body: "{}",
+    body: JSON.stringify({ mobile }),
   });
 }
 
