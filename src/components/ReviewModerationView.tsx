@@ -146,7 +146,7 @@ export const ReviewModerationView: React.FC = () => {
     <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200 pb-6 dark:border-neutral-800">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">
+          <h1 className="type-page-title text-neutral-950 dark:text-white">
             Quality & Integrity Workbench
           </h1>
           <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
