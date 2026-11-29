@@ -38,6 +38,7 @@ export const QuizDetailsView: React.FC = () => {
   const isHostOwnQuiz = Boolean(currentUser && quiz.creatorId === currentUser.uid);
   const isRewardChallenge = quiz.challengeType === 'REWARD' && Boolean(quiz.rewardChallenge);
   const rewardFundingPending = isRewardChallenge && quiz.rewardChallenge?.fundingStatus !== 'VERIFIED';
+  const rewardRegistrationUnavailable = isRewardChallenge && (rewardFundingPending || quiz.status !== 'REGISTRATION_OPEN');
   const shareChallenge = async () => {
     const shareData = { title: quiz.title, text: `Explore this QUIZARE knowledge challenge: ${quiz.title}`, url: window.location.href };
     try {
@@ -99,7 +100,7 @@ export const QuizDetailsView: React.FC = () => {
     <main className="mx-auto max-w-[1100px] space-y-5 bg-[#FBFAF6] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7">
       <div className="flex items-center justify-between gap-3">
         <button type="button" onClick={() => navigate('discover')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-500 hover:text-[#172D29] dark:hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />Knowledge challenges</button>
-        <div className="flex items-center gap-2"><span className="rounded-full bg-[#E6EDE7] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#31584D] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]">{rewardFundingPending ? 'Awaiting funding' : quiz.status === 'LIVE' ? 'Live now' : quiz.status === 'REGISTRATION_OPEN' ? 'Registration open' : quiz.status.replace(/_/g, ' ').toLowerCase()}</span><button type="button" onClick={() => void shareChallenge()} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-600 transition hover:border-[#B7834B]/50 hover:text-[#172D29] dark:border-white/10 dark:bg-[#111713] dark:text-neutral-300 dark:hover:text-white"><Share2 className="h-3.5 w-3.5" />Share</button></div>
+        <div className="flex items-center gap-2"><span className="rounded-full bg-[#E6EDE7] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#31584D] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]">{rewardFundingPending ? 'Awaiting funding' : isRewardChallenge && quiz.status === 'APPROVED' ? 'Awaiting activation' : quiz.status === 'LIVE' ? 'Live now' : quiz.status === 'REGISTRATION_OPEN' ? 'Registration open' : quiz.status.replace(/_/g, ' ').toLowerCase()}</span><button type="button" onClick={() => void shareChallenge()} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-600 transition hover:border-[#B7834B]/50 hover:text-[#172D29] dark:border-white/10 dark:bg-[#111713] dark:text-neutral-300 dark:hover:text-white"><Share2 className="h-3.5 w-3.5" />Share</button></div>
       </div>
 
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
@@ -304,7 +305,7 @@ export const QuizDetailsView: React.FC = () => {
                     return (
                       <button
                         type="button"
-                        disabled={isHostOwnQuiz || registrationSubmitting || quiz.entryFeeMinor > 0 || rewardFundingPending}
+                        disabled={isHostOwnQuiz || registrationSubmitting || quiz.entryFeeMinor > 0 || rewardRegistrationUnavailable}
                         onClick={() => {
                           if (!eligibility.allowed) {
                             showToast(eligibility.reason || 'Registration unavailable.', 'error');
@@ -324,14 +325,17 @@ export const QuizDetailsView: React.FC = () => {
                           ? 'Hosts cannot register for their own challenge'
                           : rewardFundingPending
                             ? 'Awaiting verified reward funding'
-                            : quiz.entryFeeMinor === 0
+                            : rewardRegistrationUnavailable
+                              ? 'Registration not open yet'
+                              : quiz.entryFeeMinor === 0
                             ? (registrationSubmitting ? 'Confirming Registration…' : 'Register for Free')
                             : 'Paid Entry Coming Soon'}
                       </button>
                     );
                   })()}
                   {rewardFundingPending && <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400"><AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />Registration will open only after the reward is fully funded and verified.</p>}
-                  {!rewardFundingPending && !eligibility.allowed && eligibility.reason && (
+                  {!rewardFundingPending && rewardRegistrationUnavailable && <p className="flex items-start gap-1.5 text-xs text-neutral-500"><AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />This Reward Challenge is not yet open for registration.</p>}
+                  {!rewardRegistrationUnavailable && !eligibility.allowed && eligibility.reason && (
                     <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
                       <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                       {eligibility.reason}
