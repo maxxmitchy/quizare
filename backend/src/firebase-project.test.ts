@@ -73,7 +73,11 @@ describe("Firebase Admin project selection safety", () => {
     );
     assert.throws(
       () => resolveFirebaseProjectId({ FIREBASE_PROJECT_ID: E2E_FIREBASE_PROJECT_ID }, "production", true),
-      /cannot run with NODE_ENV=production/,
+      /cannot run with NODE_ENV=production or staging/,
+    );
+    assert.throws(
+      () => resolveFirebaseProjectId({ FIREBASE_PROJECT_ID: E2E_FIREBASE_PROJECT_ID }, "staging", true),
+      /cannot run with NODE_ENV=production or staging/,
     );
   });
 });
