@@ -363,6 +363,33 @@ export const AdminConsoleView: React.FC = () => {
         </div>
       </section>}
 
+      {tab === 'reward-refunds' && isAdmin && <section className="space-y-4">
+        <div className="rounded-xl border border-[#D7B477]/50 bg-[#F3B76B]/10 p-4 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/5">
+          <p className="text-xs font-semibold text-[#172D29] dark:text-[#F3B76B]">Refund controls · sandbox only</p>
+          <p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">Expired challenges are refundable only after every accepted submission has finished scoring and no winner claim exists. A TransactPay refund acknowledgement is not proof of settlement. Final confirmation requires provider evidence and a second administrator.</p>
+          <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={refundBusyQuizId === 'expiry-sweep'} onClick={() => void sweepRewardExpiry()} className="rounded-lg bg-[#172D29] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{refundBusyQuizId === 'expiry-sweep' ? 'Scanning…' : 'Run expiry sweep'}</button><button type="button" disabled={busy} onClick={() => void refresh()} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">Refresh queue</button></div>
+        </div>
+        {refundMessage && <p role="status" className="rounded-lg bg-neutral-100 px-4 py-3 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">{refundMessage}</p>}
+        <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
+          <div className="border-b border-neutral-200 px-4 py-3 dark:border-neutral-800"><h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Expired reward obligations</h2><p className="mt-0.5 text-[11px] text-neutral-500">Eligible no-winner refunds and all existing refund intents (up to 100 challenges).</p></div>
+          {rewardRefunds.map((item) => {
+            const status = item.refund?.status ?? (item.eligible ? 'READY_FOR_REFUND' : item.fundingStatus);
+            const canRelease = item.eligible && !item.refund;
+            const canConfirm = Boolean(item.refund && ['REFUND_PENDING', 'RECONCILIATION_REQUIRED'].includes(item.refund.status));
+            return <article key={item.quizId} className="space-y-3 border-b border-neutral-100 p-4 last:border-0 dark:border-neutral-800">
+              <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="text-sm font-semibold text-neutral-950 dark:text-white">{item.title}</p><p className="mt-1 text-[11px] text-neutral-400">Challenge {item.quizId}</p></div><div className="text-right"><p className="font-display text-base font-semibold tabular-nums text-neutral-950 dark:text-white">{formatMinorCurrency(item.amountMinor, item.currency)}</p><span className="text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{status.replaceAll('_', ' ')}</span></div></div>
+              <div className="grid gap-2 text-xs sm:grid-cols-3"><div className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Challenge</p><p className="mt-1 font-semibold">{item.rewardStatus.replaceAll('_', ' ')}</p></div><div className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Funding</p><p className="mt-1 font-semibold">{item.fundingStatus.replaceAll('_', ' ')}</p></div><div className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><p className="text-[10px] uppercase tracking-wide text-neutral-500">Refund reference</p><p className="mt-1 font-mono text-[11px]">{item.refund?.refundReference ?? 'Not requested'}</p></div></div>
+              {item.refund && <div className="rounded-lg bg-neutral-50 p-3 text-[11px] text-neutral-600 dark:bg-neutral-900 dark:text-neutral-300"><p>Requested by: {item.refund.requestedBy}</p>{item.refund.confirmedBy && <p className="mt-1">Confirmed by: {item.refund.confirmedBy}</p>}{item.refund.reconciliationEvidenceReference && <p className="mt-1">Evidence: {item.refund.reconciliationEvidenceReference}</p>}{item.refund.reconciliationNote && <p className="mt-1">{item.refund.reconciliationNote}</p>}</div>}
+              <div className="flex flex-wrap justify-end gap-2">
+                {canRelease && <button type="button" disabled={refundBusyQuizId === item.quizId} onClick={() => void releaseRewardRefund(item)} className="rounded-lg bg-[#172D29] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{refundBusyQuizId === item.quizId ? 'Working…' : 'Request full refund'}</button>}
+                {canConfirm && <button type="button" disabled={refundBusyQuizId === item.quizId} onClick={() => void confirmRewardRefund(item)} className="rounded-lg border border-amber-500 px-3 py-2 text-xs font-semibold text-amber-800 disabled:opacity-50 dark:text-amber-300">{refundBusyQuizId === item.quizId ? 'Confirming…' : 'Verify provider refund'}</button>}
+                {item.refund?.status === 'REFUNDED' && <span className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">Refund independently confirmed</span>}
+              </div>
+            </article>;
+          })}
+          {!rewardRefunds.length && <p className="p-5 text-xs text-neutral-500">No expired Reward Challenges currently require refund action.</p>}
+        </div>
+      </section>}
       {tab === 'transactions' && <section className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{transactions.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-mono font-semibold">{item.reference}</p><p className="text-neutral-500">{item.provider} · {item.status} · {item.quizId || 'Unassigned challenge'}</p></div><div className="text-right"><p className="font-semibold">{formatMinorCurrency(item.amountMinor, item.currency)}</p><p className="text-neutral-500">User {item.userId || 'Unknown'}</p></div></article>)}{!transactions.length && <p className="p-5 text-neutral-500">No trusted transaction records have been recorded yet. Payment settlement remains disabled.</p>}</section>}
 
       {tab === 'progression' && isAdmin && <section className="space-y-5">
