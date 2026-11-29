@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  classifyRewardObligation,
+  isIndependentDisputeReviewer,
+  isValidRewardEvidenceReference,
+} from "./reward-governance.js";
+
+describe("reward governance policies", () => {
+  it("requires a reviewer independent from the submitter and campaign governance roles", () => {
+    const base = { actorId: "admin_2", submittedBy: "member_1", creatorId: "creator_1", moderatorId: "moderator_1", reviewerId: "reviewer_1" };
+    assert.equal(isIndependentDisputeReviewer(base), true);
+    assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "member_1" }), false);
+    assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "creator_1" }), false);
+    assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "moderator_1" }), false);
+    assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "reviewer_1" }), false);
+  });
+
+  it("rejects URLs and paths as evidence references", () => {
+    assert.equal(isValidRewardEvidenceReference("provider-case:12345"), true);
+    assert.equal(isValidRewardEvidenceReference("evidence_123.pdf"), true);
+    assert.equal(isValidRewardEvidenceReference("https://example.com/file"), false);
+    assert.equal(isValidRewardEvidenceReference("../private/file"), false);
+  });
+
+  it("escalates uncertain provider outcomes immediately without retry guidance", () => {
+    const result = classifyRewardObligation({ kind: "PAYOUT", status: "RECONCILIATION_REQUIRED", ageMs: 1000 });
+    assert.equal(result?.attention, "RECONCILIATION_REQUIRED");
+    assert.match(result?.guidance ?? "", /Do not resubmit/);
+  });
+
+  it("uses a transparent 24-hour age indicator rather than claiming settlement SLA", () => {
+    assert.equal(classifyRewardObligation({ kind: "REFUND", status: "REFUND_PENDING", ageMs: 86_399_999 })?.attention, "FOLLOW_UP");
+    assert.equal(classifyRewardObligation({ kind: "REFUND", status: "REFUND_PENDING", ageMs: 86_400_000 })?.attention, "OLDER_THAN_24_HOURS");
+    assert.equal(classifyRewardObligation({ kind: "PAYOUT", status: "PAID", ageMs: 200_000_000 }), null);
+  });
+});
