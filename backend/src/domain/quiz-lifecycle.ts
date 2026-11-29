@@ -48,6 +48,8 @@ export interface CreateQuizInput {
   inviteCode?: string;
   questions: QuizQuestionInput[];
   submitImmediately?: boolean;
+  challengeType?: "STANDARD" | "REWARD";
+  rewardChallenge?: { amountMinor: number; currency: string; endsAtMs: number; winnerRule: "FIRST_PERFECT_SCORE" };
 }
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; message: string };
@@ -100,6 +102,16 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
   if (!isInt(q.questionTimerSeconds, 5, 60)) return { ok: false, message: "Question timer must be between 5 and 60 seconds." };
   if (!isInt(q.entryFeeMinor, 0, 10_000_000)) return { ok: false, message: "Entry fee is outside platform limits." };
   if (!isText(q.currency, 3, 6) || !/^[A-Za-z]{3}$/.test(q.currency)) return { ok: false, message: "A valid three-letter currency code is required." };
+  if (q.challengeType !== undefined && q.challengeType !== "STANDARD" && q.challengeType !== "REWARD") return { ok: false, message: "Challenge type is invalid." };
+  if (q.challengeType === "REWARD") {
+    if (!isRecord(q.rewardChallenge) || !isInt(q.rewardChallenge.amountMinor, 1, 1_000_000_000_000)) return { ok: false, message: "Reward amount must be a positive whole number of minor currency units." };
+    if (q.rewardChallenge.currency !== q.currency || typeof q.rewardChallenge.currency !== "string" || !/^[A-Za-z]{3}$/.test(q.rewardChallenge.currency)) return { ok: false, message: "Reward currency must match the challenge currency." };
+    if (!isInt(q.rewardChallenge.endsAtMs, Number(q.startTimeMs) + 1, Number.MAX_SAFE_INTEGER)) return { ok: false, message: "Reward challenge expiry must be after its scheduled start." };
+    if (q.rewardChallenge.winnerRule !== "FIRST_PERFECT_SCORE") return { ok: false, message: "Reward challenges must use the first-perfect-score winner rule." };
+    if (q.entryFeeMinor !== 0) return { ok: false, message: "Reward challenges must be free to enter." };
+  } else if (q.rewardChallenge !== undefined) {
+    return { ok: false, message: "Standard quizzes cannot include reward challenge settings." };
+  }
   if (!validId(q.reviewerId) || !validId(q.moderatorId)) return { ok: false, message: "Independent reviewer and moderator assignments are required." };
   if (q.reviewerId === q.moderatorId) return { ok: false, message: "Reviewer and moderator must be different people." };
   if (creatorId && (q.reviewerId === creatorId || q.moderatorId === creatorId)) return { ok: false, message: "Creators cannot appoint themselves as reviewer or moderator." };
@@ -173,7 +185,7 @@ export function createQuizDocument(input: CreateQuizInput, creator: { uid: strin
     };
   });
   const quiz = {
-    id, title: input.title.trim(), description: input.description.trim(),
+    id, ...(input.challengeType === "REWARD" ? { challengeType: "REWARD", rewardChallenge: { quizId: id, creatorId: creator.uid, amountMinor: input.rewardChallenge!.amountMinor, currency: input.rewardChallenge!.currency.toUpperCase(), winnerRule: "FIRST_PERFECT_SCORE" as const, status: input.submitImmediately ? "AWAITING_REVIEW" as const : "DRAFT" as const, fundingStatus: "PENDING" as const, endsAtMs: input.rewardChallenge!.endsAtMs } } : { challengeType: "STANDARD" as const }), title: input.title.trim(), description: input.description.trim(),
     categoryId: input.categoryId, categoryName: input.categoryName.trim(),
     difficulty: input.difficulty, visibility: input.visibility,
     status: input.submitImmediately ? "SUBMITTED_FOR_REVIEW" : "DRAFT",
