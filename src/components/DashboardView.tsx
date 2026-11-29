@@ -137,7 +137,7 @@ export const DashboardView: React.FC = () => {
               onClick={() => navigate('quiz-details', nextQuiz.id)}
               className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-950 px-4 py-2.5 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950"
             >
-              Open Challenge
+              View Challenge
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -153,7 +153,7 @@ export const DashboardView: React.FC = () => {
               <div className="min-w-[130px] flex-1"><div className="mb-1 flex justify-between text-[11px] text-neutral-400"><span>Next level</span><span>{progression.level?.pointsToNextLevel?.toLocaleString() ?? '—'} to go</span></div><div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div className="h-full rounded-full bg-[#F3B76B]" style={{ width: (progression.level?.progressPercent ?? 0) + '%' }} /></div></div>
               {milestoneProgress.some((item) => !item.earned) && (() => { const next = [...milestoneProgress].filter((item) => !item.earned).sort((a, b) => b.progressPercent - a.progressPercent)[0]; return next ? <div className="min-w-[145px]"><div className="mb-1 flex justify-between gap-2 text-[11px] text-neutral-400"><span className="truncate">{next.title}</span><span>{next.progressPercent}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800"><div className="h-full rounded-full bg-emerald-500" style={{ width: next.progressPercent + '%' }} /></div></div> : null; })()}
               {progression.ledger[0] && <div className="text-[11px] text-neutral-500"><span className="block uppercase tracking-wider">Latest points</span><strong className={Number(progression.ledger[0].pointsDelta) >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600"}>{Number(progression.ledger[0].pointsDelta) > 0 ? "+" : ""}{Number(progression.ledger[0].pointsDelta).toLocaleString()} pts</strong></div>}
-              <button type="button" onClick={() => navigate('profile')} className="text-[11px] font-semibold text-[#8A592A] hover:underline dark:text-[#F3B76B]">Achievements <ArrowRight className="ml-1 inline h-3 w-3" /></button>
+              <button type="button" onClick={() => navigate('profile')} className="text-[11px] font-semibold text-[#8A592A] hover:underline dark:text-[#F3B76B]">Participation record <ArrowRight className="ml-1 inline h-3 w-3" /></button>
             </div>
           ) : <p className="text-xs text-neutral-500">Progression is not active yet.</p>}
         </section>
