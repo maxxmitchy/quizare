@@ -168,3 +168,29 @@ The expiry sweep, refund queue and payout queue now use cursor-based Firestore p
 Pagination does not change any funding, scoring, winner, payout or refund eligibility rule. It only changes how candidate challenge documents are traversed. The expiry operation remains idempotent and revalidates each challenge inside its existing Firestore transaction.
 
 **Still outstanding in Phase 5J:** a production scheduler with an explicitly authorized workload identity, financial exception metrics/alert thresholds, and a consolidated reconciliation dashboard. These must be implemented and validated before claiming scheduled expiry or operational monitoring is live. Do not configure a generic unauthenticated cron call to the administrator endpoint.
+
+
+## Phase 5 closure — operational controls delivered
+
+Phase 5 implementation now includes bounded cursor pagination for expiry, refund and payout queues, plus an administrator-triggered expiry continuation flow. The implementation is safe to operate in controlled non-production environments and preserves the existing financial state-machine safeguards.
+
+The expiry sweep remains manual. A production scheduler is intentionally not activated: the documented Cloud Run deployment is still blocked pending owner-approved billing enablement and confirmation of the runtime service identity. Do not create a public cron endpoint or weaken administrator authentication to work around that deployment prerequisite. Once deployment is separately authorized, scheduler execution must use a dedicated workload identity and an independently reviewed authorization boundary.
+
+This closes the Phase 5 application implementation scope; it does not change the NO-GO decision for public Reward Challenge activation or live money movement.
+
+## Phase 6 — Administration and monitoring
+
+Phase 6 is the platform administration and monitoring milestone. Its agreed scope is:
+
+1. Campaign oversight and operational visibility.
+2. Financial reconciliation dashboard and exception triage.
+3. Disputes and appeals workflow.
+4. Suspicious-campaign detection and review signals.
+5. Searchable audit history and evidence retention.
+6. Payout monitoring and overdue-obligation follow-up.
+
+### Phase 6A — Reward operations overview
+
+The first implementation slice adds a Reward Overview tab to the Admin Console. It consolidates the currently loaded payout and refund queues into operational counts and an exception list, with direct navigation to the existing controlled payout and refund workflows.
+
+The overview is intentionally read-only. It does not settle payments, retry provider operations, alter eligibility, or assert that Cloud Monitoring alerts are deployed. Counts are derived from the trusted queue responses loaded by the Admin Console and are not lifetime ledger totals. Subsequent Phase 6 work will add server-side reconciliation data, campaign risk signals, disputes/appeals and durable audit filtering.
