@@ -16,7 +16,7 @@ const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
   "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_fingerprints", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods", "account_security_states", "account_security_operations",
-  "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results",
+  "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results", "reward_challenge_claims", "reward_funding", "reward_payout_private", "reward_payouts",
 ];
 
 type Actor = { uid: string; email: string; password: string; token: string };
@@ -1582,4 +1582,53 @@ test("new account reinstatement requests keep an inconsistent profile blocked un
   assert.equal(profile.data()?.suspended, false);
   assert.equal(profile.data()?.suspensionSyncStatus, "SYNCED");
   assert.equal((await adminAuth.getUser(target.uid)).disabled, false);
+});
+
+test("Reward Challenge payout records are winner-private and administrator-masked", async () => {
+  const winner = await createActor("reward_payout_winner");
+  const other = await createActor("reward_payout_other");
+  const administrator = await createActor("reward_payout_admin", ["ADMIN"]);
+  const quizId = `reward_payout_authz_${suffix}`;
+  await adminDb.collection("quizzes").doc(quizId).set({
+    id: quizId, title: "Reward payout privacy fixture", challengeType: "REWARD",
+    creatorId: other.uid, status: "COMPLETED",
+    rewardChallenge: { status: "AWARDED", fundingStatus: "VERIFIED", amountMinor: 250_000, currency: "NGN" },
+  });
+  await adminDb.collection("reward_challenge_claims").doc(quizId).set({
+    quizId, amountMinor: 250_000, currency: "NGN", status: "CONFIRMED",
+    provisionalWinnerUserId: null, provisionalWinnerAttemptId: null,
+    confirmedWinnerUserId: winner.uid, confirmedWinnerAttemptId: "attempt_reward_authz",
+  });
+  await adminDb.collection("reward_funding").doc(quizId).set({
+    quizId, amountMinor: 250_000, currency: "NGN", status: "VERIFIED", provider: "TRANSACTPAY",
+  });
+  await adminDb.collection("reward_payout_private").doc(quizId).set({
+    quizId, userId: winner.uid, provider: "TRANSACTPAY",
+    accountNumber: "0123456789", accountNumberLast4: "6789",
+    bankCode: "000033", accountName: "Reward Winner", verified: true,
+  });
+  await adminDb.collection("reward_payouts").doc(`reward_payout_${quizId}`).set({
+    id: `reward_payout_${quizId}`, quizId, winnerUserId: winner.uid,
+    amountMinor: 250_000, currency: "NGN", status: "PROCESSING",
+    clientReference: `reward_payout_${quizId}`,
+  });
+
+  const strangerStatus = await request(app).get(`/v1/quizzes/${quizId}/reward-payout`).set(auth(other));
+  assert.equal(strangerStatus.status, 403);
+  const winnerStatus = await request(app).get(`/v1/quizzes/${quizId}/reward-payout`).set(auth(winner));
+  assert.equal(winnerStatus.status, 200, JSON.stringify(winnerStatus.body));
+  assert.equal(winnerStatus.body.beneficiary.accountNumberLast4, "6789");
+  assert.equal("accountNumber" in winnerStatus.body.beneficiary, false);
+  assert.equal(JSON.stringify(winnerStatus.body).includes("0123456789"), false);
+
+  const nonAdminQueue = await request(app).get("/v1/admin/reward-payouts").set(auth(winner));
+  assert.equal(nonAdminQueue.status, 403);
+  const adminQueue = await request(app).get("/v1/admin/reward-payouts").set(auth(administrator));
+  assert.equal(adminQueue.status, 200, JSON.stringify(adminQueue.body));
+  const row = adminQueue.body.payouts.find((item: { quizId: string }) => item.quizId === quizId);
+  assert.ok(row);
+  assert.equal(row.beneficiary.accountNumberLast4, "6789");
+  assert.equal("accountNumber" in row.beneficiary, false);
+  assert.equal(JSON.stringify(row).includes("0123456789"), false);
+  assert.equal(row.payout.status, "PROCESSING");
 });
