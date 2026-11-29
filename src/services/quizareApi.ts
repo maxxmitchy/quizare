@@ -415,7 +415,7 @@ export async function fetchEligibleMembers(): Promise<Pick<UserProfile, "uid" | 
 }
 
 export async function createQuizThroughApi(params: {
-  quiz: Omit<Quiz, "id" | "registeredCount" | "reviewerApproved" | "moderatorApproved" | "questionFlags" | "createdAtMs" | "updatedAtMs">;
+  quiz: QuizCreationInput;
   questions: QuizQuestionPublic[];
   answerKeys: QuizAnswerKey[];
   submitImmediately: boolean;
