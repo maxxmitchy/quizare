@@ -17,7 +17,7 @@ import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { TransactPaySandboxClient } from "../integrations/transactpay-sandbox-client.js";
 
 export const rewardRefundRouter = Router();
-rewardRefundRouter.use(requireAuth, requireVerifiedEmail);
+rewardRefundRouter.use("/admin", requireAuth, requireVerifiedEmail);
 
 const fail = (res: import("express").Response, status: number, code: string, message: string) =>
   res.status(status).json({ error: { code, message } });
