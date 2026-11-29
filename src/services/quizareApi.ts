@@ -545,7 +545,19 @@ export async function submitRewardPayoutBeneficiary(quizId: string, bankCode: st
   });
 }
 export async function fetchAdminRewardPayouts(): Promise<ApiRewardPayoutQueueItem[]> {
-  return (await apiRequest<{ payouts: ApiRewardPayoutQueueItem[] }>("/v1/admin/reward-payouts")).payouts;
+  const items: ApiRewardPayoutQueueItem[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 100; page += 1) {
+    const params = new URLSearchParams({ limit: "100" });
+    if (cursor) params.set("cursor", cursor);
+    const result = await apiRequest<{ payouts: ApiRewardPayoutQueueItem[]; nextCursor: string | null }>(
+      `/v1/admin/reward-payouts?${params.toString()}`
+    );
+    items.push(...result.payouts);
+    cursor = result.nextCursor;
+    if (!cursor) return items;
+  }
+  throw new Error("The Reward Challenge payout queue exceeds the safe pagination limit. Narrow the queue before retrying.");
 }
 export async function releaseAdminRewardPayout(quizId: string): Promise<{ payout: { status: string; amountMinor: number }; message: string }> {
   return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/reward-payout/release`, { method: "POST", body: "{}" });
@@ -573,10 +585,24 @@ export interface ApiRewardRefundQueueItem {
   };
 }
 export async function fetchAdminRewardRefunds(): Promise<ApiRewardRefundQueueItem[]> {
-  return (await apiRequest<{ refunds: ApiRewardRefundQueueItem[] }>("/v1/admin/reward-refunds")).refunds;
+  const items: ApiRewardRefundQueueItem[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < 100; page += 1) {
+    const params = new URLSearchParams({ limit: "100" });
+    if (cursor) params.set("cursor", cursor);
+    const result = await apiRequest<{ refunds: ApiRewardRefundQueueItem[]; nextCursor: string | null }>(
+      `/v1/admin/reward-refunds?${params.toString()}`
+    );
+    items.push(...result.refunds);
+    cursor = result.nextCursor;
+    if (!cursor) return items;
+  }
+  throw new Error("The Reward Challenge refund queue exceeds the safe pagination limit. Narrow the queue before retrying.");
 }
-export async function expireRewardChallenges(): Promise<{ scanned: number; expired: number; waitingForScoring: number; protectedClaims: number; message: string }> {
-  return apiRequest<{ scanned: number; expired: number; waitingForScoring: number; protectedClaims: number; message: string }>("/v1/admin/reward-challenges/expire-sweep", { method: "POST", body: "{}" });
+export async function expireRewardChallenges(cursor?: string | null): Promise<{ scanned: number; expired: number; waitingForScoring: number; protectedClaims: number; nextCursor: string | null; message: string }> {
+  const params = new URLSearchParams({ limit: "100" });
+  if (cursor) params.set("cursor", cursor);
+  return apiRequest<{ scanned: number; expired: number; waitingForScoring: number; protectedClaims: number; nextCursor: string | null; message: string }>(`/v1/admin/reward-challenges/expire-sweep?${params.toString()}`, { method: "POST", body: "{}" });
 }
 export async function releaseAdminRewardRefund(quizId: string): Promise<{ refund: { status: string; amountMinor: number; refundReference?: string | null }; duplicate?: boolean; message: string }> {
   return apiRequest<{ refund: { status: string; amountMinor: number; refundReference?: string | null }; duplicate?: boolean; message: string }>(`/v1/admin/quizzes/${encodeURIComponent(quizId)}/reward-refund/release`, { method: "POST", body: "{}" });
