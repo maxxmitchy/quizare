@@ -96,6 +96,11 @@ const quizFromDoc = (data: FirebaseFirestore.DocumentData): FirebaseFirestore.Do
   updatedAtMs: data.updatedAtMs ?? data.updatedAt?.toMillis?.() ?? Date.now(),
 });
 
+const activeQuestionDocumentIds = (quiz: FirebaseFirestore.DocumentData): Set<string> | null =>
+  Array.isArray(quiz.questionDocumentIds)
+    ? new Set(quiz.questionDocumentIds.filter((id: unknown): id is string => typeof id === "string"))
+    : null;
+
 quizzesRouter.post("/", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before creating a competition.");
@@ -143,7 +148,13 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
   const { quiz, questions, inviteCode } = createQuizDocument(input, user, Date.now());
   const batch = adminDb.batch();
   const quizRef = adminDb.collection("quizzes").doc(quiz.id);
-  batch.create(quizRef, { ...quiz, questionSetRevision: 1, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  batch.create(quizRef, {
+    ...quiz,
+    questionSetRevision: 1,
+    questionDocumentIds: questions.map((item) => item.publicQuestion.id),
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
   for (const item of questions) {
     batch.create(quizRef.collection("questions").doc(item.publicQuestion.id), item.publicQuestion);
     batch.create(quizRef.collection("answer_keys").doc(item.answerKey.questionId), item.answerKey);
@@ -196,8 +207,13 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
         item.ref.collection("questions").orderBy("orderIndex").get(),
         item.ref.collection("answer_keys").get(),
       ]);
-      questionsByQuiz[item.id] = questions.docs.map((doc) => doc.data());
-      answerKeysByQuiz[item.id] = keys.docs.map((doc) => doc.data());
+      const currentQuestionIds = activeQuestionDocumentIds(data);
+      questionsByQuiz[item.id] = questions.docs
+        .filter((doc) => !currentQuestionIds || currentQuestionIds.has(doc.id))
+        .map((doc) => doc.data());
+      answerKeysByQuiz[item.id] = keys.docs
+        .filter((doc) => !currentQuestionIds || currentQuestionIds.has(doc.id))
+        .map((doc) => doc.data());
     }
     if (data.creatorId === user.uid && data.visibility === "PRIVATE") {
       const invitation = await adminDb.collection("quiz_invitations").doc(item.id).get();
@@ -279,10 +295,11 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       });
     }
 
-    // Keep existing question IDs stable. When a question is removed and a new
-    // one is added in the same edit, reuse the removed ID for that new question.
-    // This bounds transaction writes to max(previousCount, nextCount) per
-    // collection, even when a creator replaces a full 200-question set.
+    // Preserve every submitted question ID exactly as supplied. The active
+    // document IDs are switched atomically on the quiz record; obsolete
+    // question/key documents are removed in bounded batches after the commit.
+    // This keeps the main transaction below Firestore's 500-write ceiling even
+    // when all 200 questions are replaced (400 question/key writes).
     const submittedIds = new Set<string>();
     for (const item of nextQuestions) {
       const submittedId = item.publicQuestion.id;
@@ -294,38 +311,29 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       }
       submittedIds.add(submittedId);
     }
-    const previousIds = new Set(existingQuestions.docs.map((item) => item.id));
-    const claimedPreviousIds = new Set(Array.from(submittedIds).filter((id) => previousIds.has(id)));
-    const reusablePreviousIds = existingQuestions.docs
-      .map((item) => item.id)
-      .filter((id) => !claimedPreviousIds.has(id));
-    let reusableIdIndex = 0;
-    const reconciledQuestions = nextQuestions.map((item) => {
-      const submittedId = item.publicQuestion.id;
-      const questionId = previousIds.has(submittedId)
-        ? submittedId
-        : (reusablePreviousIds[reusableIdIndex++] ?? submittedId);
-      return {
-        publicQuestion: { ...item.publicQuestion, id: questionId },
-        answerKey: { ...item.answerKey, questionId },
-      };
-    });
-    const retainedQuestionIds = new Set(reconciledQuestions.map((item) => item.publicQuestion.id));
-    for (const item of existingQuestions.docs) {
-      if (!retainedQuestionIds.has(item.id)) tx.delete(item.ref);
-    }
-    for (const item of existingKeys.docs) {
-      if (!retainedQuestionIds.has(item.id)) tx.delete(item.ref);
-    }
-    for (const item of reconciledQuestions) {
-      tx.set(quizRef.collection("questions").doc(item.publicQuestion.id), item.publicQuestion);
-      tx.set(quizRef.collection("answer_keys").doc(item.answerKey.questionId), item.answerKey);
-    }
-
+    const reconciledQuestions = nextQuestions;
+    const retainedQuestionIds = new Set(submittedIds);
+    const staleQuestionRefs = existingQuestions.docs
+      .filter((item) => !retainedQuestionIds.has(item.id))
+      .map((item) => item.ref);
+    const staleAnswerKeyRefs = existingKeys.docs
+      .filter((item) => !retainedQuestionIds.has(item.id))
+      .map((item) => item.ref);
     const nextRevision = liveRevision + 1;
+    for (const item of reconciledQuestions) {
+      tx.set(quizRef.collection("questions").doc(item.publicQuestion.id), {
+        ...item.publicQuestion,
+        questionSetRevision: nextRevision,
+      });
+      tx.set(quizRef.collection("answer_keys").doc(item.answerKey.questionId), {
+        ...item.answerKey,
+        questionSetRevision: nextRevision,
+      });
+    }
     const resubmittedForReview = !["DRAFT", "CHANGES_REQUESTED"].includes(String(quiz.status));
     tx.update(quizRef, {
       questionCount: reconciledQuestions.length,
+      questionDocumentIds: reconciledQuestions.map((item) => item.publicQuestion.id),
       questionTimerSeconds: validation.value.questionTimerSeconds,
       questionSetRevision: nextRevision,
       questionSetUpdatedAtMs: now,
@@ -375,11 +383,27 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       questionCount: reconciledQuestions.length,
       questionSetRevision: nextRevision,
       resubmittedForReview,
+      staleQuestionRefs,
+      staleAnswerKeyRefs,
       quizTitle: String(quiz.title ?? "your competition"),
       reviewerId: String(quiz.reviewerId ?? ""),
       moderatorId: String(quiz.moderatorId ?? ""),
     };
   });
+
+  // The revision and its active document IDs are committed atomically. Stale
+  // documents are no longer visible to question readers, even if this cleanup
+  // needs to be retried after a transient Firestore failure.
+  const staleDocumentRefs = [...updateResult.staleQuestionRefs, ...updateResult.staleAnswerKeyRefs];
+  try {
+    for (let offset = 0; offset < staleDocumentRefs.length; offset += 400) {
+      const cleanupBatch = adminDb.batch();
+      for (const ref of staleDocumentRefs.slice(offset, offset + 400)) cleanupBatch.delete(ref);
+      await cleanupBatch.commit();
+    }
+  } catch (error) {
+    console.error("Question revision was saved, but obsolete question documents could not be cleaned up.", error);
+  }
 
   // The new revision is committed before notifications are sent. Notification
   // failures must not turn a successful content save into an ambiguous retry.
@@ -513,12 +537,17 @@ quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
   if (quiz.visibility === "PRIVATE" && ![quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(user.uid) && !user.isAdmin && !user.isModerator) {
     return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
   }
+  const currentQuestionIds = activeQuestionDocumentIds(quiz);
   const canReadQuestionSet = [quiz.creatorId, quiz.reviewerId].includes(user.uid) || user.isAdmin;
   const questions = canReadQuestionSet
-    ? (await snapshot.ref.collection("questions").orderBy("orderIndex").get()).docs.map((d) => d.data())
+    ? (await snapshot.ref.collection("questions").orderBy("orderIndex").get()).docs
+      .filter((doc) => !currentQuestionIds || currentQuestionIds.has(doc.id))
+      .map((doc) => doc.data())
     : [];
   const answerKeys = user.uid === quiz.creatorId || user.uid === quiz.reviewerId || user.isAdmin
-    ? (await snapshot.ref.collection("answer_keys").get()).docs.map((d) => d.data())
+    ? (await snapshot.ref.collection("answer_keys").get()).docs
+      .filter((doc) => !currentQuestionIds || currentQuestionIds.has(doc.id))
+      .map((doc) => doc.data())
     : [];
   return res.json({ quiz, questions, answerKeys });
 }));
@@ -537,9 +566,12 @@ quizzesRouter.post("/:quizId/submit", asyncRoute(async (req, res) => {
     const category = await tx.get(adminDb.collection("categories").doc(String(quiz.categoryId)));
     if (!category.exists || category.data()?.moderationStatus !== "APPROVED") throw Object.assign(new Error("The quiz category must be approved before independent review."), { status: 422, code: "CATEGORY_NOT_APPROVED" });
     if (quiz.registrationDeadlineMs <= Date.now() || quiz.startTimeMs <= Date.now()) throw Object.assign(new Error("The registration deadline has passed or the competition has already started."), { status: 409, code: "REGISTRATION_WINDOW_CLOSED" });
-    const questionIds = new Set(questions.docs.map((item) => item.id));
-    const keysMatch = keys.size === questionIds.size && keys.docs.every((item) => questionIds.has(item.id));
-    if (questions.empty || questions.size !== Number(quiz.questionCount) || !keysMatch) throw Object.assign(new Error("Every question must have exactly one matching protected answer key before submission."), { status: 422, code: "QUESTION_SET_INCOMPLETE" });
+    const activeIds = activeQuestionDocumentIds(quiz);
+    const activeQuestions = questions.docs.filter((item) => !activeIds || activeIds.has(item.id));
+    const activeKeys = keys.docs.filter((item) => !activeIds || activeIds.has(item.id));
+    const questionIds = new Set(activeQuestions.map((item) => item.id));
+    const keysMatch = activeKeys.length === questionIds.size && activeKeys.every((item) => questionIds.has(item.id));
+    if (activeQuestions.length === 0 || activeQuestions.length !== Number(quiz.questionCount) || !keysMatch) throw Object.assign(new Error("Every question must have exactly one matching protected answer key before submission."), { status: 422, code: "QUESTION_SET_INCOMPLETE" });
     tx.update(ref, { status: "SUBMITTED_FOR_REVIEW", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
     tx.set(adminDb.collection("quiz_reviews").doc(ref.id), {
       id: ref.id, quizId: ref.id, reviewerId: quiz.reviewerId,
