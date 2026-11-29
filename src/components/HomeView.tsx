@@ -24,7 +24,7 @@ const getRewardChallengeStatusLabel = (quiz?: Quiz | null): string | null => {
   if (quiz?.challengeType !== 'REWARD') return null;
   switch (quiz.rewardChallenge?.status) {
     case 'LIVE': return quiz.status !== 'SUSPENDED' && Date.now() > Number(quiz.rewardChallenge?.endsAtMs ?? 0) ? 'Window closed · expiry review' : null;
-    case 'AWAITING_FUNDING': return quiz.rewardChallenge.fundingStatus === 'FAILED' ? 'Funding attention' : 'Funding pending';
+    case 'AWAITING_FUNDING': return quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Funding attention' : 'Funding pending';
     case 'WINNER_PENDING_VERIFICATION': return 'Winner verification';
     case 'AWARDED': return 'Winner verified · payout pending';
     case 'PAID': return 'Reward paid';
