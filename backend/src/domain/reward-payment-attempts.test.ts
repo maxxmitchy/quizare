@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   applyRewardFundingLookup,
+  canResolveRewardFundingStatus,
   createRewardPaymentAttempt,
   markRewardCheckoutCreated,
   markRewardCheckoutOutcomeUnknown,
@@ -34,6 +35,13 @@ const lookup = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe("Reward payment attempt lifecycle", () => {
+  it("keeps both pending and ambiguous funding states eligible for a fresh provider lookup", () => {
+    assert.equal(canResolveRewardFundingStatus("PENDING"), true);
+    assert.equal(canResolveRewardFundingStatus("RECONCILIATION_REQUIRED"), true);
+    assert.equal(canResolveRewardFundingStatus("VERIFIED"), false);
+    assert.equal(canResolveRewardFundingStatus("FAILED"), false);
+  });
+
   it("creates an immutable per-attempt reference only for a reviewed unfunded challenge", () => {
     const attempt = create();
     assert.equal(attempt.status, "CREATED");
