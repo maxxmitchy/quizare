@@ -59,16 +59,34 @@ describe("AI Studio full-stack server integration", () => {
     assert.equal(resolveServerHost(["--host=127.0.0.1"], {}), "127.0.0.1");
   });
 
-  it("configures AI Studio runtime env without weakening local or E2E project safeguards", () => {
-    const prewarmEnv: Record<string, string | undefined> = {
+  it("configures AI Studio runtime env without inferring production or weakening project safeguards", () => {
+    const previewWithoutProject: Record<string, string | undefined> = {
       NODE_ENV: "development",
       APPLET_ID: "applet-123",
       CONTROL_PLANE_API_DIR: "/app/control-plane-api",
     };
-    configureAiStudioServerEnv(prewarmEnv);
-    assert.equal(prewarmEnv.QUIZARE_SAME_ORIGIN_MODE, "true");
-    assert.equal(prewarmEnv.FIREBASE_PROJECT_ID, "quizare-prod");
-    assert.equal(prewarmEnv.QUIZARE_ALLOW_PRODUCTION_FIREBASE, "true");
+    configureAiStudioServerEnv(previewWithoutProject);
+    assert.equal(previewWithoutProject.QUIZARE_SAME_ORIGIN_MODE, "true");
+    assert.equal(previewWithoutProject.FIREBASE_PROJECT_ID, undefined);
+    assert.equal(previewWithoutProject.QUIZARE_ALLOW_PRODUCTION_FIREBASE, undefined);
+
+    const previewWithDevelopmentSecret: Record<string, string | undefined> = {
+      NODE_ENV: "development",
+      APPLET_ID: "applet-123",
+      CONTROL_PLANE_API_DIR: "/app/control-plane-api",
+      FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify({ project_id: "quizare-dev" }),
+    };
+    configureAiStudioServerEnv(previewWithDevelopmentSecret);
+    assert.equal(previewWithDevelopmentSecret.FIREBASE_PROJECT_ID, "quizare-dev");
+    assert.equal(previewWithDevelopmentSecret.QUIZARE_ALLOW_PRODUCTION_FIREBASE, undefined);
+
+    const explicitDevelopmentProject: Record<string, string | undefined> = {
+      NODE_ENV: "development",
+      FIREBASE_PROJECT_ID: "quizare-dev",
+      FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify({ project_id: "quizare-prod" }),
+    };
+    configureAiStudioServerEnv(explicitDevelopmentProject);
+    assert.equal(explicitDevelopmentProject.FIREBASE_PROJECT_ID, "quizare-dev");
 
     const prodWithSecretEnv: Record<string, string | undefined> = {
       NODE_ENV: "production",
@@ -84,13 +102,6 @@ describe("AI Studio full-stack server integration", () => {
     };
     configureAiStudioServerEnv(prodMissingSecretEnv);
     assert.equal(prodMissingSecretEnv.FIREBASE_PROJECT_ID, undefined);
-
-    const localDevEnv: Record<string, string | undefined> = {
-      NODE_ENV: "development",
-    };
-    configureAiStudioServerEnv(localDevEnv);
-    assert.equal(localDevEnv.FIREBASE_PROJECT_ID, undefined);
-    assert.equal(localDevEnv.QUIZARE_ALLOW_PRODUCTION_FIREBASE, undefined);
 
     const e2eEnv: Record<string, string | undefined> = {
       NODE_ENV: "development",
