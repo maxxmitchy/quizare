@@ -74,6 +74,17 @@ describe("TransactPay sandbox HTTP client", () => {
     assert.equal(result.currency, "NGN");
   });
 
+  it("does not invent a matching merchant reference when the provider omits it", async () => {
+    const client = new TransactPaySandboxClient(env, async () =>
+      new Response(JSON.stringify({
+        status: "success", statusCode: "00",
+        data: { order: { processorReference: "TRNPAY-123456789", amount: 2_500, currency: "NGN", status: "Successful" } },
+      }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const result = await client.verifyFundingOrder(order.reference);
+    assert.equal(result.reference, "");
+    assert.equal(result.status, "PAID");
+  });
+
   it("verifies a Nigerian payout beneficiary before a payout can be built", async () => {
     let requestBody: Record<string, unknown> = {};
     let encryptionHeader = "";
