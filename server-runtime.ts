@@ -40,23 +40,19 @@ export function configureAiStudioServerEnv(env: Record<string, string | undefine
     return;
   }
 
-  const isAiStudioRuntime = Boolean(
-    env.APPLET_ID?.trim() && env.CONTROL_PLANE_API_DIR?.trim()
-  );
-
   if (!env.FIREBASE_PROJECT_ID?.trim()) {
     const projectIdFromSecret = readProjectIdFromServiceAccount(env.FIREBASE_SERVICE_ACCOUNT_JSON);
     if (projectIdFromSecret) {
       env.FIREBASE_PROJECT_ID = projectIdFromSecret;
-    } else if (isAiStudioRuntime && env.NODE_ENV !== "production") {
-      env.FIREBASE_PROJECT_ID = "quizare-prod";
     }
   }
 
-  // Deliberately do not set QUIZARE_ALLOW_PRODUCTION_FIREBASE here.
-  // backend/src/firebase-project.ts requires an explicit operator opt-in before
-  // any non-production process can access production data. Runtime detection
-  // alone is not authorization to use the live project.
+  // Never infer a Firebase project from the hosting platform. In particular,
+  // an AI Studio development preview must not silently target quizare-prod.
+  // If neither an explicit project nor a valid service-account project is
+  // configured, backend/src/config.ts fails with the required configuration
+  // error. Production access from a non-production process still requires
+  // the separate explicit opt-in enforced by firebase-project.ts.
 }
 
 function readCliFlag(argv: string[], flagName: string): string | undefined {
