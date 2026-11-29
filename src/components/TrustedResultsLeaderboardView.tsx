@@ -102,12 +102,12 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
     }
   };
 
-  if (!quiz) return <main className="mx-auto max-w-4xl p-8 text-sm text-neutral-500">Competition not found.</main>;
+  if (!quiz) return <main className="mx-auto max-w-4xl p-8 text-sm text-neutral-500">Challenge not found.</main>;
 
   return (
     <main className="mx-auto max-w-[1100px] space-y-5 bg-[#FBFAF6] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />Back to competition</button>
+        <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />Back to challenge</button>
         <div className="flex items-center gap-2 text-xs text-neutral-500">
           {effectiveStatus === "RESULTS_FINALIZED" ? <><CheckCircle2 className="h-4 w-4 text-emerald-600" />Verified and published</> : <><Clock3 className="h-4 w-4" />Results awaiting verification</>}
         </div>
@@ -121,7 +121,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</div>}
 
       {loading ? (
-        <div className="flex min-h-56 items-center justify-center gap-3 text-sm text-neutral-500"><LoaderCircle className="h-5 w-5 animate-spin" />Loading verified competition records…</div>
+        <div className="flex min-h-56 items-center justify-center gap-3 text-sm text-neutral-500"><LoaderCircle className="h-5 w-5 animate-spin" />Loading verified challenge results…</div>
       ) : (
         <>
           {isModerator && workspace && effectiveStatus !== "RESULTS_FINALIZED" && (
@@ -132,9 +132,9 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
               </div>
               {effectiveStatus === "LIVE" && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
-                  <p className="text-sm font-semibold text-amber-950 dark:text-amber-200">Competition is still live</p>
-                  <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300">Close the competition after participants have finished. QUIZARE will prevent closure while any submitted attempt remains active.</p>
-                  <button type="button" disabled={busy} onClick={() => void perform(() => closeCompetitionForResults(quiz.id), "Competition closed for result verification.")} className="mt-3 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{busy ? "Closing…" : "Close competition"}</button>
+                  <p className="text-sm font-semibold text-amber-950 dark:text-amber-200">Challenge is still live</p>
+                  <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300">Close the challenge after participants have finished. QUIZARE will prevent closure while any submitted attempt remains active.</p>
+                  <button type="button" disabled={busy} onClick={() => void perform(() => closeCompetitionForResults(quiz.id), "Challenge closed for result verification.")} className="mt-3 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{busy ? "Closing…" : "Close challenge"}</button>
                 </div>
               )}
 
@@ -207,7 +207,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
 
           {effectiveStatus === "RESULTS_FINALIZED" && (
             <section className="space-y-5">
-              <div className="flex items-center justify-between"><div><p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">Final standings</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">The podium</h2></div><span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[11px] font-bold text-neutral-500 dark:bg-neutral-900">{leaderboard.length} verified players</span></div>
+              <div className="flex items-center justify-between"><div><p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">Final standings</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Final standings</h2></div><span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[11px] font-bold text-neutral-500 dark:bg-neutral-900">{leaderboard.length} verified participants</span></div>
               {leaderboard.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700">No published standings are available.</p> : (
                 <div className="rounded-[24px] border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
                   <div className="grid grid-cols-3 items-end gap-2 sm:gap-4">
@@ -232,7 +232,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
 
           {!isModerator && effectiveStatus !== "RESULTS_FINALIZED" && (
             <section className="rounded-2xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#111318]">
-              <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Your competition result</h2>
+              <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Your challenge result</h2>
               {myResults.length === 0 ? <p className="mt-2 text-sm text-neutral-500">No submitted result is available for this competition yet.</p> : myResults.map((item) => <div key={item.attemptId} className="mt-4"><p className="text-sm font-semibold text-neutral-900 dark:text-white">{item.score} points · {item.correctCount}/{item.totalQuestions} correct</p><p className="mt-1 text-xs text-neutral-500">Status: {item.completionStatus.replace(/_/g, " ").toLowerCase()}. The official leaderboard will appear after moderator verification.</p>{item.completionStatus === "UNDER_REVIEW" && !item.finalized && !item.appealNote && <div className="mt-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20"><p className="text-xs font-semibold text-amber-950 dark:text-amber-200">Your attempt has been referred for a human FairPlay review.</p><p className="text-xs text-amber-800 dark:text-amber-300">This is an advisory review, not an automatic disqualification. You may provide context for the moderator.</p><textarea value={appealNotes[item.attemptId] ?? ""} onChange={(event) => setAppealNotes((previous) => ({ ...previous, [item.attemptId]: event.target.value }))} rows={3} maxLength={1000} placeholder="Explain any circumstances the moderator should consider…" className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-[#111318] dark:text-white" /><button type="button" disabled={busy || (appealNotes[item.attemptId] ?? "").trim().length < 12} onClick={() => void perform(() => submitFairPlayAppealThroughApi(item.attemptId, appealNotes[item.attemptId] ?? ""), "Your appeal has been submitted.")} className="rounded-lg bg-[#172D29] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Submit appeal</button></div>}{item.appealNote && <p className="mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-400">Your appeal has been submitted for moderator consideration.</p>}</div>)}
             </section>
           )}
