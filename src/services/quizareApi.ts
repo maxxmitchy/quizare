@@ -1017,6 +1017,15 @@ export async function submitChallengeDispute(input: {
   const { quizId, ...body } = input;
   return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/disputes`, { method: "POST", body: JSON.stringify(body) });
 }
+export interface ApiMyChallengeDispute {
+  id: string; quizId: string; type: ApiDisputeType; status: string; reason: string;
+  appealOf: string | null; appealSubmittedAtMs: number | null; createdAtMs: number;
+  evidenceReferences: string[];
+  decision: null | { outcome: string; note: string; decidedAtMs: number };
+}
+export async function fetchMyChallengeDisputes(quizId: string): Promise<ApiMyChallengeDispute[]> {
+  return (await apiRequest<{ disputes: ApiMyChallengeDispute[] }>(`/v1/quizzes/${encodeURIComponent(quizId)}/disputes/mine`)).disputes;
+}
 export async function fetchAdminRewardDisputes(cursor?: string | null): Promise<ApiRewardDisputePage> {
   const params = new URLSearchParams({ limit: "50" });
   if (cursor) params.set("cursor", cursor);
