@@ -309,18 +309,7 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/requery", async (req, re
         return res.json({ status: payout.status, duplicate: true, message: "This payout is already in a terminal state." });
       }
       lookup = await sandboxClient().requeryPayout(String(payout.clientReference ?? ""));
-      const reconciled = applyRewardPayoutStatusLookup(payout as Parameters<typeof applyRewardPayoutStatusLookup>[0], {
-        clientReference: lookup.clientReference,
-        providerReference: lookup.providerReference,
-        amountMinor: lookup.amountMinor,
-        currency: lookup.currency,
-        status: lookup.status,
-      }, Date.now());
-      if (!reconciled.ok) {
-        return fail(res, 409, reconciled.code, reconciled.message);
-      }
-      const finalStatus = reconciled.value.status;
-      await adminDb.runTransaction(async (tx) => {
+      const reconciliation = await adminDb.runTransaction(async (tx) => {
         const [freshPayout, freshQuiz, freshClaim] = await Promise.all([
           tx.get(payoutRef(quizId)), tx.get(adminDb.collection("quizzes").doc(quizId)),
           tx.get(adminDb.collection("reward_challenge_claims").doc(quizId)),
@@ -328,6 +317,21 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/requery", async (req, re
         if (!freshPayout.exists || freshPayout.data()?.clientReference !== payout.clientReference) {
           throw new Error("Payout record changed during reconciliation.");
         }
+        const current = freshPayout.data()!;
+        if (["PAID", "FAILED", "REVERSED"].includes(String(current.status))) {
+          return { status: String(current.status), duplicate: true };
+        }
+        // Reconcile against the transaction's fresh ledger record so a slower lookup
+        // cannot overwrite a terminal result committed by a concurrent administrator.
+        const reconciled = applyRewardPayoutStatusLookup(current as Parameters<typeof applyRewardPayoutStatusLookup>[0], {
+          clientReference: lookup.clientReference,
+          providerReference: lookup.providerReference,
+          amountMinor: lookup.amountMinor,
+          currency: lookup.currency,
+          status: lookup.status,
+        }, Date.now());
+        if (!reconciled.ok) throw Object.assign(new Error(reconciled.message), { status: 409, code: reconciled.code });
+        const finalStatus = reconciled.value.status;
         const updates: Record<string, unknown> = {
           status: finalStatus, lastReconciledAt: FieldValue.serverTimestamp(),
           providerReference: reconciled.value.providerReference, updatedAt: FieldValue.serverTimestamp(),
@@ -343,12 +347,15 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/requery", async (req, re
         }
         tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_PAYOUT_RECONCILED", quizId,
           `TransactPay payout requery returned ${finalStatus}; provider reference ${lookup.providerReference ?? "unavailable"}.`));
+        return { status: finalStatus, duplicate: false };
       });
-      if (finalStatus === "RECONCILIATION_REQUIRED") {
+      const finalStatus = reconciliation.status;
+      if (finalStatus === "RECONCILIATION_REQUIRED" && !reconciliation.duplicate) {
         emitRewardReconciliationEvent({ subsystem: "PAYOUT", quizId, reasonCode: "PAYOUT_REQUERY_NOT_EXACT" });
       }
       return res.json({
         status: finalStatus,
+        duplicate: reconciliation.duplicate,
         message: finalStatus === "PAID" ? "TransactPay confirms the exact payout was successful and the reward is marked paid."
           : finalStatus === "PROCESSING" ? "The payout is still processing. Requery later."
             : finalStatus === "FAILED" ? "TransactPay reports a failed payout. No automatic retry was made."
