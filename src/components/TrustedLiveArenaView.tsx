@@ -91,7 +91,7 @@ export const TrustedLiveArenaView: React.FC = () => {
         await loadQuestion(started.attemptId);
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to enter this competition.");
+      setError(cause instanceof Error ? cause.message : "Unable to enter this challenge.");
       setPhase("error");
     } finally {
       launchingRef.current = false;
@@ -232,7 +232,7 @@ export const TrustedLiveArenaView: React.FC = () => {
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#F3B76B] text-[#172D29]"><Check className="h-7 w-7" /></div>
           <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-[#F3B76B]">{isAdminPreview ? "Admin preview complete" : "Challenge submitted"}</p>
           <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight">{isAdminPreview ? "You have completed the participant preview." : "You have completed the challenge."}</h1>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-white/65">{isAdminPreview ? "This was a private administrator preview. No contestant attempt, score, result, leaderboard position or competition statistic was created." : "Your responses have been securely submitted. Scores, answers and standings will remain hidden until the challenge results are officially published."}</p>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-white/65">{isAdminPreview ? "This was a private administrator preview. No participant attempt, score, result, leaderboard position or challenge statistic was created." : "Your responses have been securely submitted. Scores, answers and standings will remain hidden until the challenge results are officially published."}</p>
           <div className="mt-7 grid gap-2 sm:grid-cols-2">
             {isAdminPreview ? (
               <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-semibold text-[#172D29]">Return to challenge details</button>
