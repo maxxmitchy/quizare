@@ -115,6 +115,10 @@ describe("QUIZARE API foundation", () => {
     const rewardPayoutRelease = await request(app).post("/v1/quizzes/quiz_test/reward-payout/release").send({});
     const rewardPayoutRequery = await request(app).post("/v1/quizzes/quiz_test/reward-payout/requery").send({});
     const adminRewardPayouts = await request(app).get("/v1/admin/reward-payouts");
+    const adminRewardRefunds = await request(app).get("/v1/admin/reward-refunds");
+    const rewardExpirySweep = await request(app).post("/v1/admin/reward-challenges/expire-sweep").send({});
+    const rewardRefundRelease = await request(app).post("/v1/admin/quizzes/quiz_test/reward-refund/release").send({});
+    const rewardRefundConfirm = await request(app).post("/v1/admin/quizzes/quiz_test/reward-refund/confirm").send({ evidenceReference: "provider_evidence_123", note: "Provider evidence reviewed independently." });
     const create = await request(app).post("/v1/quizzes").send({});
     assert.equal(mine.status, 401);
     assert.equal(directory.status, 401);
@@ -138,6 +142,10 @@ describe("QUIZARE API foundation", () => {
     assert.equal(rewardPayoutRelease.status, 401);
     assert.equal(rewardPayoutRequery.status, 401);
     assert.equal(adminRewardPayouts.status, 401);
+    assert.equal(adminRewardRefunds.status, 401);
+    assert.equal(rewardExpirySweep.status, 401);
+    assert.equal(rewardRefundRelease.status, 401);
+    assert.equal(rewardRefundConfirm.status, 401);
     assert.equal(create.status, 401);
   });
 
