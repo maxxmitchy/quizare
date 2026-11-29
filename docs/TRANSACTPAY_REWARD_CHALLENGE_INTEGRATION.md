@@ -129,7 +129,7 @@ Never put these credentials in Vite variables, frontend source, Firebase client 
 - A payout is allowed only after moderator confirmation, verified funding and a verified beneficiary.
 - A provider's initial payout acknowledgement is not proof of beneficiary credit.
 - Unknown outcomes enter reconciliation; no blind retry.
-- A refund is not implemented against an assumed endpoint. No automated refund is permitted until TransactPay confirms the API and the existing no-winner/expiry/scoring gates are applied.
+- Refund requests use the documented TransactPay refund endpoint only after expiry, no-winner and complete-scoring gates. Provider acknowledgement remains pending; because the public docs do not expose a verifiable refund-status lookup or signature contract, final settlement requires independent provider evidence and a second administrator.
 - Standard quiz entry-fee transactions and top-three prize allocations remain separate from creator-funded Reward Challenges.
 
 ## Operational next step
@@ -174,3 +174,24 @@ Additional coverage includes:
 - Firebase Auth emulator coverage verifies that only the confirmed winner or an administrator can read payout status, only administrators can read the payout queue, and full bank-account numbers are not returned by either endpoint.
 
 These tests use mocked TransactPay sandbox responses and Firebase emulators; they do not move money or certify the merchant account's live behaviour. TransactPay webhook events remain untrusted until the provider documents and supplies a verifiable signature contract. Live funding and payout remain disabled.
+
+
+### Phase 5H — Expiry, refunds and independent reconciliation
+
+The backend now exposes administrator-only controls:
+
+- `POST /v1/admin/reward-challenges/expire-sweep` scans up to 100 Reward Challenges and marks a challenge EXPIRED only after its close time, only when funding is verified, every accepted final submission has completed scoring, and the claim is OPEN (or no claim exists). When no claim exists, an OPEN claim record is created. RESERVED, AWAITING_REVIEW, CONFIRMED or otherwise protected claims are never expired into a refund.
+- `GET /v1/admin/reward-refunds` returns eligible no-winner refunds and existing refund intents without exposing the original funding reference or private provider payloads.
+- `POST /v1/admin/quizzes/:quizId/reward-refund/release` creates one deterministic refund intent before calling TransactPay. It refunds the full verified NGN funding amount against the exact original provider transaction reference. A duplicate request returns the existing intent and never calls the provider again.
+- `POST /v1/admin/quizzes/:quizId/reward-refund/confirm` records final settlement only after a second, different administrator supplies a provider evidence reference and a substantive verification note. The initial requester cannot confirm their own refund.
+
+The financial state transitions are deliberately conservative:
+- Before the provider call, the refund intent, funding REFUND_PENDING state and challenge REFUND_PENDING state are persisted atomically.
+- A TransactPay acknowledgement remains REFUND_PENDING, even if the provider supplies a refund reference. It is not proof of settlement.
+- A timeout, malformed response or uncertain outcome moves the refund and funding records to RECONCILIATION_REQUIRED. No retry is issued.
+- Final REFUNDED state requires independent evidence review by a different administrator. The refund, funding and challenge states are updated together and an audit event is written.
+- Refund ledger documents are denied to browser Firestore clients. The admin API returns only the fields needed for operations.
+
+The expiry sweep is currently an explicit administrator operation, not a scheduled background job. It scans the first 100 Reward Challenge documents; cursor pagination and scheduled processing are future operational improvements. The public TransactPay documentation inspected for this integration does not define a refund-status requery contract. Until TransactPay supplies that contract and webhook authentication details, do not automate refund settlement based solely on an API acknowledgement or unsigned callback.
+
+These controls remain sandbox-only. They do not authorize live money movement or replace the required merchant, legal and compliance approvals.
