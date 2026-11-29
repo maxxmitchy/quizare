@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { generateKeyPairSync } from "node:crypto";
+import { describe, it } from "node:test";
+import { TransactPaySandboxClient } from "../integrations/transactpay-sandbox-client.js";
+
+const { publicKey } = generateKeyPairSync("rsa", {
+  modulusLength: 2048,
+  publicKeyEncoding: { type: "spki", format: "pem" },
+  privateKeyEncoding: { type: "pkcs8", format: "pem" },
+});
+const env = {
+  TRANSACTPAY_MODE: "sandbox",
+  TRANSACTPAY_ENABLED: "true",
+  TRANSACTPAY_PUBLIC_KEY: "sandbox-public-key",
+  TRANSACTPAY_SECRET_KEY: "sandbox-secret-key",
+  TRANSACTPAY_ENCRYPTION_PUBLIC_KEY: publicKey,
+};
+const order = {
+  reference: "reward_fund_quiz_123", amountMinor: 250_000, currency: "NGN" as const,
+  description: "QUIZARE Reward Challenge", redirectUrl: "https://quizare.example/return",
+  customer: { firstName: "Ada", lastName: "Okafor", email: "ada@example.com", mobile: "+2348012345678" },
+};
+const payout = {
+  clientReference: "reward_payout_quiz_123", accountNumber: "0123456789",
+  bankCode: "000033", accountName: "Ada Okafor", amountMinor: 250_000,
+  currency: "NGN" as const, description: "QUIZARE reward",
+};
+
+describe("TransactPay sandbox HTTP client", () => {
+  it("refuses all requests unless sandbox is explicitly enabled", async () => {
+    const client = new TransactPaySandboxClient({ ...env, TRANSACTPAY_ENABLED: "false" }, async () => {
+      throw new Error("network must not be called");
+    });
+    await assert.rejects(() => client.createCheckout(order), /adapter is disabled/i);
+  });
+
+  it("creates an encrypted sandbox checkout order and validates the hosted return URL", async () => {
+    let requestedUrl = "";
+    let requestBody: Record<string, unknown> = {};
+    let apiKey = "";
+    const client = new TransactPaySandboxClient(env, async (input, init) => {
+      requestedUrl = String(input);
+      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      apiKey = new Headers(init?.headers).get("api-key") ?? "";
+      return new Response(JSON.stringify({
+        status: "success", statusCode: "00",
+        data: { paymentUrl: "https://checkout.transactpay.ai/session/abc" },
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    const result = await client.createCheckout(order);
+    assert.equal(requestedUrl, "https://payment-api-service.transactpay.ai/payment/order/create");
+    assert.equal(apiKey, "sandbox-public-key");
+    assert.equal(typeof requestBody.data, "string");
+    assert.equal(result.reference, order.reference);
+    assert.equal(result.checkoutUrl, "https://checkout.transactpay.ai/session/abc");
+  });
+
+  it("does not mistake a payout initiation acknowledgement for settlement", async () => {
+    const client = new TransactPaySandboxClient(env, async (_input, init) => {
+      const payload = JSON.parse(String(init?.body)) as { payoutDetails: Array<{ amount: number; creditCurrency: string }> };
+      assert.equal(payload.payoutDetails[0]?.amount, 2_500);
+      assert.equal(payload.payoutDetails[0]?.creditCurrency, "NGN");
+      return new Response(JSON.stringify({
+        status: "success", statusCode: "00",
+        data: [{ payoutReference: "PGW-PAYOUT-123456789" }],
+        batchReference: "PGW-BATCH-123456789",
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    const result = await client.initiatePayout(payout);
+    assert.equal(result.status, "PROCESSING");
+    assert.equal(result.payoutReference, "PGW-PAYOUT-123456789");
+    assert.equal(result.batchReference, "PGW-BATCH-123456789");
+  });
+
+  it("uses the secret key for payout requery and only reports paid on provider status", async () => {
+    let requestUrl = "";
+    let apiKey = "";
+    const client = new TransactPaySandboxClient(env, async (input, init) => {
+      requestUrl = String(input);
+      apiKey = new Headers(init?.headers).get("api-key") ?? "";
+      return new Response(JSON.stringify({
+        status: true, code: "00",
+        data: { clientReference: payout.clientReference, providerReference: "PGW-PAYOUT-123456789", status: "Successful" },
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    const result = await client.requeryPayout(payout.clientReference);
+    assert.ok(requestUrl.includes("/payout/requery?clientReference=reward_payout_quiz_123"));
+    assert.equal(apiKey, "sandbox-secret-key");
+    assert.equal(result.status, "PAID");
+  });
+
+  it("rejects provider responses that cannot be reconciled to a checkout URL or payout reference", async () => {
+    const noCheckout = new TransactPaySandboxClient(env, async () =>
+      new Response(JSON.stringify({ status: "success", statusCode: "00", data: {} }), { status: 200 }));
+    await assert.rejects(() => noCheckout.createCheckout(order), /checkout URL could not be identified/i);
+    const noPayoutRef = new TransactPaySandboxClient(env, async () =>
+      new Response(JSON.stringify({ status: "success", statusCode: "00", data: [] }), { status: 200 }));
+    await assert.rejects(() => noPayoutRef.initiatePayout(payout), /no identifiable payout reference/i);
+  });
+});
