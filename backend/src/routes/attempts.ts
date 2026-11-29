@@ -259,7 +259,7 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
         && rewardChallenge?.fundingStatus === "VERIFIED"
         && Number.isSafeInteger(Number(rewardChallenge?.endsAtMs))
         && submittedAtMs <= Number(rewardChallenge.endsAtMs);
-      const rewardAcceptedOrdinal = rewardAccepting
+      const rewardAcceptedOrdinal = rewardAccepting && index + 1 >= order.length
         ? Number(rewardChallenge.acceptedSubmissionCount ?? 0) + 1
         : null;
       tx.create(answerRef, {
