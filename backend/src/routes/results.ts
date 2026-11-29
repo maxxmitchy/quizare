@@ -233,7 +233,15 @@ resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next
         const confirmed = confirmRewardWinner({ ...claim, status: "AWAITING_REVIEW" }, now);
         if (!confirmed) throw Object.assign(new Error("The provisional winner could not be confirmed."), { status: 409, code: "REWARD_CONFIRMATION_FAILED" });
         tx.update(claimRef, { ...confirmed, reviewedBy: uid, reviewNote: note, updatedAt: FieldValue.serverTimestamp() });
-        tx.update(quizRef, { "rewardChallenge.status": "AWARDED", "rewardChallenge.provisionalWinnerUserId": null, "rewardChallenge.confirmedWinnerUserId": confirmed.confirmedWinnerUserId, updatedAt: FieldValue.serverTimestamp() });
+        tx.update(quizRef, {
+          status: "COMPLETED",
+          completedAtMs: now,
+          "rewardChallenge.status": "AWARDED",
+          "rewardChallenge.provisionalWinnerUserId": null,
+          "rewardChallenge.confirmedWinnerUserId": confirmed.confirmedWinnerUserId,
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedAtMs: now,
+        });
         tx.update(resultRef, { completionStatus: "VERIFIED", moderatorDecision: "REWARD_WINNER_CONFIRMED", moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
         tx.update(attemptRef, { status: "VERIFIED", updatedAt: FieldValue.serverTimestamp() });
         tx.update(candidateRef, { reviewStatus: "CONFIRMED", reviewedBy: uid, reviewNote: note, reviewedAt: FieldValue.serverTimestamp() });
