@@ -1,0 +1,292 @@
+import { randomUUID } from "node:crypto";
+import { Router, type Request, type Response } from "express";
+import { FieldValue } from "firebase-admin/firestore";
+import { adminDb } from "../firebase.js";
+import { requireAuth } from "../middleware/require-auth.js";
+import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+import { prepareRewardPayout } from "../domain/reward-finance.js";
+import type { RewardClaim } from "../domain/reward-challenges.js";
+import { TransactPaySandboxClient } from "../integrations/transactpay-sandbox-client.js";
+
+export const rewardPayoutRouter = Router();
+rewardPayoutRouter.use(requireAuth, requireVerifiedEmail);
+
+const fail = (res: Response, status: number, code: string, message: string) =>
+  res.status(status).json({ error: { code, message } });
+const clean = (value: unknown, max = 180) =>
+  typeof value === "string" ? value.trim().slice(0, max) : "";
+const validId = (value: unknown): value is string =>
+  typeof value === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(value);
+const isAdmin = (req: Request) => {
+  const user = req.firebaseUser;
+  const roles = Array.isArray(user?.roles) ? user.roles : [];
+  return user?.admin === true || roles.includes("ADMIN");
+};
+const sandboxClient = () => {
+  if (process.env.TRANSACTPAY_ENABLED !== "true" || (process.env.TRANSACTPAY_MODE ?? "sandbox") !== "sandbox") {
+    throw Object.assign(new Error("Reward payouts are not enabled."), { status: 503, code: "REWARD_PAYOUT_DISABLED" });
+  }
+  if (!clean(process.env.TRANSACTPAY_PUBLIC_KEY, 500)
+    || !clean(process.env.TRANSACTPAY_SECRET_KEY, 500)
+    || !clean(process.env.TRANSACTPAY_ENCRYPTION_PUBLIC_KEY, 8_000)) {
+    throw Object.assign(new Error("TransactPay sandbox payout credentials are not configured."), { status: 503, code: "REWARD_PAYOUT_NOT_CONFIGURED" });
+  }
+  return new TransactPaySandboxClient(process.env);
+};
+const payoutRef = (quizId: string) => adminDb.collection("reward_payouts").doc(`reward_payout_${quizId}`);
+const privateBeneficiaryRef = (quizId: string) => adminDb.collection("reward_payout_private").doc(quizId);
+const audit = (uid: string, action: string, quizId: string, summary: string) => ({
+  actorId: uid, action, targetId: quizId, summary,
+  createdAt: FieldValue.serverTimestamp(),
+});
+
+rewardPayoutRouter.get("/quizzes/:quizId/reward-payout", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const quizId = clean(req.params.quizId, 80);
+    if (!validId(quizId)) return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid challenge reference is required.");
+    const [quiz, claim, payout, beneficiary] = await Promise.all([
+      adminDb.collection("quizzes").doc(quizId).get(),
+      adminDb.collection("reward_challenge_claims").doc(quizId).get(),
+      payoutRef(quizId).get(),
+      privateBeneficiaryRef(quizId).get(),
+    ]);
+    if (!quiz.exists || quiz.data()?.challengeType !== "REWARD") return fail(res, 404, "REWARD_CHALLENGE_NOT_FOUND", "The Reward Challenge was not found.");
+    const winnerId = claim.data()?.confirmedWinnerUserId;
+    if (!isAdmin(req) && winnerId !== uid) return fail(res, 403, "REWARD_PAYOUT_FORBIDDEN", "Only the confirmed winner or an administrator can view payout status.");
+    const bank = beneficiary.data();
+    const transfer = payout.data();
+    return res.json({
+      quizId,
+      winnerConfirmed: claim.data()?.status === "CONFIRMED" || claim.data()?.status === "SETTLED",
+      beneficiary: bank ? {
+        verified: bank.verified === true,
+        accountName: clean(bank.accountName, 100),
+        bankCode: clean(bank.bankCode, 6),
+        accountNumberLast4: clean(bank.accountNumberLast4, 4),
+      } : null,
+      payout: transfer ? {
+        status: clean(transfer.status, 40),
+        amountMinor: Number(transfer.amountMinor ?? 0),
+        currency: clean(transfer.currency, 3),
+        createdAtMs: transfer.createdAt?.toMillis?.() ?? null,
+        updatedAtMs: transfer.updatedAt?.toMillis?.() ?? null,
+      } : null,
+    });
+  } catch (error) { next(error); }
+});
+
+rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/beneficiary", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const quizId = clean(req.params.quizId, 80);
+    const accountNumber = clean(req.body?.accountNumber, 10);
+    const bankCode = clean(req.body?.bankCode, 6);
+    if (!validId(quizId) || !/^\d{10}$/.test(accountNumber) || !/^\d{6}$/.test(bankCode)) {
+      return fail(res, 400, "INVALID_PAYOUT_BENEFICIARY", "Enter a valid 10-digit Nigerian account number and six-digit bank code.");
+    }
+    const [quizSnapshot, claimSnapshot, existingPayout] = await Promise.all([
+      adminDb.collection("quizzes").doc(quizId).get(),
+      adminDb.collection("reward_challenge_claims").doc(quizId).get(),
+      payoutRef(quizId).get(),
+    ]);
+    const claim = claimSnapshot.data() as RewardClaim | undefined;
+    if (!quizSnapshot.exists || quizSnapshot.data()?.challengeType !== "REWARD"
+      || claim?.status !== "CONFIRMED" || claim.confirmedWinnerUserId !== uid) {
+      return fail(res, 403, "CONFIRMED_WINNER_REQUIRED", "Only the confirmed Reward Challenge winner can submit payout details.");
+    }
+    if (existingPayout.exists) return fail(res, 409, "PAYOUT_ALREADY_PREPARED", "Payout details can no longer be changed after payout preparation has started.");
+    let verified: Awaited<ReturnType<TransactPaySandboxClient["verifyPayoutBeneficiary"]>>;
+    try {
+      verified = await sandboxClient().verifyPayoutBeneficiary({ accountNumber, bankCode });
+    } catch {
+      return fail(res, 422, "BENEFICIARY_VERIFICATION_FAILED", "TransactPay could not verify this account. Check the bank and account details, then try again.");
+    }
+    const quizRef = adminDb.collection("quizzes").doc(quizId);
+    const claimRef = adminDb.collection("reward_challenge_claims").doc(quizId);
+    const bankRef = privateBeneficiaryRef(quizId);
+    await adminDb.runTransaction(async (tx) => {
+      const [freshQuiz, freshClaim, freshPayout] = await Promise.all([tx.get(quizRef), tx.get(claimRef), tx.get(payoutRef(quizId))]);
+      const fresh = freshClaim.data() as RewardClaim | undefined;
+      if (!freshQuiz.exists || fresh?.status !== "CONFIRMED" || fresh.confirmedWinnerUserId !== uid || freshPayout.exists) {
+        throw Object.assign(new Error("Winner or payout state changed while verifying the beneficiary."), { status: 409, code: "PAYOUT_BENEFICIARY_STATE_CHANGED" });
+      }
+      tx.set(bankRef, {
+        quizId, userId: uid, provider: "TRANSACTPAY",
+        accountNumber: verified.accountNumber, bankCode: verified.bankCode,
+        accountName: verified.accountName, accountNumberLast4: verified.accountNumber.slice(-4),
+        verified: true, verifiedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_PAYOUT_BENEFICIARY_VERIFIED", quizId,
+        `Winner verified a TransactPay beneficiary ending ${verified.accountNumber.slice(-4)}.`));
+    });
+    return res.json({
+      verified: true, accountName: verified.accountName,
+      bankCode: verified.bankCode, accountNumberLast4: verified.accountNumber.slice(-4),
+      message: "Bank account verified. The reward remains pending administrator payout release.",
+    });
+  } catch (error) { next(error); }
+});
+
+rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/release", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const quizId = clean(req.params.quizId, 80);
+    if (!isAdmin(req)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator approval is required to release a Reward Challenge payout.");
+    if (!validId(quizId)) return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid challenge reference is required.");
+    let client: TransactPaySandboxClient;
+    try { client = sandboxClient(); }
+    catch (error) {
+      const typed = error as { status?: number; code?: string; message?: string };
+      return fail(res, typed.status ?? 503, typed.code ?? "REWARD_PAYOUT_UNAVAILABLE", typed.message ?? "Reward payout is unavailable.");
+    }
+    const quizRef = adminDb.collection("quizzes").doc(quizId);
+    const claimRef = adminDb.collection("reward_challenge_claims").doc(quizId);
+    const fundingRef = adminDb.collection("reward_funding").doc(quizId);
+    const bankRef = privateBeneficiaryRef(quizId);
+    const transferRef = payoutRef(quizId);
+    const prepared = await adminDb.runTransaction(async (tx) => {
+      const [quizSnapshot, claimSnapshot, fundingSnapshot, bankSnapshot, payoutSnapshot] = await Promise.all([
+        tx.get(quizRef), tx.get(claimRef), tx.get(fundingRef), tx.get(bankRef), tx.get(transferRef),
+      ]);
+      if (!quizSnapshot.exists || quizSnapshot.data()?.challengeType !== "REWARD") {
+        throw Object.assign(new Error("Reward Challenge not found."), { status: 404, code: "REWARD_CHALLENGE_NOT_FOUND" });
+      }
+      if (payoutSnapshot.exists) return { existing: true, data: payoutSnapshot.data()! };
+      const quiz = quizSnapshot.data()!;
+      const claim = claimSnapshot.data() as RewardClaim | undefined;
+      const bank = bankSnapshot.data();
+      if (!claim || claim.status !== "CONFIRMED" || !claim.confirmedWinnerUserId || !claim.confirmedWinnerAttemptId) {
+        throw Object.assign(new Error("A moderator-confirmed winner is required before payout."), { status: 409, code: "REWARD_WINNER_NOT_CONFIRMED" });
+      }
+      if (quiz.rewardChallenge?.fundingStatus !== "VERIFIED" || fundingSnapshot.data()?.status !== "VERIFIED") {
+        throw Object.assign(new Error("Verified full reward funding is required before payout."), { status: 409, code: "REWARD_NOT_FUNDED" });
+      }
+      if (!bank || bank.verified !== true || bank.userId !== claim.confirmedWinnerUserId
+        || !/^\d{10}$/.test(String(bank.accountNumber ?? "")) || !/^\d{6}$/.test(String(bank.bankCode ?? ""))) {
+        throw Object.assign(new Error("The confirmed winner must submit a verified Nigerian bank account before payout."), { status: 409, code: "PAYOUT_BENEFICIARY_REQUIRED" });
+      }
+      const domain = prepareRewardPayout({
+        quizId, claimId: quizId, claim, fundingStatus: "VERIFIED",
+        provider: "TRANSACTPAY", providerRecipientReference: bankRef.id,
+        beneficiaryVerified: true,
+      });
+      if (!domain.ok) throw Object.assign(new Error(domain.message), { status: 409, code: domain.code });
+      const record = domain.value;
+      const clientReference = record.id;
+      tx.create(transferRef, {
+        ...record, status: "PENDING", clientReference,
+        batchReference: null, providerReference: null,
+        submissionStartedAt: FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_PAYOUT_RELEASE_REQUESTED", quizId,
+        `Administrator initiated the single-winner NGN reward payout of ${record.amountMinor} minor units.`));
+      return { existing: false, data: { ...record, clientReference, bank } };
+    });
+    if (prepared.existing) return res.status(200).json({
+      payout: { status: clean(prepared.data.status, 40), amountMinor: Number(prepared.data.amountMinor ?? 0) },
+      duplicate: true, message: "A payout record already exists. Use status reconciliation; a second payout will not be initiated.",
+    });
+    try {
+      const bank = prepared.data.bank;
+      const result = await client.initiatePayout({
+        clientReference: prepared.data.clientReference,
+        accountNumber: String(bank.accountNumber),
+        bankCode: String(bank.bankCode),
+        accountName: String(bank.accountName),
+        amountMinor: prepared.data.amountMinor,
+        currency: "NGN",
+        description: `QUIZARE Reward Challenge ${quizId}`,
+      });
+      await adminDb.runTransaction(async (tx) => {
+        const current = await tx.get(transferRef);
+        if (!current.exists || current.data()?.status !== "PENDING") return;
+        tx.update(transferRef, {
+          status: "PROCESSING",
+          providerReference: result.payoutReference,
+          batchReference: result.batchReference,
+          providerAcceptedAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      });
+      return res.status(202).json({
+        payout: { status: "PROCESSING", amountMinor: prepared.data.amountMinor },
+        message: "TransactPay accepted the payout request for processing. This is not confirmation that the winner has been credited.",
+      });
+    } catch {
+      await transferRef.set({
+        status: "RECONCILIATION_REQUIRED",
+        reconciliationReason: "PROVIDER_OUTCOME_UNKNOWN",
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      return res.status(202).json({
+        payout: { status: "RECONCILIATION_REQUIRED", amountMinor: prepared.data.amountMinor },
+        message: "The provider outcome is uncertain. Do not retry or create another payout; reconcile the existing reference.",
+      });
+    }
+  } catch (error) { next(error); }
+});
+
+rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/requery", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const quizId = clean(req.params.quizId, 80);
+    if (!isAdmin(req)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required for payout reconciliation.");
+    if (!validId(quizId)) return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid challenge reference is required.");
+    let lookup: Awaited<ReturnType<TransactPaySandboxClient["requeryPayout"]>>;
+    try {
+      const snapshot = await payoutRef(quizId).get();
+      if (!snapshot.exists) return fail(res, 404, "PAYOUT_NOT_FOUND", "No payout record exists for this challenge.");
+      const payout = snapshot.data()!;
+      if (!["PENDING", "PROCESSING", "RECONCILIATION_REQUIRED"].includes(String(payout.status))) {
+        return res.json({ status: payout.status, duplicate: true, message: "This payout is already in a terminal state." });
+      }
+      lookup = await sandboxClient().requeryPayout(String(payout.clientReference ?? ""));
+      const exactMatch = lookup.clientReference === payout.clientReference
+        && !!lookup.providerReference
+        && (!payout.providerReference || lookup.providerReference === payout.providerReference)
+        && lookup.amountMinor === Number(payout.amountMinor)
+        && lookup.currency === String(payout.currency);
+      const nextStatus = exactMatch
+        ? lookup.status
+        : "UNKNOWN";
+      const finalStatus = nextStatus === "UNKNOWN" ? "RECONCILIATION_REQUIRED" : nextStatus;
+      await adminDb.runTransaction(async (tx) => {
+        const [freshPayout, freshQuiz, freshClaim] = await Promise.all([
+          tx.get(payoutRef(quizId)), tx.get(adminDb.collection("quizzes").doc(quizId)),
+          tx.get(adminDb.collection("reward_challenge_claims").doc(quizId)),
+        ]);
+        if (!freshPayout.exists || freshPayout.data()?.clientReference !== payout.clientReference) {
+          throw new Error("Payout record changed during reconciliation.");
+        }
+        const updates: Record<string, unknown> = {
+          status: finalStatus, lastReconciledAt: FieldValue.serverTimestamp(),
+          providerReference: lookup.providerReference, updatedAt: FieldValue.serverTimestamp(),
+        };
+        if (finalStatus === "PAID") updates.paidAt = FieldValue.serverTimestamp();
+        tx.update(freshPayout.ref, updates);
+        if (finalStatus === "PAID") {
+          if (freshClaim.data()?.status !== "CONFIRMED" || freshQuiz.data()?.rewardChallenge?.fundingStatus !== "VERIFIED") {
+            throw new Error("Reward settlement preconditions changed during reconciliation.");
+          }
+          tx.update(freshClaim.ref, { status: "SETTLED", settledAt: FieldValue.serverTimestamp() });
+          tx.update(freshQuiz.ref, { "rewardChallenge.status": "PAID", "rewardChallenge.paidAt": FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+        }
+        tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_PAYOUT_RECONCILED", quizId,
+          `TransactPay payout requery returned ${finalStatus}; provider reference ${lookup.providerReference ?? "unavailable"}.`));
+      });
+      return res.json({
+        status: finalStatus,
+        message: finalStatus === "PAID" ? "TransactPay confirms the exact payout was successful and the reward is marked paid."
+          : finalStatus === "PROCESSING" ? "The payout is still processing. Requery later."
+            : finalStatus === "FAILED" ? "TransactPay reports a failed payout. No automatic retry was made."
+              : "Provider details did not exactly match the payout record. Manual reconciliation is required.",
+      });
+    } catch (error) {
+      if (error instanceof Error && "status" in error) throw error;
+      return fail(res, 503, "PAYOUT_REQUERY_UNAVAILABLE", "TransactPay could not conclusively reconcile the payout. The existing payout record remains in place.");
+    }
+  } catch (error) { next(error); }
+});
