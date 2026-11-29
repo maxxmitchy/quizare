@@ -765,7 +765,7 @@ export const CreatorWorkspace: React.FC = () => {
                         <p className="mt-2 max-w-2xl text-[13px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400">Only the question set will change. Competition settings and assigned oversight remain untouched. Your changes are saved as a new revision.</p>
                         <p className="mt-3 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{questions.length} question{questions.length === 1 ? '' : 's'} currently in this set <span className="mx-1 text-neutral-300">·</span> <span className="text-[#8A592A] dark:text-[#F3B76B]">Tap to expand question tools</span></p>
                       </div>
-                      <ChevronDown className="mt-1 h-5 w-5 shrink-0 text-neutral-500 transition-transform duration-200 group-open:rotate-180 group-open:rotate-180" />
+                      <ChevronDown className="mt-1 h-5 w-5 shrink-0 text-neutral-500 transition-transform duration-200 group-open:rotate-180" />
                     </summary>
                     <div className="border-t border-neutral-100 p-3 dark:border-white/[0.06] sm:p-5">
                       <MasterQuestionPicker selectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} onAdd={addMasterQuestions} showToast={showToast} />
