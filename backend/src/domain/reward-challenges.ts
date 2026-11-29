@@ -1,0 +1,250 @@
+export const REWARD_WINNER_RULE = "FIRST_PERFECT_SCORE" as const;
+
+export type RewardChallengeStatus =
+  | "DRAFT"
+  | "AWAITING_REVIEW"
+  | "AWAITING_FUNDING"
+  | "LIVE"
+  | "WINNER_PENDING_VERIFICATION"
+  | "AWARDED"
+  | "PAID"
+  | "EXPIRED"
+  | "REFUND_PENDING"
+  | "REFUNDED"
+  | "CANCELLED";
+
+export type RewardFundingStatus =
+  | "NOT_REQUIRED"
+  | "PENDING"
+  | "VERIFIED"
+  | "FAILED"
+  | "REFUND_PENDING"
+  | "REFUNDED";
+
+export type RewardClaimStatus =
+  | "OPEN"
+  | "RESERVED"
+  | "AWAITING_REVIEW"
+  | "CONFIRMED"
+  | "DISQUALIFIED"
+  | "SETTLED";
+
+export type RewardPayoutStatus =
+  | "NOT_CREATED"
+  | "PENDING"
+  | "PROCESSING"
+  | "PAID"
+  | "FAILED"
+  | "REVERSED";
+
+export interface RewardChallengeConfig {
+  quizId: string;
+  creatorId: string;
+  amountMinor: number;
+  currency: string;
+  startsAtMs: number;
+  endsAtMs: number;
+  winnerRule: typeof REWARD_WINNER_RULE;
+}
+
+export interface RewardQualifier {
+  attemptId: string;
+  quizId: string;
+  userId: string;
+  correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  totalQuestions: number;
+  /** Assigned by the trusted backend from the committed server transaction. */
+  acceptedOrdinal: number;
+  /** Server timestamp captured when the qualifying submission is accepted. */
+  acceptedAtMs: number;
+}
+
+export interface RewardClaim {
+  quizId: string;
+  amountMinor: number;
+  currency: string;
+  status: RewardClaimStatus;
+  provisionalWinnerUserId: string | null;
+  provisionalWinnerAttemptId: string | null;
+  confirmedWinnerUserId: string | null;
+  confirmedWinnerAttemptId: string | null;
+  reservedAtMs: number | null;
+  confirmedAtMs: number | null;
+}
+
+export interface RewardFundingRecord {
+  id: string;
+  quizId: string;
+  creatorId: string;
+  amountMinor: number;
+  currency: string;
+  provider: "PAYSTACK" | "FLUTTERWAVE" | "SANDBOX";
+  providerReference: string;
+  status: RewardFundingStatus;
+}
+
+export interface RewardPayoutRecord {
+  id: string;
+  quizId: string;
+  claimId: string;
+  userId: string;
+  amountMinor: number;
+  currency: string;
+  status: RewardPayoutStatus;
+  providerReference?: string;
+}
+
+export type RewardValidation<T> = { ok: true; value: T } | { ok: false; message: string };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isValidId = (value: unknown): value is string =>
+  typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+const isPositiveMinorAmount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= 1_000_000_000_000;
+
+export function validateRewardChallengeConfig(
+  raw: unknown,
+  nowMs: number,
+): RewardValidation<RewardChallengeConfig> {
+  if (!isRecord(raw)) return { ok: false, message: "A reward challenge configuration is required." };
+  if (!isValidId(raw.quizId) || !isValidId(raw.creatorId)) {
+    return { ok: false, message: "A valid quiz and creator reference are required." };
+  }
+  if (!isPositiveMinorAmount(raw.amountMinor)) {
+    return { ok: false, message: "Reward amount must be a positive whole number of minor currency units." };
+  }
+  if (typeof raw.currency !== "string" || !/^[A-Za-z]{3}$/.test(raw.currency)) {
+    return { ok: false, message: "Reward currency must be a valid three-letter currency code." };
+  }
+  if (!Number.isSafeInteger(raw.startsAtMs) || Number(raw.startsAtMs) <= nowMs) {
+    return { ok: false, message: "Reward challenge start time must be in the future." };
+  }
+  if (!Number.isSafeInteger(raw.endsAtMs) || Number(raw.endsAtMs) <= Number(raw.startsAtMs)) {
+    return { ok: false, message: "Reward challenge expiry must be after its start time." };
+  }
+  if (raw.winnerRule !== REWARD_WINNER_RULE) {
+    return { ok: false, message: "Reward challenges must use the first-perfect-score winner rule." };
+  }
+  return {
+    ok: true,
+    value: {
+      quizId: raw.quizId,
+      creatorId: raw.creatorId,
+      amountMinor: raw.amountMinor,
+      currency: raw.currency.toUpperCase(),
+      startsAtMs: Number(raw.startsAtMs),
+      endsAtMs: Number(raw.endsAtMs),
+      winnerRule: REWARD_WINNER_RULE,
+    },
+  };
+}
+
+/** A reward qualifier must be a complete, exact, all-correct submission. */
+export function isPerfectScoreQualifier(candidate: Omit<RewardQualifier, "acceptedOrdinal" | "acceptedAtMs">): boolean {
+  return isValidId(candidate.attemptId)
+    && isValidId(candidate.quizId)
+    && isValidId(candidate.userId)
+    && Number.isSafeInteger(candidate.totalQuestions)
+    && candidate.totalQuestions > 0
+    && candidate.correctCount === candidate.totalQuestions
+    && candidate.incorrectCount === 0
+    && candidate.unansweredCount === 0;
+}
+
+/**
+ * Orders candidates by the ordinal assigned inside the trusted Firestore
+ * transaction. Client timestamps and client-supplied ordering are never used.
+ */
+export function selectFirstPerfectScoreQualifier(candidates: RewardQualifier[]): RewardQualifier | null {
+  const eligible = candidates
+    .filter((candidate) => isPerfectScoreQualifier(candidate))
+    .filter((candidate) => Number.isSafeInteger(candidate.acceptedOrdinal) && candidate.acceptedOrdinal > 0)
+    .filter((candidate) => Number.isSafeInteger(candidate.acceptedAtMs) && candidate.acceptedAtMs > 0)
+    .sort((a, b) => a.acceptedOrdinal - b.acceptedOrdinal);
+  return eligible[0] ?? null;
+}
+
+export function canAcceptRewardQualifier(
+  challengeStatus: RewardChallengeStatus,
+  fundingStatus: RewardFundingStatus,
+  claimStatus: RewardClaimStatus,
+  nowMs: number,
+  endsAtMs: number,
+): boolean {
+  return challengeStatus === "LIVE"
+    && fundingStatus === "VERIFIED"
+    && claimStatus === "OPEN"
+    && Number.isSafeInteger(nowMs)
+    && Number.isSafeInteger(endsAtMs)
+    && nowMs <= endsAtMs;
+}
+
+export function reserveRewardClaim(
+  claim: RewardClaim,
+  qualifier: RewardQualifier,
+  nowMs: number,
+): RewardClaim | null {
+  if (claim.status !== "OPEN" || !isPerfectScoreQualifier(qualifier)) return null;
+  if (!Number.isSafeInteger(qualifier.acceptedOrdinal) || qualifier.acceptedOrdinal < 1) return null;
+  if (!Number.isSafeInteger(nowMs) || nowMs < 1) return null;
+  return {
+    ...claim,
+    status: "RESERVED",
+    provisionalWinnerUserId: qualifier.userId,
+    provisionalWinnerAttemptId: qualifier.attemptId,
+    reservedAtMs: nowMs,
+  };
+}
+
+export function confirmRewardWinner(claim: RewardClaim, nowMs: number): RewardClaim | null {
+  if (claim.status !== "AWAITING_REVIEW" && claim.status !== "RESERVED") return null;
+  if (!claim.provisionalWinnerUserId || !claim.provisionalWinnerAttemptId || !Number.isSafeInteger(nowMs) || nowMs < 1) return null;
+  return {
+    ...claim,
+    status: "CONFIRMED",
+    confirmedWinnerUserId: claim.provisionalWinnerUserId,
+    confirmedWinnerAttemptId: claim.provisionalWinnerAttemptId,
+    confirmedAtMs: nowMs,
+  };
+}
+
+export function disqualifyRewardWinner(claim: RewardClaim): RewardClaim | null {
+  if (!["RESERVED", "AWAITING_REVIEW", "CONFIRMED"].includes(claim.status)) return null;
+  return {
+    ...claim,
+    status: "DISQUALIFIED",
+    provisionalWinnerUserId: null,
+    provisionalWinnerAttemptId: null,
+    confirmedWinnerUserId: null,
+    confirmedWinnerAttemptId: null,
+    reservedAtMs: null,
+    confirmedAtMs: null,
+  };
+}
+
+export function canSettleRewardPayout(claim: RewardClaim, fundingStatus: RewardFundingStatus): boolean {
+  return claim.status === "CONFIRMED"
+    && fundingStatus === "VERIFIED"
+    && Boolean(claim.confirmedWinnerUserId)
+    && Boolean(claim.confirmedWinnerAttemptId)
+    && Number.isSafeInteger(claim.amountMinor)
+    && claim.amountMinor > 0;
+}
+
+export function canRefundReward(
+  challengeStatus: RewardChallengeStatus,
+  fundingStatus: RewardFundingStatus,
+  claimStatus: RewardClaimStatus,
+  nowMs: number,
+  endsAtMs: number,
+): boolean {
+  return challengeStatus === "EXPIRED"
+    && fundingStatus === "VERIFIED"
+    && claimStatus === "OPEN"
+    && Number.isSafeInteger(nowMs)
+    && Number.isSafeInteger(endsAtMs)
+    && nowMs > endsAtMs;
+}
