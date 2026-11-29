@@ -221,6 +221,35 @@ export const AdminConsoleView: React.FC = () => {
     finally { setPayoutBusyQuizId(null); }
   };
 
+  const sweepRewardExpiry = async () => {
+    setRefundBusyQuizId('expiry-sweep'); setRefundMessage(''); setError('');
+    try {
+      const result = await expireRewardChallenges();
+      setRefundMessage('Expiry sweep scanned ' + result.scanned + ': expired ' + result.expired + ', waiting for scoring ' + result.waitingForScoring + ', protected winner claims ' + result.protectedClaims + '.');
+      await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to process Reward Challenge expiry.'); }
+    finally { setRefundBusyQuizId(null); }
+  };
+
+  const releaseRewardRefund = async (item: ApiRewardRefundQueueItem) => {
+    if (!window.confirm('Request a full refund of ' + formatMinorCurrency(item.amountMinor, item.currency) + ' for “' + item.title + '”? The provider response will remain pending until independently verified.')) return;
+    setRefundBusyQuizId(item.quizId); setRefundMessage(''); setError('');
+    try { const result = await releaseAdminRewardRefund(item.quizId); setRefundMessage(result.message); await refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to request the reward refund.'); }
+    finally { setRefundBusyQuizId(null); }
+  };
+
+  const confirmRewardRefund = async (item: ApiRewardRefundQueueItem) => {
+    const evidenceReference = window.prompt('Enter the TransactPay provider evidence/reference confirming the refund has actually settled:') ?? '';
+    if (!evidenceReference.trim()) return;
+    const note = window.prompt('Explain the independent provider verification (minimum 12 characters):') ?? '';
+    if (note.trim().length < 12) return;
+    if (!window.confirm('Confirm that you personally checked the provider evidence and that another administrator requested this refund? This will mark the creator refund as settled.')) return;
+    setRefundBusyQuizId(item.quizId); setRefundMessage(''); setError('');
+    try { const result = await confirmAdminRewardRefund(item.quizId, evidenceReference.trim(), note.trim()); setRefundMessage(result.message); await refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to confirm the refund. A different administrator may be required.'); }
+    finally { setRefundBusyQuizId(null); }
+  };
   const categoryTab = { id: 'categories' as const, label: `Category proposals (${proposals.filter((item) => item.status === 'PENDING').length})` };
   const tabs = isAdmin ? [
     { id: 'users' as const, label: `Users (${members.length})` },
