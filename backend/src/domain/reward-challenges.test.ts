@@ -101,7 +101,9 @@ describe("Reward Challenge domain foundation", () => {
     assert.equal(canAcceptRewardQualifier("LIVE", "VERIFIED", "OPEN", 4_000, 5_000), true);
     assert.equal(canAcceptRewardQualifier("LIVE", "PENDING", "OPEN", 4_000, 5_000), false);
     assert.equal(canAcceptRewardQualifier("EXPIRED", "VERIFIED", "OPEN", 4_000, 5_000), false);
-    assert.equal(canAcceptRewardQualifier("LIVE", "VERIFIED", "RESERVED", 4_000, 5_000), false);
+    assert.equal(canAcceptRewardQualifier("LIVE", "VERIFIED", "RESERVED", 4_000, 5_000), true);
+    assert.equal(canAcceptRewardQualifier("WINNER_PENDING_VERIFICATION", "VERIFIED", "AWAITING_REVIEW", 4_000, 5_000), true);
+    assert.equal(canAcceptRewardQualifier("LIVE", "VERIFIED", "CONFIRMED", 4_000, 5_000), false);
     assert.equal(canAcceptRewardQualifier("LIVE", "VERIFIED", "OPEN", 5_001, 5_000), false);
   });
 
