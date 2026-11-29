@@ -2,7 +2,10 @@ import React, { useEffect, useState } from "react";
 import { ArrowLeft, Award, CalendarDays, Copy, Edit3, KeyRound, ShieldCheck, Trophy, UserRound } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
 import { auth } from "../services/firebase";
-import { fetchMyProgression, fetchMyVerifiedResults, type ApiModerationResult, type ApiMyProgression } from "../services/quizareApi";
+import {
+  fetchMyProgression, fetchMyVerifiedResults, fetchRewardPayoutStatus, submitRewardPayoutBeneficiary,
+  type ApiModerationResult, type ApiMyProgression, type ApiRewardPayoutStatus,
+} from "../services/quizareApi";
 
 export const PlayerProfileView: React.FC = () => {
   const { currentUser, quizzes, updateCurrentUserProfile, navigate, showToast } = useQuizare();
@@ -19,6 +22,11 @@ export const PlayerProfileView: React.FC = () => {
   const [resultsLoading, setResultsLoading] = useState(false);
   const [resultsError, setResultsError] = useState("");
   const [copyingToken, setCopyingToken] = useState(false);
+  const [rewardPayouts, setRewardPayouts] = useState<Record<string, ApiRewardPayoutStatus>>({});
+  const [payoutBankCodes, setPayoutBankCodes] = useState<Record<string, string>>({});
+  const [payoutAccountNumbers, setPayoutAccountNumbers] = useState<Record<string, string>>({});
+  const [payoutBusyQuizId, setPayoutBusyQuizId] = useState<string | null>(null);
+  const [payoutErrors, setPayoutErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -45,6 +53,48 @@ export const PlayerProfileView: React.FC = () => {
     }).finally(() => { if (active) setResultsLoading(false); });
     return () => { active = false; };
   }, [currentUser?.uid]);
+
+  const confirmedRewardQuizzes = quizzes.filter((quiz) =>
+    quiz.challengeType === "REWARD" && quiz.rewardChallenge?.confirmedWinnerUserId === currentUser?.uid
+  );
+  const confirmedRewardQuizIds = confirmedRewardQuizzes.map((quiz) => quiz.id).sort().join(",");
+
+  useEffect(() => {
+    let active = true;
+    if (!currentUser || !confirmedRewardQuizIds) {
+      setRewardPayouts({});
+      return () => { active = false; };
+    }
+    const ids = confirmedRewardQuizIds.split(",");
+    void Promise.all(ids.map(async (quizId) => [quizId, await fetchRewardPayoutStatus(quizId)] as const))
+      .then((entries) => { if (active) setRewardPayouts(Object.fromEntries(entries)); })
+      .catch((reason: unknown) => {
+        if (active) setPayoutErrors((previous) => ({ ...previous, _load: reason instanceof Error ? reason.message : "Unable to load reward payout status." }));
+      });
+    return () => { active = false; };
+  }, [currentUser?.uid, confirmedRewardQuizIds]);
+
+  const saveRewardBeneficiary = async (quizId: string) => {
+    const bankCode = (payoutBankCodes[quizId] ?? "").trim();
+    const accountNumber = (payoutAccountNumbers[quizId] ?? "").trim();
+    if (!/^\\d{6}$/.test(bankCode) || !/^\\d{10}$/.test(accountNumber)) {
+      setPayoutErrors((previous) => ({ ...previous, [quizId]: "Enter a six-digit bank code and a 10-digit account number." }));
+      return;
+    }
+    setPayoutBusyQuizId(quizId);
+    setPayoutErrors((previous) => ({ ...previous, [quizId]: "" }));
+    try {
+      await submitRewardPayoutBeneficiary(quizId, bankCode, accountNumber);
+      const status = await fetchRewardPayoutStatus(quizId);
+      setRewardPayouts((previous) => ({ ...previous, [quizId]: status }));
+      setPayoutAccountNumbers((previous) => ({ ...previous, [quizId]: "" }));
+      showToast("Bank account verified. The payout is awaiting administrator release.", "success");
+    } catch (reason) {
+      setPayoutErrors((previous) => ({ ...previous, [quizId]: reason instanceof Error ? reason.message : "Unable to verify the bank account." }));
+    } finally {
+      setPayoutBusyQuizId(null);
+    }
+  };
 
   if (!currentUser) return <main className="mx-auto max-w-3xl px-4 py-16 text-center"><h1 className="font-display text-2xl font-semibold text-neutral-950 dark:text-white">Sign in to view your profile</h1><button type="button" onClick={() => navigate("discover")} className="mt-5 rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Return to Discover</button></main>;
 
@@ -117,6 +167,50 @@ export const PlayerProfileView: React.FC = () => {
           <div className="border-l border-t border-white/10 px-6 py-4 sm:border-t-0"><p className="text-[11px] uppercase tracking-wider text-white/55">Platform milestones</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{progression?.milestones.length ?? 0}</p></div>
         </div>
       </section>
+
+      {confirmedRewardQuizzes.length > 0 && (
+        <section className="space-y-3">
+          <div>
+            <p className="type-eyebrow text-[#8A592A] dark:text-[#F3B76B]">REWARD CHALLENGES</p>
+            <h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Your reward payouts</h2>
+            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Only your confirmed wins appear here. Bank details are verified securely and never displayed in full.</p>
+          </div>
+          {payoutErrors._load && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{payoutErrors._load}</p>}
+          {confirmedRewardQuizzes.map((quiz) => {
+            const payout = rewardPayouts[quiz.id];
+            const transfer = payout?.payout;
+            const beneficiary = payout?.beneficiary;
+            return (
+              <article key={quiz.id} className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0"><h3 className="font-semibold text-neutral-950 dark:text-white">{quiz.title}</h3><p className="mt-1 text-xs text-neutral-500">{quiz.rewardChallenge?.amountMinor ? (quiz.rewardChallenge.amountMinor / 100).toLocaleString(undefined, { style: "currency", currency: quiz.rewardChallenge.currency || "NGN" }) : "Reward"} · First perfect score</p></div>
+                  <span className="rounded-full border border-[#D7B477]/50 bg-[#F3B76B]/10 px-2.5 py-1 text-[10px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">{transfer?.status?.replaceAll("_", " ") ?? "PAYOUT NOT RELEASED"}</span>
+                </div>
+                {beneficiary?.verified ? (
+                  <div className="mt-4 rounded-xl bg-neutral-50 p-3 text-xs dark:bg-neutral-900">
+                    <p className="font-semibold text-neutral-900 dark:text-white"><ShieldCheck className="mr-1 inline h-3.5 w-3.5 text-emerald-600" />Verified beneficiary</p>
+                    <p className="mt-1 text-neutral-600 dark:text-neutral-300">{beneficiary.accountName} · Account ending {beneficiary.accountNumberLast4}</p>
+                    <p className="mt-1 text-[11px] text-neutral-500">Bank code {beneficiary.bankCode}. Await administrator payout release.</p>
+                  </div>
+                ) : !transfer ? (
+                  <div className="mt-4 space-y-3">
+                    <p className="text-xs text-neutral-600 dark:text-neutral-300">Submit your Nigerian bank details. TransactPay will verify the account name before it can be used for your reward payout.</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="text-[11px] font-medium text-neutral-500">Bank code<input inputMode="numeric" maxLength={6} value={payoutBankCodes[quiz.id] ?? ""} onChange={(event) => setPayoutBankCodes((previous) => ({ ...previous, [quiz.id]: event.target.value.replace(/\\D/g, "").slice(0, 6) }))} placeholder="6-digit bank code" className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs text-neutral-900 dark:border-neutral-700 dark:text-white" /></label>
+                      <label className="text-[11px] font-medium text-neutral-500">Account number<input inputMode="numeric" maxLength={10} value={payoutAccountNumbers[quiz.id] ?? ""} onChange={(event) => setPayoutAccountNumbers((previous) => ({ ...previous, [quiz.id]: event.target.value.replace(/\\D/g, "").slice(0, 10) }))} placeholder="10-digit account number" className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs text-neutral-900 dark:border-neutral-700 dark:text-white" /></label>
+                    </div>
+                    {payoutErrors[quiz.id] && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{payoutErrors[quiz.id]}</p>}
+                    <button type="button" disabled={payoutBusyQuizId === quiz.id} onClick={() => void saveRewardBeneficiary(quiz.id)} className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{payoutBusyQuizId === quiz.id ? "Verifying account…" : "Verify bank account"}</button>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-xs text-neutral-600 dark:text-neutral-300">Your payout request has been created. Status: {transfer.status.replaceAll("_", " ")}. Contact support if the status requires reconciliation.</p>
+                )}
+                {transfer && <p className="mt-3 text-[11px] text-neutral-500">Payout amount: {(transfer.amountMinor / 100).toLocaleString(undefined, { style: "currency", currency: transfer.currency || "NGN" })}. Processing is not confirmation of credit; the status changes only after provider reconciliation.</p>}
+              </article>
+            );
+          })}
+        </section>
+      )}
 
       <section className="flex flex-col gap-3 rounded-2xl border border-[#D7B477]/50 bg-[#F3B76B]/10 p-4 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
