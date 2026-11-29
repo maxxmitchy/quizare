@@ -10,6 +10,7 @@ import {
   confirmRewardWinner,
   disqualifyRewardWinner,
   isPerfectScoreQualifier,
+  isRewardParticipationOpen,
   reserveRewardClaim,
   requireRewardClaimReview,
   promoteNextRewardQualifier,
@@ -80,6 +81,21 @@ describe("Reward Challenge domain foundation", () => {
     assert.equal(validateRewardChallengeConfig({ ...config(), endsAtMs: 2_000 }, 1_000).ok, false);
     assert.equal(validateRewardChallengeConfig({ ...config(), quizId: "../bad" }, 1_000).ok, false);
     assert.equal(validateRewardChallengeConfig({ ...config(), winnerRule: "HIGHEST_SCORE" }, 1_000).ok, false);
+  });
+
+  it("keeps reward participation open only while funded and within the live window", () => {
+    const base = {
+      challengeType: "REWARD", challengeStatus: "LIVE",
+      fundingStatus: "VERIFIED", endsAtMs: 5_000, nowMs: 4_999,
+    };
+    assert.equal(isRewardParticipationOpen(base), true);
+    assert.equal(isRewardParticipationOpen({ ...base, challengeStatus: "WINNER_PENDING_VERIFICATION" }), true);
+    assert.equal(isRewardParticipationOpen({ ...base, nowMs: 5_001 }), false);
+    assert.equal(isRewardParticipationOpen({ ...base, challengeStatus: "EXPIRED" }), false);
+    assert.equal(isRewardParticipationOpen({ ...base, challengeStatus: "REFUND_PENDING" }), false);
+    assert.equal(isRewardParticipationOpen({ ...base, fundingStatus: "PENDING" }), false);
+    assert.equal(isRewardParticipationOpen({ ...base, endsAtMs: 0 }), false);
+    assert.equal(isRewardParticipationOpen({ ...base, challengeType: "STANDARD" }), true);
   });
 
   it("allocates server acceptance ordinals only for final submissions in funded active challenges", () => {
