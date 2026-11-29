@@ -1654,3 +1654,52 @@ test("Reward refund ledger is inaccessible to all browser identities", async () 
     }
   }
 });
+
+
+test("Reward Challenge expiry sweep expires only fully scored, unclaimed funded challenges", async () => {
+  const administrator = await createActor("reward_expiry_admin", ["ADMIN"]);
+  const eligibleId = `reward_expiry_eligible_${suffix}`;
+  const scoringId = `reward_expiry_scoring_${suffix}`;
+  const protectedId = `reward_expiry_protected_${suffix}`;
+  const now = Date.now();
+  const seed = async (quizId: string, accepted: number, scored: number, status: string, claimStatus?: string) => {
+    await adminDb.collection("quizzes").doc(quizId).set({
+      id: quizId, title: quizId, challengeType: "REWARD", creatorId: administrator.uid,
+      status: "APPROVED",
+      rewardChallenge: {
+        status: "LIVE", fundingStatus: "VERIFIED", amountMinor: 250_000, currency: "NGN",
+        startsAtMs: now - 60_000, endsAtMs: now - 1_000,
+        acceptedSubmissionCount: accepted, scoredSubmissionCount: scored,
+      },
+    });
+    await adminDb.collection("reward_funding").doc(quizId).set({
+      id: quizId, quizId, creatorId: administrator.uid, provider: "TRANSACTPAY",
+      providerReference: "provider_funding_" + quizId.slice(-10),
+      amountMinor: 250_000, currency: "NGN", status: "VERIFIED",
+    });
+    if (claimStatus) await adminDb.collection("reward_challenge_claims").doc(quizId).set({
+      quizId, amountMinor: 250_000, currency: "NGN", status: claimStatus,
+      provisionalWinnerUserId: claimStatus === "RESERVED" ? "candidate_user" : null,
+      provisionalWinnerAttemptId: claimStatus === "RESERVED" ? "candidate_attempt" : null,
+      confirmedWinnerUserId: null, confirmedWinnerAttemptId: null,
+      reservedAtMs: claimStatus === "RESERVED" ? now - 2_000 : null, confirmedAtMs: null,
+    });
+  };
+  await seed(eligibleId, 0, 0, "LIVE");
+  await seed(scoringId, 2, 1, "LIVE");
+  await seed(protectedId, 1, 1, "LIVE", "RESERVED");
+
+  const response = await request(app).post("/v1/admin/reward-challenges/expire-sweep").set(auth(administrator)).send({});
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.equal(response.body.expired, 1);
+  assert.equal(response.body.waitingForScoring, 1);
+  assert.equal(response.body.protectedClaims, 1);
+  assert.equal((await adminDb.collection("quizzes").doc(eligibleId).get()).data()?.rewardChallenge?.status, "EXPIRED");
+  assert.equal((await adminDb.collection("reward_challenge_claims").doc(eligibleId).get()).data()?.status, "OPEN");
+  assert.equal((await adminDb.collection("quizzes").doc(scoringId).get()).data()?.rewardChallenge?.status, "LIVE");
+  assert.equal((await adminDb.collection("quizzes").doc(protectedId).get()).data()?.rewardChallenge?.status, "LIVE");
+
+  const queue = await request(app).get("/v1/admin/reward-refunds").set(auth(administrator));
+  assert.equal(queue.status, 200, JSON.stringify(queue.body));
+  assert.ok(queue.body.refunds.some((item: { quizId: string; eligible: boolean }) => item.quizId === eligibleId && item.eligible));
+});
