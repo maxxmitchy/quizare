@@ -40,11 +40,12 @@ const merchantReference = "qrf_lifecycle_123456789";
 const providerCollectionReference = "TRNPAY-COLLECTION-123456";
 const providerPayoutReference = "PGW-PAYOUT-123456789";
 const clientReference = `reward_payout_${quizId}`;
-const claim = (): RewardClaim => ({
+const claim = (overrides: Partial<RewardClaim> = {}): RewardClaim => ({
   quizId, amountMinor, currency: "NGN", status: "CONFIRMED",
   provisionalWinnerUserId: null, provisionalWinnerAttemptId: null,
   confirmedWinnerUserId: winnerId, confirmedWinnerAttemptId: "attempt_lifecycle_123",
   reservedAtMs: 1_000, confirmedAtMs: 2_000,
+  ...overrides,
 });
 
 function response(body: unknown, status = 200): Response {
