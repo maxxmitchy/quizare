@@ -9,8 +9,8 @@ import {
   decideCategoryProposal, fetchAdminAuditHistory,
   fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, enableProgression, processFinalizedQuizProgression, fetchProgressionAccount, adjustProgressionPoints, reverseProgressionAward,
   fetchAdminRewardPayouts, releaseAdminRewardPayout, requeryAdminRewardPayout,
-  fetchAdminRewardRefunds, expireRewardChallenges, releaseAdminRewardRefund, confirmAdminRewardRefund, fetchAdminRewardReconciliation,
-  type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset, type ApiRewardPayoutQueueItem, type ApiRewardRefundQueueItem, type ApiRewardReconciliationPage,
+  fetchAdminRewardRefunds, expireRewardChallenges, releaseAdminRewardRefund, confirmAdminRewardRefund, fetchAdminRewardReconciliation, fetchAdminCampaignOversight,
+  type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset, type ApiRewardPayoutQueueItem, type ApiRewardRefundQueueItem, type ApiRewardReconciliationPage, type ApiCampaignOversightPage,
 } from '../services/quizareApi';
 
 type ManagedRole = ApiAdminUser['roles'][number];
@@ -23,7 +23,7 @@ export const AdminConsoleView: React.FC = () => {
   const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
   const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
   const isReviewer = isFirebaseAuthenticated && (currentUser?.roles.includes('REVIEWER') ?? false) && !isModerator && !isAdmin;
-  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage' | 'reward-payouts' | 'reward-refunds' | 'reward-operations' | 'reward-reconciliation'>(isReviewer ? 'master-questions' : 'users');
+  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage' | 'reward-payouts' | 'reward-refunds' | 'reward-operations' | 'reward-reconciliation' | 'campaign-oversight'>(isReviewer ? 'master-questions' : 'users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
@@ -31,6 +31,7 @@ export const AdminConsoleView: React.FC = () => {
   const [rewardPayouts, setRewardPayouts] = useState<ApiRewardPayoutQueueItem[]>([]);
   const [rewardRefunds, setRewardRefunds] = useState<ApiRewardRefundQueueItem[]>([]);
   const [rewardReconciliation, setRewardReconciliation] = useState<ApiRewardReconciliationPage | null>(null);
+  const [campaignOversight, setCampaignOversight] = useState<ApiCampaignOversightPage | null>(null);
   const [refundBusyQuizId, setRefundBusyQuizId] = useState<string | null>(null);
   const [refundMessage, setRefundMessage] = useState("");
   const [expirySweepCursor, setExpirySweepCursor] = useState<string | null>(null);
@@ -60,7 +61,7 @@ export const AdminConsoleView: React.FC = () => {
     try {
       if (!currentUserId || !isFirebaseAuthenticated) return;
       if (isReviewer) {
-        setMembers([]); setProposals([]); setAudit([]); setTransactions([]); setRulesets([]); setRewardPayouts([]); setRewardRefunds([]); setRewardReconciliation(null);
+        setMembers([]); setProposals([]); setAudit([]); setTransactions([]); setRulesets([]); setRewardPayouts([]); setRewardRefunds([]); setRewardReconciliation(null); setCampaignOversight(null);
         return;
       }
       if (!isAdmin) {
@@ -69,9 +70,9 @@ export const AdminConsoleView: React.FC = () => {
         setMembers([]); setAudit([]); setTransactions([]); setRewardPayouts([]); setRewardRefunds([]);
         return;
       }
-      const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus, nextRewardPayouts, nextRewardRefunds, nextRewardReconciliation] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(), fetchAdminRewardPayouts(), fetchAdminRewardRefunds(), fetchAdminRewardReconciliation()]);
+      const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus, nextRewardPayouts, nextRewardRefunds, nextRewardReconciliation, nextCampaignOversight] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(), fetchAdminRewardPayouts(), fetchAdminRewardRefunds(), fetchAdminRewardReconciliation(), fetchAdminCampaignOversight()]);
       setMembers(nextMembers); setProposals(nextProposals); setAudit(nextAudit);
-      setTransactions(nextTransactions); setRulesets(nextRulesets); setRewardPayouts(nextRewardPayouts); setRewardRefunds(nextRewardRefunds); setRewardReconciliation(nextRewardReconciliation);
+      setTransactions(nextTransactions); setRulesets(nextRulesets); setRewardPayouts(nextRewardPayouts); setRewardRefunds(nextRewardRefunds); setRewardReconciliation(nextRewardReconciliation); setCampaignOversight(nextCampaignOversight);
       setProgressionEnabled(progressionStatus.enabled); setProgressionActiveRulesetId(progressionStatus.activeRulesetId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
@@ -281,6 +282,7 @@ export const AdminConsoleView: React.FC = () => {
     { id: 'transactions' as const, label: `Ledger (${transactions.length})` },
     { id: 'reward-operations' as const, label: `Reward overview (${rewardAttention.length} attention)` },
     { id: 'reward-reconciliation' as const, label: `Financial reconciliation (${rewardReconciliation?.issueCount ?? '—'})` },
+    { id: 'campaign-oversight' as const, label: `Campaign oversight (${campaignOversight?.flaggedCount ?? '—'})` },
     { id: 'reward-payouts' as const, label: `Reward payouts (${rewardPayouts.length})` },
     { id: 'reward-refunds' as const, label: `Reward refunds (${rewardRefunds.length})` },
     { id: 'audit' as const, label: `Audit history (${audit.length})` },
@@ -420,6 +422,39 @@ export const AdminConsoleView: React.FC = () => {
             </article>)}
             {!rewardReconciliation.issueCount && <p className="p-5 text-xs text-neutral-500">No cross-ledger inconsistencies were detected in the scanned page.</p>}
           </div>
+        </>}
+      </section>}
+
+
+      {tab === 'campaign-oversight' && isAdmin && <section className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Campaign oversight & integrity signals</h2><p className="mt-1 text-xs text-neutral-500">Explainable governance and reward-state checks to help administrators decide what needs human review. A signal is not a finding of misconduct.</p></div>
+          <button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">{busy ? 'Scanning…' : 'Refresh oversight'}</button>
+        </div>
+        {campaignOversight && <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">Campaigns scanned</p><p className="mt-1 text-2xl font-semibold tabular-nums">{campaignOversight.scanned}</p></div>
+            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">Flagged for review</p><p className="mt-1 text-2xl font-semibold tabular-nums">{campaignOversight.flaggedCount}</p></div>
+            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">High severity</p><p className="mt-1 text-2xl font-semibold tabular-nums">{campaignOversight.highSeverityCount}</p></div>
+            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">No signal detected</p><p className="mt-1 text-2xl font-semibold tabular-nums">{campaignOversight.cleanCount}</p></div>
+          </div>
+          <div className="rounded-xl border border-[#D7B477]/50 bg-[#F3B76B]/10 p-4 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/5">
+            <p className="text-xs font-semibold text-[#172D29] dark:text-[#F3B76B]">How to interpret these signals</p>
+            <p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">Signals identify observable data inconsistencies such as missing approvals, overlapping governance assignments or reward funding mismatches. They do not prove fraud or intent. Review the underlying records before taking action. This scan is read-only and covers only the displayed page.</p>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
+            <div className="border-b border-neutral-200 px-4 py-3 dark:border-neutral-800"><h3 className="text-sm font-semibold text-neutral-950 dark:text-white">Campaigns requiring attention</h3><p className="mt-0.5 text-[11px] text-neutral-500">Only campaigns with one or more review signals are shown.</p></div>
+            {campaignOversight.rows.filter((row) => row.signalCount > 0).map((row) => <article key={row.quizId} className="space-y-3 border-b border-neutral-100 p-4 last:border-0 dark:border-neutral-800">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0"><p className="text-sm font-semibold text-neutral-950 dark:text-white">{row.title}</p><p className="mt-1 text-[11px] text-neutral-500">{row.challengeType} · {row.status.replaceAll('_', ' ')} · {row.visibility || 'Visibility unknown'} · {row.quizId}</p><p className="mt-1 text-[11px] text-neutral-500">Creator: {row.creatorName} · {row.registeredCount} registered · {row.questionCount} questions</p></div>
+                <span className={\`rounded-md px-2 py-1 text-[10px] font-semibold \${row.severity === 'HIGH' ? 'bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300'}\`}>{row.severity} · {row.signalCount} signals</span>
+              </div>
+              {row.challengeType === 'REWARD' && <p className="text-[11px] text-neutral-500">Reward: {row.rewardAmountMinor === null ? 'Invalid amount' : formatMinorCurrency(row.rewardAmountMinor, row.currency)} · Funding: {row.fundingStatus.replaceAll('_', ' ')}</p>}
+              <div className="space-y-2">{row.signals.map((signal) => <div key={signal.code} className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800"><p className="text-[11px] font-semibold text-neutral-900 dark:text-neutral-100">{signal.code.replaceAll('_', ' ')}</p><p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-400">{signal.explanation}</p></div>)}</div>
+            </article>)}
+            {!campaignOversight.flaggedCount && <p className="p-5 text-xs text-neutral-500">No review signals were detected in the scanned page. This is not a guarantee that every campaign is risk-free.</p>}
+          </div>
+          <p className="text-[11px] text-neutral-500">Page scope: {campaignOversight.scanned} campaigns. {campaignOversight.nextCursor ? 'Additional campaign records remain beyond this page.' : 'The current query has no further page.'} Medium severity signals: {campaignOversight.mediumSeverityCount}.</p>
         </>}
       </section>}
 
