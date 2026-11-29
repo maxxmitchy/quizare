@@ -183,8 +183,10 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/checkout", async (req:
       return { attempt: created.value } as const;
     });
 
-    if ("error" in reservation) return fail(res, reservation.error.status, reservation.error.code, reservation.error.message);
-    if ("existing" in reservation) {
+    if ("error" in reservation && reservation.error) {
+      return fail(res, reservation.error.status, reservation.error.code, reservation.error.message);
+    }
+    if ("existing" in reservation && reservation.existing) {
       const existing = reservation.existing;
       if (existing.checkoutUrl && existing.status === "AWAITING_PAYMENT") {
         return res.status(200).json({
@@ -254,7 +256,7 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
     if (attempt.creatorId !== uid || attempt.quizId !== quizId) return fail(res, 403, "PAYMENT_ATTEMPT_FORBIDDEN", "This payment attempt does not belong to your Reward Challenge.");
     if (attempt.status === "VERIFIED") return res.json({ attemptId, status: "VERIFIED", verified: true, duplicate: true });
     if (attempt.status === "FAILED") {
-      return res.status(409).json({ attemptId, status: attempt.status, verified: false, reconciliationRequired: attempt.status === "RECONCILIATION_REQUIRED" });
+      return res.status(409).json({ attemptId, status: attempt.status, verified: false, reconciliationRequired: false });
     }
     if (!["AWAITING_PAYMENT", "CHECKOUT_CREATED", "RECONCILIATION_REQUIRED"].includes(attempt.status)) {
       return fail(res, 409, "PAYMENT_ATTEMPT_NOT_VERIFIABLE", "This payment attempt is not ready for provider verification.");
