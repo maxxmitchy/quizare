@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle, ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown,
   ChevronRight, Compass, Copy, FileText, Flag, Gift, LockKeyhole, Plus,
@@ -9,7 +9,7 @@ import { computeEnforcedRegistrationDeadline } from '../domain/registration';
 import { validateQuestionWithKey, validateQuizDraft } from '../domain/validation';
 import { useQuizare } from '../services/QuizareContext';
 import type { ChallengeType, DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
-import { ApiRequestError, fetchQuizQuestionSet, submitCategoryProposal, submitQuizForReview, updateQuizQuestionChanges } from '../services/quizareApi';
+import { ApiRequestError, fetchQuizQuestionSet, submitCategoryProposal, submitQuizForReview, updateQuizQuestionChanges, createRewardFundingCheckout, verifyRewardFundingAttempt } from '../services/quizareApi';
 import { QuestionBankPanel } from './QuestionBankPanel';
 import { MasterQuestionPicker } from './MasterQuestionPicker';
 import type { ApiMasterQuestion } from '../services/quizareApi';
@@ -121,6 +121,10 @@ export const CreatorWorkspace: React.FC = () => {
   const [viewingQuestionSetQuestions, setViewingQuestionSetQuestions] = useState<EditableQuestionItem[]>([]);
   const [viewingQuestionSetBusyId, setViewingQuestionSetBusyId] = useState<string | null>(null);
   const [viewingQuestionSetError, setViewingQuestionSetError] = useState('');
+  const [fundingBusyQuizId, setFundingBusyQuizId] = useState<string | null>(null);
+  const [fundingVerifyBusy, setFundingVerifyBusy] = useState(false);
+  const [fundingNotice, setFundingNotice] = useState<{ quizId: string; attemptId: string; message: string; status: string } | null>(null);
+  const processedFundingReturn = useRef<string | null>(null);
   useEffect(() => {
     if (!eligibleReviewers.some((user) => user.uid === reviewerId)) {
       setReviewerId(eligibleReviewers[0]?.uid ?? '');
@@ -138,6 +142,62 @@ export const CreatorWorkspace: React.FC = () => {
 
   const myQuizzes = useMemo(() => quizzes.filter((quiz) => currentUser && quiz.creatorId === currentUser.uid), [quizzes, currentUser]);
   const selectedCategory = categories.find((category) => category.id === categoryId);
+  const verifyReturnedFunding = useCallback(async (quizId: string, attemptId: string) => {
+    setFundingVerifyBusy(true);
+    try {
+      const result = await verifyRewardFundingAttempt(quizId, attemptId);
+      const message = result.verified
+        ? "Reward funding verified successfully. The challenge can now proceed through its remaining approval steps."
+        : result.reconciliationRequired
+          ? "The payment needs reconciliation. No further checkout will be opened until its provider status is confirmed."
+          : result.status === "FAILED"
+            ? "TransactPay confirmed that this payment failed. You can start a new funding attempt."
+            : "Payment is not confirmed yet. You can check again shortly.";
+      setFundingNotice({ quizId, attemptId, message, status: result.status });
+      showToast(message, result.verified ? "success" : result.reconciliationRequired ? "error" : "neutral");
+      await refreshMyQuizWorkspace();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to verify this payment right now.";
+      setFundingNotice({ quizId, attemptId, message, status: "PENDING" });
+      showToast(message, "error");
+    } finally {
+      setFundingVerifyBusy(false);
+    }
+  }, [refreshMyQuizWorkspace, showToast]);
+
+  useEffect(() => {
+    if (!authReady || !currentUser?.uid) return;
+    const params = new URLSearchParams(window.location.search);
+    const quizId = params.get("quizId");
+    const attemptId = params.get("attemptId");
+    if (!quizId || !attemptId || processedFundingReturn.current === `${quizId}:${attemptId}`) return;
+    processedFundingReturn.current = `${quizId}:${attemptId}`;
+    void verifyReturnedFunding(quizId, attemptId).finally(() => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("quizId");
+      url.searchParams.delete("attemptId");
+      window.history.replaceState({ quizare: true }, "", url.pathname + url.search + url.hash);
+    });
+  }, [authReady, currentUser?.uid, verifyReturnedFunding]);
+
+  const startRewardFunding = async (quizId: string) => {
+    setFundingBusyQuizId(quizId);
+    setFundingNotice(null);
+    try {
+      const idempotencyKey = typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `qrf_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+      const checkout = await createRewardFundingCheckout(quizId, idempotencyKey);
+      if (!checkout.checkoutUrl || !checkout.checkoutUrl.startsWith("https://")) {
+        throw new Error("The payment provider did not return a secure checkout link.");
+      }
+      window.location.assign(checkout.checkoutUrl);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Unable to start reward funding.", "error");
+      setFundingBusyQuizId(null);
+    }
+  };
+
 
   const mapWorkspaceQuestionSet = useCallback((publicQuestions: QuizQuestionPublic[], answerKeys: QuizAnswerKey[]): EditableQuestionItem[] => {
     const keysById = new Map(answerKeys.map((key) => [key.questionId, key]));
@@ -682,6 +742,22 @@ export const CreatorWorkspace: React.FC = () => {
           <QuestionBankPanel categories={categories} isModerator={currentUser.roles.some((role) => role === 'MODERATOR' || role === 'ADMIN')} onImport={importBankQuestion} onAddMasterQuestions={addMasterQuestions} masterSelectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} showToast={showToast} />
         ) : tab === 'pipeline' ? (
           <section className="space-y-3">
+          {fundingNotice && (
+            <div role="status" className="mb-5 rounded-2xl border border-[#B7834B]/30 bg-[#F3B76B]/10 p-4 dark:border-[#F3B76B]/20">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#8A592A] dark:text-[#F3B76B]">Reward funding · {fundingNotice.status.replace(/_/g, " ")}</p>
+                  <p className="mt-1 text-sm text-neutral-700 dark:text-neutral-200">{fundingNotice.message}</p>
+                </div>
+                {fundingNotice.status !== "VERIFIED" && fundingNotice.status !== "FAILED" && (
+                  <button type="button" onClick={() => void verifyReturnedFunding(fundingNotice.quizId, fundingNotice.attemptId)} disabled={fundingVerifyBusy} className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-[#B7834B]/50 px-3 text-xs font-semibold text-[#704A27] disabled:opacity-50 dark:border-[#F3B76B]/40 dark:text-[#F3B76B]">
+                    {fundingVerifyBusy ? "Checking…" : "Check payment"}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
             {viewingQuestionSetError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300">{viewingQuestionSetError}</p>}
             {viewingQuestionSetQuizId && (() => {
               const viewedQuiz = myQuizzes.find((item) => item.id === viewingQuestionSetQuizId);
@@ -747,6 +823,15 @@ export const CreatorWorkspace: React.FC = () => {
                   <h2 className="mt-2 max-w-3xl break-words font-display text-base font-semibold leading-snug text-[#172D29] dark:text-white sm:text-lg">{quiz.title}</h2>
                   <p className="mt-1 text-xs text-neutral-500">{quiz.questionCount} questions · {quiz.registeredCount} registered · Entry {formatMinorCurrency(quiz.entryFeeMinor, quiz.currency)}</p>
                   {quiz.challengeType === 'REWARD' && quiz.rewardChallenge && <p className="mt-2 text-xs font-medium text-[#8A592A] dark:text-[#F3B76B]">Reward: {formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)} · {quiz.rewardChallenge.fundingStatus === 'VERIFIED' ? 'Funding verified' : 'Funding pending — activation locked'}</p>}
+                  {quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.fundingStatus !== 'VERIFIED'
+                    && quiz.status === 'APPROVED' && quiz.rewardChallenge?.status === 'AWAITING_FUNDING' && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-neutral-500">Fund the full reward before registration can open.</span>
+                      <button type="button" onClick={() => void startRewardFunding(quiz.id)} disabled={fundingBusyQuizId !== null || fundingVerifyBusy} className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-[#172D29] px-3 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">
+                        <Wallet className="h-3.5 w-3.5" />{fundingBusyQuizId === quiz.id ? 'Preparing checkout…' : 'Fund reward'}
+                      </button>
+                    </div>
+                  )}
                   {quiz.reviewNote && <p className="mt-2 text-xs text-neutral-500">Reviewer feedback: {quiz.reviewNote}</p>}
                   {quiz.visibility === 'PRIVATE' && quiz.inviteCode && <p className="mt-2 font-mono text-xs text-[#8A592A] dark:text-[#F3B76B]">Invite code: {quiz.inviteCode}</p>}
                 </div>
