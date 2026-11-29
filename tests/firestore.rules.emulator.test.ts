@@ -298,6 +298,22 @@ test('ordinary participant cannot manufacture audit log entries', async () => {
   );
 });
 
+test('participants cannot read or write dispute cases or decision history directly in Firestore', async () => {
+  const db = userDb('attacker_1');
+  await assertFails(getDoc(doc(db, 'reward_disputes/dispute_example')));
+  await assertFails(setDoc(doc(db, 'reward_disputes/dispute_example'), {
+    id: 'dispute_example',
+    submittedBy: 'attacker_1',
+    status: 'DECIDED',
+    decision: { outcome: 'UPHELD' },
+  }));
+  await assertFails(getDoc(doc(db, 'reward_disputes/dispute_example/decisions/decision_1')));
+  await assertFails(setDoc(doc(db, 'reward_disputes/dispute_example/decisions/decision_1'), {
+    outcome: 'OVERTURNED',
+    note: 'Forged participant decision.',
+  }));
+});
+
 test('registered participant cannot read live questions directly from Firestore', async () => {
   const db = userDb('participant_live');
   await assertFails(getDoc(doc(db, 'quizzes/quiz_live/questions/q1')));
