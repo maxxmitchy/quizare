@@ -20,6 +20,7 @@ import { rewardFundingRouter } from "./routes/reward-funding.js";
 import { rewardPayoutRouter } from "./routes/reward-payouts.js";
 import { rewardRefundRouter } from "./routes/reward-refunds.js";
 import { rewardReconciliationRouter } from "./routes/reward-reconciliation.js";
+import { campaignOversightRouter } from "./routes/campaign-oversight.js";
 
 export type AppDependencies = {
   firestoreReadinessProbe?: FirestoreReadinessProbe;
@@ -160,6 +161,7 @@ export function mountQuizareApi(
   app.use("/v1", rewardPayoutRouter);
   app.use("/v1", rewardRefundRouter);
   app.use("/v1", rewardReconciliationRouter);
+  app.use("/v1", campaignOversightRouter);
 
   const apiNotFoundHandler: RequestHandler = (_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "The requested API route does not exist." } });
