@@ -186,9 +186,10 @@ export function prepareRewardRefund(input: {
   if (input.challengeStatus !== "EXPIRED" || input.claimStatus !== "OPEN"
     || !Number.isSafeInteger(input.acceptedSubmissionCount)
     || !Number.isSafeInteger(input.scoredSubmissionCount)
+    || input.acceptedSubmissionCount < 0 || input.scoredSubmissionCount < 0
     || input.acceptedSubmissionCount !== input.scoredSubmissionCount
-    || !Number.isSafeInteger(input.nowMs)
-    || !Number.isSafeInteger(input.endsAtMs)
+    || !Number.isSafeInteger(input.nowMs) || input.nowMs < 1
+    || !Number.isSafeInteger(input.endsAtMs) || input.endsAtMs < 1
     || input.nowMs <= input.endsAtMs) {
     return failure("REWARD_REFUND_NOT_ELIGIBLE", "Refund requires an expired, unclaimed challenge after all accepted submissions have finished scoring.");
   }
@@ -447,8 +448,9 @@ export function canReleaseRewardRefund(input: {
     && input.claimStatus === "OPEN"
     && Number.isSafeInteger(input.acceptedSubmissionCount)
     && Number.isSafeInteger(input.scoredSubmissionCount)
+    && input.acceptedSubmissionCount >= 0 && input.scoredSubmissionCount >= 0
     && input.acceptedSubmissionCount === input.scoredSubmissionCount
-    && Number.isSafeInteger(input.nowMs)
-    && Number.isSafeInteger(input.endsAtMs)
+    && Number.isSafeInteger(input.nowMs) && input.nowMs >= 1
+    && Number.isSafeInteger(input.endsAtMs) && input.endsAtMs >= 1
     && input.nowMs > input.endsAtMs;
 }
