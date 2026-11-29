@@ -29,6 +29,12 @@ describe("reward governance policies", () => {
     assert.match(result?.guidance ?? "", /Do not resubmit/);
   });
 
+  it("keeps confirmed winners awaiting beneficiary verification in the operational queue", () => {
+    const result = classifyRewardObligation({ kind: "PAYOUT", status: "AWAITING_BENEFICIARY", ageMs: 60_000 });
+    assert.equal(result?.attention, "FOLLOW_UP");
+    assert.match(result?.guidance ?? "", /beneficiary verification/);
+  });
+
   it("uses a transparent 24-hour age indicator rather than claiming settlement SLA", () => {
     assert.equal(classifyRewardObligation({ kind: "REFUND", status: "REFUND_PENDING", ageMs: 86_399_999 })?.attention, "FOLLOW_UP");
     assert.equal(classifyRewardObligation({ kind: "REFUND", status: "REFUND_PENDING", ageMs: 86_400_000 })?.attention, "OLDER_THAN_24_HOURS");
