@@ -185,7 +185,7 @@ export function createQuizDocument(input: CreateQuizInput, creator: { uid: strin
     };
   });
   const quiz = {
-    id, challengeType: input.challengeType === "REWARD" ? "REWARD" as const : "STANDARD" as const, rewardChallenge: input.challengeType === "REWARD" ? { quizId: id, creatorId: creator.uid, amountMinor: input.rewardChallenge!.amountMinor, currency: input.rewardChallenge!.currency.toUpperCase(), winnerRule: "FIRST_PERFECT_SCORE" as const, status: input.submitImmediately ? "AWAITING_REVIEW" as const : "DRAFT" as const, fundingStatus: "PENDING" as const, endsAtMs: input.rewardChallenge!.endsAtMs } : null, title: input.title.trim(), description: input.description.trim(),
+    id, challengeType: input.challengeType === "REWARD" ? "REWARD" as const : "STANDARD" as const, rewardChallenge: input.challengeType === "REWARD" ? { quizId: id, creatorId: creator.uid, amountMinor: input.rewardChallenge!.amountMinor, currency: input.rewardChallenge!.currency.toUpperCase(), winnerRule: "FIRST_PERFECT_SCORE" as const, status: input.submitImmediately ? "AWAITING_REVIEW" as const : "DRAFT" as const, fundingStatus: "PENDING" as const, acceptedSubmissionCount: 0, endsAtMs: input.rewardChallenge!.endsAtMs } : null, title: input.title.trim(), description: input.description.trim(),
     categoryId: input.categoryId, categoryName: input.categoryName.trim(),
     difficulty: input.difficulty, visibility: input.visibility,
     status: input.submitImmediately ? "SUBMITTED_FOR_REVIEW" : "DRAFT",
