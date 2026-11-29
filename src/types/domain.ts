@@ -154,7 +154,7 @@ export interface Quiz {
   id: string;
   /** Missing on legacy documents; consumers must interpret it as STANDARD. */
   challengeType?: ChallengeType;
-  rewardChallenge?: RewardChallengeSummary;
+  rewardChallenge?: RewardChallengeSummary | null;
   title: string;
   description: string;
   categoryId: string;
