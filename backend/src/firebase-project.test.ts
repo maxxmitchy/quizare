@@ -59,6 +59,10 @@ describe("Firebase Admin project selection safety", () => {
       () => resolveFirebaseProjectId({ FIREBASE_PROJECT_ID: E2E_FIREBASE_PROJECT_ID }, "staging", false),
       /dedicated non-production/,
     );
+    assert.throws(
+      () => resolveFirebaseProjectId({ FIREBASE_PROJECT_ID: "YOUR_STAGING_PROJECT_ID" }, "staging", false),
+      /valid dedicated Firebase project ID/,
+    );
   });
 
   it("pins E2E mode to the demo project and rejects production mode", () => {
