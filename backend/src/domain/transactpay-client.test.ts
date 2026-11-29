@@ -163,6 +163,19 @@ describe("TransactPay sandbox HTTP client", () => {
     assert.equal(result.status, "PAID");
   });
 
+  it("does not manufacture payout identity or settlement fields when TransactPay omits them", async () => {
+    const client = new TransactPaySandboxClient(env, async () =>
+      new Response(JSON.stringify({
+        status: true, code: "00",
+        data: { status: "Successful", providerReference: "PGW-PAYOUT-123456789" },
+      }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const result = await client.requeryPayout(payout.clientReference);
+    assert.equal(result.status, "PAID");
+    assert.equal(result.clientReference, null);
+    assert.equal(result.amountMinor, null);
+    assert.equal(result.currency, null);
+  });
+
   it("rejects provider responses that cannot be reconciled to a checkout URL or payout reference", async () => {
     const noCheckout = new TransactPaySandboxClient(env, async () =>
       new Response(JSON.stringify({ status: "success", statusCode: "00", data: {} }), { status: 200 }));
