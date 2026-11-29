@@ -138,7 +138,7 @@ export const HomeView: React.FC = () => {
         <div className="relative mx-auto grid min-h-[570px] max-w-[1240px] items-center gap-10 px-5 pt-8 pb-12 sm:px-8 lg:min-h-[610px] lg:grid-cols-[1.08fr_0.92fr] lg:px-10 lg:pt-10 lg:pb-16">
           <div className="max-w-2xl">
             <h1 className="max-w-2xl font-display text-[1.75rem] font-semibold leading-[1.12] tracking-[-0.035em] sm:text-[1.875rem] lg:text-[2rem]">Where professionals come together <span className="text-[#F3B76B]">through knowledge.</span></h1>
-            <p className="mt-5 max-w-lg text-[13px] leading-6 text-white/70 sm:text-sm">Learn. Participate. Grow. QUIZARE brings professionals together through knowledge challenges, shared learning and meaningful recognition. Starting with pharmacy, and built to grow across professions.</p>
+            <p className="mt-5 max-w-lg text-[13px] leading-6 text-white/70 sm:text-sm">Learn. Participate. Grow.</p>
             <div className="mt-9 flex flex-wrap gap-3">
               <button type="button" onClick={() => navigate('discover')} className="inline-flex h-13 items-center gap-3 rounded-xl bg-[#F3B76B] px-6 text-sm font-bold text-[#172D29] shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-[#F8C987]"><Play className="h-4 w-4 fill-current" />Explore challenges <ArrowRight className="h-4 w-4" /></button>
               <button type="button" onClick={() => currentUser ? navigate('dashboard') : setAuthModalOpen(true)} className="inline-flex h-13 items-center rounded-xl border border-white/20 px-5 text-sm font-bold text-white transition hover:bg-white/10">{currentUser ? 'My Activity' : 'Join QUIZARE'}</button>
