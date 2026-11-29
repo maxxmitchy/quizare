@@ -208,7 +208,7 @@ describe("Reward financial controls", () => {
     if (confirmed.ok) {
       assert.equal(confirmed.value.status, "REFUNDED");
       assert.equal(confirmed.value.confirmedBy, "admin_second_123");
-      assert.equal(confirmed.value.reconciliationEvidenceReference, "TP/REFUND.123456");
+      assert.equal(confirmed.value.reconciliationEvidenceReference, "refund_evidence_123");
       assert.equal(confirmed.value.requestedBy, "admin_first_123");
     }
   });
