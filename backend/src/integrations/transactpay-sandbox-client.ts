@@ -251,12 +251,12 @@ export class TransactPaySandboxClient {
     if (!response.ok) throw new Error(`TransactPay sandbox payout requery failed with HTTP ${response.status}.`);
     const envelope = requireSuccessEnvelope(await response.json());
     const data = isRecord(envelope.data) ? envelope.data : {};
-    const status = textValue(data.status, 40).toLowerCase();
-    const amountMajor = Number(data.amount);
+    const status = textValue(data.status ?? data.Status, 40).toLowerCase();
+    const amountMajor = Number(data.amount ?? data.Amount);
     const amountMinor = Number.isFinite(amountMajor) && amountMajor > 0 ? Math.round(amountMajor * 100) : null;
-    const returnedClientReference = textValue(data.clientReference ?? data.reference, 128) || null;
-    const providerReference = textValue(data.providerReference ?? data.payoutReference, 128) || null;
-    const currency = textValue(data.currency, 8).toUpperCase() || null;
+    const returnedClientReference = textValue(data.clientReference ?? data.ClientReference ?? data.reference ?? data.Reference, 128) || null;
+    const providerReference = textValue(data.providerReference ?? data.ProviderReference ?? data.payoutReference ?? data.PayoutReference, 128) || null;
+    const currency = textValue(data.currency ?? data.Currency, 8).toUpperCase() || null;
     const hasExactSettlementFields = !!returnedClientReference && !!providerReference
       && amountMinor !== null && currency === "NGN";
     const normalized = !hasExactSettlementFields ? "UNKNOWN"
