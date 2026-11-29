@@ -28,8 +28,13 @@ export function resolveFirebaseProjectId(
     );
   }
 
-  if (nodeEnv === "staging" && (configured === PRODUCTION_FIREBASE_PROJECT_ID || configured === E2E_FIREBASE_PROJECT_ID)) {
-    throw new Error("Staging API must use a dedicated non-production, non-emulator Firebase project.");
+  if (nodeEnv === "staging") {
+    if (configured === PRODUCTION_FIREBASE_PROJECT_ID || configured === E2E_FIREBASE_PROJECT_ID) {
+      throw new Error("Staging API must use a dedicated non-production, non-emulator Firebase project.");
+    }
+    if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(configured)) {
+      throw new Error("Staging API requires a valid dedicated Firebase project ID; replace the staging template placeholder.");
+    }
   }
 
   if (nodeEnv === "production" && configured !== PRODUCTION_FIREBASE_PROJECT_ID) {
