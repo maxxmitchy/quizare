@@ -33,6 +33,9 @@ describe("reward governance policies", () => {
     const result = classifyRewardObligation({ kind: "PAYOUT", status: "AWAITING_BENEFICIARY", ageMs: 60_000 });
     assert.equal(result?.attention, "FOLLOW_UP");
     assert.match(result?.guidance ?? "", /beneficiary verification/);
+    const aged = classifyRewardObligation({ kind: "PAYOUT", status: "AWAITING_BENEFICIARY", ageMs: 86_400_000 });
+    assert.equal(aged?.attention, "OLDER_THAN_24_HOURS");
+    assert.match(aged?.guidance ?? "", /has not completed beneficiary verification/);
   });
 
   it("distinguishes a verified beneficiary awaiting manual release", () => {
