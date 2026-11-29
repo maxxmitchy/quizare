@@ -2,8 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowRight, ArrowUpRight, Clock3, Filter, LockKeyhole, Search, Sparkles, Trophy, Users, X,
 } from 'lucide-react';
-import { formatMinorCurrency } from '../config/brand';
-import { calculateFeeBreakdown } from '../domain/payments';
 import { useQuizare } from '../services/QuizareContext';
 import type { DifficultyLevel, Quiz } from '../types/domain';
 
@@ -17,11 +15,6 @@ const formatRemaining = (target: number, now: number) => {
   if (days > 0) return `${days}d ${hours % 24}h left`;
   const minutes = Math.floor((remaining % 3_600_000) / 60_000);
   return `${hours}h ${minutes}m left`;
-};
-
-const getPrizePool = (quiz: Quiz) => {
-  if (quiz.entryFeeMinor <= 0 || quiz.registeredCount <= 0) return 0;
-  return calculateFeeBreakdown(quiz.entryFeeMinor, quiz.currency).netPrizeContributionMinor * quiz.registeredCount;
 };
 
 const getStatusLabel = (quiz: Quiz, now: number) => {
@@ -51,10 +44,7 @@ const QuizArtwork: React.FC<{ quiz: Quiz; compact?: boolean }> = ({ quiz, compac
 const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> = ({ quiz, now, onOpen }) => {
   const live = quiz.status === 'LIVE';
   const open = quiz.status === 'REGISTRATION_OPEN';
-  const pool = getPrizePool(quiz);
-  const feeLabel = pool > 0
-    ? formatMinorCurrency(pool, quiz.currency) + ' prize pool'
-    : quiz.entryFeeMinor > 0 ? formatMinorCurrency(quiz.entryFeeMinor, quiz.currency) + ' entry' : 'Free entry';
+  const feeLabel = quiz.entryFeeMinor > 0 ? 'Paid entry unavailable' : 'Free participation';
   return (
     <article className="group overflow-hidden rounded-[18px] border border-[#172D29]/10 bg-white transition duration-200 hover:-translate-y-1 hover:border-[#B7834B]/45 hover:shadow-xl hover:shadow-[#172D29]/[0.07] dark:border-white/10 dark:bg-[#111713]">
       <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={'Open ' + quiz.title}>
@@ -80,7 +70,7 @@ const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> =
             <div><p className="text-[11px] uppercase tracking-wider text-neutral-400">Participants</p><p className="mt-0.5 inline-flex items-center gap-1 text-sm font-bold tabular-nums text-[#172D29] dark:text-white"><Users className="h-3 w-3 text-neutral-400" />{quiz.registeredCount.toLocaleString()}</p></div>
           </div>
           <div className="flex items-center justify-between gap-2 pt-3">
-            <div className="min-w-0"><p className="text-[11px] uppercase tracking-wider text-neutral-400">{pool > 0 ? 'Prize pool' : 'Entry'}</p><p className="mt-0.5 truncate text-xs font-bold text-[#172D29] dark:text-white">{feeLabel}</p></div>
+            <div className="min-w-0"><p className="text-[11px] uppercase tracking-wider text-neutral-400">Entry status</p><p className="mt-0.5 truncate text-xs font-bold text-[#172D29] dark:text-white">{feeLabel}</p></div>
             <span className={'inline-flex shrink-0 items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold transition ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : 'bg-[#172D29] text-white group-hover:bg-[#29483F] dark:bg-[#F3B76B] dark:text-[#172D29]')}>{quiz.status === 'RESULTS_FINALIZED' || quiz.status === 'COMPLETED' ? 'View results' : live ? 'Enter challenge' : 'View challenge'}<ArrowUpRight className="h-3 w-3" /></span>
           </div>
           <p className="mt-2 text-[11px] font-semibold text-neutral-400">{getStatusLabel(quiz, now)}</p>
@@ -202,7 +192,7 @@ export const DiscoveryView: React.FC = () => {
                   <div><p className="text-[11px] uppercase tracking-wider text-white/50">Questions</p><p className="mt-0.5 text-sm font-bold">{featured.questionCount}</p></div>
                   <div><p className="text-[11px] uppercase tracking-wider text-white/50">Question timer</p><p className="mt-0.5 text-sm font-bold">{featured.questionTimerSeconds}s</p></div>
                   <div><p className="text-[11px] uppercase tracking-wider text-white/50">Participants</p><p className="mt-0.5 text-sm font-bold">{featured.registeredCount.toLocaleString()}</p></div>
-                  <div><p className="text-[11px] uppercase tracking-wider text-white/50">{getPrizePool(featured) > 0 ? 'Prize pool' : 'Entry'}</p><p className="mt-0.5 text-sm font-bold">{getPrizePool(featured) > 0 ? formatMinorCurrency(getPrizePool(featured), featured.currency) : featured.entryFeeMinor > 0 ? formatMinorCurrency(featured.entryFeeMinor, featured.currency) : 'Free'}</p></div>
+                  <div><p className="text-[11px] uppercase tracking-wider text-white/50">Entry status</p><p className="mt-0.5 text-sm font-bold">{featured.entryFeeMinor > 0 ? 'Paid entry unavailable' : 'Free participation'}</p></div>
                 </div>
                 <button type="button" onClick={() => navigate('quiz-details', featured.id)} className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#F3B76B] px-4 py-3 text-xs font-bold text-[#172D29] transition hover:bg-[#F7C987]">View challenge <ArrowRight className="h-4 w-4" /></button>
               </div>
@@ -245,7 +235,7 @@ export const DiscoveryView: React.FC = () => {
 
           {filtersOpen && <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713]">
             <label className="min-w-[180px] flex-1 type-field-label text-neutral-500">Difficulty<select value={difficulty} onChange={(event) => setDifficulty(event.target.value as typeof difficulty)} className="mt-1.5 h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs text-[#172D29] outline-none dark:border-white/10 dark:bg-[#0B100E] dark:text-white"><option value="ALL">All levels</option><option value="FOUNDATIONAL">Foundational</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option><option value="EXPERT">Expert</option></select></label>
-            <label className="min-w-[180px] flex-1 text-[11px] font-bold text-neutral-500">Entry fee<select value={fee} onChange={(event) => setFee(event.target.value as typeof fee)} className="mt-1.5 h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs text-[#172D29] outline-none dark:border-white/10 dark:bg-[#0B100E] dark:text-white"><option value="ALL">Free and paid</option><option value="FREE">Free only</option><option value="PAID">Paid only</option></select></label>
+            <label className="min-w-[180px] flex-1 text-[11px] font-bold text-neutral-500">Entry configuration<select value={fee} onChange={(event) => setFee(event.target.value as typeof fee)} className="mt-1.5 h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs text-[#172D29] outline-none dark:border-white/10 dark:bg-[#0B100E] dark:text-white"><option value="ALL">All configurations</option><option value="FREE">Free participation</option><option value="PAID">Paid entry configured (unavailable)</option></select></label>
             <button type="button" onClick={resetFilters} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-[11px] font-bold text-[#9A672F] hover:bg-[#F3B76B]/10 dark:text-[#F3B76B]"><X className="h-3.5 w-3.5" />Reset filters</button>
           </div>}
 
