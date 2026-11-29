@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle, ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown,
   ChevronRight, Compass, Copy, FileText, Flag, Gift, LockKeyhole, Plus,
@@ -42,6 +42,12 @@ const STEPS = [
 
 const inputClass = 'mt-2 w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm text-[#172D29] outline-none transition placeholder:text-neutral-400 focus:border-[#B7834B] focus:ring-2 focus:ring-[#F3B76B]/20 dark:border-white/10 dark:bg-[#0D1410] dark:text-white';
 const labelClass = 'type-field-label text-neutral-700 dark:text-neutral-300';
+const QUESTION_TIMER_OPTIONS = [5, 6, 7, 8, 9, 10, 15, 20, 25, 30, 45, 60] as const;
+const QUESTION_EDIT_CUTOFF_MS = 24 * 60 * 60 * 1000;
+const QUESTION_EDITABLE_STATUSES = new Set<string>([
+  'DRAFT', 'CHANGES_REQUESTED', 'SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS',
+  'APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN',
+]);
 
 export const CreatorWorkspace: React.FC = () => {
   const {
@@ -80,7 +86,7 @@ export const CreatorWorkspace: React.FC = () => {
   const [inviteCode] = useState(() => `QZ${Math.random().toString(36).slice(2, 7).toUpperCase()}`);
   const defaultStart = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString().slice(0, 16);
   const [startDateInput, setStartDateInput] = useState(defaultStart);
-  const [questionTimerSeconds, setQuestionTimerSeconds] = useState(8);
+  const [questionTimerSeconds, setQuestionTimerSeconds] = useState(BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
   const [pointsPerCorrect, setPointsPerCorrect] = useState(10);
   const [firstPct, setFirstPct] = useState(50);
   const [secondPct, setSecondPct] = useState(30);
@@ -106,6 +112,10 @@ export const CreatorWorkspace: React.FC = () => {
   const [resubmittingQuizId, setResubmittingQuizId] = useState<string | null>(null);
   const [editConflict, setEditConflict] = useState(false);
   const [editError, setEditError] = useState('');
+  const [viewingQuestionSetQuizId, setViewingQuestionSetQuizId] = useState<string | null>(null);
+  const [viewingQuestionSetQuestions, setViewingQuestionSetQuestions] = useState<EditableQuestionItem[]>([]);
+  const [viewingQuestionSetBusyId, setViewingQuestionSetBusyId] = useState<string | null>(null);
+  const [viewingQuestionSetError, setViewingQuestionSetError] = useState('');
   useEffect(() => {
     if (!eligibleReviewers.some((user) => user.uid === reviewerId)) {
       setReviewerId(eligibleReviewers[0]?.uid ?? '');
@@ -124,7 +134,7 @@ export const CreatorWorkspace: React.FC = () => {
   const myQuizzes = useMemo(() => quizzes.filter((quiz) => currentUser && quiz.creatorId === currentUser.uid), [quizzes, currentUser]);
   const selectedCategory = categories.find((category) => category.id === categoryId);
 
-  const mapWorkspaceQuestionSet = (publicQuestions: QuizQuestionPublic[], answerKeys: QuizAnswerKey[]): EditableQuestionItem[] => {
+  const mapWorkspaceQuestionSet = useCallback((publicQuestions: QuizQuestionPublic[], answerKeys: QuizAnswerKey[]): EditableQuestionItem[] => {
     const keysById = new Map(answerKeys.map((key) => [key.questionId, key]));
     if (!publicQuestions.length || publicQuestions.length !== answerKeys.length) {
       throw new Error('This draft is missing questions or protected answer keys. Refresh the workspace or contact support.');
@@ -140,7 +150,40 @@ export const CreatorWorkspace: React.FC = () => {
         sourceMasterQuestionVersion: question.sourceMasterQuestionVersion, includeInPool: question.includeInPool,
       };
     });
-  };
+  }, []);
+
+  const openQuestionSetViewer = useCallback(async (quizId: string) => {
+    setViewingQuestionSetBusyId(quizId);
+    setViewingQuestionSetError('');
+    try {
+      const workspace = await fetchMyQuizWorkspace();
+      const quiz = workspace.quizzes.find((item) => item.id === quizId);
+      if (!quiz || quiz.creatorId !== currentUser?.uid) {
+        throw new Error('Only the owner can view this question set.');
+      }
+      const mapped = mapWorkspaceQuestionSet(
+        workspace.questionsByQuiz[quizId] ?? [],
+        workspace.answerKeysByQuiz[quizId] ?? [],
+      );
+      setViewingQuestionSetQuestions(mapped);
+      setViewingQuestionSetQuizId(quizId);
+      setTab('pipeline');
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', 'pipeline');
+      url.searchParams.delete('manageQuizId');
+      window.history.replaceState({ quizare: true }, '', url.pathname + url.search + url.hash);
+    } catch (error) {
+      setViewingQuestionSetError(error instanceof Error ? error.message : 'Unable to load this question set.');
+    } finally {
+      setViewingQuestionSetBusyId(null);
+    }
+  }, [currentUser?.uid, mapWorkspaceQuestionSet]);
+
+  useEffect(() => {
+    const requestedQuizId = new URLSearchParams(window.location.search).get('manageQuizId');
+    if (!requestedQuizId || !authReady || !currentUser?.uid) return;
+    void openQuestionSetViewer(requestedQuizId);
+  }, [authReady, currentUser?.uid, openQuestionSetViewer]);
 
   const beginQuestionSetEdit = async (quizId: string) => {
     setEditingBusy(true);
@@ -150,13 +193,15 @@ export const CreatorWorkspace: React.FC = () => {
       const workspace = await fetchMyQuizWorkspace();
       const quiz = workspace.quizzes.find((item) => item.id === quizId);
       if (!quiz || quiz.creatorId !== currentUser?.uid) throw new Error('This draft is no longer available in your creator workspace.');
-      if (!['DRAFT', 'CHANGES_REQUESTED'].includes(quiz.status)) throw new Error('Question editing is locked after submission.');
+      if (!QUESTION_EDITABLE_STATUSES.has(String(quiz.status))) throw new Error('This quiz is not in an editable lifecycle stage.');
+      if (quiz.startTimeMs - Date.now() <= QUESTION_EDIT_CUTOFF_MS) throw new Error('Question editing closes 24 hours before the scheduled quiz start. You can still view the questions.');
       setQuestions(mapWorkspaceQuestionSet(workspace.questionsByQuiz[quizId] ?? [], workspace.answerKeysByQuiz[quizId] ?? []));
       setExpandedQuestionIds(new Set());
       setQuestionSearch('');
-      setQuestionTimerSeconds(quiz.questionTimerSeconds || 8);
+      setQuestionTimerSeconds(quiz.questionTimerSeconds || BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
       setEditingRevision(quiz.questionSetRevision ?? 1);
       setEditingQuizId(quizId);
+      setViewingQuestionSetQuizId(null);
       setWizardStep(3);
       setFormErrors([]);
       setCsvImportErrors([]);
@@ -187,8 +232,9 @@ export const CreatorWorkspace: React.FC = () => {
     try {
       const workspace = await fetchMyQuizWorkspace();
       const quiz = workspace.quizzes.find((item) => item.id === editingQuizId);
-      if (!quiz || quiz.creatorId !== currentUser?.uid || !['DRAFT', 'CHANGES_REQUESTED'].includes(quiz.status)) {
-        throw new Error('This quiz is no longer editable. Its status has changed; return to My quizzes to review it.');
+      if (!quiz || quiz.creatorId !== currentUser?.uid || !QUESTION_EDITABLE_STATUSES.has(String(quiz.status))
+          || quiz.startTimeMs - Date.now() <= QUESTION_EDIT_CUTOFF_MS) {
+        throw new Error('This quiz is no longer editable. Editing closes 24 hours before the scheduled start.');
       }
       setQuestions(mapWorkspaceQuestionSet(workspace.questionsByQuiz[editingQuizId] ?? [], workspace.answerKeysByQuiz[editingQuizId] ?? []));
       setEditingRevision(quiz.questionSetRevision ?? 1);
@@ -244,6 +290,7 @@ export const CreatorWorkspace: React.FC = () => {
       const result = await updateQuizQuestionSet({ quizId: editingQuizId, questions: publicQuestions, answerKeys, expectedRevision: editingRevision });
       setEditingRevision(result.questionSetRevision);
       setEditingQuizId(null);
+      setViewingQuestionSetQuizId(null);
       setEditConflict(false);
       setFormErrors([]);
       changeTab('pipeline');
@@ -290,7 +337,7 @@ export const CreatorWorkspace: React.FC = () => {
     if (!categoryId) prerequisiteErrors.push('Basics: choose a subject area.');
     if (categoryId === 'cat-custom' && (customCategoryName.trim().length < 3 || customCategoryDesc.trim().length < 15)) prerequisiteErrors.push('Basics: complete the proposed category name and description.');
     if (!Number.isFinite(startTimeMs) || startTimeMs <= Date.now() + 24 * 60 * 60 * 1000) prerequisiteErrors.push('Competition: choose a start time more than 24 hours from now.');
-    if (![5, 6, 7, 8, 9, 10].includes(questionTimerSeconds)) prerequisiteErrors.push('Competition: choose a default timer from 5 to 10 seconds.');
+    if (!QUESTION_TIMER_OPTIONS.some((seconds) => seconds === questionTimerSeconds)) prerequisiteErrors.push('Competition: choose a default timer from 5 to 60 seconds.');
     if (entryFeeMinor !== 0) prerequisiteErrors.push('Competition: paid registration is not available yet.');
     if (prerequisiteErrors.length) {
       setFormErrors(prerequisiteErrors);
@@ -464,7 +511,7 @@ export const CreatorWorkspace: React.FC = () => {
     }
     if (step === 2 || step === 6) {
       if (!Number.isFinite(startTimeMs) || startTimeMs <= Date.now() + 24 * 60 * 60 * 1000) errors.push('Competition: choose a start time more than 24 hours from now.');
-      if (![5, 6, 7, 8, 9, 10].includes(questionTimerSeconds)) errors.push('Competition: choose a default timer from 5 to 10 seconds.');
+      if (!QUESTION_TIMER_OPTIONS.some((seconds) => seconds === questionTimerSeconds)) errors.push('Competition: choose a default timer from 5 to 60 seconds.');
       if (entryFeeMinor !== 0) errors.push('Competition: paid registration is not available yet.');
     }
     if (step === 3 || step === 6) {
@@ -581,6 +628,57 @@ export const CreatorWorkspace: React.FC = () => {
           <QuestionBankPanel categories={categories} isModerator={currentUser.roles.some((role) => role === 'MODERATOR' || role === 'ADMIN')} onImport={importBankQuestion} onAddMasterQuestions={addMasterQuestions} masterSelectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} showToast={showToast} />
         ) : tab === 'pipeline' ? (
           <section className="space-y-3">
+            {viewingQuestionSetError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300">{viewingQuestionSetError}</p>}
+            {viewingQuestionSetQuizId && (() => {
+              const viewedQuiz = myQuizzes.find((item) => item.id === viewingQuestionSetQuizId);
+              if (!viewedQuiz) return null;
+              const canEditViewedSet = QUESTION_EDITABLE_STATUSES.has(String(viewedQuiz.status))
+                && viewedQuiz.startTimeMs - Date.now() > QUESTION_EDIT_CUTOFF_MS;
+              return (
+                <div className="overflow-hidden rounded-2xl border border-[#D9C6AB] bg-white dark:border-[#F3B76B]/20 dark:bg-[#111713]">
+                  <div className="flex flex-col gap-3 border-b border-neutral-100 p-4 dark:border-white/[0.07] sm:flex-row sm:items-start sm:justify-between sm:p-5">
+                    <div className="min-w-0">
+                      <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">Question management · Revision {viewedQuiz.questionSetRevision ?? 1}</p>
+                      <h2 className="mt-2 text-base font-semibold text-[#172D29] dark:text-white">{viewedQuiz.title}</h2>
+                      <p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">
+                        {canEditViewedSet
+                          ? "You can review and edit the full question set until " + new Date(viewedQuiz.startTimeMs - QUESTION_EDIT_CUTOFF_MS).toLocaleString() + "."
+                          : "Read-only view. Editing is locked 24 hours before the scheduled start."}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                      {canEditViewedSet && <button type="button" onClick={() => void beginQuestionSetEdit(viewedQuiz.id)} disabled={editingBusy} className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">Edit question set</button>}
+                      <button type="button" onClick={() => { setViewingQuestionSetQuizId(null); setViewingQuestionSetQuestions([]); setViewingQuestionSetError(''); }} className="inline-flex min-h-10 items-center justify-center rounded-xl border border-neutral-200 px-4 text-xs font-semibold text-neutral-600 dark:border-white/10 dark:text-neutral-300">Close</button>
+                    </div>
+                  </div>
+                  <div className="space-y-3 p-3 sm:p-5">
+                    {viewingQuestionSetQuestions.map((question, index) => (
+                      <article key={question.id} className="rounded-xl border border-neutral-200 p-3 dark:border-white/10 sm:p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="type-eyebrow text-neutral-400">Question {index + 1} · {question.timerSeconds ?? viewedQuiz.questionTimerSeconds}s</span>
+                          <span className="text-[11px] text-neutral-400">{question.categoryTag || "General"}</span>
+                        </div>
+                        <h3 className="mt-3 whitespace-pre-wrap text-sm font-semibold leading-6 text-[#172D29] dark:text-white">{question.prompt}</h3>
+                        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                          {question.options.map((option, optionIndex) => (
+                            <div key={optionIndex} className={"rounded-lg border px-3 py-2.5 text-xs leading-5 " + (optionIndex === question.correctOptionIndex
+                              ? "border-emerald-300 bg-emerald-50 font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/25 dark:text-emerald-300"
+                              : "border-neutral-200 text-neutral-700 dark:border-white/10 dark:text-neutral-300")}>
+                              <span className="mr-2 font-bold">{String.fromCharCode(65 + optionIndex)}.</span>{option}
+                              {optionIndex === question.correctOptionIndex && <span className="ml-2 text-[10px] font-bold uppercase tracking-wide">Correct answer</span>}
+                            </div>
+                          ))}
+                        </div>
+                        <div className="mt-4 grid gap-3 border-t border-neutral-100 pt-3 dark:border-white/[0.06] sm:grid-cols-2">
+                          <div><p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">Post-quiz explanation</p><p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-neutral-700 dark:text-neutral-300">{question.explanation || "No explanation supplied."}</p></div>
+                          <div><p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">Source reference</p><p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-neutral-700 dark:text-neutral-300">{question.sourceReference || "No source supplied."}</p></div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
             {myQuizzes.length === 0 ? (
               <div className="rounded-[24px] border border-dashed border-neutral-300 bg-white px-6 py-14 text-center dark:border-white/10 dark:bg-[#111713]">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F3B76B]/20 text-[#8A592A]"><BookOpen className="h-5 w-5" /></div>
@@ -598,7 +696,8 @@ export const CreatorWorkspace: React.FC = () => {
                   {quiz.visibility === 'PRIVATE' && quiz.inviteCode && <p className="mt-2 font-mono text-xs text-[#8A592A] dark:text-[#F3B76B]">Invite code: {quiz.inviteCode}</p>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {['DRAFT', 'CHANGES_REQUESTED'].includes(quiz.status) && <button type="button" onClick={() => void beginQuestionSetEdit(quiz.id)} disabled={editingBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{editingBusy ? 'Loading…' : 'Edit questions'}</button>}
+                  <button type="button" onClick={() => void openQuestionSetViewer(quiz.id)} disabled={viewingQuestionSetBusyId !== null} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold text-neutral-700 disabled:opacity-50 dark:border-white/10 dark:text-neutral-200">{viewingQuestionSetBusyId === quiz.id ? 'Loading questions…' : 'View questions'}</button>
+                  {QUESTION_EDITABLE_STATUSES.has(String(quiz.status)) && quiz.startTimeMs - Date.now() > QUESTION_EDIT_CUTOFF_MS && <button type="button" onClick={() => void beginQuestionSetEdit(quiz.id)} disabled={editingBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{editingBusy ? 'Loading…' : 'Edit questions'}</button>}
                   {['DRAFT', 'CHANGES_REQUESTED'].includes(quiz.status) && <button type="button" onClick={() => void resubmitUpdatedDraft(quiz.id)} disabled={resubmittingQuizId !== null} className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-[#B7834B] px-4 text-xs font-semibold text-[#704A27] disabled:opacity-50 dark:border-[#F3B76B]/40 dark:text-[#F3B76B]">{resubmittingQuizId === quiz.id ? 'Submitting…' : 'Submit for review'}</button>}
                   <button type="button" onClick={() => navigate('quiz-details', quiz.id)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Open challenge <ChevronRight className="h-4 w-4" /></button>
                 </div>
@@ -646,7 +745,7 @@ export const CreatorWorkspace: React.FC = () => {
                 <StepHeading eyebrow="02 / The format" title="Set the competition rules." description="Choose when the challenge happens, how quickly participants answer, and whether entry is free or paid." />
                 <div className="grid gap-5 sm:grid-cols-2">
                   <label className={labelClass}>Start date and time<input className={inputClass} type="datetime-local" value={startDateInput} onChange={(event) => setStartDateInput(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-neutral-400">Registration closes automatically 24 hours before the start.</span></label>
-                  <label className={labelClass}>Time per question<select className={inputClass} value={questionTimerSeconds} onChange={(event) => setQuestionTimerSeconds(Number(event.target.value))}>{[5,6,7,8,9,10].map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}</select><span className="mt-1 block text-[11px] font-normal text-neutral-400">A short, consistent window keeps the competition focused.</span></label>
+                  <label className={labelClass}>Time per question<select className={inputClass} value={questionTimerSeconds} onChange={(event) => setQuestionTimerSeconds(Number(event.target.value))}>{QUESTION_TIMER_OPTIONS.map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}</select><span className="mt-1 block text-[11px] font-normal text-neutral-400">New quizzes default to 15 seconds. Choose up to 60 seconds when a question needs more reading time.</span></label>
                   <label className={labelClass}>Entry fee<input className={inputClass} type="text" value="Free — ₦0" readOnly disabled /><span className="mt-1 block text-[11px] font-normal text-neutral-400">All competitions are currently free to enter. Paid registration will be enabled only after secure payment processing is available.</span></label>
                   <div><span className={labelClass}>Who can participate?</span><div className="mt-2 grid gap-2 sm:grid-cols-2">
                     <button type="button" onClick={() => setVisibility('PUBLIC')} className={`rounded-xl border p-4 text-left transition ${visibility === 'PUBLIC' ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}><Compass className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" /><span className="mt-2 block text-xs font-semibold">Public</span><span className="mt-1 block text-[11px] text-neutral-500">Discoverable by everyone</span></button>
@@ -713,7 +812,7 @@ export const CreatorWorkspace: React.FC = () => {
                     {(questionValidationById.get(question.id)?.length ?? 0) > 0 && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-[11px] leading-5 text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300"><p className="font-semibold">This question needs attention</p><ul className="mt-1 list-disc pl-4">{(questionValidationById.get(question.id) ?? []).map((message, errorIndex) => <li key={errorIndex}>{message}</li>)}</ul></div>}
                     <label className={labelClass}>Question prompt<textarea className={inputClass} rows={3} value={question.prompt} disabled={Boolean(question.sourceMasterQuestionId)} onChange={(event) => updateQuestion(index, { prompt: event.target.value })} placeholder="Write one clear question. Avoid ambiguous wording." /></label>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">{question.options.map((option, optionIndex) => <div key={optionIndex} className={`flex items-center gap-2 rounded-xl border p-2 ${!question.sourceMasterQuestionId && question.correctOptionIndex === optionIndex ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}>{!question.sourceMasterQuestionId && <input type="radio" name={`correct-${question.id}`} checked={question.correctOptionIndex === optionIndex} onChange={() => updateQuestion(index, { correctOptionIndex: optionIndex })} aria-label={`Mark option ${optionIndex + 1} correct`} className="ml-1 h-4 w-4 accent-[#172D29]" />}<input value={option} disabled={Boolean(question.sourceMasterQuestionId)} onChange={(event) => { const options = [...question.options]; options[optionIndex] = event.target.value; updateQuestion(index, { options }); }} aria-label={`Question ${index + 1} option ${optionIndex + 1}`} placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`} className="min-w-0 flex-1 bg-transparent px-1 py-2 text-xs outline-none placeholder:text-neutral-400 disabled:opacity-80" />{!question.sourceMasterQuestionId && question.correctOptionIndex === optionIndex && <span className="pr-1 text-[11px] font-bold uppercase text-[#8A592A] dark:text-[#F3B76B]">Correct</span>}</div>)}</div>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-3"><label className={labelClass}>Verified source<input className={inputClass} value={question.sourceReference} disabled={Boolean(question.sourceMasterQuestionId)} onChange={(event) => updateQuestion(index, { sourceReference: event.target.value })} placeholder="Textbook, guideline, DOI" /></label><label className={labelClass}>Timer<select className={inputClass} value={question.timerSeconds ?? ''} onChange={(event) => updateQuestion(index, { timerSeconds: event.target.value ? Number(event.target.value) : undefined })}><option value="">Competition default ({questionTimerSeconds}s)</option>{[5,6,7,8,9,10].map((seconds) => <option key={seconds} value={seconds}>{seconds}s</option>)}</select></label><label className={labelClass}>Topic tag<input className={inputClass} value={question.categoryTag} disabled={Boolean(question.sourceMasterQuestionId)} onChange={(event) => updateQuestion(index, { categoryTag: event.target.value })} placeholder="Core concepts" /></label></div>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-3"><label className={labelClass}>Verified source<input className={inputClass} value={question.sourceReference} disabled={Boolean(question.sourceMasterQuestionId)} onChange={(event) => updateQuestion(index, { sourceReference: event.target.value })} placeholder="Textbook, guideline, DOI" /></label><label className={labelClass}>Timer<select className={inputClass} value={question.timerSeconds ?? ''} onChange={(event) => updateQuestion(index, { timerSeconds: event.target.value ? Number(event.target.value) : undefined })}><option value="">Competition default ({questionTimerSeconds}s)</option>{QUESTION_TIMER_OPTIONS.map((seconds) => <option key={seconds} value={seconds}>{seconds}s</option>)}</select></label><label className={labelClass}>Topic tag<input className={inputClass} value={question.categoryTag} disabled={Boolean(question.sourceMasterQuestionId)} onChange={(event) => updateQuestion(index, { categoryTag: event.target.value })} placeholder="Core concepts" /></label></div>
                     <label className={`${labelClass} mt-4`}>Post-quiz explanation<input className={inputClass} value={question.explanation} disabled={Boolean(question.sourceMasterQuestionId)} onChange={(event) => updateQuestion(index, { explanation: event.target.value })} placeholder="Explain why the correct answer is right." /></label>
                     </div>}
                   </article>)}

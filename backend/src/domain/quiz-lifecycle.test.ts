@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { canModerateQuiz, canReviewQuiz, canSubmitQuiz, createQuizDocument, resolveQuestionTimerSeconds, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
+import { canEditQuizQuestionSet, canModerateQuiz, canReviewQuiz, canSubmitQuiz, createQuizDocument, resolveQuestionTimerSeconds, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
 
 const validInput = (): CreateQuizInput => ({
   title: "A proper pharmacology challenge",
@@ -36,7 +36,9 @@ describe("trusted quiz lifecycle domain", () => {
   it("uses a question override when present and otherwise inherits the competition timer", () => {
     assert.equal(resolveQuestionTimerSeconds(6, 8), 6);
     assert.equal(resolveQuestionTimerSeconds(undefined, 8), 8);
-    assert.equal(resolveQuestionTimerSeconds(undefined, undefined), 8);
+    assert.equal(resolveQuestionTimerSeconds(undefined, undefined), 15);
+    assert.equal(resolveQuestionTimerSeconds(60, 15), 60);
+    assert.equal(resolveQuestionTimerSeconds(65, 15), 60);
   });
 
   it("accepts a complete valid quiz draft", () => {
@@ -93,10 +95,13 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(validateCreateQuizInput(input).ok, false);
   });
 
-  it("rejects question timer values outside the 5–10 second policy", () => {
+  it("accepts question timers up to 60 seconds and rejects values above the limit", () => {
     const input = validInput();
-    input.questions[0]!.timerSeconds = 11;
-    assert.equal(validateCreateQuizInput(input).ok, false);
+    input.questionTimerSeconds = 60;
+    input.questions[0]!.timerSeconds = 60;
+    assert.equal(validateCreateQuizInput(input, "creator-1").ok, true);
+    input.questions[0]!.timerSeconds = 61;
+    assert.equal(validateCreateQuizInput(input, "creator-1").ok, false);
   });
 
   it("allows a question to inherit the competition timer when no override is supplied", () => {
@@ -105,10 +110,27 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(validateCreateQuizInput(input).ok, true);
   });
 
-  it("rejects an explicitly supplied question timer override outside policy", () => {
+  it("rejects an explicitly supplied question timer override below the minimum", () => {
     const input = validInput();
     input.questions[0]!.timerSeconds = 4;
     assert.equal(validateCreateQuizInput(input).ok, false);
+  });
+
+  it("permits only the owner to edit before the 24-hour cutoff and before any official attempt", () => {
+    const startTimeMs = 200_000_000;
+    const nowMs = startTimeMs - 25 * 60 * 60 * 1000;
+    assert.equal(canEditQuizQuestionSet("REGISTRATION_OPEN", "owner", "owner", startTimeMs, nowMs, false), true);
+    assert.equal(canEditQuizQuestionSet("REGISTRATION_OPEN", "owner", "other", startTimeMs, nowMs, false), false);
+    assert.equal(canEditQuizQuestionSet("LIVE", "owner", "owner", startTimeMs, nowMs, false), false);
+    assert.equal(canEditQuizQuestionSet("REGISTRATION_OPEN", "owner", "owner", startTimeMs, nowMs, true), false);
+  });
+
+  it("locks question editing at and after the exact 24-hour cutoff", () => {
+    const startTimeMs = 200_000_000;
+    const cutoff = startTimeMs - 86_400_000;
+    assert.equal(canEditQuizQuestionSet("APPROVED", "owner", "owner", startTimeMs, cutoff - 1, false), true);
+    assert.equal(canEditQuizQuestionSet("APPROVED", "owner", "owner", startTimeMs, cutoff, false), false);
+    assert.equal(canEditQuizQuestionSet("APPROVED", "owner", "owner", startTimeMs, cutoff + 1, false), false);
   });
 
   it("creates a quiz with deterministic 24-hour registration cutoff and isolated answer-key payloads", () => {

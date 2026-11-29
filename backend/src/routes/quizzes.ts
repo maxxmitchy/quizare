@@ -188,10 +188,10 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   const inviteCodesByQuiz: Record<string, string> = {};
   await Promise.all(Array.from(unique.values()).map(async (item) => {
     const data = item.data();
-    const creatorNeedsDraft = data.creatorId === user.uid && ["DRAFT", "CHANGES_REQUESTED"].includes(data.status);
+    const creatorOwnsQuiz = data.creatorId === user.uid;
     const reviewerNeedsReview = data.reviewerId === user.uid && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(data.status);
     const adminNeedsReview = user.isAdmin && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(data.status);
-    if (creatorNeedsDraft || reviewerNeedsReview || adminNeedsReview) {
+    if (creatorOwnsQuiz || reviewerNeedsReview || adminNeedsReview) {
       const [questions, keys] = await Promise.all([
         item.ref.collection("questions").orderBy("orderIndex").get(),
         item.ref.collection("answer_keys").get(),
@@ -219,10 +219,10 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
   const expectedRevision = req.body?.expectedRevision;
   const currentRevision = Number(initialQuiz.questionSetRevision ?? 1);
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision !== currentRevision) {
-    return fail(res, 409, "QUESTION_SET_REVISION_CONFLICT", "The saved question set has changed. Refresh the draft before editing it again.");
+    return fail(res, 409, "QUESTION_SET_REVISION_CONFLICT", "The saved question set has changed. Refresh it before editing again.");
   }
-  if (!["DRAFT", "CHANGES_REQUESTED"].includes(String(initialQuiz.status))) {
-    return fail(res, 409, "QUESTION_SET_LOCKED", "The question set is locked after submission. Create a new draft to make structural changes.");
+  if (!canEditQuizQuestionSet(initialQuiz.status, initialQuiz.creatorId, user.uid, Number(initialQuiz.startTimeMs), Date.now(), false)) {
+    return fail(res, 409, "QUESTION_SET_LOCKED", "Question editing is available only to the quiz owner and closes 24 hours before the scheduled start.");
   }
 
   let normalizedBody: unknown;
@@ -249,25 +249,37 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
   const auditRef = adminDb.collection("audit_logs").doc();
   const now = Date.now();
 
-  await adminDb.runTransaction(async (tx) => {
+  const updateResult = await adminDb.runTransaction(async (tx) => {
     const current = await tx.get(quizRef);
     if (!current.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
     const quiz = current.data()!;
     if (quiz.creatorId !== user.uid) throw Object.assign(new Error("Only the quiz creator can edit its question set."), { status: 403, code: "QUESTION_SET_EDIT_FORBIDDEN" });
-    if (!["DRAFT", "CHANGES_REQUESTED"].includes(String(quiz.status))) {
-      throw Object.assign(new Error("The question set is locked after submission."), { status: 409, code: "QUESTION_SET_LOCKED" });
-    }
     const liveRevision = Number(quiz.questionSetRevision ?? 1);
     if (liveRevision !== expectedRevision) {
-      throw Object.assign(new Error("The saved question set has changed. Refresh the draft before editing it again."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
+      throw Object.assign(new Error("The saved question set has changed. Refresh it before editing again."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
     }
-    const [existingQuestions, existingKeys] = await Promise.all([
+
+    const [officialAttempts, existingQuestions, existingKeys] = await Promise.all([
+      tx.get(adminDb.collection("quiz_attempts").where("quizId", "==", quizId).limit(1)),
       tx.get(quizRef.collection("questions")),
       tx.get(quizRef.collection("answer_keys")),
     ]);
-    // Question IDs are stable identities, not reusable slots. Existing IDs are
-    // retained when the editor sends them; newly added questions keep their new
-    // IDs, even when another question is removed in the same edit.
+    if (!canEditQuizQuestionSet(
+      quiz.status,
+      quiz.creatorId,
+      user.uid,
+      Number(quiz.startTimeMs),
+      Date.now(),
+      !officialAttempts.empty,
+    )) {
+      throw Object.assign(new Error("Question editing is locked. It closes 24 hours before the scheduled start and cannot resume after an official attempt begins."), {
+        status: 409,
+        code: "QUESTION_SET_LOCKED",
+      });
+    }
+
+    // Question IDs are stable identities, not reusable slots. Retained IDs remain
+    // stable; new IDs stay new even when another question is removed.
     const retainedIds = new Set<string>();
     const reconciledQuestions = nextQuestions.map((item) => {
       const questionId = item.publicQuestion.id;
@@ -294,27 +306,109 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       tx.set(quizRef.collection("questions").doc(item.publicQuestion.id), item.publicQuestion);
       tx.set(quizRef.collection("answer_keys").doc(item.answerKey.questionId), item.answerKey);
     }
+
+    const nextRevision = liveRevision + 1;
+    const resubmittedForReview = !["DRAFT", "CHANGES_REQUESTED"].includes(String(quiz.status));
     tx.update(quizRef, {
       questionCount: reconciledQuestions.length,
-      questionSetRevision: liveRevision + 1,
+      questionSetRevision: nextRevision,
       questionSetUpdatedAtMs: now,
+      ...(resubmittedForReview ? {
+        status: "SUBMITTED_FOR_REVIEW",
+        reviewerApproved: false,
+        moderatorApproved: false,
+        reviewNote: "",
+        moderationNote: "",
+        questionFlags: [],
+      } : {}),
       updatedAt: FieldValue.serverTimestamp(),
       updatedAtMs: now,
     });
+
+    if (resubmittedForReview) {
+      tx.set(adminDb.collection("quiz_reviews").doc(quizId), {
+        id: quizId,
+        quizId,
+        reviewerId: quiz.reviewerId,
+        decision: "IN_PROGRESS",
+        summaryNote: "",
+        questionSetRevision: nextRevision,
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      tx.set(adminDb.collection("quiz_moderation").doc(quizId), {
+        id: quizId,
+        quizId,
+        moderatorId: quiz.moderatorId,
+        decision: "RESET_FOR_QUESTION_REVISION",
+        notes: "A new question-set revision requires fresh independent review and moderation.",
+        questionSetRevision: nextRevision,
+        updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+    }
+
     tx.create(auditRef, {
       actorId: user.uid,
       actorName: user.displayName,
-      action: "QUIZ_QUESTION_SET_UPDATED",
+      action: resubmittedForReview ? "QUIZ_QUESTION_SET_UPDATED_AND_RESUBMITTED" : "QUIZ_QUESTION_SET_UPDATED",
       targetId: quizId,
-      summary: `Updated question set: ${existingQuestions.size} previous questions reconciled to ${reconciledQuestions.length} immutable snapshots.`,
+      summary: "Updated question set revision " + nextRevision + ": " + existingQuestions.size + " previous questions reconciled to " + reconciledQuestions.length + " current questions.",
       createdAt: FieldValue.serverTimestamp(),
     });
+
+    return {
+      questionCount: reconciledQuestions.length,
+      questionSetRevision: nextRevision,
+      resubmittedForReview,
+      quizTitle: String(quiz.title ?? "your competition"),
+      reviewerId: String(quiz.reviewerId ?? ""),
+      moderatorId: String(quiz.moderatorId ?? ""),
+    };
   });
 
+  // The new revision is committed before notifications are sent. Notification
+  // failures must not turn a successful content save into an ambiguous retry.
+  if (updateResult.resubmittedForReview) {
+    try {
+      const recipients = new Map<string, { title: string; body: string }>();
+      const reviewMessage = "A new question-set revision for “" + updateResult.quizTitle + "” is ready. Fresh independent review and moderation are required before registration can reopen.";
+      if (updateResult.reviewerId) recipients.set(updateResult.reviewerId, { title: "Question set needs review", body: reviewMessage });
+      if (updateResult.moderatorId) recipients.set(updateResult.moderatorId, { title: "Question set needs moderation", body: reviewMessage });
+      const registrations = await adminDb.collection("quiz_registrations").where("quizId", "==", quizId).get();
+      const participantMessage = "The host updated the question set for “" + updateResult.quizTitle + "”. Your registration remains active while the revised questions go through independent review and moderation.";
+      for (const registration of registrations.docs) {
+        const userId = String(registration.data().userId ?? "");
+        if (userId && !recipients.has(userId)) {
+          recipients.set(userId, { title: "Competition questions updated", body: participantMessage });
+        }
+      }
+      const entries = Array.from(recipients.entries());
+      for (let offset = 0; offset < entries.length; offset += 400) {
+        const batch = adminDb.batch();
+        for (const [userId, notification] of entries.slice(offset, offset + 400)) {
+          const ref = adminDb.collection("notifications").doc();
+          batch.create(ref, {
+            id: ref.id,
+            userId,
+            title: notification.title,
+            body: notification.body,
+            read: false,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+        }
+        await batch.commit();
+      }
+    } catch (error) {
+      console.error("Question revision was saved, but stakeholder notifications could not be delivered.", error);
+    }
+  }
+
   return res.json({
-    message: "Quiz question set updated.",
-    questionCount: nextQuestions.length,
-    questionSetRevision: currentRevision + 1,
+    message: updateResult.resubmittedForReview
+      ? "Question set updated. Previous approvals have been cleared, and the revised set has been resubmitted for independent review and moderation."
+      : "Quiz question set updated.",
+    questionCount: updateResult.questionCount,
+    questionSetRevision: updateResult.questionSetRevision,
+    resubmittedForReview: updateResult.resubmittedForReview,
   });
 }));
 
@@ -488,8 +582,15 @@ quizzesRouter.post("/:quizId/moderation", asyncRoute(async (req, res) => {
     if ((!user.isModerator && user.uid !== quiz.moderatorId) || !quiz.reviewerApproved) throw Object.assign(new Error("Only the appointed moderator may act after independent question approval."), { status: 403, code: "MODERATION_FORBIDDEN" });
     if (["APPROVED", "REJECTED"].includes(decision) && quiz.status !== "APPROVED") throw Object.assign(new Error("Publication approval or rejection is only available after question review."), { status: 409, code: "INVALID_MODERATION_STAGE" });
     if (decision === "SUSPENDED" && !["APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED", "LIVE", "COMPLETED"].includes(quiz.status)) throw Object.assign(new Error("This competition cannot be suspended from its current state."), { status: 409, code: "INVALID_MODERATION_STAGE" });
-    const targetStatus = decision === "APPROVED" ? "REGISTRATION_OPEN" : decision === "SUSPENDED" ? "SUSPENDED" : decision === "REJECTED" ? "CHANGES_REQUESTED" : quiz.status;
-    if (decision === "APPROVED" && (quiz.registrationDeadlineMs <= Date.now() || quiz.startTimeMs <= Date.now())) throw Object.assign(new Error("The registration deadline has passed or the competition has already started."), { status: 409, code: "REGISTRATION_WINDOW_CLOSED" });
+    const nowMs = Date.now();
+    const registrationDeadlineMs = Number(quiz.registrationDeadlineMs ?? (Number(quiz.startTimeMs) - 86_400_000));
+    const targetStatus = decision === "APPROVED"
+      ? (registrationDeadlineMs <= nowMs ? "REGISTRATION_CLOSED" : "REGISTRATION_OPEN")
+      : decision === "SUSPENDED" ? "SUSPENDED"
+      : decision === "REJECTED" ? "CHANGES_REQUESTED" : quiz.status;
+    if (decision === "APPROVED" && Number(quiz.startTimeMs) <= nowMs) {
+      throw Object.assign(new Error("The competition has already started; publication approval is no longer available."), { status: 409, code: "COMPETITION_ALREADY_STARTED" });
+    }
     tx.update(ref, {
       status: targetStatus, moderatorApproved: decision === "APPROVED" ? true : quiz.moderatorApproved,
       ...(decision === "REJECTED" ? { reviewerApproved: false } : {}),

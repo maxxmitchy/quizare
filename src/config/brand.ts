@@ -7,7 +7,8 @@ export const BRAND_CONFIG = {
   minorUnitFactor: 100, // 100 kobo = 1 NGN
   platformRules: {
     minQuestionTimerSeconds: 5,
-    maxQuestionTimerSeconds: 10,
+    maxQuestionTimerSeconds: 60,
+    defaultQuestionTimerSeconds: 15,
     registrationCutoffHoursBeforeStart: 24,
     minEntryFeeMinor: 0,
     maxEntryFeeMinor: 10_000_000, // ₦100,000 max entry fee in minor units

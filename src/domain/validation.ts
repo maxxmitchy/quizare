@@ -155,7 +155,7 @@ export function validateQuestionWithKey(
       question.timerSeconds < BRAND_CONFIG.platformRules.minQuestionTimerSeconds ||
       question.timerSeconds > BRAND_CONFIG.platformRules.maxQuestionTimerSeconds)
   ) {
-    errors.push('Question timer override must be between 5 and 10 seconds.');
+    errors.push('Question timer override must be between 5 and 60 seconds.');
   }
 
   if (answerKey.explanation.trim().length > 800) {

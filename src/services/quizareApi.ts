@@ -409,7 +409,7 @@ export async function updateQuizQuestionSet(params: {
   questions: QuizQuestionPublic[];
   answerKeys: QuizAnswerKey[];
   expectedRevision: number;
-}): Promise<{ message: string; questionCount: number; questionSetRevision: number }> {
+}): Promise<{ message: string; questionCount: number; questionSetRevision: number; resubmittedForReview?: boolean }> {
   const keys = new Map(params.answerKeys.map((key) => [key.questionId, key]));
   const questions = params.questions.map((question) => {
     const key = keys.get(question.id);

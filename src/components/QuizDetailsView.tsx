@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  BookOpen,
   CheckCircle2,
   Lock,
   Play,
@@ -32,6 +33,16 @@ export const QuizDetailsView: React.FC = () => {
 
   const quiz = quizzes.find((q) => q.id === selectedQuizId) || quizzes[0];
   if (!quiz) return null;
+
+  const isHostOwnQuiz = Boolean(currentUser && quiz.creatorId === currentUser.uid);
+  const openOwnerQuestionManager = () => {
+    navigate('create');
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', 'pipeline');
+    url.searchParams.set('manageQuizId', quiz.id);
+    window.history.replaceState({ quizare: true }, '', url.pathname + url.search + url.hash);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
 
   const fees = calculateFeeBreakdown(quiz.entryFeeMinor, quiz.currency);
   const netPoolMinor = fees.netPrizeContributionMinor * quiz.registeredCount;
@@ -165,6 +176,14 @@ export const QuizDetailsView: React.FC = () => {
 
             {/* Primary Actions */}
             <div className="space-y-2.5 pt-1">
+              {isHostOwnQuiz && (
+                <div className="rounded-xl border border-[#D9C6AB] bg-[#FBF5EC] p-3 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/[0.06]">
+                  <button type="button" onClick={openOwnerQuestionManager} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23443D] dark:bg-[#F3B76B] dark:text-[#172D29]">
+                    <BookOpen className="h-4 w-4" /> Manage question set
+                  </button>
+                  <p className="mt-2 text-center text-[11px] leading-4 text-[#68451F] dark:text-[#F3B76B]">View every question, correct answer, explanation and source. Editing closes 24 hours before the quiz starts.</p>
+                </div>
+              )}
               {currentUser?.roles.includes('ADMIN') && (
                 <div className="space-y-2 rounded-xl border border-[#D9A45F]/40 bg-[#F3B76B]/10 p-3 dark:border-[#F3B76B]/25">
                   <button

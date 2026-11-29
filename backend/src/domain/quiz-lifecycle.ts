@@ -52,9 +52,31 @@ export interface CreateQuizInput {
 
 export type Validation<T> = { ok: true; value: T } | { ok: false; message: string };
 
+export const QUESTION_SET_EDIT_LEAD_MS = 86_400_000;
+const QUESTION_SET_EDITABLE_STATUSES = new Set([
+  "DRAFT", "CHANGES_REQUESTED", "SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS",
+  "APPROVED", "PUBLISHED", "REGISTRATION_OPEN",
+]);
+
+export function canEditQuizQuestionSet(
+  status: unknown,
+  creatorId: string,
+  actorId: string,
+  startTimeMs: number,
+  nowMs: number,
+  hasOfficialAttempt: boolean,
+): boolean {
+  return creatorId === actorId
+    && QUESTION_SET_EDITABLE_STATUSES.has(String(status))
+    && Number.isFinite(startTimeMs)
+    && Number.isFinite(nowMs)
+    && startTimeMs - nowMs > QUESTION_SET_EDIT_LEAD_MS
+    && !hasOfficialAttempt;
+}
+
 export function resolveQuestionTimerSeconds(questionOverride: unknown, competitionDefault: unknown): number {
-  const candidate = Number(questionOverride ?? competitionDefault ?? 8);
-  return Math.min(10, Math.max(5, Number.isFinite(candidate) ? candidate : 8));
+  const candidate = Number(questionOverride ?? competitionDefault ?? 15);
+  return Math.min(60, Math.max(5, Number.isFinite(candidate) ? candidate : 15));
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -75,7 +97,7 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
   if (!(["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"] as string[]).includes(String(q.difficulty))) return { ok: false, message: "Invalid difficulty." };
   if (!(["PUBLIC", "PRIVATE"] as string[]).includes(String(q.visibility))) return { ok: false, message: "Invalid visibility." };
   if (!isInt(q.startTimeMs, Date.now() + 86_400_000 + 1, Number.MAX_SAFE_INTEGER)) return { ok: false, message: "Quiz start time must be more than 24 hours in the future." };
-  if (!isInt(q.questionTimerSeconds, 5, 10)) return { ok: false, message: "Question timer must be between 5 and 10 seconds." };
+  if (!isInt(q.questionTimerSeconds, 5, 60)) return { ok: false, message: "Question timer must be between 5 and 60 seconds." };
   if (!isInt(q.entryFeeMinor, 0, 10_000_000)) return { ok: false, message: "Entry fee is outside platform limits." };
   if (!isText(q.currency, 3, 6) || !/^[A-Za-z]{3}$/.test(q.currency)) return { ok: false, message: "A valid three-letter currency code is required." };
   if (!validId(q.reviewerId) || !validId(q.moderatorId)) return { ok: false, message: "Independent reviewer and moderator assignments are required." };
@@ -116,7 +138,7 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
     }
     if (!Array.isArray(item.options) || item.options.length < 2 || item.options.length > 6 || !item.options.every((o) => isText(o, 1, 300)) || new Set(item.options.map((o) => String(o).trim().toLowerCase())).size !== item.options.length) return { ok: false, message: `Question ${i + 1}: provide 2–6 distinct non-empty options.` };
     if (!(["FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT"] as string[]).includes(String(item.difficulty))) return { ok: false, message: `Question ${i + 1}: invalid difficulty.` };
-    if (item.timerSeconds !== undefined && !isInt(item.timerSeconds, 5, 10)) return { ok: false, message: `Question ${i + 1}: timer override must be between 5 and 10 seconds.` };
+    if (item.timerSeconds !== undefined && !isInt(item.timerSeconds, 5, 60)) return { ok: false, message: `Question ${i + 1}: timer override must be between 5 and 60 seconds.` };
     if (!isInt(item.correctOptionIndex, 0, item.options.length - 1)) return { ok: false, message: `Question ${i + 1}: correct answer must reference an existing option.` };
     if (!isText(item.explanation, 0, 4000)) return { ok: false, message: `Question ${i + 1}: explanation is required and must be 4,000 characters or fewer.` };
     if (!isText(item.sourceReference, 1, 280)) return { ok: false, message: `Question ${i + 1}: source reference is required.` };
