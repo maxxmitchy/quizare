@@ -157,7 +157,7 @@ This is still a sandbox control path, not a live payout service. TransactPay's p
 
 The participant profile now shows Reward Challenges for which the signed-in participant is the confirmed winner. The winner can submit a six-digit Nigerian bank code and 10-digit account number, request TransactPay name enquiry, and see only the verified account name and final four digits. The full account number is not rendered back into the browser.
 
-The administrator console includes a dedicated Reward payouts workspace. It lists confirmed reward obligations, funding and beneficiary readiness, masked account details, and payout state. Administrators can explicitly release one full reward or requery an existing provider transfer. A winner cannot release their own payout, even if their account also has an administrator claim. The queue is limited to the most recent 100 Reward Challenge documents returned by the backend query; operational pagination is a later scale improvement.
+The administrator console includes a dedicated Reward payouts workspace. It lists confirmed reward obligations, funding and beneficiary readiness, masked account details, and payout state. Administrators can explicitly release one full reward or requery an existing provider transfer. A winner cannot release their own payout, even if their account also has an administrator claim. The queue currently displays up to 100 Reward Challenge documents returned by the backend query; ordering and cursor pagination are later scale improvements.
 
 
 ### Phase 5G — Financial lifecycle verification
