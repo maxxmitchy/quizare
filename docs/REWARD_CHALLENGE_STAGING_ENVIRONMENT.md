@@ -9,7 +9,7 @@ This guide establishes the separate Firebase and API configuration needed for th
 Create or nominate a dedicated Google Cloud/Firebase project for staging. It must:
 
 - Be a project separate from quizare-prod and the demo-quizare emulator project.
-- Use the default Firestore database (default); use the already-created europe-west1 (Belgium) database; this location is permanent.
+- Use the default Firestore database (default) in europe-west1 (Belgium); this location is permanent.
 - Have its own Firebase Authentication users and test identities.
 - Have a separately registered Firebase Web App.
 - Have a separate runtime service account and secret bindings.
