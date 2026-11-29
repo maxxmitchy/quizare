@@ -232,3 +232,30 @@ Current signals include:
 Signals are explanatory and advisory. They do not establish intent, fraud or misconduct, and they do not automatically suspend accounts, reject campaigns, change campaign status or alter financial records. Administrators must inspect the underlying records and use the existing separately authorized workflows for any action.
 
 The endpoint is read-only, returns at most 100 campaigns per page and exposes a continuation cursor. The workspace labels its counts as page-scoped; it does not claim a full-platform risk score or a complete historical scan until every page has been traversed. These checks are a first integrity layer, not a replacement for behavioural abuse detection, participant-level FairPlay review or a durable case-management workflow.
+
+
+### Phase 6D — disputes, appeals and independent decisions
+
+The application now supports structured challenge disputes for result, FairPlay, winner-selection, payout, refund and campaign concerns. Authenticated participants or campaign creators can submit a reason and up to five opaque evidence references. Participants can inspect their submitted cases and appeal a decided case once; the original decision remains preserved.
+
+The administrator dispute queue is cursor-paginated. Decisions are restricted to administrators who are not the submitter, campaign creator, assigned moderator or assigned reviewer. Each decision requires a reason, changes the case to a terminal decided state, creates an immutable decision-history document and appends an audit event. Firestore client access to dispute records and decision history is denied; the trusted API mediates access.
+
+Evidence handling is reference-based in this implementation. The API rejects arbitrary URLs and file bytes, and it does not implement binary upload, malware scanning or a new evidence-storage bucket. Any referenced file must remain in an existing approved private storage system under its own retention/access controls. The dispute record retains the reference and decision history; this is not a claim that file retention or legal-hold controls have been provisioned.
+
+The existing FairPlay appeal path remains available. Formal dispute outcomes do not automatically change challenge results, suspend accounts, release funds, issue refunds or alter payout state.
+
+### Phase 6E — searchable audit history and evidence traceability
+
+The Admin Console now provides page-by-page audit search by free-text action/summary/actor name, action substring, exact actor UID and exact target ID. The backend scans a bounded, cursor-paginated window of the append-only audit collection and reports the page scope and continuation cursor. Filters are applied within each scanned page, so operators must continue through older pages when searching historical records.
+
+Audit records remain backend-written. Firestore client writes to `audit_logs` remain denied. Dispute evidence references and immutable decision-history entries are retained with their case records; no automatic deletion or file-retention policy is introduced by this change.
+
+### Phase 6F — payout and refund obligation monitoring
+
+A new administrator workspace scans Reward Challenge payout and refund ledgers and highlights unresolved provider states, including pending, processing, failed and reconciliation-required obligations. It shows the obligation amount, last recorded update age, whether a provider reference is present and a specific manual follow-up instruction. It never exposes private beneficiary details.
+
+The 24-hour age indicator is an advisory operational review prompt, not a contractual provider settlement SLA. A reconciliation-required state is escalated immediately and explicitly warns operators not to resubmit an uncertain provider operation. The workspace does not retry, release, settle, refund or mutate financial records. It is cursor-paginated and its counts are limited to the loaded challenge page.
+
+### Phase 6D–6F implementation boundary
+
+These workspaces improve case handling, traceability and operator visibility; they do not establish external alert delivery, an evidence-upload/retention service, a legally approved dispute policy, a provider settlement SLA or live-money readiness. Those dependencies remain part of production-readiness approval.
