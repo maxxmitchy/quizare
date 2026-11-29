@@ -48,7 +48,7 @@ For controlled sandbox testing, set `QUIZARE_REWARD_CHALLENGES_ENABLED=true` onl
 - Provider payout acceptance is PROCESSING, not PAID. Only exact provider requery can settle the claim.
 - Unknown payout outcomes are not blindly retried.
 - Refund intent is persisted before provider submission; one deterministic refund record exists per challenge.
-- Provider refund acknowledgement is REFUND_PENDING, not REFUNDED.
+- Provider refund acknowledgement is REFUND_PENDING, not REFUNDED. QUIZARE does not mistake the original transaction reference in TransactPay's sample response for a unique refund ID; it records a refund ID only if the response explicitly supplies one.
 - Unknown refund outcomes require reconciliation; duplicate calls never submit a second provider refund.
 - Final refund settlement requires provider evidence and a different administrator from the requester. A challenge creator who also has administrator privileges cannot request or confirm their own refund.
 - Funding, payout, refund and private beneficiary ledgers are backend-only in Firestore rules.
