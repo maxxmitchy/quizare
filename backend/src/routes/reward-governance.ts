@@ -4,6 +4,7 @@ import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+import { classifyRewardObligation, isIndependentDisputeReviewer, isValidRewardEvidenceReference } from "../domain/reward-governance.js";
 
 export const rewardGovernanceRouter = Router();
 rewardGovernanceRouter.use(requireAuth, requireVerifiedEmail);
@@ -21,8 +22,6 @@ const audit = (req: Request, action: string, targetId: string, summary: string) 
   actorId: req.firebaseUser!.uid, actorName: actorName(req), action, targetId, summary,
   createdAt: FieldValue.serverTimestamp(),
 });
-const validReference = (value: unknown): value is string =>
-  typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(value);
 const allowedTypes = ["RESULT", "FAIRPLAY", "REWARD_WINNER", "PAYOUT", "REFUND", "CAMPAIGN"] as const;
 const allowedDecisions = ["UPHELD", "OVERTURNED", "DISMISSED"] as const;
 
@@ -46,7 +45,7 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
     }
     if (reason.length < 20) return fail(res, 400, "DISPUTE_REASON_REQUIRED", "Explain the dispute in at least 20 characters.");
     if (Array.isArray(req.body?.evidenceReferences)
-      && (req.body.evidenceReferences.length > 5 || evidenceReferences.some((item: unknown) => !validReference(item)))) {
+      && (req.body.evidenceReferences.length > 5 || evidenceReferences.some((item: unknown) => !isValidRewardEvidenceReference(item)))) {
       return fail(res, 400, "INVALID_EVIDENCE_REFERENCE", "Provide up to five valid opaque evidence references. URLs and file contents are not accepted.");
     }
     const quizRef = adminDb.collection("quizzes").doc(quizId);
@@ -122,7 +121,7 @@ rewardGovernanceRouter.get("/admin/disputes", async (req, res, next) => {
         type: clean(data.type, 40), status: clean(data.status, 40), reason: clean(data.reason, 2000),
         submittedBy: clean(data.submittedBy, 128), attemptId: clean(data.attemptId, 100) || null,
         appealOf: clean(data.appealOf, 128) || null,
-        evidenceReferences: Array.isArray(data.evidenceReferences) ? data.evidenceReferences.filter(validReference) : [],
+        evidenceReferences: Array.isArray(data.evidenceReferences) ? data.evidenceReferences.filter(isValidRewardEvidenceReference) : [],
         createdAtMs: data.createdAt?.toMillis?.() ?? 0,
         decision: data.decision ? {
           outcome: clean(data.decision.outcome, 40), note: clean(data.decision.note, 1000),
@@ -154,7 +153,11 @@ rewardGovernanceRouter.patch("/admin/disputes/:disputeId/decision", async (req, 
       if (!quizSnapshot.exists) throw Object.assign(new Error("The associated challenge no longer exists."), { status: 404, code: "CHALLENGE_NOT_FOUND" });
       const quiz = quizSnapshot.data()!;
       if (dispute.status !== "OPEN") throw Object.assign(new Error("This dispute has already been decided or is not open for review."), { status: 409, code: "DISPUTE_ALREADY_DECIDED" });
-      if (dispute.submittedBy === actor.uid || quiz.creatorId === actor.uid || quiz.moderatorId === actor.uid || quiz.reviewerId === actor.uid) {
+      if (!isIndependentDisputeReviewer({
+        actorId: actor.uid, submittedBy: String(dispute.submittedBy ?? ""),
+        creatorId: clean(quiz.creatorId, 128), moderatorId: clean(quiz.moderatorId, 128),
+        reviewerId: clean(quiz.reviewerId, 128),
+      })) {
         throw Object.assign(new Error("A dispute must be decided by an administrator independent of the submitter, creator and assigned campaign reviewers."), { status: 403, code: "DISPUTE_REVIEW_CONFLICT" });
       }
       const decision = {
@@ -197,23 +200,14 @@ rewardGovernanceRouter.get("/admin/reward-obligations", async (req, res, next) =
         const status = clean(data.status, 40) || "UNKNOWN";
         const updatedAtMs = data.updatedAt?.toMillis?.() ?? data.createdAt?.toMillis?.() ?? 0;
         const ageMs = updatedAtMs > 0 ? Math.max(0, nowMs - updatedAtMs) : null;
-        const active = kind === "PAYOUT"
-          ? ["PENDING", "PROCESSING", "RECONCILIATION_REQUIRED", "FAILED"].includes(status)
-          : ["PENDING", "REFUND_PENDING", "RECONCILIATION_REQUIRED", "FAILED"].includes(status);
-        if (!active) return null;
-        const reconciliationRequired = status === "RECONCILIATION_REQUIRED";
-        const olderThan24Hours = ageMs !== null && ageMs >= 24 * 60 * 60 * 1000;
+        const classification = classifyRewardObligation({ kind: kind as "PAYOUT" | "REFUND", status, ageMs });
+        if (!classification) return null;
         return {
           quizId: doc.id, title: clean(quiz.title, 140) || "Reward Challenge",
           kind, status, amountMinor: Number(data.amountMinor ?? 0), currency: clean(data.currency, 3) || "NGN",
           providerReferencePresent: Boolean(clean(data.providerReference ?? data.refundReference, 128)),
           updatedAtMs: updatedAtMs || null, ageHours: ageMs === null ? null : Math.floor(ageMs / 3_600_000),
-          attention: reconciliationRequired ? "RECONCILIATION_REQUIRED" : olderThan24Hours ? "OLDER_THAN_24_HOURS" : "FOLLOW_UP",
-          guidance: reconciliationRequired
-            ? "Reconcile the original provider reference and evidence. Do not resubmit the transfer or refund."
-            : olderThan24Hours
-              ? "This obligation has had no recorded update for at least 24 hours. Check provider status and document the outcome."
-              : "Monitor the provider status. Acknowledgement is not settlement confirmation.",
+          attention: classification.attention, guidance: classification.guidance,
         };
       });
     }))).flat().filter((row): row is NonNullable<typeof row> => row !== null);
