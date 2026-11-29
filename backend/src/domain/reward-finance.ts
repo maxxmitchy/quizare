@@ -30,6 +30,28 @@ export interface RewardFundingLedgerRecord {
   processedEventIds: string[];
 }
 
+export type RewardRefundLedgerStatus = "PENDING" | "REFUND_PENDING" | "RECONCILIATION_REQUIRED" | "REFUNDED";
+
+export interface RewardRefundLedgerRecord {
+  id: string;
+  quizId: string;
+  creatorId: string;
+  provider: RewardMoneyProvider;
+  originalProviderReference: string;
+  refundReference: string | null;
+  amountMinor: number;
+  currency: "NGN";
+  status: RewardRefundLedgerStatus;
+  requestedBy: string;
+  requestedAtMs: number;
+  acknowledgedAtMs: number | null;
+  reconciliationRequestedBy: string | null;
+  reconciliationNote: string | null;
+  reconciliationEvidenceReference: string | null;
+  confirmedBy: string | null;
+  confirmedAtMs: number | null;
+}
+
 export interface RewardPayoutLedgerRecord {
   id: string;
   quizId: string;
