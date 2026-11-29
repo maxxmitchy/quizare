@@ -172,10 +172,12 @@ export const CreatorWorkspace: React.FC = () => {
     const attemptId = params.get("attemptId");
     if (!quizId || !attemptId || processedFundingReturn.current === `${quizId}:${attemptId}`) return;
     processedFundingReturn.current = `${quizId}:${attemptId}`;
+    setTab("pipeline");
     void verifyReturnedFunding(quizId, attemptId).finally(() => {
       const url = new URL(window.location.href);
       url.searchParams.delete("quizId");
       url.searchParams.delete("attemptId");
+      url.searchParams.set("tab", "pipeline");
       window.history.replaceState({ quizare: true }, "", url.pathname + url.search + url.hash);
     });
   }, [authReady, currentUser?.uid, verifyReturnedFunding]);
