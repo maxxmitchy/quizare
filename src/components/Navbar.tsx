@@ -12,10 +12,10 @@ function getShortDisplayName(displayName: string): string {
 const NAV_ITEMS: { id: AppView; label: string }[] = [
   { id: 'home', label: 'Home' },
   { id: 'discover', label: 'Discover' },
-  { id: 'results', label: 'Rankings' },
-  { id: 'create', label: 'Create' },
-  { id: 'review', label: 'Review' },
-  { id: 'dashboard', label: 'My Dashboard' },
+  { id: 'results', label: 'Results' },
+  { id: 'create', label: 'Contribute' },
+  { id: 'review', label: 'Quality & Review' },
+  { id: 'dashboard', label: 'My Activity' },
   { id: 'admin', label: 'Governance' },
 ];
 
@@ -23,7 +23,7 @@ export const Navbar: React.FC = () => {
   const { activeView, navigate, currentUser, quizzes, setAuthModalOpen, signOutUser } = useQuizare();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Distraction-free competition arena hides chrome navigation
+  // Keep the live challenge focused by hiding global navigation
   if (activeView === 'live-arena') {
     return null;
   }
