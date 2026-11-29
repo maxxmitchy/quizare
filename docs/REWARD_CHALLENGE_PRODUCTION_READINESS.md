@@ -295,6 +295,10 @@ This additional coverage has been committed, but the expanded suite must be reru
 **Audit disposition: application controls remain sandbox-only and production remains NO-GO for public Reward Challenge activation and live money movement.** Do not weaken the production feature flag or live-money guard to bypass any of these requirements.
 
 
+## Phase 7C — controlled staging rehearsal
+
+The detailed non-production rehearsal procedure is maintained in [REWARD_CHALLENGE_STAGING_REHEARSAL.md](REWARD_CHALLENGE_STAGING_REHEARSAL.md). It covers the funded-winner lifecycle, no-winner refund lifecycle, ambiguous provider outcomes, dual-control checks, data isolation and sanitized evidence capture. The local integration suite remains deterministic and mocked; an actual TransactPay merchant-account sandbox exercise is still required. This phase does not authorize public activation or live money movement.
+
 ## Phase 7 — production-readiness evidence pack
 
 The detailed external-dependency and release-approval records are maintained in two focused documents:
