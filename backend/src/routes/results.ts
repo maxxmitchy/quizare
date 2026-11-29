@@ -65,6 +65,10 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       rewardClaim: rewardClaim.exists ? rewardClaim.data() : null,
       rewardReviewReady: quiz.challengeType === "REWARD"
         && Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0) >= Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0),
+      rewardScoringProgress: {
+        accepted: Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0),
+        scored: Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0),
+      },
       rewardCandidates: rewardCandidates.docs.map((item) => {
         const candidate = item.data();
         const fairPlay = flaggedCases.docs.find((entry) => entry.data().attemptId === item.id)?.data();
