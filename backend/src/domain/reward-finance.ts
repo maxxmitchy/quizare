@@ -275,8 +275,8 @@ export function confirmRewardRefundWithEvidence(
   record: RewardRefundLedgerRecord,
   input: { administratorId: string; evidenceReference: string; note: string; nowMs: number },
 ): RewardFinanceResult<RewardRefundLedgerRecord> {
-  if (!["REFUND_PENDING", "RECONCILIATION_REQUIRED"].includes(record.status)) {
-    return failure("REFUND_NOT_RECONCILABLE", "Only a pending or uncertain refund can be reconciled.");
+  if (!["PENDING", "REFUND_PENDING", "RECONCILIATION_REQUIRED"].includes(record.status)) {
+    return failure("REFUND_NOT_RECONCILABLE", "Only a persisted, pending or uncertain refund intent can be reconciled.");
   }
   const evidenceReference = input.evidenceReference.trim();
   const note = input.note.trim();
