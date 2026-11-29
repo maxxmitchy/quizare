@@ -10,6 +10,7 @@ import {
   validateCreateQuizInput, type ModerationDecision, type ReviewDecision,
 } from "../domain/quiz-lifecycle.js";
 import { MasterQuestionStore } from "../repositories/master-question-store.js";
+import { canCreateOrActivateRewardChallenges } from "../domain/reward-challenges.js";
 
 export const quizzesRouter = Router();
 quizzesRouter.use(requireAuth, requireVerifiedEmail);
@@ -117,6 +118,9 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
   const validation = validateCreateQuizInput(normalizedBody, user.uid);
   if (!validation.ok) return fail(res, 400, "INVALID_QUIZ", validation.message);
   const input = validation.value;
+  if (input.challengeType === "REWARD" && !canCreateOrActivateRewardChallenges(process.env)) {
+    return fail(res, 503, "REWARD_CHALLENGES_DISABLED", "Reward Challenges are not enabled in this environment. New reward challenges are restricted to approved non-production testing.");
+  }
   if (input.reviewerId === user.uid || input.moderatorId === user.uid) return fail(res, 400, "CONFLICT_OF_INTEREST", "Creators cannot appoint themselves as reviewer or moderator.");
   let reviewerProfile: FirebaseFirestore.DocumentData | undefined;
   let moderatorProfile: FirebaseFirestore.DocumentData | undefined;
@@ -825,6 +829,9 @@ quizzesRouter.post("/:quizId/moderation", asyncRoute(async (req, res) => {
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
     const quiz = snap.data()!;
     if ((!user.isModerator && user.uid !== quiz.moderatorId) || !quiz.reviewerApproved) throw Object.assign(new Error("Only the appointed moderator may act after independent question approval."), { status: 403, code: "MODERATION_FORBIDDEN" });
+    if (decision === "APPROVED" && quiz.challengeType === "REWARD" && !canCreateOrActivateRewardChallenges(process.env)) {
+      throw Object.assign(new Error("Reward Challenge activation is disabled outside the approved non-production testing environment."), { status: 503, code: "REWARD_CHALLENGES_DISABLED" });
+    }
     if (decision === "APPROVED" && quiz.challengeType === "REWARD" && quiz.rewardChallenge?.fundingStatus !== "VERIFIED") {
       throw Object.assign(new Error("This Reward Challenge cannot be activated until its full reward funding has been verified."), { status: 409, code: "REWARD_FUNDING_REQUIRED" });
     }
