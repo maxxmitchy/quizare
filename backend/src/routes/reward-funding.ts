@@ -15,6 +15,7 @@ import {
 } from "../domain/reward-payment-attempts.js";
 import { TransactPaySandboxClient } from "../integrations/transactpay-sandbox-client.js";
 import { canCreateOrActivateRewardChallenges } from "../domain/reward-challenges.js";
+import { emitRewardReconciliationEvent } from "../observability/operational-events.js";
 
 export const rewardFundingRouter = Router();
 rewardFundingRouter.use("/quizzes", requireAuth, requireVerifiedEmail);
@@ -236,6 +237,7 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/checkout", async (req:
         tx.set(attemptRef, { ...uncertain, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
         tx.set(fundingRef, { status: "RECONCILIATION_REQUIRED", currentAttemptId: attemptId, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       });
+      emitRewardReconciliationEvent({ subsystem: "FUNDING", quizId, operationId: attemptId, reasonCode: "CHECKOUT_OUTCOME_UNKNOWN" });
       return res.status(503).json({ error: { code: "CHECKOUT_OUTCOME_UNKNOWN", message: "The provider checkout outcome could not be confirmed. QUIZARE has locked further attempts until this payment is reconciled.", attemptId } });
     }
   } catch (error) {
@@ -322,6 +324,9 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
       }
     });
 
+    if (nextAttempt.status === "RECONCILIATION_REQUIRED") {
+      emitRewardReconciliationEvent({ subsystem: "FUNDING", quizId, operationId: attemptId, reasonCode: "FUNDING_LOOKUP_NOT_EXACT" });
+    }
     return res.json({
       attemptId, status: nextAttempt.status, verified,
       reconciliationRequired: nextAttempt.status === "RECONCILIATION_REQUIRED",
