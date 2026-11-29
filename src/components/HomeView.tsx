@@ -35,7 +35,7 @@ const getRewardChallengeStatusLabel = (quiz?: Quiz | null): string | null => {
 };
 
 const HomeChallengeCard: React.FC<{ quiz: Quiz; onOpen: () => void }> = ({ quiz, onOpen }) => {
-  const live = quiz.status === 'LIVE';
+  const live = quiz.status === 'LIVE' && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && Date.now() <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
   const rewardStatusLabel = getRewardChallengeStatusLabel(quiz);
   return (
     <button type="button" onClick={onOpen} className="group flex w-full items-center gap-4 rounded-2xl border border-[#172D29]/10 bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-[#B7834B]/50 hover:shadow-xl hover:shadow-[#172D29]/[0.06] dark:border-white/10 dark:bg-[#111713] sm:gap-5 sm:p-4">
@@ -68,7 +68,7 @@ const FeaturedQuizCard: React.FC<{
   compact?: boolean;
 }> = ({ quiz, onOpen, onBrowse, compact = false }) => {
   const isJoinable = quiz?.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved && quiz.moderatorApproved;
-  const isLive = quiz?.status === 'LIVE';
+  const isLive = quiz?.status === 'LIVE' && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && Date.now() <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
   const rewardStatusLabel = getRewardChallengeStatusLabel(quiz);
 
   return (
