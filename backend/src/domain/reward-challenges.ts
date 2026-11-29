@@ -311,6 +311,20 @@ export function reopenRewardClaimAfterDisqualification(claim: RewardClaim): Rewa
   };
 }
 
+/** Reopens a disqualified claim and reserves the earliest remaining eligible candidate. */
+export function promoteNextRewardQualifier(
+  claim: RewardClaim,
+  candidates: RewardQualifier[],
+  disqualifiedAttemptIds: string[],
+  nowMs: number,
+): RewardClaim | null {
+  const reopened = reopenRewardClaimAfterDisqualification(claim);
+  if (!reopened) return null;
+  const excluded = new Set(disqualifiedAttemptIds);
+  const next = selectFirstPerfectScoreQualifier(candidates.filter((candidate) => !excluded.has(candidate.attemptId)));
+  return next ? reserveRewardClaim(reopened, next, nowMs) : reopened;
+}
+
 export function canSettleRewardPayout(claim: RewardClaim, fundingStatus: RewardFundingStatus): boolean {
   return claim.status === "CONFIRMED"
     && fundingStatus === "VERIFIED"
