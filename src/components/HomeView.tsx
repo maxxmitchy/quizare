@@ -37,7 +37,7 @@ const HomeChallengeCard: React.FC<{ quiz: Quiz; onOpen: () => void }> = ({ quiz,
         <h3 className="mt-2 line-clamp-2 type-card-title text-[#172D29] dark:text-white sm:text-lg">{quiz.title}</h3>
         <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">{quiz.questionCount} questions <span className="px-1">·</span> {quiz.questionTimerSeconds}s each <span className="px-1">·</span> {quiz.registeredCount.toLocaleString()} joined</p>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[#172D29] dark:text-white">{quiz.entryFeeMinor === 0 ? 'Free participation' : 'Paid entry unavailable'}</span>
+          <span className="text-xs font-bold text-[#172D29] dark:text-white">{quiz.challengeType === 'REWARD' && quiz.rewardChallenge ? `Full reward ${formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)}` : quiz.entryFeeMinor === 0 ? 'Free participation' : 'Paid entry unavailable'}{rewardPending ? ' · Funding pending' : ''}</span>
           <span className={'inline-flex items-center gap-1 text-[11px] font-bold ' + (live ? 'text-red-600 dark:text-red-400' : 'text-[#8A592A] dark:text-[#F3B76B]')}>{live ? 'ENTER CHALLENGE' : 'VIEW CHALLENGE'} <ArrowUpRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></span>
         </div>
       </div>
