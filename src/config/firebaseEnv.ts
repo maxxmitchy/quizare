@@ -67,6 +67,9 @@ export function getValidatedFirebaseClientConfig(
     if (projectId === 'quizare-prod' || projectId === 'demo-quizare') {
       throw new Error('QUIZARE staging must use a dedicated Firebase project, not production or the E2E emulator project.');
     }
+    if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)) {
+      throw new Error('QUIZARE staging requires a valid dedicated Firebase project ID; replace the staging template placeholder.');
+    }
   } else {
     const expectedProjectId = useEmulators ? 'demo-quizare' : 'quizare-prod';
     if (projectId !== expectedProjectId) {
