@@ -40,8 +40,8 @@ const sandboxClient = () => {
   if (process.env.TRANSACTPAY_ENABLED !== "true" || (process.env.TRANSACTPAY_MODE ?? "sandbox") !== "sandbox") {
     throw Object.assign(new Error("Reward refunds are not enabled."), { status: 503, code: "REWARD_REFUND_DISABLED" });
   }
-  if (!clean(process.env.TRANSACTPAY_SECRET_KEY, 500)) {
-    throw Object.assign(new Error("TransactPay sandbox secret key is not configured for refunds."), { status: 503, code: "REWARD_REFUND_NOT_CONFIGURED" });
+  if (!clean(process.env.TRANSACTPAY_SECRET_KEY, 500) || !clean(process.env.TRANSACTPAY_PUBLIC_KEY, 500)) {
+    throw Object.assign(new Error("TransactPay sandbox public and secret keys are not configured for refunds."), { status: 503, code: "REWARD_REFUND_NOT_CONFIGURED" });
   }
   return new TransactPaySandboxClient(process.env);
 };
