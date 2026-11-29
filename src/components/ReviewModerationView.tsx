@@ -397,7 +397,9 @@ export const ReviewModerationView: React.FC = () => {
                     {quiz.title}
                   </h2>
                   <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400 tabular-nums">
-                    Entry: {formatMinorCurrency(quiz.entryFeeMinor, quiz.currency)} · Split: {quiz.prizeSplit.firstPercent}/{quiz.prizeSplit.secondPercent}/{quiz.prizeSplit.thirdPercent} · Cutoff: {new Date(quiz.registrationDeadlineMs).toLocaleString()}
+                    {quiz.challengeType === 'REWARD' && quiz.rewardChallenge
+                      ? <>Reward: {formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)} · One winner · Funding: {quiz.rewardChallenge.fundingStatus.replace(/_/g, ' ')} · Closes: {new Date(quiz.rewardChallenge.endsAtMs).toLocaleString()}</>
+                      : <>Entry: {formatMinorCurrency(quiz.entryFeeMinor, quiz.currency)} · Split: {quiz.prizeSplit.firstPercent}/{quiz.prizeSplit.secondPercent}/{quiz.prizeSplit.thirdPercent} · Cutoff: {new Date(quiz.registrationDeadlineMs).toLocaleString()}</>}
                   </p>
                 </div>
                 <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
@@ -491,7 +493,10 @@ export const ReviewModerationView: React.FC = () => {
                   placeholder="Record the setup, eligibility and conflict-of-interest checks completed..."
                   className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
                 />
-                {quiz.status === 'APPROVED' && (
+                {quiz.status === 'APPROVED' && quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.fundingStatus !== 'VERIFIED' && (
+                  <p className="self-center text-xs text-amber-700 dark:text-amber-300">Awaiting verified reward funding before registration can open.</p>
+                )}
+                {quiz.status === 'APPROVED' && (quiz.challengeType !== 'REWARD' || quiz.rewardChallenge?.fundingStatus === 'VERIFIED') && (
                   <button
                     type="button"
                     onClick={async () => {
