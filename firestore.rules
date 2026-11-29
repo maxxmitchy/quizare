@@ -468,6 +468,19 @@ service cloud.firestore {
       allow delete: if isValidId(notificationId) && (existing().userId == request.auth.uid || isAdmin());
     }
 
+    // Reward funding attempts, idempotency records and provider references are backend-only.
+    match /reward_funding/{quizId} {
+      allow read, write: if false;
+
+      match /{nestedCollection}/{nestedDocument} {
+        allow read, write: if false;
+      }
+    }
+
+    match /reward_funding_idempotency/{idempotencyId} {
+      allow read, write: if false;
+    }
+
     // Reward payout bank details and settlement records are backend-only.
     // Even the confirmed winner uses authenticated API responses; browser Firestore
     // access must never expose full account numbers or provider reconciliation data.
