@@ -207,7 +207,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
 
           {effectiveStatus === "RESULTS_FINALIZED" && (
             <section className="space-y-5">
-              <div className="flex items-center justify-between"><div><p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">Final standings</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Final standings</h2></div><span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[11px] font-bold text-neutral-500 dark:bg-neutral-900">{leaderboard.length} verified participants</span></div>
+              <div className="flex items-center justify-between"><div><p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">RESULTS & RECOGNITION</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Final standings</h2></div><span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[11px] font-bold text-neutral-500 dark:bg-neutral-900">{leaderboard.length} verified participants</span></div>
               {leaderboard.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700">No published standings are available.</p> : (
                 <div className="rounded-[24px] border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
                   <div className="grid grid-cols-3 items-end gap-2 sm:gap-4">
