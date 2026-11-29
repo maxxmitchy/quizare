@@ -9,7 +9,8 @@ import {
   decideCategoryProposal, fetchAdminAuditHistory,
   fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, enableProgression, processFinalizedQuizProgression, fetchProgressionAccount, adjustProgressionPoints, reverseProgressionAward,
   fetchAdminRewardPayouts, releaseAdminRewardPayout, requeryAdminRewardPayout,
-  type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset, type ApiRewardPayoutQueueItem,
+  fetchAdminRewardRefunds, expireRewardChallenges, releaseAdminRewardRefund, confirmAdminRewardRefund,
+  type ApiProgressionAccount, type ApiAdminUser, type ApiCategoryProposal, type ApiAdminTransaction, type ApiProgressionRuleset, type ApiRewardPayoutQueueItem, type ApiRewardRefundQueueItem,
 } from '../services/quizareApi';
 
 type ManagedRole = ApiAdminUser['roles'][number];
@@ -22,12 +23,15 @@ export const AdminConsoleView: React.FC = () => {
   const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
   const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
   const isReviewer = isFirebaseAuthenticated && (currentUser?.roles.includes('REVIEWER') ?? false) && !isModerator && !isAdmin;
-  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage' | 'reward-payouts'>(isReviewer ? 'master-questions' : 'users');
+  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage' | 'reward-payouts' | 'reward-refunds'>(isReviewer ? 'master-questions' : 'users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
   const [transactions, setTransactions] = useState<ApiAdminTransaction[]>([]);
   const [rewardPayouts, setRewardPayouts] = useState<ApiRewardPayoutQueueItem[]>([]);
+  const [rewardRefunds, setRewardRefunds] = useState<ApiRewardRefundQueueItem[]>([]);
+  const [refundBusyQuizId, setRefundBusyQuizId] = useState<string | null>(null);
+  const [refundMessage, setRefundMessage] = useState("");
   const [payoutBusyQuizId, setPayoutBusyQuizId] = useState<string | null>(null);
   const [payoutMessage, setPayoutMessage] = useState('');
   const [rulesets, setRulesets] = useState<ApiProgressionRuleset[]>([]);
@@ -54,18 +58,18 @@ export const AdminConsoleView: React.FC = () => {
     try {
       if (!currentUserId || !isFirebaseAuthenticated) return;
       if (isReviewer) {
-        setMembers([]); setProposals([]); setAudit([]); setTransactions([]); setRulesets([]); setRewardPayouts([]);
+        setMembers([]); setProposals([]); setAudit([]); setTransactions([]); setRulesets([]); setRewardPayouts([]); setRewardRefunds([]);
         return;
       }
       if (!isAdmin) {
         const nextProposals = await fetchCategoryProposals();
         setProposals(nextProposals);
-        setMembers([]); setAudit([]); setTransactions([]); setRewardPayouts([]);
+        setMembers([]); setAudit([]); setTransactions([]); setRewardPayouts([]); setRewardRefunds([]);
         return;
       }
-      const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus, nextRewardPayouts] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(), fetchAdminRewardPayouts()]);
+      const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus, nextRewardPayouts, nextRewardRefunds] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistory(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(), fetchAdminRewardPayouts(), fetchAdminRewardRefunds()]);
       setMembers(nextMembers); setProposals(nextProposals); setAudit(nextAudit);
-      setTransactions(nextTransactions); setRulesets(nextRulesets); setRewardPayouts(nextRewardPayouts);
+      setTransactions(nextTransactions); setRulesets(nextRulesets); setRewardPayouts(nextRewardPayouts); setRewardRefunds(nextRewardRefunds);
       setProgressionEnabled(progressionStatus.enabled); setProgressionActiveRulesetId(progressionStatus.activeRulesetId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
@@ -223,6 +227,7 @@ export const AdminConsoleView: React.FC = () => {
     categoryTab,
     { id: 'transactions' as const, label: `Ledger (${transactions.length})` },
     { id: 'reward-payouts' as const, label: `Reward payouts (${rewardPayouts.length})` },
+    { id: 'reward-refunds' as const, label: `Reward refunds (${rewardRefunds.length})` },
     { id: 'audit' as const, label: `Audit history (${audit.length})` },
     { id: 'progression' as const, label: 'Progression' },
     { id: 'homepage' as const, label: 'Homepage feature' },
