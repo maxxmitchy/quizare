@@ -576,13 +576,13 @@ export async function fetchAdminRewardRefunds(): Promise<ApiRewardRefundQueueIte
   return (await apiRequest<{ refunds: ApiRewardRefundQueueItem[] }>("/v1/admin/reward-refunds")).refunds;
 }
 export async function expireRewardChallenges(): Promise<{ scanned: number; expired: number; waitingForScoring: number; protectedClaims: number; message: string }> {
-  return apiRequest("/v1/admin/reward-challenges/expire-sweep", { method: "POST", body: "{}" });
+  return apiRequest<{ scanned: number; expired: number; waitingForScoring: number; protectedClaims: number; message: string }>("/v1/admin/reward-challenges/expire-sweep", { method: "POST", body: "{}" });
 }
 export async function releaseAdminRewardRefund(quizId: string): Promise<{ refund: { status: string; amountMinor: number; refundReference?: string | null }; duplicate?: boolean; message: string }> {
-  return apiRequest(`/v1/admin/quizzes/${encodeURIComponent(quizId)}/reward-refund/release`, { method: "POST", body: "{}" });
+  return apiRequest<{ refund: { status: string; amountMinor: number; refundReference?: string | null }; duplicate?: boolean; message: string }>(`/v1/admin/quizzes/${encodeURIComponent(quizId)}/reward-refund/release`, { method: "POST", body: "{}" });
 }
 export async function confirmAdminRewardRefund(quizId: string, evidenceReference: string, note: string): Promise<{ status: string; duplicate: boolean; message: string }> {
-  return apiRequest(`/v1/admin/quizzes/${encodeURIComponent(quizId)}/reward-refund/confirm`, {
+  return apiRequest<{ status: string; duplicate: boolean; message: string }>(`/v1/admin/quizzes/${encodeURIComponent(quizId)}/reward-refund/confirm`, {
     method: "POST", body: JSON.stringify({ evidenceReference, note }),
   });
 }
