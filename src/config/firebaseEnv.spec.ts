@@ -36,6 +36,26 @@ describe('Firebase frontend environment validation', () => {
     })).toThrow(/QUIZARE is configured for quizare-prod/);
   });
 
+  it('allows a dedicated staging project only in an explicit staging build', () => {
+    const stagingEnv = {
+      ...VALID_ENV,
+      VITE_QUIZARE_ENV: 'staging',
+      VITE_FIREBASE_AUTH_DOMAIN: 'quizare-staging.firebaseapp.com',
+      VITE_FIREBASE_PROJECT_ID: 'quizare-staging',
+      VITE_FIREBASE_STORAGE_BUCKET: 'quizare-staging.firebasestorage.app',
+      MODE: 'staging',
+    };
+    expect(getValidatedFirebaseClientConfig(stagingEnv).firebaseConfig.projectId).toBe('quizare-staging');
+    expect(() => getValidatedFirebaseClientConfig({ ...stagingEnv, MODE: 'production' }))
+      .toThrow(/requires a Vite staging build/);
+    expect(() => getValidatedFirebaseClientConfig({ ...stagingEnv, VITE_FIREBASE_PROJECT_ID: 'quizare-prod' }))
+      .toThrow(/dedicated Firebase project/);
+    expect(() => getValidatedFirebaseClientConfig({ ...stagingEnv, VITE_FIREBASE_PROJECT_ID: 'demo-quizare' }))
+      .toThrow(/dedicated Firebase project/);
+    expect(() => getValidatedFirebaseClientConfig({ ...stagingEnv, VITE_QUIZARE_ENV: undefined }))
+      .toThrow(/VITE_QUIZARE_ENV=staging/);
+  });
+
   it('rejects placeholder template values', () => {
     expect(() =>
       getValidatedFirebaseClientConfig({
