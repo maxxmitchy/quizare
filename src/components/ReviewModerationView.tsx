@@ -147,10 +147,10 @@ export const ReviewModerationView: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200 pb-6 dark:border-neutral-800">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white">
-            Review & Moderation Workbench
+            Quality & Integrity Workbench
           </h1>
           <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-            Separate interfaces for Independent Question Reviewers, Competition Moderators, and FairPlay integrity audits.
+            Dedicated workspaces for independent question review, challenge moderation and FairPlay integrity checks.
           </p>
         </div>
 
@@ -181,7 +181,7 @@ export const ReviewModerationView: React.FC = () => {
         <section className="space-y-5">
           {reviewQueue.length === 0 ? (
             <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
-              No quizzes currently awaiting independent question review.
+              No challenges are currently awaiting independent question review.
             </div>
           ) : (
             reviewQueue.map((quiz) => {
@@ -306,7 +306,7 @@ export const ReviewModerationView: React.FC = () => {
                         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Approve Question Set
+                        Approve question set
                       </button>
                       <button
                         type="button"
@@ -382,7 +382,7 @@ export const ReviewModerationView: React.FC = () => {
                     className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 whitespace-nowrap shrink-0"
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
-                    Approve & Open Registration
+                    Approve & open registration
                   </button>
                 )}
                 {quiz.status !== 'SUSPENDED' && (
