@@ -162,7 +162,7 @@ test('Reward Challenge funding, payout and refund ledgers are inaccessible to br
   for (const collection of ['reward_payout_private', 'reward_payouts', 'reward_refunds']) {
     const start = rules.indexOf('match /' + collection + '/');
     assert.notEqual(start, -1);
-    const next = rules.indexOf('\\n    match /', start + 1);
+    const next = rules.indexOf('\n    match /', start + 1);
     const block = rules.slice(start, next === -1 ? rules.length : next);
     assert.match(block, /allow read, write: if false;/);
   }
