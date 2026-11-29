@@ -30,6 +30,9 @@ const sandboxClient = (): TransactPaySandboxClient => {
   if (process.env.TRANSACTPAY_ENABLED !== "true" || (process.env.TRANSACTPAY_MODE ?? "sandbox") !== "sandbox") {
     throw Object.assign(new Error("Reward Challenge checkout is not enabled."), { status: 503, code: "REWARD_CHECKOUT_DISABLED" });
   }
+  if (!asText(process.env.TRANSACTPAY_PUBLIC_KEY, 500) || !asText(process.env.TRANSACTPAY_ENCRYPTION_PUBLIC_KEY, 8_000)) {
+    throw Object.assign(new Error("TransactPay sandbox public and encryption keys are not configured."), { status: 503, code: "REWARD_CHECKOUT_NOT_CONFIGURED" });
+  }
   return new TransactPaySandboxClient(process.env);
 };
 
@@ -293,6 +296,11 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
         });
       } else if (nextAttempt.status === "RECONCILIATION_REQUIRED") {
         tx.set(freshFunding.ref, { status: "RECONCILIATION_REQUIRED", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      } else if (nextAttempt.status === "FAILED") {
+        tx.set(freshFunding.ref, {
+          status: "PENDING", currentAttemptId: FieldValue.delete(),
+          lastFailedAttemptId: attemptId, updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
       }
     });
 
