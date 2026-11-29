@@ -1698,6 +1698,7 @@ test("Reward Challenge expiry sweep expires only fully scored, unclaimed funded 
   const scoringId = `reward_expiry_scoring_${suffix}`;
   const protectedId = `reward_expiry_protected_${suffix}`;
   const orphanId = `reward_expiry_orphan_${suffix}`;
+  const unresolvedId = `reward_expiry_unresolved_${suffix}`;
   const now = Date.now();
   const seed = async (quizId: string, accepted: number, scored: number, status: string, claimStatus?: string) => {
     await adminDb.collection("quizzes").doc(quizId).set({
@@ -1727,12 +1728,14 @@ test("Reward Challenge expiry sweep expires only fully scored, unclaimed funded 
   await seed(protectedId, 1, 1, "WINNER_PENDING_VERIFICATION", "RESERVED");
   await seed(orphanId, 1, 1, "WINNER_PENDING_VERIFICATION");
   await adminDb.collection("reward_challenge_claims").doc(orphanId).collection("candidates").doc("orphan_candidate").set({ attemptId: "orphan_candidate", acceptedOrdinal: 1, reviewStatus: "PENDING" });
+  await seed(unresolvedId, 1, 1, "LIVE", "OPEN");
+  await adminDb.collection("reward_challenge_claims").doc(unresolvedId).collection("candidates").doc("unresolved_candidate").set({ attemptId: "unresolved_candidate", acceptedOrdinal: 1 });
 
   const response = await request(app).post("/v1/admin/reward-challenges/expire-sweep").set(auth(administrator)).send({});
   assert.equal(response.status, 200, JSON.stringify(response.body));
   assert.equal(response.body.expired, 1);
   assert.equal(response.body.waitingForScoring, 1);
-  assert.equal(response.body.protectedClaims, 2);
+  assert.equal(response.body.protectedClaims, 3);
   assert.equal((await adminDb.collection("quizzes").doc(eligibleId).get()).data()?.rewardChallenge?.status, "EXPIRED");
   assert.equal((await adminDb.collection("quizzes").doc(eligibleId).get()).data()?.status, "COMPLETED");
   assert.equal((await adminDb.collection("reward_challenge_claims").doc(eligibleId).get()).data()?.status, "OPEN");
@@ -1741,11 +1744,14 @@ test("Reward Challenge expiry sweep expires only fully scored, unclaimed funded 
   assert.equal((await adminDb.collection("quizzes").doc(protectedId).get()).data()?.rewardChallenge?.status, "WINNER_PENDING_VERIFICATION");
   assert.equal((await adminDb.collection("quizzes").doc(orphanId).get()).data()?.status, "COMPLETED");
   assert.equal((await adminDb.collection("quizzes").doc(orphanId).get()).data()?.rewardChallenge?.status, "WINNER_PENDING_VERIFICATION");
+  assert.equal((await adminDb.collection("quizzes").doc(unresolvedId).get()).data()?.status, "COMPLETED");
+  assert.equal((await adminDb.collection("quizzes").doc(unresolvedId).get()).data()?.rewardChallenge?.status, "LIVE");
 
   const queue = await request(app).get("/v1/admin/reward-refunds").set(auth(administrator));
   assert.equal(queue.status, 200, JSON.stringify(queue.body));
   assert.ok(queue.body.refunds.some((item: { quizId: string; eligible: boolean }) => item.quizId === eligibleId && item.eligible));
   await adminDb.collection("reward_challenge_claims").doc(orphanId).collection("candidates").doc("orphan_candidate").delete();
+  await adminDb.collection("reward_challenge_claims").doc(unresolvedId).collection("candidates").doc("unresolved_candidate").delete();
 });
 
 test("Reward Challenge start endpoint rejects expired and past-deadline participation", async () => {
