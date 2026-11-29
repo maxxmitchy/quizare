@@ -8,7 +8,11 @@ import {
   markRewardCheckoutOutcomeUnknown,
 } from "./reward-payment-attempts.js";
 import {
+  acknowledgeRewardRefund,
   applyRewardPayoutStatusLookup,
+  confirmRewardRefundWithEvidence,
+  createRewardRefundIntent,
+  markRewardRefundOutcomeUnknown,
   markRewardPayoutOutcomeUnknown,
   markRewardPayoutSubmitted,
   prepareRewardPayout,
@@ -246,6 +250,59 @@ describe("Reward Challenge financial lifecycle integration", () => {
     if (first.ok && second.ok) {
       assert.equal(first.value.id, second.value.id);
       assert.equal(first.value.idempotencyKey, second.value.idempotencyKey);
+    }
+  });
+
+  it("runs the no-winner refund request but requires independent evidence before settlement", async () => {
+    const client = lifecycleClient((url) => {
+      if (url.endsWith("/payment/order/refund")) return response({
+        status: true, data: { transaction: { reference: "refund_provider_123456" }, status: "pending" },
+      });
+      throw new Error("Unexpected provider request");
+    });
+    const eligibility = {
+      challengeStatus: "EXPIRED", fundingStatus: "VERIFIED", claimStatus: "OPEN",
+      acceptedSubmissionCount: 0, scoredSubmissionCount: 0, nowMs: 20_000, endsAtMs: 10_000,
+    };
+    const created = createRewardRefundIntent({
+      quizId, creatorId, provider: "TRANSACTPAY",
+      originalProviderReference: providerCollectionReference,
+      amountMinor, currency: "NGN", requestedBy: "admin_refund_requester",
+      nowMs: 20_000, eligibility,
+    });
+    assert.equal(created.ok, true);
+    if (!created.ok) return;
+    const providerResult = await client.requestRefund({
+      originalProviderReference: providerCollectionReference, amountMinor, currency: "NGN",
+      reason: "Reward Challenge expired without an eligible winner",
+    });
+    assert.equal(providerResult.status, "REFUND_PENDING");
+    const acknowledged = acknowledgeRewardRefund(created.value, {
+      originalProviderReference: providerResult.originalProviderReference,
+      refundReference: providerResult.refundReference, nowMs: 21_000,
+    });
+    assert.equal(acknowledged.ok, true);
+    if (!acknowledged.ok) return;
+    assert.equal(acknowledged.value.status, "REFUND_PENDING");
+    const uncertain = markRewardRefundOutcomeUnknown(acknowledged.value);
+    assert.equal(uncertain.status, "RECONCILIATION_REQUIRED");
+    assert.equal(confirmRewardRefundWithEvidence(uncertain, {
+      administratorId: "admin_refund_requester",
+      evidenceReference: "provider_dashboard_evidence_123",
+      note: "Provider refund settlement verified independently.",
+      nowMs: 22_000,
+    }).ok, false);
+    const confirmed = confirmRewardRefundWithEvidence(uncertain, {
+      administratorId: "admin_refund_reviewer",
+      evidenceReference: "provider_dashboard_evidence_123",
+      note: "Provider refund settlement verified independently.",
+      nowMs: 22_000,
+    });
+    assert.equal(confirmed.ok, true);
+    if (confirmed.ok) {
+      assert.equal(confirmed.value.status, "REFUNDED");
+      assert.equal(confirmed.value.confirmedBy, "admin_refund_reviewer");
+      assert.equal(confirmed.value.refundReference, "refund_provider_123456");
     }
   });
 
