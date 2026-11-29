@@ -15,6 +15,7 @@ import type { RewardClaim } from "../domain/reward-challenges.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { TransactPaySandboxClient } from "../integrations/transactpay-sandbox-client.js";
+import { emitRewardReconciliationEvent } from "../observability/operational-events.js";
 
 export const rewardRefundRouter = Router();
 rewardRefundRouter.use("/admin", requireAuth, requireVerifiedEmail);
@@ -304,6 +305,7 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/release", async (r
         tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_REFUND_OUTCOME_UNKNOWN", quizId,
           "TransactPay refund submission outcome was uncertain. The existing intent was locked for reconciliation; no retry was issued."));
       });
+      emitRewardReconciliationEvent({ subsystem: "REFUND", quizId, reasonCode: "REFUND_SUBMISSION_OUTCOME_UNKNOWN" });
       return res.status(202).json({
         refund: { status: "RECONCILIATION_REQUIRED", amountMinor: prepared.data.amountMinor },
         message: "The refund outcome is uncertain. Do not retry the provider request; reconcile the original refund in TransactPay first.",
