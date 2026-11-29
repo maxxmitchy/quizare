@@ -1,213 +1,245 @@
 # QUIZARE — Product Experience Blueprint
 
-**Product direction: Professional quiz and assessment platform with a strong, engaging gaming experience**  
-**Primary identity:** A professional quiz and assessment platform for knowledge, participation, learning and fair competition.  
-**Core promise:** Choose a discipline. Enter a competition. Prove your knowledge. Build your competitive legacy.
+**Product direction:** A professional knowledge and engagement platform.  
+**Primary identity:** A platform that brings professionals together through knowledge, continuous learning, participation and recognition.  
+**Initial community:** Pharmacy.  
+**Expansion principle:** Built to support other professions over time, without implying that those communities are already active.  
+**Brand promise:** Learn. Participate. Connect. Grow.
 
-QUIZARE combines professional-grade quiz and assessment governance with a deliberately engaging competitive game experience. The game loop—challenges, timed participation, progression, achievements, rankings and satisfying feedback—is a core interaction layer. Professional credibility, fair play and trusted outcomes remain non-negotiable.
+QUIZARE should feel like a credible professional platform with an engaging, accessible participation experience. Knowledge challenges are the initial engine for discovery and engagement. They are an important product capability, but they are not the full definition of QUIZARE.
+
+The product should create a clear path from discovering relevant knowledge activities to participating, learning, contributing, connecting with a professional community and receiving meaningful recognition. Trust, professional relevance, transparent governance and accurate representation of capabilities are non-negotiable.
 
 ## 1. Product pillars
 
-1. **Competition first.** Quiz or Competitions, quizzes, results and rankings are the central loop.
-2. **Persistent participant identity.** Every member has a participant profile and a visible competitive history.
-3. **Long-term progression.** Points, levels, achievements and assessment periods reward continued participation.
-4. **Skill and fairness.** Quiz or Competition outcomes are based on the existing server-authoritative quiz scoring and tie-break rules—not lifetime Points, profile level or cosmetic status.
-5. **Instant orientation.** The interface should communicate what is live, what is next and what the participant can do without lengthy reading.
-6. **A complete game loop.** Discovery, challenges, timed play, results, progression, achievements and rankings should feel like one connected game experience, not disconnected website pages.
-7. **No duplicate controls.** A discipline selector appears once in a context; search and status filters do not repeat it.
-8. **Preserve functionality.** This is a full experience redesign, not permission to remove or weaken current workflows or APIs.
+1. **Professional knowledge:** make knowledge and continuous intellectual development central to the experience.
+2. **Participation:** give people meaningful ways to discover, contribute to and take part in knowledge activities.
+3. **Professional community:** create a shared environment around a profession, while launching communities deliberately and transparently.
+4. **Recognition:** make participation and verified outcomes visible without presenting them as professional qualifications or measures of overall competence.
+5. **Trust and integrity:** preserve independent review, moderation, fair participation and reliable results.
+6. **Long-term growth:** provide a product foundation that can extend beyond pharmacy without diluting the needs of each profession.
+7. **Clarity:** communicate what is available now, what requires eligibility and what remains future direction.
+8. **Preserve functionality:** product positioning and experience improvements are not permission to remove or weaken existing workflows, APIs, authorization or security controls.
 
-## 2. Core participant journey
+## 2. Product scope: now, next and never imply
 
-**Discover → Choose discipline → Enter quiz details → Register / prepare → Take quiz → Receive verified result → See progress → Review rankings → Return for the next competition.**
+### Available foundation
 
-The loop must work for a first-time visitor and a returning participant:
-- Visitors can explore public competitions and understand how to join.
-- Registration and personal participation require authentication and current eligibility.
-- Returning participants land on a personalized dashboard with the next relevant action.
-- The platform always distinguishes an upcoming event, an open registration, a live match and a completed/finalized result.
+The current application supports knowledge challenge discovery, challenge details and participation, challenge creation, structured question sets, independent question review, moderation, FairPlay integrity workflows, trusted results, participant activity and platform governance.
 
-## 3. Product navigation model
+These capabilities form the initial participation engine. Describe them accurately and avoid suggesting that the application already contains broader social, educational or professional-service functionality that has not been implemented.
 
-### Primary destinations
-- **Discover:** public discovery hub and quiz discovery.
-- **My Dashboard:** personalized home, next match, registrations, recent results and progression.
-- **Rankings:** assessment period, quiz or competition and other supported leaderboard views.
-- **Profile:** identity, level, Points, achievements, history and public competitive record.
-- **Create:** quiz/quiz or competition creation entry point for authenticated, verified members.
-- **Governance:** creator pipeline, reviewer, moderator and administrator workspaces, shown only to authorized users.
-- **Community:** existing discussion features.
+### Product direction
 
-Account controls, including Sign out, must be obvious on desktop and mobile. The live quiz hides unrelated global navigation.
+Over time, QUIZARE may support richer professional learning experiences, stronger community participation, cross-professional knowledge initiatives, opportunities and broader forms of recognition. These are strategic directions, not current feature claims. Each should be separately researched, designed, scoped and approved before it is presented as an available product capability.
 
-### Product language
-- Discover: central hub.
-- Discipline: subject/category.
-- Quiz or Competition: organized competition.
-- Details: pre-match details and registration.
-- Quiz / Live Discover: active timed quiz.
-- Results: verified outcome.
-- Assessment period: time-bounded progression/ranking cycle configured by the product.
-- Points: progression currency/experience points, not competition score.
-- Progress level: persistent participant progression tier derived from Points.
-- Milestone: criteria-based milestone.
-- Profile: persistent participant identity and record.
-- Rankings: competitive standings for a defined scope.
+### Scope boundaries
 
-Do not rename backend entities or API resources solely to match these labels.
+- Pharmacy is the first professional community. Do not imply that other professions have active communities until they are launched.
+- QUIZARE does not replace professional associations, regulatory bodies, employers, universities or formal education providers.
+- Participation, challenge scores, platform recognition and profile records are not professional licences, qualifications, regulatory endorsements or accredited CPD credits.
+- Do not imply that a challenge result proves broad professional competence.
+- Do not promise active payments, prize disbursements, subscriptions, accreditation, employment opportunities, discussion networks or other functionality unless the capability is implemented, approved and available.
+- Keep future ideas out of present-tense product copy.
 
-## 4. Assessment periods, Points, levels and achievements
+## 3. Experience principles
 
-### Assessment periods
-Assessment periods create a shared competitive chapter with a start/end window and a defined ranking scope. The product must support:
-- Current assessment period identity and dates.
-- Assessment period participation/progression summary.
-- Assessment period leaderboard based on a clearly defined competitive metric.
-- Past assessment period archive and final standings.
-- Assessment period transition state: active, ending, finalized, archived.
+### 3.1 Professional, not institutional
 
-Assessment period duration and rules must be configurable; do not hardcode a cadence or invent assessment period rewards. The assessment period system must not reset a participant's permanent account history, total Points, lifetime achievements or all-time record.
+The experience should be polished, welcoming and credible without feeling like a regulator's portal or a corporate intranet. Use direct language, restrained visual treatment and clear interaction patterns. Avoid exaggerated claims, empty prestige language and artificial gamification.
 
-### Points
-Points rewards engagement and progression, not quiz or competition placement itself. Award only for explicitly defined, server-verified events. Candidate events include completing an eligible competition, achieving a high-accuracy milestone, completing a first match, or reaching a participation milestone. Exact Points values and anti-farming caps must be approved in a separate balancing table before implementation.
+### 3.2 Engaging, not childish
 
-Rules:
-- Points is written/calculated by the trusted backend only.
-- Never award Points from a client-side button, timer, route visit or unverified result.
-- Prevent duplicate awards through idempotent event identifiers.
-- Define eligibility, caps, reversals and audit history for each Points event.
-- Do not award Points for abandoned/invalid attempts unless an explicit rule says so.
-- Points never changes a quiz or competition's score or rank.
+Challenge participation can be lively and rewarding. Use meaningful feedback, clear progress and well-designed result presentation. Avoid visual noise, excessive celebration, arbitrary streak pressure or game mechanics that trivialize professional knowledge.
 
-### Progress levels
-Progress levels are derived from lifetime Points using a versioned progression curve. The curve must be documented and tested before activation. A participant's level is persistent and does not reset when a assessment period ends. Avoid pay-to-win or performance advantages from level.
+### 3.3 Community-aware, not feature-inventing
 
-### Milestones
-Milestones are explicit, criteria-based milestones, for example first completed quiz or competition, consecutive participation, accuracy milestone or discipline breadth. This list is illustrative, not final. Each achievement needs:
-- Stable ID and display metadata.
-- Clear eligibility and threshold.
-- Whether it is one-time, repeatable or assessment periodal.
-- Server-side award condition.
-- Award timestamp and source event.
-- Optional rarity/visual treatment only when justified by real award counts.
+Language should communicate that QUIZARE is a place for professionals to come together through knowledge. Do not label a screen as a community forum, discussion network or professional directory unless that experience exists. Do not show empty placeholders for future features.
 
-Do not fabricate achievements or show locked/unlocked states without persisted criteria and data.
+### 3.4 Evidence before recognition
 
-### Streaks and daily engagement
-Streaks are optional engagement features, not the core product experience. If introduced, define timezone, qualifying event, grace behavior and missed-day rules. No punitive mechanics, manipulative notifications or streak loss pressure. Do not introduce streaks before product rules are approved.
+Display only persisted, verified and properly scoped results or recognition. A challenge result describes performance in that challenge; it is not a universal ranking of professional ability. Distinguish participation records from qualifications and credentials.
 
-## 5. Competitive integrity and leaderboard separation
+### 3.5 Expandable without becoming generic
 
-These systems must remain distinct:
+The platform should not hard-code its identity to pharmacy. At the same time, expansion must not reduce professional disciplines to superficial labels. Each future professional community needs a deliberate decision about its knowledge domains, terminology, governance, review standards and relevant participation model.
 
-| System | What it measures | Authority |
-|---|---|---|
-| Quiz score | Performance in one quiz/quiz or competition | Existing trusted scoring engine |
-| Quiz or Competition rank | Relative placement in that competition | Finalized server results and tie-break rules |
-| Assessment period standing | Performance across the configured assessment period | Explicit assessment period aggregation rule |
-| Points | Eligible progression events | Trusted Points ledger |
-| Progress level | Lifetime Points progression tier | Versioned level curve |
-| Milestones | Milestones met | Trusted achievement evaluator |
-| Profile record | Participant's persistent history | Trusted profile/result records |
+### 3.6 Compact and considered
 
-Assessment period leaderboard aggregation must be explicitly designed: eligible competitions, points/placement formula, treatment of ties, disqualifications, incomplete events and late result corrections. Do not silently equate assessment period standing with Points. A separate balancing/product decision is required before the assessment period ranking formula goes live.
+Use hierarchy, spacing and typography rather than oversized text or decorative effects. Keep screens scannable, make the next action obvious and avoid repeated explanations. Preserve the established QUIZARE visual identity.
 
-No lifetime Points or level can be used as a substitute for quiz or competition score, and no unfinalized result can be presented as final.
+## 4. Core journeys
 
-## 6. Visual and interaction direction
+### First-time visitor
 
-### Identity
-- Deep forest #172D29.
-- Forest green #254B40 / #31584D.
-- Warm amber #F3B76B.
-- Warm off-white #FBFAF6.
-- Muted sage #A9C5B3.
+**Understand QUIZARE → Explore the initial professional community → Discover available knowledge challenges → Review challenge details → Sign in when participation requires it.**
+
+Visitors should quickly understand:
+- QUIZARE is a professional knowledge and engagement platform.
+- Pharmacy is the initial community.
+- Knowledge challenges are a current way to participate.
+- Account verification and challenge-specific eligibility may apply.
+
+### Returning participant
+
+**Sign in → Review personal activity → Discover a relevant challenge → Participate → Review verified results and available recognition → Return to continue learning and participating.**
+
+The dashboard should prioritize relevant activity and next steps. It must not fabricate upcoming challenges, registrations, scores, points, awards or activity.
+
+### Knowledge contributor
+
+**Open Contribute → Create a challenge → Build a question set → Submit through the existing review process → Track its actual status.**
+
+Use contribution language to explain the value of creating quality knowledge activities. Do not imply that publishing is automatic or bypasses independent review and moderation.
+
+### Quality and governance
+
+Reviewers, moderators and administrators should understand their responsibilities and the boundaries of their authority. Keep privileged tools distinct from participant-facing experiences. Preserve role checks, assignment checks, auditability and conflict-of-interest safeguards.
+
+## 5. Navigation and information architecture
+
+Use the current application destinations and their established behavior:
+
+- **Home:** explain QUIZARE's purpose and provide a clear entry point into the current experience.
+- **Discover:** find available knowledge challenges and explore the initial professional activity.
+- **Results:** inspect verified challenge outcomes and standings.
+- **Contribute:** create knowledge challenges and question sets through the existing creator workflow.
+- **Quality & Review:** authorized review and moderation workspaces.
+- **My Activity:** personal registrations, invitations, results and relevant activity.
+- **Profile:** participant identity, participation history and available recognition.
+- **Governance:** authorized platform administration and integrity controls.
+
+Do not add destinations for community forums, CPD, jobs, professional networking, subscriptions or other future capabilities without an approved product decision and working implementation.
+
+### Language rules
+
+Prefer:
+- Professional knowledge platform
+- Knowledge challenges
+- Professional community
+- Learn and participate
+- Contribute knowledge
+- Verified results
+- Participation record
+- Quality and integrity
+- Recognition
+
+Use competition-specific language when describing an actual competition or competitive challenge. Do not force every feature into generic community language if a precise operational term is clearer.
+
+Avoid:
+- Claims that QUIZARE certifies professional competence.
+- Claims of regulator, association or institutional endorsement unless formally established.
+- Claims that all professions are already represented.
+- Claims that future features are live.
+- Language that makes speed the measure of professional capability.
+
+Backend entities and API resources do not need to be renamed simply to align visible product language.
+
+## 6. Visual identity and interaction direction
+
+### Established identity
+
+Preserve the current brand palette:
+- Deep forest: #172D29.
+- Forest green: #254B40 / #31584D.
+- Warm amber: #F3B76B.
+- Warm off-white: #FBFAF6.
+- Muted sage: #A9C5B3.
 - Quiet neutral borders and secondary text.
 
-### Feel
-A real competitive game experience—not a conventional information dashboard with a few game labels. Use bold challenge artwork, strong live/upcoming states, large readable timers, tactile answer cards, visible progress, a visual winners' podium, level progress, earned badge reveals and satisfying completion feedback. Keep the professional visual quality and trusted assessment integrity, but let the game loop dominate the participant interface.
+Preserve the established typography:
+- Plus Jakarta Sans for headings.
+- DM Sans for body text.
+- JetBrains Mono for technical and numerical content.
 
-### Information density and game feel
+### Typography scale
 
-- Treat participant screens as game surfaces, not reports or admin dashboards.
-- Default to visual hierarchy, short labels, challenge artwork, progress indicators and clear actions.
-- Keep descriptive copy to one short sentence; never use a large editorial hero paragraph to explain the product.
-- Show only decision-critical facts by default. Put detailed rules, verification roles, tie-breaks, fee breakdowns and community threads behind collapsed disclosures.
-- Do not stack multiple summary panels that repeat the same counts or status.
-- Use animation and celebratory feedback for meaningful events (answer locked, quiz completed, level gained, badge earned, podium published), with reduced-motion support.
-- Never fabricate scores, points, streaks, levels, badges, timers or prizes to make the interface feel more game-like.
+Keep typography compact and consistent across desktop and mobile:
+- Hero: maximum 32px desktop, 28px mobile.
+- Page heading: 24px desktop, 22px mobile.
+- Section heading: 20px desktop, 19px mobile.
+- Card heading: 16px desktop, 15px mobile.
+- Body: 14px.
+- Secondary copy: 12px.
+- Labels and metadata: 10–12px.
 
-### Screen behavior
-- Discover: discovery hub and quiz discovery, not a marketing landing page.
-- Quiz or Competition card: compact, scannable and action-oriented.
-- Details: pre-match preparation.
-- Live Discover: focused gameplay; no unrelated navigation or progression popups.
-- Results: satisfying match conclusion with verified facts.
-- Dashboard: personal dashboard, progression and next action.
-- Profile: persistent participant identity and record.
-- Rankings: competitive standings with clear scope and finality.
-- Creator/Governance: operational workspaces retain function but share the visual language.
+Use weight, spacing and alignment to establish hierarchy. Avoid oversized 40–56px headings, unnecessary gradients, visual noise and heavy shadows.
 
-### Redundancy rules
-- One discipline selection control per discovery context.
-- Do not repeat the subject list in a second filter row.
-- Search and status controls remain compact; advanced filters live behind one control.
-- Do not repeat the same page message in multiple headings. Keep the default view intentionally lean: one title, one short prompt where needed, one primary action and only the 2–4 facts needed to make the next decision. Put governance, fee calculations, detailed rules, audit explanations and discussion threads behind disclosure controls or dedicated workspaces. Do not show empty placeholder panels, redundant metrics, long paragraphs or multiple explanatory cards on participant home screens.
-- Never invent participant counts, match states, assessment period timers, Points, achievements, prizes or rankings.
+### Screen density
 
-## 7. Participant journey and screen map
+- Prefer one clear page title, a concise explanation where needed and a visible primary action.
+- Show only the information needed for the user's next decision.
+- Keep filters, labels and metadata compact.
+- Avoid duplicate summary panels, repeated discipline selectors and redundant counts.
+- Use disclosures for secondary rules and operational detail when appropriate.
+- Provide useful empty states that explain the current state and a legitimate next action. Do not use empty states to advertise features that do not exist.
+- Maintain responsive behavior and consistency in light and dark themes.
 
-1. **Public Discover:** discover disciplines and quizzes and competitions.
-2. **Quiz or Competition Details:** inspect rules, timing, eligibility and registration.
-3. **Sign-in / verification:** authenticate only when an action requires it; preserve a safe return destination.
-4. **Registered participant state:** see readiness and match timing.
-5. **Live Quiz:** play the existing timed quiz experience.
-6. **Results:** see verified personal performance and official status.
-7. **Progression reveal:** receive eligible Points/level/achievement changes only after trusted evaluation.
-8. **Rankings:** inspect quiz or competition and assessment period standing.
-9. **Dashboard/Profile:** see upcoming quizzes, history and long-term record.
-10. **Return loop:** discover the next relevant competition.
+### Interaction quality
 
-## 8. Existing capabilities that must remain
+- Preserve keyboard accessibility, visible focus, semantic controls and meaningful accessible labels.
+- Support reduced motion.
+- Use feedback for meaningful events, not decorative animation everywhere.
+- Keep live participation focused and free from unrelated navigation or interruptions.
+- Never fabricate timers, participant counts, scores, points, awards, rankings or prizes.
 
-Preserve public/private quiz or competition visibility, invite-code behavior, search/filtering, registration eligibility and deadlines, quiz creation and question editor, independent reviewer and moderator workflow, category proposals, governance, role assignment/revocation, suspension/reinstatement, audit history, discussions/reporting, timed question behavior, randomization, answer locking, reconnect behavior, FairPlay telemetry, server-authoritative scoring, tie-breaking and verified results. Payment and prize disbursement remain subject to the current beta scope and must not be re-enabled by this redesign.
+## 7. Integrity, results and recognition
 
-## 9. Implementation sequence
+These concepts must remain separate:
 
-**Stage A — Security and navigation foundation**
-- Verify route/view access, role and assignment checks.
-- Verify sign-out and clear stale private state.
-- Add consistent loading, unauthorized and suspended states.
+| Concept | Meaning | Rule |
+|---|---|---|
+| Participation | Taking part in an eligible activity | Record only actual participation |
+| Challenge score | Performance in one challenge | Use the trusted scoring system |
+| Challenge standing | Relative placement in that challenge | Use finalized results and approved tie-break rules |
+| Recognition | An approved record or award | Show only when supported by persisted criteria |
+| Professional qualification | Formal status granted by an authorized institution | QUIZARE does not confer this status |
 
-**Stage B — Core competition experience**
-- Discover.
-- Quiz or Competition Details.
-- Live Discover.
-- Results and rankings.
+If progression systems such as points, levels or milestones are activated, they must have approved rules, trusted server-side evaluation, idempotency, auditability and tests. They must not affect challenge scores or imply professional competence.
 
-**Stage C — Participant identity and progression**
-- Dashboard.
-- Profile.
-- Assessment period model and assessment period standings specification.
-- Points ledger and award rules.
-- Progress level curve.
-- Milestone definitions and evaluator.
+Never present an unfinalized result as final. Corrections, disqualifications and appeals must follow the established governance process.
 
-**Stage D — Creator and governance visual transformation**
-- Creator Studio.
-- Reviewer workspace.
-- Moderator workspace.
-- Admin console.
-- Community.
+## 8. Preserve current functionality
 
-**Stage E — Verification**
-- Desktop/mobile visual review.
-- Accessibility and reduced motion.
-- Full auth/authorization matrix.
-- Existing workflow regression.
-- Trusted scoring/progression tests.
-- Build, unit, security and browser E2E.
+Experience and positioning work must preserve:
+- Public/private challenge visibility and invite-code behavior.
+- Discovery search, filters and discipline selection.
+- Registration eligibility and deadlines.
+- Challenge creation and question editing/import workflows.
+- Independent question review and moderation.
+- Category proposals and governance workflows.
+- Role assignment, revocation, suspension and reinstatement controls.
+- Audit history and integrity review.
+- Timed question behavior, randomization and answer locking.
+- Reconnection behavior and missed-question handling.
+- FairPlay telemetry and human review.
+- Server-authoritative scoring, tie-breaking and verified results.
+- Existing authentication, authorization, privacy and data boundaries.
 
-## 10. Release gates
+Do not reactivate real payments or prize disbursement through a visual or messaging redesign.
 
-Do not ship progression UI as live until its source of truth, persistence, award rules, idempotency, abuse controls and tests exist. Do not ship assessment period rankings until the aggregation formula and correction rules are approved. Do not replace existing quiz or competition scoring. Do not claim a phase is complete until it is implemented and verified.
+## 9. Expansion principles
+
+When adding a professional community beyond pharmacy:
+1. Validate the needs and language of that profession with people who practise in it.
+2. Define its discipline structure and knowledge domains.
+3. Establish appropriate question sourcing, independent review and moderation standards.
+4. Confirm governance and any necessary institutional relationships.
+5. Adapt discovery and participation without compromising the shared product experience.
+6. Launch only when the community has real content, operational ownership and a credible participant experience.
+
+A profession selector alone does not constitute a professional community. Avoid presenting an empty category as a launched vertical.
+
+## 10. Implementation and release gates
+
+For each product or experience change:
+- Audit the existing behavior before editing.
+- Preserve current functionality unless a separate approved change explicitly alters it.
+- Keep product copy aligned with implemented capability.
+- Maintain the compact typography and established brand identity.
+- Check desktop, mobile, light and dark themes.
+- Verify accessibility and interaction states.
+- Run the relevant type, unit, security, build and regression checks.
+- Do not claim a feature or phase is complete until it is implemented and verified.
+
+Future product pillars must pass their own discovery, scope, governance and release decisions. Strategic direction is not a substitute for implementation.
