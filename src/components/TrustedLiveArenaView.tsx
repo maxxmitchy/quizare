@@ -211,7 +211,7 @@ export const TrustedLiveArenaView: React.FC = () => {
           <p className="mt-4 rounded-xl bg-white/[0.04] px-4 py-3 text-xs leading-5 text-white/60">
             {isAdminUser
               ? "This is a private participant preview. It will not create an official score, ranking or competition statistic."
-              : "Your first question timer begins when the question loads. If you are returning to an active attempt, QUIZARE will resume your saved position using the official server timer."}
+              : "On a new attempt, the timer begins when the first question loads. If you are returning to an active attempt, its official server timer continues while this screen is open; select Start quiz to resume your saved position."}
           </p>
           <button type="button" onClick={() => void beginQuiz()} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-bold text-[#172D29] transition hover:bg-[#F8C987] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#13251E] focus-visible:ring-[#F3B76B]">
             <Play className="h-4 w-4 fill-current" />
