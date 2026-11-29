@@ -155,7 +155,7 @@ export const DashboardView: React.FC = () => {
               {progression.ledger[0] && <div className="text-[11px] text-neutral-500"><span className="block uppercase tracking-wider">Latest points</span><strong className={Number(progression.ledger[0].pointsDelta) >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-600"}>{Number(progression.ledger[0].pointsDelta) > 0 ? "+" : ""}{Number(progression.ledger[0].pointsDelta).toLocaleString()} pts</strong></div>}
               <button type="button" onClick={() => navigate('profile')} className="text-[11px] font-semibold text-[#8A592A] hover:underline dark:text-[#F3B76B]">Participation record <ArrowRight className="ml-1 inline h-3 w-3" /></button>
             </div>
-          ) : <p className="text-xs text-neutral-500">Progression is not active yet.</p>}
+          ) : <div className="space-y-1.5"><p className="text-xs font-semibold text-neutral-700 dark:text-neutral-200">Points and levels are not enabled in this environment.</p><p className="max-w-2xl text-xs leading-5 text-neutral-500 dark:text-neutral-400">No progression awards are being issued here yet. You can still take part in challenges and keep your verified participation history; this setting does not affect challenge results.</p></div>}
         </section>
       )}
 
