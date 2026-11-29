@@ -554,6 +554,39 @@ export async function requeryAdminRewardPayout(quizId: string): Promise<{ status
   return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/reward-payout/requery`, { method: "POST", body: "{}" });
 }
 
+export interface ApiRewardRefundQueueItem {
+  quizId: string;
+  title: string;
+  rewardStatus: string;
+  fundingStatus: string;
+  amountMinor: number;
+  currency: string;
+  eligible: boolean;
+  refund: null | {
+    status: string;
+    refundReference: string | null;
+    requestedBy: string;
+    reconciliationRequestedBy: string | null;
+    reconciliationNote: string | null;
+    reconciliationEvidenceReference: string | null;
+    confirmedBy: string | null;
+  };
+}
+export async function fetchAdminRewardRefunds(): Promise<ApiRewardRefundQueueItem[]> {
+  return (await apiRequest<{ refunds: ApiRewardRefundQueueItem[] }>("/v1/admin/reward-refunds")).refunds;
+}
+export async function expireRewardChallenges(): Promise<{ scanned: number; expired: number; waitingForScoring: number; protectedClaims: number; message: string }> {
+  return apiRequest("/v1/admin/reward-challenges/expire-sweep", { method: "POST", body: "{}" });
+}
+export async function releaseAdminRewardRefund(quizId: string): Promise<{ refund: { status: string; amountMinor: number; refundReference?: string | null }; duplicate?: boolean; message: string }> {
+  return apiRequest(`/v1/admin/quizzes/${encodeURIComponent(quizId)}/reward-refund/release`, { method: "POST", body: "{}" });
+}
+export async function confirmAdminRewardRefund(quizId: string, evidenceReference: string, note: string): Promise<{ status: string; duplicate: boolean; message: string }> {
+  return apiRequest(`/v1/admin/quizzes/${encodeURIComponent(quizId)}/reward-refund/confirm`, {
+    method: "POST", body: JSON.stringify({ evidenceReference, note }),
+  });
+}
+
 export async function submitQuizForReview(quizId: string): Promise<{ message: string }> {
   return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/submit`, { method: "POST", body: "{}" });
 }
