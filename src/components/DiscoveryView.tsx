@@ -21,7 +21,7 @@ const formatRemaining = (target: number, now: number) => {
 const isRewardFundingPending = (quiz: Quiz) => quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'AWAITING_FUNDING' && quiz.rewardChallenge.fundingStatus !== 'VERIFIED';
 
 const getStatusLabel = (quiz: Quiz, now: number) => {
-  if (isRewardFundingPending(quiz)) return 'Awaiting verified reward funding';
+  if (isRewardFundingPending(quiz)) return quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Reward funding needs attention' : 'Awaiting verified reward funding';
   if (quiz.status === 'REGISTRATION_OPEN') return formatRemaining(quiz.registrationDeadlineMs, now);
   if (quiz.status === 'RESULTS_FINALIZED') return 'Results published';
   if (quiz.status === 'COMPLETED') return 'Challenge completed';
@@ -58,7 +58,7 @@ const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> =
           <QuizArtwork quiz={quiz} />
           <div className="absolute inset-0 bg-gradient-to-t from-[#101D19]/65 via-transparent to-transparent" />
           <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-            <span className={'rounded-full px-2.5 py-1 type-eyebrow ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : open ? 'bg-[#F3B76B] text-[#172D29]' : 'bg-white/90 text-[#172D29]')}>{live ? 'Live now' : open ? 'Registration open' : rewardPending ? 'Reward funding pending' : completed ? 'Results published' : 'Challenge details'}</span>
+            <span className={'rounded-full px-2.5 py-1 type-eyebrow ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : open ? 'bg-[#F3B76B] text-[#172D29]' : 'bg-white/90 text-[#172D29]')}>{live ? 'Live now' : open ? 'Registration open' : rewardPending ? (quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Funding needs attention' : 'Reward funding pending') : completed ? 'Results published' : 'Challenge details'}</span>
             {quiz.visibility === 'PRIVATE' && <span className="inline-flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-[11px] font-bold text-white"><LockKeyhole className="h-3 w-3" />Invite only</span>}
           </div>
           <span className="absolute bottom-3 left-3 type-eyebrow text-white/85">{quiz.categoryName}</span>
