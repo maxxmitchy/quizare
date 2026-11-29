@@ -648,7 +648,7 @@ export const CreatorWorkspace: React.FC = () => {
         <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
             <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">QUIZARE / CREATOR STUDIO</p>
-            <h1 className={editingQuizId ? 'mt-2 text-[23px] font-semibold leading-tight tracking-tight sm:text-4xl' : 'mt-2 type-page-title'}>{editingQuizId ? 'Edit question set' : 'Create a knowledge challenge'}</h1>
+            <h1 className="mt-2 type-page-title">{editingQuizId ? 'Edit question set' : 'Create a knowledge challenge'}</h1>
             <p className={editingQuizId ? 'mt-2 max-w-xl text-[12px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400' : 'mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400'}>Contribute your knowledge by creating a well-structured challenge. We'll guide you through each step.</p>
           </div>
           {!editingQuizId && <div className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/10 dark:bg-[#111713]">
