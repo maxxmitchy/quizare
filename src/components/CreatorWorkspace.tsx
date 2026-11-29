@@ -184,7 +184,7 @@ export const CreatorWorkspace: React.FC = () => {
   }, [authReady, currentUser?.uid, verifyReturnedFunding]);
 
   const startRewardFunding = async (quizId: string) => {
-    if (!/^\\+?[0-9]{10,15}$/.test(fundingMobile.replace(/[\\s()-]/g, ""))) {
+    if (!/^\+?[0-9]{10,15}$/.test(fundingMobile.replace(/[\s()-]/g, ""))) {
       showToast("Enter a valid mobile number for the payment checkout.", "error");
       return;
     }
