@@ -51,18 +51,32 @@ export function getValidatedFirebaseClientConfig(
   }
 
   const useEmulators = env.VITE_QUIZARE_E2E === 'true';
+  const isStaging = env.VITE_QUIZARE_ENV === 'staging';
+  const mode = typeof env.MODE === 'string' ? env.MODE : '';
   const apiKey = String(env.VITE_FIREBASE_API_KEY).trim();
   const authDomain = String(env.VITE_FIREBASE_AUTH_DOMAIN).trim();
   const projectId = String(env.VITE_FIREBASE_PROJECT_ID).trim();
-  const expectedProjectId = useEmulators ? 'demo-quizare' : 'quizare-prod';
 
-  if (projectId !== expectedProjectId) {
-    throw new Error(
-      `Invalid VITE_FIREBASE_PROJECT_ID: ${useEmulators ? 'E2E mode requires demo-quizare' : 'QUIZARE is configured for quizare-prod'}, not "${projectId}".`
-    );
+  if (isStaging && mode !== 'staging') {
+    throw new Error('QUIZARE staging Firebase configuration requires a Vite staging build (MODE=staging).');
   }
-  if (useEmulators && env.MODE === 'production') {
-    throw new Error('E2E Firebase emulators cannot be enabled in a production build.');
+  if (mode === 'staging' && !isStaging) {
+    throw new Error('Vite staging builds require VITE_QUIZARE_ENV=staging.');
+  }
+  if (isStaging) {
+    if (projectId === 'quizare-prod' || projectId === 'demo-quizare') {
+      throw new Error('QUIZARE staging must use a dedicated Firebase project, not production or the E2E emulator project.');
+    }
+  } else {
+    const expectedProjectId = useEmulators ? 'demo-quizare' : 'quizare-prod';
+    if (projectId !== expectedProjectId) {
+      throw new Error(
+        `Invalid VITE_FIREBASE_PROJECT_ID: ${useEmulators ? 'E2E mode requires demo-quizare' : 'QUIZARE is configured for quizare-prod'}, not "${projectId}".`
+      );
+    }
+  }
+  if (useEmulators && (mode === 'production' || mode === 'staging')) {
+    throw new Error('E2E Firebase emulators cannot be enabled in a production or staging build.');
   }
 
   const storageBucket = String(env.VITE_FIREBASE_STORAGE_BUCKET).trim();
