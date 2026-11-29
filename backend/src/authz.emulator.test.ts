@@ -1667,6 +1667,13 @@ test("Reward refund ledger is inaccessible to all browser identities", async () 
 
 test("Reward Challenge expiry sweep expires only fully scored, unclaimed funded challenges", async () => {
   const administrator = await createActor("reward_expiry_admin", ["ADMIN"]);
+  const participant = await createActor("reward_expiry_participant");
+  const forbiddenSweep = await request(app).post("/v1/admin/reward-challenges/expire-sweep").set(auth(participant)).send({});
+  const forbiddenRefund = await request(app).post("/v1/admin/quizzes/not_a_real_quiz/reward-refund/release").set(auth(participant)).send({});
+  const forbiddenConfirm = await request(app).post("/v1/admin/quizzes/not_a_real_quiz/reward-refund/confirm").set(auth(participant)).send({ evidenceReference: "provider_evidence_123", note: "Provider evidence reviewed independently." });
+  assert.equal(forbiddenSweep.status, 403);
+  assert.equal(forbiddenRefund.status, 403);
+  assert.equal(forbiddenConfirm.status, 403);
   const eligibleId = `reward_expiry_eligible_${suffix}`;
   const scoringId = `reward_expiry_scoring_${suffix}`;
   const protectedId = `reward_expiry_protected_${suffix}`;
