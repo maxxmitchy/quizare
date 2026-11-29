@@ -28,6 +28,11 @@ const asText = (value: unknown, max = 180): string =>
 const validId = (value: unknown): value is string =>
   typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 
+type CheckoutReservation =
+  | { error: { status: number; code: string; message: string } }
+  | { existing: RewardPaymentAttempt }
+  | { attempt: RewardPaymentAttempt };
+
 const sandboxClient = (): TransactPaySandboxClient => {
   if (process.env.TRANSACTPAY_ENABLED !== "true" || (process.env.TRANSACTPAY_MODE ?? "sandbox") !== "sandbox") {
     throw Object.assign(new Error("Reward Challenge checkout is not enabled."), { status: 503, code: "REWARD_CHECKOUT_DISABLED" });
@@ -128,7 +133,7 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/checkout", async (req:
     });
     if (!created.ok) return fail(res, 409, created.code, created.message);
 
-    const reservation = await adminDb.runTransaction(async (tx) => {
+    const reservation: CheckoutReservation = await adminDb.runTransaction<CheckoutReservation>(async (tx) => {
       const [freshQuiz, fundingSnapshot, idempotencySnapshot, activeAttempts] = await Promise.all([
         tx.get(adminDb.collection("quizzes").doc(quizId)),
         tx.get(fundingRef),
@@ -183,10 +188,10 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/checkout", async (req:
       return { attempt: created.value } as const;
     });
 
-    if ("error" in reservation && reservation.error) {
+    if ("error" in reservation) {
       return fail(res, reservation.error.status, reservation.error.code, reservation.error.message);
     }
-    if ("existing" in reservation && reservation.existing) {
+    if ("existing" in reservation) {
       const existing = reservation.existing;
       if (existing.checkoutUrl && existing.status === "AWAITING_PAYMENT") {
         return res.status(200).json({
