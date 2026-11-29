@@ -18,6 +18,7 @@ export type RewardFundingStatus =
   | "PENDING"
   | "VERIFIED"
   | "FAILED"
+  | "RECONCILIATION_REQUIRED"
   | "REFUND_PENDING"
   | "REFUNDED";
 
