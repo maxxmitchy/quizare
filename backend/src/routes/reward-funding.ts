@@ -226,10 +226,9 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
     if (!uid) return fail(res, 401, "UNAUTHENTICATED", "Authentication is required.");
     if (!validId(quizId) || !validId(attemptId)) return fail(res, 400, "INVALID_PAYMENT_REFERENCE", "A valid challenge and payment attempt reference are required.");
 
-    const [quizSnapshot, attemptSnapshot, fundingSnapshot] = await Promise.all([
+    const [quizSnapshot, attemptSnapshot] = await Promise.all([
       adminDb.collection("quizzes").doc(quizId).get(),
       adminDb.collection("reward_funding").doc(quizId).collection("attempts").doc(attemptId).get(),
-      adminDb.collection("reward_funding").doc(quizId).get(),
     ]);
     if (!quizSnapshot.exists || quizSnapshot.data()?.creatorId !== uid) return fail(res, 404, "REWARD_NOT_FOUND", "The Reward Challenge is unavailable.");
     if (!attemptSnapshot.exists) return fail(res, 404, "PAYMENT_ATTEMPT_NOT_FOUND", "The payment attempt was not found.");
@@ -243,7 +242,7 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
       return fail(res, 409, "PAYMENT_ATTEMPT_NOT_VERIFIABLE", "This payment attempt is not ready for provider verification.");
     }
 
-    let lookup;
+    let lookup: Awaited<ReturnType<TransactPaySandboxClient["verifyFundingOrder"]>>;
     try {
       lookup = await sandboxClient().verifyFundingOrder(attempt.merchantReference);
     } catch {
