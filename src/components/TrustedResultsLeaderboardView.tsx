@@ -11,7 +11,7 @@ import {
 } from "../services/quizareApi";
 
 export const TrustedResultsLeaderboardView: React.FC = () => {
-  const { selectedQuizId, quizzes, currentUser, navigate, showToast } = useQuizare();
+  const { selectedQuizId, quizzes, quizDiscoveryStatus, currentUser, navigate, showToast } = useQuizare();
   const quiz = quizzes.find((item) => item.id === selectedQuizId);
   const isAdmin = currentUser?.roles.includes("ADMIN") ?? false;
   const isModerator = Boolean(currentUser && quiz && (isAdmin || currentUser.roles.includes("MODERATOR") || quiz.moderatorId === currentUser.uid));
@@ -108,7 +108,26 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
     }
   };
 
-  if (!quiz) return <main className="mx-auto max-w-4xl p-8 text-sm text-neutral-500">Challenge not found.</main>;
+  if (!quiz) return (
+    <main className="mx-auto flex min-h-[60vh] max-w-[720px] flex-col items-center justify-center px-5 py-16 text-center">
+      <div className="grid h-12 w-12 place-items-center rounded-2xl border border-[#F3B76B]/40 bg-[#F3B76B]/15 text-[#8A592A] dark:text-[#F3B76B]"><Trophy className="h-5 w-5" /></div>
+      <p className="mt-5 type-eyebrow text-[#8A592A] dark:text-[#F3B76B]">Challenge results</p>
+      <h1 className="mt-2 font-display text-xl font-semibold text-neutral-950 dark:text-white">
+        {quizDiscoveryStatus === "loading" ? "Finding this challenge…" : quizDiscoveryStatus === "error" ? "Challenge data is unavailable" : "This challenge isn't available here"}
+      </h1>
+      <p className="mt-2 max-w-md text-sm leading-6 text-neutral-500 dark:text-neutral-400">
+        {quizDiscoveryStatus === "loading"
+          ? "We're checking the challenge catalogue. This should only take a moment."
+          : quizDiscoveryStatus === "error"
+            ? "QUIZARE couldn't load the challenge catalogue from this environment. Check the staging Firebase connection and Firestore rules, then reload."
+            : "This link doesn't match a challenge in the current environment. Staging has its own data, separate from production, so a production challenge won't appear here unless it has been created in staging."}
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <button type="button" onClick={() => navigate("discover")} className="rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Browse challenges</button>
+        <button type="button" onClick={() => window.location.reload()} className="rounded-xl border border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">Reload catalogue</button>
+      </div>
+    </main>
+  );
 
   return (
     <main className="mx-auto max-w-[1100px] space-y-5 bg-[#FBFAF6] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7">
