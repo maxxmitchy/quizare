@@ -385,12 +385,14 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       const currentReward = rewardQuiz.data()?.rewardChallenge;
       const acceptedOrdinal = Number(current.data()?.rewardAcceptedOrdinal ?? 0);
       const acceptedAtMs = Number(current.data()?.rewardAcceptedAtMs ?? 0);
-      const isRewardQualifier = rewardQuiz.data()?.challengeType === "REWARD"
+      const isRewardAttempt = rewardQuiz.data()?.challengeType === "REWARD"
         && acceptedOrdinal > 0
-        && acceptedAtMs > 0
+        && acceptedAtMs > 0;
+      const isRewardQualifier = isRewardAttempt
         && resultRecord.correctCount === resultRecord.totalQuestions
         && resultRecord.incorrectCount === 0
         && resultRecord.unansweredCount === 0;
+      let rewardChallengeNeedsReviewStatus = false;
       if (isRewardQualifier && !existingCandidate.exists && rewardQuiz.exists
         && currentReward?.fundingStatus === "VERIFIED") {
         const qualifier = {
@@ -438,11 +440,19 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
           });
         }
         if (nextClaim?.status === "RESERVED" && currentReward.status !== "WINNER_PENDING_VERIFICATION") {
-          tx.update(rewardQuizRef, {
-            "rewardChallenge.status": "WINNER_PENDING_VERIFICATION",
-            updatedAt: FieldValue.serverTimestamp(),
-          });
+          rewardChallengeNeedsReviewStatus = true;
         }
+      }
+      const rewardQuizUpdates: Record<string, unknown> = {};
+      if (!existingResult.exists && isRewardAttempt && rewardQuiz.exists) {
+        rewardQuizUpdates["rewardChallenge.scoredSubmissionCount"] = FieldValue.increment(1);
+      }
+      if (rewardChallengeNeedsReviewStatus) {
+        rewardQuizUpdates["rewardChallenge.status"] = "WINNER_PENDING_VERIFICATION";
+      }
+      if (Object.keys(rewardQuizUpdates).length > 0) {
+        rewardQuizUpdates.updatedAt = FieldValue.serverTimestamp();
+        tx.update(rewardQuizRef, rewardQuizUpdates);
       }
       if (!existingResult.exists && member.exists) {
         tx.update(memberRef, {
