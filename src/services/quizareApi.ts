@@ -977,3 +977,26 @@ export async function fetchAdminRewardReconciliation(cursor?: string | null): Pr
   if (cursor) params.set("cursor", cursor);
   return apiRequest<ApiRewardReconciliationPage>(`/v1/admin/reward-reconciliation?${params.toString()}`);
 }
+
+
+export interface ApiCampaignRiskSignal {
+  code: string; severity: "HIGH" | "MEDIUM"; explanation: string;
+}
+export interface ApiCampaignOversightRow {
+  quizId: string; title: string; challengeType: "REWARD" | "STANDARD";
+  status: string; visibility: string; creatorName: string; creatorId: string;
+  reviewerId: string; moderatorId: string; registeredCount: number; questionCount: number;
+  rewardAmountMinor: number | null; currency: string; fundingStatus: string;
+  signalCount: number; severity: "HIGH" | "MEDIUM" | "NONE"; signals: ApiCampaignRiskSignal[];
+}
+export interface ApiCampaignOversightPage {
+  rows: ApiCampaignOversightRow[]; scanned: number; flaggedCount: number;
+  highSeverityCount: number; mediumSeverityCount: number; cleanCount: number;
+  nextCursor: string | null; scope: "CURRENT_PAGE_ONLY";
+  policy: "ADVISORY_HUMAN_REVIEW_ONLY";
+}
+export async function fetchAdminCampaignOversight(cursor?: string | null): Promise<ApiCampaignOversightPage> {
+  const params = new URLSearchParams({ limit: "100" });
+  if (cursor) params.set("cursor", cursor);
+  return apiRequest<ApiCampaignOversightPage>(`/v1/admin/campaign-oversight?${params.toString()}`);
+}
