@@ -85,7 +85,7 @@ interface QuizareContextValue {
   refreshMyQuizWorkspace: () => Promise<void>;
   registerForQuiz: (quizId: string, inviteCode?: string) => Promise<{ ok: boolean; message: string }>;
   createQuizWithQuestions: (params: {
-    quiz: Omit<Quiz, 'id' | 'registeredCount' | 'reviewerApproved' | 'moderatorApproved' | 'questionFlags' | 'createdAtMs' | 'updatedAtMs'>;
+    quiz: QuizCreationInput;
     questions: QuizQuestionPublic[];
     answerKeys: QuizAnswerKey[];
     submitImmediately: boolean;
