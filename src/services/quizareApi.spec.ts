@@ -138,6 +138,22 @@ describe('quizareApi question-set editing transport', () => {
     });
   });
 
+  it('sends a competition timer-only change without question content', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      message: 'Question changes saved.', questionCount: 50, questionSetRevision: 6,
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { updateQuizQuestionChanges } = await import('./quizareApi');
+    await updateQuizQuestionChanges({
+      quizId: 'quiz-one', expectedRevision: 5, questionChanges: [], questionTimerSeconds: 25,
+    });
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/v1/quizzes/quiz-one/question-changes');
+    expect(JSON.parse(String(init.body))).toEqual({
+      expectedRevision: 5, questionChanges: [], questionTimerSeconds: 25,
+    });
+  });
+
   it('preserves the API conflict status and code for stale question-set revisions', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       error: {

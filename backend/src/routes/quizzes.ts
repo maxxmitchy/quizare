@@ -335,6 +335,12 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
     if (nextIds.length < 1 || nextIds.length > 200) throw Object.assign(new Error("A quiz must contain between 1 and 200 questions."), { status: 400, code: "INVALID_QUESTION_COUNT" });
     const nextRevision = liveRevision + 1;
     const resubmittedForReview = !["DRAFT", "CHANGES_REQUESTED"].includes(String(quiz.status));
+    const changedIds = new Set(preparedChanges.map((item) => String(item.publicQuestion.id)));
+    if (requestedOrder !== undefined) {
+      for (const [orderIndex, id] of nextIds.entries()) {
+        if (!changedIds.has(id)) tx.update(quizRef.collection("questions").doc(id), { orderIndex, questionSetRevision: nextRevision });
+      }
+    }
     for (const item of preparedChanges) {
       tx.set(quizRef.collection("questions").doc(item.publicQuestion.id), {
         ...item.publicQuestion, orderIndex: nextIds.indexOf(String(item.publicQuestion.id)), questionSetRevision: nextRevision,
