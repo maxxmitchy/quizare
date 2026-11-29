@@ -278,17 +278,32 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/release", async (req, re
         message: "TransactPay accepted the payout request for processing. This is not confirmation that the winner has been credited.",
       });
     } catch {
-      await transferRef.set({
-        status: "RECONCILIATION_REQUIRED",
-        reconciliationReason: "PROVIDER_OUTCOME_UNKNOWN",
-        updatedAt: FieldValue.serverTimestamp(),
-      }, { merge: true });
-      await adminDb.collection("audit_logs").doc(randomUUID()).set(audit(uid, "REWARD_PAYOUT_OUTCOME_UNKNOWN", quizId,
-        "TransactPay payout submission outcome was uncertain. The existing payout intent was locked for reconciliation; no retry was issued."));
-      emitRewardReconciliationEvent({ subsystem: "PAYOUT", quizId, reasonCode: "PAYOUT_SUBMISSION_OUTCOME_UNKNOWN" });
+      const outcome = await adminDb.runTransaction(async (tx) => {
+        const current = await tx.get(transferRef);
+        if (!current.exists) throw new Error("The persisted payout intent is missing after provider submission.");
+        const status = String(current.data()?.status ?? "");
+        if (["PAID", "FAILED", "REVERSED"].includes(status)) {
+          return { status, changed: false };
+        }
+        tx.update(transferRef, {
+          status: "RECONCILIATION_REQUIRED",
+          reconciliationReason: "PROVIDER_OUTCOME_UNKNOWN",
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_PAYOUT_OUTCOME_UNKNOWN", quizId,
+          "TransactPay payout submission outcome was uncertain. The existing payout intent was locked for reconciliation; no retry was issued."));
+        return { status: "RECONCILIATION_REQUIRED", changed: true };
+      });
+      if (outcome.changed) {
+        emitRewardReconciliationEvent({ subsystem: "PAYOUT", quizId, reasonCode: "PAYOUT_SUBMISSION_OUTCOME_UNKNOWN" });
+      }
       return res.status(202).json({
-        payout: { status: "RECONCILIATION_REQUIRED", amountMinor: prepared.data.amountMinor },
-        message: "The provider outcome is uncertain. Do not retry or create another payout; reconcile the existing reference.",
+        payout: { status: outcome.status, amountMinor: prepared.data.amountMinor },
+        duplicate: !outcome.changed,
+        message: outcome.status === "PAID" ? "The payout has already been reconciled as paid."
+          : outcome.status === "FAILED" ? "The payout has already been reconciled as failed."
+            : outcome.status === "REVERSED" ? "The payout has already been reconciled as reversed."
+              : "The provider outcome is uncertain. Do not retry or create another payout; reconcile the existing reference.",
       });
     }
   } catch (error) { next(error); }
