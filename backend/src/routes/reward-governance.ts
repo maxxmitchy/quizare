@@ -40,7 +40,10 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
     const appealOf = clean(req.body?.appealOf, 128);
     const evidenceReferences = Array.isArray(req.body?.evidenceReferences)
       ? req.body.evidenceReferences.slice(0, 5) : [];
-    if (!/^[A-Za-z0-9_-]{1,80}$/.test(quizId) || !allowedTypes.includes(type)) {
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(quizId) || !allowedTypes.includes(type)
+      || (attemptId && !/^[A-Za-z0-9_-]{1,100}$/.test(attemptId))
+      || (appealOf && !/^dispute_[a-f0-9]{48}$/.test(appealOf))
+      || (req.body?.evidenceReferences !== undefined && !Array.isArray(req.body.evidenceReferences))) {
       return fail(res, 400, "INVALID_DISPUTE", "Choose a valid challenge and dispute category.");
     }
     if (reason.length < 20) return fail(res, 400, "DISPUTE_REASON_REQUIRED", "Explain the dispute in at least 20 characters.");
@@ -58,7 +61,9 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
     if (!quizSnapshot.exists) return fail(res, 404, "CHALLENGE_NOT_FOUND", "Challenge not found.");
     const quiz = quizSnapshot.data()!;
     const ownsAttempt = Boolean(attemptSnapshot?.exists && attemptSnapshot.data()?.quizId === quizId && attemptSnapshot.data()?.userId === uid);
-    if (!registrationSnapshot.exists && !ownsAttempt && quiz.creatorId !== uid) {
+    const hasConfirmedRegistration = registrationSnapshot.exists
+      && ["FREE_CONFIRMED", "VERIFIED_PAID"].includes(String(registrationSnapshot.data()?.paymentStatus));
+    if (!hasConfirmedRegistration && !ownsAttempt && quiz.creatorId !== uid) {
       return fail(res, 403, "DISPUTE_PARTICIPATION_REQUIRED", "Only a challenge participant or its creator can submit a dispute.");
     }
     if (attemptId && !ownsAttempt) return fail(res, 404, "ATTEMPT_NOT_FOUND", "The supplied attempt does not belong to this account and challenge.");
