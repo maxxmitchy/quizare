@@ -7,6 +7,7 @@ import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { applyRewardPayoutStatusLookup, prepareRewardPayout } from "../domain/reward-finance.js";
 import type { RewardClaim } from "../domain/reward-challenges.js";
 import { TransactPaySandboxClient } from "../integrations/transactpay-sandbox-client.js";
+import { emitRewardReconciliationEvent } from "../observability/operational-events.js";
 
 export const rewardPayoutRouter = Router();
 rewardPayoutRouter.use(["/admin", "/quizzes"], requireAuth, requireVerifiedEmail);
@@ -284,6 +285,7 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/release", async (req, re
       }, { merge: true });
       await adminDb.collection("audit_logs").doc(randomUUID()).set(audit(uid, "REWARD_PAYOUT_OUTCOME_UNKNOWN", quizId,
         "TransactPay payout submission outcome was uncertain. The existing payout intent was locked for reconciliation; no retry was issued."));
+      emitRewardReconciliationEvent({ subsystem: "PAYOUT", quizId, reasonCode: "PAYOUT_SUBMISSION_OUTCOME_UNKNOWN" });
       return res.status(202).json({
         payout: { status: "RECONCILIATION_REQUIRED", amountMinor: prepared.data.amountMinor },
         message: "The provider outcome is uncertain. Do not retry or create another payout; reconcile the existing reference.",
@@ -342,6 +344,9 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/requery", async (req, re
         tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_PAYOUT_RECONCILED", quizId,
           `TransactPay payout requery returned ${finalStatus}; provider reference ${lookup.providerReference ?? "unavailable"}.`));
       });
+      if (finalStatus === "RECONCILIATION_REQUIRED") {
+        emitRewardReconciliationEvent({ subsystem: "PAYOUT", quizId, reasonCode: "PAYOUT_REQUERY_NOT_EXACT" });
+      }
       return res.json({
         status: finalStatus,
         message: finalStatus === "PAID" ? "TransactPay confirms the exact payout was successful and the reward is marked paid."
@@ -351,6 +356,7 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/requery", async (req, re
       });
     } catch (error) {
       if (error instanceof Error && "status" in error) throw error;
+      emitRewardReconciliationEvent({ subsystem: "PAYOUT", quizId, reasonCode: "PAYOUT_REQUERY_UNAVAILABLE" });
       return fail(res, 503, "PAYOUT_REQUERY_UNAVAILABLE", "TransactPay could not conclusively reconcile the payout. The existing payout record remains in place.");
     }
   } catch (error) { next(error); }
