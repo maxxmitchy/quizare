@@ -83,7 +83,7 @@ export const QuizDetailsView: React.FC = () => {
   return (
     <main className="mx-auto max-w-[1100px] space-y-5 bg-[#FBFAF6] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7">
       <div className="flex items-center justify-between gap-3">
-        <button type="button" onClick={() => navigate('discover')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-500 hover:text-[#172D29] dark:hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />Challenges</button>
+        <button type="button" onClick={() => navigate('discover')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-500 hover:text-[#172D29] dark:hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />Knowledge challenges</button>
         <span className="rounded-full bg-[#E6EDE7] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#31584D] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]">{quiz.status === 'LIVE' ? 'Live now' : quiz.status === 'REGISTRATION_OPEN' ? 'Registration open' : quiz.status.replace(/_/g, ' ').toLowerCase()}</span>
       </div>
 
@@ -97,7 +97,7 @@ export const QuizDetailsView: React.FC = () => {
             <span className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-700 dark:bg-[#111713] dark:text-neutral-200">{quiz.questionCount} questions</span>
             <span className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-700 dark:bg-[#111713] dark:text-neutral-200">{quiz.questionTimerSeconds}s each</span>
             <span className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-700 dark:bg-[#111713] dark:text-neutral-200">{quiz.scoringConfig.pointsPerCorrect} pts / correct</span>
-            {quiz.reviewerApproved && quiz.moderatorApproved && <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" />Verified</span>}
+            {quiz.reviewerApproved && quiz.moderatorApproved && <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" />Reviewed & approved</span>}
           </div>
         </div>
         <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713]">
@@ -106,11 +106,11 @@ export const QuizDetailsView: React.FC = () => {
             <div><p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Hosted by</p><p className="mt-1 text-xs font-semibold text-neutral-900 dark:text-white">{quiz.creatorName}</p></div>
           </div>
           <details className="mt-3 border-t border-neutral-100 pt-3 dark:border-neutral-800">
-            <summary className="cursor-pointer text-xs font-bold text-[#8A592A] dark:text-[#F3B76B]">Rules & verification</summary>
+            <summary className="cursor-pointer text-xs font-bold text-[#8A592A] dark:text-[#F3B76B]">Review & participation details</summary>
             <dl className="mt-3 grid gap-2 text-xs">
               <div><dt className="text-neutral-400">Registration closes</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{new Date(quiz.registrationDeadlineMs).toLocaleString()}</dd></div>
               <div><dt className="text-neutral-400">Host</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.creatorName}</dd></div>
-              <div><dt className="text-neutral-400">Independent reviewer</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.reviewerName} · {quiz.reviewerApproved ? 'Approved' : 'Pending'}</dd></div>
+              <div><dt className="text-neutral-400">Independent question reviewer</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.reviewerName} · {quiz.reviewerApproved ? 'Approved' : 'Pending'}</dd></div>
               <div><dt className="text-neutral-400">Moderator</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.moderatorName} · {quiz.moderatorApproved ? 'Approved' : 'Pending'}</dd></div>
               <div><dt className="text-neutral-400">Tie-break</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.scoringConfig.tieBreakerRule.replace(/_/g, ' ').toLowerCase()}</dd></div>
             </dl>
@@ -214,7 +214,7 @@ export const QuizDetailsView: React.FC = () => {
                     <div className="min-w-0">
                       <p className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#6869BD] dark:text-[#A8A9FF]">Admin test mode</p>
                       <h3 className="mt-1 text-sm font-bold leading-tight tracking-[-0.025em] text-[#172D29] dark:text-white">Preview as participant</h3>
-                      <p className="mt-1.5 text-[10.5px] leading-[1.55] text-[#77818D] dark:text-[#B4B5C8]">Run a practice session to check the participant experience before the competition.</p>
+                      <p className="mt-1.5 text-[10.5px] leading-[1.55] text-[#77818D] dark:text-[#B4B5C8]">Run a practice session to check the participant experience before the challenge opens.</p>
                     </div>
                   </div>
                   <button
@@ -226,7 +226,7 @@ export const QuizDetailsView: React.FC = () => {
                   </button>
                   <p className="mt-2 flex items-start gap-1.5 text-[9.5px] leading-[1.55] text-[#89919C] dark:text-[#A5A7BC]">
                     <Lock className="mt-px h-3 w-3 shrink-0" />
-                    Admin-only simulation. No official attempt, score, ranking or competition statistics.
+                    Admin-only simulation. It does not create an official attempt, score, ranking or challenge statistics.
                   </p>
                 </section>
               )}
@@ -237,7 +237,7 @@ export const QuizDetailsView: React.FC = () => {
                   className="flex w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200"
                 >
                   <Trophy className="h-4 w-4" />
-                  View Verified Rankings
+                  View verified results
                 </button>
               ) : isRegistered ? (
                 <div className="space-y-2.5">
@@ -252,7 +252,7 @@ export const QuizDetailsView: React.FC = () => {
                       className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23443D] dark:bg-[#F3B76B] dark:text-[#172D29]"
                     >
                       <Trophy className="h-4 w-4" />
-                      View Your Submitted Result
+                      View your submitted result
                     </button>
                   ) : quiz.status === 'LIVE' ? (
                     <button
@@ -261,11 +261,11 @@ export const QuizDetailsView: React.FC = () => {
                       className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23443D] dark:bg-[#F3B76B] dark:text-[#172D29]"
                     >
                       <Play className="h-4 w-4" />
-                      Start Live Quiz
+                      Start live challenge
                     </button>
                   ) : (
                     <div className="rounded-lg border border-neutral-200 px-4 py-3 text-center text-xs text-neutral-500 dark:border-neutral-800">
-                      Your place is reserved. The competition has not started yet.
+                      Your place is reserved. The challenge has not started yet.
                     </div>
                   )}
                 </div>
@@ -293,7 +293,7 @@ export const QuizDetailsView: React.FC = () => {
                         }`}
                       >
                         {isHostOwnQuiz
-                          ? 'Host Cannot Register in Own Quiz'
+                          ? 'Hosts cannot register for their own challenge'
                           : quiz.entryFeeMinor === 0
                             ? (registrationSubmitting ? 'Confirming Registration…' : 'Register for Free')
                             : 'Paid Entry Coming Soon'}
@@ -313,7 +313,7 @@ export const QuizDetailsView: React.FC = () => {
                       className="flex w-full items-center justify-center gap-2 rounded-lg border border-neutral-200 px-4 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-900"
                     >
                       <Play className="h-3.5 w-3.5" />
-                      Preview Quiz
+                      Preview challenge
                     </button>
                   )}
                 </>
