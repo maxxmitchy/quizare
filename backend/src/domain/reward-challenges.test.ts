@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   REWARD_WINNER_RULE,
+  allocateRewardAcceptanceOrdinal,
   canAcceptRewardQualifier,
   canRefundReward,
   canSettleRewardPayout,
@@ -78,6 +79,26 @@ describe("Reward Challenge domain foundation", () => {
     assert.equal(validateRewardChallengeConfig({ ...config(), endsAtMs: 2_000 }, 1_000).ok, false);
     assert.equal(validateRewardChallengeConfig({ ...config(), quizId: "../bad" }, 1_000).ok, false);
     assert.equal(validateRewardChallengeConfig({ ...config(), winnerRule: "HIGHEST_SCORE" }, 1_000).ok, false);
+  });
+
+  it("allocates server acceptance ordinals only for final submissions in funded active challenges", () => {
+    const base = {
+      challengeType: "REWARD",
+      challengeStatus: "LIVE",
+      fundingStatus: "VERIFIED",
+      endsAtMs: 5_000,
+      acceptedSubmissionCount: 7,
+      isAdminPreview: false,
+      isFinalSubmission: true,
+      acceptedAtMs: 4_000,
+    };
+    assert.equal(allocateRewardAcceptanceOrdinal(base), 8);
+    assert.equal(allocateRewardAcceptanceOrdinal({ ...base, isFinalSubmission: false }), null);
+    assert.equal(allocateRewardAcceptanceOrdinal({ ...base, isAdminPreview: true }), null);
+    assert.equal(allocateRewardAcceptanceOrdinal({ ...base, fundingStatus: "PENDING" }), null);
+    assert.equal(allocateRewardAcceptanceOrdinal({ ...base, challengeStatus: "AWAITING_FUNDING" }), null);
+    assert.equal(allocateRewardAcceptanceOrdinal({ ...base, acceptedAtMs: 5_001 }), null);
+    assert.equal(allocateRewardAcceptanceOrdinal({ ...base, acceptedSubmissionCount: Number.NaN }), null);
   });
 
   it("requires every question to be answered correctly for a perfect score", () => {
