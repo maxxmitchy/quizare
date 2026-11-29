@@ -114,6 +114,7 @@ describe("QUIZARE API foundation", () => {
     const rewardBeneficiary = await request(app).post("/v1/quizzes/quiz_test/reward-payout/beneficiary").send({});
     const rewardPayoutRelease = await request(app).post("/v1/quizzes/quiz_test/reward-payout/release").send({});
     const rewardPayoutRequery = await request(app).post("/v1/quizzes/quiz_test/reward-payout/requery").send({});
+    const adminRewardPayouts = await request(app).get("/v1/admin/reward-payouts");
     const create = await request(app).post("/v1/quizzes").send({});
     assert.equal(mine.status, 401);
     assert.equal(directory.status, 401);
@@ -136,6 +137,7 @@ describe("QUIZARE API foundation", () => {
     assert.equal(rewardBeneficiary.status, 401);
     assert.equal(rewardPayoutRelease.status, 401);
     assert.equal(rewardPayoutRequery.status, 401);
+    assert.equal(adminRewardPayouts.status, 401);
     assert.equal(create.status, 401);
   });
 
