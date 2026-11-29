@@ -259,3 +259,37 @@ The 24-hour age indicator is an advisory operational review prompt, not a contra
 ### Phase 6D–6F implementation boundary
 
 These workspaces improve case handling, traceability and operator visibility; they do not establish external alert delivery, an evidence-upload/retention service, a legally approved dispute policy, a provider settlement SLA or live-money readiness. Those dependencies remain part of production-readiness approval.
+
+
+## Regression and security audit — 29 November 2026
+
+The post-Phase-6 review covered the Reward Challenge lifecycle and its privileged boundaries: creator funding, exact provider verification, winner claims, beneficiary verification, administrator payout, independent refund confirmation, campaign oversight, financial reconciliation, disputes/appeals, audit history and obligation monitoring.
+
+### Controls confirmed in source review
+
+- New Reward Challenge creation/activation is opt-in and restricted to development, test and staging. Production fails closed.
+- The TransactPay client is sandbox-only; live mode is rejected independently of the feature flag.
+- Funding requires a persisted attempt, idempotency key and server-to-server verification of merchant reference, amount and NGN currency. Unknown outcomes lock replacement attempts pending reconciliation.
+- Payout requires a confirmed winner, verified full funding and verified beneficiary. Provider acceptance remains PROCESSING; only an exact provider requery can mark PAID. Unknown outcomes are not retried.
+- Refunds require the expiry/no-winner/scoring gates, one persisted refund intent and independent second-administrator evidence confirmation. Provider acknowledgement is not settlement.
+- Private beneficiary, payout, refund, dispute and decision-history collections are denied to browser Firestore clients.
+- New administration endpoints require verified authentication and administrator claims. Dispute decisions exclude the submitter, creator, moderator and reviewer.
+- Audit and operational dashboards are read-only; no provider retry, automatic settlement, account suspension or financial mutation is performed by the monitoring views.
+
+### Additional regression coverage added
+
+The Auth emulator suite now exercises dispute submission with opaque evidence references, rejection of arbitrary URLs, administrator-only dispute queues, creator/reviewer conflict rejection, independent decision recording, participant-only case history, one-time appeal enforcement and administrator authorization for the 6E/6F oversight endpoints. Cleanup removes dispute decision subcollections after the tests.
+
+This additional coverage has been committed, but the expanded suite must be rerun locally before its result is considered verified.
+
+### Remaining findings and release blockers
+
+1. **No authenticated TransactPay webhook verification:** provider webhook events remain untrusted. Written signature/authentication details and test vectors are required before a webhook can affect financial state.
+2. **No production merchant contract confirmation:** checkout response fields, payout status finality, refund identifier/requery semantics, refund idempotency and merchant eligibility still require written confirmation and sandbox proof.
+3. **No real merchant-account end-to-end smoke test:** current lifecycle integration tests use deterministic mocked provider responses and Firebase emulators.
+4. **No production Cloud Run scheduler:** expiry remains administrator-triggered until billing, runtime identity, scheduler authorization and deployment are approved.
+5. **Monitoring infrastructure is not proven deployed:** Terraform defines uptime/readiness checks and alert policies, but a reviewed plan/apply, verified notification channel and delivered test alert are still required. The application-level 24-hour follow-up indicator is not external alert delivery.
+6. **Evidence storage/retention is reference-only:** disputes do not yet have a dedicated private evidence upload, malware scanning, retention schedule or legal-hold workflow.
+7. **CI runner execution is currently unreliable:** recent GitHub Actions jobs were created with runner ID 0 and no executed steps. Local verification is required; those workflow failures must not be mistaken for code test failures.
+
+**Audit disposition: application controls remain sandbox-only and production remains NO-GO for public Reward Challenge activation and live money movement.** Do not weaken the production feature flag or live-money guard to bypass any of these requirements.
