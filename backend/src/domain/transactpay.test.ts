@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { generateKeyPairSync } from "node:crypto";
+import { generateKeyPairSync, privateDecrypt, constants } from "node:crypto";
 import { describe, it } from "node:test";
 import {
   TRANSACTPAY_API_BASE_URL,
@@ -68,10 +68,12 @@ describe("TransactPay provider contract", () => {
     });
     const encrypted = encryptTransactPayPayload({ hello: "QUIZARE" }, publicKey);
     assert.ok(/^[A-Za-z0-9+/]+=*$/.test(encrypted));
+    const decrypted = privateDecrypt({
+      key: privateKey,
+      padding: constants.RSA_PKCS1_PADDING,
+    }, Buffer.from(encrypted, "base64")).toString("utf8");
+    assert.deepEqual(JSON.parse(decrypted), { hello: "QUIZARE" });
     assert.throws(() => encryptTransactPayPayload({ hello: "QUIZARE" }, "not-a-key"));
-    // Round-trip is intentionally not tested here: the provider uses public-key encryption;
-    // this assertion protects the documented RSA ciphertext contract and key validation.
-    assert.ok(privateKey.includes("BEGIN PRIVATE KEY"));
   });
 
   it("builds an NGN bank payout payload in naira, not kobo", () => {
