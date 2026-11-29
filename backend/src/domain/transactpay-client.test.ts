@@ -70,6 +70,9 @@ describe("TransactPay sandbox HTTP client", () => {
     assert.equal(requestedUrl, "https://payment-api-service.transactpay.ai/payment/order/status");
     assert.equal(typeof requestBody.data, "string");
     assert.equal(result.status, "PAID");
+    assert.equal(result.clientReference, payout.clientReference);
+    assert.equal(result.amountMinor, payout.amountMinor);
+    assert.equal(result.currency, "NGN");
     assert.equal(result.amountMinor, 250_000);
     assert.equal(result.currency, "NGN");
   });
@@ -151,7 +154,7 @@ describe("TransactPay sandbox HTTP client", () => {
       apiKey = new Headers(init?.headers).get("api-key") ?? "";
       return new Response(JSON.stringify({
         status: true, code: "00",
-        data: { clientReference: payout.clientReference, providerReference: "PGW-PAYOUT-123456789", status: "Successful" },
+        data: { clientReference: payout.clientReference, providerReference: "PGW-PAYOUT-123456789", amount: 2500, currency: "NGN", status: "Successful" },
       }), { status: 200, headers: { "Content-Type": "application/json" } });
     });
     const result = await client.requeryPayout(payout.clientReference);
