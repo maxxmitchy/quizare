@@ -17,6 +17,7 @@ import { questionBankRouter } from "./routes/question-bank.js";
 import { questionTaxonomyRouter } from "./routes/question-taxonomy.js";
 import { masterQuestionsRouter } from "./routes/master-questions.js";
 import { rewardFundingRouter } from "./routes/reward-funding.js";
+import { rewardPayoutRouter } from "./routes/reward-payouts.js";
 
 export type AppDependencies = {
   firestoreReadinessProbe?: FirestoreReadinessProbe;
@@ -154,6 +155,7 @@ export function mountQuizareApi(
   app.use("/v1/question-taxonomy", questionTaxonomyRouter);
   app.use("/v1/master-questions", masterQuestionsRouter);
   app.use("/v1", rewardFundingRouter);
+  app.use("/v1", rewardPayoutRouter);
 
   const apiNotFoundHandler: RequestHandler = (_req, res) => {
     res.status(404).json({ error: { code: "NOT_FOUND", message: "The requested API route does not exist." } });
