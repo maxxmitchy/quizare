@@ -1,0 +1,154 @@
+# Reward Challenge production-readiness audit
+
+**Audit status: NO-GO for public production activation and live money movement.**
+
+This document is the operational release gate for QUIZARE Reward Challenges. It does not certify the payment provider, merchant account, legal structure or regulatory treatment. The current implementation remains a controlled non-production sandbox workflow.
+
+## Phase 5I audit scope
+
+The audit covers the full creator-funded lifecycle:
+
+1. Draft creation and independent reviewer/moderator approval.
+2. Funding checkout, idempotency and server-to-server verification.
+3. Participation window, server acceptance order and final scoring.
+4. First-perfect-score candidate selection and moderator verification.
+5. Winner beneficiary verification and one-time payout intent.
+6. Provider payout requery and settlement.
+7. Expiry, no-winner refund intent and independent refund reconciliation.
+8. Firestore isolation, authenticated API boundaries, audit trail and operational limits.
+
+## Current code-level safeguards
+
+### Rollout and production kill switch
+
+- `QUIZARE_REWARD_CHALLENGES_ENABLED` defaults to `false`.
+- New Reward Challenge creation, new funding checkout and moderator activation require explicit opt-in.
+- The opt-in is accepted only when `NODE_ENV` is `development`, `test` or `staging`; missing or unknown runtime environments fail closed.
+- `NODE_ENV=production` cannot create or activate new Reward Challenges, even if the opt-in is accidentally set to `true`.
+- Existing obligations can still be reconciled and settled through the protected administrative routes; disabling new rollout must not strand already funded obligations.
+- The TransactPay adapter independently rejects `TRANSACTPAY_MODE=live` and `TRANSACTPAY_LIVE_MONEY_ENABLED=true`.
+
+For controlled sandbox testing, set `QUIZARE_REWARD_CHALLENGES_ENABLED=true` only in a dedicated non-production environment. Keep it false in production.
+
+### Participation and expiry consistency
+
+- Reward participation requires verified funding, a LIVE or WINNER_PENDING_VERIFICATION reward state, and a server time no later than the configured close time.
+- The same gate is applied when starting an attempt, loading a question, submitting an answer and auto-starting a scheduled quiz.
+- A provisional winner does not close the reward window early; later perfect-score candidates remain eligible until the published deadline.
+- Expiry waits until every server-accepted final submission has completed scoring.
+- Expiry closes the parent quiz as COMPLETED as well as marking the reward EXPIRED.
+- When a winner is still awaiting moderator review at the close time, the parent quiz closes but the reward remains WINNER_PENDING_VERIFICATION.
+- A missing claim with orphan candidate records is protected from refund. A reserved/awaiting-review/confirmed/settled claim is never treated as a no-winner refund.
+- The refund path rechecks the parent quiz, challenge state, claim state, verified funding provider, full amount, NGN currency and scoring counters in a trusted transaction.
+
+### Financial controls
+
+- Funding is verified server-to-server against exact merchant reference, processor reference, amount and currency.
+- Payout intent is persisted before provider submission; one deterministic payout record exists per challenge.
+- Provider payout acceptance is PROCESSING, not PAID. Only exact provider requery can settle the claim.
+- Unknown payout outcomes are not blindly retried.
+- Refund intent is persisted before provider submission; one deterministic refund record exists per challenge.
+- Provider refund acknowledgement is REFUND_PENDING, not REFUNDED.
+- Unknown refund outcomes require reconciliation; duplicate calls never submit a second provider refund.
+- Final refund settlement requires provider evidence and a different administrator from the requester. A challenge creator who also has administrator privileges cannot request or confirm their own refund.
+- Funding, payout, refund and private beneficiary ledgers are backend-only in Firestore rules.
+- Public APIs expose masked beneficiary information and do not expose original funding references or full bank account numbers.
+
+## Release decision matrix
+
+| Area | Current state | Production decision |
+|---|---|---|
+| Reward domain and first-perfect-score rule | Implemented and covered by tests | Ready for continued staging validation |
+| Creator/reviewer/moderator flow | Implemented | New production activation blocked |
+| TransactPay hosted checkout | Sandbox adapter only; response URL shape needs merchant confirmation | No-go |
+| Funding verification | Server-to-server lookup and exact matching | Sandbox only |
+| Winner selection and FairPlay review | Server ordinal, candidate retention, moderator decision | Staging validation required |
+| Beneficiary verification | Sandbox name enquiry; response/encryption contract needs merchant confirmation | No-go |
+| Payout initiation and requery | Sandbox only; provider response semantics need merchant confirmation | No-go |
+| Refund request | Sandbox only; original reference semantics need confirmation | No-go |
+| Refund retrieval | Public docs describe list/detail endpoints but examples conflict on host and auth scheme | Manual independent evidence only |
+| Webhooks | Parser classifies payloads but does not authenticate signatures | Do not use for money state |
+| Legal/compliance | External sign-off not recorded in repository | No-go |
+| Operations | Manual runbook below; scheduled expiry and pagination outstanding | Controlled pilot only |
+
+## TransactPay contract confirmations required
+
+Before any production adapter can be approved, obtain written confirmation from the merchant/account team and test the same contracts against the account's sandbox:
+
+1. **Hosted checkout:** exact create-order response field containing the checkout URL; order reference and processor-reference meanings.
+2. **Funding status:** exact terminal success/failure values, amount/currency fields and stable references.
+3. **Beneficiary name enquiry:** encryption envelope, required headers, bank-code format and returned account identity fields.
+4. **Payout:** initiation response identity, payout requery endpoint/authentication, exact client/provider reference mapping, finality of Successful/Failed and reversal handling.
+5. **Refund request:** whether the `reference` field must be the merchant order reference, processor/payment reference or provider transaction ID; exact amount semantics; whether full refunds are supported for this merchant account.
+6. **Refund retrieval:** the public Refunds guide documents `GET /refund` and `GET /refund/:id`, but its examples use `payment-api-service.transactpay.ai` for creation and `api.transactpay.co` for retrieval, with different authentication header conventions. It does not clearly establish which ID is returned by the create-refund response for the detail endpoint. Confirm the actual host, authentication header, filter key, identifier mapping and terminal statuses for this merchant account.
+7. **Webhooks:** signature header, signing algorithm, raw-body/canonicalization rules, replay protection, timestamp tolerance and provider test vectors for collection, payout and refund events.
+8. **Idempotency:** provider-side duplicate/refund behaviour and whether an idempotency key is supported. QUIZARE must retain its own intent-before-call and no-blind-retry guarantees regardless.
+
+Do not infer a production contract from an HTTP 200, a queued response, a sample response from another product/host or an unsigned webhook.
+
+## Non-production sandbox rollout procedure
+
+1. Use a dedicated Firebase project and separate TransactPay Test credentials.
+2. Set `NODE_ENV=staging` (or the approved non-production runtime), `QUIZARE_REWARD_CHALLENGES_ENABLED=true`, `TRANSACTPAY_ENABLED=true`, and `TRANSACTPAY_MODE=sandbox`.
+3. Store public, secret and encryption keys only in a protected backend secret store. Never use Vite-prefixed variables, browser storage, committed files or chat.
+4. Restrict CORS to the staging application origin and configure the HTTPS Creator Studio return URL.
+5. Verify the provider's exact sandbox responses using test-only values. Keep webhook callbacks disabled as a source of financial state until signatures are verifiable.
+6. Exercise one complete test challenge: fund, verify, activate, participate, score, review a winner, verify beneficiary, initiate payout, requery to terminal state.
+7. Exercise a second challenge with no perfect score: expire after all accepted scoring is complete, request a refund, reconcile it, and confirm it using a different administrator.
+8. Exercise negative cases: duplicate requests, timeouts, mismatched amount/currency/reference, scoring delay, orphan candidates, creator/admin conflict, suspended accounts, missing provider fields and Firestore client access.
+9. Keep all evidence sanitized. Do not store full account numbers or secrets in tickets, logs or test reports.
+
+## Operator runbook
+
+### Funding is pending or ambiguous
+
+- Do not ask the creator to start another checkout.
+- Locate the persisted funding attempt and merchant reference.
+- Use the authenticated creator verification flow or the provider dashboard/status lookup.
+- Confirm exact amount, currency, merchant reference and processor reference.
+- If any field is absent or mismatched, leave the attempt in reconciliation and escalate to the payment operator.
+
+### Winner is awaiting verification
+
+- Wait until all accepted final submissions have scored.
+- Review candidates in server-accepted order and inspect FairPlay evidence.
+- Record an evidence-based moderation decision.
+- If disqualified, confirm that the next eligible candidate is promoted. Do not manually edit claim documents.
+
+### Payout is pending or uncertain
+
+- Never release a second payout.
+- Requery the exact persisted client reference.
+- Match client reference, provider reference, amount and currency.
+- If the provider cannot produce an exact match, leave the record in reconciliation and escalate.
+
+### No-winner refund
+
+- Run the expiry sweep; inspect its counts.
+- Confirm the parent quiz is COMPLETED, reward is EXPIRED, all accepted submissions are scored, funding is exactly verified and claim is OPEN.
+- Request the refund once. A queued/acknowledged response is not settlement.
+- If the outcome is unknown, do not retry. Obtain provider evidence.
+- A second administrator, who is not the requester and is not the challenge creator, must independently verify the provider evidence before marking REFUNDED.
+- Retain the provider evidence reference and a substantive note in the audit trail.
+
+## Known operational limits and follow-up work
+
+- Expiry sweep scans at most 100 Reward Challenge documents per invocation and is administrator-triggered; it is not scheduled.
+- Refund and payout queues currently inspect at most 100 challenges; cursor pagination and ordering are required before meaningful scale.
+- Winner review currently queries at most 450 candidate records; pagination and a scalable scoring-completion strategy are required before high-volume deployment.
+- Refund settlement is manual because the provider's retrieval contract is not yet confirmed.
+- No authenticated webhook event can currently change funding, payout or refund state.
+- Provider-specific sandbox smoke testing with the actual merchant account has not been completed by repository tests.
+- Legal/compliance sign-off, support escalation contacts, customer disclosures, KYC/AML/tax handling, fee allocation, chargeback/reversal procedures and a documented incident owner must be completed before public money movement.
+
+## Required approvals before a live-money release
+
+- TransactPay confirms the business use case and enables the merchant account for NGN collections, payouts and refunds.
+- Provider contracts above are confirmed and tested with the merchant account.
+- Nigerian legal/compliance review is completed and recorded.
+- Operational owner and escalation path are assigned.
+- Production secrets are stored in a managed secret service with least-privilege access and rotation.
+- A separate, reviewed release removes the current live-money hard block; this must not be done by changing environment variables alone.
+- Feature rollout is explicitly approved, monitored and reversible.
+
+**Until every required approval is recorded, production Reward Challenge creation and activation remain disabled.**
