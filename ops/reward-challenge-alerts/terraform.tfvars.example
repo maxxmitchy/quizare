@@ -1,0 +1,11 @@
+project_id = "quizare-prod"
+api_region = "europe-west3"
+api_service_name = "quizare-api"
+# Create and verify an operator-owned notification channel in Cloud Monitoring first.
+notification_channel_ids = [
+  "projects/quizare-prod/notificationChannels/REPLACE_WITH_VERIFIED_CHANNEL_ID"
+]
+# Defaults: sustained 5xx rate > 0.05 requests/second for 5 minutes;
+# successful-request p95 latency > 2,500 ms for 10 minutes.
+five_xx_rate_threshold_per_second = 0.05
+p95_latency_threshold_ms = 2500
