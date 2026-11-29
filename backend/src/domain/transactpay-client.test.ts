@@ -55,6 +55,66 @@ describe("TransactPay sandbox HTTP client", () => {
     assert.equal(result.checkoutUrl, "https://checkout.transactpay.ai/session/abc");
   });
 
+  it("verifies a funding order through the encrypted server-to-server status endpoint", async () => {
+    let requestedUrl = "";
+    let requestBody: Record<string, unknown> = {};
+    const client = new TransactPaySandboxClient(env, async (input, init) => {
+      requestedUrl = String(input);
+      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({
+        status: "success", statusCode: "00",
+        data: { order: { reference: order.reference, processorReference: "TRNPAY-123456789", amount: 2_500, currency: "NGN", status: "Successful" } },
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    const result = await client.verifyFundingOrder(order.reference);
+    assert.equal(requestedUrl, "https://payment-api-service.transactpay.ai/payment/order/status");
+    assert.equal(typeof requestBody.data, "string");
+    assert.equal(result.status, "PAID");
+    assert.equal(result.amountMinor, 250_000);
+    assert.equal(result.currency, "NGN");
+  });
+
+  it("verifies a Nigerian payout beneficiary before a payout can be built", async () => {
+    let requestBody: Record<string, unknown> = {};
+    let encryptionHeader = "";
+    const client = new TransactPaySandboxClient(env, async (_input, init) => {
+      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      encryptionHeader = new Headers(init?.headers).get("encryption") ?? "";
+      return new Response(JSON.stringify({
+        status: "success", statusCode: "00",
+        data: { accountNumber: "0123456789", bankCode: "000033", accountName: "Ada Okafor" },
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    const result = await client.verifyPayoutBeneficiary({ accountNumber: "0123456789", bankCode: "000033" });
+    assert.equal(typeof requestBody.data, "string");
+    assert.equal(encryptionHeader, "RSA");
+    assert.equal(result.accountName, "Ada Okafor");
+  });
+
+  it("requests a full/partial refund in naira and records it as pending, not completed", async () => {
+    let apiKey = "";
+    let requestBody: Record<string, unknown> = {};
+    const client = new TransactPaySandboxClient(env, async (_input, init) => {
+      apiKey = new Headers(init?.headers).get("api-key") ?? "";
+      requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(JSON.stringify({
+        status: true,
+        data: { transaction: { reference: "refund_123456789" }, status: "pending" },
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    const result = await client.requestRefund({
+      originalProviderReference: "TRNPAY-123456789",
+      amountMinor: 250_000,
+      currency: "NGN",
+      reason: "Reward challenge expired without a winner",
+    });
+    assert.equal(apiKey, "sandbox-secret-key");
+    assert.equal(requestBody.reference, "TRNPAY-123456789");
+    assert.equal(requestBody.Amount, "2500.00");
+    assert.equal(result.status, "REFUND_PENDING");
+    assert.equal(result.refundReference, "refund_123456789");
+  });
+
   it("does not mistake a payout initiation acknowledgement for settlement", async () => {
     const client = new TransactPaySandboxClient(env, async (_input, init) => {
       const payload = JSON.parse(String(init?.body)) as { payoutDetails: Array<{ amount: number; creditCurrency: string }> };
