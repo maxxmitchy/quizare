@@ -62,6 +62,7 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(result.quiz.rewardChallenge?.winnerRule, "FIRST_PERFECT_SCORE");
     assert.equal(result.quiz.rewardChallenge?.fundingStatus, "PENDING");
     assert.equal(result.quiz.rewardChallenge?.acceptedSubmissionCount, 0);
+    assert.equal(result.quiz.rewardChallenge?.scoredSubmissionCount, 0);
     assert.equal(result.quiz.rewardChallenge?.status, "AWAITING_REVIEW");
   });
 
