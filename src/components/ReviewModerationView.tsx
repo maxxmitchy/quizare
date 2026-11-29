@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -42,6 +42,8 @@ export const ReviewModerationView: React.FC = () => {
   const [rewardWorkspaces, setRewardWorkspaces] = useState<Record<string, ApiResultReviewWorkspace>>({});
   const [rewardReviewNotes, setRewardReviewNotes] = useState<Record<string, string>>({});
   const [rewardReviewBusy, setRewardReviewBusy] = useState<string | null>(null);
+  const showToastRef = useRef(showToast);
+  useEffect(() => { showToastRef.current = showToast; }, [showToast]);
 
   const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
   const isGlobalModerator = isAdmin || (currentUser?.roles.includes('MODERATOR') ?? false);
@@ -111,10 +113,10 @@ export const ReviewModerationView: React.FC = () => {
         if (active) setRewardWorkspaces(Object.fromEntries(entries));
       })
       .catch((error: unknown) => {
-        if (active) showToast(error instanceof Error ? error.message : 'Unable to load Reward Challenge winner review.', 'error');
+        if (active) showToastRef.current(error instanceof Error ? error.message : 'Unable to load Reward Challenge winner review.', 'error');
       });
     return () => { active = false; };
-  }, [isFirebaseAuthenticated, rewardModerationQuizIds, showToast]);
+  }, [isFirebaseAuthenticated, rewardModerationQuizIds]);
 
   const handleRewardWinnerDecision = async (quizId: string, decision: 'CONFIRM' | 'DISQUALIFIED') => {
     const note = (rewardReviewNotes[quizId] ?? '').trim();
