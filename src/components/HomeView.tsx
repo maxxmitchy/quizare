@@ -120,7 +120,7 @@ export const HomeView: React.FC = () => {
             <p className="mt-5 max-w-lg text-[13px] leading-6 text-white/70 sm:text-sm">Learn. Participate. Grow. QUIZARE brings professionals together through knowledge challenges, shared learning and meaningful recognition. Starting with pharmacy, and built to grow across professions.</p>
             <div className="mt-9 flex flex-wrap gap-3">
               <button type="button" onClick={() => navigate('discover')} className="inline-flex h-13 items-center gap-3 rounded-xl bg-[#F3B76B] px-6 text-sm font-bold text-[#172D29] shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-[#F8C987]"><Play className="h-4 w-4 fill-current" />Explore challenges <ArrowRight className="h-4 w-4" /></button>
-              <button type="button" onClick={() => currentUser ? navigate('dashboard') : setAuthModalOpen(true)} className="inline-flex h-13 items-center rounded-xl border border-white/20 px-5 text-sm font-bold text-white transition hover:bg-white/10">{currentUser ? 'My Dashboard' : 'Join QUIZARE'}</button>
+              <button type="button" onClick={() => currentUser ? navigate('dashboard') : setAuthModalOpen(true)} className="inline-flex h-13 items-center rounded-xl border border-white/20 px-5 text-sm font-bold text-white transition hover:bg-white/10">{currentUser ? 'My Activity' : 'Join QUIZARE'}</button>
             </div>
             <div className="mt-12 flex flex-wrap gap-x-8 gap-y-3 border-t border-white/10 pt-5">
               <div><p className="font-display text-2xl font-bold tabular-nums">{liveCount}</p><p className="mt-0.5 type-eyebrow text-white/45">Live now</p></div>
@@ -139,7 +139,7 @@ export const HomeView: React.FC = () => {
       </section>
 
       <section className="mx-auto max-w-[1240px] space-y-10 px-5 py-16 sm:px-8 lg:px-10 lg:py-20">
-        <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">Explore the community</p><h2 className="mt-2 type-section-title">Knowledge worth engaging with.</h2></div><button type="button" onClick={() => navigate('discover')} className="inline-flex items-center gap-2 text-xs font-bold text-[#8A592A] hover:gap-3 dark:text-[#F3B76B]">Explore all <ArrowRight className="h-4 w-4" /></button></div>
+        <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">Explore professional knowledge</p><h2 className="mt-2 type-section-title">Knowledge worth engaging with.</h2></div><button type="button" onClick={() => navigate('discover')} className="inline-flex items-center gap-2 text-xs font-bold text-[#8A592A] hover:gap-3 dark:text-[#F3B76B]">Explore all <ArrowRight className="h-4 w-4" /></button></div>
         {challenges.length ? <div className="grid gap-3 lg:grid-cols-2">{challenges.map((quiz) => <HomeChallengeCard key={quiz.id} quiz={quiz} onOpen={() => navigate('quiz-details', quiz.id)} />)}</div> : <FeaturedQuizCard quiz={null} onOpen={(quizId) => navigate('quiz-details', quizId)} onBrowse={() => navigate('discover')} compact />}
       </section>
 
