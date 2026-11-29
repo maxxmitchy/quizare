@@ -273,7 +273,19 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/confirm", async (r
         throw Object.assign(new Error("The refund records could not be found."), { status: 404, code: "REWARD_REFUND_NOT_FOUND" });
       }
       const refund = refundSnapshot.data() as RewardRefundLedgerRecord;
+      const funding = fundingSnapshot.data()!;
+      const quiz = quizSnapshot.data()!;
       if (refund.status === "REFUNDED") return { duplicate: true, refund };
+      if (quiz.challengeType !== "REWARD" || refund.quizId !== quizId
+        || refund.provider !== "TRANSACTPAY"
+        || !["REFUND_PENDING", "RECONCILIATION_REQUIRED"].includes(String(funding.status))
+        || funding.status !== quiz.rewardChallenge?.fundingStatus
+        || funding.providerReference !== refund.originalProviderReference
+        || Number(funding.amountMinor) !== refund.amountMinor
+        || funding.currency !== refund.currency
+        || quiz.rewardChallenge?.status !== "REFUND_PENDING") {
+        throw Object.assign(new Error("The refund, funding and challenge records do not reconcile to the same pending obligation."), { status: 409, code: "REWARD_REFUND_RECORD_MISMATCH" });
+      }
       const confirmed = confirmRewardRefundWithEvidence(refund, {
         administratorId: uid, evidenceReference, note, nowMs: Date.now(),
       });
