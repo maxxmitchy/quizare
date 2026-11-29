@@ -158,3 +158,19 @@ This is still a sandbox control path, not a live payout service. TransactPay's p
 The participant profile now shows Reward Challenges for which the signed-in participant is the confirmed winner. The winner can submit a six-digit Nigerian bank code and 10-digit account number, request TransactPay name enquiry, and see only the verified account name and final four digits. The full account number is not rendered back into the browser.
 
 The administrator console includes a dedicated Reward payouts workspace. It lists confirmed reward obligations, funding and beneficiary readiness, masked account details, and payout state. Administrators can explicitly release one full reward or requery an existing provider transfer. A winner cannot release their own payout, even if their account also has an administrator claim. The queue is limited to the most recent 100 Reward Challenge documents returned by the backend query; operational pagination is a later scale improvement.
+
+
+### Phase 5G — Financial lifecycle verification
+
+The backend test suite now includes a deterministic sandbox lifecycle integration test that drives the actual TransactPay HTTP client with controlled provider responses through checkout creation, exact funding lookup, beneficiary name enquiry, payout initiation, and payout requery. It asserts that provider acceptance remains PROCESSING and that only an exact server-to-server settlement lookup can produce PAID.
+
+Additional coverage includes:
+- Funding amount, currency, merchant-reference and provider-reference mismatches remain in reconciliation.
+- Previously ambiguous funding attempts can be resolved by a later definitive provider lookup. Both PENDING and RECONCILIATION_REQUIRED parent funding states remain eligible for that lookup; VERIFIED and FAILED do not.
+- Winner confirmation, verified funding and beneficiary verification are all mandatory before payout preparation.
+- Payout identity is deterministic per challenge, preventing a second independent payout obligation.
+- Unknown payout outcomes remain RECONCILIATION_REQUIRED; the system does not blindly retry.
+- Payout settlement requires exact client reference, provider reference, amount and currency. A mismatch does not overwrite an already stored provider reference.
+- Firebase Auth emulator coverage verifies that only the confirmed winner or an administrator can read payout status, only administrators can read the payout queue, and full bank-account numbers are not returned by either endpoint.
+
+These tests use mocked TransactPay sandbox responses and Firebase emulators; they do not move money or certify the merchant account's live behaviour. TransactPay webhook events remain untrusted until the provider documents and supplies a verifiable signature contract. Live funding and payout remain disabled.
