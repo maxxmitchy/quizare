@@ -108,6 +108,8 @@ describe("QUIZARE API foundation", () => {
     const appeal = await request(app).post("/v1/results/attempts/attempt_test/appeal").send({ reason: "I would like this reviewed." });
     const myResults = await request(app).get("/v1/results/mine");
     const updateQuestionSet = await request(app).patch("/v1/quizzes/quiz_test/questions").send({ questions: [] });
+    const rewardCheckout = await request(app).post("/v1/quizzes/quiz_test/reward-funding/checkout").set("Idempotency-Key", "attempt_key_123456").send({});
+    const rewardVerify = await request(app).post("/v1/quizzes/quiz_test/reward-funding/attempts/attempt_123/verify").send({});
     const create = await request(app).post("/v1/quizzes").send({});
     assert.equal(mine.status, 401);
     assert.equal(directory.status, 401);
@@ -124,6 +126,8 @@ describe("QUIZARE API foundation", () => {
     assert.equal(appeal.status, 401);
     assert.equal(myResults.status, 401);
     assert.equal(updateQuestionSet.status, 401);
+    assert.equal(rewardCheckout.status, 401);
+    assert.equal(rewardVerify.status, 401);
     assert.equal(create.status, 401);
   });
 
