@@ -267,10 +267,13 @@ test("complete free competition lifecycle is trusted, role-separated and publish
     .set(auth(thirdParticipant)).send({ selectedOptionIndex: -1 });
   assert.equal(prematureTimeout.status, 409);
   assert.equal(prematureTimeout.body.error.code, "QUESTION_TIME_REMAINING");
-  // Advance the persisted server-side timer to exercise timeout recovery without
-  // sleeping through the full ten-second integration-test window.
+  // Advance the persisted server-side timer using the actual expiry returned
+  // for this question. The targeted-edit checks above deliberately changed its
+  // per-question timer, so the test must not assume the original ten seconds.
+  const questionDurationMs = Number(thirdQuestion.body.expiresAtMs) - Number(thirdQuestion.body.startedAtMs);
+  assert.ok(Number.isFinite(questionDurationMs) && questionDurationMs >= 5_000);
   await adminDb.collection("quiz_attempts").doc(thirdAttemptId).update({
-    questionStartedAtMs: Date.now() - 10_500,
+    questionStartedAtMs: Date.now() - questionDurationMs - 500,
   });
   const timedOutAnswer = await request(app).post(`/v1/attempts/${thirdAttemptId}/answer`)
     .set(auth(thirdParticipant)).send({ selectedOptionIndex: -1 });
