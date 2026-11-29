@@ -16,7 +16,7 @@ const create = () => {
     fundingStatus: "PENDING", nowMs: 1_000,
   });
   assert.equal(result.ok, true);
-  if (!result.ok) throw new Error(result.message);
+  if (result.ok === false) throw new Error(result.message);
   return result.value;
 };
 
@@ -25,7 +25,7 @@ const checkout = () => {
     checkoutUrl: "https://checkout.transactpay.ai/session/abc", nowMs: 1_100,
   });
   assert.equal(result.ok, true);
-  if (!result.ok) throw new Error(result.message);
+  if (result.ok === false) throw new Error(result.message);
   return result.value;
 };
 
