@@ -1649,7 +1649,8 @@ test("Reward refund ledger is inaccessible to all browser identities", async () 
     const read = await request(app).get(`/v1/admin/reward-refunds`).set(auth(actor));
     if (actor === participant) assert.equal(read.status, 403);
     else assert.equal(read.status, 200);
-    const directRead = await adminDb.collection("reward_refunds").doc(refundId).get();
-    assert.equal(directRead.exists, true);
+    if (actor === administrator) {
+      assert.equal(JSON.stringify(read.body).includes("provider_reference_private"), false);
+    }
   }
 });
