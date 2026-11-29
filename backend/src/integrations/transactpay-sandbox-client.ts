@@ -231,8 +231,10 @@ export class TransactPaySandboxClient {
   }
 
   async requeryPayout(clientReference: string): Promise<{
-    clientReference: string;
+    clientReference: string | null;
     providerReference: string | null;
+    amountMinor: number | null;
+    currency: string | null;
     status: "PROCESSING" | "PAID" | "FAILED" | "UNKNOWN";
     providerResponse: JsonRecord;
   }> {
@@ -254,9 +256,15 @@ export class TransactPaySandboxClient {
       ? "PAID"
       : status === "failed" ? "FAILED"
         : status === "pending" || status === "processing" ? "PROCESSING" : "UNKNOWN";
+    const amountMajor = Number(data.amount);
+    const amountMinor = Number.isFinite(amountMajor) && amountMajor > 0 ? Math.round(amountMajor * 100) : null;
     return {
-      clientReference,
-      providerReference: textValue(data.providerReference, 128) || null,
+      // Never echo the request value as if it came from TransactPay. Exact response
+      // identity and amount matching is required before QUIZARE can mark a payout paid.
+      clientReference: textValue(data.clientReference ?? data.reference, 128) || null,
+      providerReference: textValue(data.providerReference ?? data.payoutReference, 128) || null,
+      amountMinor,
+      currency: textValue(data.currency, 8).toUpperCase() || null,
       status: normalized,
       providerResponse: envelope,
     };
