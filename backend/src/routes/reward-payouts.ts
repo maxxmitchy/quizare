@@ -206,6 +206,9 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/release", async (req, re
       if (!claim || claim.status !== "CONFIRMED" || !claim.confirmedWinnerUserId || !claim.confirmedWinnerAttemptId) {
         throw Object.assign(new Error("A moderator-confirmed winner is required before payout."), { status: 409, code: "REWARD_WINNER_NOT_CONFIRMED" });
       }
+      if (claim.confirmedWinnerUserId === uid) {
+        throw Object.assign(new Error("An administrator cannot release their own Reward Challenge payout."), { status: 403, code: "PAYOUT_CONFLICT_OF_INTEREST" });
+      }
       if (quiz.status !== "COMPLETED" || quiz.rewardChallenge?.status !== "AWARDED"
         || quiz.rewardChallenge?.fundingStatus !== "VERIFIED" || fundingSnapshot.data()?.status !== "VERIFIED"
         || Number(fundingSnapshot.data()?.amountMinor) !== claim.amountMinor
