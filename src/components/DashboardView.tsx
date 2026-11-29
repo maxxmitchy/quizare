@@ -53,7 +53,7 @@ export const DashboardView: React.FC = () => {
           Sign in to view your QUIZARE Dashboard
         </h1>
         <p className="text-sm text-neutral-500 dark:text-neutral-400">
-          Track registered competitions, private invitations, leaderboard placements, and prize ledger activity.
+          Follow your knowledge challenges, participation, verified results and achievements.
         </p>
         <button
           type="button"
@@ -90,7 +90,7 @@ export const DashboardView: React.FC = () => {
       {/* Header & Admin Entry */}
       <div className="flex flex-col gap-5 overflow-hidden rounded-[26px] border border-[#172D29]/10 bg-[#172D29] px-5 py-5 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-6">
         <div>
-          <p className="type-eyebrow text-[#F3B76B]">YOUR GAME</p>
+          <p className="type-eyebrow text-[#F3B76B]">YOUR QUIZARE ACTIVITY</p>
           <h1 className="mt-1.5 font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
             Welcome back, {currentUser.displayName}
           </h1>
@@ -121,8 +121,8 @@ export const DashboardView: React.FC = () => {
           <div className="space-y-1">
             <p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">
               {registeredQuizzes.some((r) => r.id === nextQuiz.id)
-                ? 'Next Registered Competition'
-                : 'Recommended Next Action'}
+                ? 'Next Registered Challenge'
+                : 'Suggested Next Step'}
             </p>
             <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">
               {nextQuiz.title}
@@ -137,7 +137,7 @@ export const DashboardView: React.FC = () => {
               onClick={() => navigate('quiz-details', nextQuiz.id)}
               className="inline-flex items-center gap-1.5 rounded-lg bg-neutral-950 px-4 py-2.5 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950"
             >
-              Open Competition
+              Open Challenge
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -164,13 +164,13 @@ export const DashboardView: React.FC = () => {
         <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-neutral-950 dark:text-white">
-              Your challenges
+              Your participation
             </h2>
             <Calendar className="h-4 w-4 text-neutral-400" />
           </div>
           {registeredQuizzes.length === 0 ? (
             <p className="text-xs text-neutral-500">
-              No challenges yet. Find one and take your place.
+              You haven't joined a challenge yet. Discover a subject and take part.
             </p>
           ) : (
             <div className="divide-y divide-neutral-100 dark:divide-neutral-800">
@@ -200,13 +200,13 @@ export const DashboardView: React.FC = () => {
         <div className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-neutral-950 dark:text-white">
-              Recent finishes
+              Results & recognition
             </h2>
             <Trophy className="h-4 w-4 text-neutral-400" />
           </div>
           {completedEntries.length === 0 && (!progression?.enabled || progression.milestones.length === 0) ? (
             <p className="text-xs text-neutral-500">
-              Your finishes and earned badges will show up here.
+              Your verified results and earned achievements will appear here.
             </p>
           ) : (
             <div className="space-y-3">
