@@ -1327,19 +1327,54 @@ test("trusted draft editing preserves identities, reconciles answer keys and rej
     savedQ3Prompt === "Concurrent proposal B for the new question?",
   );
 
-  await quizRef.update({ status: "SUBMITTED_FOR_REVIEW" });
-  const locked = await patch(creator, 4, [
-    editableQuestion(q3, "A submitted question set must remain locked?", 3),
-    editableQuestion(q2, "The second submitted question must remain locked?", 2),
+  // Owners may revise an already-open competition while it is still more than
+  // 24 hours from its start. The edit must invalidate prior approvals and send
+  // the revised set back through independent review and moderation.
+  await quizRef.update({
+    status: "REGISTRATION_OPEN",
+    reviewerApproved: true,
+    moderatorApproved: true,
+    reviewNote: "Previous independent approval.",
+    moderationNote: "Previous moderation approval.",
+  });
+  const postApprovalEdit = await patch(creator, 4, [
+    editableQuestion(q3, "Owner can revise an approved competition before cutoff?", 3),
+    editableQuestion(q2, "The second approved question can also be revised?", 2),
+  ]);
+  assert.equal(postApprovalEdit.status, 200, JSON.stringify(postApprovalEdit.body));
+  assert.equal(postApprovalEdit.body.questionSetRevision, 5);
+  assert.equal(postApprovalEdit.body.resubmittedForReview, true);
+  const revisedQuiz = (await quizRef.get()).data();
+  assert.equal(revisedQuiz?.status, "SUBMITTED_FOR_REVIEW");
+  assert.equal(revisedQuiz?.reviewerApproved, false);
+  assert.equal(revisedQuiz?.moderatorApproved, false);
+  assert.equal(revisedQuiz?.reviewNote, "");
+  assert.equal(revisedQuiz?.moderationNote, "");
+  assert.equal(revisedQuiz?.questionSetRevision, 5);
+  const revisedReview = await adminDb.collection("quiz_reviews").doc(quizId).get();
+  assert.equal(revisedReview.data()?.decision, "IN_PROGRESS");
+  assert.equal(revisedReview.data()?.questionSetRevision, 5);
+  const revisedModeration = await adminDb.collection("quiz_moderation").doc(quizId).get();
+  assert.equal(revisedModeration.data()?.decision, "RESET_FOR_QUESTION_REVISION");
+  assert.equal(revisedModeration.data()?.questionSetRevision, 5);
+
+  // The same owner becomes read-only once the 24-hour cutoff has been reached.
+  await quizRef.update({ startTimeMs: Date.now() + 24 * 60 * 60 * 1000 - 1000 });
+  const locked = await patch(creator, 5, [
+    editableQuestion(q3, "A question set inside the 24-hour cutoff is locked?", 3),
+    editableQuestion(q2, "The second question is also locked inside the cutoff?", 2),
   ]);
   assert.equal(locked.status, 409);
   assert.equal(locked.body.error.code, "QUESTION_SET_LOCKED");
-  assert.equal((await quizRef.get()).data()?.questionSetRevision, 4);
+  assert.equal((await quizRef.get()).data()?.questionSetRevision, 5);
 
   const editAudit = await adminDb.collection("audit_logs").where("targetId", "==", quizId).get();
   const editEvents = editAudit.docs.filter((doc) => doc.data().action === "QUIZ_QUESTION_SET_UPDATED");
   assert.equal(editEvents.length, 3);
   assert.ok(editEvents.every((doc) => doc.data().actorId === creator.uid));
+  const resubmissionEvents = editAudit.docs.filter((doc) => doc.data().action === "QUIZ_QUESTION_SET_UPDATED_AND_RESUBMITTED");
+  assert.equal(resubmissionEvents.length, 1);
+  assert.equal(resubmissionEvents[0]?.data().actorId, creator.uid);
 });
 
 test("draft editing resolves a fully reviewed and published master question as an immutable quiz snapshot", async () => {
