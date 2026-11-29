@@ -160,7 +160,10 @@ test('Master question import batches and protected row answer keys are server-on
 test('Reward Challenge funding, payout and refund ledgers are inaccessible to browser clients', () => {
   const rules = fs.readFileSync(rulesPath, 'utf8');
   for (const collection of ['reward_payout_private', 'reward_payouts', 'reward_refunds']) {
-    const block = rules.match(new RegExp('match /' + collection + '/\\\\{[^}]+\\\\} \\\\{[\\\\s\\\\S]*?\\\\n    \\\\}'))?.[0] ?? '';
+    const start = rules.indexOf('match /' + collection + '/');
+    assert.notEqual(start, -1);
+    const next = rules.indexOf('\\n    match /', start + 1);
+    const block = rules.slice(start, next === -1 ? rules.length : next);
     assert.match(block, /allow read, write: if false;/);
   }
 });
