@@ -6,7 +6,7 @@ import type { AuditLogEntry } from '../types/domain';
 import { MasterQuestionAdminPanel } from './MasterQuestionAdminPanel';
 import {
   fetchAdminUsers, updateMemberRoles, setMemberSuspension, fetchCategoryProposals, setHomepageFeaturedQuiz,
-  decideCategoryProposal, fetchAdminAuditHistory,
+  decideCategoryProposal,
   fetchAdminTransactions, fetchProgressionRulesets, fetchProgressionAdminStatus, createProgressionRuleset, activateProgressionRuleset, disableProgression, enableProgression, processFinalizedQuizProgression, fetchProgressionAccount, adjustProgressionPoints, reverseProgressionAward,
   fetchAdminRewardPayouts, releaseAdminRewardPayout, requeryAdminRewardPayout,
   fetchAdminRewardRefunds, expireRewardChallenges, releaseAdminRewardRefund, confirmAdminRewardRefund, fetchAdminRewardReconciliation, fetchAdminCampaignOversight,
