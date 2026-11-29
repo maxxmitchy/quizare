@@ -403,7 +403,9 @@ export const ReviewModerationView: React.FC = () => {
                   </p>
                 </div>
                 <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
-                  {quiz.status.replace(/_/g, ' ')}
+                  {quiz.challengeType === 'REWARD' && quiz.rewardChallenge
+                    ? quiz.rewardChallenge.status.replace(/_/g, ' ')
+                    : quiz.status.replace(/_/g, ' ')}
                 </span>
               </div>
 
