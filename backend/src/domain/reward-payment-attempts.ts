@@ -31,6 +31,11 @@ export interface VerifiedFundingLookup {
   currency: string | null;
 }
 
+/** Funding reconciliation must remain retryable after an ambiguous provider lookup. */
+export function canResolveRewardFundingStatus(status: string): boolean {
+  return status === "PENDING" || status === "RECONCILIATION_REQUIRED";
+}
+
 export type PaymentAttemptResult =
   | { ok: true; value: RewardPaymentAttempt; duplicate?: boolean }
   | { ok: false; code: string; message: string };
