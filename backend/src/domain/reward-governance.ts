@@ -29,22 +29,27 @@ export function classifyRewardObligation(input: {
       guidance: "Reconcile the original provider reference and evidence. Do not resubmit the transfer or refund.",
     };
   }
-  if (input.ageMs !== null && input.ageMs >= 24 * 60 * 60 * 1000) {
-    return {
-      attention: "OLDER_THAN_24_HOURS",
-      guidance: "This obligation has had no recorded update for at least 24 hours. Check provider status and document the outcome.",
-    };
-  }
+  const olderThan24Hours = input.ageMs !== null && input.ageMs >= 24 * 60 * 60 * 1000;
   if (input.status === "AWAITING_BENEFICIARY") {
     return {
-      attention: "FOLLOW_UP",
-      guidance: "The winner has not completed beneficiary verification. Follow up through the existing winner workflow; do not mark the obligation paid.",
+      attention: olderThan24Hours ? "OLDER_THAN_24_HOURS" : "FOLLOW_UP",
+      guidance: olderThan24Hours
+        ? "The confirmed winner has not completed beneficiary verification for at least 24 hours. Follow up through the existing winner workflow; do not mark the obligation paid."
+        : "The winner has not completed beneficiary verification. Follow up through the existing winner workflow; do not mark the obligation paid.",
     };
   }
   if (input.status === "AWAITING_ADMIN_RELEASE") {
     return {
-      attention: "FOLLOW_UP",
-      guidance: "A verified beneficiary is ready for administrator review. Release remains manual and separately authorized.",
+      attention: olderThan24Hours ? "OLDER_THAN_24_HOURS" : "FOLLOW_UP",
+      guidance: olderThan24Hours
+        ? "A verified beneficiary has awaited administrator release for at least 24 hours. Review the obligation; release remains manual and separately authorized."
+        : "A verified beneficiary is ready for administrator review. Release remains manual and separately authorized.",
+    };
+  }
+  if (olderThan24Hours) {
+    return {
+      attention: "OLDER_THAN_24_HOURS",
+      guidance: "This provider obligation has had no recorded update for at least 24 hours. Check provider status and document the outcome.",
     };
   }
   return {
