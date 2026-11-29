@@ -842,6 +842,7 @@ quizzesRouter.post("/:quizId/moderation", asyncRoute(async (req, res) => {
     tx.update(ref, {
       status: targetStatus, moderatorApproved: decision === "APPROVED" ? true : quiz.moderatorApproved,
       ...(decision === "REJECTED" ? { reviewerApproved: false } : {}),
+      ...(quiz.challengeType === "REWARD" && decision === "APPROVED" ? { "rewardChallenge.status": "LIVE" } : {}),
       moderationNote: note, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now(),
     });
     tx.set(adminDb.collection("quiz_moderation").doc(ref.id), {
