@@ -113,7 +113,7 @@ describe("TransactPay sandbox HTTP client", () => {
       requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
       return new Response(JSON.stringify({
         status: true,
-        data: { transaction: { reference: "refund_123456789" }, status: "pending" },
+        data: { refundReference: "refund_123456789", transaction: { reference: "TRNPAY-123456789" }, status: "pending" },
       }), { status: 200, headers: { "Content-Type": "application/json" } });
     });
     const result = await client.requestRefund({
@@ -127,6 +127,18 @@ describe("TransactPay sandbox HTTP client", () => {
     assert.equal(requestBody.Amount, "2500.00");
     assert.equal(result.status, "REFUND_PENDING");
     assert.equal(result.refundReference, "refund_123456789");
+  });
+
+  it("does not treat the original transaction reference as a refund identifier", async () => {
+    const client = new TransactPaySandboxClient(env, async () => new Response(JSON.stringify({
+      status: true,
+      data: { transaction: { reference: "TRNPAY-ORIGINAL-123" }, status: "pending" },
+    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const result = await client.requestRefund({
+      originalProviderReference: "TRNPAY-ORIGINAL-123",
+      amountMinor: 250_000, currency: "NGN", reason: "Challenge expired",
+    });
+    assert.equal(result.refundReference, null);
   });
 
   it("does not mistake a payout initiation acknowledgement for settlement", async () => {
