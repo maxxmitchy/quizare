@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build && tsc -p backend/tsconfig.json",
+    "build:staging": "vite build --mode staging && tsc -p backend/tsconfig.json",
     "start": "node server.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist backend/dist server.js",
