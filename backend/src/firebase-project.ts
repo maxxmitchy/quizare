@@ -13,8 +13,8 @@ export function resolveFirebaseProjectId(
   const configured = env.FIREBASE_PROJECT_ID?.trim();
 
   if (e2eMode) {
-    if (nodeEnv === "production") {
-      throw new Error("E2E mode cannot run with NODE_ENV=production.");
+    if (nodeEnv === "production" || nodeEnv === "staging") {
+      throw new Error("E2E mode cannot run with NODE_ENV=production or staging.");
     }
     if (configured && configured !== E2E_FIREBASE_PROJECT_ID) {
       throw new Error('E2E mode requires FIREBASE_PROJECT_ID="demo-quizare".');
