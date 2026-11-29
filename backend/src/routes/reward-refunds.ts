@@ -65,15 +65,15 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
         if (!freshQuiz.exists || freshQuiz.data()?.challengeType !== "REWARD") return "SKIPPED";
         const quiz = freshQuiz.data()!;
         const reward = quiz.rewardChallenge ?? {};
-        const endsAtMs = Number(reward.endsAtMs);
-        const rewardAmountMinor = Number(reward.amountMinor);
+        const endsAtMs = reward.endsAtMs;
+        const rewardAmountMinor = reward.amountMinor;
         if (!["LIVE", "WINNER_PENDING_VERIFICATION"].includes(String(reward.status))
           || !Number.isSafeInteger(endsAtMs) || endsAtMs < 1 || nowMs <= endsAtMs
           || !Number.isSafeInteger(rewardAmountMinor) || rewardAmountMinor <= 0
           || String(reward.currency ?? "").toUpperCase() !== "NGN"
           || reward.fundingStatus !== "VERIFIED" || fundingSnapshot.data()?.status !== "VERIFIED"
           || fundingSnapshot.data()?.provider !== "TRANSACTPAY"
-          || Number(fundingSnapshot.data()?.amountMinor) !== rewardAmountMinor
+          || fundingSnapshot.data()?.amountMinor !== rewardAmountMinor
           || String(fundingSnapshot.data()?.currency ?? "").toUpperCase() !== "NGN") return "SKIPPED";
         const claim = claimSnapshot.exists ? claimSnapshot.data() as RewardClaim : null;
         if ((!claimSnapshot.exists && !candidateSnapshot.empty)
