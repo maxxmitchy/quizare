@@ -297,18 +297,31 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/release", async (r
         message: "TransactPay acknowledged the refund request. This is not confirmation that the creator has been refunded.",
       });
     } catch {
-      const uncertain = markRewardRefundOutcomeUnknown(prepared.data as RewardRefundLedgerRecord);
-      await adminDb.runTransaction(async (tx) => {
-        tx.set(refundRef(quizId), { ...uncertain, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-        tx.update(fundingRef(quizId), { status: "RECONCILIATION_REQUIRED", updatedAt: FieldValue.serverTimestamp() });
-        tx.update(quizRef(quizId), { "rewardChallenge.fundingStatus": "RECONCILIATION_REQUIRED", updatedAt: FieldValue.serverTimestamp() });
+      const outcome = await adminDb.runTransaction(async (tx) => {
+        const [currentRefund, currentFunding, currentQuiz] = await Promise.all([
+          tx.get(refundRef(quizId)), tx.get(fundingRef(quizId)), tx.get(quizRef(quizId)),
+        ]);
+        if (!currentRefund.exists || !currentFunding.exists || !currentQuiz.exists) {
+          throw new Error("The persisted refund obligation changed during provider submission.");
+        }
+        const refund = currentRefund.data() as RewardRefundLedgerRecord;
+        if (refund.status === "REFUNDED") return { status: "REFUNDED", changed: false };
+        const uncertain = markRewardRefundOutcomeUnknown(refund);
+        tx.update(currentRefund.ref, { ...uncertain, updatedAt: FieldValue.serverTimestamp() });
+        tx.update(currentFunding.ref, { status: "RECONCILIATION_REQUIRED", updatedAt: FieldValue.serverTimestamp() });
+        tx.update(currentQuiz.ref, { "rewardChallenge.fundingStatus": "RECONCILIATION_REQUIRED", updatedAt: FieldValue.serverTimestamp() });
         tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_REFUND_OUTCOME_UNKNOWN", quizId,
           "TransactPay refund submission outcome was uncertain. The existing intent was locked for reconciliation; no retry was issued."));
+        return { status: uncertain.status, changed: true };
       });
-      emitRewardReconciliationEvent({ subsystem: "REFUND", quizId, reasonCode: "REFUND_SUBMISSION_OUTCOME_UNKNOWN" });
+      if (outcome.changed) {
+        emitRewardReconciliationEvent({ subsystem: "REFUND", quizId, reasonCode: "REFUND_SUBMISSION_OUTCOME_UNKNOWN" });
+      }
       return res.status(202).json({
-        refund: { status: "RECONCILIATION_REQUIRED", amountMinor: prepared.data.amountMinor },
-        message: "The refund outcome is uncertain. Do not retry the provider request; reconcile the original refund in TransactPay first.",
+        refund: { status: outcome.status, amountMinor: prepared.data.amountMinor },
+        duplicate: !outcome.changed,
+        message: outcome.status === "REFUNDED" ? "The refund has already been independently confirmed."
+          : "The refund outcome is uncertain. Do not retry the provider request; reconcile the original refund in TransactPay first.",
       });
     }
   } catch (error) { next(error); }
