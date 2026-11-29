@@ -30,6 +30,7 @@ import type {
   PaymentTransaction,
   QuestionFlag,
   Quiz,
+  QuizCreationInput,
   QuizAnswerKey,
   QuizQuestionPublic,
   QuizRegistration,
