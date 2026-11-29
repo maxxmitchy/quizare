@@ -8,6 +8,8 @@ coverage/
 .env.local
 .env*
 !.env.example
+!.env.staging.example
+!backend/.env.staging.example
 
 # Terraform working directories and local state/plan artifacts
 .terraform/
