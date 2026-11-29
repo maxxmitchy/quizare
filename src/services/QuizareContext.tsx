@@ -236,7 +236,12 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const persisted = await fetchMyProfile();
         if (!active) return;
         setUsers([{ ...fallbackProfile, ...persisted, email: persisted.email || fbUser.email || '',
-          roles: [...new Set<UserRole>([...roles, ...persisted.roles])],
+          roles: [...new Set<UserRole>([
+            ...roles,
+            ...(Array.isArray(persisted.roles) ? persisted.roles.filter((role): role is UserRole =>
+              ['PARTICIPANT', 'CREATOR', 'REVIEWER', 'MODERATOR', 'ADMIN'].includes(String(role))
+            ) : []),
+          ])],
           totalEarningsMinor: persisted.totalEarningsMinor ?? 0 }]);
       } catch (error) {
         console.warn('Trusted member profile could not be loaded:', error);
@@ -261,8 +266,9 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       (snapshot) => {
         const remoteQuizzes: Quiz[] = snapshot.docs.map((d) => d.data() as Quiz).filter((quiz) => quiz.id && quiz.title);
         setQuizzes((previous) => {
+          const safePrevious = Array.isArray(previous) ? previous : [];
           const privateWorkspace = firebaseUser
-            ? previous.filter((quiz) => quiz.visibility === 'PRIVATE' && [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(firebaseUser.uid))
+            ? safePrevious.filter((quiz) => quiz.visibility === 'PRIVATE' && [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(firebaseUser.uid))
             : [];
           const merged = new Map(remoteQuizzes.map((quiz) => [quiz.id, quiz]));
           privateWorkspace.forEach((quiz) => merged.set(quiz.id, quiz));
@@ -289,26 +295,32 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!authReady || !firebaseUser || !isTrustedApiConfigured) return;
     let active = true;
     void fetchMyRegistrations()
-      .then((remoteRegistrations) => { if (active) setRegistrations(remoteRegistrations); })
+      .then((remoteRegistrations) => { if (active) setRegistrations(Array.isArray(remoteRegistrations) ? remoteRegistrations : []); })
       .catch((error: unknown) => { if (active) console.warn('Member registrations could not be loaded:', error); });
 
     void Promise.all([fetchMyQuizWorkspace(), fetchEligibleMembers()])
       .then(([workspace, eligibleMembers]) => {
         if (!active) return;
+        const workspaceQuizzes = Array.isArray(workspace?.quizzes) ? workspace.quizzes : [];
+        const questionsByQuiz = workspace?.questionsByQuiz && typeof workspace.questionsByQuiz === 'object' && !Array.isArray(workspace.questionsByQuiz) ? workspace.questionsByQuiz : {};
+        const answerKeysByQuiz = workspace?.answerKeysByQuiz && typeof workspace.answerKeysByQuiz === 'object' && !Array.isArray(workspace.answerKeysByQuiz) ? workspace.answerKeysByQuiz : {};
+        const inviteCodesByQuiz = workspace?.inviteCodesByQuiz && typeof workspace.inviteCodesByQuiz === 'object' && !Array.isArray(workspace.inviteCodesByQuiz) ? workspace.inviteCodesByQuiz : {};
+        const safeEligibleMembers = Array.isArray(eligibleMembers) ? eligibleMembers : [];
         setQuizzes((previous) => {
-          const publicRemote = previous.filter((quiz) => quiz.visibility === 'PUBLIC');
+          const publicRemote = (Array.isArray(previous) ? previous : []).filter((quiz) => quiz.visibility === 'PUBLIC');
           const merged = new Map(publicRemote.map((quiz) => [quiz.id, quiz]));
-          workspace.quizzes.forEach((quiz) => merged.set(quiz.id, {
+          workspaceQuizzes.forEach((quiz) => merged.set(quiz.id, {
             ...quiz,
-            ...(workspace.inviteCodesByQuiz[quiz.id] ? { inviteCode: workspace.inviteCodesByQuiz[quiz.id] } : {}),
+            ...(inviteCodesByQuiz[quiz.id] ? { inviteCode: inviteCodesByQuiz[quiz.id] } : {}),
           }));
           return Array.from(merged.values());
         });
-        setQuestionsByQuiz((previous) => ({ ...previous, ...workspace.questionsByQuiz }));
-        setAnswerKeysByQuiz((previous) => ({ ...previous, ...workspace.answerKeysByQuiz }));
+        setQuestionsByQuiz((previous) => ({ ...(previous && typeof previous === 'object' ? previous : {}), ...questionsByQuiz }));
+        setAnswerKeysByQuiz((previous) => ({ ...(previous && typeof previous === 'object' ? previous : {}), ...answerKeysByQuiz }));
         setUsers((previous) => {
-          const currentProfile = previous.find((user) => user.uid === firebaseUser.uid);
-          const members = eligibleMembers.map((member): UserProfile => ({
+          const safePrevious = Array.isArray(previous) ? previous : [];
+          const currentProfile = safePrevious.find((user) => user.uid === firebaseUser.uid);
+          const members = safeEligibleMembers.map((member): UserProfile => ({
             uid: member.uid, displayName: member.displayName, handle: member.handle,
             email: '', bio: '', roles: ['PARTICIPANT'], quizzesPlayed: 0,
             quizzesWon: 0, totalEarningsMinor: 0, emailVerified: true,
@@ -327,7 +339,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!authReady || !firebaseUser || !isTrustedApiConfigured) return;
     let active = true;
     void fetchMyResults().then(async (results) => {
-      const finalizedQuizIds = [...new Set(results.filter((item) => item.finalized).map((item) => item.quizId))];
+      const safeResults = Array.isArray(results) ? results : [];
+      const finalizedQuizIds = [...new Set(safeResults.filter((item) => item?.finalized && typeof item.quizId === 'string').map((item) => item.quizId))];
       const boards = await Promise.all(finalizedQuizIds.map(async (quizId) => ({
         quizId,
         board: await fetchVerifiedLeaderboard(quizId),
@@ -336,7 +349,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setLeaderboardsByQuiz((previous) => {
         const next = { ...previous };
         for (const { quizId, board } of boards) {
-          next[quizId] = board.leaderboard.map((entry) => ({
+          next[quizId] = (Array.isArray(board?.leaderboard) ? board.leaderboard : []).map((entry) => ({
             rank: entry.rank,
             userId: entry.userId,
             userName: entry.userName,
@@ -473,7 +486,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!firebaseUser || !currentUser) throw new Error('Sign in to the account you want to verify.');
     await reload(firebaseUser);
     await firebaseUser.getIdToken(true);
-    setUsers((previous) => previous.map((user) => user.uid === firebaseUser.uid
+    setUsers((previous) => (Array.isArray(previous) ? previous : []).map((user) => user.uid === firebaseUser.uid
       ? { ...user, emailVerified: firebaseUser.emailVerified }
       : user));
     if (firebaseUser.emailVerified) {
@@ -505,7 +518,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         // sync failure must not make a successfully saved profile appear lost.
         console.warn('Firebase Auth display-name sync was deferred:', authProfileError);
       }
-      setUsers((previous) => previous.map((user) => user.uid === saved.uid ? {
+      setUsers((previous) => (Array.isArray(previous) ? previous : []).map((user) => user.uid === saved.uid ? {
         ...user,
         displayName: saved.displayName,
         handle: saved.handle,
@@ -563,7 +576,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       const result = await registerForCompetition(quizId, inviteCode);
       setRegistrations((previous) => [result.registration, ...previous.filter((item) => item.id !== result.registration.id)]);
-      setQuizzes((previous) => previous.map((item) => item.id === quizId ? { ...item, registeredCount: result.registeredCount } : item));
+      setQuizzes((previous) => (Array.isArray(previous) ? previous : []).map((item) => item.id === quizId ? { ...item, registeredCount: result.registeredCount } : item));
       return { ok: true, message: result.message };
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : 'Unable to register for this competition.' };
@@ -590,7 +603,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!quizzes.some((item) => item.id === quizId)) return { ok: false, message: 'Quiz not found.' };
     try {
       const result = await submitQuizReview({ quizId, decision, note, flags });
-      setQuizzes((previous) => previous.map((item) => item.id === quizId ? { ...item, status: decision, reviewerApproved: decision === 'APPROVED', reviewNote: note, questionFlags: flags, updatedAtMs: Date.now() } : item));
+      setQuizzes((previous) => (Array.isArray(previous) ? previous : []).map((item) => item.id === quizId ? { ...item, status: decision, reviewerApproved: decision === 'APPROVED', reviewNote: note, questionFlags: flags, updatedAtMs: Date.now() } : item));
       appendAudit(`REVIEW_${decision}`, quizId, note);
       return { ok: true, message: result.message };
     } catch (error) {
@@ -605,7 +618,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       const result = await submitQuizModeration({ quizId, decision, note });
       const nextStatus: QuizStatus = decision === 'APPROVED' ? 'REGISTRATION_OPEN' : decision === 'SUSPENDED' ? 'SUSPENDED' : 'CHANGES_REQUESTED';
-      setQuizzes((previous) => previous.map((item) => item.id === quizId ? { ...item, status: nextStatus, moderatorApproved: decision === 'APPROVED', moderationNote: note, updatedAtMs: Date.now() } : item));
+      setQuizzes((previous) => (Array.isArray(previous) ? previous : []).map((item) => item.id === quizId ? { ...item, status: nextStatus, moderatorApproved: decision === 'APPROVED', moderationNote: note, updatedAtMs: Date.now() } : item));
       appendAudit(`MODERATION_${decision}`, quizId, note);
       return { ok: true, message: result.message };
     } catch (error) {
