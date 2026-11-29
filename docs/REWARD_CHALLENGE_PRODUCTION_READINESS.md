@@ -358,3 +358,10 @@ An alert means **investigate the existing obligation**, not retry it. Operators 
 This operational work supports QUIZARE's wider ambition to become a trusted professional knowledge and engagement platform. It strengthens the reliability of participation, recognition and collective opportunity without turning the member experience into a financial operations dashboard. It does not activate subscriptions, professional-body membership, sponsorship sales, CPD accreditation, live-money movement or additional professional communities.
 
 **Verification required:** run the backend typecheck and complete backend test suite after pulling the commits; then run `terraform fmt -check -recursive`, `terraform init` and `terraform validate` from `ops/reward-challenge-alerts/`. Do not apply the module without the deployment approvals above.
+
+
+## Phase 7D — isolated staging environment support
+
+The repository now supports an explicit Vite staging build and a separately guarded backend staging runtime. The frontend requires VITE_QUIZARE_ENV=staging and MODE=staging, rejects production and emulator Firebase projects, and validates the staging project ID. The backend requires an explicit valid dedicated staging project, rejects quizare-prod and demo-quizare, and requires HTTPS CORS origins. Environment templates are provided at .env.staging.example and backend/.env.staging.example; both are safe placeholders and are now explicitly allow-listed by .gitignore.
+
+The environment bootstrap and verification procedure is documented in [REWARD_CHALLENGE_STAGING_ENVIRONMENT.md](REWARD_CHALLENGE_STAGING_ENVIRONMENT.md). This is configuration support only: no staging Firebase project, API runtime, service account, billing approval or TransactPay sandbox merchant account has been provisioned or verified. The existing .firebaserc default and production aliases remain pinned to quizare-prod. Staging flags remain false and the production release decision remains NO-GO.
