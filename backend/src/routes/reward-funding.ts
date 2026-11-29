@@ -286,7 +286,7 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
       if (current.merchantReference !== attempt.merchantReference || current.amountMinor !== attempt.amountMinor) {
         throw new Error("Reward funding attempt identity changed during verification.");
       }
-      if (freshQuiz.data()?.creatorId !== uid || freshQuiz.data()?.rewardChallenge?.fundingStatus !== "PENDING") {
+      if (freshQuiz.data()?.creatorId !== uid || !["PENDING", "RECONCILIATION_REQUIRED"].includes(String(freshQuiz.data()?.rewardChallenge?.fundingStatus))) {
         throw new Error("Reward Challenge funding state changed during verification.");
       }
       tx.update(freshAttempt.ref, { ...nextAttempt, updatedAt: FieldValue.serverTimestamp() });
