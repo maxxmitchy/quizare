@@ -20,13 +20,15 @@ export function classifyRewardObligation(input: {
   kind: RewardObligationKind; status: string; ageMs: number | null;
 }): { attention: RewardObligationAttention; guidance: string } | null {
   const active = input.kind === "PAYOUT"
-    ? ["PENDING", "PROCESSING", "RECONCILIATION_REQUIRED", "FAILED", "AWAITING_BENEFICIARY", "AWAITING_ADMIN_RELEASE"].includes(input.status)
+    ? ["PENDING", "PROCESSING", "RECONCILIATION_REQUIRED", "FAILED", "REVERSED", "AWAITING_BENEFICIARY", "AWAITING_ADMIN_RELEASE"].includes(input.status)
     : ["PENDING", "REFUND_PENDING", "RECONCILIATION_REQUIRED", "FAILED"].includes(input.status);
   if (!active) return null;
-  if (input.status === "RECONCILIATION_REQUIRED") {
+  if (input.status === "RECONCILIATION_REQUIRED" || input.status === "REVERSED") {
     return {
       attention: "RECONCILIATION_REQUIRED",
-      guidance: "Reconcile the original provider reference and evidence. Do not resubmit the transfer or refund.",
+      guidance: input.status === "REVERSED"
+        ? "The provider reports a reversed payout. Reconcile the reversal and underlying settlement evidence before taking any further action."
+        : "Reconcile the original provider reference and evidence. Do not resubmit the transfer or refund.",
     };
   }
   const olderThan24Hours = input.ageMs !== null && input.ageMs >= 24 * 60 * 60 * 1000;
