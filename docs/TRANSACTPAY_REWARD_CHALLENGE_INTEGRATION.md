@@ -102,6 +102,7 @@ After returning to the configured Creator Studio URL, the app reads the challeng
 ## Environment variables (server-side only)
 
 ```dotenv
+QUIZARE_REWARD_CHALLENGES_ENABLED=false
 TRANSACTPAY_ENABLED=false
 TRANSACTPAY_MODE=sandbox
 TRANSACTPAY_API_BASE_URL=https://payment-api-service.transactpay.ai
@@ -195,3 +196,14 @@ The financial state transitions are deliberately conservative:
 The expiry sweep is currently an explicit administrator operation, not a scheduled background job. It scans the first 100 Reward Challenge documents; cursor pagination and scheduled processing are future operational improvements. The public TransactPay Refunds guide describes GET /refund and GET /refund/:id, but its examples conflict on host and authentication headers and do not clearly map the create-refund response to the detail lookup ID. Until TransactPay confirms the merchant-account host, authentication scheme, refund identifier and terminal status values—and supplies webhook authentication details—do not automate refund settlement based solely on an API acknowledgement or unsigned callback.
 
 These controls remain sandbox-only. They do not authorize live money movement or replace the required merchant, legal and compliance approvals.
+
+
+### Phase 5I — Production-readiness audit and rollout gate
+
+The new `QUIZARE_REWARD_CHALLENGES_ENABLED` flag defaults to false. New Reward Challenge creation, new funding checkout and moderator activation require explicit opt-in. The flag is honored only in `development`, `test` or `staging`; missing/unknown runtime environments fail closed and `NODE_ENV=production` cannot create or activate new Reward Challenges even if the flag is mistakenly enabled.
+
+Existing obligations can still be reconciled and settled through their protected administrative workflows so disabling new rollout does not strand an already funded challenge. The TransactPay live-money guard remains independent and rejects live mode regardless of this feature flag.
+
+A lifecycle audit also corrected expiry consistency: the parent quiz is now marked COMPLETED when the reward window closes; winner-pending review is preserved after the deadline; and start-attempt, question-load, answer-submit and scheduled auto-start paths all enforce the funded reward participation window. Missing claim documents with orphan candidate records are protected from refund. Creator administrators cannot request or independently confirm their own no-winner refund.
+
+See [REWARD_CHALLENGE_PRODUCTION_READINESS.md](./REWARD_CHALLENGE_PRODUCTION_READINESS.md) for the current NO-GO decision, provider confirmation list, sandbox rollout procedure, operator runbook, known scale limits and required approvals. Do not remove the production activation gate or live-money guard through environment changes alone.
