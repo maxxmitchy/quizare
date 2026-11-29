@@ -303,3 +303,54 @@ The detailed external-dependency and release-approval records are maintained in 
 - [Reward Challenge production release gate](REWARD_CHALLENGE_PRODUCTION_RELEASE_GATE.md): mandatory evidence owners, deployment and operations requirements, release sequence, safety invariants and the formal NO-GO/GO record.
 
 These documents do not change the current release decision. Provider contract evidence, legal/compliance approval, authenticated webhook verification, real merchant-account sandbox acceptance, production runtime approval, scheduler, monitoring delivery, backup/restore rehearsal and private evidence storage remain open. The live-money code guard and production feature kill switch remain unchanged.
+
+## Phase 7A — structured operational signals and alert declarations
+
+**Status: backend instrumentation and Terraform declarations committed; local verification and infrastructure deployment pending.**
+
+This tranche closes part of the gap between an administrator discovering an exception in the console and an operator being notified that an exception has occurred.
+
+### Backend operational events
+
+The trusted API now emits the structured event `QUIZARE_REWARD_OPERATION_RECONCILIATION_REQUIRED` when it records or detects an uncertain financial operation in these paths:
+
+- Funding checkout outcome cannot be confirmed.
+- Funding provider lookup does not exactly reconcile.
+- Payout submission outcome is unknown.
+- Payout requery does not exactly match the persisted payout.
+- Payout requery is unavailable.
+- Refund submission outcome is unknown.
+
+The event contains only a severity, subsystem, challenge ID, bounded reason code, optional operation ID and timestamp. It deliberately excludes provider references, account numbers, names, email addresses, secrets and raw provider payloads. The event is observational: it does not change financial state, retry an operation or settle an obligation.
+
+### Cloud Monitoring declarations
+
+The additive Terraform root module is in `ops/reward-challenge-alerts/`. It declares:
+
+1. A Cloud Logging metric and immediate alert for the structured reward-reconciliation event.
+2. A Cloud Run 5xx request-rate alert (default threshold: 0.05 requests/second sustained for five minutes).
+3. A successful-request p95 latency alert (default threshold: 2,500 ms sustained for ten minutes).
+
+The existing homepage and API readiness uptime checks are not duplicated.
+
+### Deployment boundary
+
+These are infrastructure declarations, not proof of monitoring delivery. They have not been applied. Before planning or applying them:
+
+- Confirm billing and monitoring costs are separately approved.
+- Deploy and verify the Cloud Run API in `europe-west3`.
+- Create an operator-owned Cloud Monitoring notification channel and verify delivery with a test notification.
+- Supply the exact Cloud Run service name and notification channel resource name.
+- Run Terraform formatting, validation and a reviewed plan.
+
+No Cloud Scheduler job is introduced in this tranche. Reward expiry remains administrator-triggered until a separate workload identity, authenticated invocation boundary, bounded execution design and failure handling are reviewed and approved.
+
+### Operational response invariant
+
+An alert means **investigate the existing obligation**, not retry it. Operators must inspect the persisted intent and match provider evidence before taking an action. An uncertain checkout, payout or refund must never be replaced by a new request merely because an alert fired.
+
+### Product boundary
+
+This operational work supports QUIZARE's wider ambition to become a trusted professional knowledge and engagement platform. It strengthens the reliability of participation, recognition and collective opportunity without turning the member experience into a financial operations dashboard. It does not activate subscriptions, professional-body membership, sponsorship sales, CPD accreditation, live-money movement or additional professional communities.
+
+**Verification required:** run the backend typecheck and complete backend test suite after pulling the commits; then run `terraform fmt -check -recursive`, `terraform init` and `terraform validate` from `ops/reward-challenge-alerts/`. Do not apply the module without the deployment approvals above.
