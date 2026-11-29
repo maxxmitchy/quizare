@@ -223,6 +223,43 @@ export function markRewardPayoutSubmitted(
   return { ok: true, value: { ...record, providerReference: reference, status: "PROCESSING" } };
 }
 
+export interface RewardPayoutStatusLookup {
+  clientReference: string | null;
+  providerReference: string | null;
+  amountMinor: number | null;
+  currency: string | null;
+  status: "PROCESSING" | "PAID" | "FAILED" | "UNKNOWN";
+}
+
+/** Reconcile a server-to-server status lookup only when every settlement identity matches. */
+export function applyRewardPayoutStatusLookup(
+  record: RewardPayoutLedgerRecord,
+  lookup: RewardPayoutStatusLookup,
+  nowMs: number,
+): RewardFinanceResult<RewardPayoutLedgerRecord> {
+  if (!Number.isSafeInteger(nowMs) || nowMs < 1) {
+    return failure("INVALID_PAYOUT_RECONCILIATION_TIME", "A trusted server timestamp is required.");
+  }
+  if (!["PENDING", "PROCESSING", "RECONCILIATION_REQUIRED"].includes(record.status)) {
+    return failure("PAYOUT_NOT_RECONCILABLE", "Only an unsettled payout can be reconciled.");
+  }
+  const exactMatch = lookup.clientReference === record.id
+    && !!lookup.providerReference
+    && (!record.providerReference || lookup.providerReference === record.providerReference)
+    && lookup.amountMinor === record.amountMinor
+    && lookup.currency === record.currency;
+  if (!exactMatch || lookup.status === "UNKNOWN") {
+    return { ok: true, value: { ...record, status: "RECONCILIATION_REQUIRED" } };
+  }
+  if (lookup.status === "PAID") {
+    return { ok: true, value: { ...record, status: "PAID", providerReference: lookup.providerReference, paidAtMs: nowMs } };
+  }
+  if (lookup.status === "FAILED") {
+    return { ok: true, value: { ...record, status: "FAILED", providerReference: lookup.providerReference } };
+  }
+  return { ok: true, value: { ...record, status: "PROCESSING", providerReference: lookup.providerReference } };
+}
+
 export function applyRewardPayoutProviderEvent(
   record: RewardPayoutLedgerRecord,
   event: VerifiedRewardProviderEvent,
