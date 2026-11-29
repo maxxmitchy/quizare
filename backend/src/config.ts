@@ -55,7 +55,9 @@ export const config = Object.freeze({
   firestoreDatabaseId,
   allowedOrigins,
   sameOriginMode,
-  jsonLimit: "32kb",
+  // The 200-question maximum can exceed 32 KB for bulk create/import operations.
+  // Routine owner edits use the targeted question-changes endpoint and send only diffs.
+  jsonLimit: "2mb",
   rateLimitWindowMs: 60_000,
   rateLimitMax: 120,
 });

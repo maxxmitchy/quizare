@@ -154,6 +154,31 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(created.body.quiz.status, "DRAFT");
   assert.equal(created.body.quiz.questionSetRevision, 1);
 
+  const questionRef = adminDb.collection("quizzes").doc(quizId).collection("questions").doc(`lifecycle_question_${suffix}`);
+  const answerKeyRef = adminDb.collection("quizzes").doc(quizId).collection("answer_keys").doc(`lifecycle_question_${suffix}`);
+  const [savedQuestion, savedAnswerKey] = await Promise.all([questionRef.get(), answerKeyRef.get()]);
+  assert.equal(savedQuestion.exists, true);
+  assert.equal(savedAnswerKey.exists, true);
+  const targetedQuestionUpdate = await request(app).patch(`/v1/quizzes/${quizId}/question-changes`).set(auth(creator)).send({
+    expectedRevision: 1,
+    questionChanges: [{
+      question: { ...savedQuestion.data(), timerSeconds: 25 },
+      answerKey: savedAnswerKey.data(),
+    }],
+  });
+  assert.equal(targetedQuestionUpdate.status, 200, JSON.stringify(targetedQuestionUpdate.body));
+  assert.equal(targetedQuestionUpdate.body.questionSetRevision, 2);
+  assert.equal((await questionRef.get()).data()?.timerSeconds, 25);
+
+  const timerOnlyUpdate = await request(app).patch(`/v1/quizzes/${quizId}/question-changes`).set(auth(creator)).send({
+    expectedRevision: 2,
+    questionChanges: [],
+    questionTimerSeconds: 30,
+  });
+  assert.equal(timerOnlyUpdate.status, 200, JSON.stringify(timerOnlyUpdate.body));
+  assert.equal(timerOnlyUpdate.body.questionSetRevision, 3);
+  assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.questionTimerSeconds, 30);
+
   const participantCannotSubmit = await request(app).post(`/v1/quizzes/${quizId}/submit`).set(auth(participant)).send({});
   assert.equal(participantCannotSubmit.status, 403);
 

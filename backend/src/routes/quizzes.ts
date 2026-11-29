@@ -316,7 +316,10 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
       if (!activeSet.has(id)) throw Object.assign(new Error("A question selected for removal is no longer in this question set."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
     }
     const newQuestionIds = preparedChanges.map((item) => String(item.publicQuestion.id)).filter((id) => !activeSet.has(id));
-    const newQuestionSnapshots = await Promise.all(newQuestionIds.map((id) => tx.get(quizRef.collection("questions").doc(id))));
+    const newQuestionSnapshots = await Promise.all(newQuestionIds.flatMap((id) => [
+      tx.get(quizRef.collection("questions").doc(id)),
+      tx.get(quizRef.collection("answer_keys").doc(id)),
+    ]));
     if (newQuestionSnapshots.some((snapshot) => snapshot.exists)) {
       throw Object.assign(new Error("A new question ID already exists. Reload the question set and try again."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
     }
