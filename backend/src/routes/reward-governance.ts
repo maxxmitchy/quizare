@@ -25,6 +25,27 @@ const audit = (req: Request, action: string, targetId: string, summary: string) 
 const allowedTypes = ["RESULT", "FAIRPLAY", "REWARD_WINNER", "PAYOUT", "REFUND", "CAMPAIGN"] as const;
 const allowedDecisions = ["UPHELD", "OVERTURNED", "DISMISSED"] as const;
 
+type TimestampLike = { toMillis?: () => number } | null | undefined;
+type RewardDisputeDocument = {
+  quizId?: unknown;
+  type?: unknown;
+  status?: unknown;
+  reason?: unknown;
+  appealOf?: unknown;
+  appealSubmittedAt?: TimestampLike;
+  createdAt?: TimestampLike;
+  evidenceReferences?: unknown;
+  decision?: { outcome?: unknown; note?: unknown; decidedAt?: TimestampLike } | null;
+};
+type AuditLogDocument = {
+  action?: unknown;
+  actorId?: unknown;
+  targetId?: unknown;
+  summary?: unknown;
+  actorName?: unknown;
+  createdAt?: TimestampLike;
+};
+
 /**
  * Dispute records preserve participant statements and opaque evidence references.
  * Evidence files themselves must live in an approved private storage system; this
@@ -116,7 +137,7 @@ rewardGovernanceRouter.get("/quizzes/:quizId/disputes/mine", async (req, res, ne
     const quizId = clean(req.params.quizId, 80);
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(quizId)) return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid challenge reference is required.");
     const snapshot = await adminDb.collection("reward_disputes").where("submittedBy", "==", uid).limit(100).get();
-    const disputes = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }))
+    const disputes = snapshot.docs.map((doc) => ({ ...(doc.data() as RewardDisputeDocument), id: doc.id }))
       .filter((item) => item.quizId === quizId)
       .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
       .slice(0, 25)
@@ -284,7 +305,7 @@ rewardGovernanceRouter.get("/admin/audit-history", async (req, res, next) => {
     const actorId = clean(req.query.actorId, 128);
     const targetId = clean(req.query.targetId, 128);
     const q = clean(req.query.q, 120).toLowerCase();
-    const entries = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id, createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 }))
+    const entries = snapshot.docs.map((doc) => ({ ...(doc.data() as AuditLogDocument), id: doc.id, createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 }))
       .filter((entry) => (!action || clean(entry.action, 100).toLowerCase().includes(action))
         && (!actorId || clean(entry.actorId, 128) === actorId)
         && (!targetId || clean(entry.targetId, 128) === targetId)
