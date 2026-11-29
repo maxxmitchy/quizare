@@ -76,6 +76,7 @@ interface QuizareContextValue {
   users: UserProfile[];
   categories: Category[];
   quizzes: Quiz[];
+  quizDiscoveryStatus: 'loading' | 'ready' | 'error';
   questionsByQuiz: Record<string, QuizQuestionPublic[]>;
   registrations: QuizRegistration[];
   transactions: PaymentTransaction[];
@@ -260,11 +261,13 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     if (!authReady) return;
 
+    setQuizDiscoveryStatus('loading');
     const publicQuizzesQuery = query(collection(db, 'quizzes'), where('visibility', '==', 'PUBLIC'));
     const unsubQuizzes = onSnapshot(
       publicQuizzesQuery,
       (snapshot) => {
         const remoteQuizzes: Quiz[] = snapshot.docs.map((d) => d.data() as Quiz).filter((quiz) => quiz.id && quiz.title);
+        setQuizDiscoveryStatus('ready');
         setQuizzes((previous) => {
           const safePrevious = Array.isArray(previous) ? previous : [];
           const privateWorkspace = firebaseUser
@@ -276,6 +279,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         });
       },
       (err) => {
+        setQuizDiscoveryStatus('error');
         console.error('Public quiz discovery failed. Check that this preview is connected to the intended Firebase project and that its deployed Firestore rules match the repository.', {
           projectId: firebaseProjectId,
           databaseId: firestoreDatabase,
@@ -654,6 +658,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         users,
         categories,
         quizzes,
+        quizDiscoveryStatus,
         questionsByQuiz,
         registrations,
         transactions,
