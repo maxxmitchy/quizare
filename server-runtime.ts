@@ -156,3 +156,32 @@ export async function createFullStackApp(options: {
 
   return app;
 }
+
+export function createUnconfiguredDevApiMount(): MountApiFn {
+  return (app: Express) => {
+    app.get("/health/live", (_req, res) => {
+      res.status(200).json({ status: "ok", service: "quizare-api", apiConfigured: false });
+    });
+
+    app.get("/health/ready", (_req, res) => {
+      res.status(503).json({
+        status: "not_ready",
+        service: "quizare-api",
+        error: {
+          code: "API_NOT_CONFIGURED",
+          message: "Backend API is disabled in development until Firebase Admin configuration is provided.",
+        },
+      });
+    });
+
+    app.use("/v1", (_req, res) => {
+      res.status(503).json({
+        error: {
+          code: "API_NOT_CONFIGURED",
+          message: "Backend API is not configured for this development session.",
+        },
+      });
+    });
+  };
+}
+

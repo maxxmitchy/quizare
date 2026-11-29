@@ -7,6 +7,7 @@ import request from "supertest";
 import {
   configureAiStudioServerEnv,
   createFullStackApp,
+  createUnconfiguredDevApiMount,
   resolveServerHost,
   resolveServerPort,
 } from "../server-runtime.ts";
@@ -206,5 +207,31 @@ describe("AI Studio full-stack server integration", () => {
     assert.equal(ready.status, 503);
     assert.equal(ready.body.status, "not_ready");
     assert.equal(JSON.stringify(ready.body).includes("sensitive-service-account"), false);
+  });
+
+  it("keeps the development server alive with safe 503 stubs when backend Firebase Admin config is missing", async () => {
+    const distDir = createTempDist();
+    const app = await createFullStackApp({
+      mountApi: createUnconfiguredDevApiMount(),
+      isProduction: true,
+      distDir,
+    });
+
+    const home = await request(app).get("/");
+    assert.equal(home.status, 200);
+
+    const live = await request(app).get("/health/live");
+    assert.equal(live.status, 200);
+    assert.equal(live.body.status, "ok");
+    assert.equal(live.body.apiConfigured, false);
+
+    const ready = await request(app).get("/health/ready");
+    assert.equal(ready.status, 503);
+    assert.equal(ready.body.status, "not_ready");
+    assert.equal(ready.body.error.code, "API_NOT_CONFIGURED");
+
+    const api = await request(app).get("/v1/me");
+    assert.equal(api.status, 503);
+    assert.equal(api.body.error.code, "API_NOT_CONFIGURED");
   });
 });

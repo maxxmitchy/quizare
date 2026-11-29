@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import {
   configureAiStudioServerEnv,
   createFullStackApp,
+  createUnconfiguredDevApiMount,
   resolveServerHost,
   resolveServerPort,
   type MountApiFn,
@@ -45,12 +46,30 @@ async function loadBackendApi(): Promise<BackendAppModule> {
   }
 }
 
-const { mountQuizareApi, getFirebaseAdminStartupInfo } = await loadBackendApi();
+let mountApi: MountApiFn;
+let startupInfo: { credentialMode: string; projectId: string };
+
+if (isProduction) {
+  const backendModule = await loadBackendApi();
+  mountApi = backendModule.mountQuizareApi;
+  startupInfo = backendModule.getFirebaseAdminStartupInfo();
+} else {
+  try {
+    const backendModule = await loadBackendApi();
+    mountApi = backendModule.mountQuizareApi;
+    startupInfo = backendModule.getFirebaseAdminStartupInfo();
+  } catch (error) {
+    const safeReason = error instanceof Error ? error.message : "Backend API configuration unavailable.";
+    console.warn(`Starting QUIZARE development server without trusted /v1 API: ${safeReason}`);
+    mountApi = createUnconfiguredDevApiMount();
+    startupInfo = { credentialMode: "disabled", projectId: "unconfigured" };
+  }
+}
 
 let viteServer: { close: () => Promise<void> } | null = null;
 
 const app = await createFullStackApp({
-  mountApi: mountQuizareApi,
+  mountApi,
   isProduction,
   distDir,
   attachViteMiddlewares: async (expressApp) => {
@@ -72,7 +91,6 @@ const port = resolveServerPort(process.argv.slice(2), process.env);
 const host = resolveServerHost(process.argv.slice(2), process.env);
 
 const server = app.listen(port, host, () => {
-  const startupInfo = getFirebaseAdminStartupInfo();
   console.info(
     `QUIZARE full-stack server listening on http://${host}:${port} (${isProduction ? "production" : "development"}) [firebaseAdminMode=${startupInfo.credentialMode}, projectId=${startupInfo.projectId}].`
   );
