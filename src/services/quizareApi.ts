@@ -1,5 +1,5 @@
 import { auth, quizareApiBaseUrl } from "./firebase";
-import type { QuestionFlag, Quiz, QuizAnswerKey, QuizQuestionPublic, QuizRegistration, QuizStatus, UserProfile, AuditLogEntry } from "../types/domain";
+import type { QuestionFlag, Quiz, QuizCreationInput, QuizAnswerKey, QuizQuestionPublic, QuizRegistration, QuizStatus, UserProfile, AuditLogEntry } from "../types/domain";
 
 const API_BASE = quizareApiBaseUrl;
 
