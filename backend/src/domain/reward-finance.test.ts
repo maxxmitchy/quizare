@@ -3,11 +3,13 @@ import { describe, it } from "node:test";
 import {
   applyRewardFundingProviderEvent,
   applyRewardPayoutProviderEvent,
+  applyRewardPayoutReversal,
   canReleaseRewardRefund,
   createRewardFundingLedgerRecord,
   markRewardPayoutOutcomeUnknown,
   markRewardPayoutSubmitted,
   prepareRewardPayout,
+  prepareRewardRefund,
   type RewardFundingLedgerRecord,
   type RewardPayoutLedgerRecord,
   type VerifiedRewardProviderEvent,
@@ -89,6 +91,32 @@ describe("Reward financial controls", () => {
     if (laterFailure.ok) assert.equal(laterFailure.value.status, "VERIFIED");
   });
 
+  it("prepares and verifies refunds only after expiry, no winner and complete scoring", () => {
+    const verified = applyRewardFundingProviderEvent(funding(), event());
+    assert.equal(verified.ok, true);
+    if (!verified.ok) return;
+    const input = {
+      record: verified.value, challengeStatus: "EXPIRED", claimStatus: "OPEN",
+      acceptedSubmissionCount: 3, scoredSubmissionCount: 3, nowMs: 6_000, endsAtMs: 5_000,
+    };
+    const pending = prepareRewardRefund(input);
+    assert.equal(pending.ok, true);
+    if (!pending.ok) return;
+    assert.equal(pending.value.status, "REFUND_PENDING");
+    assert.equal(prepareRewardRefund({ ...input, scoredSubmissionCount: 2 }).ok, false);
+    assert.equal(prepareRewardRefund({ ...input, claimStatus: "RESERVED" }).ok, false);
+    const refunded = applyRewardFundingProviderEvent(pending.value, event({
+      eventId: "refund_evt_123", type: "REFUND_SUCCEEDED",
+    }));
+    assert.equal(refunded.ok, true);
+    if (refunded.ok) assert.equal(refunded.value.status, "REFUNDED");
+    const failedRefund = applyRewardFundingProviderEvent(pending.value, event({
+      eventId: "refund_fail_123", type: "REFUND_FAILED",
+    }));
+    assert.equal(failedRefund.ok, true);
+    if (failedRefund.ok) assert.equal(failedRefund.value.status, "RECONCILIATION_REQUIRED");
+  });
+
   it("prepares one deterministic payout only after winner, funding and beneficiary verification", () => {
     const input = {
       quizId: "quiz_123", claimId: "quiz_123", claim: claim(), fundingStatus: "VERIFIED",
@@ -132,6 +160,22 @@ describe("Reward financial controls", () => {
       assert.equal(paid.value.status, "PAID");
       assert.equal(paid.value.paidAtMs, 10_000);
     }
+  });
+
+  it("records a signed provider reversal after payout settlement", () => {
+    const paid = { ...payout(), status: "PAID" as const, paidAtMs: 10_000, processedEventIds: ["paid_evt_123"] };
+    const reversed = applyRewardPayoutReversal(paid, event({
+      eventId: "reversed_evt_123", type: "PAYOUT_REVERSED",
+      providerReference: paid.providerReference!, amountMinor: paid.amountMinor,
+    }));
+    assert.equal(reversed.ok, true);
+    if (reversed.ok) assert.equal(reversed.value.status, "REVERSED");
+    const invalid = applyRewardPayoutReversal(paid, event({
+      eventId: "reversed_evt_456", type: "PAYOUT_REVERSED",
+      providerReference: paid.providerReference!, amountMinor: 1,
+    }));
+    assert.equal(invalid.ok, true);
+    if (invalid.ok) assert.equal(invalid.value.status, "RECONCILIATION_REQUIRED");
   });
 
   it("deduplicates payout events and sends ambiguous provider outcomes to reconciliation", () => {
