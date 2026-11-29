@@ -57,8 +57,9 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
     for (const snapshot of challenges.docs) {
       const ref = quizRef(snapshot.id);
       const result = await adminDb.runTransaction(async (tx) => {
-        const [freshQuiz, claimSnapshot, fundingSnapshot] = await Promise.all([
+        const [freshQuiz, claimSnapshot, fundingSnapshot, candidateSnapshot] = await Promise.all([
           tx.get(ref), tx.get(claimRef(snapshot.id)), tx.get(fundingRef(snapshot.id)),
+          tx.get(claimRef(snapshot.id).collection("candidates").limit(1)),
         ]);
         if (!freshQuiz.exists || freshQuiz.data()?.challengeType !== "REWARD") return "SKIPPED";
         const quiz = freshQuiz.data()!;
@@ -74,6 +75,11 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
           || Number(fundingSnapshot.data()?.amountMinor) !== rewardAmountMinor
           || String(fundingSnapshot.data()?.currency ?? "").toUpperCase() !== "NGN") return "SKIPPED";
         const claim = claimSnapshot.exists ? claimSnapshot.data() as RewardClaim : null;
+        if ((!claimSnapshot.exists && !candidateSnapshot.empty)
+          || (reward.status === "WINNER_PENDING_VERIFICATION" && !claimSnapshot.exists)) {
+          if (quiz.status !== "COMPLETED") tx.update(ref, { status: "COMPLETED", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs });
+          return "PROTECTED";
+        }
         const accepted = reward.acceptedSubmissionCount;
         const scored = reward.scoredSubmissionCount;
         if (!Number.isSafeInteger(accepted) || !Number.isSafeInteger(scored) || accepted < 0 || scored < 0 || scored > accepted) return "SKIPPED";
