@@ -119,13 +119,13 @@ function resolveTransactPayEncryptionKey(encodedKey: string) {
   }
   // TransactPay's encryption guide documents a base64-encoded XML RSA key
   // (RSAKeyValue with Modulus and Exponent), sometimes prefixed by a key-size marker.
-  const normalized = encodedKey.trim().replace(/^\\d{3,5}!/, "");
+  const normalized = encodedKey.trim().replace(/^\d{3,5}!/, "");
   let xml = "";
   try { xml = Buffer.from(normalized, "base64").toString("utf8"); } catch {
     throw new Error("TransactPay RSA encryption key is not valid base64 XML or PEM.");
   }
-  const modulus = xml.match(/<Modulus>([^<]+)<\\/Modulus>/i)?.[1];
-  const exponent = xml.match(/<Exponent>([^<]+)<\\/Exponent>/i)?.[1];
+  const modulus = xml.match(/<Modulus>([^<]+)<\/Modulus>/i)?.[1];
+  const exponent = xml.match(/<Exponent>([^<]+)<\/Exponent>/i)?.[1];
   if (!modulus || !exponent) throw new Error("TransactPay RSA XML key must contain Modulus and Exponent elements.");
   const toBase64Url = (value: string) => Buffer.from(value, "base64").toString("base64url");
   return createPublicKey({
