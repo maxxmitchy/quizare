@@ -8,7 +8,7 @@ import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
 import { computeEnforcedRegistrationDeadline } from '../domain/registration';
 import { validateQuestionWithKey, validateQuizDraft } from '../domain/validation';
 import { useQuizare } from '../services/QuizareContext';
-import type { DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
+import type { ChallengeType, DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
 import { ApiRequestError, fetchQuizQuestionSet, submitCategoryProposal, submitQuizForReview, updateQuizQuestionChanges } from '../services/quizareApi';
 import { QuestionBankPanel } from './QuestionBankPanel';
 import { MasterQuestionPicker } from './MasterQuestionPicker';
@@ -91,6 +91,9 @@ export const CreatorWorkspace: React.FC = () => {
   const [firstPct, setFirstPct] = useState(50);
   const [secondPct, setSecondPct] = useState(30);
   const [thirdPct, setThirdPct] = useState(20);
+  const [challengeType, setChallengeType] = useState<ChallengeType>('STANDARD');
+  const [rewardAmountNaira, setRewardAmountNaira] = useState('');
+  const [rewardEndDateInput, setRewardEndDateInput] = useState(() => new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16));
 
   const eligibleReviewers = users.filter((user) => user.uid !== currentUser?.uid);
   const [reviewerId, setReviewerId] = useState('');
@@ -346,6 +349,11 @@ export const CreatorWorkspace: React.FC = () => {
   // Paid registration is intentionally unavailable until payment processing is implemented.
   const entryFeeMinor = 0;
   const prizeSum = firstPct + secondPct + thirdPct;
+  const rewardAmountMinor = /^\\d+(?:\\.\\d{1,2})?$/.test(rewardAmountNaira.trim()) ? Math.round(Number(rewardAmountNaira) * 100) : 0;
+  const rewardEndsAtMs = new Date(rewardEndDateInput).getTime();
+  const effectivePrizeSplit = challengeType === 'REWARD'
+    ? { firstPercent: 100, secondPercent: 0, thirdPercent: 0 }
+    : { firstPercent: firstPct, secondPercent: secondPct, thirdPercent: thirdPct };
   const reviewer = users.find((user) => user.uid === reviewerId);
   const moderator = users.find((user) => user.uid === moderatorId);
 
@@ -472,7 +480,7 @@ export const CreatorWorkspace: React.FC = () => {
       title, description, categoryId: finalCategoryId, creatorId: currentUser.uid,
       reviewerId, moderatorId, startTimeMs, registrationDeadlineMs: deadlineMs,
       questionTimerSeconds, entryFeeMinor, questionCount: questions.length,
-      prizeSplit: { firstPercent: firstPct, secondPercent: secondPct, thirdPercent: thirdPct },
+      prizeSplit: effectivePrizeSplit,
     });
 
     const allErrors = [...draftCheck.errors];
@@ -512,7 +520,12 @@ export const CreatorWorkspace: React.FC = () => {
         moderatorId, moderatorName: moderator?.displayName || 'Competition Moderator',
         startTimeMs, registrationDeadlineMs: deadlineMs, questionTimerSeconds,
         entryFeeMinor, currency: BRAND_CONFIG.defaultCurrency, questionCount: publicQuestions.length,
-        prizeSplit: { firstPercent: firstPct, secondPercent: secondPct, thirdPercent: thirdPct },
+        prizeSplit: effectivePrizeSplit,
+        challengeType,
+        ...(challengeType === 'REWARD' ? { rewardChallenge: {
+          amountMinor: rewardAmountMinor, currency: BRAND_CONFIG.defaultCurrency,
+          endsAtMs: rewardEndsAtMs, winnerRule: 'FIRST_PERFECT_SCORE' as const,
+        } } : {}),
         scoringConfig: { pointsPerCorrect, negativeMarking: 0, tieBreakerRule: 'FASTEST_TOTAL_TIME' },
         tags: [finalCategoryName.toLowerCase().split(' ')[0]],
       },
@@ -525,6 +538,8 @@ export const CreatorWorkspace: React.FC = () => {
       setWizardStep(1);
       setTitle('');
       setDescription('');
+      setChallengeType('STANDARD');
+      setRewardAmountNaira('');
       setQuestions([{
         id: `q_${Date.now().toString(36)}_1`, prompt: '', options: ['', '', '', ''],
         correctOptionIndex: 0, explanation: '', sourceReference: '', difficulty: 'INTERMEDIATE',
@@ -563,7 +578,12 @@ export const CreatorWorkspace: React.FC = () => {
     }
     if (step === 4 || step === 6) {
       if (!Number.isInteger(pointsPerCorrect) || pointsPerCorrect < 1 || pointsPerCorrect > 100) errors.push('Rewards: points per correct answer must be between 1 and 100.');
-      if (prizeSum !== 100 || firstPct < secondPct || secondPct < thirdPct || [firstPct, secondPct, thirdPct].some((value) => !Number.isInteger(value) || value < 0 || value > 100)) errors.push('Rewards: prize percentages must descend and total exactly 100%.');
+      if (challengeType === 'REWARD') {
+        if (!rewardAmountMinor || !Number.isSafeInteger(rewardAmountMinor) || rewardAmountMinor > 1_000_000_000_000) errors.push('Rewards: enter a valid positive reward amount with no more than two decimal places.');
+        if (!Number.isFinite(rewardEndsAtMs) || rewardEndsAtMs <= startTimeMs) errors.push('Rewards: expiry must be after the scheduled challenge start.');
+      } else if (prizeSum !== 100 || firstPct < secondPct || secondPct < thirdPct || [firstPct, secondPct, thirdPct].some((value) => !Number.isInteger(value) || value < 0 || value > 100)) {
+        errors.push('Rewards: prize percentages must descend and total exactly 100%.');
+      }
     }
     if (step === 5 || step === 6) {
       if (!reviewerId || reviewerId === currentUser?.uid) errors.push('People: appoint an independent reviewer.');
@@ -880,18 +900,30 @@ export const CreatorWorkspace: React.FC = () => {
               </>}
 
               {wizardStep === 4 && <>
-                <StepHeading eyebrow="04 / The rewards" title="Make the finish line matter." description="Set the scoring value and decide how the prize pool is shared among the top three performers." />
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <label className={labelClass}>Points per correct answer<input className={inputClass} type="number" min={1} max={100} value={pointsPerCorrect} onChange={(event) => setPointsPerCorrect(Number(event.target.value))} /><span className="mt-1 block text-[11px] font-normal text-neutral-400">No negative marking by default.</span></label>
-                  <div className="rounded-xl bg-[#F7F7F3] p-4 dark:bg-white/[0.04]"><div className="flex items-center gap-2 text-xs font-semibold"><Wallet className="h-4 w-4 text-[#9A672F] dark:text-[#F3B76B]" /> Entry and prize model</div><p className="mt-2 text-sm font-semibold">{entryFeeMinor === 0 ? 'Free to enter' : `${formatMinorCurrency(entryFeeMinor, BRAND_CONFIG.defaultCurrency)} per participant`}</p><p className="mt-1 text-[11px] leading-relaxed text-neutral-500">Final prize pool depends on verified registrations and the platform fee calculation.</p></div>
+                <StepHeading eyebrow="04 / The rewards" title="Choose what makes this challenge matter." description="Keep the existing shared prize model, or create a Reward Challenge with one creator-funded reward and one winner." />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${challengeType === 'STANDARD' ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}><input type="radio" name="challengeType" checked={challengeType === 'STANDARD'} onChange={() => setChallengeType('STANDARD')} className="mt-1 accent-[#172D29]" /><span><span className="block text-sm font-semibold">Standard challenge</span><span className="mt-1 block text-[11px] leading-relaxed text-neutral-500">Free entry with the existing top-three prize distribution.</span></span></label>
+                  <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${challengeType === 'REWARD' ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}><input type="radio" name="challengeType" checked={challengeType === 'REWARD'} onChange={() => setChallengeType('REWARD')} className="mt-1 accent-[#172D29]" /><span><span className="block text-sm font-semibold">Reward Challenge</span><span className="mt-1 block text-[11px] leading-relaxed text-neutral-500">One verified perfect-score winner receives the entire reward.</span></span></label>
                 </div>
-                <div className="mt-6 rounded-2xl border border-neutral-200 p-5 dark:border-white/10">
+                <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                  <label className={labelClass}>Points per correct answer<input className={inputClass} type="number" min={1} max={100} value={pointsPerCorrect} onChange={(event) => setPointsPerCorrect(Number(event.target.value))} /><span className="mt-1 block text-[11px] font-normal text-neutral-400">No negative marking by default.</span></label>
+                  <div className="rounded-xl bg-[#F7F7F3] p-4 dark:bg-white/[0.04]"><div className="flex items-center gap-2 text-xs font-semibold"><Wallet className="h-4 w-4 text-[#9A672F] dark:text-[#F3B76B]" /> Entry model</div><p className="mt-2 text-sm font-semibold">Free to enter</p><p className="mt-1 text-[11px] leading-relaxed text-neutral-500">Reward Challenges do not charge participants an entry fee.</p></div>
+                </div>
+                {challengeType === 'REWARD' ? <div className="mt-6 rounded-2xl border border-neutral-200 p-5 dark:border-white/10">
+                  <div className="flex items-center gap-2 text-sm font-semibold"><Gift className="h-4 w-4 text-[#9A672F] dark:text-[#F3B76B]" /> Creator-funded reward</div>
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <label className={labelClass}>Reward amount (NGN)<input className={inputClass} type="number" min="1" step="0.01" inputMode="decimal" value={rewardAmountNaira} onChange={(event) => setRewardAmountNaira(event.target.value)} placeholder="e.g. 50000" /><span className="mt-1 block text-[11px] font-normal text-neutral-400">The full amount goes to one eligible winner. Enter naira; the platform stores kobo.</span></label>
+                    <label className={labelClass}>Challenge closes<input className={inputClass} type="datetime-local" min={Number.isFinite(startTimeMs) ? new Date(startTimeMs + 60_000).toISOString().slice(0, 16) : undefined} value={rewardEndDateInput} onChange={(event) => setRewardEndDateInput(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-neutral-400">Must be after the scheduled start time.</span></label>
+                  </div>
+                  <div className="mt-4 rounded-xl bg-[#F7F7F3] p-4 dark:bg-white/[0.04]"><p className="text-xs font-semibold">Winner rule: First perfect score wins</p><p className="mt-1 text-[11px] leading-relaxed text-neutral-500">The server records accepted submission order. One participant receives 100% of the reward, subject to integrity review. If nobody qualifies before expiry, the reward is eligible for refund under the published terms.</p></div>
+                  <div className="mt-3 rounded-xl border border-[#D9C6AB] bg-[#FBF5EC] p-3 text-[11px] leading-relaxed text-[#704A27] dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">Funding and payouts are not enabled yet. You can prepare and submit this challenge for review, but it cannot be activated or accept participants until verified funding is available.</div>
+                </div> : <div className="mt-6 rounded-2xl border border-neutral-200 p-5 dark:border-white/10">
                   <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-base font-semibold">Top-three distribution</h3><p className="mt-1 text-[11px] text-neutral-500">All percentages must total exactly 100%.</p></div><span className={`rounded-full px-3 py-1 text-[11px] font-bold ${prizeSum === 100 ? 'bg-[#E5F1E8] text-[#39745C] dark:bg-[#39745C]/20 dark:text-[#A8D6B6]' : 'bg-red-50 text-red-600 dark:bg-red-950/30 dark:text-red-300'}`}>{prizeSum}% allocated</span></div>
                   <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">{[{ rank: '1st place', value: firstPct, update: setFirstPct }, { rank: '2nd place', value: secondPct, update: setSecondPct }, { rank: '3rd place', value: thirdPct, update: setThirdPct }].map((prize) => <label key={prize.rank} className={labelClass}>{prize.rank}<div className="relative mt-2"><input type="number" min={0} max={100} value={prize.value} onChange={(event) => prize.update(Number(event.target.value))} className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-3 pr-8 text-lg font-semibold tabular-nums outline-none focus:border-[#B7834B] dark:border-white/10 dark:bg-[#0D1410]" /><span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-neutral-400">%</span></div></label>)}</div>
                   <div className="mt-5 flex h-3 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="bg-[#172D29] dark:bg-[#F3B76B]" style={{ width: `${Math.max(0, firstPct)}%` }} /><div className="bg-[#B7834B]" style={{ width: `${Math.max(0, secondPct)}%` }} /><div className="bg-[#D8C6A9]" style={{ width: `${Math.max(0, thirdPct)}%` }} /></div>
                   {prizeSum !== 100 && <p className="mt-3 text-xs text-red-600 dark:text-red-300">Adjust the percentages so the total is 100% before publishing.</p>}
-                </div>
-                <StepFooter nextLabel="Assign people" disabled={prizeSum !== 100} />
+                </div>}
+                <StepFooter nextLabel="Assign people" disabled={challengeType === 'STANDARD' && prizeSum !== 100} />
               </>}
 
               {wizardStep === 5 && <>
@@ -913,7 +945,7 @@ export const CreatorWorkspace: React.FC = () => {
                 </div>
                 <div className="space-y-3">
                   <div className="rounded-2xl bg-[#F7F7F3] p-5 dark:bg-white/[0.04]"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">{selectedCategory?.name || customCategoryName || 'Challenge'} · {difficulty.toLowerCase()}</p><h3 className="mt-2 font-display text-xl font-semibold">{title || 'Untitled challenge'}</h3><p className="mt-2 max-w-xl text-xs leading-relaxed text-neutral-500">{description || 'Add a description in Basics.'}</p></div><span className="rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold dark:bg-white/10">{visibility === 'PUBLIC' ? 'Public' : 'Private'}</span></div></div>
-                  <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Challenge format</p><p className="mt-2 text-sm font-semibold">{questions.length} questions · {questionTimerSeconds}s timer</p><p className="mt-1 text-xs text-neutral-500">Starts {Number.isFinite(startTimeMs) ? new Date(startTimeMs).toLocaleString() : 'Date not set'}</p><p className="mt-1 text-xs text-neutral-500">Entry: {entryFeeMinor === 0 ? 'Free' : formatMinorCurrency(entryFeeMinor)}</p><p className="mt-1 text-xs text-neutral-500">Registration closes {Number.isFinite(deadlineMs) ? new Date(deadlineMs).toLocaleString() : '—'}</p></div><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Prizes and oversight</p><p className="mt-2 text-sm font-semibold">{firstPct}% / {secondPct}% / {thirdPct}% prize split</p><p className="mt-1 text-xs text-neutral-500">{pointsPerCorrect} points per correct answer</p><p className="mt-1 text-xs text-neutral-500">Reviewer: {reviewer?.displayName || 'Not assigned'}</p><p className="mt-1 text-xs text-neutral-500">Moderator: {moderator?.displayName || 'Not assigned'}</p></div></div>
+                  <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Challenge format</p><p className="mt-2 text-sm font-semibold">{questions.length} questions · {questionTimerSeconds}s timer</p><p className="mt-1 text-xs text-neutral-500">Starts {Number.isFinite(startTimeMs) ? new Date(startTimeMs).toLocaleString() : 'Date not set'}</p><p className="mt-1 text-xs text-neutral-500">Entry: {entryFeeMinor === 0 ? 'Free' : formatMinorCurrency(entryFeeMinor)}</p><p className="mt-1 text-xs text-neutral-500">Registration closes {Number.isFinite(deadlineMs) ? new Date(deadlineMs).toLocaleString() : '—'}</p></div><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Prizes and oversight</p><p className="mt-2 text-sm font-semibold">{challengeType === 'REWARD' ? formatMinorCurrency(rewardAmountMinor, BRAND_CONFIG.defaultCurrency) + ' · one perfect-score winner' : `${firstPct}% / ${secondPct}% / ${thirdPct}% prize split`}</p><p className="mt-1 text-xs text-neutral-500">{pointsPerCorrect} points per correct answer</p>{challengeType === 'REWARD' && <p className="mt-1 text-xs text-neutral-500">Closes {Number.isFinite(rewardEndsAtMs) ? new Date(rewardEndsAtMs).toLocaleString() : '—'} · funding pending</p>}<p className="mt-1 text-xs text-neutral-500">Reviewer: {reviewer?.displayName || 'Not assigned'}</p><p className="mt-1 text-xs text-neutral-500">Moderator: {moderator?.displayName || 'Not assigned'}</p></div></div>
                   <div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><div className="flex items-center justify-between"><span className="text-xs font-semibold">Question set readiness</span><span className="text-xs font-semibold">{questions.length} questions</span></div><p className="mt-2 text-[11px] text-neutral-500">Every question will be checked for a prompt, distinct options, a correct answer, and a source. AI-generated source references still need human verification.</p><div className="mt-2">
                     <p className="text-[11px] text-neutral-500">{questions.filter((item) => item.timerSeconds !== undefined).length} custom timer overrides · all other questions use the {questionTimerSeconds}s challenge default.</p>
                     {questions.some((item) => item.timerSeconds !== undefined) && <div className="mt-2 flex flex-wrap gap-2">{questions.map((item, index) => item.timerSeconds !== undefined ? <button key={item.id} type="button" onClick={() => { setQuestionSearch(''); setExpandedQuestionIds(new Set([item.id])); setWizardStep(3); }} className="rounded-lg border border-[#D9C6AB] bg-[#FBF5EC] px-2.5 py-1.5 text-[11px] font-semibold text-[#704A27] transition hover:bg-[#F3B76B]/20 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">Q{index + 1} · {item.timerSeconds}s</button> : null)}</div>}
