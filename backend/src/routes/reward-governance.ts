@@ -102,6 +102,31 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
   } catch (error) { next(error); }
 });
 
+rewardGovernanceRouter.get("/quizzes/:quizId/disputes/mine", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const quizId = clean(req.params.quizId, 80);
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(quizId)) return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid challenge reference is required.");
+    const snapshot = await adminDb.collection("reward_disputes").where("submittedBy", "==", uid).limit(100).get();
+    const disputes = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }))
+      .filter((item) => item.quizId === quizId)
+      .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
+      .slice(0, 25)
+      .map((item) => ({
+        id: item.id, quizId, type: clean(item.type, 40), status: clean(item.status, 40),
+        reason: clean(item.reason, 2000), appealOf: clean(item.appealOf, 128) || null,
+        appealSubmittedAtMs: item.appealSubmittedAt?.toMillis?.() ?? null,
+        createdAtMs: item.createdAt?.toMillis?.() ?? 0,
+        evidenceReferences: Array.isArray(item.evidenceReferences) ? item.evidenceReferences.filter(isValidRewardEvidenceReference) : [],
+        decision: item.decision ? {
+          outcome: clean(item.decision.outcome, 40), note: clean(item.decision.note, 1000),
+          decidedAtMs: item.decision.decidedAt?.toMillis?.() ?? 0,
+        } : null,
+      }));
+    return res.json({ disputes });
+  } catch (error) { next(error); }
+});
+
 rewardGovernanceRouter.get("/admin/disputes", async (req, res, next) => {
   try {
     if (!isAdmin(req)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required to review disputes.");
