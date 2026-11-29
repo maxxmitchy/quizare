@@ -72,6 +72,7 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
     }
     if (appealOf && (!parentSnapshot?.exists || parentSnapshot?.data()?.submittedBy !== uid
       || parentSnapshot?.data()?.quizId !== quizId || parentSnapshot?.data()?.status !== "DECIDED"
+      || parentSnapshot?.data()?.type !== type || parentSnapshot?.data()?.appealOf
       || parentSnapshot?.data()?.appealSubmittedAt)) {
       return fail(res, 409, "APPEAL_NOT_AVAILABLE", "An appeal is available only to the original participant after a decision, and only once.");
     }
@@ -82,7 +83,9 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
       if (existing.exists) throw Object.assign(new Error("A dispute of this category has already been submitted for this challenge."), { status: 409, code: "DUPLICATE_DISPUTE" });
       if (parentRef) {
         const freshParent = await tx.get(parentRef);
-        if (!freshParent.exists || freshParent.data()?.submittedBy !== uid || freshParent.data()?.status !== "DECIDED" || freshParent.data()?.appealSubmittedAt) {
+        if (!freshParent.exists || freshParent.data()?.submittedBy !== uid
+          || freshParent.data()?.status !== "DECIDED" || freshParent.data()?.type !== type
+          || freshParent.data()?.appealOf || freshParent.data()?.appealSubmittedAt) {
           throw Object.assign(new Error("The original decision is no longer eligible for appeal."), { status: 409, code: "APPEAL_NOT_AVAILABLE" });
         }
         tx.update(parentRef, { appealSubmittedAt: FieldValue.serverTimestamp(), appealCaseId: disputeRef.id });
