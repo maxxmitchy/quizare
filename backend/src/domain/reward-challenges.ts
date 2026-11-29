@@ -36,7 +36,8 @@ export type RewardPayoutStatus =
   | "PROCESSING"
   | "PAID"
   | "FAILED"
-  | "REVERSED";
+  | "REVERSED"
+  | "RECONCILIATION_REQUIRED";
 
 export interface RewardChallengeConfig {
   quizId: string;
