@@ -62,7 +62,7 @@ export type QuizStatus =
   | 'RESULTS_FINALIZED'
   | 'SUSPENDED';
 
-export type PaymentProvider = 'SANDBOX' | 'PAYSTACK' | 'FLUTTERWAVE';
+export type PaymentProvider = 'SANDBOX' | 'TRANSACTPAY' | 'PAYSTACK' | 'FLUTTERWAVE';
 
 export type TransactionStatus =
   | 'INITIATED'
