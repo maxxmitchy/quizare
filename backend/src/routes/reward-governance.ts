@@ -7,7 +7,7 @@ import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { classifyRewardObligation, isIndependentDisputeReviewer, isValidRewardEvidenceReference } from "../domain/reward-governance.js";
 
 export const rewardGovernanceRouter = Router();
-rewardGovernanceRouter.use(requireAuth, requireVerifiedEmail);
+rewardGovernanceRouter.use(["/admin", "/quizzes"], requireAuth, requireVerifiedEmail);
 
 const clean = (value: unknown, max = 180) => typeof value === "string" ? value.trim().slice(0, max) : "";
 const fail = (res: Response, status: number, code: string, message: string) =>
