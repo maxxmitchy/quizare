@@ -566,11 +566,11 @@ export const CreatorWorkspace: React.FC = () => {
     setWizardStep((step) => Math.max(1, step - 1) as 1 | 2 | 3 | 4 | 5 | 6);
   };
 
-  const StepHeading: React.FC<{ eyebrow: string; title: string; description: string }> = ({ eyebrow, title: heading, description: helper }) => (
-    <div className="mb-7">
+  const StepHeading: React.FC<{ eyebrow: string; title: string; description: string; compact?: boolean }> = ({ eyebrow, title: heading, description: helper, compact = false }) => (
+    <div className={compact ? 'mb-5' : 'mb-7'}>
       <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">{eyebrow}</p>
-      <h2 className="mt-2 type-section-title text-[#172D29] dark:text-white">{heading}</h2>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">{helper}</p>
+      <h2 className={compact ? 'mt-2 text-[21px] font-semibold leading-tight tracking-tight text-[#172D29] sm:text-2xl dark:text-white' : 'mt-2 type-section-title text-[#172D29] dark:text-white'}>{heading}</h2>
+      <p className={compact ? 'mt-2 max-w-2xl text-[13px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400' : 'mt-2 max-w-2xl text-sm leading-6 text-neutral-500 dark:text-neutral-400'}>{helper}</p>
     </div>
   );
 
@@ -611,8 +611,8 @@ export const CreatorWorkspace: React.FC = () => {
         <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
             <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">QUIZARE / CREATOR STUDIO</p>
-            <h1 className="mt-2 type-page-title">{editingQuizId ? 'Edit question set' : 'Create a challenge'}</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400">Turn what you know into a competition worth joining. We'll guide you through every decision.</p>
+            <h1 className={editingQuizId ? 'mt-2 text-[27px] font-semibold leading-tight tracking-tight sm:text-4xl' : 'mt-2 type-page-title'}>{editingQuizId ? 'Edit question set' : 'Create a challenge'}</h1>
+            <p className={editingQuizId ? 'mt-2 max-w-xl text-[14px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400' : 'mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400'}>Turn what you know into a competition worth joining. We'll guide you through every decision.</p>
           </div>
           {!editingQuizId && <div className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/10 dark:bg-[#111713]">
             <button type="button" onClick={() => { setEditingQuizId(null); changeTab('wizard'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
@@ -756,8 +756,27 @@ export const CreatorWorkspace: React.FC = () => {
               {wizardStep === 3 && <>
                 {editConflict && <div role="alert" className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"><p className="font-semibold">This draft changed elsewhere</p><p className="mt-1 leading-relaxed">{editError || 'A newer revision exists. Your unsaved edits remain on screen but cannot overwrite it.'}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => void reloadLatestQuestionSet()} disabled={editingBusy} className="min-h-9 rounded-lg bg-[#172D29] px-3 font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">Reload latest saved version</button><button type="button" onClick={cancelQuestionSetEdit} className="min-h-9 rounded-lg border border-amber-400/60 px-3 font-semibold">Discard my edits</button></div></div>}
                 {editingQuizId && editError && !editConflict && <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300">{editError}</div>}
-                <StepHeading eyebrow={editingQuizId ? 'DRAFT / QUESTION SET' : '03 / The content'} title={editingQuizId ? 'Revise your questions.' : 'Build a great question set.'} description={editingQuizId ? 'Only the question set will change. Competition settings and assigned oversight remain untouched. Your changes are saved as a new revision.' : 'Select reviewed questions from the master pool or write your own. Library questions retain their approved version; your original questions still go through independent review.'} />
-                <MasterQuestionPicker selectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} onAdd={addMasterQuestions} showToast={showToast} />
+                {editingQuizId ? (
+                  <details className="mb-5 overflow-hidden rounded-2xl border border-[#D9C6AB] bg-white dark:border-[#F3B76B]/20 dark:bg-[#111713]">
+                    <summary className="flex cursor-pointer list-none items-start gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
+                      <div className="min-w-0 flex-1">
+                        <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">DRAFT / QUESTION SET</p>
+                        <h2 className="mt-2 text-[21px] font-semibold leading-tight tracking-tight text-[#172D29] sm:text-2xl dark:text-white">Revise your questions.</h2>
+                        <p className="mt-2 max-w-2xl text-[13px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400">Only the question set will change. Competition settings and assigned oversight remain untouched. Your changes are saved as a new revision.</p>
+                        <p className="mt-3 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{questions.length} question{questions.length === 1 ? '' : 's'} currently in this set <span className="mx-1 text-neutral-300">·</span> <span className="text-[#8A592A] dark:text-[#F3B76B]">Tap to { 'expand' } question tools</span></p>
+                      </div>
+                      <ChevronDown className="mt-1 h-5 w-5 shrink-0 text-neutral-500 transition-transform duration-200 group-open:rotate-180 [[open]_&]:rotate-180" />
+                    </summary>
+                    <div className="border-t border-neutral-100 p-3 dark:border-white/[0.06] sm:p-5">
+                      <MasterQuestionPicker selectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} onAdd={addMasterQuestions} showToast={showToast} />
+                    </div>
+                  </details>
+                ) : (
+                  <>
+                    <StepHeading eyebrow="03 / The content" title="Build a great question set." description="Select reviewed questions from the master pool or write your own. Library questions retain their approved version; your original questions still go through independent review." />
+                    <MasterQuestionPicker selectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} onAdd={addMasterQuestions} showToast={showToast} />
+                  </>
+                )}
                 <div className="mb-5 rounded-2xl border border-[#E7D6BE] bg-[#FFFCF6] p-4 dark:border-white/10 dark:bg-white/[0.03]">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><p className="text-xs font-semibold">Generate questions with AI</p><p className="mt-1 text-[11px] leading-relaxed text-neutral-500">Copy the prompt, customize it in your preferred AI tool, download its CSV response, then upload it here.</p></div>
