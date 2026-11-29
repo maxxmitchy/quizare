@@ -4,7 +4,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
-import { prepareRewardPayout } from "../domain/reward-finance.js";
+import { applyRewardPayoutStatusLookup, prepareRewardPayout } from "../domain/reward-finance.js";
 import type { RewardClaim } from "../domain/reward-challenges.js";
 import { TransactPaySandboxClient } from "../integrations/transactpay-sandbox-client.js";
 
@@ -298,15 +298,17 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/requery", async (req, re
         return res.json({ status: payout.status, duplicate: true, message: "This payout is already in a terminal state." });
       }
       lookup = await sandboxClient().requeryPayout(String(payout.clientReference ?? ""));
-      const exactMatch = lookup.clientReference === payout.clientReference
-        && !!lookup.providerReference
-        && (!payout.providerReference || lookup.providerReference === payout.providerReference)
-        && lookup.amountMinor === Number(payout.amountMinor)
-        && lookup.currency === String(payout.currency);
-      const nextStatus = exactMatch
-        ? lookup.status
-        : "UNKNOWN";
-      const finalStatus = nextStatus === "UNKNOWN" ? "RECONCILIATION_REQUIRED" : nextStatus;
+      const reconciled = applyRewardPayoutStatusLookup(payout as Parameters<typeof applyRewardPayoutStatusLookup>[0], {
+        clientReference: lookup.clientReference,
+        providerReference: lookup.providerReference,
+        amountMinor: lookup.amountMinor,
+        currency: lookup.currency,
+        status: lookup.status,
+      }, Date.now());
+      if (!reconciled.ok) {
+        return fail(res, 409, reconciled.code, reconciled.message);
+      }
+      const finalStatus = reconciled.value.status;
       await adminDb.runTransaction(async (tx) => {
         const [freshPayout, freshQuiz, freshClaim] = await Promise.all([
           tx.get(payoutRef(quizId)), tx.get(adminDb.collection("quizzes").doc(quizId)),
