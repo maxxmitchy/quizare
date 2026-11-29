@@ -78,6 +78,13 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
         const current = await tx.get(quizRef);
         if (!current.exists) return;
         const currentQuiz = current.data()!;
+        if (!isRewardParticipationOpen({
+          challengeType: currentQuiz.challengeType,
+          challengeStatus: currentQuiz.rewardChallenge?.status,
+          fundingStatus: currentQuiz.rewardChallenge?.fundingStatus,
+          endsAtMs: currentQuiz.rewardChallenge?.endsAtMs,
+          nowMs: Date.now(),
+        })) return;
         if (["REGISTRATION_OPEN", "REGISTRATION_CLOSED"].includes(String(currentQuiz.status)) && Number(currentQuiz.startTimeMs) <= Date.now()) {
           tx.update(quizRef, { status: "LIVE", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
           tx.create(adminDb.collection("audit_logs").doc(), {
