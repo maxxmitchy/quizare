@@ -115,10 +115,11 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/checkout", async (req:
     if (!created.ok) return fail(res, 409, created.code, created.message);
 
     const reservation = await adminDb.runTransaction(async (tx) => {
-      const [freshQuiz, fundingSnapshot, idempotencySnapshot] = await Promise.all([
+      const [freshQuiz, fundingSnapshot, idempotencySnapshot, activeAttempts] = await Promise.all([
         tx.get(adminDb.collection("quizzes").doc(quizId)),
         tx.get(fundingRef),
         tx.get(idempotencyRef),
+        tx.get(fundingRef.collection("attempts").where("status", "in", ["CREATED", "AWAITING_PAYMENT"]).limit(1)),
       ]);
       if (!freshQuiz.exists || freshQuiz.data()?.creatorId !== uid) {
         return { error: { status: 404, code: "REWARD_NOT_FOUND", message: "The Reward Challenge is unavailable." } } as const;
@@ -146,6 +147,9 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/checkout", async (req:
       }
       if (fundingSnapshot.exists && fundingSnapshot.data()?.status === "RECONCILIATION_REQUIRED") {
         return { error: { status: 409, code: "FUNDING_RECONCILIATION_REQUIRED", message: "The previous provider request has an unknown outcome and must be reconciled before another checkout." } } as const;
+      }
+      if (!activeAttempts.empty) {
+        return { error: { status: 409, code: "CHECKOUT_ALREADY_IN_PROGRESS", message: "A payment attempt is already awaiting payment. Complete or verify it before starting another attempt." } } as const;
       }
       tx.create(attemptRef, {
         ...created.value,
