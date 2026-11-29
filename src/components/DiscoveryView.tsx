@@ -23,6 +23,7 @@ const isRewardFundingPending = (quiz: Quiz) => quiz.challengeType === 'REWARD' &
 const getStatusLabel = (quiz: Quiz, now: number) => {
   if (isRewardFundingPending(quiz)) return quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Reward funding needs attention' : 'Awaiting verified reward funding';
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'WINNER_PENDING_VERIFICATION') return 'Winner verification in progress';
+  if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'LIVE' && now > quiz.rewardChallenge.endsAtMs) return 'Challenge window closed · expiry review pending';
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'EXPIRED') return 'No perfect score · refund review';
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'REFUND_PENDING') return 'Reward refund pending';
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'REFUNDED') return 'Reward refunded';
@@ -52,7 +53,7 @@ const QuizArtwork: React.FC<{ quiz: Quiz; compact?: boolean }> = ({ quiz, compac
 };
 
 const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> = ({ quiz, now, onOpen }) => {
-  const live = quiz.status === 'LIVE';
+  const live = quiz.status === 'LIVE' && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && now <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
   const open = quiz.status === 'REGISTRATION_OPEN';
   const rewardPending = isRewardFundingPending(quiz);
   const rewardStatus = quiz.challengeType === 'REWARD' ? quiz.rewardChallenge?.status : undefined;
