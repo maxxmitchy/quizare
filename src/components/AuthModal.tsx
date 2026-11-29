@@ -52,7 +52,7 @@ export const AuthModal: React.FC = () => {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes('operation-not-allowed')) {
         setStatusError(
-          'Email/Password sign-in is not yet enabled in Firebase Console. Use Google Sign-In below or contact support if sign-in remains unavailable.'
+          'Email sign-in is temporarily unavailable. Please use Google sign-in or try again later.'
         );
       } else {
         setStatusError(msg);
@@ -211,7 +211,7 @@ export const AuthModal: React.FC = () => {
 
         {!currentUser && (
           <>
-            {/* Firebase Authentication Controls */}
+            {/* Secure account access controls */}
             <div className="mt-4 space-y-4">
           <button
             type="button"
@@ -220,7 +220,7 @@ export const AuthModal: React.FC = () => {
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:hover:bg-neutral-800 disabled:opacity-60"
           >
             <KeyRound className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-            Continue with Google (Firebase Auth)
+            Continue with Google
           </button>
 
           <div className="flex items-center gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900">
