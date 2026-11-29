@@ -183,7 +183,7 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/release", async (r
         || funding.currency !== "NGN" || String(quiz.rewardChallenge?.currency).toUpperCase() !== "NGN") {
         throw Object.assign(new Error("Exact verified TransactPay funding is required before a refund can be prepared."), { status: 409, code: "REWARD_FUNDING_NOT_REFUNDABLE" });
       }
-      const claimStatus = claim?.status ?? "OPEN";
+      const claimStatus = claim ? String(claim.status ?? "") : "OPEN";
       const eligibility = {
         challengeStatus: String(quiz.rewardChallenge?.status ?? ""),
         fundingStatus: String(funding.status),
