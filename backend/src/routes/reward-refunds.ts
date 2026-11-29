@@ -113,7 +113,13 @@ rewardRefundRouter.get("/admin/reward-refunds", async (req, res, next) => {
       const eligible = quiz.rewardChallenge?.status === "EXPIRED"
         && funding?.status === "VERIFIED"
         && (!claim || claim.status === "OPEN")
+        && Number.isSafeInteger(Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0))
+        && Number.isSafeInteger(Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0))
+        && Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0) >= 0
+        && Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0) >= 0
         && Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0) === Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0)
+        && Number.isSafeInteger(Number(quiz.rewardChallenge?.endsAtMs ?? 0))
+        && Number(quiz.rewardChallenge?.endsAtMs ?? 0) > 0
         && Date.now() > Number(quiz.rewardChallenge?.endsAtMs ?? Number.MAX_SAFE_INTEGER);
       if (!eligible && !refund) return null;
       return {
