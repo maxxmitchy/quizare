@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   REWARD_WINNER_RULE,
+  canCreateOrActivateRewardChallenges,
   allocateRewardAcceptanceOrdinal,
   canAcceptRewardQualifier,
   canRefundReward,
@@ -59,6 +60,13 @@ const claim = (overrides: Partial<RewardClaim> = {}): RewardClaim => ({
 });
 
 describe("Reward Challenge domain foundation", () => {
+  it("requires an explicit opt-in and always blocks new Reward Challenge activation in production", () => {
+    assert.equal(canCreateOrActivateRewardChallenges({ NODE_ENV: "test" } as NodeJS.ProcessEnv), false);
+    assert.equal(canCreateOrActivateRewardChallenges({ NODE_ENV: "test", QUIZARE_REWARD_CHALLENGES_ENABLED: "true" } as NodeJS.ProcessEnv), true);
+    assert.equal(canCreateOrActivateRewardChallenges({ NODE_ENV: "production", QUIZARE_REWARD_CHALLENGES_ENABLED: "true" } as NodeJS.ProcessEnv), false);
+    assert.equal(canCreateOrActivateRewardChallenges({ NODE_ENV: "development", QUIZARE_REWARD_CHALLENGES_ENABLED: "TRUE" } as NodeJS.ProcessEnv), false);
+  });
+
   it("validates and normalizes a funded-reward configuration", () => {
     const result = validateRewardChallengeConfig(config(), 1_000);
     assert.equal(result.ok, true);
