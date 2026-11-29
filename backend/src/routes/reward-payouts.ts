@@ -9,7 +9,7 @@ import type { RewardClaim } from "../domain/reward-challenges.js";
 import { TransactPaySandboxClient } from "../integrations/transactpay-sandbox-client.js";
 
 export const rewardPayoutRouter = Router();
-rewardPayoutRouter.use(requireAuth, requireVerifiedEmail);
+rewardPayoutRouter.use(["/admin", "/quizzes"], requireAuth, requireVerifiedEmail);
 
 const fail = (res: Response, status: number, code: string, message: string) =>
   res.status(status).json({ error: { code, message } });
