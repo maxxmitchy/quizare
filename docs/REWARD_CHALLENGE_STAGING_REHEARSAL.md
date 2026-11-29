@@ -6,6 +6,8 @@ This runbook defines the evidence required to rehearse the complete Reward Chall
 
 ## 1. Non-negotiable safety boundary
 
+Complete the [isolated staging environment setup](REWARD_CHALLENGE_STAGING_ENVIRONMENT.md) and record its evidence before proceeding to any provider-backed step below.
+
 - Use a dedicated Firebase project and a dedicated TransactPay Test/Sandbox merchant account.
 - Never use production service-account credentials, production Firestore, production customer data or live provider keys.
 - Keep TRANSACTPAY_MODE=sandbox. The current adapter rejects live mode independently of feature flags.
