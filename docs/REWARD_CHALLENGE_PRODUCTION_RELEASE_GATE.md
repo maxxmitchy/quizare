@@ -58,6 +58,10 @@ Before any production rollout, record:
 
 The repository's Terraform modules are declarations, not proof that infrastructure is deployed. Do not apply monitoring or backup resources until project, billing, costs, notification recipients and plan are explicitly reviewed.
 
+## Controlled staging rehearsal
+
+The step-by-step staging rehearsal, entry controls, funded-winner scenario, no-winner refund scenario, adversarial cases and evidence template are maintained in [Reward Challenge controlled staging rehearsal](REWARD_CHALLENGE_STAGING_REHEARSAL.md). This runbook is for isolated non-production validation only; it does not change the current NO-GO release decision.
+
 ## Release sequence
 
 ### Stage A — controlled non-production
