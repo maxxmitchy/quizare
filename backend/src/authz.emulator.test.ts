@@ -1639,6 +1639,15 @@ test("Reward refund ledger is inaccessible to all browser identities", async () 
   const administrator = await createActor("reward_refund_private_admin", ["ADMIN"]);
   const refundId = `reward_refund_rules_${suffix}`;
   const refundRef = adminDb.collection("reward_refunds").doc(refundId);
+  await adminDb.collection("quizzes").doc(refundId).set({
+    id: refundId, title: "Private refund evidence fixture", challengeType: "REWARD",
+    creatorId: participant.uid, status: "APPROVED",
+    rewardChallenge: { status: "REFUND_PENDING", fundingStatus: "REFUND_PENDING", amountMinor: 250_000, currency: "NGN", endsAtMs: Date.now() - 10 },
+  });
+  await adminDb.collection("reward_funding").doc(refundId).set({
+    id: refundId, quizId: refundId, creatorId: participant.uid, provider: "TRANSACTPAY",
+    providerReference: "provider_reference_private", amountMinor: 250_000, currency: "NGN", status: "REFUND_PENDING",
+  });
   await refundRef.set({
     id: refundId, quizId: refundId, creatorId: participant.uid,
     originalProviderReference: "provider_reference_private",
