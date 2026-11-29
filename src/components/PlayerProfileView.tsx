@@ -77,7 +77,7 @@ export const PlayerProfileView: React.FC = () => {
   const saveRewardBeneficiary = async (quizId: string) => {
     const bankCode = (payoutBankCodes[quizId] ?? "").trim();
     const accountNumber = (payoutAccountNumbers[quizId] ?? "").trim();
-    if (!/^\\d{6}$/.test(bankCode) || !/^\\d{10}$/.test(accountNumber)) {
+    if (!/^\d{6}$/.test(bankCode) || !/^\d{10}$/.test(accountNumber)) {
       setPayoutErrors((previous) => ({ ...previous, [quizId]: "Enter a six-digit bank code and a 10-digit account number." }));
       return;
     }
@@ -196,8 +196,8 @@ export const PlayerProfileView: React.FC = () => {
                   <div className="mt-4 space-y-3">
                     <p className="text-xs text-neutral-600 dark:text-neutral-300">Submit your Nigerian bank details. TransactPay will verify the account name before it can be used for your reward payout.</p>
                     <div className="grid gap-2 sm:grid-cols-2">
-                      <label className="text-[11px] font-medium text-neutral-500">Bank code<input inputMode="numeric" maxLength={6} value={payoutBankCodes[quiz.id] ?? ""} onChange={(event) => setPayoutBankCodes((previous) => ({ ...previous, [quiz.id]: event.target.value.replace(/\\D/g, "").slice(0, 6) }))} placeholder="6-digit bank code" className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs text-neutral-900 dark:border-neutral-700 dark:text-white" /></label>
-                      <label className="text-[11px] font-medium text-neutral-500">Account number<input inputMode="numeric" maxLength={10} value={payoutAccountNumbers[quiz.id] ?? ""} onChange={(event) => setPayoutAccountNumbers((previous) => ({ ...previous, [quiz.id]: event.target.value.replace(/\\D/g, "").slice(0, 10) }))} placeholder="10-digit account number" className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs text-neutral-900 dark:border-neutral-700 dark:text-white" /></label>
+                      <label className="text-[11px] font-medium text-neutral-500">Bank code<input inputMode="numeric" maxLength={6} value={payoutBankCodes[quiz.id] ?? ""} onChange={(event) => setPayoutBankCodes((previous) => ({ ...previous, [quiz.id]: event.target.value.replace(/\D/g, "").slice(0, 6) }))} placeholder="6-digit bank code" className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs text-neutral-900 dark:border-neutral-700 dark:text-white" /></label>
+                      <label className="text-[11px] font-medium text-neutral-500">Account number<input inputMode="numeric" maxLength={10} value={payoutAccountNumbers[quiz.id] ?? ""} onChange={(event) => setPayoutAccountNumbers((previous) => ({ ...previous, [quiz.id]: event.target.value.replace(/\D/g, "").slice(0, 10) }))} placeholder="10-digit account number" className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs text-neutral-900 dark:border-neutral-700 dark:text-white" /></label>
                     </div>
                     {payoutErrors[quiz.id] && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{payoutErrors[quiz.id]}</p>}
                     <button type="button" disabled={payoutBusyQuizId === quiz.id} onClick={() => void saveRewardBeneficiary(quiz.id)} className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{payoutBusyQuizId === quiz.id ? "Verifying account…" : "Verify bank account"}</button>
