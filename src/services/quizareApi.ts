@@ -219,6 +219,8 @@ export interface ApiResultReviewWorkspace {
     confirmedWinnerUserId: string | null; confirmedWinnerAttemptId: string | null;
     provisionalWinnerOrdinal?: number | null; candidateCount?: number;
   } | null;
+  rewardReviewReady: boolean;
+  rewardScoringProgress: { accepted: number; scored: number };
   rewardCandidates: {
     id: string; attemptId: string; userId: string; userName: string;
     acceptedOrdinal: number; acceptedAtMs: number; score: number;
