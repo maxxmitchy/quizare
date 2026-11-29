@@ -44,13 +44,14 @@ const event = (overrides: Partial<VerifiedRewardProviderEvent> = {}): VerifiedRe
 describe("Reward financial controls", () => {
   it("creates a deterministic funding record only for a reviewed challenge awaiting funding", () => {
     const result = createRewardFundingLedgerRecord({
-      quizId: "quiz_123", creatorId: "creator_123", provider: "PAYSTACK",
+      quizId: "quiz_123", creatorId: "creator_123", provider: "TRANSACTPAY",
       providerReference: "fund_ref_12345678", amountMinor: 5_000_000,
       currency: "NGN", challengeStatus: "AWAITING_FUNDING", fundingStatus: "PENDING",
     });
     assert.equal(result.ok, true);
     if (result.ok) {
       assert.equal(result.value.idempotencyKey, "reward-fund-quiz_123");
+      assert.equal(result.value.provider, "TRANSACTPAY");
       assert.equal(result.value.status, "PENDING");
     }
     assert.equal(createRewardFundingLedgerRecord({
