@@ -64,9 +64,14 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
         const quiz = freshQuiz.data()!;
         const reward = quiz.rewardChallenge ?? {};
         const endsAtMs = Number(reward.endsAtMs);
+        const rewardAmountMinor = Number(reward.amountMinor);
         if (reward.status !== "LIVE"
-          || !Number.isSafeInteger(endsAtMs) || nowMs <= endsAtMs
-          || reward.fundingStatus !== "VERIFIED" || fundingSnapshot.data()?.status !== "VERIFIED") return "SKIPPED";
+          || !Number.isSafeInteger(endsAtMs) || endsAtMs < 1 || nowMs <= endsAtMs
+          || !Number.isSafeInteger(rewardAmountMinor) || rewardAmountMinor <= 0
+          || String(reward.currency ?? "").toUpperCase() !== "NGN"
+          || reward.fundingStatus !== "VERIFIED" || fundingSnapshot.data()?.status !== "VERIFIED"
+          || Number(fundingSnapshot.data()?.amountMinor) !== rewardAmountMinor
+          || String(fundingSnapshot.data()?.currency ?? "").toUpperCase() !== "NGN") return "SKIPPED";
         const claim = claimSnapshot.exists ? claimSnapshot.data() as RewardClaim : null;
         if (claim && claim.status !== "OPEN") return "PROTECTED";
         const accepted = Number(reward.acceptedSubmissionCount ?? 0);
@@ -75,7 +80,7 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
         if (accepted !== scored) return "SCORING";
         if (!claimSnapshot.exists) {
           tx.create(claimRef(snapshot.id), {
-            quizId: snapshot.id, amountMinor: Number(reward.amountMinor),
+            quizId: snapshot.id, amountMinor: rewardAmountMinor,
             currency: String(reward.currency ?? "NGN"), status: "OPEN",
             provisionalWinnerUserId: null, provisionalWinnerAttemptId: null,
             confirmedWinnerUserId: null, confirmedWinnerAttemptId: null,
