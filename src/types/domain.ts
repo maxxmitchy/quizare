@@ -152,6 +152,9 @@ export interface QuestionFlag {
 
 export interface Quiz {
   id: string;
+  /** Missing on legacy documents; consumers must interpret it as STANDARD. */
+  challengeType?: ChallengeType;
+  rewardChallenge?: RewardChallengeSummary;
   title: string;
   description: string;
   categoryId: string;
