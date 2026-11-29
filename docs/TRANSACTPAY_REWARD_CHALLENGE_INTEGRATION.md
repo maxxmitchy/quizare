@@ -91,7 +91,7 @@ The sandbox-only backend exposes two creator-authenticated endpoints:
 
 Attempt references are distinct from the parent funding obligation. Unknown checkout-creation outcomes lock further attempts and return the attempt ID so operations can reconcile the original provider order. Do not manually change the funding state in Firestore.
 
-Set `QUIZARE_REWARD_RETURN_URL` to an HTTPS URL whose origin is included in `CORS_ORIGINS`. The return page should ask the authenticated creator to verify the specific attempt; the redirect itself is never proof of payment.
+Set `QUIZARE_REWARD_RETURN_URL` to the Creator Studio pipeline URL (not the public homepage), using HTTPS and an origin included in `CORS_ORIGINS`. The return page should ask the authenticated creator to verify the specific attempt; the redirect itself is never proof of payment.
 
 The Creator Studio funding pipeline collects the creator's mobile number at checkout time because the existing public profile does not yet expose a contact-phone field. The backend normalizes and validates it, while the creator name and email continue to come from the trusted QUIZARE profile and verified Firebase identity. The mobile number is sent only to TransactPay as checkout customer data; it is not written back to the public profile.
 
