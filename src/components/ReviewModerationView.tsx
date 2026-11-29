@@ -150,7 +150,7 @@ export const ReviewModerationView: React.FC = () => {
             Quality & Integrity Workbench
           </h1>
           <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-            Dedicated workspaces for independent question review, challenge moderation and FairPlay integrity checks.
+            Separate responsibilities for question quality, challenge oversight and evidence-based FairPlay decisions.
           </p>
         </div>
 
@@ -181,7 +181,7 @@ export const ReviewModerationView: React.FC = () => {
         <section className="space-y-5">
           {reviewQueue.length === 0 ? (
             <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
-              No challenges are currently awaiting independent question review.
+              No knowledge challenges are currently awaiting independent question review.
             </div>
           ) : (
             reviewQueue.map((quiz) => {
@@ -199,7 +199,7 @@ export const ReviewModerationView: React.FC = () => {
                   <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-100 pb-4 dark:border-neutral-800">
                     <div>
                       <p className="text-xs text-neutral-500">
-                        {quiz.categoryName} · Host: {quiz.creatorName} · Appointed Reviewer: {quiz.reviewerName}
+                        {quiz.categoryName} · Contributor: {quiz.creatorName} · Appointed Reviewer: {quiz.reviewerName}
                       </p>
                       <h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">
                         {quiz.title}
@@ -212,7 +212,7 @@ export const ReviewModerationView: React.FC = () => {
 
                   {isCreator && (
                     <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
-                      Separation of duties: You are the creator of this quiz. Switch to Reviewer persona ({quiz.reviewerName}) in Account to approve or flag items.
+                      Separation of duties: You contributed this challenge. Switch to the appointed Reviewer account ({quiz.reviewerName}) to assess or flag its questions.
                     </p>
                   )}
 
@@ -288,7 +288,7 @@ export const ReviewModerationView: React.FC = () => {
                       onChange={(e) =>
                         setReviewNotes((prev) => ({ ...prev, [quiz.id]: e.target.value }))
                       }
-                      placeholder="Reviewer audit summary (accuracy, source quality, fairness)..."
+                      placeholder="Summarise accuracy, answer validity, source quality and fairness..."
                       className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
                     />
                     <div className="flex flex-wrap items-center gap-2">
@@ -365,7 +365,7 @@ export const ReviewModerationView: React.FC = () => {
                   onChange={(e) =>
                     setModNotes((prev) => ({ ...prev, [quiz.id]: e.target.value }))
                   }
-                  placeholder="Compliance & conflict-of-interest verification note..."
+                  placeholder="Record the setup, eligibility and conflict-of-interest checks completed..."
                   className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
                 />
                 {quiz.status === 'APPROVED' && (
@@ -414,7 +414,7 @@ export const ReviewModerationView: React.FC = () => {
           <div className="rounded-xl border border-neutral-200 bg-white p-4 text-xs text-neutral-600 dark:border-neutral-800 dark:bg-[#111318] dark:text-neutral-400 flex items-start gap-2.5">
             <Scale className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
             <span>
-              FAIRPLAY provides proportionate advisory signals (timing clusters, duplicate sessions, focus-loss counts). Human moderators review evidence and participant appeals before making any eligibility decision.
+              FairPlay provides advisory signals only (such as timing clusters, duplicate sessions and focus-loss counts). A human moderator must review the underlying evidence and any participant appeal before making an eligibility decision.
             </span>
           </div>
 
@@ -439,7 +439,7 @@ export const ReviewModerationView: React.FC = () => {
                       {fp.userName} · Attempt {fp.attemptId}
                     </h3>
                     <p className="text-xs text-neutral-500 tabular-nums">
-                      Advisory Risk Score: {fp.riskScore}/100 · Status: {fp.status.replace(/_/g, ' ')}
+                      Advisory signal score: {fp.riskScore}/100 · Status: {fp.status.replace(/_/g, ' ')}
                     </p>
                   </div>
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
@@ -467,7 +467,7 @@ export const ReviewModerationView: React.FC = () => {
                     onChange={(event) => setFairPlayDecisionNotes((previous) => ({ ...previous, [fp.attemptId]: event.target.value }))}
                     rows={3}
                     maxLength={1000}
-                    placeholder="Describe the evidence reviewed, the participant's explanation, and why this decision is proportionate…"
+                    placeholder="Record the evidence reviewed, the participant's explanation and the reasons for a proportionate decision…"
                     className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
                   />
                 </label>
