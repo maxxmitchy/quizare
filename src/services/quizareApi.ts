@@ -314,8 +314,11 @@ export async function fetchMyResults(): Promise<ApiModerationResult[]> {
 }
 
 export async function fetchMyVerifiedResults(): Promise<ApiModerationResult[]> {
-  const response = await apiRequest<{ results: ApiModerationResult[] }>("/v1/results/mine/verified");
-  return response.results;
+  const response = await apiRequest<{ results?: unknown }>("/v1/results/mine/verified");
+  if (!Array.isArray(response?.results)) {
+    throw new Error("The server returned an invalid verified challenge history response. Check that the staging API URL points to the QUIZARE staging backend.");
+  }
+  return response.results as ApiModerationResult[];
 }
 
 
