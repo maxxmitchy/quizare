@@ -32,6 +32,7 @@ export const AdminConsoleView: React.FC = () => {
   const [rewardRefunds, setRewardRefunds] = useState<ApiRewardRefundQueueItem[]>([]);
   const [refundBusyQuizId, setRefundBusyQuizId] = useState<string | null>(null);
   const [refundMessage, setRefundMessage] = useState("");
+  const [expirySweepCursor, setExpirySweepCursor] = useState<string | null>(null);
   const [payoutBusyQuizId, setPayoutBusyQuizId] = useState<string | null>(null);
   const [payoutMessage, setPayoutMessage] = useState('');
   const [rulesets, setRulesets] = useState<ApiProgressionRuleset[]>([]);
@@ -224,8 +225,18 @@ export const AdminConsoleView: React.FC = () => {
   const sweepRewardExpiry = async () => {
     setRefundBusyQuizId('expiry-sweep'); setRefundMessage(''); setError('');
     try {
-      const result = await expireRewardChallenges();
-      setRefundMessage('Expiry sweep scanned ' + result.scanned + ': expired ' + result.expired + ', waiting for scoring ' + result.waitingForScoring + ', protected winner claims ' + result.protectedClaims + '.');
+      let cursor = expirySweepCursor;
+      let scanned = 0; let expired = 0; let waitingForScoring = 0; let protectedClaims = 0;
+      let pages = 0;
+      do {
+        const result = await expireRewardChallenges(cursor);
+        scanned += result.scanned; expired += result.expired;
+        waitingForScoring += result.waitingForScoring; protectedClaims += result.protectedClaims;
+        cursor = result.nextCursor;
+        pages += 1;
+      } while (cursor && pages < 10);
+      setExpirySweepCursor(cursor);
+      setRefundMessage('Expiry sweep scanned ' + scanned + ': expired ' + expired + ', waiting for scoring ' + waitingForScoring + ', protected winner claims ' + protectedClaims + (cursor ? '. More challenges remain; run the sweep again to continue.' : '. All challenge pages have been checked.'));
       await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to process Reward Challenge expiry.'); }
     finally { setRefundBusyQuizId(null); }
