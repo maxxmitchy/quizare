@@ -1,6 +1,6 @@
 import type { RewardClaim } from "./reward-challenges.js";
 
-export type RewardMoneyProvider = "PAYSTACK" | "FLUTTERWAVE" | "SANDBOX";
+export type RewardMoneyProvider = "TRANSACTPAY" | "PAYSTACK" | "FLUTTERWAVE" | "SANDBOX";
 export type RewardFundingLedgerStatus =
   | "PENDING"
   | "VERIFIED"
@@ -92,7 +92,7 @@ export function createRewardFundingLedgerRecord(input: {
 }): RewardFinanceResult<RewardFundingLedgerRecord> {
   if (!validId(input.quizId) || !validId(input.creatorId)) return failure("INVALID_REWARD_REFERENCE", "A valid challenge and creator reference are required.");
   if (!validAmount(input.amountMinor) || !validCurrency(input.currency)) return failure("INVALID_REWARD_AMOUNT", "Funding amount and uppercase ISO currency must be valid.");
-  if (!["PAYSTACK", "FLUTTERWAVE", "SANDBOX"].includes(input.provider)) return failure("UNSUPPORTED_REWARD_PROVIDER", "The selected reward payment provider is not supported.");
+  if (!["TRANSACTPAY", "PAYSTACK", "FLUTTERWAVE", "SANDBOX"].includes(input.provider)) return failure("UNSUPPORTED_REWARD_PROVIDER", "The selected reward payment provider is not supported.");
   if (input.challengeStatus !== "AWAITING_FUNDING" || input.fundingStatus !== "PENDING") {
     return failure("REWARD_NOT_AWAITING_FUNDING", "Only a reviewed Reward Challenge awaiting funding can create a funding record.");
   }
