@@ -761,8 +761,8 @@ export const CreatorWorkspace: React.FC = () => {
                     <summary className="flex cursor-pointer list-none items-start gap-3 pb-4 [&::-webkit-details-marker]:hidden">
                       <div className="min-w-0 flex-1">
                         <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">DRAFT / QUESTION SET</p>
-                        <h2 className="mt-2 text-[21px] font-semibold leading-tight tracking-tight text-[#172D29] sm:text-2xl dark:text-white">Revise your questions.</h2>
-                        <p className="mt-2 max-w-2xl text-[13px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400">Only the question set will change. Competition settings and assigned oversight remain untouched. Your changes are saved as a new revision.</p>
+                        <h2 className="mt-2 text-[18px] font-semibold leading-tight tracking-tight text-[#172D29] sm:text-2xl dark:text-white">Revise your questions.</h2>
+                        <p className="mt-2 max-w-2xl text-[12px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400">Only the question set will change. Competition settings and assigned oversight remain untouched. Your changes are saved as a new revision.</p>
                         <p className="mt-3 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{questions.length} question{questions.length === 1 ? '' : 's'} currently in this set <span className="mx-1 text-neutral-300">·</span> <span className="text-[#8A592A] dark:text-[#F3B76B]">Tap to expand question tools</span></p>
                       </div>
                       <ChevronDown className="mt-1 h-5 w-5 shrink-0 text-neutral-500 transition-transform duration-200 group-open:rotate-180" />
