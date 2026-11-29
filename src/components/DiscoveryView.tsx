@@ -23,7 +23,7 @@ const isRewardFundingPending = (quiz: Quiz) => quiz.challengeType === 'REWARD' &
 const getStatusLabel = (quiz: Quiz, now: number) => {
   if (isRewardFundingPending(quiz)) return quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Reward funding needs attention' : 'Awaiting verified reward funding';
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'WINNER_PENDING_VERIFICATION') return 'Winner verification in progress';
-  if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'LIVE' && now > quiz.rewardChallenge.endsAtMs) return 'Challenge window closed · expiry review pending';
+  if (quiz.challengeType === 'REWARD' && quiz.status !== 'SUSPENDED' && quiz.rewardChallenge?.status === 'LIVE' && now > quiz.rewardChallenge.endsAtMs) return 'Challenge window closed · expiry review pending';
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'EXPIRED') return 'No perfect score · refund review';
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'REFUND_PENDING') return 'Reward refund pending';
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'REFUNDED') return 'Reward refunded';
