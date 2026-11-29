@@ -36,11 +36,11 @@ function findCheckoutUrl(value: unknown, depth = 0): string | null {
   return null;
 }
 
-function requireSuccessEnvelope(value: unknown): JsonRecord {
+function requireSuccessEnvelope(value: unknown, acceptedStatusCodes: string[] = ["00"]): JsonRecord {
   if (!isRecord(value)) throw new Error("TransactPay returned an invalid response envelope.");
   const status = textValue(value.status, 40).toLowerCase();
   const statusCode = textValue(value.statusCode, 12);
-  if (status === "false" || status === "failed" || (status && status !== "success") || (statusCode && statusCode !== "00")) {
+  if (value.status === false || status === "false" || status === "failed" || (status && status !== "success") || (statusCode && !acceptedStatusCodes.includes(statusCode))) {
     throw new Error("TransactPay rejected the sandbox request.");
   }
   return value;
@@ -79,7 +79,7 @@ export class TransactPaySandboxClient {
       signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) throw new Error(`TransactPay sandbox order request failed with HTTP ${response.status}.`);
-    const envelope = requireSuccessEnvelope(await response.json());
+    const envelope = requireSuccessEnvelope(await response.json(), ["00", "01"]);
     const checkoutUrl = findCheckoutUrl(envelope);
     if (!checkoutUrl) throw new Error("TransactPay order was created but its hosted checkout URL could not be identified. Reconcile the provider order before retrying.");
     return { reference: input.reference, checkoutUrl, providerResponse: envelope };
