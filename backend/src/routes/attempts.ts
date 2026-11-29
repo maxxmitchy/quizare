@@ -388,8 +388,7 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
         && resultRecord.incorrectCount === 0
         && resultRecord.unansweredCount === 0;
       if (isRewardQualifier && !existingCandidate.exists && rewardQuiz.exists
-        && currentReward?.fundingStatus === "VERIFIED"
-        && ["LIVE", "WINNER_PENDING_VERIFICATION"].includes(String(currentReward.status))) {
+        && currentReward?.fundingStatus === "VERIFIED") {
         const qualifier = {
           attemptId: attemptRef.id,
           quizId: String(attempt.quizId),
