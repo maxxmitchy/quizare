@@ -5,7 +5,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
-import { allocateRewardAcceptanceOrdinal, considerRewardQualifier, type RewardClaim } from "../domain/reward-challenges.js";
+import { allocateRewardAcceptanceOrdinal, considerRewardQualifier, isRewardParticipationOpen, type RewardClaim } from "../domain/reward-challenges.js";
 import { canParticipantViewResult } from "../domain/result-visibility.js";
 import { resolveQuestionTimerSeconds } from "../domain/quiz-lifecycle.js";
 import { attemptCollectionName, hasAdminPreviewAccess, isAdminPreviewAttemptId } from "../domain/admin-preview.js";
@@ -66,6 +66,13 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     if (!isAdminPreview && quiz.challengeType === "REWARD" && quiz.creatorId === uid) {
       return fail(res, 403, "REWARD_CREATOR_INELIGIBLE", "Challenge creators cannot participate in their own Reward Challenge.");
     }
+    if (!isAdminPreview && !isRewardParticipationOpen({
+      challengeType: quiz.challengeType, challengeStatus: quiz.rewardChallenge?.status,
+      fundingStatus: quiz.rewardChallenge?.fundingStatus, endsAtMs: quiz.rewardChallenge?.endsAtMs,
+      nowMs: Date.now(),
+    })) {
+      return fail(res, 409, "REWARD_CHALLENGE_CLOSED", "This Reward Challenge is not accepting attempts because it is not funded, is outside its live window, or has expired.");
+    }
     if (!isAdminPreview && ["REGISTRATION_OPEN", "REGISTRATION_CLOSED"].includes(String(quiz.status)) && Number(quiz.startTimeMs) <= Date.now()) {
       await adminDb.runTransaction(async (tx) => {
         const current = await tx.get(quizRef);
@@ -116,6 +123,13 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       if (!currentQuiz.exists || (!isAdminPreview && currentQuiz.data()?.status !== "LIVE")) {
         throw Object.assign(new Error("This competition has closed and is no longer accepting new attempts."), { status: 409, code: "COMPETITION_NOT_LIVE" });
       }
+      if (!isAdminPreview && !isRewardParticipationOpen({
+        challengeType: currentQuiz.data()?.challengeType,
+        challengeStatus: currentQuiz.data()?.rewardChallenge?.status,
+        fundingStatus: currentQuiz.data()?.rewardChallenge?.fundingStatus,
+        endsAtMs: currentQuiz.data()?.rewardChallenge?.endsAtMs,
+        nowMs: Date.now(),
+      })) throw Object.assign(new Error("This Reward Challenge is not accepting new attempts."), { status: 409, code: "REWARD_CHALLENGE_CLOSED" });
       if (current.exists) return;
       tx.create(attemptRef, {
         id: attemptId,
@@ -173,6 +187,13 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
     const quizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
     const quizSnapshot = await quizRef.get();
     if (!quizSnapshot.exists || (!attempt.isAdminPreview && quizSnapshot.data()?.status !== "LIVE")) return fail(res, 409, "COMPETITION_NOT_LIVE", "This competition is no longer live.");
+    if (!attempt.isAdminPreview && !isRewardParticipationOpen({
+      challengeType: quizSnapshot.data()?.challengeType,
+      challengeStatus: quizSnapshot.data()?.rewardChallenge?.status,
+      fundingStatus: quizSnapshot.data()?.rewardChallenge?.fundingStatus,
+      endsAtMs: quizSnapshot.data()?.rewardChallenge?.endsAtMs,
+      nowMs: Date.now(),
+    })) return fail(res, 409, "REWARD_CHALLENGE_CLOSED", "This Reward Challenge has closed and no longer accepts questions.");
     const questionRef = quizRef.collection("questions").doc(questionId);
     const startedAtMs = await adminDb.runTransaction(async (tx) => {
       const current = await tx.get(attemptRef);
@@ -236,6 +257,13 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       const answerRef = adminDb.collection(attempt.isAdminPreview === true ? "quiz_preview_answers" : "quiz_answers").doc(answerDocumentId(attemptRef.id, questionId));
       const [quizSnapshot, questionSnapshot, answerSnapshot] = await Promise.all([tx.get(quizRef), tx.get(questionRef), tx.get(answerRef)]);
       if (!quizSnapshot.exists || (!attempt.isAdminPreview && quizSnapshot.data()?.status !== "LIVE")) throw Object.assign(new Error("This competition is no longer live."), { status: 409, code: "COMPETITION_NOT_LIVE" });
+      if (!attempt.isAdminPreview && !isRewardParticipationOpen({
+        challengeType: quizSnapshot.data()?.challengeType,
+        challengeStatus: quizSnapshot.data()?.rewardChallenge?.status,
+        fundingStatus: quizSnapshot.data()?.rewardChallenge?.fundingStatus,
+        endsAtMs: quizSnapshot.data()?.rewardChallenge?.endsAtMs,
+        nowMs: Date.now(),
+      })) throw Object.assign(new Error("This Reward Challenge has closed and no longer accepts answers."), { status: 409, code: "REWARD_CHALLENGE_CLOSED" });
       if (!questionSnapshot.exists) throw Object.assign(new Error("The active question is unavailable."), { status: 409, code: "QUESTION_UNAVAILABLE" });
       if (answerSnapshot.exists) throw Object.assign(new Error("An answer has already been recorded for this question."), { status: 409, code: "ANSWER_ALREADY_RECORDED" });
 
