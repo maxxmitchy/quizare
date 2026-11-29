@@ -3,9 +3,10 @@ import {
   ArrowRight, ArrowUpRight, Clock3, Filter, LockKeyhole, Search, Sparkles, Trophy, Users, X,
 } from 'lucide-react';
 import { useQuizare } from '../services/QuizareContext';
+import { formatMinorCurrency } from '../config/brand';
 import type { DifficultyLevel, Quiz } from '../types/domain';
 
-type StatusFilter = 'ALL' | 'REGISTRATION_OPEN' | 'CLOSING_SOON' | 'LIVE' | 'RESULTS_FINALIZED';
+type StatusFilter = 'ALL' | 'REGISTRATION_OPEN' | 'CLOSING_SOON' | 'LIVE' | 'RESULTS_FINALIZED' | 'REWARD_PENDING';
 
 const formatRemaining = (target: number, now: number) => {
   const remaining = target - now;
@@ -17,7 +18,10 @@ const formatRemaining = (target: number, now: number) => {
   return `${hours}h ${minutes}m left`;
 };
 
+const isRewardFundingPending = (quiz: Quiz) => quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'AWAITING_FUNDING' && quiz.rewardChallenge.fundingStatus !== 'VERIFIED';
+
 const getStatusLabel = (quiz: Quiz, now: number) => {
+  if (isRewardFundingPending(quiz)) return 'Awaiting verified reward funding';
   if (quiz.status === 'REGISTRATION_OPEN') return formatRemaining(quiz.registrationDeadlineMs, now);
   if (quiz.status === 'RESULTS_FINALIZED') return 'Results published';
   if (quiz.status === 'COMPLETED') return 'Challenge completed';
@@ -44,6 +48,8 @@ const QuizArtwork: React.FC<{ quiz: Quiz; compact?: boolean }> = ({ quiz, compac
 const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> = ({ quiz, now, onOpen }) => {
   const live = quiz.status === 'LIVE';
   const open = quiz.status === 'REGISTRATION_OPEN';
+  const rewardPending = isRewardFundingPending(quiz);
+  const completed = ['RESULTS_FINALIZED', 'COMPLETED'].includes(quiz.status);
   const feeLabel = quiz.entryFeeMinor > 0 ? 'Paid entry unavailable' : 'Free participation';
   return (
     <article className="group overflow-hidden rounded-[18px] border border-[#172D29]/10 bg-white transition duration-200 hover:-translate-y-1 hover:border-[#B7834B]/45 hover:shadow-xl hover:shadow-[#172D29]/[0.07] dark:border-white/10 dark:bg-[#111713]">
@@ -52,7 +58,7 @@ const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> =
           <QuizArtwork quiz={quiz} />
           <div className="absolute inset-0 bg-gradient-to-t from-[#101D19]/65 via-transparent to-transparent" />
           <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-            <span className={'rounded-full px-2.5 py-1 type-eyebrow ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : open ? 'bg-[#F3B76B] text-[#172D29]' : 'bg-white/90 text-[#172D29]')}>{live ? 'Live now' : open ? 'Registration open' : 'Results published'}</span>
+            <span className={'rounded-full px-2.5 py-1 type-eyebrow ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : open ? 'bg-[#F3B76B] text-[#172D29]' : 'bg-white/90 text-[#172D29]')}>{live ? 'Live now' : open ? 'Registration open' : rewardPending ? 'Reward funding pending' : completed ? 'Results published' : 'Challenge details'}</span>
             {quiz.visibility === 'PRIVATE' && <span className="inline-flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-[11px] font-bold text-white"><LockKeyhole className="h-3 w-3" />Invite only</span>}
           </div>
           <span className="absolute bottom-3 left-3 type-eyebrow text-white/85">{quiz.categoryName}</span>
@@ -70,8 +76,8 @@ const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> =
             <div><p className="text-[11px] uppercase tracking-wider text-neutral-400">Participants</p><p className="mt-0.5 inline-flex items-center gap-1 text-sm font-bold tabular-nums text-[#172D29] dark:text-white"><Users className="h-3 w-3 text-neutral-400" />{quiz.registeredCount.toLocaleString()}</p></div>
           </div>
           <div className="flex items-center justify-between gap-2 pt-3">
-            <div className="min-w-0"><p className="text-[11px] uppercase tracking-wider text-neutral-400">Entry status</p><p className="mt-0.5 truncate text-xs font-bold text-[#172D29] dark:text-white">{feeLabel}</p></div>
-            <span className={'inline-flex shrink-0 items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold transition ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : 'bg-[#172D29] text-white group-hover:bg-[#29483F] dark:bg-[#F3B76B] dark:text-[#172D29]')}>{quiz.status === 'RESULTS_FINALIZED' || quiz.status === 'COMPLETED' ? 'View results' : live ? 'Enter challenge' : 'View challenge'}<ArrowUpRight className="h-3 w-3" /></span>
+            <div className="min-w-0"><p className="text-[11px] uppercase tracking-wider text-neutral-400">{quiz.challengeType === 'REWARD' && quiz.rewardChallenge ? 'Single-winner reward' : 'Entry status'}</p><p className="mt-0.5 truncate text-xs font-bold text-[#172D29] dark:text-white">{quiz.challengeType === 'REWARD' && quiz.rewardChallenge ? formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency) : feeLabel}</p></div>
+            <span className={'inline-flex shrink-0 items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold transition ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : 'bg-[#172D29] text-white group-hover:bg-[#29483F] dark:bg-[#F3B76B] dark:text-[#172D29]')}>{completed ? 'View results' : live ? 'Enter challenge' : 'View details'}<ArrowUpRight className="h-3 w-3" /></span>
           </div>
           <p className="mt-2 text-[11px] font-semibold text-neutral-400">{getStatusLabel(quiz, now)}</p>
         </div>
@@ -97,7 +103,10 @@ export const DiscoveryView: React.FC = () => {
   const now = Date.now();
 
   const allPublicQuizzes = useMemo(() => quizzes.filter((quiz) =>
-    quiz.visibility === 'PUBLIC' && !['DRAFT', 'SUSPENDED'].includes(quiz.status)
+    quiz.visibility === 'PUBLIC' && (
+      ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE', 'COMPLETED', 'RESULTS_FINALIZED'].includes(quiz.status) ||
+      (quiz.status === 'APPROVED' && isRewardFundingPending(quiz))
+    )
   ), [quizzes]);
 
   const featured = allPublicQuizzes.find((quiz) => quiz.status === 'LIVE')
@@ -112,6 +121,7 @@ export const DiscoveryView: React.FC = () => {
     if (status === 'REGISTRATION_OPEN' && quiz.status !== 'REGISTRATION_OPEN') return false;
     if (status === 'LIVE' && quiz.status !== 'LIVE') return false;
     if (status === 'RESULTS_FINALIZED' && !['COMPLETED', 'RESULTS_FINALIZED'].includes(quiz.status)) return false;
+    if (status === 'REWARD_PENDING' && !isRewardFundingPending(quiz)) return false;
     if (status === 'CLOSING_SOON') {
       const remaining = quiz.registrationDeadlineMs - now;
       if (quiz.status !== 'REGISTRATION_OPEN' || remaining <= 0 || remaining > 86_400_000) return false;
@@ -159,6 +169,7 @@ export const DiscoveryView: React.FC = () => {
     { value: 'CLOSING_SOON', label: 'Closing soon' },
     { value: 'LIVE', label: 'Live now' },
     { value: 'RESULTS_FINALIZED', label: 'Completed' },
+    { value: 'REWARD_PENDING', label: 'Reward funding pending' },
   ];
 
   return (
