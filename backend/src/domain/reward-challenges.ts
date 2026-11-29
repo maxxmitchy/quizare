@@ -188,7 +188,8 @@ export function reserveRewardClaim(
   nowMs: number,
 ): RewardClaim | null {
   if (claim.status !== "OPEN" || !isPerfectScoreQualifier(qualifier)) return null;
-  if (!Number.isSafeInteger(qualifier.acceptedOrdinal) || qualifier.acceptedOrdinal < 1) return null;
+  if (qualifier.quizId !== claim.quizId || !Number.isSafeInteger(qualifier.acceptedOrdinal) || qualifier.acceptedOrdinal < 1) return null;
+  if (!Number.isSafeInteger(qualifier.acceptedAtMs) || qualifier.acceptedAtMs < 1) return null;
   if (!Number.isSafeInteger(nowMs) || nowMs < 1) return null;
   return {
     ...claim,
@@ -199,8 +200,13 @@ export function reserveRewardClaim(
   };
 }
 
+export function requireRewardClaimReview(claim: RewardClaim): RewardClaim | null {
+  if (claim.status !== "RESERVED") return null;
+  return { ...claim, status: "AWAITING_REVIEW" };
+}
+
 export function confirmRewardWinner(claim: RewardClaim, nowMs: number): RewardClaim | null {
-  if (claim.status !== "AWAITING_REVIEW" && claim.status !== "RESERVED") return null;
+  if (claim.status !== "AWAITING_REVIEW") return null;
   if (!claim.provisionalWinnerUserId || !claim.provisionalWinnerAttemptId || !Number.isSafeInteger(nowMs) || nowMs < 1) return null;
   return {
     ...claim,
@@ -216,6 +222,20 @@ export function disqualifyRewardWinner(claim: RewardClaim): RewardClaim | null {
   return {
     ...claim,
     status: "DISQUALIFIED",
+    provisionalWinnerUserId: null,
+    provisionalWinnerAttemptId: null,
+    confirmedWinnerUserId: null,
+    confirmedWinnerAttemptId: null,
+    reservedAtMs: null,
+    confirmedAtMs: null,
+  };
+}
+
+export function reopenRewardClaimAfterDisqualification(claim: RewardClaim): RewardClaim | null {
+  if (claim.status !== "DISQUALIFIED") return null;
+  return {
+    ...claim,
+    status: "OPEN",
     provisionalWinnerUserId: null,
     provisionalWinnerAttemptId: null,
     confirmedWinnerUserId: null,
