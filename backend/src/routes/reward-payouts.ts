@@ -40,6 +40,52 @@ const audit = (uid: string, action: string, quizId: string, summary: string) => 
   createdAt: FieldValue.serverTimestamp(),
 });
 
+
+rewardPayoutRouter.get("/admin/reward-payouts", async (req, res, next) => {
+  try {
+    if (!isAdmin(req)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required to view the Reward Challenge payout queue.");
+    const challenges = await adminDb.collection("quizzes").where("challengeType", "==", "REWARD").limit(100).get();
+    const rows = await Promise.all(challenges.docs.map(async (quizDoc) => {
+      const quiz = quizDoc.data();
+      const quizId = quizDoc.id;
+      const [claimSnapshot, fundingSnapshot, beneficiarySnapshot, payoutSnapshot] = await Promise.all([
+        adminDb.collection("reward_challenge_claims").doc(quizId).get(),
+        adminDb.collection("reward_funding").doc(quizId).get(),
+        privateBeneficiaryRef(quizId).get(),
+        payoutRef(quizId).get(),
+      ]);
+      const claim = claimSnapshot.data() as RewardClaim | undefined;
+      if (!claim?.confirmedWinnerUserId || !["CONFIRMED", "SETTLED"].includes(claim.status)) return null;
+      const winner = await adminDb.collection("users").doc(claim.confirmedWinnerUserId).get();
+      const bank = beneficiarySnapshot.data();
+      const payout = payoutSnapshot.data();
+      const funding = fundingSnapshot.data();
+      return {
+        quizId, title: clean(quiz.title, 140) || "Reward Challenge",
+        quizStatus: clean(quiz.status, 40),
+        rewardStatus: clean(quiz.rewardChallenge?.status, 40),
+        winnerUserId: claim.confirmedWinnerUserId,
+        winnerName: clean(winner.data()?.displayName, 100) || "QUIZARE participant",
+        amountMinor: claim.amountMinor, currency: claim.currency,
+        fundingStatus: clean(funding?.status, 40) || clean(quiz.rewardChallenge?.fundingStatus, 40),
+        beneficiary: bank ? {
+          verified: bank.verified === true,
+          accountName: clean(bank.accountName, 100),
+          accountNumberLast4: clean(bank.accountNumberLast4, 4),
+          bankCode: clean(bank.bankCode, 6),
+        } : null,
+        payout: payout ? {
+          status: clean(payout.status, 40),
+          providerReference: clean(payout.providerReference, 128) || null,
+          amountMinor: Number(payout.amountMinor ?? 0),
+          currency: clean(payout.currency, 3),
+        } : null,
+      };
+    }));
+    return res.json({ payouts: rows.filter((item): item is NonNullable<typeof item> => item !== null) });
+  } catch (error) { next(error); }
+});
+
 rewardPayoutRouter.get("/quizzes/:quizId/reward-payout", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
