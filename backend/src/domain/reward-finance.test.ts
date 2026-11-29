@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   applyRewardFundingProviderEvent,
   applyRewardPayoutProviderEvent,
+  applyRewardPayoutStatusLookup,
   applyRewardPayoutReversal,
   canReleaseRewardRefund,
   createRewardFundingLedgerRecord,
@@ -140,6 +141,42 @@ describe("Reward financial controls", () => {
     assert.equal(result.ok, true);
     if (result.ok) assert.equal(result.value.status, "PROCESSING");
     assert.equal(markRewardPayoutSubmitted(payout(), "transfer_ref_12345678").ok, false);
+  });
+
+  it("settles payouts only after exact provider status reconciliation", () => {
+    const settled = applyRewardPayoutStatusLookup(payout(), {
+      clientReference: payout().id, providerReference: payout().providerReference,
+      amountMinor: payout().amountMinor, currency: payout().currency, status: "PAID",
+    }, 20_000);
+    assert.equal(settled.ok, true);
+    if (settled.ok) {
+      assert.equal(settled.value.status, "PAID");
+      assert.equal(settled.value.paidAtMs, 20_000);
+    }
+
+    const mismatchedAmount = applyRewardPayoutStatusLookup(payout(), {
+      clientReference: payout().id, providerReference: payout().providerReference,
+      amountMinor: payout().amountMinor + 1, currency: payout().currency, status: "PAID",
+    }, 20_000);
+    assert.equal(mismatchedAmount.ok, true);
+    if (mismatchedAmount.ok) {
+      assert.equal(mismatchedAmount.value.status, "RECONCILIATION_REQUIRED");
+      assert.equal(mismatchedAmount.value.providerReference, payout().providerReference);
+    }
+
+    const mismatchedReference = applyRewardPayoutStatusLookup(payout(), {
+      clientReference: "different_payout_reference", providerReference: "different_provider_ref",
+      amountMinor: payout().amountMinor, currency: payout().currency, status: "PAID",
+    }, 20_000);
+    assert.equal(mismatchedReference.ok, true);
+    if (mismatchedReference.ok) assert.equal(mismatchedReference.value.status, "RECONCILIATION_REQUIRED");
+
+    const pending = applyRewardPayoutStatusLookup(payout(), {
+      clientReference: payout().id, providerReference: payout().providerReference,
+      amountMinor: payout().amountMinor, currency: payout().currency, status: "PROCESSING",
+    }, 20_000);
+    assert.equal(pending.ok, true);
+    if (pending.ok) assert.equal(pending.value.status, "PROCESSING");
   });
 
   it("accepts payout success only from a signed exact-match provider event", () => {
