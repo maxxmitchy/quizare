@@ -16,10 +16,10 @@ export class ErrorBoundary extends Component<Props, State> {
     errorMessage: '',
   };
 
-  static getDerivedStateFromError(error: Error): State {
+  static getDerivedStateFromError(_error: Error): State {
     return {
       hasError: true,
-      errorMessage: error.message || 'An unexpected application error occurred.',
+      errorMessage: 'Something went wrong while loading this part of QUIZARE. Reload the application to try again.',
     };
   }
 
@@ -35,7 +35,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="flex items-center gap-3 text-red-600 dark:text-red-400">
               <AlertTriangle className="w-5 h-5 shrink-0" />
               <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-neutral-100">
-                Application Error
+                Something went wrong
               </h2>
             </div>
             <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
@@ -47,7 +47,7 @@ export class ErrorBoundary extends Component<Props, State> {
               className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200 transition-colors"
             >
               <RotateCcw className="w-4 h-4" />
-              Reload Application
+              Reload QUIZARE
             </button>
           </div>
         </div>
