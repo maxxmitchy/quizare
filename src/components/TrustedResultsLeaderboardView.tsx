@@ -38,6 +38,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
     try {
       let status = quiz.status;
       if (isModerator) {
+        setMyDisputes([]);
         const data = await fetchResultReviewWorkspace(quiz.id);
         setWorkspace(data);
         status = data.quiz.status;
