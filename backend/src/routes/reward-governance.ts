@@ -70,9 +70,9 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
     if (["REWARD_WINNER", "PAYOUT", "REFUND"].includes(type) && quiz.challengeType !== "REWARD") {
       return fail(res, 400, "REWARD_DISPUTE_REQUIRES_REWARD_CHALLENGE", "This dispute category is only available for Reward Challenges.");
     }
-    if (appealOf && (!parentSnapshot?.exists || parentSnapshot.data()?.submittedBy !== uid
-      || parentSnapshot.data()?.quizId !== quizId || parentSnapshot.data()?.status !== "DECIDED"
-      || parentSnapshot.data()?.appealSubmittedAt)) {
+    if (appealOf && (!parentSnapshot?.exists || parentSnapshot?.data()?.submittedBy !== uid
+      || parentSnapshot?.data()?.quizId !== quizId || parentSnapshot?.data()?.status !== "DECIDED"
+      || parentSnapshot?.data()?.appealSubmittedAt)) {
       return fail(res, 409, "APPEAL_NOT_AVAILABLE", "An appeal is available only to the original participant after a decision, and only once.");
     }
     const id = createHash("sha256").update(`${quizId}:${uid}:${type}:${appealOf || "initial"}`).digest("hex").slice(0, 48);
