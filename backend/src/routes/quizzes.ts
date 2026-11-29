@@ -223,6 +223,193 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   return res.json({ quizzes, questionsByQuiz, answerKeysByQuiz, inviteCodesByQuiz });
 }));
 
+quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => {
+  const user = actor(req);
+  if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before editing a quiz.");
+  const quizId = String(req.params.quizId ?? "");
+  const quizRef = adminDb.collection("quizzes").doc(quizId);
+  const initial = await quizRef.get();
+  if (!initial.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
+  const initialQuiz = initial.data()!;
+  if (initialQuiz.creatorId !== user.uid) return fail(res, 403, "QUESTION_SET_EDIT_FORBIDDEN", "Only the quiz creator can edit its question set.");
+  const expectedRevision = req.body?.expectedRevision;
+  const currentRevision = Number(initialQuiz.questionSetRevision ?? 1);
+  if (!Number.isSafeInteger(expectedRevision) || expectedRevision !== currentRevision) {
+    return fail(res, 409, "QUESTION_SET_REVISION_CONFLICT", "The saved question set has changed. Refresh it before editing again.");
+  }
+  const rawChanges = req.body?.questionChanges;
+  const removedIds = req.body?.removedQuestionIds ?? [];
+  const requestedOrder = req.body?.questionOrder;
+  const hasTimerChange = req.body?.questionTimerSeconds !== undefined;
+  if (!Array.isArray(rawChanges) || rawChanges.length > 200 ||
+      !Array.isArray(removedIds) || removedIds.length > 200 ||
+      (requestedOrder !== undefined && (!Array.isArray(requestedOrder) || requestedOrder.length > 200))) {
+    return fail(res, 400, "INVALID_QUESTION_CHANGES", "The targeted question changes are invalid.");
+  }
+  if (!rawChanges.length && !removedIds.length && !hasTimerChange) {
+    return fail(res, 400, "EMPTY_QUESTION_CHANGES", "There are no question changes to save.");
+  }
+  if (hasTimerChange && (!Number.isSafeInteger(req.body.questionTimerSeconds) || req.body.questionTimerSeconds < 5 || req.body.questionTimerSeconds > 60)) {
+    return fail(res, 400, "INVALID_QUESTION_TIMER", "Question timer must be between 5 and 60 seconds.");
+  }
+  const changeIds = new Set<string>();
+  const normalizedCandidates = rawChanges.map((entry: unknown) => {
+    if (!isRecord(entry) || !isRecord(entry.question) || !isRecord(entry.answerKey)) {
+      throw Object.assign(new Error("Each question change must include its question and protected answer key."), { status: 400, code: "INVALID_QUESTION_CHANGES" });
+    }
+    const id = entry.question.id;
+    if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(id) || changeIds.has(id)) {
+      throw Object.assign(new Error("Question changes contain an invalid or duplicate question ID."), { status: 400, code: "INVALID_QUESTION_CHANGES" });
+    }
+    if (entry.answerKey.questionId !== id) {
+      throw Object.assign(new Error("The protected answer key does not match its question."), { status: 400, code: "INVALID_QUESTION_CHANGES" });
+    }
+    changeIds.add(id);
+    return { ...entry.question, correctOptionIndex: entry.answerKey.correctOptionIndex,
+      explanation: entry.answerKey.explanation, sourceReference: entry.answerKey.sourceReference };
+  });
+  if (removedIds.some((id: unknown) => typeof id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) ||
+      new Set(removedIds).size !== removedIds.length ||
+      removedIds.some((id: string) => changeIds.has(id))) {
+    return fail(res, 400, "INVALID_QUESTION_CHANGES", "Removed question IDs must be valid, unique, and separate from changed questions.");
+  }
+  let preparedChanges: Array<{ publicQuestion: FirebaseFirestore.DocumentData; answerKey: FirebaseFirestore.DocumentData }> = [];
+  if (normalizedCandidates.length) {
+    let normalizedBody: unknown;
+    try {
+      normalizedBody = await resolveMasterQuestionSnapshots({ ...initialQuiz, questions: normalizedCandidates });
+    } catch (error) {
+      const typed = error as { status?: number; code?: string; message?: string };
+      if (typeof typed.status === "number" && typeof typed.code === "string" && typeof typed.message === "string") return fail(res, typed.status, typed.code, typed.message);
+      throw error;
+    }
+    const validation = validateCreateQuizInput(normalizedBody, user.uid);
+    if (!validation.ok) return fail(res, 400, "INVALID_QUESTION_CHANGES", validation.message);
+    const prepared = createQuizDocument(validation.value, { uid: user.uid, displayName: user.displayName }, Date.now());
+    preparedChanges = prepared.questions.map((item) => ({
+      publicQuestion: { ...item.publicQuestion, quizId },
+      answerKey: { ...item.answerKey, quizId },
+    }));
+  }
+  const auditRef = adminDb.collection("audit_logs").doc();
+  const now = Date.now();
+  const updateResult = await adminDb.runTransaction(async (tx) => {
+    const current = await tx.get(quizRef);
+    if (!current.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+    const quiz = current.data()!;
+    if (quiz.creatorId !== user.uid) throw Object.assign(new Error("Only the quiz creator can edit its question set."), { status: 403, code: "QUESTION_SET_EDIT_FORBIDDEN" });
+    const liveRevision = Number(quiz.questionSetRevision ?? 1);
+    if (liveRevision !== expectedRevision) throw Object.assign(new Error("The saved question set has changed. Refresh it before editing again."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
+    const officialAttempts = await tx.get(adminDb.collection("quiz_attempts").where("quizId", "==", quizId).limit(1));
+    if (!canEditQuizQuestionSet(quiz.status, quiz.creatorId, user.uid, Number(quiz.startTimeMs), Date.now(), !officialAttempts.empty)) {
+      throw Object.assign(new Error("Question editing is locked. It closes 24 hours before the scheduled start and cannot resume after an official attempt begins."), { status: 409, code: "QUESTION_SET_LOCKED" });
+    }
+    let activeIds: string[];
+    if (Array.isArray(quiz.questionDocumentIds)) {
+      activeIds = quiz.questionDocumentIds.filter((id: unknown): id is string => typeof id === "string");
+    } else {
+      const existing = await tx.get(quizRef.collection("questions").orderBy("orderIndex"));
+      activeIds = existing.docs.map((doc) => doc.id);
+    }
+    const activeSet = new Set(activeIds);
+    for (const id of removedIds as string[]) {
+      if (!activeSet.has(id)) throw Object.assign(new Error("A question selected for removal is no longer in this question set."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
+    }
+    const newQuestionIds = preparedChanges.map((item) => String(item.publicQuestion.id)).filter((id) => !activeSet.has(id));
+    const newQuestionSnapshots = await Promise.all(newQuestionIds.map((id) => tx.get(quizRef.collection("questions").doc(id))));
+    if (newQuestionSnapshots.some((snapshot) => snapshot.exists)) {
+      throw Object.assign(new Error("A new question ID already exists. Reload the question set and try again."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
+    }
+    const nextIds = activeIds.filter((id) => !(removedIds as string[]).includes(id));
+    for (const item of preparedChanges) {
+      const id = String(item.publicQuestion.id);
+      if (!nextIds.includes(id)) nextIds.push(id);
+    }
+    if (requestedOrder !== undefined) {
+      const order = requestedOrder as unknown[];
+      if (order.length !== nextIds.length || new Set(order).size !== order.length || order.some((id) => typeof id !== "string" || !nextIds.includes(id))) {
+        throw Object.assign(new Error("The requested question order does not match the updated question set."), { status: 400, code: "INVALID_QUESTION_ORDER" });
+      }
+      nextIds.splice(0, nextIds.length, ...(order as string[]));
+    }
+    if (nextIds.length < 1 || nextIds.length > 200) throw Object.assign(new Error("A quiz must contain between 1 and 200 questions."), { status: 400, code: "INVALID_QUESTION_COUNT" });
+    const nextRevision = liveRevision + 1;
+    const resubmittedForReview = !["DRAFT", "CHANGES_REQUESTED"].includes(String(quiz.status));
+    for (const item of preparedChanges) {
+      tx.set(quizRef.collection("questions").doc(item.publicQuestion.id), {
+        ...item.publicQuestion, orderIndex: nextIds.indexOf(String(item.publicQuestion.id)), questionSetRevision: nextRevision,
+      });
+      tx.set(quizRef.collection("answer_keys").doc(item.answerKey.questionId), { ...item.answerKey, questionSetRevision: nextRevision });
+    }
+    for (const id of removedIds as string[]) {
+      tx.delete(quizRef.collection("questions").doc(id));
+      tx.delete(quizRef.collection("answer_keys").doc(id));
+    }
+    tx.update(quizRef, {
+      questionCount: nextIds.length, questionDocumentIds: nextIds,
+      ...(hasTimerChange ? { questionTimerSeconds: req.body.questionTimerSeconds } : {}),
+      questionSetRevision: nextRevision, questionSetUpdatedAtMs: now,
+      ...(resubmittedForReview ? { status: "SUBMITTED_FOR_REVIEW", reviewerApproved: false, moderatorApproved: false, reviewNote: "", moderationNote: "", questionFlags: [] } : {}),
+      updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now,
+    });
+    if (resubmittedForReview) {
+      tx.set(adminDb.collection("quiz_reviews").doc(quizId), {
+        id: quizId, quizId, reviewerId: quiz.reviewerId, decision: "IN_PROGRESS", summaryNote: "",
+        questionSetRevision: nextRevision, updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      tx.set(adminDb.collection("quiz_moderation").doc(quizId), {
+        id: quizId, quizId, moderatorId: quiz.moderatorId, decision: "RESET_FOR_QUESTION_REVISION",
+        notes: "A new question-set revision requires fresh independent review and moderation.",
+        questionSetRevision: nextRevision, updatedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+    }
+    tx.create(auditRef, {
+      actorId: user.uid, actorName: user.displayName,
+      action: resubmittedForReview ? "QUIZ_QUESTION_SET_UPDATED_AND_RESUBMITTED" : "QUIZ_QUESTION_SET_UPDATED",
+      targetId: quizId,
+      summary: "Applied targeted question changes (" + preparedChanges.length + " changed, " + removedIds.length + " removed) to revision " + nextRevision + ".",
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return {
+      questionCount: nextIds.length, questionSetRevision: nextRevision, resubmittedForReview,
+      quizTitle: String(quiz.title ?? "your competition"), reviewerId: String(quiz.reviewerId ?? ""),
+      moderatorId: String(quiz.moderatorId ?? ""),
+    };
+  });
+  if (updateResult.resubmittedForReview) {
+    try {
+      const recipients = new Map<string, { title: string; body: string }>();
+      const reviewMessage = "A new question-set revision for “" + updateResult.quizTitle + "” is ready. Fresh independent review and moderation are required before registration can reopen.";
+      if (updateResult.reviewerId) recipients.set(updateResult.reviewerId, { title: "Question set needs review", body: reviewMessage });
+      if (updateResult.moderatorId) recipients.set(updateResult.moderatorId, { title: "Question set needs moderation", body: reviewMessage });
+      const registrations = await adminDb.collection("quiz_registrations").where("quizId", "==", quizId).get();
+      const participantMessage = "The host updated the question set for “" + updateResult.quizTitle + "”. Your registration remains active while the revised questions go through independent review and moderation.";
+      for (const registration of registrations.docs) {
+        const userId = String(registration.data().userId ?? "");
+        if (userId && !recipients.has(userId)) recipients.set(userId, { title: "Competition questions updated", body: participantMessage });
+      }
+      const entries = Array.from(recipients.entries());
+      for (let offset = 0; offset < entries.length; offset += 400) {
+        const batch = adminDb.batch();
+        for (const [userId, notification] of entries.slice(offset, offset + 400)) {
+          const notificationRef = adminDb.collection("notifications").doc();
+          batch.create(notificationRef, { id: notificationRef.id, userId, title: notification.title, body: notification.body, read: false, createdAt: FieldValue.serverTimestamp() });
+        }
+        await batch.commit();
+      }
+    } catch (error) {
+      console.error("Question revision was saved, but stakeholder notifications could not be delivered.", error);
+    }
+  }
+  return res.json({
+    message: updateResult.resubmittedForReview
+      ? "Question changes saved. Previous approvals have been cleared, and the revised set has been resubmitted for independent review and moderation."
+      : "Question changes saved.",
+    questionCount: updateResult.questionCount, questionSetRevision: updateResult.questionSetRevision,
+    resubmittedForReview: updateResult.resubmittedForReview,
+  });
+}));
+
 quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before editing a quiz.");

@@ -414,6 +414,30 @@ export async function createQuizThroughApi(params: {
   });
 }
 
+export async function updateQuizQuestionChanges(params: {
+  quizId: string;
+  expectedRevision: number;
+  questionChanges: Array<{ question: QuizQuestionPublic; answerKey: QuizAnswerKey }>;
+  removedQuestionIds?: string[];
+  questionOrder?: string[];
+  questionTimerSeconds?: number;
+}): Promise<{ message: string; questionCount: number; questionSetRevision: number; resubmittedForReview?: boolean }> {
+  return apiRequest("/v1/quizzes/" + encodeURIComponent(params.quizId) + "/question-changes", {
+    method: "PATCH",
+    body: JSON.stringify({
+      expectedRevision: params.expectedRevision,
+      questionChanges: params.questionChanges.map(({ question, answerKey }) => ({
+        question,
+        answerKey: { questionId: answerKey.questionId, correctOptionIndex: answerKey.correctOptionIndex,
+          explanation: answerKey.explanation, sourceReference: answerKey.sourceReference },
+      })),
+      ...(params.removedQuestionIds?.length ? { removedQuestionIds: params.removedQuestionIds } : {}),
+      ...(params.questionOrder ? { questionOrder: params.questionOrder } : {}),
+      ...(params.questionTimerSeconds !== undefined ? { questionTimerSeconds: params.questionTimerSeconds } : {}),
+    }),
+  });
+}
+
 export async function updateQuizQuestionSet(params: {
   quizId: string;
   questions: QuizQuestionPublic[];

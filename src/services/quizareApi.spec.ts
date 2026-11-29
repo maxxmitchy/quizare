@@ -115,6 +115,29 @@ describe('quizareApi question-set editing transport', () => {
     });
   });
 
+  it('sends only changed question documents and timer fields to the targeted update endpoint', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      message: 'Question changes saved.', questionCount: 50, questionSetRevision: 5,
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { updateQuizQuestionChanges } = await import('./quizareApi');
+    const result = await updateQuizQuestionChanges({
+      quizId: 'quiz/one', expectedRevision: 4, questionChanges: [{ question, answerKey }], questionTimerSeconds: 20,
+    });
+    expect(result.questionSetRevision).toBe(5);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/v1/quizzes/quiz%2Fone/question-changes');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(String(init.body))).toEqual({
+      expectedRevision: 4,
+      questionChanges: [{ question, answerKey: {
+        questionId: 'question-1', correctOptionIndex: 1,
+        explanation: 'Option B is correct.', sourceReference: 'QA reference',
+      } }],
+      questionTimerSeconds: 20,
+    });
+  });
+
   it('preserves the API conflict status and code for stale question-set revisions', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       error: {

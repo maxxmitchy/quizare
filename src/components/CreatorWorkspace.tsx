@@ -9,7 +9,7 @@ import { computeEnforcedRegistrationDeadline } from '../domain/registration';
 import { validateQuestionWithKey, validateQuizDraft } from '../domain/validation';
 import { useQuizare } from '../services/QuizareContext';
 import type { DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
-import { ApiRequestError, fetchQuizQuestionSet, submitCategoryProposal, submitQuizForReview, updateQuizQuestionSet } from '../services/quizareApi';
+import { ApiRequestError, fetchQuizQuestionSet, submitCategoryProposal, submitQuizForReview, updateQuizQuestionChanges } from '../services/quizareApi';
 import { QuestionBankPanel } from './QuestionBankPanel';
 import { MasterQuestionPicker } from './MasterQuestionPicker';
 import type { ApiMasterQuestion } from '../services/quizareApi';
@@ -108,6 +108,8 @@ export const CreatorWorkspace: React.FC = () => {
   const [csvImportCount, setCsvImportCount] = useState(0);
   const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
   const [editingRevision, setEditingRevision] = useState(1);
+  const [editingOriginalQuestions, setEditingOriginalQuestions] = useState<EditableQuestionItem[]>([]);
+  const [editingOriginalTimerSeconds, setEditingOriginalTimerSeconds] = useState<number>(BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
   const [editingBusy, setEditingBusy] = useState(false);
   const [resubmittingQuizId, setResubmittingQuizId] = useState<string | null>(null);
   const [editConflict, setEditConflict] = useState(false);
@@ -193,9 +195,11 @@ export const CreatorWorkspace: React.FC = () => {
       if (!QUESTION_EDITABLE_STATUSES.has(String(quiz.status))) throw new Error('This quiz is not in an editable lifecycle stage.');
       if (quiz.startTimeMs - Date.now() <= QUESTION_EDIT_CUTOFF_MS) throw new Error('Question editing closes 24 hours before the scheduled quiz start. You can still view the questions.');
       setQuestions(mapWorkspaceQuestionSet(questionSet.questions, questionSet.answerKeys));
+      setEditingOriginalQuestions(mapWorkspaceQuestionSet(questionSet.questions, questionSet.answerKeys));
       setExpandedQuestionIds(new Set());
       setQuestionSearch('');
       setQuestionTimerSeconds(quiz.questionTimerSeconds || BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
+      setEditingOriginalTimerSeconds(quiz.questionTimerSeconds || BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
       setEditingRevision(quiz.questionSetRevision ?? 1);
       setEditingQuizId(quizId);
       setViewingQuestionSetQuizId(null);
@@ -234,6 +238,8 @@ export const CreatorWorkspace: React.FC = () => {
         throw new Error('This quiz is no longer editable. Editing closes 24 hours before the scheduled start.');
       }
       setQuestions(mapWorkspaceQuestionSet(questionSet.questions, questionSet.answerKeys));
+      setEditingOriginalQuestions(mapWorkspaceQuestionSet(questionSet.questions, questionSet.answerKeys));
+      setEditingOriginalTimerSeconds(quiz.questionTimerSeconds || BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
       setEditingRevision(quiz.questionSetRevision ?? 1);
       setEditConflict(false);
       setEditError('');
@@ -284,8 +290,39 @@ export const CreatorWorkspace: React.FC = () => {
     setEditingBusy(true);
     setEditError('');
     try {
-      const result = await updateQuizQuestionSet({ quizId: editingQuizId, questions: publicQuestions, answerKeys, expectedRevision: editingRevision, questionTimerSeconds });
+      const originalById = new Map(editingOriginalQuestions.map((item) => [item.id, item]));
+      const currentIds = questions.map((item) => item.id);
+      const currentIdSet = new Set(currentIds);
+      const removedQuestionIds = editingOriginalQuestions.filter((item) => !currentIdSet.has(item.id)).map((item) => item.id);
+      const changedQuestions = questions.filter((item) => {
+        const original = originalById.get(item.id);
+        return !original || JSON.stringify(item) !== JSON.stringify(original);
+      });
+      const keyById = new Map(answerKeys.map((key) => [key.questionId, key]));
+      const questionById = new Map(publicQuestions.map((question) => [question.id, question]));
+      const questionChanges = changedQuestions.map((item) => {
+        const question = questionById.get(item.id);
+        const answerKey = keyById.get(item.id);
+        if (!question || !answerKey) throw new Error("Question " + item.id + " is missing its update data.");
+        return { question, answerKey };
+      });
+      const originalIds = editingOriginalQuestions.map((item) => item.id);
+      const orderChanged = currentIds.length !== originalIds.length || currentIds.some((id, index) => id !== originalIds[index]);
+      const timerChanged = questionTimerSeconds !== editingOriginalTimerSeconds;
+      if (!questionChanges.length && !removedQuestionIds.length && !timerChanged) {
+        showToast('There are no changes to save.', 'neutral');
+        setEditingBusy(false);
+        return;
+      }
+      const result = await updateQuizQuestionChanges({
+        quizId: editingQuizId, expectedRevision: editingRevision, questionChanges,
+        ...(removedQuestionIds.length ? { removedQuestionIds } : {}),
+        ...(orderChanged ? { questionOrder: currentIds } : {}),
+        ...(timerChanged ? { questionTimerSeconds } : {}),
+      });
       setEditingRevision(result.questionSetRevision);
+      setEditingOriginalQuestions(questions.map((item) => ({ ...item, options: [...item.options] })));
+      setEditingOriginalTimerSeconds(questionTimerSeconds);
       setEditingQuizId(null);
       setViewingQuestionSetQuizId(null);
       setEditConflict(false);
