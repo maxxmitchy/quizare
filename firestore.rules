@@ -479,6 +479,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Refund intents and provider reconciliation evidence are backend-only.
+    match /reward_refunds/{refundId} {
+      allow read, write: if false;
+    }
+
     match /audit_logs/{logId} {
       allow get: if isValidId(logId) && isAdmin();
       allow list: if isAdmin();
