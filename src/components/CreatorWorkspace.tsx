@@ -156,7 +156,11 @@ export const CreatorWorkspace: React.FC = () => {
             : "Payment is not confirmed yet. You can check again shortly.";
       setFundingNotice({ quizId, attemptId, message, status: result.status });
       showToast(message, result.verified ? "success" : result.reconciliationRequired ? "error" : "neutral");
-      await refreshMyQuizWorkspace();
+      try {
+        await refreshMyQuizWorkspace();
+      } catch {
+        showToast("Payment status was checked, but the challenge list could not refresh. Reload the workspace to see the latest state.", "neutral");
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to verify this payment right now.";
       setFundingNotice({ quizId, attemptId, message, status: "PENDING" });
@@ -200,6 +204,14 @@ export const CreatorWorkspace: React.FC = () => {
       }
       window.location.assign(checkout.checkoutUrl);
     } catch (error) {
+      if (error instanceof ApiRequestError && error.code === "CHECKOUT_OUTCOME_UNKNOWN"
+        && typeof error.details?.attemptId === "string") {
+        const attemptId = error.details.attemptId;
+        setFundingNotice({
+          quizId, attemptId, status: "RECONCILIATION_REQUIRED",
+          message: "The provider did not return a conclusive checkout response. Check the original payment attempt before trying again.",
+        });
+      }
       showToast(error instanceof Error ? error.message : "Unable to start reward funding.", "error");
       setFundingBusyQuizId(null);
     }
