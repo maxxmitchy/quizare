@@ -20,7 +20,7 @@ export function classifyRewardObligation(input: {
   kind: RewardObligationKind; status: string; ageMs: number | null;
 }): { attention: RewardObligationAttention; guidance: string } | null {
   const active = input.kind === "PAYOUT"
-    ? ["PENDING", "PROCESSING", "RECONCILIATION_REQUIRED", "FAILED"].includes(input.status)
+    ? ["PENDING", "PROCESSING", "RECONCILIATION_REQUIRED", "FAILED", "AWAITING_BENEFICIARY", "AWAITING_ADMIN_RELEASE"].includes(input.status)
     : ["PENDING", "REFUND_PENDING", "RECONCILIATION_REQUIRED", "FAILED"].includes(input.status);
   if (!active) return null;
   if (input.status === "RECONCILIATION_REQUIRED") {
@@ -33,6 +33,18 @@ export function classifyRewardObligation(input: {
     return {
       attention: "OLDER_THAN_24_HOURS",
       guidance: "This obligation has had no recorded update for at least 24 hours. Check provider status and document the outcome.",
+    };
+  }
+  if (input.status === "AWAITING_BENEFICIARY") {
+    return {
+      attention: "FOLLOW_UP",
+      guidance: "The winner has not completed beneficiary verification. Follow up through the existing winner workflow; do not mark the obligation paid.",
+    };
+  }
+  if (input.status === "AWAITING_ADMIN_RELEASE") {
+    return {
+      attention: "FOLLOW_UP",
+      guidance: "A verified beneficiary is ready for administrator review. Release remains manual and separately authorized.",
     };
   }
   return {
