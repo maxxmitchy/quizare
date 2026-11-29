@@ -768,7 +768,7 @@ quizzesRouter.post("/:quizId/submit", asyncRoute(async (req, res) => {
     const questionIds = new Set(activeQuestions.map((item) => item.id));
     const keysMatch = activeKeys.length === questionIds.size && activeKeys.every((item) => questionIds.has(item.id));
     if (activeQuestions.length === 0 || activeQuestions.length !== Number(quiz.questionCount) || !keysMatch) throw Object.assign(new Error("Every question must have exactly one matching protected answer key before submission."), { status: 422, code: "QUESTION_SET_INCOMPLETE" });
-    tx.update(ref, { status: "SUBMITTED_FOR_REVIEW", updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
+    tx.update(ref, { status: "SUBMITTED_FOR_REVIEW", ...(quiz.challengeType === "REWARD" ? { "rewardChallenge.status": "AWAITING_REVIEW" } : {}), updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
     tx.set(adminDb.collection("quiz_reviews").doc(ref.id), {
       id: ref.id, quizId: ref.id, reviewerId: quiz.reviewerId,
       decision: "IN_PROGRESS", summaryNote: "", updatedAt: FieldValue.serverTimestamp(),
