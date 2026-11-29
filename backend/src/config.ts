@@ -45,6 +45,13 @@ const sameOriginMode = process.env.QUIZARE_SAME_ORIGIN_MODE === "true";
 if (nodeEnv === "production" && !sameOriginMode && allowedOrigins.length === 0) {
   throw new Error("CORS_ORIGINS must contain at least one trusted web origin in production.");
 }
+if (nodeEnv === "staging") {
+  if (allowedOrigins.length === 0 || allowedOrigins.some((origin) => {
+    try { return new URL(origin).protocol !== "https:"; } catch { return true; }
+  })) {
+    throw new Error("Staging API requires one or more explicit HTTPS origins in CORS_ORIGINS.");
+  }
+}
 
 export const config = Object.freeze({
   nodeEnv,
