@@ -74,8 +74,8 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
           || String(fundingSnapshot.data()?.currency ?? "").toUpperCase() !== "NGN") return "SKIPPED";
         const claim = claimSnapshot.exists ? claimSnapshot.data() as RewardClaim : null;
         if (claim && claim.status !== "OPEN") return "PROTECTED";
-        const accepted = Number(reward.acceptedSubmissionCount ?? 0);
-        const scored = Number(reward.scoredSubmissionCount ?? 0);
+        const accepted = reward.acceptedSubmissionCount;
+        const scored = reward.scoredSubmissionCount;
         if (!Number.isSafeInteger(accepted) || !Number.isSafeInteger(scored) || accepted < 0 || scored < 0 || scored > accepted) return "SKIPPED";
         if (accepted !== scored) return "SCORING";
         if (!claimSnapshot.exists) {
@@ -121,11 +121,11 @@ rewardRefundRouter.get("/admin/reward-refunds", async (req, res, next) => {
         && String(funding.currency ?? "").toUpperCase() === "NGN"
         && String(quiz.rewardChallenge?.currency ?? "").toUpperCase() === "NGN"
         && (!claim || claim.status === "OPEN")
-        && Number.isSafeInteger(Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0))
-        && Number.isSafeInteger(Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0))
-        && Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0) >= 0
-        && Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0) >= 0
-        && Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0) === Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0)
+        && Number.isSafeInteger(quiz.rewardChallenge?.acceptedSubmissionCount)
+        && Number.isSafeInteger(quiz.rewardChallenge?.scoredSubmissionCount)
+        && Number(quiz.rewardChallenge?.acceptedSubmissionCount) >= 0
+        && Number(quiz.rewardChallenge?.scoredSubmissionCount) >= 0
+        && Number(quiz.rewardChallenge?.acceptedSubmissionCount) === Number(quiz.rewardChallenge?.scoredSubmissionCount)
         && Number.isSafeInteger(Number(quiz.rewardChallenge?.endsAtMs ?? 0))
         && Number(quiz.rewardChallenge?.endsAtMs ?? 0) > 0
         && Date.now() > Number(quiz.rewardChallenge?.endsAtMs ?? Number.MAX_SAFE_INTEGER);
@@ -188,10 +188,10 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/release", async (r
         challengeStatus: String(quiz.rewardChallenge?.status ?? ""),
         fundingStatus: String(funding.status),
         claimStatus,
-        acceptedSubmissionCount: Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0),
-        scoredSubmissionCount: Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0),
+        acceptedSubmissionCount: Number(quiz.rewardChallenge?.acceptedSubmissionCount),
+        scoredSubmissionCount: Number(quiz.rewardChallenge?.scoredSubmissionCount),
         nowMs: Date.now(),
-        endsAtMs: Number(quiz.rewardChallenge?.endsAtMs ?? 0),
+        endsAtMs: Number(quiz.rewardChallenge?.endsAtMs),
       };
       const preparedFunding = prepareRewardRefund({
         record: funding, challengeStatus: eligibility.challengeStatus,
