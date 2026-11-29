@@ -556,17 +556,21 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const refreshMyQuizWorkspace = async () => {
     if (!firebaseUser) throw new Error('Sign in to refresh your quiz workspace.');
     const workspace = await fetchMyQuizWorkspace();
+    const workspaceQuizzes = Array.isArray(workspace?.quizzes) ? workspace.quizzes : [];
+    const questionsByQuiz = workspace?.questionsByQuiz && typeof workspace.questionsByQuiz === 'object' && !Array.isArray(workspace.questionsByQuiz) ? workspace.questionsByQuiz : {};
+    const answerKeysByQuiz = workspace?.answerKeysByQuiz && typeof workspace.answerKeysByQuiz === 'object' && !Array.isArray(workspace.answerKeysByQuiz) ? workspace.answerKeysByQuiz : {};
+    const inviteCodesByQuiz = workspace?.inviteCodesByQuiz && typeof workspace.inviteCodesByQuiz === 'object' && !Array.isArray(workspace.inviteCodesByQuiz) ? workspace.inviteCodesByQuiz : {};
     setQuizzes((previous) => {
-      const publicRemote = previous.filter((quiz) => quiz.visibility === 'PUBLIC');
+      const publicRemote = (Array.isArray(previous) ? previous : []).filter((quiz) => quiz.visibility === 'PUBLIC');
       const merged = new Map(publicRemote.map((quiz) => [quiz.id, quiz]));
-      workspace.quizzes.forEach((quiz) => merged.set(quiz.id, {
+      workspaceQuizzes.forEach((quiz) => merged.set(quiz.id, {
         ...quiz,
-        ...(workspace.inviteCodesByQuiz[quiz.id] ? { inviteCode: workspace.inviteCodesByQuiz[quiz.id] } : {}),
+        ...(inviteCodesByQuiz[quiz.id] ? { inviteCode: inviteCodesByQuiz[quiz.id] } : {}),
       }));
       return Array.from(merged.values());
     });
-    setQuestionsByQuiz((previous) => ({ ...previous, ...workspace.questionsByQuiz }));
-    setAnswerKeysByQuiz((previous) => ({ ...previous, ...workspace.answerKeysByQuiz }));
+    setQuestionsByQuiz((previous) => ({ ...(previous && typeof previous === 'object' ? previous : {}), ...questionsByQuiz }));
+    setAnswerKeysByQuiz((previous) => ({ ...(previous && typeof previous === 'object' ? previous : {}), ...answerKeysByQuiz }));
   };
 
   const registerForQuiz = async (quizId: string, inviteCode?: string) => {
@@ -575,7 +579,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!firebaseUser || !currentUser) { setAuthModalOpen(true); return { ok: false, message: 'Sign in with your QUIZARE account to register.' }; }
     try {
       const result = await registerForCompetition(quizId, inviteCode);
-      setRegistrations((previous) => [result.registration, ...previous.filter((item) => item.id !== result.registration.id)]);
+      setRegistrations((previous) => [result.registration, ...(Array.isArray(previous) ? previous : []).filter((item) => item.id !== result.registration.id)]);
       setQuizzes((previous) => (Array.isArray(previous) ? previous : []).map((item) => item.id === quizId ? { ...item, registeredCount: result.registeredCount } : item));
       return { ok: true, message: result.message };
     } catch (error) {
@@ -588,7 +592,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       const result = await createQuizThroughApi({ quiz, questions, answerKeys, submitImmediately });
       const newQuiz = result.quiz;
-      setQuizzes((previous) => [newQuiz, ...previous.filter((item) => item.id !== newQuiz.id)]);
+      setQuizzes((previous) => [newQuiz, ...(Array.isArray(previous) ? previous : []).filter((item) => item.id !== newQuiz.id)]);
       setQuestionsByQuiz((previous) => ({ ...previous, [newQuiz.id]: questions.map((item, index) => ({ ...item, quizId: newQuiz.id, orderIndex: index })) }));
       setAnswerKeysByQuiz((previous) => ({ ...previous, [newQuiz.id]: answerKeys.map((item) => ({ ...item, quizId: newQuiz.id })) }));
       appendAudit(submitImmediately ? 'QUIZ_SUBMITTED_FOR_REVIEW' : 'QUIZ_DRAFT_SAVED', newQuiz.id, `${currentUser.displayName} created "${newQuiz.title}".`);
