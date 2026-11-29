@@ -16,7 +16,7 @@ const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
   "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_fingerprints", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods", "account_security_states", "account_security_operations",
-  "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results", "quiz_registrations", "quiz_attempts", "reward_challenge_claims", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds",
+  "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results", "quiz_registrations", "quiz_attempts", "reward_challenge_claims", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "reward_disputes",
 ];
 
 type Actor = { uid: string; email: string; password: string; token: string };
@@ -129,6 +129,16 @@ async function cleanup() {
             children.docs.slice(offset, offset + 400).forEach((doc) => childBatch.delete(doc.ref));
             await childBatch.commit();
           }
+        }
+      }
+    }
+    if (collectionName === "reward_disputes") {
+      for (const dispute of owned) {
+        const decisions = await dispute.ref.collection("decisions").get();
+        for (let offset = 0; offset < decisions.docs.length; offset += 400) {
+          const batch = adminDb.batch();
+          decisions.docs.slice(offset, offset + 400).forEach((doc) => batch.delete(doc.ref));
+          await batch.commit();
         }
       }
     }
@@ -1781,5 +1791,97 @@ test("Reward Challenge start endpoint rejects expired and past-deadline particip
     assert.equal(response.status, 409, JSON.stringify(response.body));
     assert.equal(response.body.error.code, "REWARD_CHALLENGE_CLOSED");
     assert.equal((await adminDb.collection("quiz_attempts").where("quizId", "==", quizId).get()).empty, true);
+  }
+});
+
+
+test("Reward Challenge disputes enforce participant access, independent decisions, one appeal and admin-only monitoring", async () => {
+  const participant = await createActor("reward_dispute_participant");
+  const otherParticipant = await createActor("reward_dispute_other");
+  const creatorAdministrator = await createActor("reward_dispute_creator_admin", ["ADMIN"]);
+  const independentAdministrator = await createActor("reward_dispute_independent_admin", ["ADMIN"]);
+  const reviewer = await createActor("reward_dispute_reviewer");
+  const moderator = await createActor("reward_dispute_moderator");
+  const quizId = `reward_dispute_case_${suffix}`;
+  await adminDb.collection("quizzes").doc(quizId).set({
+    id: quizId, title: "Reward dispute authorization fixture", challengeType: "REWARD",
+    creatorId: creatorAdministrator.uid, reviewerId: reviewer.uid, moderatorId: moderator.uid,
+    status: "COMPLETED", visibility: "PUBLIC",
+    rewardChallenge: { status: "AWARDED", fundingStatus: "VERIFIED", amountMinor: 250_000, currency: "NGN" },
+  });
+  await adminDb.collection("quiz_registrations").doc(`reg_${quizId}_${participant.uid}`).set({
+    id: `reg_${quizId}_${participant.uid}`, quizId, userId: participant.uid, paymentStatus: "FREE_CONFIRMED",
+  });
+
+  const invalidEvidence = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
+    .set(auth(participant)).send({
+      type: "PAYOUT", reason: "The reward payout amount shown is inconsistent with the published reward.",
+      evidenceReferences: ["https://example.test/private-evidence"],
+    });
+  assert.equal(invalidEvidence.status, 400);
+  assert.equal(invalidEvidence.body.error.code, "INVALID_EVIDENCE_REFERENCE");
+
+  const submitted = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
+    .set(auth(participant)).send({
+      type: "PAYOUT", reason: "The reward payout amount shown is inconsistent with the published reward.",
+      evidenceReferences: ["provider_case_12345"],
+    });
+  assert.equal(submitted.status, 201, JSON.stringify(submitted.body));
+  const disputeId = submitted.body.dispute.id as string;
+
+  const participantQueue = await request(app).get("/v1/admin/disputes").set(auth(participant));
+  assert.equal(participantQueue.status, 403);
+  const creatorConflict = await request(app).patch(`/v1/admin/disputes/${disputeId}/decision`)
+    .set(auth(creatorAdministrator)).send({
+      outcome: "UPHELD", note: "This administrator created the disputed challenge.",
+    });
+  assert.equal(creatorConflict.status, 403);
+  assert.equal(creatorConflict.body.error.code, "DISPUTE_REVIEW_CONFLICT");
+
+  const decided = await request(app).patch(`/v1/admin/disputes/${disputeId}/decision`)
+    .set(auth(independentAdministrator)).send({
+      outcome: "UPHELD", note: "The provider evidence confirms the published reward amount.",
+    });
+  assert.equal(decided.status, 200, JSON.stringify(decided.body));
+  const decisionHistory = await adminDb.collection("reward_disputes").doc(disputeId).collection("decisions").get();
+  assert.equal(decisionHistory.size, 1);
+  assert.equal(decisionHistory.docs[0]?.data().reviewedBy, independentAdministrator.uid);
+
+  const participantCases = await request(app).get(`/v1/quizzes/${quizId}/disputes/mine`).set(auth(participant));
+  assert.equal(participantCases.status, 200);
+  assert.equal(participantCases.body.disputes[0]?.decision?.outcome, "UPHELD");
+  const otherCases = await request(app).get(`/v1/quizzes/${quizId}/disputes/mine`).set(auth(otherParticipant));
+  assert.equal(otherCases.status, 200);
+  assert.equal(otherCases.body.disputes.length, 0);
+
+  const appealed = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
+    .set(auth(participant)).send({
+      type: "PAYOUT", appealOf: disputeId,
+      reason: "I am appealing because the provider evidence was not fully considered.",
+      evidenceReferences: ["provider_case_12345"],
+    });
+  assert.equal(appealed.status, 201, JSON.stringify(appealed.body));
+  const repeatedAppeal = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
+    .set(auth(participant)).send({
+      type: "PAYOUT", appealOf: disputeId,
+      reason: "I am submitting another appeal against the same decision.",
+    });
+  assert.equal(repeatedAppeal.status, 409);
+  assert.equal(repeatedAppeal.body.error.code, "APPEAL_NOT_AVAILABLE");
+
+  const adminQueue = await request(app).get("/v1/admin/disputes").set(auth(independentAdministrator));
+  assert.equal(adminQueue.status, 200);
+  assert.ok(adminQueue.body.disputes.some((item: { id: string }) => item.id === disputeId));
+
+  for (const path of [
+    "/v1/admin/reward-obligations",
+    "/v1/admin/audit-history",
+    "/v1/admin/campaign-oversight",
+    "/v1/admin/reward-reconciliation",
+  ]) {
+    const forbidden = await request(app).get(path).set(auth(participant));
+    assert.equal(forbidden.status, 403, path);
+    const allowed = await request(app).get(path).set(auth(independentAdministrator));
+    assert.equal(allowed.status, 200, path + ": " + JSON.stringify(allowed.body));
   }
 });
