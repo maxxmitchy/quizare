@@ -64,6 +64,7 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
         ]);
         if (!freshQuiz.exists || freshQuiz.data()?.challengeType !== "REWARD") return "SKIPPED";
         const quiz = freshQuiz.data()!;
+        if (quiz.status === "SUSPENDED") return "SKIPPED";
         const reward = quiz.rewardChallenge ?? {};
         const endsAtMs = reward.endsAtMs;
         const rewardAmountMinor = reward.amountMinor;
