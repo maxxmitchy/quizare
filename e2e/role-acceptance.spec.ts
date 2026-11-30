@@ -23,6 +23,7 @@ async function createActor(
     displayName: label,
     handle: `${label.toLowerCase()}_${suffix}`,
     bio: '',
+    phoneNumber: '+2348012345678',
     quizzesPlayed: 0,
     quizzesWon: 0,
     suspended: false,
