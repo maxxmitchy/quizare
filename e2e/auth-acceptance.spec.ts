@@ -96,6 +96,7 @@ test("email registration, verification gate, login and password recovery complet
   await openAuth(page);
   await page.getByRole("button", { name: "Register", exact: true }).click();
   await page.getByLabel("Full Name").fill(displayName);
+  await page.getByLabel("Phone Number").fill("08012345678");
   await page.getByLabel("Email Address").fill(email);
   await page.getByLabel("Password").fill(initialPassword);
   await page.getByRole("button", { name: "Create Account" }).click();
