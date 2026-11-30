@@ -72,7 +72,7 @@ interface QuizareContextValue {
   resendVerificationEmail: () => Promise<void>;
   refreshEmailVerificationStatus: () => Promise<void>;
   signOutUser: () => Promise<void>;
-  updateCurrentUserProfile: (updates: { displayName: string; handle: string; bio: string }) => Promise<{ ok: boolean; message: string }>;
+  updateCurrentUserProfile: (updates: { displayName: string; handle: string; bio: string; phoneNumber?: string }) => Promise<{ ok: boolean; message: string }>;
   users: UserProfile[];
   categories: Category[];
   quizzes: Quiz[];
@@ -530,7 +530,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     showToast('Signed out.', 'neutral');
   };
 
-  const updateCurrentUserProfile = async (updates: { displayName: string; handle: string; bio: string }) => {
+  const updateCurrentUserProfile = async (updates: { displayName: string; handle: string; bio: string; phoneNumber?: string }) => {
     if (!firebaseUser || !currentUser) return { ok: false, message: 'Sign in with your QUIZARE account to edit your profile.' };
     try {
       const saved = await updateMyProfile(updates);
@@ -546,6 +546,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         displayName: saved.displayName,
         handle: saved.handle,
         bio: saved.bio,
+        phoneNumber: saved.phoneNumber ?? user.phoneNumber,
         email: saved.email || user.email,
         emailVerified: saved.emailVerified,
         roles: saved.roles,
