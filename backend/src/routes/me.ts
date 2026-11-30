@@ -178,6 +178,7 @@ meRouter.patch("/profile", async (req, res, next) => {
         displayName: validation.value.displayName,
         handle: validation.value.handle,
         bio: validation.value.bio,
+        ...(validation.value.phoneNumber ? { phoneNumber: validation.value.phoneNumber } : {}),
         updatedAt: FieldValue.serverTimestamp(),
       });
       return { ...existing, ...validation.value };
