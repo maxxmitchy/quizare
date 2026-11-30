@@ -57,10 +57,10 @@ async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Ra
     const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
     if (await openMenu.isVisible()) await openMenu.click();
     await page.getByRole('navigation', { name: 'Mobile navigation' })
-      .getByRole('button', { name: view, exact: true }).click();
+      .getByRole('button', { name: view === 'Create' ? 'Contribute' : view, exact: true }).click();
   } else {
     await page.getByRole('navigation', { name: 'Primary navigation' })
-      .getByRole('button', { name: view, exact: true }).click();
+      .getByRole('button', { name: view === 'Create' ? 'Contribute' : view, exact: true }).click();
   }
 }
 
@@ -240,6 +240,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
     await reviewerSession.page.getByRole('button', { name: 'Open review', exact: true }).first().click();
     await expect(reviewerSession.page.getByRole('heading', { name: masterQuestionStem })).toBeVisible();
+    await reviewerSession.page.getByLabel('Select option A').check();
     await reviewerSession.page.getByLabel('Independent review note').fill('Verified factual accuracy, clarity and source provenance.');
     await reviewerSession.page.getByRole('button', { name: 'Approve version', exact: true }).click();
     await expect.poll(async () => (await db.collection('master_questions').doc(masterQuestionId).get()).data()?.reviewState)
