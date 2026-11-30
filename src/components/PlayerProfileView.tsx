@@ -9,11 +9,21 @@ import {
 
 export const PlayerProfileView: React.FC = () => {
   const { currentUser, quizzes, updateCurrentUserProfile, navigate, showToast } = useQuizare();
-  const [editing, setEditing] = useState(false);
+  const phoneRequired = Boolean(currentUser && !currentUser.phoneNumber);
+  const [editing, setEditing] = useState(phoneRequired);
   const [displayName, setDisplayName] = useState(currentUser?.displayName ?? "");
   const [handle, setHandle] = useState(currentUser?.handle ?? "");
   const [bio, setBio] = useState(currentUser?.bio ?? "");
   const [phoneNumber, setPhoneNumber] = useState(currentUser?.phoneNumber ?? "");
+
+  useEffect(() => {
+    if (!currentUser) return;
+    setDisplayName(currentUser.displayName);
+    setHandle(currentUser.handle);
+    setBio(currentUser.bio);
+    setPhoneNumber(currentUser.phoneNumber ?? "");
+    if (!currentUser.phoneNumber) setEditing(true);
+  }, [currentUser?.uid, currentUser?.phoneNumber]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [progression, setProgression] = useState<ApiMyProgression | null>(null);
@@ -154,14 +164,15 @@ export const PlayerProfileView: React.FC = () => {
 
   return (
     <main className="mx-auto max-w-[1050px] space-y-7 bg-[#FBFAF6] px-4 py-7 dark:bg-transparent sm:px-6 sm:py-9">
-      <button type="button" onClick={() => navigate("dashboard")} className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-neutral-950 dark:hover:text-white"><ArrowLeft className="h-4 w-4" />Back to My Activity</button>
+      {!phoneRequired && <button type="button" onClick={() => navigate("dashboard")} className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-neutral-950 dark:hover:text-white"><ArrowLeft className="h-4 w-4" />Back to My Activity</button>}
+      {phoneRequired && <section className="rounded-xl border border-[#F3B76B]/40 bg-[#F3B76B]/10 px-4 py-3"><p className="text-sm font-semibold text-[#172D29] dark:text-[#F3B76B]">Complete your account setup</p><p className="mt-1 text-xs leading-5 text-neutral-700 dark:text-neutral-300">Add a Nigerian mobile number to continue. It is saved privately to your account and used for payment verification when Reward Challenges become available.</p></section>}
       <section className="overflow-hidden rounded-3xl border border-[#172D29]/10 bg-[#172D29] text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F]">
         <div className="flex flex-col gap-6 px-6 py-8 sm:flex-row sm:items-end sm:justify-between sm:px-9 sm:py-10">
           <div className="flex items-center gap-4">
             <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[#F3B76B] font-display text-2xl font-bold text-[#172D29]">{currentUser.displayName.trim().charAt(0).toUpperCase() || "Q"}</div>
             <div className="min-w-0"><p className="type-eyebrow text-[#F3B76B]">PARTICIPANT PROFILE</p><h1 className="type-page-title mt-1 truncate">{currentUser.displayName}</h1><p className="mt-1 text-sm text-white/65">@{currentUser.handle}</p></div>
           </div>
-          <button type="button" onClick={() => { setDisplayName(currentUser.displayName); setHandle(currentUser.handle); setBio(currentUser.bio); setPhoneNumber(currentUser.phoneNumber ?? ""); setError(""); setEditing((value) => !value); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/10"><Edit3 className="h-3.5 w-3.5" />{editing ? "Close editor" : "Edit profile"}</button>
+          {!phoneRequired && <button type="button" onClick={() => { setDisplayName(currentUser.displayName); setHandle(currentUser.handle); setBio(currentUser.bio); setPhoneNumber(currentUser.phoneNumber ?? ""); setError(""); setEditing((value) => !value); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/10"><Edit3 className="h-3.5 w-3.5" />{editing ? "Close editor" : "Edit profile"}</button>}
         </div>
         <div className="grid grid-cols-2 border-t border-white/10 sm:grid-cols-4">
           <div className="px-6 py-4"><p className="text-[11px] uppercase tracking-wider text-white/55">Challenges played</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{currentUser.quizzesPlayed}</p></div>
@@ -236,7 +247,7 @@ export const PlayerProfileView: React.FC = () => {
       </section>
 
       {editing && <form onSubmit={save} className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
-        <div><h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Profile details</h2><p className="mt-1 text-xs text-neutral-500">These details are saved to your trusted QUIZARE account profile.</p></div>
+        <div><h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">{phoneRequired ? "Add your phone number" : "Profile details"}</h2><p className="mt-1 text-xs text-neutral-500">{phoneRequired ? "A valid Nigerian mobile number is required to finish setting up your account." : "These details are saved to your trusted QUIZARE account profile."}</p></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Display name<input required minLength={2} maxLength={80} value={displayName} onChange={(event) => setDisplayName(event.target.value)} className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-700 dark:text-white" /></label>
           <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Username<input required minLength={3} maxLength={30} pattern="[A-Za-z0-9_]+" value={handle} onChange={(event) => setHandle(event.target.value)} className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-700 dark:text-white" /></label>
