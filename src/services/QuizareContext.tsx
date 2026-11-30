@@ -241,6 +241,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
           // Firebase Authentication is authoritative for email verification.
           // The persisted application profile may contain an older/stale value.
           emailVerified: fbUser.emailVerified,
+          phoneNumber: persisted.phoneNumber ?? undefined,
           roles: [...new Set<UserRole>([
             ...roles,
             ...(Array.isArray(persisted.roles) ? persisted.roles.filter((role): role is UserRole =>
