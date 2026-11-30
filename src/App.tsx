@@ -22,6 +22,7 @@ const QuizareShell: React.FC = () => {
 
   const protectedViews = ['create', 'review', 'dashboard', 'profile', 'admin', 'live-arena'] as const;
   const isProtectedView = (protectedViews as readonly string[]).includes(activeView);
+  const phoneCompletionRequired = authReady && isFirebaseAuthenticated && Boolean(currentUser) && !currentUser?.phoneNumber;
   const access = isProtectedView && authReady
     ? canAccessProtectedView(activeView as (typeof protectedViews)[number], {
         authenticated: isFirebaseAuthenticated,
@@ -46,7 +47,9 @@ const QuizareShell: React.FC = () => {
 
       <Suspense fallback={<div className="flex min-h-[55vh] flex-1 items-center justify-center text-sm text-neutral-500 dark:text-neutral-400"><span className="inline-flex items-center gap-3"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Loading QUIZARE…</span></div>}>
         <div className="min-w-0 w-full flex-1">
-          {blockedView ? (
+          {phoneCompletionRequired ? (
+            <PlayerProfileView />
+          ) : blockedView ? (
             <main className="mx-auto flex min-h-[60vh] max-w-[720px] flex-col items-center justify-center px-5 py-16 text-center">
               <div className="rounded-full border border-[#F3B76B]/30 bg-[#F3B76B]/10 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.15em] text-[#8A592A]">QUIZARE access check</div>
               <h1 className="mt-4 text-[24px] font-semibold leading-tight tracking-tight text-[#172D29] sm:mt-5 sm:text-[24px] dark:text-white">
