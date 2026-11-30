@@ -44,10 +44,10 @@ export const AuthModal: React.FC = () => {
         if (name.trim().length < 2) {
           throw new Error('Please enter your full name (at least 2 characters).');
         }
-        const compactPhone = phoneNumber.trim().replace(/[\\s().-]/g, '');
-        const digits = compactPhone.replace(/^\\+/, '');
-        const validNigerianMobile = /^0[789][01]\\d{8}$/.test(digits)
-          || /^(?:234)?[789][01]\\d{8}$/.test(digits);
+        const compactPhone = phoneNumber.trim().replace(/[\s().-]/g, '');
+        const digits = compactPhone.replace(/^\+/, '');
+        const validNigerianMobile = /^0[789][01]\d{8}$/.test(digits)
+          || /^(?:234)?[789][01]\d{8}$/.test(digits);
         if (!validNigerianMobile) {
           throw new Error('Enter a valid Nigerian mobile number, e.g. 08012345678 or +2348012345678.');
         }
