@@ -68,6 +68,7 @@ export interface ApiMemberProfile {
   handle: string;
   bio: string;
   email: string | null;
+  phoneNumber?: string | null;
   emailVerified: boolean;
   roles: UserProfile["roles"];
   quizzesPlayed: number;
@@ -88,6 +89,7 @@ export async function updateMyProfile(input: {
   displayName: string;
   handle: string;
   bio: string;
+  phoneNumber?: string;
 }): Promise<ApiMemberProfile> {
   return apiRequest<ApiMemberProfile>("/v1/me/profile", {
     method: "PATCH",
