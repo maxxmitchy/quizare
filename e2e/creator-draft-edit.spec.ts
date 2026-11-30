@@ -144,7 +144,7 @@ test('Creator Studio reopens, saves and reloads an existing question-set revisio
     await page.getByRole('button', { name: 'Sign in with Email' }).click();
 
     await enterCreatorStudio(page);
-    await page.getByRole('button', { name: /My quizzes/ }).click();
+    await page.getByRole('button', { name: /My challenges/ }).click();
     await expect(page.getByText('Saved Draft Editing E2E', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Edit questions' }).click();
     await expect(page.getByRole('heading', { name: 'Edit question set' })).toBeVisible();
@@ -167,7 +167,7 @@ test('Creator Studio reopens, saves and reloads an existing question-set revisio
     // hydrates the same saved revision from Firestore.
     await page.reload();
     await enterCreatorStudio(page);
-    await page.getByRole('button', { name: /My quizzes/ }).click();
+    await page.getByRole('button', { name: /My challenges/ }).click();
     await page.getByRole('button', { name: 'Edit questions' }).click();
     const savedQuestionRow = page.getByRole('button', { name: /Updated saved draft question prompt/ });
     await expect(savedQuestionRow).toBeVisible();
