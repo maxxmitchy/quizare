@@ -99,10 +99,6 @@
         {
           "fieldPath": "searchTokens",
           "arrayConfig": "CONTAINS"
-        },
-        {
-          "fieldPath": "__name__",
-          "order": "ASCENDING"
         }
       ]
     }
