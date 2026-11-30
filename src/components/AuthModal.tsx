@@ -24,6 +24,7 @@ export const AuthModal: React.FC = () => {
   const [mode, setMode] = useState<'signin' | 'register' | 'reset'>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
   const [statusError, setStatusError] = useState<string | null>(null);
   const [statusInfo, setStatusInfo] = useState<string | null>(null);
@@ -43,7 +44,14 @@ export const AuthModal: React.FC = () => {
         if (name.trim().length < 2) {
           throw new Error('Please enter your full name (at least 2 characters).');
         }
-        await registerWithEmail(name.trim(), email.trim(), password);
+        const compactPhone = phoneNumber.trim().replace(/[\\s().-]/g, '');
+        const digits = compactPhone.replace(/^\\+/, '');
+        const validNigerianMobile = /^0[789][01]\\d{8}$/.test(digits)
+          || /^(?:234)?[789][01]\\d{8}$/.test(digits);
+        if (!validNigerianMobile) {
+          throw new Error('Enter a valid Nigerian mobile number, e.g. 08012345678 or +2348012345678.');
+        }
+        await registerWithEmail(name.trim(), email.trim(), password, phoneNumber);
       } else {
         await requestPasswordReset(email.trim());
         setStatusInfo('Password reset link sent if an account matches that address.');
@@ -283,6 +291,26 @@ export const AuthModal: React.FC = () => {
                   placeholder="Adaora Okafor"
                   className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-blue-600 focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
                 />
+              </div>
+            )}
+
+            {mode === 'register' && (
+              <div>
+                <label htmlFor="auth-phone" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                  Phone Number
+                </label>
+                <input
+                  id="auth-phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  required
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  placeholder="08012345678 or +2348012345678"
+                  className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-blue-600 focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+                />
+                <p className="mt-1 text-[11px] text-neutral-500">Use a Nigerian mobile number. It will be saved to your account profile.</p>
               </div>
             )}
 
