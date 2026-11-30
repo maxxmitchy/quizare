@@ -35,6 +35,7 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   // The Identity Toolkit accounts:update endpoint does not administratively set
   // emailVerified. Use the Admin SDK against the Auth Emulator for test setup.
   process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
+  process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
   const adminApp = initializeApp({ projectId: 'demo-quizare' }, 'quizare-e2e-auth');
   const adminAuth = getAuth(adminApp);
   const db = getFirestore(adminApp);
