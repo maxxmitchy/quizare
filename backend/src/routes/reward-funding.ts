@@ -16,6 +16,7 @@ import {
 import { TransactPaySandboxClient } from "../integrations/transactpay-sandbox-client.js";
 import { canCreateOrActivateRewardChallenges } from "../domain/reward-challenges.js";
 import { emitRewardReconciliationEvent } from "../observability/operational-events.js";
+import { normalizeNigerianPhoneNumber } from "../domain/profile.js";
 
 export const rewardFundingRouter = Router();
 rewardFundingRouter.use("/quizzes", requireAuth, requireVerifiedEmail);
@@ -59,12 +60,12 @@ const resolveReturnUrl = (quizId: string, attemptId: string): string => {
   return parsed.toString();
 };
 
-const profileCustomer = (profile: FirebaseFirestore.DocumentData, tokenEmail: string, mobileInput: string) => {
+const profileCustomer = (profile: FirebaseFirestore.DocumentData, tokenEmail: string) => {
   const fullName = asText(profile.displayName, 160) || asText(profile.name, 160);
   const parts = fullName.split(/\s+/).filter(Boolean);
   const email = asText(profile.email, 160) || tokenEmail;
-  const mobile = mobileInput.replace(/[\s()-]/g, "");
-  if (!parts[0] || !parts[1] || !email.includes("@") || !/^\+?[0-9]{10,15}$/.test(mobile)) return null;
+  const mobile = normalizeNigerianPhoneNumber(profile.phoneNumber);
+  if (!parts[0] || !parts[1] || !email.includes("@") || !mobile) return null;
   return { firstName: parts[0], lastName: parts.slice(1).join(" "), email, mobile };
 };
 
@@ -73,7 +74,6 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/checkout", async (req:
     const uid = req.firebaseUser?.uid;
     const quizId = asText(req.params.quizId, 128);
     const idempotencyKey = asText(req.header("Idempotency-Key"), 128);
-    const mobileInput = asText(req.body?.mobile, 32);
     if (!uid) return fail(res, 401, "UNAUTHENTICATED", "Authentication is required.");
     if (!validId(quizId)) return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid Reward Challenge reference is required.");
     if (!canCreateOrActivateRewardChallenges(process.env)) return fail(res, 503, "REWARD_CHALLENGES_DISABLED", "New Reward Challenge funding is disabled outside the approved non-production testing environment.");
@@ -109,9 +109,9 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/checkout", async (req:
       return fail(res, 409, "INVALID_REWARD_FUNDING", "The stored reward amount or currency is invalid.");
     }
     const customer = profileSnapshot.exists
-      ? profileCustomer(profileSnapshot.data()!, asText(req.firebaseUser?.email, 160), mobileInput)
+      ? profileCustomer(profileSnapshot.data()!, asText(req.firebaseUser?.email, 160))
       : null;
-    if (!customer) return fail(res, 422, "CREATOR_PAYMENT_PROFILE_INCOMPLETE", "Complete your account name and email, and enter a valid mobile number for the payment checkout.");
+    if (!customer) return fail(res, 422, "CREATOR_PAYMENT_PROFILE_INCOMPLETE", "Add a valid Nigerian mobile number to your account profile before starting payment checkout.");
 
     const idempotencyId = createHash("sha256").update(`${uid}:${quizId}:${idempotencyKey}`).digest("hex");
     const idempotencyRef = adminDb.collection("reward_funding_idempotency").doc(idempotencyId);
