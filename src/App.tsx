@@ -50,21 +50,49 @@ const QuizareShell: React.FC = () => {
           {phoneCompletionRequired ? (
             <PlayerProfileView />
           ) : blockedView ? (
-            <main className="mx-auto flex min-h-[60vh] max-w-[720px] flex-col items-center justify-center px-5 py-16 text-center">
-              <div className="rounded-full border border-[#F3B76B]/30 bg-[#F3B76B]/10 px-3 py-1.5 text-[9px] font-bold uppercase tracking-[0.15em] text-[#8A592A]">QUIZARE access check</div>
-              <h1 className="mt-4 text-[24px] font-semibold leading-tight tracking-tight text-[#172D29] sm:mt-5 sm:text-[24px] dark:text-white">
-                {!authReady ? 'Checking your access…' : accessReason === 'AUTH_REQUIRED' ? 'Sign in to continue' : accessReason === 'EMAIL_VERIFICATION_REQUIRED' ? 'Verify your email to continue' : 'This area is not available to your account'}
-              </h1>
-              <p className="mt-2 max-w-md text-[12px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400">
-                {!authReady ? 'We are confirming your account and permissions.' : activeView === 'live-arena' && !hasLiveRegistration ? 'A valid challenge registration is required before you can enter the live activity.' : 'Your account does not currently have permission to open this workspace.'}
-              </p>
-              <div className="mt-6 flex flex-wrap justify-center gap-3">
-                {authReady && (!isFirebaseAuthenticated || accessReason === 'EMAIL_VERIFICATION_REQUIRED') && (
-                  <button type="button" onClick={() => setAuthModalOpen(true)} className="rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in / verify email</button>
-                )}
-                <button type="button" onClick={() => navigate('discover')} className="rounded-xl border border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">Return to Discover</button>
-              </div>
-            </main>
+            !authReady ? (
+              <main
+                role="status"
+                aria-live="polite"
+                className="mx-auto flex min-h-[28vh] max-w-[720px] items-center justify-center px-5 py-10"
+              >
+                <div className="inline-flex items-center gap-3 text-sm text-neutral-500 dark:text-neutral-400">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" />
+                  <span>Getting your workspace ready…</span>
+                </div>
+              </main>
+            ) : (
+              <main className="mx-auto flex min-h-[48vh] max-w-[720px] flex-col items-center justify-center px-5 py-12 text-center">
+                <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-[#172D29] dark:text-white">
+                  {accessReason === 'AUTH_REQUIRED'
+                    ? 'Sign in to continue'
+                    : accessReason === 'EMAIL_VERIFICATION_REQUIRED'
+                      ? 'Verify your email to continue'
+                      : activeView === 'live-arena' && !hasLiveRegistration
+                        ? 'Registration required'
+                        : 'This workspace is unavailable'}
+                </h1>
+                <p className="mt-2 max-w-md text-sm leading-6 text-neutral-500 dark:text-neutral-400">
+                  {accessReason === 'AUTH_REQUIRED'
+                    ? 'Sign in to access this part of QUIZARE.'
+                    : accessReason === 'EMAIL_VERIFICATION_REQUIRED'
+                      ? 'Verify your email address, then return here to continue.'
+                      : activeView === 'live-arena' && !hasLiveRegistration
+                        ? 'You need a confirmed registration for this challenge before entering the live activity.'
+                        : 'Your current account does not have permission to open this workspace. If you think this is a mistake, contact support.'}
+                </p>
+                <div className="mt-6 flex flex-wrap justify-center gap-3">
+                  {(!isFirebaseAuthenticated || accessReason === 'EMAIL_VERIFICATION_REQUIRED') && (
+                    <button type="button" onClick={() => setAuthModalOpen(true)} className="rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">
+                      {isFirebaseAuthenticated ? 'Verify email' : 'Sign in'}
+                    </button>
+                  )}
+                  <button type="button" onClick={() => navigate('discover')} className="rounded-xl border border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">
+                    Browse challenges
+                  </button>
+                </div>
+              </main>
+            )
           ) : (
             <>
           {activeView === 'home' && <HomeView />}
