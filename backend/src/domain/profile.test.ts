@@ -24,9 +24,10 @@ describe("profile validation", () => {
     assert.equal(normalizeNigerianPhoneNumber("+234 801 234 5678"), "+2348012345678");
     assert.equal(normalizeNigerianPhoneNumber("2348012345678"), "+2348012345678");
     assert.equal(normalizeNigerianPhoneNumber("080-1234-5678"), "+2348012345678");
+    assert.equal(normalizeNigerianPhoneNumber("07012345678"), "+2347012345678");
   });
   it("rejects invalid or non-Nigerian phone numbers", () => {
-    for (const phone of ["0801234567", "07012345678", "+14155552671", "abc", "", null]) {
+    for (const phone of ["0801234567", "+14155552671", "abc", "", null]) {
       assert.equal(normalizeNigerianPhoneNumber(phone), null);
     }
     assert.equal(validateProfileInput({ displayName: "Ada", handle: "ada_01", bio: "", phoneNumber: "123" }).ok, false);
