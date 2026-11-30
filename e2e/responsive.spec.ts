@@ -22,7 +22,7 @@ for (const viewport of viewports) {
     }));
     expect(homeOverflow.scrollWidth, 'homepage must not scroll horizontally').toBeLessThanOrEqual(homeOverflow.width + 1);
 
-    await page.getByRole('button', { name: /Explore challenges/i }).click();
+    await page.getByRole('button', { name: /Explore challenges/i }).first().click();
     await expect(page.getByRole('heading', { name: /Find your next challenge\./i }).first()).toBeVisible();
 
     const discoveryOverflow = await page.evaluate(() => ({
