@@ -238,7 +238,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await navigate(reviewerSession.page, 'Governance');
     await expect(reviewerSession.page.getByRole('heading', { name: 'Canonical question operations' })).toBeVisible();
     await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
-    await reviewerSession.page.getByRole('button', { name: 'Open review', exact: true }).click();
+    await reviewerSession.page.getByRole('button', { name: 'Open review', exact: true }).first().click();
     await expect(reviewerSession.page.getByRole('heading', { name: masterQuestionStem })).toBeVisible();
     await reviewerSession.page.getByLabel('Independent review note').fill('Verified factual accuracy, clarity and source provenance.');
     await reviewerSession.page.getByRole('button', { name: 'Approve version', exact: true }).click();
