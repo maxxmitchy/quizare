@@ -72,12 +72,12 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     // The mobile menu is the authenticated-state signal at narrow viewports.
     await expect(mobileNavigation.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
-    await mobileNavigation.getByRole('button', { name: 'Create', exact: true }).click();
+    await mobileNavigation.getByRole('button', { name: 'Contribute', exact: true }).click();
   } else {
     // Wait for the auth listener and profile hydration, which may outlast the sign-in request.
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
     const primaryNavigation = page.getByRole('navigation', { name: 'Primary navigation' });
-    const createAction = primaryNavigation.getByRole('button', { name: 'Create', exact: true });
+    const createAction = primaryNavigation.getByRole('button', { name: 'Contribute', exact: true });
     await expect(createAction).toBeVisible({ timeout: 20_000 });
     await createAction.click();
   }
@@ -101,9 +101,9 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
     if (isMobile) {
       await page.getByRole('button', { name: 'Open navigation menu' }).click();
       mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
-      await mobileNavigation.getByRole('button', { name: 'Create', exact: true }).click();
+      await mobileNavigation.getByRole('button', { name: 'Contribute', exact: true }).click();
     } else {
-      await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('button', { name: 'Create', exact: true }).click();
+      await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('button', { name: 'Contribute', exact: true }).click();
     }
   }
   const competitionStep = stepsNavigation.getByRole('button', { name: /^Competition/ });
