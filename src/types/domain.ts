@@ -87,6 +87,7 @@ export interface UserProfile {
   displayName: string;
   handle: string;
   email: string;
+  phoneNumber?: string;
   bio: string;
   roles: UserRole[];
   quizzesPlayed: number;
