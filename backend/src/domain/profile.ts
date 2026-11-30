@@ -7,12 +7,12 @@ export interface ProfileInput {
 
 export function normalizeNigerianPhoneNumber(input: unknown): string | null {
   if (typeof input !== "string") return null;
-  const compact = input.trim().replace(/[\\s().-]/g, "");
-  const digits = compact.replace(/^\\+/, "");
+  const compact = input.trim().replace(/[\s().-]/g, "");
+  const digits = compact.replace(/^\+/, "");
   let national: string;
-  if (/^0[789][01]\\d{8}$/.test(digits)) {
+  if (/^0[789][01]\d{8}$/.test(digits)) {
     national = digits.slice(1);
-  } else if (/^(?:234)?[789][01]\\d{8}$/.test(digits)) {
+  } else if (/^(?:234)?[789][01]\d{8}$/.test(digits)) {
     national = digits.startsWith("234") ? digits.slice(3) : digits;
   } else {
     return null;
