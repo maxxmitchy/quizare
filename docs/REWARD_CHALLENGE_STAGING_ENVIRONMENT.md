@@ -1,108 +1,121 @@
 # QUIZARE isolated staging environment
 
-**Status: the dedicated Firebase staging project, default Firestore database and staging Web App are provisioned. Frontend/backend runtime configuration and provider-backed testing remain incomplete. No provider-backed test is authorized yet.**
+**Status: Firebase staging project, default Firestore database, staging Web App and Authentication providers are provisioned. Local frontend/backend staging configuration and the Firestore-backed local API readiness checks have been verified. A hosted staging runtime, dedicated runtime identity, approved hosting/billing decision and TransactPay merchant sandbox remain outstanding. No provider-backed test is authorized yet.**
 
 This guide establishes the separate Firebase and API configuration needed for the controlled Reward Challenge rehearsal. It does not create cloud resources, link billing, deploy a service, enable a feature flag or call TransactPay.
 
 ## 1. Isolation requirements
 
-Create or nominate a dedicated Google Cloud/Firebase project for staging. It must:
+The selected staging project is `quizare`, separate from `quizare-prod` and the demo emulator project. It must:
 
-- Be a project separate from quizare-prod and the demo-quizare emulator project.
-- Use the default Firestore database (default) in europe-west1 (Belgium); this location is permanent.
-- Have its own Firebase Authentication users and test identities.
-- Have a separately registered Firebase Web App.
-- Have a separate runtime service account and secret bindings.
+- Use the existing default Firestore database `(default)` in `europe-west1` (Belgium); this location is permanent.
+- Use its own Firebase Authentication users and test identities.
+- Use the separately registered Firebase Web App.
+- Use a separate hosted runtime service account and secret bindings before any hosted provider-backed test.
 - Never contain production users, production financial records, production service-account credentials or live TransactPay credentials.
 
 Do not link a billing account or enable paid services as part of this guide. If a selected staging hosting option requires billing, stop and obtain separate approval first.
 
-## 2. Firebase project setup
+## 2. Firebase project setup — provisioned
 
-The selected staging project is `quizare` (project number `326593631852`). Its default Firestore database and Web App have already been created. Do not recreate them.
+The selected staging project is `quizare` (project number `326593631852`). Its default Firestore Native database, staging Web App and Authentication providers have already been provisioned. Do not recreate them.
 
-1. Confirm the Firebase project ID is `quizare`.
-2. Confirm the existing (default) Firestore Native database is in europe-west1 (Belgium), with delete protection enabled.
-3. Enable the required Authentication providers (Email/Password and Google) and configure only the staging authorized domains.
-4. Use the existing Web App `QUIZARE Staging` (App ID `1:326593631852:web:e0347e83b95be08341ea49`) and its public Firebase Web SDK configuration.
-5. Keep staging test accounts isolated from production.
-6. Add a staging Firebase CLI alias with firebase use --add. Preserve the existing default and production aliases; both currently point to quizare-prod.
-7. For every staging rules/index deployment, pass the exact staging project explicitly:
+- Firebase project: `quizare`.
+- Firestore: existing `(default)` Native database in `europe-west1` (Belgium), with delete protection enabled.
+- Web App: `QUIZARE Staging` (App ID `1:326593631852:web:e0347e83b95be08341ea49`).
+- Authentication: Email/Password and Google sign-in providers have been deployed and verified.
+- Keep staging test accounts isolated from production.
+- The existing `.firebaserc` default and production aliases remain pinned to `quizare-prod`. Preserve them. Use an explicit project argument for every staging Firebase CLI operation.
 
-    firebase deploy --only firestore:rules,firestore:indexes --project YOUR_STAGING_PROJECT_ID
+For every staging rules/index deployment, pass the exact staging project explicitly:
+
+    firebase deploy --only firestore:rules,firestore:indexes --project quizare
 
 Review the target project before executing. Never rely on whichever Firebase alias happens to be active.
 
-## 3. Frontend staging build
+## 3. Frontend staging build — locally verified
 
-The repository now has an explicit staging build mode. It accepts a Firebase project only when:
+The repository has an explicit staging build mode. It accepts a Firebase project only when:
 
-- VITE_QUIZARE_ENV=staging;
-- Vite is building with MODE=staging;
+- `VITE_QUIZARE_ENV=staging`;
+- Vite is building with `MODE=staging`;
 - the project ID is a valid dedicated Firebase project ID;
-- the project is neither quizare-prod nor demo-quizare.
+- the project is neither `quizare-prod` nor `demo-quizare`.
 
-Create a local, untracked environment file:
+The local, untracked environment file is `.env.staging`, created from `.env.staging.example`. The staging build has completed successfully. Do not commit the populated `.env.staging`. Firebase Web SDK values are public client configuration; Firebase Admin credentials and provider secrets are not.
 
-    cp .env.staging.example .env.staging
+## 4. Backend staging configuration — locally verified, not hosted
 
-Replace every placeholder with the registered staging Web App values and the exact HTTPS staging API URL. Then build:
+The local backend is configured with `backend/.env.staging` and uses local Application Default Credentials to access the `quizare` Firestore database. The backend health endpoints returned successful liveness and readiness responses. The readiness check reached Firestore.
 
-    npm run build:staging
+The local backend was started with:
 
-Do not commit the completed .env.staging. Firebase Web SDK values are public client configuration; Firebase Admin credentials and provider secrets are not.
+    cd ~/projects/quizare/backend
+    node --env-file=.env.staging --import tsx src/server.ts
 
-## 4. Backend staging runtime
+The frontend's staging-only, opt-in Vite proxy was enabled with `VITE_QUIZARE_LOCAL_API_PROXY=true` and an empty `VITE_QUIZARE_API_URL`. Requests to `/health/live`, `/health/ready` and `/v1` were proxied to the local API successfully.
 
-Use a separate staging runtime and service account. Configure:
+This proves the local staging configuration and local ADC path only. It does **not** establish a hosted staging service, a dedicated staging workload identity, hosted CORS/return-URL correctness or permission to run provider-backed tests.
 
-- NODE_ENV=staging
-- FIREBASE_PROJECT_ID=YOUR_DEDICATED_STAGING_PROJECT_ID
-- FIRESTORE_DATABASE_ID=(default)
-- CORS_ORIGINS=https://YOUR_STAGING_FRONTEND_HOST (exact HTTPS origin only)
-- QUIZARE_ALLOW_PRODUCTION_FIREBASE=false
-- QUIZARE_REWARD_CHALLENGES_ENABLED=false until all isolation checks are independently verified
-- TRANSACTPAY_MODE=sandbox
-- TRANSACTPAY_ENABLED=false until sandbox account eligibility and secret bindings are confirmed
+For any future hosted staging runtime, configure and verify:
 
-The backend now rejects quizare-prod, demo-quizare, invalid project-ID placeholders and non-HTTPS CORS origins in staging mode.
+- `NODE_ENV=staging`
+- `FIREBASE_PROJECT_ID=quizare`
+- `FIRESTORE_DATABASE_ID=(default)`
+- `CORS_ORIGINS` set to the exact HTTPS staging frontend origin
+- `QUIZARE_ALLOW_PRODUCTION_FIREBASE=false`
+- `QUIZARE_REWARD_CHALLENGES_ENABLED=false` until all isolation checks are independently verified
+- `TRANSACTPAY_MODE=sandbox`
+- `TRANSACTPAY_ENABLED=false` until sandbox account eligibility and secret bindings are confirmed
 
-Create the local template only when needed:
+The backend rejects `quizare-prod`, `demo-quizare`, invalid project-ID placeholders and non-HTTPS CORS origins in staging mode.
 
-    cp backend/.env.staging.example backend/.env.staging
+Do not commit populated environment files. Do not store TransactPay keys, encryption material or Firebase Admin service-account JSON in source control, frontend variables, build arguments or chat. Use an approved staging secret manager. Prefer workload identity / attached service account credentials over downloaded JSON keys.
 
-Do not commit the populated file. Do not store TransactPay keys, encryption material or Firebase Admin service-account JSON in source control, frontend variables, build arguments or chat. Use the staging runtime's approved secret manager. Prefer workload identity / attached service account credentials over downloaded JSON keys.
+The hosted staging service account must be reviewed for least privilege. The API's administrator workflows may require Firestore access and Firebase Authentication administration; do not grant broad Owner or Editor roles as a shortcut.
 
-The staging service account must be reviewed for least privilege. The API's existing administrator workflows may require Firestore access and Firebase Authentication administration; do not grant broad Owner or Editor roles as a shortcut.
+## 5. Hosted runtime and network verification — outstanding
 
-## 5. Runtime and network verification
+Before enabling Reward Challenges or TransactPay in a hosted staging environment:
 
-Before enabling Reward Challenges or TransactPay in staging:
-
-- Verify the exact runtime service, service account and Firebase project from the deployed service configuration.
-- Verify GET /health/live and GET /health/ready against the staging API URL.
-- Confirm readiness reaches the staging Firestore database using the staging runtime identity.
+- Obtain separate approval for the hosting option and any billing/cost implications.
+- Verify the exact hosted runtime service, service account and Firebase project from deployed service configuration.
+- Verify GET `/health/live` and GET `/health/ready` against the hosted staging API URL.
+- Confirm readiness reaches the staging Firestore database using the hosted staging runtime identity.
 - Confirm browser requests originate only from the staging HTTPS frontend origin.
 - Confirm the hosted checkout return URL is HTTPS and belongs to the staging frontend origin.
 - Confirm staging test identities and administrator separation.
 - Confirm the kill switch can stop new staging challenges without deleting or rewriting already-created test obligations.
 
-The production Cloud Run runbook targets quizare-prod and is not a staging deployment recipe. A Cloud Run staging service requires a separately approved billing/hosting decision, staging service name, region and runtime identity. Do not copy the production deploy command and merely change one environment variable.
+The production Cloud Run runbook targets `quizare-prod` and is not a staging deployment recipe. A Cloud Run staging service requires a separately approved billing/hosting decision, staging service name, region and runtime identity. Do not copy the production deploy command and merely change one environment variable.
 
-## 6. Provider sandbox gate
+## 6. Provider sandbox gate — outstanding
 
-Before enabling the adapter in staging, obtain written confirmation that the dedicated TransactPay merchant account is a Test/Sandbox account and is enabled for the intended collection, beneficiary enquiry, payout and refund operations. Store the sandbox credentials in the staging secret manager and verify that the configured API base URL is the documented sandbox API host.
+Before enabling the adapter in staging, obtain written confirmation that the dedicated TransactPay merchant account is a Test/Sandbox account and is enabled for the intended collection, beneficiary enquiry, payout and refund operations. Store the sandbox credentials in the approved staging secret manager and verify that the configured API base URL is the documented sandbox API host.
+
+The merchant contract acceptance pack remains **NOT ACCEPTED**. It requires written confirmation of merchant/use-case eligibility, collection and payout/refund permissions, exact request/response and status semantics, refund identifiers/idempotency, and webhook authentication/replay-protection specifications and test vectors.
 
 Only after all preceding checks are recorded may the staging operator deliberately set:
 
-- QUIZARE_REWARD_CHALLENGES_ENABLED=true
-- TRANSACTPAY_ENABLED=true
-- TRANSACTPAY_MODE=sandbox
+- `QUIZARE_REWARD_CHALLENGES_ENABLED=true`
+- `TRANSACTPAY_ENABLED=true`
+- `TRANSACTPAY_MODE=sandbox`
 
 Keep provider webhooks out of the financial state machine; webhook signature verification is not implemented. Never retry an uncertain operation. Follow the funded-winner, no-winner refund and adversarial scenarios in the controlled staging rehearsal.
 
-## 7. Current blockers
+## 7. Current blockers and next action
 
-The dedicated staging Firebase project (`quizare`), Firestore database and Web App now exist. Remaining blockers include staging Authentication provider configuration, staging API URL/runtime service account, hosting/billing approval and a TransactPay sandbox merchant account. Those are external environment facts and must not be guessed. The .firebaserc production/default aliases remain unchanged.
+**Completed:** dedicated Firebase project, default Firestore database, staging Web App, Email/Password and Google Authentication providers, local staging frontend build, local backend startup, local Firestore-backed readiness, and frontend-to-local-backend proxy verification.
 
-**Until those facts and approvals are supplied, staging remains unprovisioned, the staging feature flag stays false, TransactPay stays disabled, and production remains NO-GO for public Reward Challenge activation and live money movement.**
+**Still outstanding:**
+
+1. A separately approved hosted staging runtime/hosting decision and any required billing approval.
+2. A dedicated hosted staging runtime identity with reviewed least-privilege IAM and secret bindings.
+3. Written TransactPay merchant eligibility and the exact merchant API/webhook contract.
+4. Dedicated TransactPay Test/Sandbox account and credentials stored outside source control.
+5. Actual merchant-account sandbox acceptance scenarios and restricted evidence review.
+6. Authenticated webhook verification/replay protection, legal/compliance approval and the remaining production release gates.
+
+The local deterministic lifecycle and supporting adapter test suites have passed. They use synthetic/mocked provider behaviour and do not substitute for the actual merchant-account sandbox rehearsal.
+
+The `.firebaserc` default and production aliases remain unchanged. Staging feature flags remain false; TransactPay remains disabled; production remains NO-GO for public Reward Challenge activation and live money movement.
