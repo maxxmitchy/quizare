@@ -30,6 +30,7 @@ Record a named owner and evidence for each item before any provider-backed test:
 | Provider account | Written confirmation that the merchant account is Test/Sandbox and enabled for the intended test operations |
 | Provider credentials | Test credentials stored in the approved secret manager; no values in source control |
 | Application config | NODE_ENV=staging, sandbox mode, staging-only feature opt-in and verified HTTPS return URL |
+| Creator contact profile | Creator has a server-persisted Nigerian mobile number normalized to E.164 (+234…) |
 | Network boundary | CORS limited to the staging application origin |
 | Test identities | Dedicated creator, reviewer, moderator, winner, participant and two distinct refund administrators |
 | Evidence handling | Restricted evidence location, retention owner and redaction process |
@@ -65,7 +66,7 @@ Use only the dedicated staging application and Test/Sandbox credentials. Keep we
 1. Create a reviewed challenge using synthetic test content and the approved NGN test amount.
 2. Start checkout once; record the persisted funding attempt ID and merchant reference in the restricted evidence log.
 3. Complete hosted checkout using the provider's sandbox test method.
-4. Verify funding server-to-server. Confirm exact merchant reference, processor reference, amount and NGN currency before the challenge is considered funded.
+4. Verify funding server-to-server. Confirm exact merchant reference, processor reference, amount and NGN currency before the challenge is considered funded. Checkout customer mobile must come from the creator's trusted QUIZARE profile, not a client-supplied request field.
 5. Activate the challenge through the normal reviewer/moderator controls.
 6. Participate using dedicated test accounts. Submit one or more perfect-score candidates and verify server-accepted ordering.
 7. Complete the participation window and wait for every accepted final submission to finish scoring.
