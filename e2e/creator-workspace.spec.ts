@@ -106,12 +106,12 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
       await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('button', { name: 'Contribute', exact: true }).click();
     }
   }
-  const competitionStep = stepsNavigation.getByRole('button', { name: /^Competition/ });
+  const competitionStep = stepsNavigation.getByRole('button', { name: /^Format/ });
   await expect(competitionStep).toBeDisabled();
   await page.getByLabel('Challenge title').fill('Creator Studio 100 Question QA');
   await page.getByLabel('Description and scope').fill('A browser-driven quality assurance challenge for validating large question imports and responsive editing.');
-  await page.getByRole('button', { name: 'Continue to competition' }).click();
-  await expect(page.getByRole('heading', { name: 'Set the competition rules.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue to format' }).click();
+  await expect(page.getByRole('heading', { name: 'Set the challenge format.' })).toBeVisible();
   await expect(competitionStep).toHaveAttribute('aria-current', 'step');
   // Step subtitles are intentionally hidden below desktop; the step title remains its accessible name.
   await expect(stepsNavigation.getByRole('button', { name: /^Questions/ })).toBeDisabled();
