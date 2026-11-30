@@ -57,10 +57,10 @@ async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Ra
     const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
     if (await openMenu.isVisible()) await openMenu.click();
     await page.getByRole('navigation', { name: 'Mobile navigation' })
-      .getByRole('button', { name: view === 'Create' ? 'Contribute' : view, exact: true }).click();
+      .getByRole('button', { name: view === 'Create' ? 'Contribute' : view === 'Review' ? 'Quality & Review' : view, exact: true }).click();
   } else {
     await page.getByRole('navigation', { name: 'Primary navigation' })
-      .getByRole('button', { name: view === 'Create' ? 'Contribute' : view, exact: true }).click();
+      .getByRole('button', { name: view === 'Create' ? 'Contribute' : view === 'Review' ? 'Quality & Review' : view, exact: true }).click();
   }
 }
 
@@ -242,6 +242,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await expect(reviewerSession.page.getByRole('heading', { name: masterQuestionStem })).toBeVisible();
     await reviewerSession.page.getByLabel('Select option A').check();
     await reviewerSession.page.getByLabel('Independent review note').fill('Verified factual accuracy, clarity and source provenance.');
+    reviewerSession.page.once('dialog', (dialog) => void dialog.accept());
     await reviewerSession.page.getByRole('button', { name: 'Approve version', exact: true }).click();
     await expect.poll(async () => (await db.collection('master_questions').doc(masterQuestionId).get()).data()?.reviewState)
       .toBe('APPROVED');
@@ -258,7 +259,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     expect(Array.isArray(masterSearchBody.questions), JSON.stringify(masterSearchBody)).toBe(true);
     expect(masterSearchBody.questions!.some((item) => item.id === masterQuestionId)).toBe(true);
     await navigate(reviewerSession.page, 'Review');
-    await expect(reviewerSession.page.getByRole('heading', { name: 'Review & Moderation Workbench' })).toBeVisible();
+    await expect(reviewerSession.page.getByRole('heading', { name: 'Quality & Integrity Workbench' })).toBeVisible();
     await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible();
     await reviewerSession.page.getByRole('button', { name: 'Request Changes', exact: true }).click();
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
@@ -294,7 +295,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     const moderatorSession = await openRolePage(browser, moderator, viewport);
     contexts.push(moderatorSession.context);
     await navigate(moderatorSession.page, 'Review');
-    await expect(moderatorSession.page.getByRole('heading', { name: 'Review & Moderation Workbench' })).toBeVisible();
+    await expect(moderatorSession.page.getByRole('heading', { name: 'Quality & Integrity Workbench' })).toBeVisible();
     await moderatorSession.page.getByRole('button', { name: /Moderator \(/ }).click();
     await expect(moderatorSession.page.getByRole('heading', { name: title })).toBeVisible();
     await moderatorSession.page.getByRole('button', { name: 'Approve & Open Registration', exact: true }).click();
