@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
 
 const authEmulator = 'http://127.0.0.1:9099';
 const apiKey = 'demo-api-key';
@@ -36,7 +37,18 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
   const adminApp = initializeApp({ projectId: 'demo-quizare' }, 'quizare-e2e-auth');
   const adminAuth = getAuth(adminApp);
+  const db = getFirestore(adminApp);
   const verifiedAccount = await adminAuth.updateUser(account.localId, { emailVerified: true });
+  await db.collection('users').doc(account.localId).set({
+    uid: account.localId,
+    displayName: 'Creator Workspace E2E',
+    handle: `creator_${suffix.replace(/[^a-zA-Z0-9_]/g, '').slice(-20)}`,
+    bio: '',
+    phoneNumber: '+2348012345678',
+    quizzesPlayed: 0,
+    quizzesWon: 0,
+    suspended: false,
+  });
   expect(
     verifiedAccount.emailVerified,
     'Auth Emulator Admin SDK must confirm the test account is verified before browser sign-in',
