@@ -17,7 +17,7 @@ async function enterCreatorStudio(page: Page): Promise<void> {
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Contribute', exact: true }).click();
   }
-  await expect(page.getByRole('heading', { name: 'Create a challenge' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What knowledge will this challenge explore?' })).toBeVisible();
 }
 
 test('Creator Studio reopens, saves and reloads an existing question-set revision', async ({ page }) => {
