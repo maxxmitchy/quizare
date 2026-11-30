@@ -67,7 +67,7 @@ interface QuizareContextValue {
   setAuthModalOpen: (open: boolean) => void;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
-  registerWithEmail: (name: string, email: string, password: string) => Promise<void>;
+  registerWithEmail: (name: string, email: string, password: string, phoneNumber: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
   refreshEmailVerificationStatus: () => Promise<void>;
@@ -467,12 +467,27 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     showToast('Signed in successfully.', 'success');
   };
 
-  const registerWithEmail = async (name: string, email: string, password: string) => {
+  const registerWithEmail = async (name: string, email: string, password: string, phoneNumber: string) => {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
-    await updateProfile(cred.user, { displayName: name.trim().slice(0, 80) });
-    await sendEmailVerification(cred.user);
-    setAuthModalOpen(false);
-    showToast('Account created. Check your inbox to verify your email.', 'success');
+    try {
+      await updateProfile(cred.user, { displayName: name.trim().slice(0, 80) });
+      const profile = await fetchMyProfile();
+      await updateMyProfile({
+        displayName: name.trim().slice(0, 80),
+        handle: profile.handle,
+        bio: profile.bio,
+        phoneNumber,
+      });
+      await sendEmailVerification(cred.user);
+      setAuthModalOpen(false);
+      showToast('Account created. Check your inbox to verify your email.', 'success');
+    } catch (error) {
+      // Do not silently leave a newly registered account without the required
+      // payment contact detail. Keep the authenticated session so the user can retry.
+      throw new Error(error instanceof Error
+        ? `Your account was created, but we could not save your phone number: ${error.message} Please retry after signing in.`
+        : 'Your account was created, but we could not save your phone number. Please sign in and retry.');
+    }
   };
 
   const requestPasswordReset = async (email: string) => {
