@@ -269,7 +269,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     const creatorSession = await openRolePage(browser, creator, viewport);
     contexts.push(creatorSession.context);
     await navigate(creatorSession.page, 'Create');
-    await creatorSession.page.getByRole('button', { name: /My quizzes/ }).click();
+    await creatorSession.page.getByRole('button', { name: /My challenges/ }).click();
     await expect(creatorSession.page.getByText(title, { exact: true })).toBeVisible();
     await creatorSession.page.getByRole('button', { name: 'Edit questions' }).click();
     await expect(creatorSession.page.getByRole('heading', { name: 'Edit question set' })).toBeVisible();
