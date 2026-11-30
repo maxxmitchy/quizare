@@ -13,6 +13,7 @@ export const PlayerProfileView: React.FC = () => {
   const [displayName, setDisplayName] = useState(currentUser?.displayName ?? "");
   const [handle, setHandle] = useState(currentUser?.handle ?? "");
   const [bio, setBio] = useState(currentUser?.bio ?? "");
+  const [phoneNumber, setPhoneNumber] = useState(currentUser?.phoneNumber ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [progression, setProgression] = useState<ApiMyProgression | null>(null);
@@ -143,7 +144,7 @@ export const PlayerProfileView: React.FC = () => {
     event.preventDefault();
     setSaving(true);
     setError("");
-    const result = await updateCurrentUserProfile({ displayName, handle, bio });
+    const result = await updateCurrentUserProfile({ displayName, handle, bio, phoneNumber });
     setSaving(false);
     if (result.ok) {
       setEditing(false);
@@ -160,7 +161,7 @@ export const PlayerProfileView: React.FC = () => {
             <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[#F3B76B] font-display text-2xl font-bold text-[#172D29]">{currentUser.displayName.trim().charAt(0).toUpperCase() || "Q"}</div>
             <div className="min-w-0"><p className="type-eyebrow text-[#F3B76B]">PARTICIPANT PROFILE</p><h1 className="type-page-title mt-1 truncate">{currentUser.displayName}</h1><p className="mt-1 text-sm text-white/65">@{currentUser.handle}</p></div>
           </div>
-          <button type="button" onClick={() => { setDisplayName(currentUser.displayName); setHandle(currentUser.handle); setBio(currentUser.bio); setError(""); setEditing((value) => !value); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/10"><Edit3 className="h-3.5 w-3.5" />{editing ? "Close editor" : "Edit profile"}</button>
+          <button type="button" onClick={() => { setDisplayName(currentUser.displayName); setHandle(currentUser.handle); setBio(currentUser.bio); setPhoneNumber(currentUser.phoneNumber ?? ""); setError(""); setEditing((value) => !value); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/10"><Edit3 className="h-3.5 w-3.5" />{editing ? "Close editor" : "Edit profile"}</button>
         </div>
         <div className="grid grid-cols-2 border-t border-white/10 sm:grid-cols-4">
           <div className="px-6 py-4"><p className="text-[11px] uppercase tracking-wider text-white/55">Challenges played</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{currentUser.quizzesPlayed}</p></div>
@@ -239,6 +240,7 @@ export const PlayerProfileView: React.FC = () => {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Display name<input required minLength={2} maxLength={80} value={displayName} onChange={(event) => setDisplayName(event.target.value)} className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-700 dark:text-white" /></label>
           <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Username<input required minLength={3} maxLength={30} pattern="[A-Za-z0-9_]+" value={handle} onChange={(event) => setHandle(event.target.value)} className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-700 dark:text-white" /></label>
+          <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Phone number<input required type="tel" inputMode="tel" autoComplete="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder="08012345678 or +2348012345678" className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-700 dark:text-white" /><span className="mt-1 block text-[11px] text-neutral-500">Nigerian mobile number, saved in +234 format</span></label>
           <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300 sm:col-span-2">Bio<textarea maxLength={280} rows={3} value={bio} onChange={(event) => setBio(event.target.value)} className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-transparent px-3 py-2.5 text-sm text-neutral-950 dark:border-neutral-700 dark:text-white" /></label>
         </div>
         {error && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{error}</p>}
@@ -256,6 +258,7 @@ export const PlayerProfileView: React.FC = () => {
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
             <div className="flex items-center gap-2"><UserRound className="h-4 w-4 text-[#9A672B] dark:text-[#F3B76B]" /><h2 className="font-display text-base font-semibold text-neutral-950 dark:text-white">About me</h2></div>
             <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-neutral-600 dark:text-neutral-300">{currentUser.bio || "Add a short introduction to your profile."}</p>
+            <div className="mt-3 text-xs text-neutral-500 dark:text-neutral-400">Phone number: {currentUser.phoneNumber || "Not added yet"}</div>
             <div className="mt-4 flex items-center gap-2 border-t border-neutral-100 pt-3 text-xs text-neutral-500 dark:border-neutral-800"><ShieldCheck className="h-3.5 w-3.5" />{currentUser.emailVerified ? "Email verified" : "Email verification pending"}</div>
             <p className="mt-2 text-[11px] text-neutral-400">Account roles: {currentUser.roles.join(" · ")}</p>
           </section>
