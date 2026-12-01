@@ -497,8 +497,7 @@ Quizare remains the sole owner of official competitive assessment:
 - Registration and eligibility.
 - Live attempts and answer submission.
 - Scoring, moderation and official results.
-- Leaderboards and approved recognition.
-UPSHIFT may add lesson-level knowledge checks and practice activities, but these must have clearly defined ownership and must not become another official competition engine.
+- Leaderboards and approved recognition.UPSHIFT may add lesson-level knowledge checks and practice activities, but these must have clearly defined ownership and must not become another official competition engine.
 
 ### 1.6 What is not being assumed
 
@@ -998,7 +997,6 @@ Never accept a browser-supplied claim that a challenge result is final or that r
 
 ### 5.6 Learning and project data
 Create a dedicated learning domain in Quizare. Initial target collection names may include:
-
 - learning_collections
 - learning_curriculum_nodes
 - learning_lessons
@@ -1497,7 +1495,6 @@ AI content is not automatically accurate, reviewed or independently verified. Re
 
 The first usable release must support a coherent first opportunity-creation journey, not merely expose a collection of disconnected UPSHIFT screens.
 It should include:
-
 - UPSHIFT product identity and the jointly accepted application navigation.
 - Existing Quizare account and challenge experience, preserved.
 - A private advancement profile covering relevant skills, experience, interests, constraints and ambitions.
@@ -1996,23 +1993,33 @@ At every major milestone, verify:
 | Advancement model | New UPSHIFT domain; do not overload quiz progression |
 | Initial commercial scope | Guided value creation and user-led market validation; no marketplace or automated sales execution commitment |
 
-### 19.2 Decisions requiring joint acceptance before their implementation phase
+### 19.2 Remaining decisions, validation gates and approval points
 
-1. Final UPSHIFT name, trademark/domain status and public positioning.
-2. **DEC-003 — first professional vertical:** evaluate the proposed Nigerian community-pharmacy operations vertical against buyer discovery and willingness-to-pay evidence.3. If DEC-003 is accepted, confirm the initial geography/cohort, buyer/customer segment, specific inventory problem and market-test channel.
-4. DEC-004 — accept, reject or revise the proposed opportunity-to-evidence journey, MVP capability boundary and staged validation gates.
-5. Validate that the Pharmacy Stock Reliability & Expiry-Control Sprint is feasible, useful, deliverable and within professional/regulatory boundaries.
-6. Exact Today experience and onboarding questions.
-7. Primary navigation and Coach interaction model.
-8. First curated learning path and lesson content governance for the selected journey.
-9. Detailed offer, artifact and review requirements in Build.
-10. Advancement profile, goal and evidence semantics.
-11. Coach memory/retention controls and model/provider.
-12. AI Workforce task permissions, approval points and budget limits.
-13. Portfolio sharing and verification policy.
-14. Pilot cohort, success thresholds and commercial validation assumptions.
+The product direction and first journey are accepted. The following items remain open because they require market evidence, operational validation or an explicit high-impact commitment.
 
-DEC-001, DEC-002, DEC-003 and DEC-004 are jointly accepted. Acceptance of DEC-003 selects a first vertical and service hypothesis; it does not validate demand, willingness to pay, delivery feasibility or regulatory clearance. Do not build pharmacy-specific application features or launch the service at scale until the validation gates are met. The core UPSHIFT platform must remain industry-neutral regardless of the first pilot vertical.
+**Validation work before pharmacy-specific automation or launch**
+1. Confirm the most urgent buyer subsegment and inventory problem within independent community pharmacy operations.
+2. Confirm the minimum reliable data required for analysis and whether buyers can provide it with appropriate consent and anonymisation.
+3. Confirm provider capability, service effort, delivery quality and a repeatable engagement scope.
+4. Secure genuine paid pilot commitments before treating willingness to pay as validated.
+5. Review the service scope and all public claims against current professional, privacy and regulatory requirements.
+6. Select the first pilot geography, provider cohort and buyer recruitment channel from actual access and discovery evidence.
+
+**Explicit user approval required before commitment**
+1. Final public brand positioning, trademark/domain claims or domain purchases.
+2. A pricing/monetisation launch, real-money/payment behaviour, commissions or financial commitments.
+3. Activation of a paid AI/cloud service, external data processor or material recurring spend.
+4. Collection, sharing or processing of patient-identifiable health information or other sensitive data.
+5. Professional, clinical, legal or regulatory claims; any claim of PCN/NAFDAC approval, accreditation or certification.
+6. External communications, publication, purchases, contracts or commitments made on a user's behalf.
+7. Production data changes, canonical identity changes, major authentication/authorization changes or irreversible migrations.
+8. Public portfolio sharing or any change that exposes private user work.
+9. A material change to the UPSHIFT thesis, initial market wedge, target persona, first offer model or expansion into another vertical.
+
+**Planning decisions that do not need repeated user approval**
+The assistant owns routine screen hierarchy, interaction details, copy, domain/API design, validation schemas, engineering sequencing, test design and reversible architecture choices when they remain within accepted scope and established Quizare security constraints. See sections 22.8 and 29.
+
+DEC-003 and DEC-004 are jointly accepted. The pharmacy buyer problem and offer are hypotheses to validate, not proven demand. The opportunity-to-evidence journey is the accepted first product slice. Keep the platform's core models industry-neutral.
 
 ## 20. Definition of done for UPSHIFT on Quizare
 
@@ -2145,11 +2152,12 @@ As of 1 December 2026, the following direction is accepted:
 - `maxxmitchy/Primer` is a read-only conceptual/reference prototype, not a repository to merge, repair, migrate or maintain for this project.
 - Learning is one capability within UPSHIFT; it does not replace the Coach, AI Workforce, advancement, Build, Challenges or outcomes vision.
 - DEC-001: the initial market wedge is opportunity and income creation from existing professional knowledge, skills and experience, with the first measurable result being a reviewed, market-testable offer and a user-led test that records evidence/feedback—not guaranteed revenue.
-- DEC-002: the initial user is an experienced professional/knowledge worker with demonstrable expertise but no clearly packaged independent offer; the first offer model is a productised service or scoped consulting offer. The first professional vertical, buyer/problem pair and market-test channel remain open.
+- DEC-002: the initial user is an experienced professional/knowledge worker with demonstrable expertise but no clearly packaged independent offer; the first offer model is a productised service or scoped consulting offer.
+- DEC-003: the first vertical hypothesis is Nigerian independent community pharmacy operations, with the Pharmacy Stock Reliability & Expiry-Control Sprint as the proposed service; demand, willingness to pay and delivery feasibility remain unvalidated.
 - DEC-003 is jointly accepted: Nigerian independent community pharmacy operations is the first vertical hypothesis, with the Pharmacy Stock Reliability & Expiry-Control Sprint as the first productised-service hypothesis. Buyer demand, willingness to pay, service-delivery feasibility and regulatory boundaries still require validation.
 - DEC-004 is jointly accepted: the first complete product slice is the industry-neutral opportunity-to-evidence journey, with pharmacy as the first proposed vertical starter pack.
 - The exact buyer subsegment, highest-priority inventory problem, pilot geography/cohort and market-test channel will be selected from discovery evidence; they are not assumed to be validated merely by accepting DEC-003.
-- The product and technical planning for remaining UPSHIFT sections is delegated to the assistant as described in section 22.8; material high-impact decisions remain visible for the user's approval.
+- The product and technical planning for remaining UPSHIFT sections is delegated to the assistant as described in sections 22.8 and 29; material high-impact decisions remain visible for the user's approval.
 - Material product decisions and progress updates follow the joint decision and delegated-planning protocol in this section.
 
 ### 22.7 Progress log
@@ -2163,6 +2171,15 @@ As of 1 December 2026, the following direction is accepted:
 | 1 Dec 2026 | Researched Nigerian pharmacy practice, profitability, inventory and MSME digital-adoption evidence; DEC-003 accepted Nigerian independent community pharmacy operations as the first vertical hypothesis and the Pharmacy Stock Reliability & Expiry-Control Sprint as the first service hypothesis. Buyer willingness to pay remains unvalidated | Jointly accepted — validation outstanding |
 | 1 Dec 2026 | DEC-004 accepted the reusable opportunity-to-evidence journey as the first complete UPSHIFT product slice; clarified the professional user, service buyer and UPSHIFT payer as separate roles; manual validation must precede vertical-specific automation | Jointly accepted |
 | 1 Dec 2026 | User delegated detailed planning of remaining UPSHIFT product and integration sections to the assistant, while retaining explicit approval for material high-impact decisions | Planning authority delegated |
+
+### 22.8 Delegated planning authority
+
+On 1 December 2026, the user delegated detailed planning of the remaining UPSHIFT product and integration sections to the assistant. The assistant should lead the planning, make independent recommendations, research material assumptions, keep the blueprint current and avoid asking for repeated approval on routine decisions.
+
+The delegation covers planning and recommendations, not unilateral execution of high-impact commitments. Routine and reversible UX, architecture, API, testing, content and sequencing decisions may be developed using the safest coherent defaults inside the accepted scope. Material product, commercial, regulatory, privacy, financial, production and external-action decisions remain subject to explicit user approval.
+
+The detailed division of responsibility and escalation list is recorded in section 29.
+
 
 ## 23. Product positioning, value proposition and differentiation
 
@@ -2598,41 +2615,3 @@ On 1 December 2026, the user delegated detailed planning of the remaining UPSHIF
 This delegation applies to planning and recommendation. It does not authorise unreviewed production changes, external commitments, new recurring costs or irreversible data operations.
 
 ### 29.2 Decisions the assistant should own by default
-
-The assistant should independently develop and recommend:
-- Screen hierarchy, interaction details, copy and ordinary UX refinements consistent with the accepted product principles.
-- Domain boundaries, validation schemas, API contracts and test design consistent with the existing Quizare architecture.
-- Implementation order, modularity, refactoring boundaries and regression strategy.
-- Learning-card patterns, lesson activity formats and content templates.
-- AI task schemas, review rubrics, provenance labels and safe default permission boundaries.
-- Pilot interview materials, workflow templates, operational checklists and analysis formats.
-- Documentation updates and traceability between accepted decisions, code and test evidence.
-
-For these areas, present the recommended default and proceed within already accepted scope rather than asking the user to decide every field or screen.
-
-### 29.3 Decisions that must still be escalated
-
-Ask for explicit user direction before:
-- A material change to the UPSHIFT thesis, initial market wedge, target persona or first offer model.
-- A new public brand, trademark claim, domain purchase or major brand commitment.
-- Charging users, changing real-money/payment behaviour, introducing commissions or making financial commitments.
-- Activating a paid provider, new cloud service, external data processor or material recurring cost.
-- Collecting, sharing or processing patient-identifiable health information or other sensitive data.
-- Making regulatory, clinical, legal or professional claims or representing the product as certified/approved.
-- Sending external communications, publishing content, making purchases or signing agreements on a user's behalf.
-- Changing production data, authentication/authorization policy, canonical identity or irreversible migration behaviour.
-- Publishing user work or changing portfolio visibility defaults.
-- Broadening the pilot or launching another vertical in a way that materially changes scope or risk.
-
-### 29.4 How to keep collaboration fast
-
-- Do not ask the user to re-confirm decisions already explicitly accepted.
-- Do not ask a question where a safe, reversible and well-supported default exists.
-- Bundle related strategic choices into a coherent recommendation where a decision is genuinely needed.
-- State assumptions and unresolved evidence plainly.
-- Keep accepted, proposed, in-progress and verified statuses separate.
-- When implementation begins, work in substantial coherent phases, run all relevant checks and update this blueprint after each meaningful milestone.
-- If a material risk or conflict appears, stop only the affected part, explain the issue and propose the safest practical resolution; continue other independent work where possible.
-
-**Operating principle:** the assistant owns the completeness and coherence of the plan; the user retains authority over material product, commercial, regulatory, privacy, financial and production commitments.
-
