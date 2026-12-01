@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { canEditQuizQuestionSet, canModerateQuiz, canReviewQuiz, canSubmitQuiz, createQuizDocument, resolveQuestionTimerSeconds, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
+import { calculateQuizDurationSeconds, canEditQuizQuestionSet, canModerateQuiz, canReviewQuiz, canSubmitQuiz, createQuizDocument, resolveQuestionTimerSeconds, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
 
 const validInput = (): CreateQuizInput => ({
   title: "A proper pharmacology challenge",
@@ -39,6 +39,13 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(resolveQuestionTimerSeconds(undefined, undefined), 15);
     assert.equal(resolveQuestionTimerSeconds(60, 15), 60);
     assert.equal(resolveQuestionTimerSeconds(65, 15), 60);
+  });
+
+  it("calculates a fixed quiz duration from every question timer plus reveal and transition allowances", () => {
+    assert.equal(calculateQuizDurationSeconds([8], 15), 11);
+    assert.equal(calculateQuizDurationSeconds([8, undefined, 60], 15), 88);
+    assert.equal(calculateQuizDurationSeconds([30, 30, 30], 30), 99);
+    assert.throws(() => calculateQuizDurationSeconds([], 15), /at least one question/);
   });
 
   it("accepts a complete valid quiz draft", () => {
