@@ -53,8 +53,38 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
 }
 
 async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Rankings' | 'Governance'): Promise<void> {
+  const isMobile = (page.viewportSize()?.width ?? 1440) < 1280;
+
+  if (view === 'Rankings') {
+    const resultActions = [
+      page.getByRole('button', { name: 'Review results', exact: true }),
+      page.getByRole('button', { name: 'View your submitted result', exact: true }),
+      page.getByRole('button', { name: 'View verified results', exact: true }),
+    ];
+    for (const action of resultActions) {
+      if (await action.isVisible().catch(() => false)) {
+        await action.click();
+        return;
+      }
+    }
+    throw new Error('No authorised result action is available from the selected challenge.');
+  }
+
+  if (view === 'Discover') {
+    if (isMobile) {
+      const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
+      if (await openMenu.isVisible()) await openMenu.click();
+      await page.getByRole('navigation', { name: 'Mobile navigation' })
+        .getByRole('button', { name: 'Challenges', exact: true }).click();
+    } else {
+      await page.getByRole('navigation', { name: 'Primary navigation' })
+        .getByRole('button', { name: 'Challenges', exact: true }).click();
+    }
+    return;
+  }
+
   const label = view === 'Create' ? 'Contribute' : view === 'Review' ? 'Quality & Review' : view;
-  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+  if (isMobile) {
     const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
     if (await openMenu.isVisible()) await openMenu.click();
     await page.getByRole('navigation', { name: 'Mobile navigation' })
