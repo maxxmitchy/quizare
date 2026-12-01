@@ -15,7 +15,9 @@ async function enterCreatorStudio(page: Page): Promise<void> {
     await mobileNavigation.getByRole('button', { name: 'Contribute', exact: true }).click();
   } else {
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Contribute', exact: true }).click();
+    await page.getByRole('button', { name: 'Workspaces', exact: true }).click();
+    await page.getByRole('menu', { name: 'Specialist workspaces' })
+      .getByRole('menuitem', { name: 'Contribute', exact: true }).click();
   }
   await expect(page.getByRole('heading', { name: 'What knowledge will this challenge explore?' })).toBeVisible();
 }
