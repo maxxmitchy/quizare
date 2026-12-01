@@ -365,18 +365,20 @@ export class AdvancementStore {
       const previousPlanId = goal.approvedPlanId;
       const previousPlanRef = previousPlanId ? this.planRef(previousPlanId) : null;
       const previousPlanSnapshot = previousPlanRef ? await tx.get(previousPlanRef) : null;
+      const priorMilestones = previousPlanSnapshot?.exists && previousPlanSnapshot.data()?.uid === uid
+        ? await tx.get(this.db.collection(MILESTONE_COLLECTION).where("planId", "==", previousPlanId))
+        : null;
+
+      // Firestore transactions require all reads to finish before the first write.
       if (previousPlanSnapshot?.exists && previousPlanSnapshot.data()?.uid === uid) {
         tx.update(previousPlanRef!, {
           approvalStatus: "superseded",
           updatedAtMs: now,
         });
-        const priorMilestones = await tx.get(
-          this.db.collection(MILESTONE_COLLECTION).where("planId", "==", previousPlanId),
-        );
-        for (const milestone of priorMilestones.docs) {
-          if (milestone.data().uid === uid) {
-            tx.update(milestone.ref, { status: "superseded", updatedAtMs: now });
-          }
+      }
+      for (const milestone of priorMilestones?.docs ?? []) {
+        if (milestone.data().uid === uid) {
+          tx.update(milestone.ref, { status: "superseded", updatedAtMs: now });
         }
       }
 
