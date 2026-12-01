@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.3.0  
+**Version:** 1.4.0  
 **Prepared:** 1 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -139,6 +139,75 @@ Still open for a subsequent joint decision:
 - The specific buyer/customer segment and problem within that vertical.
 - The first market-test channel and geography.
 - The first service category and its delivery constraints.
+
+### 0.2.3 Proposed first vertical and market-test offer
+
+**Decision ID: DEC-003 · Status: Proposed for joint acceptance · Date: 1 December 2026**
+
+**Recommendation:** Use **independent community pharmacy operations in Nigeria** as the first vertical in which UPSHIFT proves its opportunity-creation journey.
+
+The initial professional user would be an experienced community pharmacist or pharmacy-operations professional who can credibly help an independent pharmacy improve its operating processes. The prospective buyer would be an independent community pharmacy owner, superintendent pharmacist or authorised operations lead.
+
+The first proposed productised offer is the **Pharmacy Stock Reliability & Expiry-Control Sprint**.
+
+Its proposed customer outcome is to help a community pharmacy understand and improve stock visibility, replenishment discipline and expiry-risk control using its own operational records. It must not promise a predetermined reduction in expiry losses or stockouts before a baseline and pilot demonstrate that result.
+
+Proposed fixed-scope deliverables:
+- A baseline diagnostic using consented, anonymised SKU-level inventory and sales/purchase data. No patient-identifiable records are required.
+- A stock profile identifying fast-, slow- and non-moving lines, concentration of stock value and available demand patterns.
+- An expiry-exposure and excess-stock review based on reliable batch/expiry records.
+- A stockout and availability review where historical records are sufficiently complete.
+- Suggested reorder parameters, minimum/maximum levels or review rules based on observed demand, supplier lead times and stated assumptions.
+- A practical FEFO, cycle-count and exception-escalation workflow for the pharmacy team.
+- A simple stock-control dashboard or workbook and a prioritised 30-day action plan.
+- A review session explaining findings, assumptions, data gaps and next steps.
+
+The initial offer is an advisory and implementation-support engagement. It is not a pharmacy management system, medicine procurement service, wholesale/distribution service, regulatory inspection, PCN certification, clinical service or guarantee of commercial results.
+
+Explicit boundaries:
+- Do not make clinical, prescribing, dispensing, substitution or patient-specific treatment decisions.
+- Do not source, buy, sell, distribute or promote medicines on behalf of the client.
+- Do not claim PCN approval, inspection status, accreditation or regulatory certification.
+- Do not collect patient names, diagnoses, prescriptions or other identifiable health data for this workflow.
+- Do not represent stock recommendations as authoritative where source data, supplier lead times or demand history are incomplete.
+- Any pharmacy-specific service must be reviewed against current PCN, NAFDAC and other applicable requirements before it is sold or delivered.
+
+#### Why this is the strongest first hypothesis
+
+1. **Founder-market fit:** the founder has pharmacy-domain experience and has already worked on pharmacy-facing product and business problems. This reduces the initial learning burden and provides a credible route to subject-matter review and discovery access.
+2. **A concrete operational problem:** Nigerian community-pharmacy research has described short-dated purchases, insufficient availability of essential medicines, expiry-related losses and stock-management pressure. These are specific problems a narrowly scoped advisory offer can investigate.
+3. **A measurable before/after workflow:** inventory records, expiry exposure, stockout history, reorder discipline and process adoption can be examined without claiming clinical outcomes.
+4. **A natural productised service:** the diagnostic, analysis, recommendations, templates and review can be delivered as a repeatable package, while the exact scope and price are validated with buyers.
+5. **A strong UPSHIFT demonstration:** Coach can help the professional select the problem and shape the offer; Research can investigate the buyer and evidence; Creation can produce the diagnostic template and report; Review can check the work; Learn can close data-analysis or consulting gaps; Build can retain the offer and proof-of-work.
+
+#### Evidence reviewed and its limits
+
+- A 2025 mixed-method study of Nigerian community pharmacists reported poor inventory management as a theme, including purchasing near-expiry medicines, inadequate stocking of essential medicines and expiry-related management pressure. The study used convenience sampling and does not establish that pharmacy owners will pay an external consultant for this service. [Frontiers in Public Health (2025)](https://www.frontiersin.org/journals/public-health/articles/10.3389/fpubh.2025.1495328/full).
+- A July 2026 cross-sectional study of 345 licensed community pharmacists in Southeastern Nigeria identified inventory management systems among the components examined in relation to pharmacy profitability. It is useful contextual evidence, not proof of causal impact or willingness to hire a consultant. [African Journal of Health Economics (2026)](https://doi.org/10.35202/ajhe.2026.16101).
+- The October 2026 SMEDAN/GIZ MSME Digital Transformation Blueprint reports that only 13% of surveyed MSMEs use operational tools such as accounting, inventory or e-commerce. This is broad MSME evidence, not pharmacy-specific evidence; it suggests that any supporting workflow must be simple, affordable and usable in low-connectivity environments. [SMEDAN/GIZ Digital Transformation Blueprint](https://conference.smedan.gov.ng/blueprint).
+- The Pharmacy Council of Nigeria's Pharmacy Practice Department coordinates practice standards, professional guidance and continuing education. UPSHIFT must not present a private advisory package as a substitute for the regulator or as a compliance certificate. [PCN Pharmacy Practice Department](https://pcn.gov.ng/about-pharmacy-council-nigeria/department-units/pharmacy-practice-department/).
+
+#### Proposed validation gate before accepting DEC-003
+
+Do not build pharmacy-specific features or publish this as a final offer until buyer discovery validates the problem and commercial relevance.
+
+Proposed discovery:
+- Interview 8–12 independent community pharmacy owners, superintendent pharmacists or authorised operations leads.
+- Interview 5–8 experienced pharmacists who could credibly deliver this service.
+- Ask about actual expiry losses, stockouts, working-capital pressure, record quality, current review routines, tools already used, decision authority and whether external support has been purchased.
+- Examine a small number of consented, anonymised sample datasets to test whether the proposed diagnostic can produce reliable and useful findings.
+- Seek at least two paid pilot engagements or another genuine, non-symbolic commitment to pay before treating willingness to pay as validated.
+
+Acceptance evidence:
+- The buyer problem occurs frequently enough to matter and has a credible financial or operational consequence.
+- A pharmacy can provide the minimum data required without exposing patient information.
+- The service can produce useful, defensible deliverables within a repeatable scope.
+- Buyers understand the offer and at least two are willing to pay for a pilot.
+- The service can be delivered within professional and regulatory boundaries.
+
+#### Horizontal-product safeguard
+
+Pharmacy is the proposed first vertical, not the permanent product definition. UPSHIFT's advancement, offer-building, research, creation, review, learning, project and evidence models must remain industry-neutral. The pharmacy workflow should be a vertical-specific starter journey, content pack and example offer—not pharmacy-specific core tables, hard-coded navigation or architecture that prevents other professionals from using UPSHIFT.
 
 ### 0.3 What each reference contributes
 
@@ -1301,7 +1370,8 @@ It should include:
 - One primary active opportunity goal and an approved plan.
 - A Today command centre with a prioritised next action.
 - A Coach foundation for discovery, reasoning, planning and review.
-- One guided path for an experienced professional to turn existing expertise into a scoped, productised service or consulting offer that can be tested with a real buyer.
+- One guided, industry-neutral path for an experienced professional to turn existing expertise into a scoped, productised service or consulting offer that can be tested with a real buyer.
+- If DEC-003 is accepted, a pharmacy-operations starter journey as the first vertical-specific example.
 - Bounded AI Workforce tasks for Research, Creation and Review, integrated into that path and subject to user approval.
 - A targeted, Primer-inspired learning experience for capability gaps encountered during the journey.
 - A Build workspace for the productised service/consulting brief, defined deliverables, sample proof-of-work and related artifacts, including drafts and versions.
@@ -1375,7 +1445,8 @@ Work:
 - Maintain UPSHIFT as the overarching product and Quizare as the only implementation repository.
 - Record the accepted opportunity/income-creation wedge.
 - Apply DEC-002's accepted experienced-professional persona and productised service/consulting offer model.
-- Jointly select the first professional vertical, buyer/customer segment, problem and market-test channel before building vertical-specific content or workflows.
+- Evaluate proposed DEC-003 through buyer discovery and evidence review; accept or reject the pharmacy vertical before building vertical-specific content or workflows.
+- Keep the core offer-building and advancement architecture industry-neutral.
 - Capture the current Quizare source commit and quality baseline.
 - Identify protected Quizare routes, roles, data and operational behaviour.
 - Define the first complete user journey and acceptance criteria.
@@ -1387,6 +1458,7 @@ Acceptance:
 - No Primer repository, database, account or runtime integration is in scope.
 - The initial wedge is opportunity and income creation through marketable value.
 - The initial user persona and productised service/consulting offer model match DEC-002.
+- DEC-003 is either jointly accepted after its validation gate or explicitly rejected/deferred; it is not treated as accepted merely because it is documented.
 - Quizare's existing quality baseline is recorded.
 - No production data or configuration has changed.
 - The first implementation increment is jointly accepted before coding.
@@ -1790,12 +1862,12 @@ At every major milestone, verify:
 ### 19.2 Decisions requiring joint acceptance before their implementation phase
 
 1. Final UPSHIFT name, trademark/domain status and public positioning.
-2. **First professional vertical/cohort:** which profession or group should be the first concentrated pilot.
-3. **Specific buyer/customer segment and problem:** who that professional will serve and which painful, testable problem the offer addresses.
-4. **First market-test channel and geography:** how the user can responsibly reach and learn from prospective buyers.
+2. **DEC-003 — first professional vertical:** evaluate the proposed Nigerian community-pharmacy operations vertical against buyer discovery and willingness-to-pay evidence.
+3. If DEC-003 is accepted, confirm the initial geography/cohort, buyer/customer segment, specific inventory problem and market-test channel.
+4. Validate that the Pharmacy Stock Reliability & Expiry-Control Sprint is feasible, useful, deliverable and within professional/regulatory boundaries.
 5. Exact Today experience and onboarding questions.
 6. Primary navigation and Coach interaction model.
-7. First curated learning path and lesson content governance for the selected professional vertical and offer journey.
+7. First curated learning path and lesson content governance for the selected journey.
 8. Detailed offer, artifact and review requirements in Build.
 9. Advancement profile, goal and evidence semantics.
 10. Coach memory/retention controls and model/provider.
@@ -1803,7 +1875,7 @@ At every major milestone, verify:
 12. Portfolio sharing and verification policy.
 13. Pilot cohort, success thresholds and commercial validation assumptions.
 
-DEC-001 and DEC-002 are accepted. Do not reopen the overall market wedge, initial persona or first offer model unless new evidence justifies a formal decision review. The specific professional vertical, buyer/problem pair and market-test channel remain open.
+DEC-001 and DEC-002 are accepted. DEC-003 is a research-backed proposal only. Do not build the pharmacy-specific offer workflow until it is jointly accepted. The core UPSHIFT platform must remain industry-neutral regardless of the first pilot vertical.
 
 ## 20. Definition of done for UPSHIFT on Quizare
 
@@ -1937,6 +2009,7 @@ As of 1 December 2026, the following direction is accepted:
 - DEC-001: the initial market wedge is opportunity and income creation from existing professional knowledge, skills and experience, with the first measurable result being a reviewed, market-testable offer and a user-led test that records evidence/feedback—not guaranteed revenue.
 - DEC-002: the initial user is an experienced professional/knowledge worker with demonstrable expertise but no clearly packaged independent offer; the first offer model is a productised service or scoped consulting offer. The first professional vertical, buyer/problem pair and market-test channel remain open.
 - The first professional vertical, buyer/customer segment, buyer problem and distribution/market-test channel remain open and require joint acceptance.
+- DEC-003 is proposed, not accepted: begin validation with Nigerian community pharmacy operations and the Pharmacy Stock Reliability & Expiry-Control Sprint; keep UPSHIFT's core offer-building system industry-neutral.
 - Material future decisions and progress updates follow the joint acceptance protocol in this section.
 
 ### 22.7 Progress log
@@ -1947,5 +2020,6 @@ As of 1 December 2026, the following direction is accepted:
 | 1 Dec 2026 | Captured Quizare baseline at `cfbfc64cddc6c1be816f98f2dec866f233cff508`; frontend, rules, backend, recovery drill and production build checks passed | Verified baseline |
 | 1 Dec 2026 | DEC-001: selected opportunity and income creation from existing professional knowledge, skills and experience as the initial UPSHIFT market wedge; first result is a reviewed market-testable offer plus user-led test evidence, not a guaranteed sale | Jointly accepted |
 | 1 Dec 2026 | DEC-002: selected experienced professionals/knowledge workers with demonstrable expertise but no packaged independent offer as the initial user; selected productised service/scoped consulting as the first offer model | Jointly accepted |
+| 1 Dec 2026 | Researched an initial vertical hypothesis using Nigerian pharmacy practice, profitability, inventory and MSME digital-adoption evidence; drafted DEC-003 for community pharmacy operations and a Pharmacy Stock Reliability & Expiry-Control Sprint. Buyer willingness to pay remains unvalidated | Proposed — not jointly accepted |
 
 
