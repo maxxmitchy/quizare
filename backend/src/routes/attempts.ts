@@ -112,6 +112,15 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       return fail(res, 409, "QUESTION_SET_UNAVAILABLE", "The approved question set is incomplete. Contact the competition host.");
     }
     const quizDurationSeconds = calculateQuizDurationSeconds(activeQuestionDocs.map((item) => item.data().timerSeconds), quiz.questionTimerSeconds);
+    const scheduledQuizEndsAtMs = Number(quiz.startTimeMs) + quizDurationSeconds * 1000;
+    if (Number(quiz.durationSeconds) !== quizDurationSeconds || Number(quiz.endTimeMs) !== scheduledQuizEndsAtMs) {
+      await quizRef.update({
+        durationSeconds: quizDurationSeconds,
+        endTimeMs: scheduledQuizEndsAtMs,
+        updatedAt: FieldValue.serverTimestamp(),
+        updatedAtMs: Date.now(),
+      });
+    }
 
     const existingAttempt = await attemptRef.get();
     if (existingAttempt.exists) {
@@ -125,7 +134,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       if (data.status !== "IN_PROGRESS") return fail(res, 409, "ATTEMPT_CLOSED", "This competition attempt is already closed.");
       const quizEndsAtMs = Number(data.quizEndsAtMs ?? (
         isAdminPreview ? Number(data.startedAtMs ?? Date.now()) + quizDurationSeconds * 1000
-          : Number(quiz.startTimeMs) + quizDurationSeconds * 1000
+          : scheduledQuizEndsAtMs
       ));
       if (!Number.isFinite(data.quizEndsAtMs)) {
         await attemptRef.update({ quizDurationSeconds, quizEndsAtMs, updatedAt: FieldValue.serverTimestamp() });
@@ -148,7 +157,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     }
 
     const now = Date.now();
-    const quizEndsAtMs = isAdminPreview ? now + quizDurationSeconds * 1000 : Number(quiz.startTimeMs) + quizDurationSeconds * 1000;
+    const quizEndsAtMs = isAdminPreview ? now + quizDurationSeconds * 1000 : scheduledQuizEndsAtMs;
     if (!isAdminPreview && now >= quizEndsAtMs) {
       return res.json({ attemptId, status: "EXPIRED", currentQuestionIndex: 0, questionCount: questions.length, isAdminPreview: false, quizDurationSeconds, quizEndsAtMs, serverNowMs: now });
     }
