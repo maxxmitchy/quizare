@@ -4,6 +4,7 @@ import {
   calculateProfileCompleteness,
   isValidActionTransition,
   isValidAdvancementTransition,
+  isValidMilestoneTransition,
   type AdvancementAction,
   type AdvancementActionInput,
   type AdvancementActionStatus,
@@ -65,6 +66,7 @@ const defaultProfile = (uid: string, now: number): AdvancementProfile => ({
   communicationPreferences: [],
   currentPrimaryGoalId: null,
   profileCompleteness: 0,
+  lastReviewedAtMs: null,
   createdAtMs: now,
   updatedAtMs: now,
 });
@@ -119,6 +121,7 @@ export class AdvancementStore {
         verifiedCapabilities: previous?.verifiedCapabilities ?? [],
         currentPrimaryGoalId: previous?.currentPrimaryGoalId ?? null,
         profileCompleteness: calculateProfileCompleteness(input),
+        lastReviewedAtMs: now,
         createdAtMs: previous?.createdAtMs ?? now,
         updatedAtMs: now,
       };
@@ -361,6 +364,13 @@ export class AdvancementStore {
       if (plan.approvalStatus !== "draft") {
         throw new AdvancementStoreError("Only a draft plan can be approved.", "PLAN_NOT_DRAFT", 409);
       }
+      if (plan.version !== goal.planVersionCounter) {
+        throw new AdvancementStoreError(
+          "Only the newest plan version can be approved. Review the latest draft and try again.",
+          "PLAN_VERSION_STALE",
+          409,
+        );
+      }
 
       const previousPlanId = goal.approvedPlanId;
       const previousPlanRef = previousPlanId ? this.planRef(previousPlanId) : null;
@@ -419,6 +429,60 @@ export class AdvancementStore {
       .map((doc) => doc.data() as AdvancementMilestone)
       .filter((milestone) => milestone.goalId === goalId)
       .sort(byCreatedAtDescending);
+  }
+
+  async transitionMilestone(
+    uid: string,
+    milestoneId: string,
+    target: Extract<AdvancementMilestone["status"], "in_progress" | "achieved">,
+    evidenceRefs: EvidenceReference[] = [],
+  ): Promise<AdvancementMilestone> {
+    assertUid(uid);
+    assertDocumentId(milestoneId, "milestone");
+    const ref = this.db.collection(MILESTONE_COLLECTION).doc(milestoneId);
+    const now = this.now();
+
+    await this.db.runTransaction(async (tx) => {
+      const milestoneSnapshot = await tx.get(ref);
+      if (!milestoneSnapshot.exists || milestoneSnapshot.data()?.uid !== uid) {
+        throw new AdvancementStoreError("Milestone not found.", "MILESTONE_NOT_FOUND", 404);
+      }
+      const milestone = milestoneSnapshot.data() as AdvancementMilestone;
+      const [goalSnapshot, planSnapshot] = await Promise.all([
+        tx.get(this.goalRef(milestone.goalId)),
+        tx.get(this.planRef(milestone.planId)),
+      ]);
+      if (!goalSnapshot.exists || goalSnapshot.data()?.uid !== uid) {
+        throw new AdvancementStoreError("Goal not found.", "GOAL_NOT_FOUND", 404);
+      }
+      if (!planSnapshot.exists || planSnapshot.data()?.uid !== uid) {
+        throw new AdvancementStoreError("Plan not found.", "PLAN_NOT_FOUND", 404);
+      }
+
+      const goal = goalSnapshot.data() as AdvancementGoal;
+      const plan = planSnapshot.data() as AdvancementPlan;
+      if (milestone.status === "superseded" || goal.status !== "active" ||
+          goal.approvedPlanId !== milestone.planId || plan.approvalStatus !== "approved") {
+        throw new AdvancementStoreError(
+          "This milestone belongs to a plan that is no longer current.",
+          "MILESTONE_PLAN_SUPERSEDED",
+          409,
+        );
+      }
+      if (!isValidMilestoneTransition(milestone.status, target)) {
+        throw new AdvancementStoreError("This milestone cannot move to the requested state.", "MILESTONE_TRANSITION_INVALID", 409);
+      }
+
+      const changes: Record<string, unknown> = { status: target, updatedAtMs: now };
+      if (target === "achieved") {
+        changes.achievedAtMs = now;
+        changes.evidenceRefs = evidenceRefs;
+      }
+      tx.update(ref, changes);
+    });
+
+    const snapshot = await ref.get();
+    return snapshot.data() as AdvancementMilestone;
   }
 
   async createAction(uid: string, input: AdvancementActionInput): Promise<AdvancementAction> {
