@@ -133,7 +133,7 @@ describe("UPSHIFT plan and action validation", () => {
   it("validates evidence as references rather than copied source content", () => {
     const result = validateEvidenceReferences([{ sourceSystem: "quizare", resourceType: "challenge_result", resourceId: "result_123", label: "Verified result" }]);
     assert.equal(result.ok, true);
-    if (result.ok) assert.equal(result.value[0].provenance, "user_reported");
+    if (result.ok) assert.equal(result.value[0]?.provenance, "user_reported");
     assert.equal(validateEvidenceReferences([{ sourceSystem: "quizare", resourceType: "result", resourceId: "r", payload: { score: 100 } }]).ok, false);
     assert.equal(validateEvidenceReferences([{ sourceSystem: "quizare", resourceType: "result", resourceId: "r", provenance: "independently_verified" }]).ok, false);
     assert.deepEqual(validateEvidenceReferences(undefined), { ok: true, value: [] });
