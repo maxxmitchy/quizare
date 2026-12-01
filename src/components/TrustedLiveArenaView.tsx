@@ -11,6 +11,19 @@ type Question = {
   timerSeconds: number; questionIndex: number; questionCount: number;
 };
 const panel = "rounded-2xl border border-white/10 bg-[#13251E]";
+
+const getPreviewSessionId = (quizId: string): string => {
+  const storageKey = `quizare:preview-session:${quizId}`;
+  try {
+    const existing = window.sessionStorage.getItem(storageKey);
+    if (existing && /^preview_[A-Za-z0-9_-]{8,80}$/.test(existing)) return existing;
+    const created = `preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    window.sessionStorage.setItem(storageKey, created);
+    return created;
+  } catch {
+    return `preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+  }
+};
 const QUESTION_TRANSITION_MS = 2_000;
 const ANSWER_REVEAL_MS = 1_000;
 
@@ -39,7 +52,10 @@ export const TrustedLiveArenaView: React.FC = () => {
   const submittingRef = useRef(false);
   const launchingRef = useRef(false);
   const isAdminUser = Boolean(currentUser?.roles.includes("ADMIN"));
-  const previewSessionIdRef = useRef(`preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`);
+  const previewSessionIdRef = useRef<string | null>(null);
+  if (!previewSessionIdRef.current) {
+    previewSessionIdRef.current = getPreviewSessionId(quiz?.id ?? "unknown");
+  }
 
   const loadQuestion = useCallback(async (id: string) => {
     const response = await fetchAttemptQuestion(id);
@@ -72,7 +88,7 @@ export const TrustedLiveArenaView: React.FC = () => {
     setPhase("ready");
     submittingRef.current = false;
     launchingRef.current = false;
-    previewSessionIdRef.current = `preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    previewSessionIdRef.current = getPreviewSessionId(quiz?.id ?? "unknown");
   }, [quiz?.id]);
 
   const beginQuiz = useCallback(async () => {
@@ -82,7 +98,7 @@ export const TrustedLiveArenaView: React.FC = () => {
     setError(null);
     try {
       // The attempt is created or resumed only after the participant chooses Start challenge.
-      const started = await startCompetitionAttempt(quiz.id, previewSessionIdRef.current);
+      const started = await startCompetitionAttempt(quiz.id, previewSessionIdRef.current ?? undefined);
       setAttemptId(started.attemptId);
       setIsAdminPreview(started.isAdminPreview === true);
       if (started.status === "SUBMITTED") {
@@ -166,6 +182,18 @@ export const TrustedLiveArenaView: React.FC = () => {
       window.removeEventListener("offline", updateOnline);
     };
   }, []);
+
+  useEffect(() => {
+    if (!attemptId || phase === "complete" || phase === "ready" || phase === "error") return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      // Browsers display their own native confirmation text; custom text is ignored
+      // by modern browsers for security reasons.
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [attemptId, phase]);
 
   useEffect(() => {
     if (!attemptId || isAdminPreview) return;
@@ -287,6 +315,9 @@ export const TrustedLiveArenaView: React.FC = () => {
           <div className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold tracking-wider ${isOnline ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300" : "border-red-400/30 bg-red-400/10 text-red-200"}`}><Wifi className="h-3.5 w-3.5" />{!isOnline ? "CONNECTION LOST" : isAdminPreview ? "PREVIEW SESSION" : "SECURE SESSION"}</div>
         </header>
         {!isOnline && <div role="status" className="mt-4 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-xs leading-5 text-red-100">Your device is offline. The official timer continues on the server. Reconnect to submit or confirm your response.</div>}
+        <div role="status" data-testid="arena-refresh-warning" className="mt-4 rounded-xl border border-[#F3B76B]/20 bg-[#F3B76B]/[0.07] px-4 py-3 text-xs leading-5 text-[#F8D7A8]">
+          Avoid refreshing or closing this page. Any answer not yet submitted may be lost. Your server-controlled question timer continues, and refreshing will not extend or reset any configured competition deadline.
+        </div>
         <section className="mt-7 flex items-center justify-between gap-4">
           <div><p className="font-display text-sm font-bold tracking-wide text-white">QUESTION {String(question.questionIndex + 1).padStart(2, "0")} <span className="mx-1 text-neutral-300">/</span> {String(question.questionCount).padStart(2, "0")}</p><p className="mt-1 text-[11px] text-white/45">{isAdminPreview ? "Timed participant preview · Not scored" : "Server-timed · FairPlay enabled"}</p></div>
           <div role="progressbar" aria-label="Question time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-live="off" data-testid="arena-timer" className={`relative flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-full bg-[#15251E] font-mono tabular-nums shadow-[0_0_35px_rgba(243,183,107,0.12)] ${urgent ? "text-red-300" : "text-[#F3B76B]"}`}><svg aria-hidden="true" viewBox="0 0 80 80" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"><circle cx="40" cy="40" r="36" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="4" /><circle cx="40" cy="40" r="36" fill="none" stroke={urgent ? "#F87171" : "#F3B76B"} strokeWidth="4" strokeLinecap="round" strokeDasharray="226.195" strokeDashoffset={226.195 * (1 - progress / 100)} className="transition-[stroke-dashoffset] duration-100 motion-reduce:transition-none" /></svg><span className="text-sm font-bold leading-none sm:text-2xl">{String(secondsLeft).padStart(2, "0")}</span><span className="mt-1 text-[9px] font-sans font-bold tracking-[0.16em] sm:text-[11px]">SECONDS</span></div>
