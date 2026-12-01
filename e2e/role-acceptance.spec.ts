@@ -478,8 +478,8 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await participantSession.page.getByLabel('Search challenges').fill(title);
     await participantSession.page.getByRole('button', { name: `Open ${title}` }).click();
     await navigate(participantSession.page, 'Rankings');
-    await expect(participantSession.page.getByRole('heading', { name: 'The podium' })).toBeVisible();
-    await expect(participantSession.page.getByRole('region', { name: 'Your official placement' })).toBeVisible();
+    await expect(participantSession.page.getByRole('heading', { name: 'Final standings' })).toBeVisible();
+    await expect(participantSession.page.getByRole('region', { name: 'Your challenge placement' })).toBeVisible();
 
     // Administrator: exercise the participant preview through the actual browser UI.
     const adminPreviewSession = await openRolePage(browser, masterAdmin, viewport);
