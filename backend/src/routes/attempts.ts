@@ -323,6 +323,15 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       const questionRef = quizRef.collection("questions").doc(questionId);
       const answerRef = adminDb.collection(attempt.isAdminPreview === true ? "quiz_preview_answers" : "quiz_answers").doc(answerDocumentId(attemptRef.id, questionId));
       const [quizSnapshot, questionSnapshot, answerSnapshot] = await Promise.all([tx.get(quizRef), tx.get(questionRef), tx.get(answerRef)]);
+      const quizEndsAtMs = Number(attempt.quizEndsAtMs);
+      const nowMs = Date.now();
+      if (Number.isFinite(quizEndsAtMs) && nowMs >= quizEndsAtMs) {
+        tx.update(attemptRef, { status: "EXPIRED", expiredAtMs: nowMs, updatedAt: FieldValue.serverTimestamp() });
+        if (attempt.isAdminPreview !== true && quizSnapshot.exists && quizSnapshot.data()?.status === "LIVE") {
+          tx.update(quizRef, { status: "COMPLETED", completedAtMs: nowMs, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs });
+        }
+        return { expired: true as const, accepted: false, complete: true, nextQuestionIndex: index };
+      }
       if (!quizSnapshot.exists || (!attempt.isAdminPreview && quizSnapshot.data()?.status !== "LIVE")) throw Object.assign(new Error("This competition is no longer live."), { status: 409, code: "COMPETITION_NOT_LIVE" });
       if (!attempt.isAdminPreview && !isRewardParticipationOpen({
         challengeType: quizSnapshot.data()?.challengeType,
@@ -402,6 +411,9 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       };
     });
 
+    if ("expired" in result && result.expired) {
+      return fail(res, 409, "QUIZ_TIME_EXPIRED", "The scheduled competition time limit has ended. This attempt is closed.");
+    }
     if (!result.complete) return res.json({ ...result, message: "Answer recorded." });
 
     const latestAttempt = await attemptRef.get();
