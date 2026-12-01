@@ -55,7 +55,6 @@ export const TrustedLiveArenaView: React.FC = () => {
   const [question, setQuestion] = useState<Question | null>(null);
   const [expiresAtMs, setExpiresAtMs] = useState<number | null>(null);
   const [quizEndsAtMs, setQuizEndsAtMs] = useState<number | null>(null);
-  const [quizRemainingMs, setQuizRemainingMs] = useState(0);
   const [serverClockOffsetMs, setServerClockOffsetMs] = useState(0);
   const [remainingMs, setRemainingMs] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
@@ -97,7 +96,6 @@ export const TrustedLiveArenaView: React.FC = () => {
     setQuestion(null);
     setExpiresAtMs(null);
     setQuizEndsAtMs(null);
-    setQuizRemainingMs(0);
     expiryCheckRef.current = false;
     setRemainingMs(0);
     setSelectedChoice(null);
@@ -123,9 +121,6 @@ export const TrustedLiveArenaView: React.FC = () => {
       if (typeof started.quizEndsAtMs === "number") setQuizEndsAtMs(started.quizEndsAtMs);
       const startClockOffset = typeof started.serverNowMs === "number" ? started.serverNowMs - Date.now() : 0;
       setServerClockOffsetMs(startClockOffset);
-      if (typeof started.quizEndsAtMs === "number") {
-        setQuizRemainingMs(Math.max(0, started.quizEndsAtMs - (Date.now() + startClockOffset)));
-      }
       if (started.status === "SUBMITTED") {
         setPhase("complete");
       } else if (started.status === "EXPIRED") {
@@ -227,7 +222,6 @@ export const TrustedLiveArenaView: React.FC = () => {
     if (!attemptId || quizEndsAtMs === null || phase === "ready" || phase === "complete" || phase === "expired") return;
     const tick = () => {
       const left = Math.max(0, quizEndsAtMs - (Date.now() + serverClockOffsetMs));
-      setQuizRemainingMs(left);
       if (left <= 0 && !expiryCheckRef.current) {
         expiryCheckRef.current = true;
         void loadQuestion(attemptId).catch((cause: unknown) => {
@@ -272,44 +266,45 @@ export const TrustedLiveArenaView: React.FC = () => {
           <p className="type-eyebrow mt-5 text-center text-[#F3B76B]">
             {isAdminUser ? "Administrator preview · Not ranked" : "Challenge entry"}
           </p>
-          <h1 id="arena-start-title" className="mt-2 text-center font-display text-2xl font-semibold tracking-tight sm:text-[28px]">
+          <h1 id="arena-start-title" className="mt-2 text-center font-display text-xl font-semibold tracking-tight sm:text-2xl">
             Ready to participate?
           </h1>
-          <p className="mx-auto mt-2 max-w-md text-center text-sm leading-6 text-white/65">
+          <p className="mx-auto mt-2 max-w-md text-center text-[13px] leading-5 text-white/65">
             Review the session details before starting the live challenge.
           </p>
-          <div className="mt-6 rounded-xl border border-white/10 bg-black/15 p-4">
+          <div className="mt-5 rounded-xl border border-white/10 bg-black/15 p-4">
             <p className="type-eyebrow text-[#F3B76B]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>
-            <h2 className="mt-2 font-display text-lg font-semibold leading-snug text-white">{quiz.title}</h2>
+            <h2 className="mt-2 font-display text-base font-semibold leading-snug text-white">{quiz.title}</h2>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div>
-                <p className="text-xs text-white/45">Questions</p>
-                <p className="mt-0.5 text-sm font-semibold text-white">{quiz.questionCount}</p>
+                <p className="text-[11px] text-white/45">Questions</p>
+                <p className="mt-0.5 text-[13px] font-semibold text-white">{quiz.questionCount}</p>
               </div>
               <div>
-                <p className="text-xs text-white/45">Time per question</p>
-                <p className="mt-0.5 text-sm font-semibold text-white">{quiz.questionTimerSeconds} seconds</p>
+                <p className="text-[11px] text-white/45">Time per question</p>
+                <p className="mt-0.5 text-[13px] font-semibold text-white">{quiz.questionTimerSeconds} seconds</p>
               </div>
               <div>
-                <p className="text-xs text-white/45">Overall time limit</p>
-                <p className="mt-0.5 text-sm font-semibold text-white">{typeof quiz.durationSeconds === "number" ? formatTimeRemaining(quiz.durationSeconds * 1000) : "Calculated on entry"}</p>
+                <p className="text-[11px] text-white/45">Overall time limit</p>
+                <p className="mt-0.5 text-[13px] font-semibold text-white">{typeof quiz.durationSeconds === "number" ? formatTimeRemaining(quiz.durationSeconds * 1000) : "Calculated on entry"}</p>
               </div>
               <div>
-                <p className="text-xs text-white/45">{isAdminUser ? "Preview deadline" : "Scheduled end"}</p>
-                <p className="mt-0.5 text-sm font-semibold text-white">{isAdminUser ? "Starts when preview begins" : quiz.endTimeMs ? new Date(quiz.endTimeMs).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Confirmed when session starts"}</p>
+                <p className="text-[11px] text-white/45">{isAdminUser ? "Preview deadline" : "Scheduled end"}</p>
+                <p className="mt-0.5 text-[13px] font-semibold text-white">{isAdminUser ? "Starts when preview begins" : quiz.endTimeMs ? new Date(quiz.endTimeMs).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Confirmed when session starts"}</p>
               </div>
             </div>
           </div>
-          <p className="mt-4 rounded-xl bg-white/[0.04] px-4 py-3 text-xs leading-5 text-white/60">
+          <p className="mt-3 rounded-xl bg-white/[0.04] px-4 py-3 text-[11px] leading-[1.45rem] text-white/60">
             {isAdminUser
               ? "This is a private participant preview. It will not create an official score, ranking or challenge statistic."
               : "On a new attempt, the timer begins when the first question loads. If you are returning to an active attempt, its official server timer continues while this screen is open; select Start challenge to resume your saved position."}
           </p>
-          <button type="button" onClick={() => void beginQuiz()} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-bold text-[#172D29] transition hover:bg-[#F8C987] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#13251E] focus-visible:ring-[#F3B76B]">
+          <p className="mt-3 text-center text-[11px] leading-5 text-white/45">The overall time limit is fixed. Refreshing or reopening the challenge will not reset or extend it.</p>
+          <button type="button" onClick={() => void beginQuiz()} className="mt-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#F3B76B] px-5 py-2.5 text-[13px] font-bold text-[#172D29] transition hover:bg-[#F8C987] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#13251E] focus-visible:ring-[#F3B76B]">
             <Play className="h-4 w-4 fill-current" />
             Start challenge
           </button>
-          <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold text-white/65 transition hover:bg-white/[0.05] hover:text-white">
+          <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="mt-2 flex min-h-10 w-full items-center justify-center rounded-xl px-4 py-2 text-[13px] font-semibold text-white/65 transition hover:bg-white/[0.05] hover:text-white">
             Not now
           </button>
         </section>
@@ -393,14 +388,6 @@ export const TrustedLiveArenaView: React.FC = () => {
           <div className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold tracking-wider ${isOnline ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300" : "border-red-400/30 bg-red-400/10 text-red-200"}`}><Wifi className="h-3.5 w-3.5" />{!isOnline ? "CONNECTION LOST" : isAdminPreview ? "PREVIEW SESSION" : "SECURE SESSION"}</div>
         </header>
         {!isOnline && <div role="status" className="mt-4 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-xs leading-5 text-red-100">Your device is offline. The official timer continues on the server. Reconnect to submit or confirm your response.</div>}
-        <div data-testid="arena-quiz-deadline" className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#F3B76B]/25 bg-[#F3B76B]/[0.07] px-4 py-3">
-          <div className="flex items-center gap-2 text-xs text-[#F8D7A8]"><Clock3 className="h-4 w-4 shrink-0" /><span>Overall quiz time remaining</span></div>
-          <div className="text-right">
-            <strong className="block font-mono text-sm tabular-nums text-[#F3B76B]">{formatTimeRemaining(quizRemainingMs)}</strong>
-            {quizEndsAtMs !== null && <span className="mt-0.5 block text-[10px] text-white/45">Ends {new Date(quizEndsAtMs).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>}
-          </div>
-        </div>
-        <p data-testid="arena-refresh-warning" className="mt-2 text-[11px] leading-5 text-white/45">Avoid refreshing or closing this page. Any answer not yet submitted may be lost; submitted answers remain saved. {isAdminPreview ? "The preview time limit starts when this preview begins and will not reset if you refresh." : "The overall deadline is fixed from the scheduled start and will not reset or extend if you refresh."}</p>
         <section className="mt-7 flex items-center justify-between gap-4">
           <div><p className="font-display text-sm font-bold tracking-wide text-white">QUESTION {String(question.questionIndex + 1).padStart(2, "0")} <span className="mx-1 text-neutral-300">/</span> {String(question.questionCount).padStart(2, "0")}</p><p className="mt-1 text-[11px] text-white/45">{isAdminPreview ? "Timed participant preview · Not scored" : "Server-timed · FairPlay enabled"}</p></div>
           <div role="progressbar" aria-label="Question time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-live="off" data-testid="arena-timer" className={`relative flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-full bg-[#15251E] font-mono tabular-nums shadow-[0_0_35px_rgba(243,183,107,0.12)] ${urgent ? "text-red-300" : "text-[#F3B76B]"}`}><svg aria-hidden="true" viewBox="0 0 80 80" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"><circle cx="40" cy="40" r="36" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="4" /><circle cx="40" cy="40" r="36" fill="none" stroke={urgent ? "#F87171" : "#F3B76B"} strokeWidth="4" strokeLinecap="round" strokeDasharray="226.195" strokeDashoffset={226.195 * (1 - progress / 100)} className="transition-[stroke-dashoffset] duration-100 motion-reduce:transition-none" /></svg><span className="text-sm font-bold leading-none sm:text-2xl">{String(secondsLeft).padStart(2, "0")}</span><span className="mt-1 text-[9px] font-sans font-bold tracking-[0.16em] sm:text-[11px]">SECONDS</span></div>
