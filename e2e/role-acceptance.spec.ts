@@ -368,8 +368,12 @@ test('separate creator, reviewer, moderator and participant browser sessions com
       .toBe('LIVE');
     await expect(participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true })).toBeVisible();
     await participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true }).click();
-    // Entry loads the first server-timed question directly; the "Get ready." transition
-    // is shown only between questions after an answer has been submitted.
+    // The live arena deliberately presents a pre-start gate. Confirm the session
+    // details, then start the attempt so the first server-timed question can load.
+    const startGate = participantSession.page.getByRole('dialog');
+    await expect(startGate.getByRole('heading', { name: 'Ready to participate?' })).toBeVisible();
+    await startGate.getByRole('button', { name: 'Start challenge', exact: true }).click();
+    // The "Get ready." transition is reserved for between-question movement.
     await expect(participantSession.page.getByRole('heading', {
       name: 'Which option is the updated verified answer for this role acceptance journey?',
     })).toBeVisible({ timeout: 20_000 });
