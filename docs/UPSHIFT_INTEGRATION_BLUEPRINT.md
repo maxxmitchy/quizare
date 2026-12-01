@@ -100,7 +100,7 @@ Explicit constraints:
 - Do not equate AI-generated content with market demand or a validated business.
 - Do not autonomously publish content, contact prospects, spend money, accept terms or execute financial transactions.
 - Do not build a marketplace, full CRM, payment system or automated outbound engine as part of this first wedge.
-- The initial audience, offer type and first distribution channel remain open decisions; they must be jointly accepted before the corresponding implementation scope is fixed.
+- The first professional vertical, buyer/customer segment, buyer problem and market-test channel remain open decisions; they must be jointly accepted before vertical-specific implementation.
 
 ### 0.2.2 Accepted initial user and offer model
 
@@ -1483,7 +1483,7 @@ Acceptance:
 **Objective:** Help the user turn a capability into a concrete offer and useful deliverables.
 
 Work:
-- Define offer, project and artifact contracts after the audience and offer format are accepted.
+- Define offer, project and artifact contracts using the accepted DEC-002 persona and productised service/consulting model, then refine them for the jointly selected vertical and buyer problem.
 - Build an offer workspace for productised services/consulting with buyer segment, problem, promised outcome, scope, exclusions, deliverables, method, timeframe, capacity, proof, differentiation and assumptions.
 - Support a pricing hypothesis with explicit assumptions and currency/context.
 - Add sample deliverables and proof-of-work artifacts.
@@ -1837,8 +1837,8 @@ The defining acceptance question is:
 Proceed in this order, with each product decision passing the joint acceptance protocol in section 22:
 
 1. **Maintain the accepted direction:** UPSHIFT is the product; Quizare is the implementation foundation; Primer is reference material only.
-2. **Agree the first target user and advancement problem.** Avoid designing for an abstract "everyone" before the first journey is precise.
-3. **Agree the end-to-end UPSHIFT journey:** Today, goal, Coach, Learn, Build, Challenges and evidence.
+2. **Select the first professional vertical and buyer/problem pair.** The experienced-professional persona and productised service/consulting model are already accepted; now choose the first market context based on urgency, access and ability to validate.
+3. **Agree the first market journey:** professional capability discovery, buyer/problem research, offer design, proof-of-work, user-led test and evidence review, connected through Today, Coach, Learn, Build and relevant Challenges.
 4. **Agree the first vertical slice and its observable acceptance criteria.**
 5. **Update this blueprint with the accepted notion before implementation begins.**
 6. **Implement the accepted increment only in Quizare.**
@@ -1936,7 +1936,7 @@ As of 1 December 2026, the following direction is accepted:
 - Learning is one capability within UPSHIFT; it does not replace the Coach, AI Workforce, advancement, Build, Challenges or outcomes vision.
 - DEC-001: the initial market wedge is opportunity and income creation from existing professional knowledge, skills and experience, with the first measurable result being a reviewed, market-testable offer and a user-led test that records evidence/feedback—not guaranteed revenue.
 - DEC-002: the initial user is an experienced professional/knowledge worker with demonstrable expertise but no clearly packaged independent offer; the first offer model is a productised service or scoped consulting offer. The first professional vertical, buyer/problem pair and market-test channel remain open.
-- The first target audience, offer type and distribution/market-test channel remain open and require joint acceptance.
+- The first professional vertical, buyer/customer segment, buyer problem and distribution/market-test channel remain open and require joint acceptance.
 - Material future decisions and progress updates follow the joint acceptance protocol in this section.
 
 ### 22.7 Progress log
