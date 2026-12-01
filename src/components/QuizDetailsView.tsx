@@ -264,7 +264,7 @@ export const QuizDetailsView: React.FC = () => {
                   </p>
                 </section>
               )}
-              {canReviewResults && quiz.status === 'COMPLETED' && (
+              {canReviewResults && ['LIVE', 'COMPLETED', 'RESULTS_FINALIZED'].includes(quiz.status) && (
                 <button
                   type="button"
                   onClick={() => navigate('results', quiz.id)}
