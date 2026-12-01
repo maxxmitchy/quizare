@@ -153,7 +153,11 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
             tx.update(quizRef, { status: "COMPLETED", completedAtMs: expiredAtMs, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: expiredAtMs });
           }
         });
-        return fail(res, 409, "QUIZ_TIME_EXPIRED", "The scheduled competition time limit has ended. This attempt is closed.");
+        return res.json({
+          attemptId, status: "EXPIRED", currentQuestionIndex: data.currentQuestionIndex,
+          questionCount: data.questionOrder?.length ?? 0, isAdminPreview: data.isAdminPreview === true,
+          quizDurationSeconds, quizEndsAtMs, serverNowMs: Date.now(),
+        });
       }
       return res.json({
         attemptId, status: data.status, currentQuestionIndex: data.currentQuestionIndex,
