@@ -290,7 +290,7 @@ export const TrustedLiveArenaView: React.FC = () => {
               </div>
               <div>
                 <p className="text-xs text-white/45">Overall time limit</p>
-                <p className="mt-0.5 text-sm font-semibold text-white">{formatTimeRemaining((quiz.durationSeconds ?? quiz.questionCount * (quiz.questionTimerSeconds + 3)) * 1000)}</p>
+                <p className="mt-0.5 text-sm font-semibold text-white">{formatTimeRemaining((quiz.durationSeconds ?? (quiz.questionCount * quiz.questionTimerSeconds + Math.max(0, quiz.questionCount - 1) * 3 + 1)) * 1000)}</p>
               </div>
               <div>
                 <p className="text-xs text-white/45">Scheduled end</p>
