@@ -1886,6 +1886,8 @@ As of 1 December 2026, the following direction is accepted:
 - Google Primer informs the design of accessible, bite-sized, interactive and actionable learning.
 - `maxxmitchy/Primer` is a read-only conceptual/reference prototype, not a repository to merge, repair, migrate or maintain for this project.
 - Learning is one capability within UPSHIFT; it does not replace the Coach, AI Workforce, advancement, Build, Challenges or outcomes vision.
+- DEC-001: the initial market wedge is opportunity and income creation from existing professional knowledge, skills and experience, with the first measurable result being a reviewed, market-testable offer and a user-led test that records evidence/feedback—not guaranteed revenue.
+- The first target audience, offer type and distribution/market-test channel remain open and require joint acceptance.
 - Material future decisions and progress updates follow the joint acceptance protocol in this section.
 
 ### 22.7 Progress log
