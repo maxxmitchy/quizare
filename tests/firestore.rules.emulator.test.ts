@@ -486,3 +486,22 @@ test('browser clients cannot read or mutate master questions, versions, protecte
   await assertFails(getDoc(doc(adminDb, 'master_questions/q1')));
   await assertFails(getDoc(doc(adminDb, 'question_taxonomy/pharmacy')));
 });
+
+
+test('UPSHIFT advancement profiles, goals, plans, actions and milestones remain trusted-API-only', async () => {
+  const db = userDb('advancement_browser_user');
+  const protectedCollections = [
+    'advancement_profiles',
+    'advancement_goals',
+    'advancement_plans',
+    'advancement_actions',
+    'advancement_milestones',
+  ];
+
+  for (const collectionName of protectedCollections) {
+    const recordId = collectionName === 'advancement_profiles' ? 'advancement_browser_user' : 'advancement_test_record';
+    const ref = doc(db, `${collectionName}/${recordId}`);
+    await assertFails(getDoc(ref));
+    await assertFails(setDoc(ref, { uid: 'advancement_browser_user', title: 'Browser write attempt' }));
+  }
+});
