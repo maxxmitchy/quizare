@@ -19,6 +19,9 @@ async function enterCreatorStudio(page: Page): Promise<void> {
     await page.getByRole('menu', { name: 'Specialist workspaces' })
       .getByRole('menuitem', { name: 'Contribute', exact: true }).click();
   }
+  // Creator Studio can preserve the last selected tab in the URL. Enter the
+  // actual Create tab before asserting the creation wizard is visible.
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'What knowledge will this challenge explore?' })).toBeVisible();
 }
 
