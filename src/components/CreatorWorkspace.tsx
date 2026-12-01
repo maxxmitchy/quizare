@@ -424,6 +424,9 @@ export const CreatorWorkspace: React.FC = () => {
     } finally { setEditingBusy(false); }
   };
   const startTimeMs = new Date(startDateInput).getTime();
+  const overallDurationSeconds = questions.reduce((total, question) => total + (question.timerSeconds ?? questionTimerSeconds) + 3, 0);
+  const overallDurationLabel = `${Math.floor(overallDurationSeconds / 60)}m ${overallDurationSeconds % 60}s`;
+  const overallEndTimeMs = startTimeMs + overallDurationSeconds * 1000;
   const deadlineMs = computeEnforcedRegistrationDeadline(startTimeMs);
   // Paid registration is intentionally unavailable until payment processing is implemented.
   const entryFeeMinor = 0;
@@ -909,6 +912,12 @@ export const CreatorWorkspace: React.FC = () => {
                 <div className="grid gap-5 sm:grid-cols-2">
                   <label className={labelClass}>Start date and time<input className={inputClass} type="datetime-local" value={startDateInput} onChange={(event) => setStartDateInput(event.target.value)} /><span className="mt-1 block text-[11px] font-normal text-neutral-400">Registration closes automatically 24 hours before the start.</span></label>
                   <label className={labelClass}>Time per question<select className={inputClass} value={questionTimerSeconds} onChange={(event) => setQuestionTimerSeconds(Number(event.target.value))}>{QUESTION_TIMER_OPTIONS.map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}</select><span className="mt-1 block text-[11px] font-normal text-neutral-400">New challenges default to 15 seconds. Choose up to 60 seconds when a question needs more reading time.</span></label>
+                  <div className="rounded-xl border border-[#B7834B]/25 bg-[#F3B76B]/[0.07] p-4 dark:border-[#F3B76B]/20">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9A672F] dark:text-[#F3B76B]">Fixed overall time limit</p>
+                    <p className="mt-2 text-lg font-semibold text-neutral-900 dark:text-white">{overallDurationLabel}</p>
+                    <p className="mt-1 text-[11px] leading-5 text-neutral-500 dark:text-neutral-400">Calculated from every question timer, including the answer reveal and transition allowance. The deadline is anchored to the scheduled start and cannot be extended by refreshing.</p>
+                    <p className="mt-2 text-xs font-semibold text-neutral-700 dark:text-neutral-200">Scheduled end: {Number.isFinite(overallEndTimeMs) ? new Date(overallEndTimeMs).toLocaleString() : "—"}</p>
+                  </div>
                   <label className={labelClass}>Entry fee<input className={inputClass} type="text" value="Free — ₦0" readOnly disabled /><span className="mt-1 block text-[11px] font-normal text-neutral-400">All challenges are currently free to enter. Paid registration will be enabled only after secure payment processing is available.</span></label>
                   <div><span className={labelClass}>Who can participate?</span><div className="mt-2 grid gap-2 sm:grid-cols-2">
                     <button type="button" onClick={() => setVisibility('PUBLIC')} className={`rounded-xl border p-4 text-left transition ${visibility === 'PUBLIC' ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}><Compass className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" /><span className="mt-2 block text-xs font-semibold">Public</span><span className="mt-1 block text-[11px] text-neutral-500">Discoverable by everyone</span></button>
