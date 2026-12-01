@@ -6,7 +6,7 @@ test('homepage primary action opens the discovery lobby', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /Where professionals come together through knowledge/ })).toBeVisible();
   await page.getByRole('button', { name: /Explore challenges/i }).first().click();
   await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Discover', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Challenges', exact: true })).toBeVisible();
 });
 
 test('mobile navigation opens, navigates, and closes after selection', async ({ page }) => {
@@ -18,7 +18,7 @@ test('mobile navigation opens, navigates, and closes after selection', async ({ 
 
   const mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
   await expect(mobileNavigation).toBeVisible();
-  await mobileNavigation.getByRole('button', { name: 'Discover', exact: true }).click();
+  await mobileNavigation.getByRole('button', { name: 'Challenges', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeVisible();
 });
