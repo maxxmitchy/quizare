@@ -11,6 +11,32 @@ type Question = {
   timerSeconds: number; questionIndex: number; questionCount: number;
 };
 const panel = "rounded-2xl border border-white/10 bg-[#13251E]";
+
+const getPreviewSessionId = (quizId: string): string => {
+  const fallback = () => `preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+  if (typeof window === "undefined") return fallback();
+  const storageKey = `quizare:preview-session:${quizId}`;
+  try {
+    const existing = window.sessionStorage.getItem(storageKey);
+    if (existing && /^preview_[A-Za-z0-9_-]{8,80}$/.test(existing)) return existing;
+    const created = fallback();
+    window.sessionStorage.setItem(storageKey, created);
+    return created;
+  } catch {
+    return fallback();
+  }
+};
+
+const formatTimeRemaining = (milliseconds: number): string => {
+  const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return hours > 0
+    ? `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+    : `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+};
+
 const QUESTION_TRANSITION_MS = 2_000;
 const ANSWER_REVEAL_MS = 1_000;
 
@@ -28,25 +54,31 @@ export const TrustedLiveArenaView: React.FC = () => {
   const [isAdminPreview, setIsAdminPreview] = useState(false);
   const [question, setQuestion] = useState<Question | null>(null);
   const [expiresAtMs, setExpiresAtMs] = useState<number | null>(null);
+  const [quizEndsAtMs, setQuizEndsAtMs] = useState<number | null>(null);
+  const [quizRemainingMs, setQuizRemainingMs] = useState(0);
   const [serverClockOffsetMs, setServerClockOffsetMs] = useState(0);
   const [remainingMs, setRemainingMs] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
-  const [phase, setPhase] = useState<"ready" | "loading" | "active" | "submitting" | "transition" | "complete" | "error">("ready");
+  const [phase, setPhase] = useState<"ready" | "loading" | "active" | "submitting" | "transition" | "complete" | "expired" | "error">("ready");
   const [transitionEndsAtMs, setTransitionEndsAtMs] = useState<number | null>(null);
   const [transitionRemainingMs, setTransitionRemainingMs] = useState(QUESTION_TRANSITION_MS);
   const [error, setError] = useState<string | null>(null);
   const submittingRef = useRef(false);
   const launchingRef = useRef(false);
   const isAdminUser = Boolean(currentUser?.roles.includes("ADMIN"));
-  const previewSessionIdRef = useRef(`preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`);
+  const previewSessionIdRef = useRef<string | null>(null);
+  const expiryCheckRef = useRef(false);
+  if (!previewSessionIdRef.current) previewSessionIdRef.current = getPreviewSessionId(quiz?.id ?? "unknown");
 
   const loadQuestion = useCallback(async (id: string) => {
     const response = await fetchAttemptQuestion(id);
     if (response.complete) {
-      setPhase("complete");
+      if (typeof response.quizEndsAtMs === "number") setQuizEndsAtMs(response.quizEndsAtMs);
+      setPhase(response.status === "EXPIRED" ? "expired" : "complete");
       return;
     }
+    if (typeof response.quizEndsAtMs === "number") setQuizEndsAtMs(response.quizEndsAtMs);
     if (!response.question || typeof response.expiresAtMs !== "number") throw new Error("The next question is unavailable.");
     setQuestion(response.question);
     setSelectedChoice(null);
@@ -64,6 +96,9 @@ export const TrustedLiveArenaView: React.FC = () => {
     setIsAdminPreview(false);
     setQuestion(null);
     setExpiresAtMs(null);
+    setQuizEndsAtMs(null);
+    setQuizRemainingMs(0);
+    expiryCheckRef.current = false;
     setRemainingMs(0);
     setSelectedChoice(null);
     setTransitionEndsAtMs(null);
@@ -72,7 +107,7 @@ export const TrustedLiveArenaView: React.FC = () => {
     setPhase("ready");
     submittingRef.current = false;
     launchingRef.current = false;
-    previewSessionIdRef.current = `preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    previewSessionIdRef.current = getPreviewSessionId(quiz?.id ?? "unknown");
   }, [quiz?.id]);
 
   const beginQuiz = useCallback(async () => {
@@ -82,11 +117,19 @@ export const TrustedLiveArenaView: React.FC = () => {
     setError(null);
     try {
       // The attempt is created or resumed only after the participant chooses Start challenge.
-      const started = await startCompetitionAttempt(quiz.id, previewSessionIdRef.current);
+      const started = await startCompetitionAttempt(quiz.id, previewSessionIdRef.current ?? undefined);
       setAttemptId(started.attemptId);
       setIsAdminPreview(started.isAdminPreview === true);
+      if (typeof started.quizEndsAtMs === "number") setQuizEndsAtMs(started.quizEndsAtMs);
+      const startClockOffset = typeof started.serverNowMs === "number" ? started.serverNowMs - Date.now() : 0;
+      setServerClockOffsetMs(startClockOffset);
+      if (typeof started.quizEndsAtMs === "number") {
+        setQuizRemainingMs(Math.max(0, started.quizEndsAtMs - (Date.now() + startClockOffset)));
+      }
       if (started.status === "SUBMITTED") {
         setPhase("complete");
+      } else if (started.status === "EXPIRED") {
+        setPhase("expired");
       } else {
         await loadQuestion(started.attemptId);
       }
@@ -158,6 +201,45 @@ export const TrustedLiveArenaView: React.FC = () => {
   }, [phase, expiresAtMs, serverClockOffsetMs, submitChoice]);
 
   useEffect(() => {
+    if (!attemptId || phase === "ready" || phase === "complete" || phase === "expired") return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      // Modern browsers intentionally ignore custom beforeunload text and show
+      // their own native confirmation dialog.
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [attemptId, phase]);
+
+  useEffect(() => {
+    if (phase !== "complete" || !isAdminPreview || !quiz?.id) return;
+    try {
+      window.sessionStorage.removeItem(`quizare:preview-session:${quiz.id}`);
+    } catch {
+      // Storage may be unavailable in restricted browser contexts.
+    }
+  }, [phase, isAdminPreview, quiz?.id]);
+
+  useEffect(() => {
+    if (!attemptId || quizEndsAtMs === null || phase === "ready" || phase === "complete" || phase === "expired") return;
+    const tick = () => {
+      const left = Math.max(0, quizEndsAtMs - (Date.now() + serverClockOffsetMs));
+      setQuizRemainingMs(left);
+      if (left <= 0 && !expiryCheckRef.current) {
+        expiryCheckRef.current = true;
+        void loadQuestion(attemptId).catch((cause: unknown) => {
+          setError(cause instanceof Error ? cause.message : "Unable to confirm the competition deadline.");
+          setPhase("error");
+        });
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 250);
+    return () => window.clearInterval(timer);
+  }, [attemptId, quizEndsAtMs, serverClockOffsetMs, phase, loadQuestion]);
+
+  useEffect(() => {
     const updateOnline = () => setIsOnline(navigator.onLine);
     window.addEventListener("online", updateOnline);
     window.addEventListener("offline", updateOnline);
@@ -225,6 +307,20 @@ export const TrustedLiveArenaView: React.FC = () => {
     );
   }
 
+  if (phase === "expired") {
+    return (
+      <main data-testid="trusted-live-arena-expired" className="grid min-h-screen place-items-center bg-[#0B1511] px-4 py-10 text-white">
+        <section className={`w-full max-w-xl p-7 text-center sm:p-10 ${panel}`}>
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-400/15 text-red-300"><Clock3 className="h-7 w-7" /></div>
+          <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-red-300">Competition time expired</p>
+          <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight">The quiz has ended.</h1>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-white/65">The fixed time limit calculated from the scheduled start has been reached. No further answers can be submitted for this attempt.</p>
+          <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="mt-7 w-full rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-semibold text-[#172D29]">Return to challenge details</button>
+        </section>
+      </main>
+    );
+  }
+
   if (phase === "complete") {
     return (
       <main className="grid min-h-screen place-items-center bg-[#0B1511] px-4 py-10 text-white">
@@ -287,6 +383,11 @@ export const TrustedLiveArenaView: React.FC = () => {
           <div className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold tracking-wider ${isOnline ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300" : "border-red-400/30 bg-red-400/10 text-red-200"}`}><Wifi className="h-3.5 w-3.5" />{!isOnline ? "CONNECTION LOST" : isAdminPreview ? "PREVIEW SESSION" : "SECURE SESSION"}</div>
         </header>
         {!isOnline && <div role="status" className="mt-4 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-xs leading-5 text-red-100">Your device is offline. The official timer continues on the server. Reconnect to submit or confirm your response.</div>}
+        <div data-testid="arena-quiz-deadline" className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#F3B76B]/25 bg-[#F3B76B]/[0.07] px-4 py-3">
+          <div className="flex items-center gap-2 text-xs text-[#F8D7A8]"><Clock3 className="h-4 w-4 shrink-0" /><span>Overall quiz time remaining</span></div>
+          <strong className="font-mono text-sm tabular-nums text-[#F3B76B]">{formatTimeRemaining(quizRemainingMs)}</strong>
+        </div>
+        <p data-testid="arena-refresh-warning" className="mt-2 text-[11px] leading-5 text-white/45">Avoid refreshing or closing this page. Any answer not yet submitted may be lost. The overall deadline is fixed from the scheduled start and will not reset or extend if you refresh.</p>
         <section className="mt-7 flex items-center justify-between gap-4">
           <div><p className="font-display text-sm font-bold tracking-wide text-white">QUESTION {String(question.questionIndex + 1).padStart(2, "0")} <span className="mx-1 text-neutral-300">/</span> {String(question.questionCount).padStart(2, "0")}</p><p className="mt-1 text-[11px] text-white/45">{isAdminPreview ? "Timed participant preview · Not scored" : "Server-timed · FairPlay enabled"}</p></div>
           <div role="progressbar" aria-label="Question time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-live="off" data-testid="arena-timer" className={`relative flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-full bg-[#15251E] font-mono tabular-nums shadow-[0_0_35px_rgba(243,183,107,0.12)] ${urgent ? "text-red-300" : "text-[#F3B76B]"}`}><svg aria-hidden="true" viewBox="0 0 80 80" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"><circle cx="40" cy="40" r="36" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="4" /><circle cx="40" cy="40" r="36" fill="none" stroke={urgent ? "#F87171" : "#F3B76B"} strokeWidth="4" strokeLinecap="round" strokeDasharray="226.195" strokeDashoffset={226.195 * (1 - progress / 100)} className="transition-[stroke-dashoffset] duration-100 motion-reduce:transition-none" /></svg><span className="text-sm font-bold leading-none sm:text-2xl">{String(secondsLeft).padStart(2, "0")}</span><span className="mt-1 text-[9px] font-sans font-bold tracking-[0.16em] sm:text-[11px]">SECONDS</span></div>
