@@ -61,13 +61,25 @@ async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Ra
       page.getByRole('button', { name: 'View your submitted result', exact: true }),
       page.getByRole('button', { name: 'View verified results', exact: true }),
     ];
+    // Quiz details and the authorised result action hydrate asynchronously
+    // after opening a challenge. Poll rather than taking a one-shot snapshot.
+    await expect.poll(async () => {
+      const visibility = await Promise.all(
+        resultActions.map((action) => action.isVisible().catch(() => false)),
+      );
+      return visibility.some(Boolean);
+    }, {
+      timeout: 20_000,
+      message: 'Expected an authorised result action to appear on challenge details.',
+    }).toBe(true);
+
     for (const action of resultActions) {
       if (await action.isVisible().catch(() => false)) {
         await action.click();
         return;
       }
     }
-    throw new Error('No authorised result action is available from the selected challenge.');
+    throw new Error('The authorised result action disappeared before it could be opened.');
   }
 
   if (view === 'Discover') {
