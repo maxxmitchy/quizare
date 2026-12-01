@@ -7,6 +7,10 @@ import { Navbar } from './components/Navbar';
 import { AuthModal } from './components/AuthModal';
 import { canAccessProtectedView } from './domain/view-access';
 const HomeView = React.lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
+const TodayView = React.lazy(() => import('./components/upshift/TodayView').then((module) => ({ default: module.TodayView })));
+const LearnView = React.lazy(() => import('./components/upshift/LearnView').then((module) => ({ default: module.LearnView })));
+const BuildView = React.lazy(() => import('./components/upshift/BuildView').then((module) => ({ default: module.BuildView })));
+const CoachView = React.lazy(() => import('./components/upshift/CoachView').then((module) => ({ default: module.CoachView })));
 const DiscoveryView = React.lazy(() => import('./components/DiscoveryView').then((module) => ({ default: module.DiscoveryView })));
 const QuizDetailsView = React.lazy(() => import('./components/QuizDetailsView').then((module) => ({ default: module.QuizDetailsView })));
 const LiveArenaView = React.lazy(() => import('./components/LiveArenaView').then((module) => ({ default: module.LiveArenaView })));
@@ -95,7 +99,10 @@ const QuizareShell: React.FC = () => {
             )
           ) : (
             <>
-          {activeView === 'home' && <HomeView />}
+          {activeView === 'home' && (currentUser ? <TodayView /> : <HomeView />)}
+          {activeView === 'learn' && <LearnView />}
+          {activeView === 'build' && <BuildView />}
+          {activeView === 'coach' && <CoachView />}
           {activeView === 'discover' && <DiscoveryView />}
           {activeView === 'quiz-details' && <QuizDetailsView />}
           {activeView === 'live-arena' && <LiveArenaView />}
