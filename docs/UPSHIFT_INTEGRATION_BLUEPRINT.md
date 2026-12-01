@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.7.0  
+**Version:** 1.8.0  
 **Prepared:** 1 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -149,29 +149,33 @@ Still open for validation and operational selection:
 
 The initial professional user would be an experienced community pharmacist or pharmacy-operations professional who can credibly help an independent pharmacy improve its operating processes. The prospective buyer would be an independent community pharmacy owner, superintendent pharmacist or authorised operations lead.
 
-The first proposed productised offer is the **Pharmacy Stock Reliability & Expiry-Control Sprint**.
+The accepted first productised-service hypothesis is the **Pharmacy Stock Reliability & Expiry-Control Sprint**. Acceptance establishes the first vertical and service hypothesis; buyer demand, data sufficiency, delivery feasibility, willingness to pay and regulatory clearance remain to be validated.
 
 Its proposed customer outcome is to help a community pharmacy understand and improve stock visibility, replenishment discipline and expiry-risk control using its own operational records. It must not promise a predetermined reduction in expiry losses or stockouts before a baseline and pilot demonstrate that result.
 
-Proposed fixed-scope deliverables:
+Initial scope hypothesis (subject to manual validation):
 - A baseline diagnostic using consented, anonymised SKU-level inventory and sales/purchase data. No patient-identifiable records are required.
 - A stock profile identifying fast-, slow- and non-moving lines, concentration of stock value and available demand patterns.
 - An expiry-exposure and excess-stock review based on reliable batch/expiry records.
 - A stockout and availability review where historical records are sufficiently complete.
-- Suggested reorder parameters, minimum/maximum levels or review rules based on observed demand, supplier lead times and stated assumptions.
-- A practical FEFO, cycle-count and exception-escalation workflow for the pharmacy team.
-- A simple stock-control dashboard or workbook and a prioritised 30-day action plan.
+- Optional replenishment scenarios or review parameters only where demand, unit, lead-time and supply data are sufficiently reliable; state assumptions and uncertainty, and do not produce purchase orders or live inventory rules.
+- Advisory observations on FEFO, cycle-count and exception-escalation routines for the pharmacy's authorised personnel to assess under their existing procedures.
+- An analysis-only workbook/report snapshot and prioritised 30-day action plan. It is not a live stock-control dashboard, inventory-management system or operational source of record.
 - A review session explaining findings, assumptions, data gaps and next steps.
 
-The initial offer is an advisory and implementation-support engagement. It is not a pharmacy management system, medicine procurement service, wholesale/distribution service, regulatory inspection, PCN certification, clinical service or guarantee of commercial results.
+The initial offer is an advisory diagnostic and process-improvement engagement. The output is an analysis snapshot, not a live inventory-management or stock-control system, not a validated computerised distribution system, and not a replacement for the pharmacy's official inventory records or authorised procedures. It is not a medicine procurement service, wholesale/distribution service, product-handling or disposal service, regulatory inspection, PCN certification, clinical service or guarantee of commercial results.
 
 Explicit boundaries:
 - Do not make clinical, prescribing, dispensing, substitution or patient-specific treatment decisions.
 - Do not source, buy, sell, distribute or promote medicines on behalf of the client.
 - Do not claim PCN approval, inspection status, accreditation or regulatory certification.
-- Do not collect patient names, diagnoses, prescriptions or other identifiable health data for this workflow.
-- Do not represent stock recommendations as authoritative where source data, supplier lead times or demand history are incomplete.
-- Any pharmacy-specific service must be reviewed against current PCN, NAFDAC and other applicable requirements before it is sold or delivered.
+- Do not collect patient names, identifiers, diagnoses, prescriptions, medication profiles, patient-level sales/transaction rows or other identifiable health data for this workflow. Patient-level data is not needed for the initial diagnostic.
+- Do not request or process unnecessary staff/supplier personal identifiers; use role labels and pseudonymous codes where practical. Treat pharmacy commercial records as confidential under written terms.
+- Do not handle, hold, segregate, return, transport, destroy or take custody of medicines; do not decide whether a product is fit for sale/use or determine its regulatory disposition.
+- The initial diagnostic deliberately excludes controlled substances, poisons, antineoplastic/cytotoxic medicines, antibiotics and other hazardous/specially controlled categories from expiry-disposition analysis. This is a conservative pilot-scope boundary, not a substitute for the specific regulatory controls applicable to those categories.
+- Do not change the pharmacy's official inventory, purchasing, dispensing, accounting or patient-management records. All operational decisions remain with the pharmacy's authorised personnel under its approved procedures.
+- Do not represent stock observations or suggested parameters as authoritative where source data, units, batch/expiry records, supplier lead times or demand history are incomplete.
+- Any pharmacy-specific service must be reviewed against current PCN, NAFDAC, data-protection and other applicable requirements before it is sold or delivered.
 
 #### Why this is the strongest first hypothesis
 
@@ -186,7 +190,10 @@ Explicit boundaries:
 - A 2025 mixed-method study of Nigerian community pharmacists reported poor inventory management as a theme, including purchasing near-expiry medicines, inadequate stocking of essential medicines and expiry-related management pressure. The study used convenience sampling and does not establish that pharmacy owners will pay an external consultant for this service. [Frontiers in Public Health (2025)](https://www.frontiersin.org/journals/public-health/articles/10.3389/fpubh.2025.1495328/full).
 - A July 2026 cross-sectional study of 345 licensed community pharmacists in Southeastern Nigeria identified inventory management systems among the components examined in relation to pharmacy profitability. It is useful contextual evidence, not proof of causal impact or willingness to hire a consultant. [African Journal of Health Economics (2026)](https://doi.org/10.35202/ajhe.2026.16101).
 - The October 2026 SMEDAN/GIZ MSME Digital Transformation Blueprint reports that only 13% of surveyed MSMEs use operational tools such as accounting, inventory or e-commerce. This is broad MSME evidence, not pharmacy-specific evidence; it suggests that any supporting workflow must be simple, affordable and usable in low-connectivity environments. [SMEDAN/GIZ Digital Transformation Blueprint](https://conference.smedan.gov.ng/blueprint).
-- The Pharmacy Council of Nigeria's Pharmacy Practice Department coordinates practice standards, professional guidance and continuing education. UPSHIFT must not present a private advisory package as a substitute for the regulator or as a compliance certificate. [PCN Pharmacy Practice Department](https://pcn.gov.ng/about-pharmacy-council-nigeria/department-units/pharmacy-practice-department/).
+- NAFDAC's current Good Storage and Distribution Practices Guidelines for Pharmaceutical Products (Doc. Ref. PMS-GDL-019-01) are the 2024 edition, effective 26 November 2024 and due for review on 25 November 2029. They address validation/verification of computerised inventory systems, authorised data entry, backups, FEFO, segregation of near-expiry stock, periodic stock reconciliation and investigation/documentation of discrepancies. The pilot workbook must therefore remain an analysis-only snapshot and must not be presented as an operational inventory system or a replacement for the pharmacy's validated records. [NAFDAC GSDP Guidelines 2024](https://www.nafdac.gov.ng/wp-content/uploads/Files/Resources/Guidelines/PMS_Guidelines_2024/NAFDAC-Good-Storage-and-Distribution-Practice-Guidelines-For-Pharmaceutical-Products-1.pdf); NAFDAC's official Drug Guidelines listing currently shows the 2024 edition as published with review date 25 November 2029. [NAFDAC Drug Guidelines](https://nafdac.gov.ng/drugs/drug-guidelines/).
+- NAFDAC's Guidelines for Handling and Disposal of Unwholesome Medicines and Other NAFDAC-Regulated Products (Doc. Ref. I&E-GDL-001-02) are effective 26 November 2024 and due for review on 25 November 2029. The service must not take custody of, handle or decide the disposal of expired/unwholesome products. [NAFDAC Handling and Disposal Guidelines 2024](https://www.nafdac.gov.ng/wp-content/uploads/Files/Resources/Guidelines/INVESTIGATION_ENFORCEMENT_GUIDELINES/Guidelines-for-Handling-and-Disposal-of-Unwholesome-Medicines-and-Other-NAFDAC-Regulated-Products.pdf).
+- PCN's Guidelines for Location, Structure and Inspection of Pharmaceutical Premises (Doc. Ref. PCN/GDL/QMS/317-01) have an effective date of 3 January 2025 and review due date of 2 January 2030. The proposed Sprint is not a PCN inspection, premises approval or licensing service. [PCN Pharmaceutical Premises Guidelines 2025](https://pcn.gov.ng/wp-content/uploads/2025/05/Guidelines-for-Inspection-of-Pharmaceutical-Premises-January-2025.pdf).
+- The Nigeria Data Protection Act 2023 requires fair, lawful and transparent processing, purpose limitation, data minimisation, storage limitation and security; it defines health status as sensitive personal data. The initial service should not need patient personal or health data. Use only the minimum SKU/batch/stock/purchase/supplier operational data required, with an agreed lawful basis, written permissions, safe transfer, access limits and deletion schedule. [Nigeria Data Protection Act 2023](https://ndpc.gov.ng/wp-content/uploads/2024/03/Nigeria_Data_Protection_Act_2023.pdf). UPSHIFT must not present a private advisory package as a substitute for PCN/NAFDAC or as a compliance certificate.
 
 #### Validation gate before pharmacy-specific implementation and commercial launch
 
@@ -208,7 +215,7 @@ Acceptance evidence:
 
 #### Horizontal-product safeguard
 
-Pharmacy is the proposed first vertical, not the permanent product definition. UPSHIFT's advancement, offer-building, research, creation, review, learning, project and evidence models must remain industry-neutral. The pharmacy workflow should be a vertical-specific starter journey, content pack and example offer—not pharmacy-specific core tables, hard-coded navigation or architecture that prevents other professionals from using UPSHIFT.
+Pharmacy is the accepted first pilot vertical hypothesis, not the permanent product definition. UPSHIFT's advancement, offer-building, research, creation, review, learning, project and evidence models must remain industry-neutral. The pharmacy workflow should be a vertical-specific starter journey, content pack and example offer—not pharmacy-specific core tables, hard-coded navigation or architecture that prevents other professionals from using UPSHIFT.
 
 ### 0.2.4 Accepted first UPSHIFT product slice — the opportunity-to-evidence journey
 
@@ -2184,8 +2191,8 @@ Proceed in this order, with the accepted product decisions and the validation ga
 2. **Validate DEC-003 manually:** complete buyer/provider discovery, confirm data sufficiency, test the stock diagnostic and assess service-delivery effort before building pharmacy-specific application features.
 3. **Select pilot operating parameters from evidence:** buyer subsegment, first geographic cluster, provider cohort and market-test channel.
 4. **Use DEC-004 as the first product slice:** validate the opportunity-to-evidence workflow with real professional users and a real buyer-led test.
-5. **Complete screen and domain contracts:** map the observed workflow to the Today, Learn, Build and Challenges experience and to industry-neutral backend domains.
-6. **Implement the smallest coherent increment in Quizare only.**
+5. **Use the completed first-release screen specification to finalise the shell/route contract.**
+6. **Implement the industry-neutral UPSHIFT shell and route foundation in Quizare while manual pharmacy validation proceeds in parallel.**
 7. **Run existing and new quality gates at each substantial milestone.**
 8. **Update this blueprint with actual changed files/domains, tests, commit and outstanding work.**
 9. **Review the working product journey before expanding scope.**
@@ -2299,6 +2306,10 @@ As of 1 December 2026, the following direction is accepted:
 | 1 Dec 2026 | DEC-004 accepted the reusable opportunity-to-evidence journey as the first complete UPSHIFT product slice; clarified the professional user, service buyer and UPSHIFT payer as separate roles; manual validation must precede vertical-specific automation | Jointly accepted |
 | 1 Dec 2026 | User delegated detailed planning of remaining UPSHIFT product and integration sections to the assistant, while retaining explicit approval for material high-impact decisions | Planning authority delegated |
 | 1 Dec 2026 | Added explicit opportunity, research, offer-version, market-test and feedback records plus corresponding API contracts so the accepted journey has coherent persisted state and ownership boundaries | Planning specification expanded |
+| 1 Dec 2026 | Created `docs/UPSHIFT_PHARMACY_PILOT_PLAYBOOK.md` with buyer/provider discovery, minimum-data specification, manual diagnostic method, exclusions, evidence scorecards and proceed/revise/stop gates | Execution document created |
+| 1 Dec 2026 | Created `docs/UPSHIFT_FIRST_RELEASE_SCREEN_SPEC.md` with navigation, legacy-route compatibility, first session, Today/Learn/Build/Coach/Challenges flows and code-level acceptance criteria | UX specification created |
+| 1 Dec 2026 | Verified current Quizare route, shell, API request, auth middleware, route registration, Firestore and test patterns; recorded exact integration map and first increment sequence in sections 31–32 | Architecture inspection recorded |
+| 1 Dec 2026 | Reviewed current NAFDAC GSDP 2024, unwholesome-medicines handling guideline 2024, PCN premises guideline 2025 and Nigeria Data Protection Act 2023; restricted the pharmacy service to an analysis-only advisory snapshot and documented data/operational boundaries | Regulatory scope updated |
 
 ### 22.8 Delegated planning authority
 
@@ -2743,3 +2754,194 @@ On 1 December 2026, the user delegated detailed planning of the remaining UPSHIF
 This delegation applies to planning and recommendation. It does not authorise unreviewed production changes, external commitments, new recurring costs or irreversible data operations.
 
 ### 29.2 Decisions the assistant should own by default
+
+## 30. Current pharmacy regulatory interpretation and service boundary
+
+This section consolidates the regulatory review completed on 1 December 2026. It guides product scope and service-risk controls; it is not legal advice, regulator approval or a substitute for a qualified professional review before commercial delivery.
+
+### 30.1 NAFDAC Good Storage and Distribution Practices — 2024 edition
+
+NAFDAC's official Drug Guidelines listing currently identifies the **NAFDAC Good Storage and Distribution Practices Guidelines for Pharmaceutical Products 2024** as published, with a review date of 25 November 2029. The document itself records an effective date of 26 November 2024 and Doc. Ref. PMS-GDL-019-01.
+
+Relevant provisions:
+- Sections 5.28–5.32: computerised systems used in pharmaceutical distribution operations, including inventory management, should be appropriately validated or verified for accurate, consistent and reproducible results; system scope/security, authorised data entry/amendment, backups and recovery are addressed.
+- Section 6.47: FEFO should be used; exceptions require controls and documentation.
+- Section 6.49: products nearing expiry/shelf life should be withdrawn from saleable/useable stock physically or through equivalent electronic segregation.
+- Sections 6.50–6.51: periodic stock reconciliation compares actual and recorded stock; discrepancies should be investigated and documented.
+
+**Product consequence:** the proposed service must not create the impression that a spreadsheet, report or UPSHIFT artifact is the pharmacy's operational inventory system. The Sprint's workbook is an analysis snapshot that reads a controlled export and produces findings for human review. It does not write back to, replace or control the pharmacy's official records. Any future operational inventory software or validated computerized workflow is a separate product and regulatory workstream, not part of this first pilot.
+
+### 30.2 NAFDAC unwholesome medicines handling and disposal — 2024 edition
+
+NAFDAC's **Guidelines for Handling and Disposal of Unwholesome Medicines and Other NAFDAC-Regulated Products**, Doc. Ref. I&E-GDL-001-02, are effective 26 November 2024 and due for review on 25 November 2029.
+
+**Product consequence:** UPSHIFT and the service provider may record a data-derived exception for review by the pharmacy's authorised personnel. They must not handle, hold, segregate, return, transport, destroy or take custody of medicines; decide whether a product is fit for sale/use; or determine its regulatory disposal route. Any product disposition remains with the pharmacy's authorised personnel and the applicable regulatory process.
+
+### 30.3 PCN premises and professional boundaries
+
+PCN's **Guidelines for Location, Structure and Inspection of Pharmaceutical Premises**, Doc. Ref. PCN/GDL/QMS/317-01, have an effective date of 3 January 2025 and review due date of 2 January 2030.
+
+**Product consequence:** the Sprint is not a PCN inspection, premises licensing service, inspection preparation certificate, accreditation, compliance audit or regulatory endorsement. It does not replace the superintendent pharmacist, the premises' approved procedures or a regulator's authority.
+
+### 30.4 Nigeria Data Protection Act 2023 and data minimisation
+
+The Nigeria Data Protection Act 2023 includes principles of fair/lawful/transparent processing, purpose limitation, data minimisation, storage limitation, accuracy, security and accountability. Health status is defined as sensitive personal data.
+
+**Product consequence:**
+- Patient-identifiable or patient-health data must not be requested for the initial diagnostic.
+- Do not accept patient names, identifiers, prescriptions, diagnoses, medication profiles or patient-level transactions.
+- Request only fields necessary for the stated analysis, such as pseudonymous SKU/item code, unit, stock snapshot, movement, batch/expiry where needed, purchase/receipt history and supplier lead-time information.
+- Pseudonymise unnecessary supplier/staff identifiers; restrict access to named delivery personnel.
+- Use written purpose, lawful-basis/permission, transfer, retention and deletion terms before receiving any operational data.
+- If sensitive or patient-level data are discovered in an export, stop analysis and request a clean, minimised re-export; do not send the source file to an AI provider.
+
+### 30.5 Pilot category boundary
+
+The first diagnostic deliberately excludes controlled substances, poisons, antineoplastic/cytotoxic medicines, antibiotics and other hazardous/specially controlled categories from expiry-disposition analysis. This is a conservative service-scope boundary for the pilot, not a claim that every excluded category has identical regulatory handling rules.
+
+### 30.6 Required wording in service documents and UPSHIFT UI
+
+Use wording such as:
+- "Analysis snapshot based on records supplied by the pharmacy."
+- "Data quality and limitations are shown for each finding."
+- "For review by the pharmacy's authorised personnel."
+- "The pharmacy's official inventory records and approved procedures remain authoritative."
+
+Avoid wording such as:
+- "NAFDAC-compliant inventory system."
+- "PCN-approved audit."
+- "Regulatory clearance."
+- "Automatically detects all expired stock."
+- "Guaranteed expiry-loss reduction."
+- "Safe to sell/use" or "must be destroyed."
+
+### 30.7 Primary official references
+
+1. NAFDAC, *Good Storage and Distribution Practices Guidelines for Pharmaceutical Products* (2024), Doc. Ref. PMS-GDL-019-01, effective 26 Nov 2024, review due 25 Nov 2029.  
+   https://www.nafdac.gov.ng/wp-content/uploads/Files/Resources/Guidelines/PMS_Guidelines_2024/NAFDAC-Good-Storage-and-Distribution-Practice-Guidelines-For-Pharmaceutical-Products-1.pdf  
+   NAFDAC current listing: https://nafdac.gov.ng/drugs/drug-guidelines/
+2. NAFDAC, *Guidelines for Handling and Disposal of Unwholesome Medicines and Other NAFDAC-Regulated Products* (2024), Doc. Ref. I&E-GDL-001-02, effective 26 Nov 2024.  
+   https://www.nafdac.gov.ng/wp-content/uploads/Files/Resources/Guidelines/INVESTIGATION_ENFORCEMENT_GUIDELINES/Guidelines-for-Handling-and-Disposal-of-Unwholesome-Medicines-and-Other-NAFDAC-Regulated-Products.pdf
+3. PCN, *Guidelines for Location, Structure and Inspection of Pharmaceutical Premises* (2025), Doc. Ref. PCN/GDL/QMS/317-01, effective 3 Jan 2025.  
+   https://pcn.gov.ng/wp-content/uploads/2025/05/Guidelines-for-Inspection-of-Pharmaceutical-Premises-January-2025.pdf
+4. Nigeria Data Protection Act 2023, official copy hosted by NDPC.  
+   https://ndpc.gov.ng/wp-content/uploads/2024/03/Nigeria_Data_Protection_Act_2023.pdf
+
+---
+
+## 31. Verified Quizare code integration map
+
+The following is based on direct inspection of the Quizare **main** branch on 1 December 2026. It records existing code and the recommended integration responsibilities; it does not claim that UPSHIFT implementation code has been written.
+
+### 31.1 Existing frontend integration points
+
+| Current file | Verified current responsibility | UPSHIFT integration direction |
+|---|---|---|
+| **src/App.tsx** | Lazy-loaded page components, shell, protected-view access decisions and view rendering | Add lazy-loaded Today/Learn/Build/Coach components; preserve live arena focus mode and all existing protected workspaces |
+| **src/services/QuizareContext.tsx** | AppView union, auth state, current user, challenge state and navigation | Extend only navigation/view state and global shell needs. Do not store full goal, opportunity, offer, learning, Coach or artifact records in this large shared context |
+| **src/domain/app-routing.ts** | Static route map, quiz deep-link resolution and URL building | Add the canonical UPSHIFT route contract and keep the old quiz, discovery and specialist routes backward-compatible |
+| **src/domain/app-routing.spec.ts** | Unit coverage for static routes, quiz deep links, encoded IDs and fallback handling | Extend tests for Today/Learn/Build/Coach routes, route parameters, legacy aliases and unknown paths |
+| **src/components/Navbar.tsx** | Existing Home/Discover/Results/Contribute/Review/Activity/Governance navigation and account actions | Replace ordinary learner navigation with Today/Learn/Build/Challenges; move specialist workspaces under account/workspace access without changing backend authorization |
+| **src/config/brand.ts** | Central brand and currency/platform/payment configuration | Update only accepted product identity/description in its own milestone; preserve quiz currency, challenge timer, registration and payment constants |
+| **src/services/quizareApi.ts** | Existing authenticated API request helper and Quizare API operations | Keep existing Quizare contracts stable. Add a separate **src/services/upshiftApi.ts**; consider shared transport extraction only if it can be done without broad regression |
+| **src/domain/view-access.ts** | Protected-view access decisions | Extend only with explicit role/access tests if new specialist routes require them; ordinary private user work must rely on authenticated owner-scoped API checks |
+
+### 31.2 Existing backend integration points
+
+| Current file | Verified current responsibility | UPSHIFT integration direction |
+|---|---|---|
+| **backend/src/app.ts** | Registers security middleware, rate limits /v1 and mounts domain routers | Mount new route groups one domain at a time; do not alter existing challenge/payment/administration paths unnecessarily |
+| **backend/src/middleware/require-auth.ts** | Verifies Firebase ID token, revocation and suspended-account status; attaches req.firebaseUser | Reuse this canonical identity middleware; derive owner UID from req.firebaseUser.uid |
+| **backend/src/middleware/require-verified-email.ts** | Separate verified-email guard | Apply only where the operation requires it; do not weaken existing protected challenge requirements |
+| **backend/src/routes/me.ts** | Authenticated identity/profile/activity routes and trusted Firestore profile provisioning | Follow route validation and authenticated request conventions; do not overload /me with all UPSHIFT domains |
+| **backend/src/domain/** | Pure validation and domain logic | Add pure UPSHIFT validators and lifecycle transitions here |
+| **backend/src/repositories/** | Firestore-backed repositories for existing domains | Add owner-scoped repositories; keep persistence out of route handlers and model calls |
+| **firestore.rules** | Global default-deny rules; privileged writes are server-mediated | Preserve default deny and add browser read rules only where necessary; new private UPSHIFT writes should use the trusted API |
+
+### 31.3 Existing architecture decisions that must be preserved
+
+- One React application, one Firebase Auth account and one canonical Quizare UID.
+- One trusted Express/TypeScript backend modular monolith; no MVP microservices.
+- Server-derived ownership; never trust a client-supplied uid.
+- No generic model access to Firestore or unrestricted external tools.
+- Existing Quizare challenge scoring, answer-key protection, result finalisation, moderation and role separation remain authoritative.
+- Existing Quizare progression ledger remains competition progression. UPSHIFT advancement is a separate domain and must not reuse quiz points, leaderboards or quiz milestone semantics as its source of truth.
+- Existing Firestore default-deny posture remains intact.
+- Existing routes, deep links, account recovery, verified-user requirements and specialist workspace permissions remain compatible.
+
+### 31.4 Recommended first code increments
+
+**Increment A — navigation and shell compatibility**
+1. Create a feature branch from the latest inspected main after reconciling the user's local state.
+2. Extend AppView and app-routing.ts with explicit UPSHIFT destinations.
+3. Add route tests before page changes.
+4. Implement the four-destination navigation and account/workspace access.
+5. Add lazy-loaded route shells with meaningful empty states; no dead buttons or fake progress.
+6. Re-run route, auth, specialist-workspace and responsive tests.
+
+**Increment B — first persisted advancement slice**
+1. Add a private advancement profile with schema version.
+2. Add goal lifecycle and one-primary-active-goal constraint.
+3. Add user-approved plan/action records.
+4. Add owner-scoped authenticated API and repositories.
+5. Build Today from persisted records, with one explainable next action.
+6. Add cross-user and state-transition tests.
+
+**Increment C — opportunity and offer core**
+1. Add opportunity brief and research provenance.
+2. Add immutable offer versions.
+3. Add sample artifact metadata and review records.
+4. Add user-led market-test records and feedback.
+5. Add the evidence projection only as a read model referencing authoritative sources.
+6. Keep pharmacy starter content/configuration separate and gated by manual validation.
+
+**Increment D — assistance and learning**
+1. Add contextual Coach with read-only approved context.
+2. Add durable bounded AI work items for Research, Creation and Review.
+3. Add usage/cost, approval, retry, cancellation and provenance controls.
+4. Add a small targeted Learn path with a real Do This Now action.
+5. Preserve manual work paths when AI services fail.
+
+### 31.5 Test ownership by layer
+
+- Pure lifecycle and schema rules: **backend/src/domain/*.test.ts** using the existing Node test conventions.
+- API route/validation behaviour: **backend/src/app.test.ts** and targeted route tests using Supertest.
+- Authenticated ownership and cross-user access: emulator authorization tests consistent with **backend/src/authz.emulator.test.ts**.
+- Browser Firestore access: **firestore.rules.test.ts** and **tests/firestore.rules.emulator.test.ts**; preserve global default deny.
+- Frontend route/state behaviour: Vitest and **src/domain/app-routing.spec.ts**.
+- User journey and role compatibility: existing Playwright E2E suites, extended for UPSHIFT.
+- Release: existing lint, unit, rules, authz, typecheck, build, recovery and acceptance-sweep gates.
+
+---
+
+## 32. Execution documents and immediate operating sequence
+
+These documents are the working execution instruments under this blueprint:
+
+| Document | Purpose |
+|---|---|
+| [Pharmacy Pilot Playbook](./UPSHIFT_PHARMACY_PILOT_PLAYBOOK.md) | Buyer/provider interviews, minimum data, manual diagnostic, scope, quality gates and pilot scorecard |
+| [First Release Screen Specification](./UPSHIFT_FIRST_RELEASE_SCREEN_SPEC.md) | Navigation, routes, onboarding, Today, Learn, Build, Coach, Challenges and exact screen/file acceptance criteria |
+| [UPSHIFT Integration Blueprint](./UPSHIFT_INTEGRATION_BLUEPRINT.md) | Accepted decisions, architecture, data/API contracts, delivery roadmap and source of truth |
+
+### 32.1 What proceeds in parallel
+
+The industry-neutral application shell, route compatibility, advancement foundation and generic opportunity/offer data contracts can be designed and implemented without asserting pharmacy demand. The manual pharmacy discovery and service-method validation should proceed in parallel.
+
+Pharmacy-specific inventory analytics, templates, automated expiry/reorder logic, data imports and any operational integration remain gated on the pilot validation and professional/regulatory review.
+
+### 32.2 Immediate next engineering milestone
+
+The recommended first code milestone is **UPSHIFT shell and route foundation**, not the AI workforce and not the pharmacy inventory workflow.
+
+It should:
+- Add Today, Learn, Build and Challenges route/view identities.
+- Preserve all existing Quizare routes and access checks.
+- Rework learner navigation while keeping specialist workspaces reachable.
+- Add real empty/onboarding states and lazy-load feature areas.
+- Avoid introducing new production collections or external AI/cloud dependencies in this first increment.
+- Keep the existing brand/payment configuration untouched except for a separately accepted identity milestone.
+- Pass route tests, existing role/auth checks, responsive tests, full frontend lint/test/build and the existing backend/security baseline.
+
+After this milestone, implement the first persisted advancement profile/goal slice. The product must never look complete before its underlying state and journey actually work.
+
