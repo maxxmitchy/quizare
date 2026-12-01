@@ -4,6 +4,7 @@ import {
   calculateProfileCompleteness,
   isValidActionTransition,
   isValidAdvancementTransition,
+  isValidMilestoneTransition,
   validateAdvancementActionInput,
   validateAdvancementGoalInput,
   validateAdvancementGoalPatch,
@@ -132,7 +133,9 @@ describe("UPSHIFT plan and action validation", () => {
   it("validates evidence as references rather than copied source content", () => {
     const result = validateEvidenceReferences([{ sourceSystem: "quizare", resourceType: "challenge_result", resourceId: "result_123", label: "Verified result" }]);
     assert.equal(result.ok, true);
+    if (result.ok) assert.equal(result.value[0].provenance, "user_reported");
     assert.equal(validateEvidenceReferences([{ sourceSystem: "quizare", resourceType: "result", resourceId: "r", payload: { score: 100 } }]).ok, false);
+    assert.equal(validateEvidenceReferences([{ sourceSystem: "quizare", resourceType: "result", resourceId: "r", provenance: "independently_verified" }]).ok, false);
     assert.deepEqual(validateEvidenceReferences(undefined), { ok: true, value: [] });
   });
 });
@@ -146,6 +149,15 @@ describe("UPSHIFT lifecycle transition rules", () => {
     assert.equal(isValidAdvancementTransition("achieved", "active"), false);
     assert.equal(isValidAdvancementTransition("abandoned", "active"), false);
     assert.equal(isValidAdvancementTransition("draft", "achieved"), false);
+  });
+
+
+  it("allows only current-plan milestone transitions", () => {
+    assert.equal(isValidMilestoneTransition("not_started", "in_progress"), true);
+    assert.equal(isValidMilestoneTransition("not_started", "achieved"), true);
+    assert.equal(isValidMilestoneTransition("in_progress", "achieved"), true);
+    assert.equal(isValidMilestoneTransition("achieved", "in_progress"), false);
+    assert.equal(isValidMilestoneTransition("superseded", "achieved"), false);
   });
 
   it("requires actions to be accepted before they can start or finish", () => {
