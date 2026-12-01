@@ -7,6 +7,12 @@ export interface RouteLocation {
 
 const STATIC_ROUTES: Record<string, AppView> = {
   "/": "home",
+  "/today": "home",
+  "/learn": "learn",
+  "/build": "build",
+  "/coach": "coach",
+  "/challenges": "discover",
+  // Legacy route retained for existing bookmarks and shared links.
   "/discover": "discover",
   "/creator": "create",
   "/review": "review",
@@ -33,15 +39,18 @@ export function resolveRoute(pathname: string): RouteLocation {
 export function buildRoute(view: AppView, quizId = ""): string {
   switch (view) {
     case "home": return "/";
-    case "discover": return "/discover";
+    case "learn": return "/learn";
+    case "build": return "/build";
+    case "coach": return "/coach";
+    case "discover": return "/challenges";
     case "create": return "/creator";
     case "review": return "/review";
     case "dashboard": return "/dashboard";
     case "profile": return "/profile";
     case "admin": return "/admin";
-    case "quiz-details": return quizId ? `/quizzes/${encodeURIComponent(quizId)}` : "/discover";
-    case "live-arena": return quizId ? `/quizzes/${encodeURIComponent(quizId)}/live` : "/discover";
-    case "results": return quizId ? `/quizzes/${encodeURIComponent(quizId)}/results` : "/discover";
+    case "quiz-details": return quizId ? `/quizzes/${encodeURIComponent(quizId)}` : "/challenges";
+    case "live-arena": return quizId ? `/quizzes/${encodeURIComponent(quizId)}/live` : "/challenges";
+    case "results": return quizId ? `/quizzes/${encodeURIComponent(quizId)}/results` : "/challenges";
   }
 }
 
