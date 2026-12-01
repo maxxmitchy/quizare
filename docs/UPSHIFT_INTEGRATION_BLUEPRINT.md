@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 **Prepared:** 1 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -101,6 +101,44 @@ Explicit constraints:
 - Do not autonomously publish content, contact prospects, spend money, accept terms or execute financial transactions.
 - Do not build a marketplace, full CRM, payment system or automated outbound engine as part of this first wedge.
 - The initial audience, offer type and first distribution channel remain open decisions; they must be jointly accepted before the corresponding implementation scope is fixed.
+
+### 0.2.2 Accepted initial user and offer model
+
+**Decision ID: DEC-002 · Status: Jointly accepted · Date: 1 December 2026**
+
+The initial UPSHIFT user is an **experienced professional or knowledge worker who has demonstrable expertise, practical experience or a record of solving real problems, but has not yet packaged that capability into a clear independent offer.**
+
+The person may be employed, self-employed or between roles. They do not need to have run a business, built an audience or sold consulting before. They must, however, be able to point to credible experience, work, knowledge or results from which a useful offer could be developed.
+
+The first offer model is a **productised service or scoped consulting offer**.
+
+A productised service/consulting offer must be made concrete through:
+- A defined customer or audience.
+- A specific problem or job to be done.
+- A clear outcome the provider can reasonably help deliver.
+- A defined scope and explicit exclusions.
+- Tangible deliverables.
+- A repeatable process or engagement structure.
+- A realistic delivery timeframe and capacity requirement.
+- A pricing hypothesis with assumptions, not an invented market rate.
+- Credible proof, examples or a sample deliverable.
+- A practical way to test buyer interest and collect feedback.
+
+This choice is intended to shorten the distance between existing expertise and a real market test. It lets the user sell a defined result or body of professional work without first building a large audience, producing a full course or developing a standalone digital product. It also gives Coach and the Research, Creation and Review workers tangible work to support.
+
+The initial user is not defined as:
+- A complete beginner who has no relevant skill or experience and expects UPSHIFT to create a business for them.
+- Someone seeking guaranteed or passive income without doing work or testing demand.
+- Someone whose first objective is to become an influencer or grow followers.
+- Someone who only wants generic AI-generated content without a defined customer problem.
+
+This does not exclude beginners from the long-term product. It defines where the first product journey will focus.
+
+Still open for a subsequent joint decision:
+- The first professional vertical or cohort.
+- The specific buyer/customer segment and problem within that vertical.
+- The first market-test channel and geography.
+- The first service category and its delivery constraints.
 
 ### 0.3 What each reference contributes
 
@@ -1263,10 +1301,10 @@ It should include:
 - One primary active opportunity goal and an approved plan.
 - A Today command centre with a prioritised next action.
 - A Coach foundation for discovery, reasoning, planning and review.
-- One guided path from a user's existing capability to a market-testable offer.
+- One guided path for an experienced professional to turn existing expertise into a scoped, productised service or consulting offer that can be tested with a real buyer.
 - Bounded AI Workforce tasks for Research, Creation and Review, integrated into that path and subject to user approval.
 - A targeted, Primer-inspired learning experience for capability gaps encountered during the journey.
-- A Build workspace for the offer brief, sample deliverable and related artifacts, including drafts and versions.
+- A Build workspace for the productised service/consulting brief, defined deliverables, sample proof-of-work and related artifacts, including drafts and versions.
 - A user-led market test and a way to record feedback and opportunity signals.
 - Verified Quizare challenge results linked to advancement evidence where relevant.
 - Basic evidence/progress review and honest outcome provenance.
@@ -1294,28 +1332,34 @@ Do not build these as part of the first integration:
 
 ### 13.3 Opportunity and income creation — core initial use case
 
-Opportunity and income creation is the initial market wedge, not a distant add-on. The first release should support a guided, evidence-aware workflow for turning a user's existing capability into something that can be taken to market.
+The first commercial workflow is designed for an experienced professional packaging existing expertise as a **productised service or scoped consulting offer**.
 
-The first workflow may include:
-- Capability and experience discovery.
-- Audience and problem definition.
-- Research into demand signals, alternatives and competing solutions.
-- Offer positioning, scope, deliverables and differentiators.
-- A pricing hypothesis with assumptions, not an authoritative market price.
-- A sample deliverable or proof-of-work artifact.
-- A clear offer brief and a market-facing draft asset.
-- A user-led test plan and feedback record.
-- A Coach review that recommends whether to refine, reposition, continue or stop.
+The workflow should guide the user through:
+- Identifying credible capabilities from experience, work samples and outcomes.
+- Selecting a customer segment with a problem the user can plausibly solve.
+- Researching the problem, alternatives, existing providers and available demand signals.
+- Defining a specific, deliverable outcome.
+- Setting scope, exclusions, tangible outputs, process and delivery time.
+- Forming a pricing hypothesis with transparent assumptions.
+- Creating a sample deliverable or proof-of-work artifact.
+- Preparing a clear offer brief and a relevant market-facing draft asset.
+- Getting the offer reviewed against evidence, feasibility and clarity.
+- Designing and conducting a user-led test, then recording buyer feedback and opportunity signals.
 
-The specific audience, offer format and initial distribution channel remain open until jointly accepted.
+The first offer is not a vague promise to "help businesses grow" or a generic list of skills. It must state who it helps, which problem it addresses, what the customer receives, what is outside scope and how delivery works.
+
+The first offer should be small enough to deliver responsibly and specific enough for a potential buyer to understand and evaluate.
 
 Explicitly defer:
+- Digital products, courses or memberships as the default first monetisation model.
+- Influencer-first or follower-growth strategies as the default first journey.
 - Public marketplace or job board.
 - Full CRM and sales pipeline.
 - Automated social publishing or prospect outreach.
 - Autonomous customer conversations.
 - Checkout, escrow, invoicing, tax, payment collection or payout execution.
-- Claims that UPSHIFT can guarantee income, followers, clients or employment.
+
+These models may be considered later if actual user evidence supports them. They are not required to prove the initial wedge.
 
 A user-reported enquiry, sale or revenue amount must be labelled as self-reported unless independently verified by an appropriate source.
 
@@ -1330,7 +1374,8 @@ Each phase must be a separately testable delivery. A phase is not complete becau
 Work:
 - Maintain UPSHIFT as the overarching product and Quizare as the only implementation repository.
 - Record the accepted opportunity/income-creation wedge.
-- Jointly define the initial audience, first offer format and first user-led market-test channel before those parts are implemented.
+- Apply DEC-002's accepted experienced-professional persona and productised service/consulting offer model.
+- Jointly select the first professional vertical, buyer/customer segment, problem and market-test channel before building vertical-specific content or workflows.
 - Capture the current Quizare source commit and quality baseline.
 - Identify protected Quizare routes, roles, data and operational behaviour.
 - Define the first complete user journey and acceptance criteria.
@@ -1341,6 +1386,7 @@ Acceptance:
 - Quizare is the only implementation repository.
 - No Primer repository, database, account or runtime integration is in scope.
 - The initial wedge is opportunity and income creation through marketable value.
+- The initial user persona and productised service/consulting offer model match DEC-002.
 - Quizare's existing quality baseline is recorded.
 - No production data or configuration has changed.
 - The first implementation increment is jointly accepted before coding.
@@ -1438,15 +1484,16 @@ Acceptance:
 
 Work:
 - Define offer, project and artifact contracts after the audience and offer format are accepted.
-- Build an offer workspace with audience/problem, proposed outcome, scope, deliverables, differentiation, evidence and assumptions.
-- Support a pricing hypothesis with explicit assumptions.
+- Build an offer workspace for productised services/consulting with buyer segment, problem, promised outcome, scope, exclusions, deliverables, method, timeframe, capacity, proof, differentiation and assumptions.
+- Support a pricing hypothesis with explicit assumptions and currency/context.
 - Add sample deliverables and proof-of-work artifacts.
 - Preserve drafts, versions and review history.
 - Add self-review criteria and private-by-default portfolio controls.
 - Connect offer artifacts to advancement actions and evidence.
 
 Acceptance:
-- A user can create and edit an offer brief.
+- A user can create and edit a productised service/consulting offer brief.
+- The offer identifies its buyer, problem, outcome, scope, deliverables, exclusions and delivery approach.
 - Offer claims and evidence are distinguishable.
 - Artifact revisions are retained.
 - A sample deliverable can be saved and revisited.
@@ -1540,9 +1587,9 @@ Acceptance:
 
 The first complete UPSHIFT journey should prove the accepted opportunity/income-creation wedge:
 
-**A professional has useful knowledge, skills or experience and wants to turn them into a marketable offer, test whether a real audience values it and learn what to do next.**
+**An experienced professional or knowledge worker has demonstrable expertise but no clearly packaged independent offer. They want to turn that expertise into a scoped productised service or consulting offer, test it with potential buyers and learn what to do next.**
 
-The initial audience, specific offer format and first distribution channel are still joint decisions. The journey below defines the product capability without silently choosing those details.
+The persona and initial offer model are fixed by DEC-002. The first professional vertical, specific buyer/customer segment, problem and market-test channel remain joint decisions. The first workflow must not pretend those market choices have already been validated.
 
 1. The person signs in through Quizare.
 2. UPSHIFT gathers a concise profile of their skills, experience, proof, interests and constraints.
@@ -1550,7 +1597,7 @@ The initial audience, specific offer format and first distribution channel are s
 4. Coach helps the user form an audience/problem hypothesis and clearly labels assumptions.
 5. The Research worker produces a source-linked brief on the audience, problem, alternatives and available demand signals, including uncertainties.
 6. Learn recommends a short lesson only where a relevant capability gap has been identified.
-7. The user and Coach shape a testable offer with a defined outcome, scope, deliverables, differentiators and pricing hypothesis.
+7. The user and Coach shape a productised service/consulting offer with a defined buyer, problem, outcome, scope, exclusions, deliverables, method, timeframe, differentiators and pricing hypothesis.
 8. The Creation worker drafts the agreed offer assets or sample deliverable. The user remains the decision-maker and editor.
 9. The Review worker checks clarity, evidence, feasibility and unsupported claims against an explicit rubric.
 10. Build retains the offer, drafts, sample work and versions.
@@ -1558,7 +1605,7 @@ The initial audience, specific offer format and first distribution channel are s
 12. The user records feedback and any opportunity signals with their provenance.
 13. Coach reviews what happened and helps the user decide whether to refine, reposition, continue or stop.
 
-The first success criterion is a **reviewed, market-testable offer plus a completed user-led test and a record of what was learned**. A sale is a valuable possible outcome, not a promised or fabricated acceptance condition.
+The first success criterion is a **reviewed, scoped productised service/consulting offer plus a completed user-led test and a record of what was learned**. A sale is a valuable possible outcome, not a promised or fabricated acceptance condition.
 
 The first journey does not require a public marketplace, full CRM, automated outreach, autonomous publishing, payment processing or a large agent network.
 
@@ -1723,8 +1770,10 @@ At every major milestone, verify:
 | Product being built | UPSHIFT |
 | Implementation repository | Quizare only |
 | Product relationship | Evolve Quizare into the foundation of UPSHIFT |
-| Initial market wedge | Opportunity and income creation from users' existing knowledge, skills and experience |
-| First measurable market result | A reviewed, market-testable offer, a user-led test and recorded evidence/feedback—not a promised sale |
+| Initial market wedge (DEC-001) | Opportunity and income creation from users' existing knowledge, skills and experience |
+| Initial target persona (DEC-002) | Experienced professionals and knowledge workers with demonstrable expertise but no clearly packaged independent offer |
+| First offer model (DEC-002) | Productised service or scoped consulting offer |
+| First measurable market result | A reviewed, scoped offer, a user-led test and recorded evidence/feedback—not a promised sale |
 | Google Primer | Product-design precedent for microlearning and actionable learning |
 | `maxxmitchy/Primer` | Read-only conceptual/reference prototype; not an integration target |
 | Repository merge | Not in scope |
@@ -1741,21 +1790,20 @@ At every major milestone, verify:
 ### 19.2 Decisions requiring joint acceptance before their implementation phase
 
 1. Final UPSHIFT name, trademark/domain status and public positioning.
-2. **Initial target audience:** which professional segment has the most urgent and testable problem.
-3. **First offer type:** service/consulting, productised service, digital product, educational/content offer or another defined path.
-4. **First audience/problem pair:** the specific people the user will serve and the problem they may pay to solve.
-5. **First distribution/market-test channel:** how a user will responsibly test the offer.
-6. Exact Today experience and onboarding questions.
-7. Primary navigation and Coach interaction model.
-8. First curated learning path and lesson content governance for the chosen journey.
-9. Offer, artifact and review requirements in Build.
-10. Advancement profile, goal and evidence semantics.
-11. Coach memory/retention controls and model/provider.
-12. AI Workforce task permissions, approval points and budget limits.
-13. Portfolio sharing and verification policy.
-14. Pilot audience, geography and commercial validation assumptions.
+2. **First professional vertical/cohort:** which profession or group should be the first concentrated pilot.
+3. **Specific buyer/customer segment and problem:** who that professional will serve and which painful, testable problem the offer addresses.
+4. **First market-test channel and geography:** how the user can responsibly reach and learn from prospective buyers.
+5. Exact Today experience and onboarding questions.
+6. Primary navigation and Coach interaction model.
+7. First curated learning path and lesson content governance for the selected professional vertical and offer journey.
+8. Detailed offer, artifact and review requirements in Build.
+9. Advancement profile, goal and evidence semantics.
+10. Coach memory/retention controls and model/provider.
+11. AI Workforce task permissions, approval points and budget limits.
+12. Portfolio sharing and verification policy.
+13. Pilot cohort, success thresholds and commercial validation assumptions.
 
-The initial market wedge (opportunity/income creation) is accepted. The audience, offer format and channel are not yet selected. Do not silently treat any of them as accepted.
+DEC-001 and DEC-002 are accepted. Do not reopen the overall market wedge, initial persona or first offer model unless new evidence justifies a formal decision review. The specific professional vertical, buyer/problem pair and market-test channel remain open.
 
 ## 20. Definition of done for UPSHIFT on Quizare
 
@@ -1887,6 +1935,7 @@ As of 1 December 2026, the following direction is accepted:
 - `maxxmitchy/Primer` is a read-only conceptual/reference prototype, not a repository to merge, repair, migrate or maintain for this project.
 - Learning is one capability within UPSHIFT; it does not replace the Coach, AI Workforce, advancement, Build, Challenges or outcomes vision.
 - DEC-001: the initial market wedge is opportunity and income creation from existing professional knowledge, skills and experience, with the first measurable result being a reviewed, market-testable offer and a user-led test that records evidence/feedback—not guaranteed revenue.
+- DEC-002: the initial user is an experienced professional/knowledge worker with demonstrable expertise but no clearly packaged independent offer; the first offer model is a productised service or scoped consulting offer. The first professional vertical, buyer/problem pair and market-test channel remain open.
 - The first target audience, offer type and distribution/market-test channel remain open and require joint acceptance.
 - Material future decisions and progress updates follow the joint acceptance protocol in this section.
 
@@ -1897,5 +1946,6 @@ As of 1 December 2026, the following direction is accepted:
 | 1 Dec 2026 | Confirmed UPSHIFT as the overarching product and Quizare as the sole implementation repository; clarified Primer references are inspiration only | Jointly accepted |
 | 1 Dec 2026 | Captured Quizare baseline at `cfbfc64cddc6c1be816f98f2dec866f233cff508`; frontend, rules, backend, recovery drill and production build checks passed | Verified baseline |
 | 1 Dec 2026 | DEC-001: selected opportunity and income creation from existing professional knowledge, skills and experience as the initial UPSHIFT market wedge; first result is a reviewed market-testable offer plus user-led test evidence, not a guaranteed sale | Jointly accepted |
+| 1 Dec 2026 | DEC-002: selected experienced professionals/knowledge workers with demonstrable expertise but no packaged independent offer as the initial user; selected productised service/scoped consulting as the first offer model | Jointly accepted |
 
 
