@@ -89,10 +89,15 @@ export const QUIZ_INTER_QUESTION_ALLOWANCE_SECONDS = 3;
 
 export function calculateQuizDurationSeconds(questionTimerValues: unknown[], competitionDefault: unknown): number {
   if (questionTimerValues.length === 0) throw new Error("A quiz must contain at least one question.");
-  return questionTimerValues.reduce(
-    (total, timer) => total + resolveQuestionTimerSeconds(timer, competitionDefault) + QUIZ_INTER_QUESTION_ALLOWANCE_SECONDS,
+  const responseTimeSeconds = questionTimerValues.reduce(
+    (total, timer) => total + resolveQuestionTimerSeconds(timer, competitionDefault),
     0,
   );
+  // Each non-final question gets a 1s reveal plus 2s transition; the final
+  // answer still gets its 1s reveal but has no following-question transition.
+  return responseTimeSeconds
+    + Math.max(0, questionTimerValues.length - 1) * QUIZ_INTER_QUESTION_ALLOWANCE_SECONDS
+    + 1;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
