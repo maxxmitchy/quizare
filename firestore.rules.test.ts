@@ -175,3 +175,18 @@ test('Dispute cases and immutable decision history are backend-only', () => {
   assert.match(disputeBlock, /allow read, write: if false;/);
   assert.match(disputeBlock, /match \/decisions\/\{decisionId\} \{\s*allow read, write: if false;/);
 });
+
+
+test('UPSHIFT advancement collections inherit Firestore default-deny and are accessed through the trusted API', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  assert.match(rules, /match \/\{document=\*\*\} \{\s*allow read, write: if false;/);
+  for (const collection of [
+    'advancement_profiles',
+    'advancement_goals',
+    'advancement_plans',
+    'advancement_actions',
+    'advancement_milestones',
+  ]) {
+    assert.doesNotMatch(rules, new RegExp('match \\/' + collection + '\\/'));
+  }
+});
