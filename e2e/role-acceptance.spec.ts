@@ -289,8 +289,13 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     }
     await navigate(reviewerSession.page, 'Governance');
     await expect(reviewerSession.page.getByRole('heading', { name: 'Canonical question operations' })).toBeVisible();
-    await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
-    await reviewerSession.page.getByRole('button', { name: 'Open review', exact: true }).first().click();
+    // Other viewport projects share the Firestore emulator and can populate
+    // the queue concurrently. Open this test's own row, never the first row.
+    const ownMasterQuestionRow = reviewerSession.page.locator('article').filter({
+      has: reviewerSession.page.getByText(masterQuestionStem, { exact: true }),
+    });
+    await expect(ownMasterQuestionRow).toHaveCount(1);
+    await ownMasterQuestionRow.getByRole('button', { name: 'Open review', exact: true }).click();
     await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
     await expect(reviewerSession.page.getByRole('heading', { name: 'Your independent answer' })).toBeVisible();
     await reviewerSession.page.getByLabel('Select option A').check();
@@ -437,7 +442,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await participantSession.page.getByLabel('Search challenges').fill(title);
     await participantSession.page.getByRole('button', { name: `Open ${title}` }).click();
     await navigate(participantSession.page, 'Rankings');
-    await expect(participantSession.page.getByRole('heading', { name: 'Your competition result' })).toBeVisible();
+    await expect(participantSession.page.getByRole('heading', { name: 'Your challenge result' })).toBeVisible();
     await expect(participantSession.page.getByText(/human FairPlay review/i)).toBeVisible();
     const appealNote = participantSession.page.getByPlaceholder('Explain any circumstances the moderator should consider…');
     await appealNote.fill('I experienced an unstable connection during the timed attempt; please review the session context.');
