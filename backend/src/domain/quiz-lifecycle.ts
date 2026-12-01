@@ -81,6 +81,20 @@ export function resolveQuestionTimerSeconds(questionOverride: unknown, competiti
   return Math.min(60, Math.max(5, Number.isFinite(candidate) ? candidate : 15));
 }
 
+/** Each question receives its configured response time plus the 1s answer reveal
+ * and 2s inter-question transition. The overall quiz deadline is anchored to
+ * the scheduled start, not to when an individual participant enters.
+ */
+export const QUIZ_INTER_QUESTION_ALLOWANCE_SECONDS = 3;
+
+export function calculateQuizDurationSeconds(questionTimerValues: unknown[], competitionDefault: unknown): number {
+  if (questionTimerValues.length === 0) throw new Error("A quiz must contain at least one question.");
+  return questionTimerValues.reduce(
+    (total, timer) => total + resolveQuestionTimerSeconds(timer, competitionDefault) + QUIZ_INTER_QUESTION_ALLOWANCE_SECONDS,
+    0,
+  );
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value: unknown, min: number, max: number): value is string =>
