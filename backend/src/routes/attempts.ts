@@ -224,7 +224,6 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
     if (attempt.status !== "IN_PROGRESS") return res.json({ complete: true, status: attempt.status, quizEndsAtMs: attempt.quizEndsAtMs });
     const quizEndsAtMs = Number(attempt.quizEndsAtMs);
     if (Number.isFinite(quizEndsAtMs) && Date.now() >= quizEndsAtMs) {
-      const quizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
       const now = Date.now();
       await adminDb.runTransaction(async (tx) => {
         const current = await tx.get(attemptRef);
