@@ -249,7 +249,7 @@ Account settings, membership, privacy and data controls remain accessible from t
 
 ### 2.2 Navigation rules
 
-- The root route should become the UPSHIFT Today experience after the shell migration.
+- The root route should become the UPSHIFT Today experience after the shell evolves.
 - Add stable routes for Learn and Build.
 - Introduce a Challenges destination that reuses the existing Quizare discovery, quiz detail, live arena and result routes.
 - Preserve existing quiz-specific URLs and deep links.
@@ -1736,30 +1736,6 @@ Proceed in this order, with each product decision passing the joint acceptance p
 **Quizare is the foundation. UPSHIFT is the ambition. Primer is an inspiration—not the destination.**
 
 The engineering objective is not to merge two applications or reproduce an old learning app. It is to build one coherent platform that helps people make progress by combining coaching, learning, practical execution, trusted assessment and bounded AI work.
-
-
-
-Do these in order:
-
-1. **Freeze this integration direction.** No feature implementation should contradict the repository, identity, domain or migration decisions in this document.
-2. **Run Phase 0 as a read-only audit.** Produce the exact Primer collection/data inventory and Quizare target inventory.
-3. **Capture the current Quizare test and production baseline.** Retain outputs and SHAs.
-4. **Define and test the canonical account-linking contract.** Do not start bulk migration before this is proven.
-5. **Design the first Today + one goal + one learning path + one project vertical slice.**
-6. **Implement the UPSHIFT shell and advancement foundation in Quizare.**
-7. **Integrate Primer learning and project capabilities in small, testable modules.**
-8. **Connect Quizare's authoritative results to the advancement evidence model.**
-9. **Evolve the Coach and then add bounded AI workers.**
-10. **Run a controlled pilot before expanding studios, integrations or monetisation.**
-
-### Final engineering principle
-
-**Do not merge two applications. Integrate the capabilities that make one product more valuable.**
-
-Quizare is the foundation because it already provides the central application, identity direction, trusted assessment engine and governance infrastructure. Primer contributes the learning, practical development and competency capabilities. UPSHIFT adds the intelligence that connects ambition, learning, execution and outcomes.
-
-The engineering objective is not to make Quizare bigger. It is to make every retained capability serve the same user journey.
-
 
 ## 22. Joint product decision and progress protocol
 
