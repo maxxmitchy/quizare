@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.0  
+**Version:** 1.8.1  
 **Prepared:** 1 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -267,7 +267,7 @@ Under accepted DEC-003, the pharmacy example journey is:
 8. They record actual objections, requests, willingness to pay, paid pilot commitments and the results of any completed pilot.
 9. Coach helps them decide whether to refine the offer, change the buyer/problem, improve the delivery method or stop pursuing the hypothesis.
 
-This example does not authorise pharmacy-specific product implementation before DEC-003 and the relevant validation gates are accepted.
+This example does not authorise pharmacy-specific product implementation until the buyer-demand, data-sufficiency, provider-delivery and professional/regulatory validation gates are complete.
 
 #### Accepted initial MVP capability boundary
 
@@ -2310,6 +2310,7 @@ As of 1 December 2026, the following direction is accepted:
 | 1 Dec 2026 | Created `docs/UPSHIFT_FIRST_RELEASE_SCREEN_SPEC.md` with navigation, legacy-route compatibility, first session, Today/Learn/Build/Coach/Challenges flows and code-level acceptance criteria | UX specification created |
 | 1 Dec 2026 | Verified current Quizare route, shell, API request, auth middleware, route registration, Firestore and test patterns; recorded exact integration map and first increment sequence in sections 31–32 | Architecture inspection recorded |
 | 1 Dec 2026 | Reviewed current NAFDAC GSDP 2024, unwholesome-medicines handling guideline 2024, PCN premises guideline 2025 and Nigeria Data Protection Act 2023; restricted the pharmacy service to an analysis-only advisory snapshot and documented data/operational boundaries | Regulatory scope updated |
+| 1 Dec 2026 | Finalised execution-document links and corrected the pilot copy to consistently describe an advisory analysis snapshot, never an operational stock-control tool | Documentation aligned; playbook commit `973ba08c6d2fc9e293bf48b583bbeeafe3a9d7fc` |
 
 ### 22.8 Delegated planning authority
 
