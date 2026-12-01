@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Prepared:** 1 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -63,6 +63,44 @@ The platform should help a user move through a connected cycle:
 > Understand the goal → decide what matters → learn what is needed → practise → do useful work → review evidence → improve the next decision.
 
 UPSHIFT is not primarily a course catalogue, quiz application, generic chatbot, social network, CRM, freelancer marketplace or collection of autonomous agents. It may contain capabilities from several of those categories, but those capabilities must serve the same advancement journey.
+
+### 0.2.1 Accepted initial market wedge — opportunity and income creation
+
+**Decision ID: DEC-001 · Status: Jointly accepted · Date: 1 December 2026**
+
+The first market wedge for UPSHIFT is **helping professionals turn existing knowledge, skills and experience into marketable value, then create and test opportunities to earn income from that value.**
+
+This is the first use case through which we will prove the wider UPSHIFT proposition. It does not narrow the long-term product to freelancing, content creation, social media, digital products or any single business model.
+
+The intended user journey is:
+
+1. Understand what the user knows, can do, has done and is credibly positioned to offer.
+2. Identify a specific audience and a problem the user may be able to solve.
+3. Research whether the problem, audience and proposed value have credible demand signals.
+4. Shape a clear, realistic and testable offer.
+5. Learn any important capability gaps that block delivery or positioning.
+6. Produce the assets and sample work needed to communicate and deliver the offer.
+7. Review the offer and its claims before the user takes it to market.
+8. Let the user conduct a deliberate market test and record actual feedback.
+9. Use Coach to interpret the evidence and decide what to improve next.
+
+The roles of the UPSHIFT capabilities in this journey are:
+
+- **Today and Advancement:** keep one prioritised opportunity goal, its milestones and next action visible.
+- **Coach:** help the user reason, choose a problem, plan, learn, review and adapt.
+- **AI Workforce:** provide bounded Research, Creation and Review work under user direction.
+- **Learn:** close relevant knowledge or execution gaps with concise, actionable learning.
+- **Build:** retain the offer, sample deliverables, working drafts, versions and evidence.
+- **Challenges:** remain available for relevant formal assessment or competition; it is not a mandatory step in every income-creation journey.
+
+The first measurable result is not a promise of income. It is a **market-testable offer supported by credible research, a useful deliverable or sample, a reviewed go-to-market asset and a user-led test that produces evidence or feedback.** Actual revenue, where it occurs, must be recorded with honest provenance and must not be inferred from activity.
+
+Explicit constraints:
+- Do not promise income, clients, customers, followers, employment or commercial success.
+- Do not equate AI-generated content with market demand or a validated business.
+- Do not autonomously publish content, contact prospects, spend money, accept terms or execute financial transactions.
+- Do not build a marketplace, full CRM, payment system or automated outbound engine as part of this first wedge.
+- The initial audience, offer type and first distribution channel remain open decisions; they must be jointly accepted before the corresponding implementation scope is fixed.
 
 ### 0.3 What each reference contributes
 
@@ -1215,20 +1253,25 @@ AI content is not automatically accurate, reviewed or independently verified. Re
 
 ### 13.1 Initial UPSHIFT release
 
-The first usable integrated release should include:
+The first usable release must support a coherent first opportunity-creation journey, not merely expose a collection of disconnected UPSHIFT screens.
 
-- UPSHIFT product identity and unified navigation.
-- Existing Quizare account and challenge experience.
-- Personal advancement profile.
-- One primary active goal.
-- Coach-proposed, user-approved advancement plan.
-- Today command centre.
-- Primer lesson player and a curated learning catalogue.
-- Resume and basic learning progress.
-- A small collection of practical projects using Primer's workbench model.
-- Verified Quizare challenge results linked to advancement evidence.
-- Basic evidence/progress review.
-- A lesson-aware Coach foundation, expanded only after its trust and cost controls are in place.
+It should include:
+
+- UPSHIFT product identity and the jointly accepted application navigation.
+- Existing Quizare account and challenge experience, preserved.
+- A private advancement profile covering relevant skills, experience, interests, constraints and ambitions.
+- One primary active opportunity goal and an approved plan.
+- A Today command centre with a prioritised next action.
+- A Coach foundation for discovery, reasoning, planning and review.
+- One guided path from a user's existing capability to a market-testable offer.
+- Bounded AI Workforce tasks for Research, Creation and Review, integrated into that path and subject to user approval.
+- A targeted, Primer-inspired learning experience for capability gaps encountered during the journey.
+- A Build workspace for the offer brief, sample deliverable and related artifacts, including drafts and versions.
+- A user-led market test and a way to record feedback and opportunity signals.
+- Verified Quizare challenge results linked to advancement evidence where relevant.
+- Basic evidence/progress review and honest outcome provenance.
+
+The first release does not need a large lesson catalogue, a large project catalogue or every possible opportunity workflow. It needs one valuable, end-to-end journey that works reliably.
 
 ### 13.2 Deliberately deferred
 
@@ -1249,25 +1292,32 @@ Do not build these as part of the first integration:
 - A full institutional marketplace.
 - Microservices and event streaming infrastructure.
 
-### 13.3 Income and influence features
+### 13.3 Opportunity and income creation — core initial use case
 
-Income and influence are important product outcomes, but they should be introduced as simple guided workflows after the core learning/build/evidence loop works.
+Opportunity and income creation is the initial market wedge, not a distant add-on. The first release should support a guided, evidence-aware workflow for turning a user's existing capability into something that can be taken to market.
 
-First versions may support:
+The first workflow may include:
+- Capability and experience discovery.
+- Audience and problem definition.
+- Research into demand signals, alternatives and competing solutions.
+- Offer positioning, scope, deliverables and differentiators.
+- A pricing hypothesis with assumptions, not an authoritative market price.
+- A sample deliverable or proof-of-work artifact.
+- A clear offer brief and a market-facing draft asset.
+- A user-led test plan and feedback record.
+- A Coach review that recommends whether to refine, reposition, continue or stop.
 
-- Content strategy and draft preparation.
-- Personal brand positioning.
-- Offer development.
-- Customer and market research.
-- Proposal creation.
-- Opportunity records.
-- User-reported commercial outcomes, clearly labelled as such.
+The specific audience, offer format and initial distribution channel remain open until jointly accepted.
 
-Do not build a public marketplace, full CRM or automated social distribution system just to support the initial commercial journey.
+Explicitly defer:
+- Public marketplace or job board.
+- Full CRM and sales pipeline.
+- Automated social publishing or prospect outreach.
+- Autonomous customer conversations.
+- Checkout, escrow, invoicing, tax, payment collection or payout execution.
+- Claims that UPSHIFT can guarantee income, followers, clients or employment.
 
-Do not promise users that UPSHIFT will generate income, clients, followers or employment.
-
----
+A user-reported enquiry, sale or revenue amount must be labelled as self-reported unless independently verified by an appropriate source.
 
 ## 14. Implementation roadmap and acceptance gates
 
@@ -1275,28 +1325,29 @@ Each phase must be a separately testable delivery. A phase is not complete becau
 
 ### Phase 0 — Joint product direction and Quizare baseline
 
-**Objective:** Keep both the product thesis and technical starting point explicit.
+**Objective:** Keep the UPSHIFT thesis, initial market wedge and technical starting point explicit.
 
 Work:
-- Agree the UPSHIFT product thesis, target user problem and role of Coach plus AI Workforce.
-- Agree the relationship between Quizare's existing capabilities and the new UPSHIFT experience.
-- Record Google Primer and `maxxmitchy/Primer` as references only.
-- Capture Quizare's current source commit and quality baseline.
+- Maintain UPSHIFT as the overarching product and Quizare as the only implementation repository.
+- Record the accepted opportunity/income-creation wedge.
+- Jointly define the initial audience, first offer format and first user-led market-test channel before those parts are implemented.
+- Capture the current Quizare source commit and quality baseline.
 - Identify protected Quizare routes, roles, data and operational behaviour.
-- Define the first complete user journey and the acceptance criteria for the first vertical slice.
+- Define the first complete user journey and acceptance criteria.
 - Record unresolved questions as proposals, not hidden implementation assumptions.
 
 Acceptance:
 - UPSHIFT remains the overarching product destination.
 - Quizare is the only implementation repository.
 - No Primer repository, database, account or runtime integration is in scope.
+- The initial wedge is opportunity and income creation through marketable value.
 - Quizare's existing quality baseline is recorded.
 - No production data or configuration has changed.
-- The first vertical slice is jointly accepted before implementation.
+- The first implementation increment is jointly accepted before coding.
 
 ### Phase 1 — UPSHIFT shell and Today experience
 
-**Objective:** Make the existing Quizare application feel like the coherent home for UPSHIFT without disrupting Challenges.
+**Objective:** Make the existing Quizare application the coherent home for UPSHIFT without disrupting Challenges.
 
 Work:
 - Update configurable brand metadata and user-facing product identity after brand decisions are accepted.
@@ -1304,7 +1355,7 @@ Work:
 - Make Today the personal advancement command centre.
 - Preserve existing quiz deep links and protected specialist workspaces.
 - Keep existing authentication, phone completion, verification and role checks.
-- Establish the design-token and responsive layout system for the wider product.
+- Establish the design-token and responsive layout system.
 - Establish a globally reachable Coach entry point when its first useful scope is accepted.
 
 Acceptance:
@@ -1316,37 +1367,61 @@ Acceptance:
 - No destination is a dead-end or placeholder control.
 - Existing Quizare quality gates pass.
 
-### Phase 2 — Advancement foundation
+### Phase 2 — Advancement foundation for opportunity goals
 
-**Objective:** Give UPSHIFT a reliable understanding of what the user is trying to achieve and what should happen next.
+**Objective:** Give UPSHIFT a reliable understanding of the user's capability, opportunity ambition and next action.
 
 Work:
 - Add the advancement profile domain and API.
+- Capture relevant skills, experience, interests, evidence, constraints and available effort.
 - Add goals, plans, actions and milestones.
 - Implement the one-primary-active-goal rule initially.
+- Support an opportunity goal with an observable outcome, such as testing one marketable offer.
 - Allow the user to inspect and edit Coach-proposed information.
 - Build Today with one prioritised next action and relevant context.
-- Add evidence references without copying source records.
+- Add evidence references without copying authoritative source records.
 
 Acceptance:
 - A user can create and edit their advancement profile.
 - A user can create, pause and complete goals through validated transitions.
 - Multiple active primary goals cannot be created accidentally.
 - Plans are versioned and require user approval before activation.
+- A market-test objective is distinguishable from a revenue outcome.
 - Today never invents progress or fabricates recommendations.
 - Private profile data is inaccessible to other users.
 
-### Phase 3 — Learn: the Primer-inspired learning experience
+### Phase 3 — UPSHIFT Coach foundation
 
-**Objective:** Make learning short, engaging, actionable and connected to the user's advancement goals.
+**Objective:** Give the user a useful thinking and planning partner before asking them to execute a market opportunity.
+
+Work:
+- Implement initial Ask and Plan modes, followed by Review where the required evidence exists.
+- Help the user articulate skills, experience and credible proof.
+- Guide the user through audience, problem and opportunity hypotheses without presenting guesses as facts.
+- Propose one prioritised plan and next action.
+- Add authorised access to the user's advancement profile and approved records.
+- Add source/context references and uncertainty handling.
+- Keep model invocation server-side and enforce basic rate/usage limits.
+
+Acceptance:
+- Coach distinguishes user-provided facts, evidence, assumptions and AI-generated hypotheses.
+- Coach explains why it recommends an audience/problem or next action.
+- Coach does not claim that an opportunity has demand without supporting evidence.
+- Consequential changes require user confirmation.
+- It cannot access another user's data.
+- AI unavailability does not break normal Quizare functionality.
+
+### Phase 4 — Learn: targeted, Primer-inspired capability development
+
+**Objective:** Teach the user what they need to know at the point it helps them create or deliver value.
 
 Work:
 - Define the UPSHIFT lesson content contract and supported activity types.
 - Build the lesson cover, card player, Quick Start, Mid-Lesson Activity and Do This Now patterns.
-- Build a first curated learning path with original, reviewed content.
+- Create a small, curated learning path relevant to the accepted first audience and offer journey.
 - Add resume, progress, bookmarks, notes and recap behaviour as accepted.
 - Add protected knowledge-check answer handling where required.
-- Connect lesson completion and practical actions to the advancement event model.
+- Connect lessons and practical actions to the advancement event model.
 
 Acceptance:
 - A user can discover and open a published lesson.
@@ -1355,38 +1430,65 @@ Acceptance:
 - Progress resumes correctly.
 - Bookmarks, notes and recaps belong to the correct user.
 - Lesson completion and practical actions emit validated, idempotent events.
-- Content is accessible at supported mobile and desktop widths.
-- At least one lesson ends in a useful action connected to the user's goal.
+- At least one lesson ends in a practical action that advances the offer journey.
 
-### Phase 4 — Build and portfolio
+### Phase 5 — Build: marketable offer and proof-of-work workspace
 
-**Objective:** Let users turn learning and ambition into useful work.
+**Objective:** Help the user turn a capability into a concrete offer and useful deliverables.
 
 Work:
-- Define project templates, project records and artifact contracts.
-- Build the first guided project and workbench experience.
-- Preserve artifact versioning and dependency snapshots.
-- Add self-review criteria.
-- Add private portfolio and explicit sharing controls.
-- Connect project outcomes to advancement actions and evidence.
+- Define offer, project and artifact contracts after the audience and offer format are accepted.
+- Build an offer workspace with audience/problem, proposed outcome, scope, deliverables, differentiation, evidence and assumptions.
+- Support a pricing hypothesis with explicit assumptions.
+- Add sample deliverables and proof-of-work artifacts.
+- Preserve drafts, versions and review history.
+- Add self-review criteria and private-by-default portfolio controls.
+- Connect offer artifacts to advancement actions and evidence.
 
 Acceptance:
-- Users can start a project and save drafts.
+- A user can create and edit an offer brief.
+- Offer claims and evidence are distinguishable.
 - Artifact revisions are retained.
-- Upstream changes reconcile dependent work.
-- Project completion is validated.
+- A sample deliverable can be saved and revisited.
 - Portfolio visibility is private by default.
 - Verification level and provenance are visible and accurate.
 
-### Phase 5 — Quizare challenge and evidence integration
+### Phase 6 — AI Workforce: Research, Creation and Review
 
-**Objective:** Connect existing trusted assessment outcomes to the wider advancement journey without changing the assessment engine.
+**Objective:** Turn Coach's approved plan into bounded, useful work.
+
+Start with three task types:
+- **Research:** gather relevant, source-linked information about the audience, problem, alternatives and demand signals.
+- **Creation:** draft offer documents, sample deliverables and market-facing assets using user-approved context.
+- **Review:** assess the offer and artifacts against a clear rubric, flag unsupported claims and identify gaps.
+
+Work:
+- Add work-item contracts, status, validation and approval records.
+- Save outputs as user-owned artifacts.
+- Add source provenance, cost, usage and retry controls.
+- Require user approval before generated artifacts become accepted work.
+- Require explicit user action for external publication, outreach or transactions.
+- Connect outputs to Build and advancement actions.
+
+Acceptance:
+- Work items are auditable and idempotent.
+- Users can inspect, edit, approve, reject or cancel work.
+- Research outputs preserve sources, dates where available and caveats.
+- Creation outputs are editable drafts, not automatically published content.
+- Review outputs identify the rubric, evidence and limitations.
+- No autonomous publishing, outreach, payments or account/role changes.
+- Usage and cost limits are enforced.
+
+### Phase 7 — Quizare Challenges and evidence integration
+
+**Objective:** Use Quizare's trusted assessment capability where it adds meaningful evidence to an advancement journey.
 
 Work:
 - Emit trusted assessment events from Quizare's finalised result lifecycle.
 - Link result references to relevant goals and capabilities.
 - Create a unified progress/evidence view.
 - Keep lesson practice distinct from official challenge results.
+- Do not force a quiz or competition into an opportunity journey where it adds no value.
 
 Acceptance:
 - Only server-finalised results create official challenge evidence.
@@ -1395,111 +1497,72 @@ Acceptance:
 - Existing creator/reviewer/moderator separation remains intact.
 - Existing scoring, result finalisation and leaderboard tests pass.
 
-### Phase 6 — UPSHIFT Coach
+### Phase 8 — User-led market validation and outcome loop
 
-**Objective:** Make Coach a genuinely useful guide across the product.
-
-Work:
-- Implement Ask, Plan, Learn and Review modes.
-- Add authorised access to profile, goal, learning, project and challenge context.
-- Add source/context references and uncertainty handling.
-- Allow Coach to propose plans, actions and reviews.
-- Add persistent, user-owned conversations with clear retention and deletion controls.
-- Keep model invocation server-side and enforce rate/usage limits.
-
-Acceptance:
-- Coach can explain learning content using its reviewed context.
-- Coach can recommend relevant actions based on the active goal.
-- Coach can review an artifact and explain its reasoning and limitations.
-- Consequential changes require user confirmation.
-- It cannot access another user's data.
-- AI unavailability does not break normal product functionality.
-
-### Phase 7 — Initial AI Workforce
-
-**Objective:** Move from advice to bounded, useful execution.
-
-Start with three task types:
-- Research.
-- Creation.
-- Review.
+**Objective:** Help the user test an offer in the real world, interpret feedback and decide what to do next.
 
 Work:
-- Add work-item contracts, status, validation and approval records.
-- Save outputs as user-owned artifacts.
-- Add cost, usage and retry controls.
-- Require approval for consequential external actions.
-- Connect outputs to Build and advancement actions.
+- Define a guided market-test plan appropriate to the jointly selected audience and channel.
+- Help the user prepare assets and actions, but keep external execution under user control.
+- Let the user record responses, objections, qualified conversations, proposals and commercial outcomes.
+- Distinguish self-reported, system-recorded and independently verified evidence.
+- Use Coach to review evidence and recommend refine, reposition, continue or stop.
+- Keep an audit trail of the goal and plan revisions.
 
 Acceptance:
-- Work items are auditable and idempotent.
-- Users can inspect, edit, approve, reject or cancel work.
-- Research outputs preserve sources and caveats.
-- Generated work can be edited by the user.
-- No autonomous publishing, outreach, payments or account/role changes.
-- Usage and cost limits are enforced.
-
-### Phase 8 — Opportunities and real-world outcomes
-
-**Objective:** Help users connect increased capability to meaningful opportunities and outcomes.
-
-Candidate capabilities:
-- Opportunity discovery and qualification.
-- Professional offer and service design.
-- Personal execution plans.
-- Outcome and revenue recording with explicit provenance.
-- Weekly Coach reviews.
-- Carefully scoped integrations where there is demonstrated user value.
-
-These are candidates requiring their own product decisions; they are not an automatic commitment to build a marketplace, CRM or social network.
-
-Acceptance:
-- Each capability links to an existing user goal or advancement outcome.
-- User-reported outcomes are distinguished from independently verified outcomes.
-- External actions require appropriate consent and approval.
-- The experience remains coherent rather than expanding into unrelated utilities.
+- The user can complete and record a market test without UPSHIFT autonomously contacting people or publishing content.
+- Feedback is linked to the relevant offer version and test.
+- A lack of demand is recorded honestly and can lead to a revised plan.
+- Revenue is never inferred from views, likes, enquiries or generated assets.
+- User-reported commercial outcomes are clearly labelled.
+- The user can see the next evidence-based action.
 
 ### Phase 9 — Controlled pilot and commercial validation
 
-**Objective:** Establish whether UPSHIFT helps users make meaningful progress and earns repeat usage.
+**Objective:** Establish whether UPSHIFT helps users turn existing capability into credible market opportunities and meaningful progress.
 
 Work:
 - Recruit a small cohort from the jointly selected initial audience.
-- Observe onboarding, goal approval and the first meaningful result.
-- Review learning-to-action and learning-to-project conversion.
-- Review Coach usefulness and AI task success.
-- Measure outcomes and retention.
+- Observe onboarding, goal approval and time to a market-testable offer.
+- Review research usefulness, offer quality and user trust in AI-generated work.
+- Review market-test completion, qualified responses and feedback quality.
+- Observe Coach usefulness and AI task success.
+- Measure outcomes, costs and retention.
 - Test pricing only after the core experience delivers value.
 
 Acceptance:
-- Users can complete the first advancement journey without operator intervention.
-- Metrics distinguish activity from actual outcomes.
+- Users can complete the first opportunity journey without operator intervention.
+- Metrics distinguish activity, market signals and verified outcomes.
 - AI cost per active user is understood.
 - The product has evidence of user value before wider expansion.
 
 ## 15. First end-to-end vertical slice
 
-The first complete UPSHIFT journey should be deliberately narrow:
+The first complete UPSHIFT journey should prove the accepted opportunity/income-creation wedge:
 
-**A professional wants to become more capable using AI and apply that capability to valuable work.**
+**A professional has useful knowledge, skills or experience and wants to turn them into a marketable offer, test whether a real audience values it and learn what to do next.**
 
-1. The person signs in using Quizare.
-2. UPSHIFT gathers a concise professional profile and ambition.
-3. The Coach proposes one primary 30-day objective and explains its assumptions.
-4. The user edits and approves the objective.
-5. UPSHIFT recommends one relevant, curated learning path delivered through its own Learn experience.
-6. The user completes a short, interactive lesson and its relevant activity.
-7. The lesson ends with a practical action that can become a Build artifact.
-8. The user submits a real project artifact through the Build experience.
-9. The user optionally demonstrates relevant knowledge through a Quizare challenge.
-10. The Coach reviews the learning, project and assessment evidence.
-11. The user chooses the next action and updates the goal.
+The initial audience, specific offer format and first distribution channel are still joint decisions. The journey below defines the product capability without silently choosing those details.
 
-The first journey does not need public content publishing, a CRM, automated outreach, payment processing or a large agent network.
+1. The person signs in through Quizare.
+2. UPSHIFT gathers a concise profile of their skills, experience, proof, interests and constraints.
+3. The user chooses an opportunity goal; Coach helps turn it into a specific, measurable market-test objective.
+4. Coach helps the user form an audience/problem hypothesis and clearly labels assumptions.
+5. The Research worker produces a source-linked brief on the audience, problem, alternatives and available demand signals, including uncertainties.
+6. Learn recommends a short lesson only where a relevant capability gap has been identified.
+7. The user and Coach shape a testable offer with a defined outcome, scope, deliverables, differentiators and pricing hypothesis.
+8. The Creation worker drafts the agreed offer assets or sample deliverable. The user remains the decision-maker and editor.
+9. The Review worker checks clarity, evidence, feasibility and unsupported claims against an explicit rubric.
+10. Build retains the offer, drafts, sample work and versions.
+11. The user chooses and performs a market test through the agreed channel. UPSHIFT does not autonomously publish or contact prospects.
+12. The user records feedback and any opportunity signals with their provenance.
+13. Coach reviews what happened and helps the user decide whether to refine, reposition, continue or stop.
 
-It must prove that the platform can guide a person from intention to learning to application to evidence.
+The first success criterion is a **reviewed, market-testable offer plus a completed user-led test and a record of what was learned**. A sale is a valuable possible outcome, not a promised or fabricated acceptance condition.
 
----
+The first journey does not require a public marketplace, full CRM, automated outreach, autonomous publishing, payment processing or a large agent network.
+
+It must prove that UPSHIFT can take someone from existing capability to a credible market experiment, with learning, AI work, human judgement and evidence connected in one product.
 
 ## 16. Metrics and product validation
 
@@ -1514,8 +1577,8 @@ Possible qualifying outcomes include:
 - Demonstrating a new practical capability.
 - Completing a reviewed project artifact.
 - Passing a relevant validated assessment.
-- Producing a professional offer or deliverable.
-- Generating a qualified opportunity.
+- Producing a reviewed, market-testable professional offer and completing a documented user-led test.
+- Generating a qualified opportunity with its source and status recorded.
 - Securing a customer or commercial engagement, where the evidence is appropriately verified.
 
 A lesson opening, message sent to the Coach, number of AI prompts or time spent in the application is not sufficient on its own.
@@ -1531,6 +1594,7 @@ A lesson opening, message sent to the Coach, number of AI prompts or time spent 
 | Assessment performance | Is relevant knowledge being demonstrated? |
 | Project completion | Are users producing useful deliverables? |
 | AI task success | Do AI workers complete useful, acceptable work? |
+| Market-test completion | Are users testing offers with real audiences and recording feedback? |
 | Opportunity generation | Are users pursuing relevant opportunities? |
 | 30-day retention | Does the product continue to deliver value? |
 | Paid conversion | Is the value strong enough to support a subscription? |
@@ -1659,6 +1723,8 @@ At every major milestone, verify:
 | Product being built | UPSHIFT |
 | Implementation repository | Quizare only |
 | Product relationship | Evolve Quizare into the foundation of UPSHIFT |
+| Initial market wedge | Opportunity and income creation from users' existing knowledge, skills and experience |
+| First measurable market result | A reviewed, market-testable offer, a user-led test and recorded evidence/feedback—not a promised sale |
 | Google Primer | Product-design precedent for microlearning and actionable learning |
 | `maxxmitchy/Primer` | Read-only conceptual/reference prototype; not an integration target |
 | Repository merge | Not in scope |
@@ -1670,24 +1736,26 @@ At every major milestone, verify:
 | AI Workforce | Bounded Research, Creation and Review tasks initially |
 | Assessment source | Quizare only |
 | Advancement model | New UPSHIFT domain; do not overload quiz progression |
-| Initial commercial scope | Guided personal/professional advancement; no marketplace commitment |
+| Initial commercial scope | Guided value creation and user-led market validation; no marketplace or automated sales execution commitment |
 
 ### 19.2 Decisions requiring joint acceptance before their implementation phase
 
 1. Final UPSHIFT name, trademark/domain status and public positioning.
-2. Initial user segment and first high-value advancement problem.
-3. Exact Today experience and onboarding questions.
-4. Primary navigation and Coach interaction model.
-5. First curated learning path, lesson format and content governance.
-6. First Build project and artifact requirements.
-7. Advancement profile, goal and evidence semantics.
-8. Coach scope, memory/retention controls and model/provider.
-9. Initial AI Workforce task permissions and budget limits.
-10. Which opportunity/outcome capabilities have enough user evidence to justify implementation.
-11. Portfolio sharing and verification policy.
-12. Pilot audience, geography and commercial validation assumptions.
+2. **Initial target audience:** which professional segment has the most urgent and testable problem.
+3. **First offer type:** service/consulting, productised service, digital product, educational/content offer or another defined path.
+4. **First audience/problem pair:** the specific people the user will serve and the problem they may pay to solve.
+5. **First distribution/market-test channel:** how a user will responsibly test the offer.
+6. Exact Today experience and onboarding questions.
+7. Primary navigation and Coach interaction model.
+8. First curated learning path and lesson content governance for the chosen journey.
+9. Offer, artifact and review requirements in Build.
+10. Advancement profile, goal and evidence semantics.
+11. Coach memory/retention controls and model/provider.
+12. AI Workforce task permissions, approval points and budget limits.
+13. Portfolio sharing and verification policy.
+14. Pilot audience, geography and commercial validation assumptions.
 
-An open question remains a proposal until both parties explicitly accept the decision. Do not hide a material product choice inside an implementation detail.
+The initial market wedge (opportunity/income creation) is accepted. The audience, offer format and channel are not yet selected. Do not silently treat any of them as accepted.
 
 ## 20. Definition of done for UPSHIFT on Quizare
 
@@ -1826,4 +1894,6 @@ As of 1 December 2026, the following direction is accepted:
 |---|---|---|
 | 1 Dec 2026 | Confirmed UPSHIFT as the overarching product and Quizare as the sole implementation repository; clarified Primer references are inspiration only | Jointly accepted |
 | 1 Dec 2026 | Captured Quizare baseline at `cfbfc64cddc6c1be816f98f2dec866f233cff508`; frontend, rules, backend, recovery drill and production build checks passed | Verified baseline |
+| 1 Dec 2026 | DEC-001: selected opportunity and income creation from existing professional knowledge, skills and experience as the initial UPSHIFT market wedge; first result is a reviewed market-testable offer plus user-led test evidence, not a guaranteed sale | Jointly accepted |
+
 
