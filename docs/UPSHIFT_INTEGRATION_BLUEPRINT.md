@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Proposed implementation authority — planning baseline, not an implementation claim  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 **Prepared:** 1 December 2026  
 **Primary repository:** maxxmitchy/quizare  
 **Source repository:** maxxmitchy/Primer  
@@ -88,7 +88,7 @@ The inspected Quizare repository already contains:
 - React, TypeScript, Vite and Tailwind CSS application code.
 - A Quizare application shell in **src/App.tsx**, navigation in **src/components/Navbar.tsx**, route mapping in **src/domain/app-routing.ts**, and shared application state in **src/services/QuizareContext.tsx**.
 - Firebase Authentication in the browser and a trusted Express/TypeScript API in **backend/**.
-- Authenticated, verified-user and role checks in backend middleware.
+- Authenticated, verified-user and role checks in backend middleware. The current application also gates an authenticated user with an incomplete phone number through profile completion; preserve this behaviour unless a separate product decision changes it.
 - User profile provisioning and update routes in **backend/src/routes/me.ts**, with profile validation in **backend/src/domain/profile.ts**.
 - Quiz and competition creation, discovery, registration, live attempts, answer submission, moderation, results and leaderboards.
 - A reviewed master question library, question taxonomy and protected answer-key handling.
@@ -379,6 +379,22 @@ Primer's profile and scoped permissions are a source of historical context, not 
 New UPSHIFT permissions should be feature-scoped and least-privilege. Do not convert a Primer administrator, reviewer or pharmacist role into Quizare's global ADMIN role automatically.
 
 Existing Quizare role checks and competition-specific role requirements must remain valid.
+
+### 3.5 Dependency and design-system integration
+
+The inspected package manifests show that both applications use React 19, Vite 8, TypeScript 7 and Tailwind CSS 4, which makes selective component integration more practical. Their Firebase SDK versions are not identical: the inspected Primer manifest uses Firebase JS SDK 12.x and Firebase Admin 13.x, while Quizare's inspected root manifest uses Firebase JS SDK 13.x and Firebase Admin 14.x.
+
+Integration rules:
+
+- Keep Quizare's package manifest and lockfile as the starting point.
+- Do not copy Primer's package.json or lockfile over Quizare's.
+- Port source modules and tests, then add or reconcile dependencies deliberately.
+- Check Firebase Admin and browser SDK API compatibility against Quizare's existing versions before adapting Primer server modules.
+- Avoid introducing duplicate React, router, animation, icon or state-management packages.
+- Translate Primer's visual tokens and components into Quizare's design system rather than loading both complete themes.
+- Keep feature code lazy-loaded where appropriate so the larger learning surface does not make the Today route unnecessarily heavy.
+
+Do not use dependency upgrades as an unrelated cleanup opportunity during the integration.
 
 ---
 
@@ -700,7 +716,7 @@ Suggested envelope:
   "uid": "canonical-quizare-uid",
   "sourceSystem": "learning",
   "sourceRecordId": "source-record-id",
-  "eventType": "lesson.completed",
+  "eventType": "learning.lesson.completed",
   "occurredAt": "2026-12-01T10:00:00.000Z",
   "receivedAt": "server timestamp",
   "provenance": "system_recorded",
@@ -710,16 +726,16 @@ Suggested envelope:
 
 Initial event types may include:
 
-- learning.lesson_completed
-- learning.knowledge_check_passed
-- learning.revision_recorded
-- learning.skill_assessed
-- project.artifact_submitted
-- project.artifact_reviewed
-- challenge.attempt_completed
-- challenge.result_finalized
-- advancement.action_completed
-- advancement.milestone_achieved
+- learning.lesson.completed
+- learning.knowledge_check.passed
+- learning.revision.recorded
+- learning.skill.assessed
+- project.artifact.submitted
+- project.artifact.reviewed
+- challenge.attempt.completed
+- challenge.result.finalized
+- advancement.action.completed
+- advancement.milestone.achieved
 - opportunity.recorded
 - revenue.recorded
 
@@ -758,7 +774,7 @@ Project artifacts need version identifiers and explicit dependency snapshots. Pr
 When the Coach is introduced, use separate records:
 
 - coach_conversations/{conversationId}
-- coach_messages/{messageId} or a conversation-scoped subcollection
+- coach_conversations/{conversationId}/messages/{messageId}
 - ai_work_items/{workItemId}
 - ai_approvals/{approvalId}
 - ai_artifacts/{artifactId}, where a metadata record is useful and the actual file is stored in controlled object storage
@@ -939,6 +955,8 @@ Only the relevant authoritative source should label a result official or final.
 Quizare participation and results do not automatically confer a professional licence, qualification, regulatory status or accredited CPD credit. Keep existing product safeguards and public wording.
 
 ### 8.4 Primer competition retirement
+
+Quizare's current README states that real payment and prize-disbursement functionality is not active in the current application. Rebranding and integrating Primer must not accidentally change those release gates, enable a real payment provider, or imply that users can make real charges or receive payouts. Any future subscription or payment work must be a separately reviewed commercial release.
 
 Before retiring Primer's competition UI/runtime:
 
