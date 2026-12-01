@@ -399,8 +399,8 @@ This is the working service structure for validation. It is not final public cop
 3. Batch-level expiry-exposure review only where records are reliable.
 4. Availability/stockout review only where documented data support it.
 5. Replenishment-process review with explicit demand and lead-time assumptions.
-6. FEFO, cycle-count and exception-escalation workflow suggestions for the pharmacy team.
-7. Analysis-only workbook/dashboard and prioritised 30-day action plan.
+6. Advisory observations on documented FEFO, cycle-count and exception-escalation routines for the pharmacy's authorised team to assess under its own procedures.
+7. An analysis-only workbook/report snapshot and prioritised 30-day action plan; not a live stock-control tool or official inventory record.
 8. Findings and recommendations review session.
 
 **Client responsibilities:** identify an authorised contact; approve data access; supply records that are accurate to the best of their knowledge; explain existing procedures; review findings; make and implement operational decisions through their own authorised staff.
