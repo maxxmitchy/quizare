@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-PILOT-001  
 **Status:** Working execution playbook under accepted DEC-003 and DEC-004  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Prepared:** 1 December 2026  
 **Implementation home:** \`maxxmitchy/quizare\`  
 **Related source of truth:** [UPSHIFT Integration Blueprint](./UPSHIFT_INTEGRATION_BLUEPRINT.md)
@@ -66,7 +66,7 @@ Relevant operational points include:
 
 NAFDAC's Guidelines for Handling and Disposal of Unwholesome Medicines and Other NAFDAC-Regulated Products (Doc. Ref. I&E-GDL-001-02; effective 26 November 2024) address inventorying, categorising, identifying, segregating and safely holding unwholesome products pending the applicable disposal process. They also describe Agency involvement and verification in the disposal process.
 
-**Design implication:** the provider must not take custody of expired/unwholesome products, arrange their destruction, remove them from premises, decide the disposal route, or claim to have completed a regulatory disposal process. The service may identify a data-recorded exception for the superintendent pharmacist to examine through the pharmacy's own approved process.
+**Design implication:** the provider must not take custody of expired/unwholesome products, arrange their destruction, remove them from premises, decide the disposal route, or claim to have completed a regulatory disposal process. The service may identify a data-recorded exception for the superintendent pharmacist to examine through the pharmacy's own approved process. It does not change stock status or determine the product's disposition.
 
 ### 2.3 PCN premises inspection and records
 
@@ -324,7 +324,7 @@ The classification must be accompanied by the reason. It is not a regulatory gra
 - Mark unavailable measures as "not assessable"; do not substitute estimates without labelling them.
 
 ### Step 3 — Analysis, where data supports it
-Potential analyses include:
+Potential analyses, only where the supplied records support them, include:
 - Stock movement profile by SKU over the agreed observation period.
 - Concentration of recorded stock value, if authorised cost data are reliable.
 - Fast/slow/non-moving classifications with the observation window and method stated.
@@ -348,6 +348,18 @@ The report should contain:
 9. Measures to review at follow-up.
 10. Clear statement that this is advisory analysis, not an inspection or certification.
 
+
+### 6.2 Non-operational output rule
+
+The diagnostic workbook/report is an analysis snapshot generated from a controlled, agreed export. It must never:
+- Become the pharmacy's operational inventory or stock-control system.
+- Replace or write into the pharmacy's official inventory/POS/purchasing/dispensing records.
+- Automatically segregate, quarantine, withdraw, return, write off or dispose of a product.
+- Generate live reorder settings, purchase orders or stock status changes.
+- Be described as a validated computerised inventory/distribution system.
+
+All operational changes and product-disposition decisions remain with the pharmacy's authorised personnel under its own procedures and the applicable regulatory process. If the pharmacy requests an operational inventory system or a validated computerised workflow, that is outside this engagement and requires a separate product, validation and regulatory review.
+
 ### Step 5 — Client explanation and follow-up
 - Walk the owner and superintendent pharmacist through the findings.
 - Correct data or interpretation errors transparently.
@@ -355,7 +367,7 @@ The report should contain:
 - Do not claim an outcome when only a recommendation has been delivered.
 - At a later agreed date, record actual adoption and observed changes separately from provider estimates.
 
-### 6.1 Recommended dashboard/report sections
+### 6.1 Recommended analysis-report sections
 
 | Section | Example measures | Confidence rule |
 |---|---|---|
