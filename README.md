@@ -77,6 +77,12 @@ npm run test:e2e
 
 ---
 
+## UPSHIFT planning and execution
+
+- [UPSHIFT integration blueprint](./docs/UPSHIFT_INTEGRATION_BLUEPRINT.md) — accepted product decisions, architecture, data/API contracts, delivery roadmap and progress record
+- [UPSHIFT first-release screen specification](./docs/UPSHIFT_FIRST_RELEASE_SCREEN_SPEC.md) — navigation, onboarding, Today, Learn, Build, Coach, Challenges and implementation acceptance criteria
+- [UPSHIFT pharmacy pilot playbook](./docs/UPSHIFT_PHARMACY_PILOT_PLAYBOOK.md) — buyer/provider discovery, minimum data, manual diagnostic method, regulatory boundaries and pilot scorecard
+
 ## Project documentation
 
 - [Development roadmap](./DEVELOPMENT_PLAN.md) — phased development roadmap and status log
