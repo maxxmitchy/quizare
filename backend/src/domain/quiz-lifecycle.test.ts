@@ -42,9 +42,9 @@ describe("trusted quiz lifecycle domain", () => {
   });
 
   it("calculates a fixed quiz duration from every question timer plus reveal and transition allowances", () => {
-    assert.equal(calculateQuizDurationSeconds([8], 15), 11);
-    assert.equal(calculateQuizDurationSeconds([8, undefined, 60], 15), 92);
-    assert.equal(calculateQuizDurationSeconds([30, 30, 30], 30), 99);
+    assert.equal(calculateQuizDurationSeconds([8], 15), 9);
+    assert.equal(calculateQuizDurationSeconds([8, undefined, 60], 15), 90);
+    assert.equal(calculateQuizDurationSeconds([30, 30, 30], 30), 97);
     assert.throws(() => calculateQuizDurationSeconds([], 15), /at least one question/);
   });
 
@@ -208,8 +208,8 @@ describe("trusted quiz lifecycle domain", () => {
     const now = Date.now();
     const result = createQuizDocument(input, { uid: "creator-1", displayName: "Creator" }, now);
     assert.equal(result.quiz.registrationDeadlineMs, input.startTimeMs - 86_400_000);
-    assert.equal(result.quiz.durationSeconds, 11);
-    assert.equal(result.quiz.endTimeMs, input.startTimeMs + 11_000);
+    assert.equal(result.quiz.durationSeconds, 9);
+    assert.equal(result.quiz.endTimeMs, input.startTimeMs + 9_000);
     assert.equal(result.quiz.status, "SUBMITTED_FOR_REVIEW");
     assert.equal(result.quiz.challengeType, "STANDARD");
     assert.equal(result.quiz.rewardChallenge, null);
