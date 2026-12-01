@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.6.0  
+**Version:** 1.7.0  
 **Prepared:** 1 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -1043,6 +1043,109 @@ UPSHIFT advancement is different. It must track learning, projects, capabilities
 
 ---
 
+### 5.9 Opportunity, offer and market-test records
+
+The initial journey needs explicit records for the work between a goal and an outcome. These records are user-owned and industry-neutral; pharmacy-specific terminology, prompts and templates belong in versioned vertical content.
+
+**opportunity_briefs/{opportunityId}**
+
+Suggested fields:
+- uid
+- schemaVersion
+- goalId
+- title
+- buyerRole / buyerProfileSummary (a role and non-identifying profile, not a buyer contact record)
+- problemHypothesis
+- consequenceHypothesis
+- currentAlternatives
+- desiredBuyerOutcome
+- assumptions[]
+- openQuestions[]
+- verticalPackKey (optional content/configuration reference)
+- status: draft, researching, ready_for_offer, needs_revision, paused, rejected
+- createdAt
+- updatedAt
+
+**opportunity_research/{researchId}**
+
+Suggested fields:
+- uid
+- opportunityId
+- researchVersion
+- researchQuestion
+- findings[]
+- counterEvidence[]
+- unknowns[]
+- sources[] (title, publisher, canonical URL, publication date where available, retrieval date, source type and relevant finding reference)
+- confidence/quality labels with reasons
+- generatedByWorkItemId (optional)
+- reviewedAt
+- createdAt
+
+Research content must distinguish externally sourced facts, user assumptions and AI synthesis. Preserve source provenance; do not treat a search result snippet as independently verified evidence.
+
+**service_offers/{offerId}** and **service_offers/{offerId}/versions/{versionId}**
+
+The offer identity record should contain uid, goalId, opportunityId, currentVersionId, status and timestamps. Each immutable version should capture:
+- version number and supersedesVersionId
+- targetBuyer and buyerProblem
+- proposedOutcome and measurable acceptance criteria
+- scope and explicit exclusions
+- deliverables and delivery process
+- timeframe and capacity assumptions
+- proof/evidence references
+- pricingHypothesis (amount/range if known, currency, rationale and assumptions; may be unset)
+- differentiators and limitations
+- reviewStatus: draft, needs_review, changes_requested, approved_for_test, retired
+- createdAt and createdBy
+
+A material offer edit creates a new version. A market test must reference the exact offer version tested. Do not silently overwrite an offer after a buyer has reacted to it.
+
+**market_tests/{marketTestId}**
+
+Suggested fields:
+- uid
+- goalId
+- opportunityId
+- offerId and offerVersionId
+- hypothesis
+- targetBuyerCriteria
+- channel
+- plannedActivities
+- successSignals
+- status: draft, ready, in_progress, completed, cancelled
+- startedAt and completedAt
+- createdAt and updatedAt
+
+Market tests are user-led plans. UPSHIFT does not send messages or publish assets as part of this record.
+
+**market_test_feedback/{feedbackId}**
+
+Suggested fields:
+- uid
+- marketTestId
+- offerId and offerVersionId
+- interactionDate
+- interactionType: discovery, interview, offer_presentation, follow_up, proposal, paid_pilot
+- signal: problem_confirmed, interested, requested_more_information, requested_proposal, committed_to_pilot, paid, not_interested, problem_not_prioritised, no_response, other
+- feedbackSummary
+- objections[]
+- requestedChanges[]
+- buyerReferenceLabel (optional user-created pseudonym; no buyer contact details required)
+- provenance: user_reported by default, with independently_verified only after a supported verification process
+- evidenceRefs
+- createdAt
+
+Do not create a buyer CRM or store buyer contact details in this first model. Feedback entered by the professional is self-reported even when it describes a real conversation. A paid commitment or revenue figure remains self-reported unless corroborated through an approved, privacy-safe verification method.
+
+**Initial lifecycle constraints**
+- One opportunity brief should be attached to the primary active opportunity goal in the first vertical slice; later versions may support multiple parallel opportunities.
+- A service offer cannot be marked approved_for_test until required fields and its review gate are satisfied.
+- A market test cannot begin without a specific offer version and a stated hypothesis.
+- Feedback is append-only for auditability; corrections should create a superseding record or explicit correction event.
+- A test's conclusion must distinguish weak evidence, no response, negative evidence and positive buyer commitment.
+- Never infer demand from AI research alone, or revenue from an enquiry, like, view or generated artifact.
+
 ## 6. Learn: Primer-inspired microlearning as an UPSHIFT capability
 
 ### 6.1 The learning job
@@ -1384,7 +1487,32 @@ Keep the existing Quizare endpoint contracts stable. Add new route groups increm
 | GET | /v1/advancement/actions | List actions for the current user |
 | POST | /v1/advancement/actions/:actionId/complete | Complete an action with validated evidence |
 
-### 11.2 Learning API
+### 11.2 Opportunities, offers and market-test API
+
+| Method | Proposed path | Purpose |
+|---|---|---|
+| GET | /v1/opportunities | List the current user's opportunity briefs |
+| POST | /v1/opportunities | Create an opportunity brief linked to an owned goal |
+| GET | /v1/opportunities/:opportunityId | Retrieve an owned opportunity and its current state |
+| PATCH | /v1/opportunities/:opportunityId | Update allowed draft fields or transition its lifecycle |
+| GET | /v1/opportunities/:opportunityId/research | Retrieve source-linked research versions |
+| POST | /v1/opportunities/:opportunityId/research | Request a bounded Research work item for this opportunity |
+| GET | /v1/offers | List the current user's service offers |
+| POST | /v1/offers | Create an offer linked to an owned opportunity |
+| GET | /v1/offers/:offerId | Retrieve an owned offer and version summary |
+| POST | /v1/offers/:offerId/versions | Create a new immutable offer version |
+| POST | /v1/offers/:offerId/reviews | Request a rubric-based Review task for a specific version |
+| GET | /v1/market-tests | List the current user's market tests |
+| POST | /v1/market-tests | Create a user-led test for a specific offer version |
+| GET | /v1/market-tests/:marketTestId | Retrieve an owned market test |
+| POST | /v1/market-tests/:marketTestId/feedback | Record user-reported buyer feedback |
+| POST | /v1/market-tests/:marketTestId/complete | Complete a test and record its conclusion |
+
+All paths are proposals for the first implementation contract, not existing routes. Every request must be scoped to the authenticated Quizare UID. The API must verify that referenced goals, opportunities, offers, versions and tests belong to the same user. Do not accept a client-supplied owner UID as authority.
+
+Offer version creation is append-only. Review and Research requests create bounded AI work items with explicit inputs and cost/usage limits. The user must approve the output before it changes an offer's status to approved_for_test. Market-test feedback is self-reported by default; there is no public buyer account or buyer-contact management in this release.
+
+### 11.3 Learning API
 
 | Method | Proposed path | Purpose |
 |---|---|---|
@@ -1402,7 +1530,7 @@ Keep the existing Quizare endpoint contracts stable. Add new route groups increm
 
 The exact contract should accommodate offline/local-first operations without turning the server into an unvalidated mirror of browser state.
 
-### 11.3 Projects API
+### 11.4 Projects API
 
 | Method | Proposed path | Purpose |
 |---|---|---|
@@ -1414,7 +1542,7 @@ The exact contract should accommodate offline/local-first operations without tur
 | POST | /v1/projects/:projectId/submit | Submit project/artifact for review or completion |
 | POST | /v1/projects/:projectId/portfolio | Set approved portfolio visibility |
 
-### 11.4 Coach and workforce API
+### 11.5 Coach and workforce API
 
 | Method | Proposed path | Purpose |
 |---|---|---|
@@ -1428,7 +1556,7 @@ The exact contract should accommodate offline/local-first operations without tur
 | POST | /v1/ai-work-items/:id/approve | Approve a specific proposed action or output |
 | POST | /v1/ai-work-items/:id/cancel | Cancel a cancellable task |
 
-### 11.5 Event contract
+### 11.6 Event contract
 
 Internal domain events should be written through trusted server operations. Do not create a general endpoint that lets a client claim arbitrary events such as challenge results, revenue earned or externally verified skill acquisition.
 
@@ -2170,6 +2298,7 @@ As of 1 December 2026, the following direction is accepted:
 | 1 Dec 2026 | Researched Nigerian pharmacy practice, profitability, inventory and MSME digital-adoption evidence; DEC-003 accepted Nigerian independent community pharmacy operations as the first vertical hypothesis and the Pharmacy Stock Reliability & Expiry-Control Sprint as the first service hypothesis. Buyer willingness to pay remains unvalidated | Jointly accepted — validation outstanding |
 | 1 Dec 2026 | DEC-004 accepted the reusable opportunity-to-evidence journey as the first complete UPSHIFT product slice; clarified the professional user, service buyer and UPSHIFT payer as separate roles; manual validation must precede vertical-specific automation | Jointly accepted |
 | 1 Dec 2026 | User delegated detailed planning of remaining UPSHIFT product and integration sections to the assistant, while retaining explicit approval for material high-impact decisions | Planning authority delegated |
+| 1 Dec 2026 | Added explicit opportunity, research, offer-version, market-test and feedback records plus corresponding API contracts so the accepted journey has coherent persisted state and ownership boundaries | Planning specification expanded |
 
 ### 22.8 Delegated planning authority
 
