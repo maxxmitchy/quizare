@@ -1,183 +1,234 @@
-# UPSHIFT on Quizare — Integration Blueprint
+# UPSHIFT on Quizare — Product and Integration Blueprint
 
 **Document ID:** UPSHIFT-INT-001  
-**Status:** Proposed implementation authority — planning baseline, not an implementation claim  
-**Version:** 1.0.1  
+**Status:** Living product and engineering source of truth  
+**Version:** 1.1.0  
 **Prepared:** 1 December 2026  
-**Primary repository:** maxxmitchy/quizare  
-**Source repository:** maxxmitchy/Primer  
-**Primary branch:** main
+**Implementation repository:** maxxmitchy/quizare  
+**Product:** UPSHIFT  
+**Product references:** Original Google Primer product; maxxmitchy/Primer (read-only conceptual/reference prototype)  
+**Implementation branch:** main
 
-| Baseline | Commit |
+| Baseline | Commit / result |
 |---|---|
-| Quizare main | `1c19a5d64fcadd17629d5bf93c162239c776b5cc` |
-| Primer main | `e13ac015661c6baabc63afbfb7078514be2d191d` |
+| Quizare main | `cfbfc64cddc6c1be816f98f2dec866f233cff508` |
+| Quizare local quality baseline | Passed on 1 December 2026; see section 1.2 |
 
-This document defines how Quizare will evolve into UPSHIFT by selectively integrating Primer's learning and practical-development capabilities. It is the proposed source of truth for the integration sequence. It does not authorise destructive migrations, production configuration changes, payment activation, or the removal of the Primer application.
+This blueprint defines how the existing Quizare application evolves into UPSHIFT. It is the shared product and engineering authority for accepted decisions, proposed work, implementation progress and verification.
+
+**This is not a code merge between the Quizare and Primer repositories.** Quizare is the only implementation home for UPSHIFT. Google Primer is a product-design precedent. `maxxmitchy/Primer` is a reference prototype that helps us examine and reason about selected learning and practical-development ideas. Neither Primer is an implementation dependency, target runtime, target database, migration source or second application to maintain.
+
+The blueprint does not authorise production data changes, payment activation, external integrations or irreversible operations without the relevant jointly accepted decision and release gate.
 
 ---
 
 ## 0. Executive decision
 
-### 0.1 The decision
+### 0.1 The accepted product direction
 
-**Build UPSHIFT directly on the existing Quizare repository.**
+**Evolve Quizare into the foundation of UPSHIFT. UPSHIFT—not Primer—is the product we are building.**
 
-Quizare becomes the primary application, frontend shell, authentication foundation, trusted API and long-term product runtime. Primer remains the source of selected learning, project and competency capabilities until each capability has been migrated, verified and accepted inside Quizare.
+The work is to bring the Quizare application and the UPSHIFT vision together into one coherent platform. We are not trying to reproduce Google Primer as a standalone product, and we are not merging two codebases.
 
-The result should be one coherent product for the user:
+Quizare gives UPSHIFT an existing application foundation: authentication, trusted backend, user and role infrastructure, assessment and competition workflows, question governance, results and operational safeguards.
+
+UPSHIFT supplies the wider product proposition: a platform that helps people become more capable, productive and successful through a combination of personal coaching, structured advancement, learning, practical execution and an AI workforce.
+
+The intended experience is one product:
 
 - One product identity: UPSHIFT.
-- One primary application and navigation.
-- One primary account and canonical user identifier.
-- One personal advancement profile and goal system.
-- One Coach entry point.
-- One learning experience.
-- One practical project and portfolio experience.
-- One assessment and challenge engine.
-- One evidence record connecting activity to demonstrated capability and real-world outcomes.
+- One primary application and account foundation, built on Quizare.
+- One coherent personal advancement profile and goal system.
+- One Today experience that helps a user decide what matters next.
+- One integrated learning experience.
+- One environment for doing useful work and building evidence.
+- One trusted challenge and assessment engine, retained from Quizare.
+- One globally accessible Coach experience.
+- A bounded AI Workforce that helps users research, create and review work under clear user control.
+- One evidence model connecting learning, execution, assessment and meaningful outcomes.
 
-The user must not experience three applications, three dashboards or three competing sets of progress indicators.
+The four destinations proposed for the main learner experience are **Today, Learn, Build and Challenges**. Coach should be reachable throughout the experience rather than treated as a fifth disconnected application. This information architecture remains subject to the joint decision protocol in section 22.
 
 ### 0.2 Product definition
 
-UPSHIFT is a personal advancement platform for professionals and ambitious individuals. It helps users identify meaningful goals, develop valuable capabilities, apply what they learn, demonstrate what they can do, build professional influence and pursue opportunities.
+UPSHIFT is a personal advancement platform. Its central purpose is to help an individual become a more successful person by helping them understand their ambitions, identify priorities, develop capabilities, execute valuable work and make measurable progress towards outcomes that matter to them.
 
-Its product promise is:
+The platform relationship is a combination of:
 
-> You bring the ambition. UPSHIFT helps you decide what matters, learn what you need, build useful things and make measurable progress.
+- **Coach:** a persistent, context-aware partner that helps the user think, decide, plan, learn, reflect and improve.
+- **AI Workforce:** a set of bounded AI capabilities that can carry out useful tasks—initially Research, Creation and Review—under user direction and appropriate approval controls.
 
-The product is not primarily an online course catalogue, quiz application, generic chatbot, social network, CRM, freelancer marketplace or collection of AI agents. It may use capabilities from these categories, but its central unit of value is **verified progress towards a meaningful user outcome**.
+The platform should help a user move through a connected cycle:
 
-### 0.3 Product architecture decision
+> Understand the goal → decide what matters → learn what is needed → practise → do useful work → review evidence → improve the next decision.
 
-| Responsibility | Primary source | Long-term responsibility |
+UPSHIFT is not primarily a course catalogue, quiz application, generic chatbot, social network, CRM, freelancer marketplace or collection of autonomous agents. It may contain capabilities from several of those categories, but those capabilities must serve the same advancement journey.
+
+### 0.3 What each reference contributes
+
+| Input | What we learn from it | What we are building in Quizare |
 |---|---|---|
-| Application shell and navigation | Quizare | UPSHIFT application |
-| Authentication and canonical user identity | Quizare | UPSHIFT identity foundation |
-| Trusted API and backend runtime | Quizare | UPSHIFT modular backend |
-| Assessments, question governance and competitions | Quizare | Assessment and challenge domain |
-| Personal learning, lessons and curriculum | Primer | Learning domain inside Quizare |
-| Practical projects and workbench | Primer | Project and portfolio domain inside Quizare |
-| Learning history, revision and competency evidence | Primer | Unified learning/evidence domain inside Quizare |
-| Personal advancement, goals and priorities | New | UPSHIFT advancement domain |
-| Personal Coach | Evolved from Primer assistant | UPSHIFT intelligence domain |
-| AI task execution | New, initially bounded | UPSHIFT workforce domain |
+| Quizare | Existing product infrastructure, identity, trusted backend, assessments, challenges, governance and operational safeguards | The application and technical foundation of UPSHIFT |
+| Original Google Primer | Bite-sized lessons, visual storytelling, card-based teaching, interactive activities, quick discovery, recaps and immediate application | An original UPSHIFT learning experience using selected principles |
+| `maxxmitchy/Primer` | Our own exploration of microlearning, lesson experiences, progress, learning activities and practical work | Product and design reference material; no repository integration |
+| UPSHIFT product thesis | Personal advancement through coaching, capability development and execution | Today, advancement, Coach, AI Workforce, Build, evidence and outcome capabilities |
 
-### 0.4 Non-negotiable principles
+A principle may be learned from a reference without copying its implementation. Every capability that enters UPSHIFT must be justified by the UPSHIFT user journey.
 
-1. **Extend Quizare; do not rewrite it.** Preserve the existing assessment, question bank, competition, moderation, results, security and operations work.
-2. **Integrate Primer selectively.** Reuse proven domain logic, content, components and tests. Do not transplant Primer's complete application shell or backend as a second application inside Quizare.
-3. **Preserve user work.** Do not silently reset, overwrite, drop or fabricate learning history, notes, bookmarks, assessment records, project artifacts or evidence.
-4. **One source of truth per domain.** Quizare owns competitive assessments. The integrated learning domain owns lessons and learning progress. The advancement domain owns goals and advancement plans.
-5. **Use a modular monolith first.** Keep the existing Quizare frontend and trusted Node/TypeScript API. Do not introduce microservices, event brokers or a second production frontend as a prerequisite.
-6. **Keep the server authoritative.** Authentication, ownership, role checks, assessment answers, scoring, AI approvals, evidence provenance and consequential operations must be validated server-side.
-7. **Measure outcomes, not screen activity.** Lesson completion, quiz participation, AI usage and time spent are not equivalent to professional mastery or income.
-8. **Ship a narrow complete journey.** The initial integrated product should make one advancement journey work from goal-setting through learning, practice, evidence and review before adding more studios or tools.
+### 0.4 Product architecture decision
 
----
+| Responsibility | Implementation home | UPSHIFT responsibility |
+|---|---|---|
+| Application shell and navigation | Existing Quizare application | One UPSHIFT experience |
+| Authentication and canonical user identity | Quizare | One account foundation and user identity |
+| Trusted API and backend runtime | Quizare backend | One modular application backend |
+| Assessments, question governance and competitions | Quizare | Challenges and authoritative assessment evidence |
+| Personal advancement, goals and priorities | New capabilities in Quizare | Advancement domain |
+| Microlearning and curriculum | New UPSHIFT capabilities in Quizare | Learn domain, informed by Google Primer principles |
+| Practical work and portfolio | New UPSHIFT capabilities in Quizare | Build domain |
+| Personal Coach | New UPSHIFT capability in Quizare | Context-aware guidance across the platform |
+| AI task execution | New UPSHIFT capability in Quizare | Bounded AI Workforce |
+| Unified evidence and outcomes | New capabilities in Quizare | A coherent account of progress and results |
 
-## 1. Source repository audit: what exists today
+### 0.5 Non-negotiable principles
 
-This section records the inspected source baseline. It distinguishes existing implementation from proposed UPSHIFT functionality.
+1. **UPSHIFT is the destination.** Do not let a reference product or a single feature redefine the overall product ambition.
+2. **Quizare is the sole implementation repository.** Do not create a second production shell, backend, identity system or application dependency.
+3. **Learn from Primer; do not integrate the Primer repository.** No code migration, bulk content migration, data migration, Firebase linking, dependency on its runtime, or work to repair or maintain that repository as part of UPSHIFT.
+4. **Use Google Primer as a design precedent, not a product boundary.** Adopt useful learning principles while connecting learning to goals, execution, evidence and outcomes.
+5. **Preserve Quizare.** Existing assessment, question bank, competition, moderation, results, security and operational behaviour must remain intact.
+6. **One source of truth per domain.** Challenges own official assessment results; Learn owns learning progress; Build owns project artifacts; Advancement owns goals and plans.
+7. **Build a modular monolith first.** Keep the existing Quizare frontend and trusted Node/TypeScript API. Do not introduce microservices or a second production frontend as a prerequisite.
+8. **Keep the server authoritative.** Ownership, roles, protected answers, scoring, evidence provenance, AI approvals and consequential operations are validated server-side.
+9. **Measure outcomes, not screen activity.** Time spent, lesson completion, quiz participation and AI usage are not equivalent to mastery, professional success or income.
+10. **Ship a complete advancement journey.** Prefer one coherent journey from goal to learning to execution to evidence over many disconnected features.
 
-### 1.1 Quizare baseline
+### 0.6 What this blueprint does not authorise
+
+This blueprint does not authorise:
+
+- Changes to `maxxmitchy/Primer`.
+- Deployments to or modifications of the Primer/Smash JAMB Firebase project.
+- Copying complete applications, shells, contexts or backends.
+- Automatic import of users, content, learning records, roles or competition history from Primer.
+- Enabling real payment, subscription, reward or prize-disbursement flows.
+- Autonomous publishing, outreach, financial actions or account/role changes by AI.
+- Irreversible changes to Quizare production data or infrastructure.
+
+Any later request to reuse a specific content asset or data set must be scoped and jointly accepted as a separate decision.
+
+## 1. Existing foundation and product references
+
+This section distinguishes the implementation foundation from the references used to shape the product. It is not a plan to merge repositories.
+
+### 1.1 Quizare: the implementation foundation
 
 The inspected Quizare repository already contains:
 
 - React, TypeScript, Vite and Tailwind CSS application code.
-- A Quizare application shell in **src/App.tsx**, navigation in **src/components/Navbar.tsx**, route mapping in **src/domain/app-routing.ts**, and shared application state in **src/services/QuizareContext.tsx**.
+- The application shell in **src/App.tsx**, navigation in **src/components/Navbar.tsx**, route mapping in **src/domain/app-routing.ts**, and shared state in **src/services/QuizareContext.tsx**.
 - Firebase Authentication in the browser and a trusted Express/TypeScript API in **backend/**.
-- Authenticated, verified-user and role checks in backend middleware. The current application also gates an authenticated user with an incomplete phone number through profile completion; preserve this behaviour unless a separate product decision changes it.
+- Authenticated, verified-user and role checks in backend middleware.
 - User profile provisioning and update routes in **backend/src/routes/me.ts**, with profile validation in **backend/src/domain/profile.ts**.
-- Quiz and competition creation, discovery, registration, live attempts, answer submission, moderation, results and leaderboards.
-- A reviewed master question library, question taxonomy and protected answer-key handling.
-- Quiz progression records, rulesets, milestones and a server-side ledger in **backend/src/routes/progression.ts** and related domain modules.
-- Role-restricted reviewer, moderator and administrator workspaces.
-- Existing Firestore security rules, emulator tests, API tests, Playwright tests, build checks and operational documentation.
+- Challenge discovery and details, creation, review, moderation, registration, live attempts, trusted scoring, results and leaderboards.
+- A reviewed master-question library, question taxonomy and protected answer-key handling.
+- Existing quiz progression records, rulesets, milestones and a server-side ledger.
+- Role-restricted creator, reviewer, moderator and administrator workspaces.
+- Firestore security rules, emulator tests, API tests, Playwright coverage, build checks and operational documentation.
 - A configurable brand layer in **src/config/brand.ts**.
 
-Quizare's current UI route model includes home, discovery, quiz details, live arena, results, creator, review, dashboard, profile and admin views. Existing quiz URLs and privileged workspaces are production-critical compatibility surfaces and must not be casually renamed or removed.
+The existing route model includes home, discovery, quiz details, live arena, results, creator, review, dashboard, profile and admin views. Existing quiz URLs, protected workspaces and role behaviour are compatibility requirements.
 
-**Preserve the existing Quizare assessment domain.** UPSHIFT should add learning and advancement around it, not replace the engine or weaken its integrity rules.
+Preserve the existing Quizare assessment domain. UPSHIFT must add the wider advancement experience around it, not replace or weaken it.
 
-### 1.2 Primer baseline
+### 1.2 Quizare baseline captured on 1 December 2026
 
-The inspected Primer repository already contains substantially more than a basic microlearning reader.
+The local Quizare baseline was run against commit:
 
-Relevant learner-facing capabilities include:
+`cfbfc64cddc6c1be816f98f2dec866f233cff508`
 
-- A structured curriculum and lesson catalogue.
-- Typed lesson cards, examples, reflection prompts, knowledge checks and takeaways.
-- A lesson player with resume and completion behaviour.
-- Published learning collections and lessons, with editorial review and publication workflows.
-- Bookmarks, private notes and learning preferences.
-- Learning events, revision schedules, spaced review and adaptive-learning support.
-- Professional learning tracks and a professional competency profile.
-- Practical Workbench assignments and multi-step professional projects.
-- Versioned project artifacts, dependencies between project steps and self-review rubrics.
-- Case studies, concept connections and a lesson-scoped AI assistant.
-- Content Studio, reviewer and administrator interfaces.
-- Backup, validation, restore and IndexedDB concurrency/recovery tests.
+Environment reported by the developer:
 
-Relevant source files include:
+- Node.js v24.12.0
+- npm 11.6.2
 
-| Capability | Primer source files |
-|---|---|
-| Application shell and shared state | **src/App.tsx**, **src/context/LearningContext.tsx** |
-| Home and curriculum experience | **src/components/home/HomeScreen.tsx**, **src/components/learn/LearnScreen.tsx**, **src/components/explore/ExploreScreen.tsx** |
-| Lesson player | **src/components/player/LessonPlayerScreen.tsx**, **LessonSlideFrame.tsx**, **LessonCompletionPanel.tsx** |
-| Learning content | **src/data/lessons.ts**, **caseStudies.ts**, **pillars.ts**, and release-specific lesson files |
-| Learning profile | **src/services/learningProfileRepository.ts**, **learningProfileStartup.ts** |
-| Learning events and history | **src/services/learningEventService.ts**, **learningEventJournal.ts** |
-| Backup and recovery | **src/services/learningBackupService.ts**, **backupService.ts**, **profileRestoreCoordinator.ts**, **transactionalRecordStore.ts** |
-| Adaptive learning | **src/services/adaptiveLearningService.ts**, **spacedRepetitionService.ts**, **recallPromptService.ts**, **lessonRecommendationService.ts** |
-| Projects and Workbench | **src/components/practice/PracticalWorkbench.tsx**, **ProfessionalProjects.tsx**, **src/services/workbenchService.ts**, **src/data/workbenchProjects.ts**, **workbenchAssignments.ts** |
-| Competency assessment | **src/components/practice/ProfessionalSkillsAssessment.tsx**, **src/components/learning/ProfessionalCompetencyProfile.tsx**, **LearningEvidenceMap.tsx** |
-| Published learning | **src/components/learning/PublishedLearningLibrary.tsx**, **PublishedLearningProgressPanel.tsx** |
-| Content operations | **server/contentStudio.ts**, **src/components/admin/ContentStudio.tsx**, **src/components/reviewer/ReviewerWorkspace.tsx** |
-| Lesson-scoped AI | **server/learningAssistant.ts**, **src/components/player/LearningAssistant.tsx** |
+Recorded results:
 
-Primer's product blueprint and learner-experience documentation are important migration references. They define expected learner behaviour, content publication boundaries, local-first persistence and security requirements.
+| Check | Result |
+|---|---:|
+| Frontend TypeScript | Passed |
+| Frontend unit tests | 45/45 |
+| Firestore emulator security tests | 23/23 |
+| Firestore rules integrity tests | 18/18 |
+| Backend authorization/lifecycle emulator tests | 16/16 |
+| Emulator recovery drill | Passed; 8 synthetic documents restored with relationships intact |
+| Backend typecheck | Passed |
+| Backend unit/integration tests | 219/219 |
+| Frontend and backend production build | Passed |
 
-### 1.3 Important facts about Primer's current persistence
+The recovery drill verified a synthetic emulator export/import path. It did not verify a production Cloud Firestore backup or restore.
 
-Primer does not currently have one unified, cloud-synchronised learning record.
+This is the baseline to preserve as UPSHIFT work begins. Re-run the relevant gates after each material integration milestone and record any changes in section 22.
 
-There are at least two distinct persistence paths:
+### 1.3 Original Google Primer: product-design precedent
 
-1. The original built-in learning profile is stored locally using an IndexedDB transactional record store. Its profile includes lesson progress, preferences, events, notes, workbench entries and workbench project records.
-2. Published-learning progress is stored separately in Primer's Firestore project in the **primerLearningProgress** collection. It is not the same store as the original IndexedDB profile.
+The original Google Primer product is a reference for the design of the UPSHIFT Learn experience—not an application to reproduce wholesale.
 
-The professional competency profile is currently a derived view of learning events. It must not be copied as though it were independently verified cloud data.
+Useful ideas include:
 
-Primer's backup format, **LearningBackupV2**, and its validation logic are important migration assets. Existing backup validation must be used or deliberately adapted; do not create a second, weaker parser that silently repairs or discards learner work.
+- Short lessons that fit into small available periods.
+- Visual lesson covers that communicate topic, author, duration and activity count.
+- Card-based teaching rather than long, dense reading pages.
+- Clear lesson objectives and small sequences of learning cards.
+- Quick-start interactions that create curiosity.
+- Activities during a lesson that make the learner process an idea.
+- A final “Do This Now” action that connects learning with real work.
+- Featured lessons, topic discovery, search and a personal learning queue.
+- Cheat sheets/recaps, key takeaways and reusable checklists.
+- A consistent, calm visual language that makes learning feel approachable.
 
-### 1.4 Duplicate functionality to consolidate
+These are product principles. The specific interface, content model, interaction details and priorities must be designed for UPSHIFT's larger advancement journey and jointly accepted before implementation.
 
-Primer also contains pharmacist quiz and weekly competition functionality, including its own competition, administration, payment and reviewer server modules.
+### 1.4 `maxxmitchy/Primer`: read-only reference prototype
 
-Quizare already has a broader challenge/competition lifecycle with separate creator, reviewer and moderator responsibilities, trusted attempts, results and governance.
+The `maxxmitchy/Primer` repository represents our own exploration of a Primer-inspired product. It can help us reason about lesson cards, curriculum, learning activities, progress, revision, practical projects and other ideas already explored.
 
-**UPSHIFT should have one competitive assessment engine: Quizare.**
+Its role is strictly referential:
 
-Primer's competition-specific implementation should not be copied as a second live competition engine. Its question content, educational context and historical records may be assessed for migration. Existing Primer competition records must remain recoverable and must not be converted into official Quizare results without a verified mapping and explicit acceptance.
+- We may discuss screenshots, product behaviour and previously observed design ideas.
+- We may use it to identify concepts worth reconsidering for UPSHIFT.
+- We must independently decide whether each concept serves the UPSHIFT thesis.
+- Any accepted capability will be designed, implemented and tested natively in Quizare.
+- We do not treat its source code, content records, Firebase project, user identities, tests, deployment or release process as UPSHIFT dependencies.
+- We do not run a workstream to fix, port, migrate, maintain or merge that repository.
 
-### 1.5 What the source audit does not establish
+A future decision to reuse a particular content asset or data set would require its own explicit scope, provenance/rights review and mutual acceptance. It is not part of the current plan.
 
-The repository audit does not prove:
+### 1.5 Existing functionality that must have one owner
 
-- That all Primer user records have corresponding Quizare accounts.
-- That two Firebase UIDs in separate projects represent the same person.
-- That every Primer local learning profile has a complete event history.
-- That all published lesson content has the rights and approvals needed for unrestricted UPSHIFT publication.
-- That every Primer project or competency record is suitable for an externally visible portfolio.
-- That all Primer competition/payment records can be mapped directly to Quizare's challenge model.
-- That a full production data migration has been tested or approved.
+Quizare remains the sole owner of official competitive assessment:
 
-These are explicit discovery and migration tasks, not assumptions.
+- Challenge discovery and details.
+- Question authoring, review and publication.
+- Registration and eligibility.
+- Live attempts and answer submission.
+- Scoring, moderation and official results.
+- Leaderboards and approved recognition.
 
----
+UPSHIFT may add lesson-level knowledge checks and practice activities, but these must have clearly defined ownership and must not become another official competition engine.
+
+### 1.6 What is not being assumed
+
+We are not assuming that:
+
+- The Primer repository will be merged into Quizare.
+- Any Primer Firebase data or user record will be imported.
+- A Google Primer interface can be copied unchanged and still serve UPSHIFT.
+- Completing a lesson proves mastery or professional competence.
+- A successful Quizare build proves the broader UPSHIFT product thesis.
+- A feature should be implemented merely because it exists in either reference.
+
+Every proposed capability must be justified by the user problem, its role in UPSHIFT and its acceptance criteria.
 
 ## 2. Product experience and information architecture
 
@@ -225,40 +276,51 @@ The initial screen should contain only:
 
 Do not recreate a wall of widgets. Learning streaks, leaderboard snippets, trending content, notifications and opportunity feeds should not displace the user's main priority.
 
-### 2.4 Learn: preserve Primer's learning experience
+### 2.4 Learn: Primer-inspired learning within UPSHIFT
 
-The Learn destination should retain the qualities that made Primer useful:
+Learn is one capability inside the larger UPSHIFT advancement journey. It should use the useful principles of original Google Primer and ideas explored in our own reference prototype, while being designed and implemented natively in Quizare.
 
-- Short, focused lessons.
-- Clear learning objectives and estimated duration.
-- Multiple typed lesson-card formats.
-- Practical examples and cases.
-- Interactive knowledge checks with safe answer handling.
-- Citations and source references.
-- Resume, bookmarks and private notes.
-- Learning paths and curriculum structure.
-- Recall and spaced review where the feature is supported.
-- Clear empty, loading, offline and error states.
+The experience should support three learning intents:
 
-The change is the relationship to the user's goal. A learning recommendation should explain why it is relevant to the user's current objective. The user should still be able to explore and learn independently.
+- **Browse:** a user has spare time and wants a useful recommendation.
+- **Explore:** a user is curious about a skill, topic or capability but has not selected a lesson.
+- **Find:** a user knows what they need and wants search, saved items or a specific learning path.
 
-### 2.5 Build: preserve practical application
+The lesson experience should be concise, visual and interactive:
 
-Build should provide a clear path from understanding to producing something useful.
+- Short, focused lessons with a clear promise and estimated duration.
+- Card-based teaching with examples, illustrations, scenarios and takeaways.
+- A quick-start interaction that gives the learner a reason to think.
+- A mid-lesson activity that requires active processing.
+- A short knowledge check or reflection where it adds value.
+- A final “Do This Now” action that connects the lesson to a real task.
+- Recaps, pinned ideas, references and practical checklists.
+- Search, categories, featured recommendations and a personal learning queue.
+- Resume, bookmarks, notes and meaningful progress indicators.
+- Accessible interactions, responsive layouts and a deliberate offline strategy.
+
+Not every lesson should be a quiz. Activities can include sorting, comparison, scenario choice, reflection, short creation tasks, checklists and practical exercises.
+
+The difference from a standalone microlearning app is the connection: a lesson should be discoverable from a user's goal, and its final action should be capable of becoming a real UPSHIFT action or Build artifact.
+
+### 2.5 Build: turn capability into useful work
+
+Build is where the platform helps users move from understanding to execution. It should not be merely a collection of assignments.
 
 Initial capabilities should include:
 
-- Guided professional projects.
-- Workbench assignments.
-- Multi-step deliverables.
-- Draft and completed artifact states.
-- Artifact version history.
-- Rubric-based self-review.
-- Dependencies between project steps.
-- A portfolio view of selected outputs.
-- Coach and AI assistance attached to a project when useful.
+- Guided projects tied to meaningful goals or capabilities.
+- Practical workspaces for creating useful outputs.
+- Multi-step deliverables with clear acceptance criteria.
+- Draft, submitted, reviewed and completed states.
+- Artifact version history and dependencies where later work relies on earlier outputs.
+- Rubric-based self-review and, where appropriate, human review.
+- A private-by-default portfolio of selected work.
+- Coach support and bounded AI Workforce tasks attached to real work.
 
-A completed project is not automatically proof of commercial success, professional qualification or independent mastery. The platform must distinguish a draft, a self-reviewed artifact, a mentor-reviewed artifact and an independently verified outcome.
+The `maxxmitchy/Primer` prototype may help us reason about practical-work patterns, but UPSHIFT owns its own project model and implementation. We do not port its project code or records as a default path.
+
+A completed project is not automatically proof of commercial success, professional qualification or independent mastery. Distinguish a draft, a self-reviewed artifact, a mentor-reviewed artifact and an independently verified outcome.
 
 ### 2.6 Challenges: preserve Quizare
 
@@ -284,20 +346,20 @@ Lesson-level checks may remain in the learning domain because they are part of l
 
 | Domain | Owns | Must not own |
 |---|---|---|
-| Identity and account | Canonical user, sign-in, profile identity, account status and account linking | Learning mastery or competition scores |
+| Identity and account | Canonical user, sign-in, profile identity and account status | Learning mastery or competition scores |
 | Advancement | Goals, plans, milestones, daily actions and outcome evidence | Quiz scoring or lesson content |
-| Learning | Curriculum, published lessons, learning progress, notes, bookmarks and revision | Competitive registrations or official challenge rankings |
-| Projects | Project templates, user project records, artifact versions and portfolio visibility | General user goals or AI conversations |
-| Assessment/challenges | Question bank, assessment attempts, competition workflow, review, moderation, scoring and results | Lesson catalogue or generic portfolio artifacts |
-| Coach | Conversation context, strategy proposals and recommendations | Directly changing protected records without domain APIs |
-| AI workforce | Bounded task execution, work item state, outputs, approvals and logs | Autonomous ownership of the user's account or authority to bypass domain rules |
+| Learning | Curriculum, lessons, activities, learning progress, notes, bookmarks and recaps | Competitive registrations or official challenge rankings |
+| Projects and Build | Project templates, user projects, artifact versions, reviews and portfolio visibility | General user goals or AI conversations |
+| Assessment and Challenges | Question bank, assessment attempts, competition workflow, review, moderation, scoring and results | Lesson catalogue or general portfolio artifacts |
+| Coach | Conversation context, strategy proposals, learning guidance and recommendations | Directly changing protected records without domain APIs |
+| AI Workforce | Bounded task execution, work-item state, outputs, approvals and logs | Autonomous ownership of the user's account or authority to bypass domain rules |
 | Evidence | Normalised references to validated source events and approved outcomes | Replacing original learning, project or assessment records |
 
 ### 3.2 Keep one modular backend
 
 Quizare's existing backend remains the application API and security boundary.
 
-Add domains inside the existing backend as the integration becomes necessary. A proposed logical structure is:
+Add domains inside the existing backend as each capability becomes necessary. A proposed logical structure is:
 
 ~~~text
 backend/src/
@@ -309,259 +371,168 @@ backend/src/
     attempts.ts
     results.ts
     progression.ts
-    advancement.ts        # new
-    learning.ts           # new
-    projects.ts           # new
-    coach.ts              # new
-    ai-work-items.ts      # new, when needed
+    advancement.ts
+    learning.ts
+    projects.ts
+    coach.ts
+    ai-work-items.ts
     ...
   domain/
     profile.ts
     quiz-lifecycle.ts
     progression.ts
-    advancement/           # new
-    learning/              # new
-    projects/              # new
-    evidence/              # new
-    coach/                 # new
-    ai-workforce/          # new, when needed
+    advancement/
+    learning/
+    projects/
+    evidence/
+    coach/
+    ai-workforce/
   repositories/
     ...
-    advancement/           # new
-    learning/              # new
-    projects/              # new
+    advancement/
+    learning/
+    projects/
 ~~~
 
-This is a logical target, not a demand to move every existing route or domain file into new directories immediately. Keep the current paths stable unless a specific refactor has clear value and regression coverage.
+This is a logical target, not a demand to reorganise existing files immediately. Keep current paths stable unless a specific refactor has clear value and regression coverage.
 
-The frontend can acquire similar domain boundaries incrementally:
+The frontend can acquire domain boundaries incrementally:
 
 ~~~text
 src/
   App.tsx
   components/                 # existing shared components and protected workspaces
   features/
-    today/                     # new
-    advancement/               # new
-    learning/                  # selectively integrated from Primer
-    projects/                  # selectively integrated from Primer
-    challenges/                # Quizare challenge experience
-    coach/                     # new, evolved from Primer assistant
+    today/
+    advancement/
+    learning/
+    projects/
+    challenges/
+    coach/
+    workforce/                 # add when the first AI work-item is accepted
   services/
-    QuizareContext.tsx          # existing context during migration
-    quizareApi.ts               # existing API client during migration
-    learningApi.ts              # new
-    advancementApi.ts           # new
-    coachApi.ts                 # new
+    QuizareContext.tsx          # existing shared application context
+    quizareApi.ts               # existing API client
+    advancementApi.ts
+    learningApi.ts
+    projectsApi.ts
+    coachApi.ts
+    workforceApi.ts
 ~~~
 
 Do not turn the existing global Quizare context into a container for every learning, project, AI and portfolio record. Keep domain state close to the relevant feature and use explicit API/service contracts.
 
 ### 3.3 No second application shell
 
-Do not copy Primer's **src/App.tsx**, **Header.tsx**, **BottomNav.tsx** or complete **LearningContext.tsx** into Quizare.
+There is one UPSHIFT application shell: the existing Quizare shell, evolved deliberately.
 
-Instead:
-
-- Port the lesson player and required learner components as feature modules.
-- Adapt navigation calls to Quizare's route system.
-- Replace Primer-specific context dependencies with narrow hooks or services.
-- Keep a single global application shell and notification/error boundary.
-- Reuse Quizare authentication state and authenticated API client.
-- Preserve keyboard, screen-reader, responsive and accessibility behaviour from both products.
+- Do not copy a complete application shell or root context from a reference project.
+- Design the Today, Learn, Build and Challenges destinations as features within Quizare.
+- Make Coach reachable throughout the product without creating a separate Coach application.
+- Adapt new routes to Quizare's existing route and access model.
+- Preserve one global error boundary, notification system and authenticated API client.
+- Preserve keyboard, screen-reader, responsive and accessibility behaviour.
+- Keep existing quiz deep links and specialist workspaces compatible.
 
 ### 3.4 No second identity or role system
 
-Quizare's Firebase Auth project and trusted API are the target identity foundation.
+Quizare's existing Firebase Auth project and trusted API are the canonical identity foundation.
 
-Primer's profile and scoped permissions are a source of historical context, not a reason to introduce a second live role system.
-
-New UPSHIFT permissions should be feature-scoped and least-privilege. Do not convert a Primer administrator, reviewer or pharmacist role into Quizare's global ADMIN role automatically.
-
-Existing Quizare role checks and competition-specific role requirements must remain valid.
+- Use the authenticated Quizare UID for new UPSHIFT-owned records.
+- Extend profile capabilities deliberately rather than introducing another account system.
+- New UPSHIFT permissions must be feature-scoped and least-privilege.
+- Existing Quizare role checks and competition-specific role requirements must remain valid.
+- Do not create links to the Primer/Smash JAMB Firebase project as part of UPSHIFT.
+- Do not use roles from a reference application to promote anyone into Quizare's global ADMIN role.
 
 ### 3.5 Dependency and design-system integration
 
-The inspected package manifests show that both applications use React 19, Vite 8, TypeScript 7 and Tailwind CSS 4, which makes selective component integration more practical. Their Firebase SDK versions are not identical: the inspected Primer manifest uses Firebase JS SDK 12.x and Firebase Admin 13.x, while Quizare's inspected root manifest uses Firebase JS SDK 13.x and Firebase Admin 14.x.
+Keep Quizare's package manifest, lockfile, runtime and design system as the implementation baseline.
 
-Integration rules:
-
-- Keep Quizare's package manifest and lockfile as the starting point.
-- Do not copy Primer's package.json or lockfile over Quizare's.
-- Port source modules and tests, then add or reconcile dependencies deliberately.
-- Check Firebase Admin and browser SDK API compatibility against Quizare's existing versions before adapting Primer server modules.
+- Do not copy another repository's package manifest or lockfile.
+- Do not make UPSHIFT depend on another repository's deployed frontend or backend.
+- Add and reconcile dependencies deliberately inside Quizare.
+- Build original UPSHIFT components and tokens; use reference screenshots and principles to inform design decisions.
 - Avoid introducing duplicate React, router, animation, icon or state-management packages.
-- Translate Primer's visual tokens and components into Quizare's design system rather than loading both complete themes.
-- Keep feature code lazy-loaded where appropriate so the larger learning surface does not make the Today route unnecessarily heavy.
+- Keep feature code lazy-loaded where appropriate so the learning and AI surfaces do not make Today unnecessarily heavy.
+- Avoid unrelated dependency upgrades during product integration.
 
-Do not use dependency upgrades as an unrelated cleanup opportunity during the integration.
+A reference implementation may inform a design or domain decision, but the accepted implementation must stand independently in Quizare.
 
----
+## 4. Identity, Firebase and data architecture
 
-## 4. Identity, Firebase and data migration
+### 4.1 One identity foundation
 
-This is the highest-risk integration area. Treat it as a dedicated project with its own dry-run, validation, rollback and acceptance gates.
+Use the existing Quizare Firebase Authentication identity as the canonical UPSHIFT user identity.
 
-### 4.1 Current Firebase boundary
-
-The inspected source configurations identify different Firebase projects:
-
-| Application | Firebase project | Database boundary |
-|---|---|---|
-| Quizare | **quizare-prod** | Default Firestore database; Quizare documentation identifies europe-west3 |
-| Primer | **smash-jamb-prod** | Default Firestore database; Primer documentation identifies europe-west1 and explicitly notes the project is shared with Smash JAMB |
-
-The projects have separate Firebase Authentication user namespaces and separate Firestore data. A Firebase UID from one project must not be treated as a UID in the other project.
-
-**Do not deploy Quizare rules, Primer rules, indexes or migrations to the wrong Firebase project. Do not replace Smash JAMB's rules or indexes.**
-
-### 4.2 Canonical identity target
-
-For the first UPSHIFT release, use the existing Quizare Firebase Authentication identity as the canonical user identity.
-
-- Canonical user ID: the authenticated Quizare UID.
-- Canonical profile: the existing Quizare user profile, extended through controlled domain-specific records.
-- Canonical auth token: the Quizare Firebase ID token verified by Quizare's trusted API.
+- Canonical user ID: authenticated Quizare UID.
+- Canonical profile: existing Quizare profile, extended through controlled domain-specific records.
+- Canonical auth token: Quizare Firebase ID token verified by the Quizare trusted API.
 - Canonical user-owned data: stored under or explicitly associated with the canonical Quizare UID.
-- Primer UID: retained as a legacy source identifier and linked to a canonical Quizare UID only after account ownership has been verified.
 
-Do not create a new identity provider or migrate all Quizare users to another Firebase project in this integration.
+Do not introduce a second identity provider, a second Firebase Auth namespace or cross-project identity linking as part of the UPSHIFT build.
 
-### 4.3 Account linking rules
+### 4.2 One production Firebase boundary
 
-Matching email addresses is not enough to merge accounts.
+The existing Quizare production Firebase project, `quizare-prod`, remains the production boundary for new UPSHIFT capabilities unless a separately accepted architecture decision changes it.
 
-The migration flow must require proof that the person controls both accounts where both exist:
+The `maxxmitchy/Primer` reference prototype has been associated with a different Firebase project, `smash-jamb-prod`, which is shared with Smash JAMB. That project is not an UPSHIFT target.
 
-1. The person signs into UPSHIFT with their Quizare account.
-2. The person chooses to import or link their existing Primer account.
-3. The migration flow obtains fresh proof of control of the Primer account through a secure Primer-side flow or an equivalent reviewed verification process.
-4. The system creates a unique legacy identity link between the Primer Firebase project/UID and the canonical Quizare UID.
-5. The system records the link, consent, time, source and migration job ID.
-6. Duplicate or conflicting links are rejected and sent for manual support review.
+**Do not connect UPSHIFT services to, deploy into, alter, or migrate data from `smash-jamb-prod` as part of this project.** Do not use its Firebase rules, indexes, authentication users or server credentials as part of Quizare deployment.
 
-A user who only has a Primer account must not be silently assigned an unrelated Quizare account. Provide an explicit account-creation and linking path.
+### 4.3 No repository merge or automatic data migration
 
-Do not pass a Quizare ID token to the Primer API and assume it can verify it. The two backends trust different Firebase projects. If a temporary server-to-server migration/read path is required, establish explicit service authentication and restricted permissions.
+There is no source-to-target repository migration in this plan.
 
-### 4.4 Proposed identity mapping
+- Do not import Primer users or roles.
+- Do not link Primer UIDs to Quizare UIDs.
+- Do not bulk-import Primer Firestore collections or local IndexedDB records.
+- Do not create migration jobs, browser-origin bridges or cross-project service credentials for Primer.
+- Do not introduce dual-write or dual-read operation between Quizare and the reference prototype.
+- Do not treat the reference prototype's backup format as an UPSHIFT production import contract.
 
-Create a server-owned mapping record, for example:
+UPSHIFT will establish its own user-owned records in Quizare. New learning, project, Coach and workforce state will be created under the canonical Quizare UID.
 
-- **legacy_identity_links/{linkId}**
-  - canonicalUid
-  - sourceSystem
-  - sourceFirebaseProjectId
-  - sourceUid
-  - verificationMethod
-  - verifiedAt
-  - linkedAt
-  - migrationJobId
-  - linkStatus
-  - schemaVersion
+If a specific historical content asset or user-owned data set is later proposed for reuse, it must be scoped as a separate decision. That decision must identify the exact asset/data, ownership and rights, consent requirements, target schema, privacy treatment, validation, rollback and acceptance tests. No such import is currently authorised.
 
-The link ID must be deterministic or otherwise unique for the source project and source UID. Enforce uniqueness in server logic and transactions.
+### 4.4 Proposed identity and ownership rules
 
-The client must never be allowed to write or change this mapping directly.
+Every new user-owned domain record must include or be safely scoped to the authenticated Quizare UID.
 
-### 4.5 Data migration strategy
+- The API derives the owner UID from the verified token; it does not trust a client-supplied UID.
+- Clients cannot write ownership or verification fields directly where those fields have security significance.
+- Private notes, profile context, Coach history and project drafts are owner-private by default.
+- Public or shared portfolio artifacts require an explicit user action and a validated visibility policy.
+- Role permissions are checked server-side for every protected operation.
+- Deletion, export and retention behaviour must be designed for each new data category.
 
-Use a staged migration, not an unverified dual-write design.
+### 4.5 Additive data evolution inside Quizare
 
-**Stage A — Inventory and export**
+New UPSHIFT collections and records must be introduced additively.
 
-- Inventory Primer users, content collections, published lessons, revisions, reviews, published-learning progress, roles and any other relevant records.
-- Inventory the Quizare target collections and existing users before choosing target IDs.
-- Produce aggregate counts and data-quality reports without exposing personal data unnecessarily.
-- Export Primer server-side records with read-only source credentials.
-- Use Primer's validated LearningBackupV2 export path for local IndexedDB learning profiles.
-- Preserve original IDs, source project, source collection, timestamps, schema versions and provenance.
-- Record incomplete event-history warnings rather than guessing missing history.
+- Define schema versions and validation before persistence.
+- Use deterministic event identities where replay protection is required.
+- Make retried writes idempotent.
+- Preserve immutable history for approved plans, artifact versions and official challenge results.
+- Keep derived summaries rebuildable from authoritative source records where practical.
+- Do not overload the existing Quizare progression ledger with holistic career or life advancement.
+- Do not change production rules, indexes or collections until their security and query requirements have been reviewed and accepted.
 
-**Stage B — Account linking**
+### 4.6 Local-first and offline behaviour
 
-- Establish the verified legacy identity link.
-- Resolve duplicate accounts and unlinked records.
-- Do not use an email-only join.
-- Do not automatically copy privileged role assignments or custom claims.
+Offline behaviour is an UPSHIFT product decision, not an inherited obligation to reproduce another application's storage implementation.
 
-**Stage C — Transform and import**
+Before implementing offline support, define:
 
-- Run a dry-run that reports records to create, update, skip or quarantine.
-- Write to new, clearly namespaced UPSHIFT collections in **quizare-prod**.
-- Make the importer idempotent. Re-running the same migration must not duplicate records.
-- Record source IDs and migration job IDs on imported records.
-- Preserve authored content revisions and references.
-- Preserve project artifact versions and their dependency links.
-- Preserve note and bookmark ownership.
-- Import learning events using their stable event IDs. If the same event ID has conflicting content, quarantine it rather than choosing a winner.
-- Recompute derived competency views from accepted evidence after import.
-- Keep historical data clearly labelled as imported.
+- Which learning content is available offline.
+- Which user actions can be safely queued locally.
+- How queued events are authenticated and replayed.
+- How concurrent edits are reconciled.
+- How users are informed when data is not yet synchronised.
+- How private data is protected on shared devices.
+- How export, recovery and deletion work.
 
-**Stage D — Verify**
-
-- Compare source and target record counts by category.
-- Compare per-user lesson, note, bookmark, event and project counts.
-- Sample records and compare their canonical content.
-- Verify artifact version order and project-step dependencies.
-- Verify that completed lessons and workbench projects remain resumable.
-- Verify that private notes and profile information are visible only to their owner.
-- Verify that no answer keys, reviewer data, payment details or administrative records became learner-readable.
-- Recompute competency summaries from accepted events and compare them with the source-derived view where possible.
-- Store a signed-off migration report.
-
-**Stage E — Cut over and retain rollback**
-
-- Enable the integrated Quizare/UPSHIFT path only after the required acceptance gates pass.
-- Keep Primer operational in a read-only or explicitly supported transition mode while the cutover is verified.
-- Keep source exports and backups under controlled retention.
-- Do not delete Primer records or disable its production project as part of the initial integration.
-- Define a rollback procedure that returns users to the previous supported experience without discarding new work created after cutover.
-
-### 4.6 Data classification and target mapping
-
-| Primer source | UPSHIFT target | Migration treatment |
-|---|---|---|
-| primerUserProfiles | Existing Quizare users plus advancement profile where appropriate | Map identity; merge only approved profile fields |
-| primerUserRoles | UPSHIFT scoped permissions | Review and re-provision; never bulk-promote |
-| primerContentCollections | learning collections | Preserve IDs/source IDs, publication state and access scope |
-| primerCurriculumNodes | learning curriculum nodes | Preserve hierarchy and order |
-| primerLessons / primerPublishedLessons | learning lessons and published snapshots | Preserve versions, citations, status and published content |
-| primerContentRevisions | learning revisions | Preserve immutable history |
-| primerContentReviews | learning reviews | Preserve reviewer and decision history with restricted access |
-| primerLearningProgress | learning progress | Map legacy UID to canonical UID and preserve lesson/version reference |
-| IndexedDB LearningProfile | learning profile records, events, notes, bookmarks and project records | Import from validated user backup |
-| application_attempted and related learning events | learning events and competency evidence | Validate, deduplicate by stable event ID and recompute derived profiles |
-| workbenchProjects / workbenchEntries | project records and artifacts | Preserve versions, rubrics, timestamps and dependencies |
-| Primer weekly quiz/competition records | Archived historical records or reviewed challenge mappings | Do not fabricate Quizare attempts, rankings, payments or official results |
-
-Exact target schemas and transformations must be finalised after the Stage A inventory. A target record must preserve its source identity and provenance so that a future audit can explain where it came from.
-
-### 4.7 Local-first user data migration
-
-Primer's IndexedDB profile is a specific data-migration risk because browser storage is origin-scoped. A new UPSHIFT deployment cannot assume that it can read the user's existing Primer IndexedDB database.
-
-Use one of these explicit, tested transfer mechanisms:
-
-- A user-triggered export from Primer and validated import into UPSHIFT; or
-- A secure migration bridge at the existing Primer origin that reads the profile locally and transfers it to an authenticated, approved migration endpoint after the user proves control of both accounts.
-
-The first approach is the safer initial fallback. The second may reduce user friction, but must be separately reviewed for authentication, origin, consent, retries and failure recovery.
-
-The migration interface must:
-
-- Preview what will be imported.
-- Validate the backup without mutating it.
-- Display warnings about unavailable or incomplete event history.
-- Avoid importing data into the wrong account.
-- Be retryable and idempotent.
-- Preserve the original source backup.
-- Show a clear success/failure report.
-- Never silently discard malformed records.
-
-Do not claim complete learning-history synchronisation until both original IndexedDB records and published-learning cloud progress have been reconciled.
-
----
+Do not claim cloud synchronisation or offline durability until the complete behaviour has been implemented and tested in Quizare.
 
 ## 5. Proposed UPSHIFT data model
 
@@ -767,7 +738,7 @@ For projects, consider:
 - project_artifacts
 - project_reviews
 
-Project artifacts need version identifiers and explicit dependency snapshots. Preserve Primer's existing invariant that changing an earlier artifact can make a later artifact stale. Do not flatten the version history into one text field.
+Project artifacts need version identifiers and explicit dependency snapshots. Where a later artifact depends on an earlier version, changing the upstream artifact must mark or otherwise reconcile downstream work as stale. Do not flatten version history into one text field. This is an UPSHIFT domain requirement, not a commitment to reuse another repository's implementation.
 
 ### 5.7 Coach and AI work items
 
@@ -793,119 +764,140 @@ UPSHIFT advancement is different. It must track learning, projects, capabilities
 
 ---
 
-## 6. Learning integration: exact scope
+## 6. Learn: Primer-inspired microlearning as an UPSHIFT capability
 
-### 6.1 First capabilities to port
+### 6.1 The learning job
 
-The first integration should include:
+Learn should help a user acquire knowledge or capability that matters to a goal, a real task or a desired outcome.
 
-1. Core lesson types and the lesson player.
-2. Lesson catalogue and learning paths.
-3. Resume and completion behaviour.
-4. Knowledge checks with protected answer handling.
-5. Bookmarks and notes.
-6. Learning-event validation and stable event IDs.
-7. Existing learning profile backup/import.
-8. Basic progress and revision views.
+It must support both intentional learning and opportunistic discovery. A user may arrive with a precise question, browse because they have five minutes available, or follow a Coach recommendation.
 
-This creates a useful learning product without porting every administrative or adaptive-learning subsystem at once.
+The learning experience must feel light and inviting without becoming shallow. Short lessons are the format; useful capability development is the purpose.
 
-### 6.2 Second wave
+### 6.2 Lesson format and interaction pattern
 
-After the first learner journey is stable, integrate:
+Use original Google Primer as a design precedent for a reusable lesson format:
 
-- Published collections and content discovery.
-- Content Studio and editorial review, adapted to Quizare's backend and permission model.
-- Spaced review and adaptive recommendations.
-- Case studies and concept connections.
-- Professional competency assessment and evidence map.
-- Additional learning paths and release-specific curriculum.
-- Offline lesson support and robust progress synchronisation.
+1. **Lesson cover:** clear promise, topic, estimated time, author/source and activity count.
+2. **Quick Start:** a short prompt, example or interaction that makes the learner curious and activates existing knowledge.
+3. **Teaching cards:** small, focused pieces of explanation, visual examples, stories, diagrams or scenarios.
+4. **Mid-Lesson Activity:** a meaningful interaction that makes the learner use the concept.
+5. **Knowledge check or reflection:** included when it genuinely tests the intended understanding; not every lesson must be a quiz.
+6. **Do This Now:** an action that applies the idea to the user's real context.
+7. **Recap:** key takeaways, references, pinned cards and a useful next step.
 
-### 6.3 Content migration requirements
+Activities may include selection, sorting, sequencing, comparison, short writing, reflection, checklist completion, scenario decisions or a small creation task.
 
-- Preserve the Primer lesson IDs as source IDs.
-- Preserve content references, citations, authorship, publication status and review history.
-- Preserve content versions. Published content must not be silently rewritten by an import.
-- Retain a distinction between built-in source-controlled curriculum and editorially managed published content.
-- Validate all lesson-card types before rendering.
-- Keep answer keys and correct-answer explanations on the trusted server where the lesson design requires server-side checking.
-- Never expose protected answer fields in client payloads or browser caches.
-- Preserve accessibility and mobile reading behaviour.
-- Check image ownership, source licences and any embedded third-party material before publication in UPSHIFT.
+The lesson player must be mobile-first, accessible, resumable and fast. Interaction should reduce effort, not force gestures or animations that make learning harder.
 
-### 6.4 Learning progress semantics
+### 6.3 Discovery and learning organisation
 
-The integrated learning system must distinguish:
+The initial Learn experience should consider:
 
-- Not started.
-- In progress.
-- Completed.
+- Featured lessons and timely recommendations.
+- Topic and skill discovery.
+- Search by problem, topic, skill and lesson title.
+- Curated learning paths.
+- A personal saved queue.
+- Continue learning and resume.
+- Recaps and pinned takeaways.
+- Clear estimated durations and activity counts.
+
+Recommendations must explain why a lesson is relevant. The user must remain free to explore outside the current goal.
+
+### 6.4 Progress and evidence semantics
+
+Track separately:
+
+- Lesson opened.
+- Lesson in progress.
+- Lesson completed.
+- Activity attempted.
 - Knowledge check passed.
-- Revision due.
-- Revision completed.
-- Skill assessed.
-- Practical work submitted.
-- Practical work reviewed.
+- Reflection or practical action recorded.
+- Revision due and completed.
+- Artifact created from a learning action.
+- Skill evidence reviewed.
 
-Do not infer mastery from time spent, lesson opening, a single correct multiple-choice answer or a completed course badge.
+Do not infer mastery from time spent, lesson opening, a single correct answer or completion of a learning path.
 
----
+Lesson-level checks belong to Learn. Formal assessments and competitions remain in Quizare Challenges. The distinction must be clear in the data model and user experience.
 
-## 7. Build integration: projects and portfolio
+### 6.5 Content quality and governance
 
-### 7.1 What to reuse from Primer
+- Every lesson has an explicit learning objective and intended audience.
+- Claims that need evidence have credible references.
+- Examples and scenarios are relevant to the intended user and geography.
+- Content has authorship, versioning, review status and publication status.
+- Image and text rights are checked before publication.
+- Protected answer logic is not exposed through client payloads or browser caches where server-side checking is required.
+- Content changes are reviewed and versioned; published learning is not silently rewritten.
+- The content system supports editorial review as UPSHIFT grows.
 
-Prioritise the validated project and workbench domain:
+The first release should contain a small, high-quality, coherent set of lessons tied to the first advancement journey. Do not launch with hundreds of shallow lessons simply to make the catalogue look large.
 
-- Project templates in **src/data/workbenchProjects.ts**.
-- Assignment definitions in **src/data/workbenchAssignments.ts**.
-- Record types and validators in **src/services/workbenchService.ts**.
-- Multi-step project experience in **src/components/practice/ProfessionalProjects.tsx**.
-- Practical workbench UI in **src/components/practice/PracticalWorkbench.tsx**.
-- Existing project progress views and tests.
+### 6.6 Delivery sequence
 
-Reuse its version/dependency logic rather than building a simpler system that loses history.
+First implement the reusable lesson-card/player contract and one complete learning path. Add broader catalogue discovery, recap management, revision, offline support and editorial tooling only as separately accepted increments.
 
-### 7.2 Project lifecycle
+## 7. Build: projects, execution and portfolio
 
-Initial lifecycle:
+### 7.1 The role of Build
 
-1. A user opens a project recommended by the Coach or chooses one from Build.
-2. The project shows its purpose, expected deliverables, steps and evaluation rubric.
-3. The user works on one step at a time.
-4. Drafts are saved without claiming completion.
-5. The user submits an artifact as completed.
+Build is the bridge between learning and real-world execution. It should help users create useful work, not simply complete artificial assignments.
+
+A project may be recommended by Coach, connected to a learning path, created from a user's own goal or initiated by an AI Workforce task.
+
+### 7.2 Initial project capabilities
+
+Design and implement natively in Quizare:
+
+- Curated project templates linked to goals and capabilities.
+- Clear project outcomes, deliverables and acceptance criteria.
+- Multi-step workspaces.
+- Draft and completed artifact states.
+- Artifact versions and upstream dependency references.
+- Rubric-based self-review.
+- Optional mentor or reviewer feedback where the programme supports it.
+- Project status and next-action tracking.
+- Private-by-default portfolio with explicit sharing controls.
+
+The reference prototype can be consulted for ideas about project sequences, artifacts and dependency handling. It is not a code source or production dependency.
+
+### 7.3 Project lifecycle
+
+1. A user opens a project recommended by Coach or selects one from Build.
+2. The project explains its purpose, expected deliverables, steps and evaluation criteria.
+3. The user works through the steps and saves drafts.
+4. The user submits an artifact for review or marks the step complete under the relevant criteria.
+5. The system records the artifact version and any upstream dependencies.
 6. The user performs a self-review.
-7. A mentor/reviewer assessment may be added later where the programme supports it.
-8. The project record retains artifact versions and step dependencies.
-9. The user chooses whether an appropriate artifact can appear in their portfolio.
+7. A mentor or independent reviewer may add feedback where the programme supports it.
+8. The user decides whether an eligible artifact should appear in their portfolio.
+9. The project outcome becomes an evidence reference for the relevant advancement goal.
 
-### 7.3 Portfolio controls
+### 7.4 Portfolio and verification controls
 
-- Portfolio visibility must be private by default.
-- Users select which artifacts to share.
-- Private notes and sensitive project context must not be exposed.
-- Public artifacts need a clear provenance label.
-- AI-assisted work must be labelled where material.
-- Self-reviewed work must not be presented as independently verified.
-- Users must be able to remove or replace a public artifact without destroying the private historical record.
+- Portfolio visibility is private by default.
+- Users choose which artifacts to share.
+- Private notes and sensitive project context are never exposed through a public artifact.
+- Public artifacts carry a clear provenance and verification label.
+- Material AI assistance is disclosed where appropriate.
+- Self-reviewed work is not presented as independently verified.
+- Users can remove or replace a public artifact without destroying the private historical record.
+- A portfolio is a record of work, not an automatic professional credential.
 
-### 7.4 First project catalogue
+### 7.5 First project directions
 
-Do not launch a huge project marketplace. Start with a small curated set that maps to the initial advancement journey.
-
-Examples may include:
+Start with a small curated set connected to the first UPSHIFT user journey. Potential directions include:
 
 - Build an AI-assisted research workflow.
 - Produce a defensible professional decision brief.
-- Develop a professional service offer.
-- Build a practical operational improvement proposal.
-- Create a professional portfolio case study.
+- Create a practical operational improvement proposal.
+- Develop a professional service or product offer.
+- Produce a portfolio case study demonstrating a real piece of work.
 
-These are initial content directions, not a requirement to add all projects before launch.
-
----
+These are candidates for joint product selection, not an instruction to build all of them immediately.
 
 ## 8. Assessment and challenge integration
 
@@ -954,40 +946,34 @@ Only the relevant authoritative source should label a result official or final.
 
 Quizare participation and results do not automatically confer a professional licence, qualification, regulatory status or accredited CPD credit. Keep existing product safeguards and public wording.
 
-### 8.4 Primer competition retirement
+### 8.4 Payment and prize-disbursement safeguards
 
-Quizare's current README states that real payment and prize-disbursement functionality is not active in the current application. Rebranding and integrating Primer must not accidentally change those release gates, enable a real payment provider, or imply that users can make real charges or receive payouts. Any future subscription or payment work must be a separately reviewed commercial release.
+Quizare's current README states that real payment and prize-disbursement functionality is not active for real transactions in the current application. Rebranding and adding UPSHIFT capabilities must not accidentally change those release gates or imply that users can make real charges or receive payouts.
 
-Before retiring Primer's competition UI/runtime:
-
-- Inventory every Primer competition route and collection.
-- Identify any unique pharmacist-programme configuration or question content worth retaining.
-- Map eligible historical participants and attempts.
-- Determine whether historical payment, eligibility and result records have regulatory or support retention requirements.
-- Decide whether historical records should be archived, imported as historical evidence or remain accessible through a read-only Primer archive.
-- Verify that the Quizare replacement supports the required user journey and governance rules.
-
-Do not import Primer's weekly quiz records into Quizare's official challenge collections unless a field-by-field mapping and integrity review passes.
-
----
+- Keep the existing production money-execution guard closed.
+- Do not activate a payment provider, subscriptions, rewards or prize disbursements as a side effect of the integration.
+- Any future commercial transaction flow must be a separately researched, specified, security-reviewed and jointly accepted release.
+- Preserve the existing distinction between sandbox behaviour and real financial execution.
 
 ## 9. Personal Coach
 
-### 9.1 Evolve the existing Primer assistant; do not create a generic chatbot
+### 9.1 Build the UPSHIFT Coach as a first-class product capability
 
-Primer's current lesson-scoped assistant provides useful foundations:
+Coach is one of the defining relationships between the user and UPSHIFT. It should be available across Today, Learn, Build and Challenges, with context appropriate to the current task and the user's permissions.
 
-- Lesson and card context.
-- Relevant concept definitions.
-- Connected case studies.
-- Lesson citations.
-- Bounded conversation history.
-- Validated request/response structures.
-- Server-side model invocation.
+The original Google Primer product and our own reference prototype can inform contextual teaching and lesson-linked assistance. They do not define the Coach architecture and are not code sources.
 
-However, it is not yet a persistent personal advancement Coach. The source configuration also keeps the learning assistant disabled by default.
+UPSHIFT Coach must be designed around the wider product thesis:
 
-Port and adapt the relevant context-building and validation logic into a central Quizare Coach domain. Do not simply rename the component and expose the existing lesson-only assistant as a complete Coach.
+- Understand the user's stated ambitions, circumstances and constraints.
+- Help the user think clearly and make decisions.
+- Turn an ambition into a realistic, prioritised plan.
+- Explain and teach relevant concepts.
+- Help users work through projects and review outputs.
+- Connect relevant learning, actions, challenges and evidence.
+- Reflect on progress and help adjust the next step.
+
+The Coach is not merely a chat window. It is the intelligence layer that helps the user navigate the advancement journey. Model invocation and access to user data remain server-side and permission-controlled.
 
 ### 9.2 Four Coach modes
 
@@ -1285,240 +1271,211 @@ Do not promise users that UPSHIFT will generate income, clients, followers or em
 
 ## 14. Implementation roadmap and acceptance gates
 
-Each phase must be a separately testable delivery. A phase is not complete because files have been copied or a screen renders.
+Each phase must be a separately testable delivery. A phase is not complete because a screen renders or an idea has been discussed. The phases are an execution sequence, not permission to implement unapproved product decisions.
 
-### Phase 0 — Integration baseline and contract freeze
+### Phase 0 — Joint product direction and Quizare baseline
 
-**Objective:** Establish exact source-to-target scope and protect both applications.
-
-Work:
-
-- Record both repository SHAs and deployment/runtime assumptions.
-- Run and retain Quizare's current quality gates.
-- Run and retain relevant Primer learning, IndexedDB, backup, workbench and E2E tests.
-- Inventory Primer collections and user-owned local data.
-- Inventory Quizare collections, user profiles and role claims.
-- Produce the duplicate-functionality and data-mapping matrices.
-- Confirm the first user journey and initial content set.
-- Confirm the cutover and rollback approach.
-
-Acceptance:
-
-- No production data changed.
-- A complete migration inventory exists.
-- Every proposed imported record category has an owner, source, target and validation rule.
-- Existing test baselines are recorded.
-- No unresolved decision is hidden behind an implementation assumption.
-
-### Phase 1 — UPSHIFT application foundation
-
-**Objective:** Evolve Quizare's shell without disturbing its assessment engine.
+**Objective:** Keep both the product thesis and technical starting point explicit.
 
 Work:
-
-- Update the configurable brand metadata and user-facing product identity.
-- Introduce the four-destination navigation.
-- Make Today the root experience.
-- Add Learn and Build route boundaries.
-- Map Challenges to existing Quizare routes.
-- Preserve all existing quiz deep links and protected workspaces.
-- Keep existing authentication and role checks.
-- Establish a consistent design-token bridge; do not blindly transplant Primer's CSS/theme.
+- Agree the UPSHIFT product thesis, target user problem and role of Coach plus AI Workforce.
+- Agree the relationship between Quizare's existing capabilities and the new UPSHIFT experience.
+- Record Google Primer and `maxxmitchy/Primer` as references only.
+- Capture Quizare's current source commit and quality baseline.
+- Identify protected Quizare routes, roles, data and operational behaviour.
+- Define the first complete user journey and the acceptance criteria for the first vertical slice.
+- Record unresolved questions as proposals, not hidden implementation assumptions.
 
 Acceptance:
+- UPSHIFT remains the overarching product destination.
+- Quizare is the only implementation repository.
+- No Primer repository, database, account or runtime integration is in scope.
+- Quizare's existing quality baseline is recorded.
+- No production data or configuration has changed.
+- The first vertical slice is jointly accepted before implementation.
 
+### Phase 1 — UPSHIFT shell and Today experience
+
+**Objective:** Make the existing Quizare application feel like the coherent home for UPSHIFT without disrupting Challenges.
+
+Work:
+- Update configurable brand metadata and user-facing product identity after brand decisions are accepted.
+- Introduce the agreed primary navigation, proposed as Today, Learn, Build and Challenges.
+- Make Today the personal advancement command centre.
+- Preserve existing quiz deep links and protected specialist workspaces.
+- Keep existing authentication, phone completion, verification and role checks.
+- Establish the design-token and responsive layout system for the wider product.
+- Establish a globally reachable Coach entry point when its first useful scope is accepted.
+
+Acceptance:
 - Public discovery still works.
-- Sign-in, verification and account recovery still work.
+- Sign-in, verification, account recovery and profile completion still work.
 - Creator, reviewer, moderator and administrator access still works.
 - Existing quiz detail, live arena and result URLs remain valid.
 - Mobile navigation is usable and accessible.
-- No new destination is a dead-end or placeholder control.
+- No destination is a dead-end or placeholder control.
 - Existing Quizare quality gates pass.
 
 ### Phase 2 — Advancement foundation
 
-**Objective:** Make UPSHIFT understand the user's primary goal and next action.
+**Objective:** Give UPSHIFT a reliable understanding of what the user is trying to achieve and what should happen next.
 
 Work:
-
-- Add advancement profile domain and API.
-- Add goal and plan records.
-- Implement the one-primary-active-goal rule.
-- Add user confirmation/editing of Coach-proposed information.
-- Build Today with one recommended action and relevant context.
-- Add a basic evidence-reference model.
+- Add the advancement profile domain and API.
+- Add goals, plans, actions and milestones.
+- Implement the one-primary-active-goal rule initially.
+- Allow the user to inspect and edit Coach-proposed information.
+- Build Today with one prioritised next action and relevant context.
+- Add evidence references without copying source records.
 
 Acceptance:
-
-- A new user can create and edit their profile.
-- A user can create, pause and complete a goal through validated lifecycle transitions.
+- A user can create and edit their advancement profile.
+- A user can create, pause and complete goals through validated transitions.
 - Multiple active primary goals cannot be created accidentally.
-- A plan is versioned and requires user approval before becoming active.
-- Today does not invent progress or show fabricated recommendations.
+- Plans are versioned and require user approval before activation.
+- Today never invents progress or fabricates recommendations.
 - Private profile data is inaccessible to other users.
 
-### Phase 3 — Primer learning foundation
+### Phase 3 — Learn: the Primer-inspired learning experience
 
-**Objective:** Bring the first useful Primer learning journey into Quizare.
-
-Work:
-
-- Port/adapt lesson types and validators.
-- Port/adapt lesson player and required learner components.
-- Import a curated initial set of lessons and their source references.
-- Add curriculum/learning-path discovery.
-- Add resume, basic progress, bookmarks and notes.
-- Add protected knowledge-check answer handling.
-- Link learning resources to advancement actions.
-
-Acceptance:
-
-- Users can discover and open a published lesson.
-- All supported lesson-card types render correctly.
-- Knowledge-check answers cannot be extracted from client payloads or caches.
-- Progress resumes after refresh and sign-in.
-- Bookmarks and notes belong to the correct user.
-- Lesson completion emits one validated, idempotent event.
-- Lesson content remains accessible on supported mobile and desktop widths.
-
-### Phase 4 — Learning-history and content migration
-
-**Objective:** Preserve Primer's existing learner records and content operations.
+**Objective:** Make learning short, engaging, actionable and connected to the user's advancement goals.
 
 Work:
-
-- Implement the account-linking process.
-- Implement a dry-run migration tool.
-- Import validated LearningBackupV2 records.
-- Import Primer published-learning progress.
-- Preserve notes, bookmarks, learning events and workbench records.
-- Migrate content collections, published lessons, revisions and review history.
-- Add migration receipts, conflict reports and retry support.
-- Define the supported offline/local-first behaviour in UPSHIFT.
+- Define the UPSHIFT lesson content contract and supported activity types.
+- Build the lesson cover, card player, Quick Start, Mid-Lesson Activity and Do This Now patterns.
+- Build a first curated learning path with original, reviewed content.
+- Add resume, progress, bookmarks, notes and recap behaviour as accepted.
+- Add protected knowledge-check answer handling where required.
+- Connect lesson completion and practical actions to the advancement event model.
 
 Acceptance:
+- A user can discover and open a published lesson.
+- Supported lesson/activity types render and behave correctly.
+- Protected answers cannot be extracted from client payloads or caches.
+- Progress resumes correctly.
+- Bookmarks, notes and recaps belong to the correct user.
+- Lesson completion and practical actions emit validated, idempotent events.
+- Content is accessible at supported mobile and desktop widths.
+- At least one lesson ends in a useful action connected to the user's goal.
 
-- Migration is idempotent.
-- Duplicate or conflicting identity links are rejected.
-- Event-ID conflicts are quarantined.
-- Source and target record counts reconcile.
-- A sample of imported projects preserves all artifact versions and dependencies.
-- Incomplete event histories are reported, not repaired silently.
-- Users can access their migrated records under the correct Quizare UID.
-- Rollback and source-retention procedures are tested.
+### Phase 4 — Build and portfolio
 
-### Phase 5 — Build and portfolio
-
-**Objective:** Let users turn learning into demonstrable work.
+**Objective:** Let users turn learning and ambition into useful work.
 
 Work:
-
-- Port/adapt project templates and workbench validation.
-- Integrate the multi-step project experience.
-- Preserve project artifact versioning and dependencies.
-- Add self-review rubrics.
-- Add private portfolio.
-- Add explicit sharing controls.
-- Link projects and artifact submissions to advancement actions/evidence.
+- Define project templates, project records and artifact contracts.
+- Build the first guided project and workbench experience.
+- Preserve artifact versioning and dependency snapshots.
+- Add self-review criteria.
+- Add private portfolio and explicit sharing controls.
+- Connect project outcomes to advancement actions and evidence.
 
 Acceptance:
-
 - Users can start a project and save drafts.
 - Artifact revisions are retained.
-- Changing an earlier artifact marks dependent later work stale where the existing rules require it.
+- Upstream changes reconcile dependent work.
 - Project completion is validated.
 - Portfolio visibility is private by default.
-- An artifact's verification level is visible and accurate.
-- Existing project recovery/validation tests pass after adaptation.
+- Verification level and provenance are visible and accurate.
 
-### Phase 6 — Quizare evidence integration
+### Phase 5 — Quizare challenge and evidence integration
 
-**Objective:** Make verified assessment outcomes contribute to development without changing the assessment engine.
+**Objective:** Connect existing trusted assessment outcomes to the wider advancement journey without changing the assessment engine.
 
 Work:
-
 - Emit trusted assessment events from Quizare's finalised result lifecycle.
-- Link result references to relevant goals and competencies.
-- Provide a unified progress/evidence view.
-- Consolidate Primer's duplicate competition feature after migration and parity review.
+- Link result references to relevant goals and capabilities.
+- Create a unified progress/evidence view.
+- Keep lesson practice distinct from official challenge results.
 
 Acceptance:
-
 - Only server-finalised results create official challenge evidence.
 - A client cannot fabricate an official result event.
 - Replayed result events do not duplicate evidence or progression.
 - Existing creator/reviewer/moderator separation remains intact.
 - Existing scoring, result finalisation and leaderboard tests pass.
-- Primer competition history remains recoverable.
 
-### Phase 7 — Personal Coach
+### Phase 6 — UPSHIFT Coach
 
-**Objective:** Turn the lesson-scoped assistant foundation into a useful personal coach.
+**Objective:** Make Coach a genuinely useful guide across the product.
 
 Work:
-
-- Port the useful context and response-validation logic from Primer.
-- Add persistent, user-owned Coach conversations.
-- Add Ask, Plan, Learn and Review modes.
-- Supply authorised goal, learning, project and assessment context.
-- Add source/context references and clear uncertainty handling.
-- Keep model invocation server-side.
-- Add rate and usage limits.
+- Implement Ask, Plan, Learn and Review modes.
+- Add authorised access to profile, goal, learning, project and challenge context.
+- Add source/context references and uncertainty handling.
+- Allow Coach to propose plans, actions and reviews.
+- Add persistent, user-owned conversations with clear retention and deletion controls.
+- Keep model invocation server-side and enforce rate/usage limits.
 
 Acceptance:
+- Coach can explain learning content using its reviewed context.
+- Coach can recommend relevant actions based on the active goal.
+- Coach can review an artifact and explain its reasoning and limitations.
+- Consequential changes require user confirmation.
+- It cannot access another user's data.
+- AI unavailability does not break normal product functionality.
 
-- The Coach can explain an existing lesson accurately using its source context.
-- It can recommend a relevant lesson or project based on the active goal.
-- It can propose a plan but cannot activate consequential changes without the required user confirmation.
-- It does not expose another user's data.
-- Conversation retention and deletion rules work.
-- AI unavailability does not break normal learning or assessment features.
+### Phase 7 — Initial AI Workforce
 
-### Phase 8 — Initial AI Workforce and commercial workflows
+**Objective:** Move from advice to bounded, useful execution.
 
-**Objective:** Add controlled execution and practical advancement.
+Start with three task types:
+- Research.
+- Creation.
+- Review.
 
 Work:
-
-- Introduce Research, Creation and Review work types.
-- Implement the work-item lifecycle, status, usage limits and approval records.
+- Add work-item contracts, status, validation and approval records.
 - Save outputs as user-owned artifacts.
-- Add basic content planning, professional offer creation and opportunity records.
-- Add outcome and revenue recording with explicit provenance.
-- Add weekly Coach reviews.
+- Add cost, usage and retry controls.
+- Require approval for consequential external actions.
+- Connect outputs to Build and advancement actions.
 
 Acceptance:
-
 - Work items are auditable and idempotent.
-- User approvals are required for consequential external actions.
+- Users can inspect, edit, approve, reject or cancel work.
 - Research outputs preserve sources and caveats.
 - Generated work can be edited by the user.
-- User-reported income is not represented as independently verified revenue.
-- Usage limits and cost controls are demonstrably enforced.
+- No autonomous publishing, outreach, payments or account/role changes.
+- Usage and cost limits are enforced.
+
+### Phase 8 — Opportunities and real-world outcomes
+
+**Objective:** Help users connect increased capability to meaningful opportunities and outcomes.
+
+Candidate capabilities:
+- Opportunity discovery and qualification.
+- Professional offer and service design.
+- Personal execution plans.
+- Outcome and revenue recording with explicit provenance.
+- Weekly Coach reviews.
+- Carefully scoped integrations where there is demonstrated user value.
+
+These are candidates requiring their own product decisions; they are not an automatic commitment to build a marketplace, CRM or social network.
+
+Acceptance:
+- Each capability links to an existing user goal or advancement outcome.
+- User-reported outcomes are distinguished from independently verified outcomes.
+- External actions require appropriate consent and approval.
+- The experience remains coherent rather than expanding into unrelated utilities.
 
 ### Phase 9 — Controlled pilot and commercial validation
 
-**Objective:** Establish whether the integrated product causes meaningful advancement and earns repeat usage.
+**Objective:** Establish whether UPSHIFT helps users make meaningful progress and earns repeat usage.
 
 Work:
-
-- Recruit a small cohort across the selected initial professional audience.
-- Observe onboarding, goal approval and first meaningful result.
-- Review learning-to-project conversion.
-- Review assessment-to-action conversion.
-- Observe Coach usefulness and AI task success.
-- Measure outcomes and 30-day retention.
-- Test pricing only after the free/core experience delivers value.
+- Recruit a small cohort from the jointly selected initial audience.
+- Observe onboarding, goal approval and the first meaningful result.
+- Review learning-to-action and learning-to-project conversion.
+- Review Coach usefulness and AI task success.
+- Measure outcomes and retention.
+- Test pricing only after the core experience delivers value.
 
 Acceptance:
-
 - Users can complete the first advancement journey without operator intervention.
-- Support can recover failed account linking and migration cases.
 - Metrics distinguish activity from actual outcomes.
 - AI cost per active user is understood.
-- The product has evidence of user value before wider feature expansion.
-
----
+- The product has evidence of user value before wider expansion.
 
 ## 15. First end-to-end vertical slice
 
@@ -1530,9 +1487,9 @@ The first complete UPSHIFT journey should be deliberately narrow:
 2. UPSHIFT gathers a concise professional profile and ambition.
 3. The Coach proposes one primary 30-day objective and explains its assumptions.
 4. The user edits and approves the objective.
-5. UPSHIFT recommends one relevant Primer learning path.
-6. The user completes a lesson and a protected knowledge check.
-7. UPSHIFT recommends a practical project.
+5. UPSHIFT recommends one relevant, curated learning path delivered through its own Learn experience.
+6. The user completes a short, interactive lesson and its relevant activity.
+7. The lesson ends with a practical action that can become a Build artifact.
 8. The user submits a real project artifact through the Build experience.
 9. The user optionally demonstrates relevant knowledge through a Quizare challenge.
 10. The Coach reviews the learning, project and assessment evidence.
@@ -1605,63 +1562,62 @@ Run the relevant Playwright suites, including authentication, role acceptance, c
 
 Do not remove a failing existing test merely to make the new integration pass.
 
-### 17.2 Bring over Primer tests selectively
+### 17.2 Create UPSHIFT tests inside Quizare
 
-Port and adapt the tests that protect the learning and project behaviour:
+Write tests in Quizare's existing test harness for the behaviours UPSHIFT introduces. The reference prototype may suggest edge cases worth considering, but no test suite or configuration is imported from it.
 
-- Learning profile repository and startup.
-- IndexedDB transactional record store.
-- Profile-generation concurrency, interruption and quota handling.
-- Profile restore coordinator.
-- Learning event validation, replay and conflict detection.
-- Backup validation and restore.
-- Lesson-card rendering and navigation.
-- Published lesson integrity and protected answers.
-- Learning progress and offline sync behaviour.
-- Workbench entry/project validation.
-- Artifact version dependencies.
-- Competency assessment and evidence derivation.
-- Content publication and review permissions.
+Test the new Quizare implementations of:
+- Advancement profile, goals, plans and lifecycle transitions.
+- Lesson content validation and lesson-player activity contracts.
+- Learning progress, resume, bookmarks, notes and recaps.
+- Learning events, replay and conflict detection.
+- Protected knowledge-check answers.
+- Project records, artifact versions and dependency integrity.
+- Portfolio privacy and visibility controls.
+- Evidence provenance and verification levels.
+- Coach context access, response validation and memory controls.
+- AI work-item approval, cancellation, retries and usage limits.
 
-Do not copy Primer's entire test harness and project configuration if the test can run within Quizare's existing harness. Preserve the behavioural assertions, fixtures and edge cases.
+Tests must assert the intended UPSHIFT behaviour rather than preserve implementation details merely because they exist in a reference prototype.
 
 ### 17.3 New integration-specific tests
 
 Add tests for:
 
-1. Quizare account linking with verified proof of control.
-2. Duplicate account link rejection.
-3. User ownership for every new domain route.
-4. Primer local backup validation and safe import.
-5. Migration idempotency and retry.
-6. Conflicting legacy event IDs.
-7. Source-to-target count and content reconciliation.
-8. User data isolation after import.
-9. No leakage of private learning notes or profile data.
-10. Protected lesson answer handling.
-11. Project artifact version and dependency integrity.
-12. Evidence provenance and verification level.
-13. Quiz result event emitted only after finalisation.
-14. Replay-safe advancement event processing.
-15. Coach cannot access another user's context.
-16. Coach cannot directly mutate protected domain records.
-17. AI worker approval, cancellation, retry and cost limits.
-18. Existing Quizare assessment and governance workflows unchanged.
+1. Canonical Quizare UID ownership on every new domain route.
+2. Cross-user access rejection for goals, notes, projects, Coach context and AI outputs.
+3. Goal and plan lifecycle validation, including one primary active goal.
+4. Lesson-card and activity validation.
+5. Protected knowledge-check answer handling.
+6. Learning event idempotency and conflicting event IDs.
+7. Recap, bookmark, note and progress persistence.
+8. Project artifact version and dependency integrity.
+9. Portfolio privacy and sharing consent.
+10. Evidence provenance and verification level.
+11. Quiz result event emitted only after official finalisation.
+12. Replay-safe advancement event processing.
+13. Coach cannot access another user's context.
+14. Coach cannot directly mutate protected domain records.
+15. AI worker approval, cancellation, retry and cost limits.
+16. Existing Quizare assessment and governance workflows remain unchanged.
 
 ### 17.4 End-to-end regression journeys
 
-At every major cutover, verify:
+At every major milestone, verify:
 
 - Existing Quizare user signs in and opens a challenge.
 - Creator creates/submits a challenge and reviewer/moderator workflows remain intact.
-- Participant registers, completes a challenge and sees only permitted results.
+- Participant completes an eligible challenge and sees only permitted results.
 - Existing Quizare profile and challenge history remain available.
-- A linked Primer user imports learning history.
-- The same user opens and resumes a migrated lesson.
-- The user opens a migrated project and continues its latest artifact.
-- The user completes a learning action and sees one valid advancement event.
-- The Coach recommends a relevant next action.
-- The user can revoke or delete optional Coach memory according to policy.
+- A user creates or approves one primary advancement goal.
+- Today recommends a relevant, explainable next action.
+- The user opens and completes a short interactive lesson.
+- The lesson's Do This Now action connects to a real user task.
+- The user creates, saves and revisits a Build artifact.
+- The user sees correctly labelled learning, project and challenge evidence.
+- Coach recommends a relevant next action using authorised context.
+- An AI Workforce task requires and respects the appropriate user approval.
+- The user can inspect, export or delete optional personal context according to policy.
 
 ### 17.5 Performance and bundle safeguards
 
@@ -1684,77 +1640,104 @@ At every major cutover, verify:
 - Do not activate a new paid cloud service or billing dependency without separate approval.
 - Keep AI provider credentials in server-side secret storage.
 - Add health/readiness checks for newly required dependencies.
-- Add structured logs and correlation IDs for migration, Coach and AI work items.
+- Add structured logs and correlation IDs for advancement events, Coach and AI work items.
 - Never log access tokens, private notes, full personal profile content or sensitive AI conversation text unnecessarily.
 - Establish backup and restore coverage for new UPSHIFT collections before storing pilot user data.
-- Keep a migration manifest and execution log.
+- Keep auditable schema/version and release records for new UPSHIFT domains.
 - Use feature flags only for genuinely staged capabilities, with an explicit removal plan.
 - Maintain a documented rollback path for each phase.
-- Never make Primer's shared Smash JAMB Firebase configuration a target of Quizare deployment scripts.
+- Never make the reference prototype's Smash JAMB Firebase project a target of Quizare/UPSHIFT deployment scripts.
 
 ---
 
 ## 19. Explicit decisions and open questions
 
-### 19.1 Decisions made by this blueprint
+### 19.1 Current accepted direction
 
 | Decision | Direction |
 |---|---|
-| Primary repository | Quizare |
-| Product identity | UPSHIFT, subject to final brand/domain clearance |
-| Primary Firebase/Auth foundation | Existing Quizare production project, quizare-prod |
+| Product being built | UPSHIFT |
+| Implementation repository | Quizare only |
+| Product relationship | Evolve Quizare into the foundation of UPSHIFT |
+| Google Primer | Product-design precedent for microlearning and actionable learning |
+| `maxxmitchy/Primer` | Read-only conceptual/reference prototype; not an integration target |
+| Repository merge | Not in scope |
+| Primer code/content/user/data migration | Not in scope by default |
+| Primary Firebase/Auth foundation | Existing Quizare project, quizare-prod |
 | Backend architecture | Existing Quizare trusted API, modular monolith |
-| Primary navigation | Today, Learn, Build, Challenges |
-| Learning source | Selected Primer domains, content and components |
-| Project source | Primer Workbench/project domain |
+| Primary navigation proposal | Today, Learn, Build, Challenges |
+| Coach | First-class, globally reachable UPSHIFT capability |
+| AI Workforce | Bounded Research, Creation and Review tasks initially |
 | Assessment source | Quizare only |
-| Coach source | Evolve Primer's lesson assistant; do not reuse it as-is |
-| Initial workforce | Research, Creation and Review task types |
-| User identity | Quizare UID canonical; Primer UID linked only after verification |
-| Migration posture | Additive, dry-run, idempotent, reversible |
-| Initial commercial scope | Guided professional advancement; no marketplace |
+| Advancement model | New UPSHIFT domain; do not overload quiz progression |
+| Initial commercial scope | Guided personal/professional advancement; no marketplace commitment |
 
-### 19.2 Decisions requiring confirmation before their implementation phase
+### 19.2 Decisions requiring joint acceptance before their implementation phase
 
 1. Final UPSHIFT name, trademark/domain status and public positioning.
-2. First cohort and profession mix.
-3. Initial curated learning paths and projects.
-4. Whether local-first learning remains the primary offline model or whether a more cloud-backed model is appropriate after migration.
-5. Whether the first legacy data transfer uses user-export/import or a secure browser-origin migration bridge.
-6. Which Primer content collections and historical competition records are eligible for migration.
-7. Which content-authoring and reviewer permissions should exist in the first UPSHIFT release.
-8. AI model/provider selection, budget limits and pricing assumptions.
-9. Portfolio sharing and mentor-review policy.
-10. Pilot geography, payment provider and subscription pricing.
+2. Initial user segment and first high-value advancement problem.
+3. Exact Today experience and onboarding questions.
+4. Primary navigation and Coach interaction model.
+5. First curated learning path, lesson format and content governance.
+6. First Build project and artifact requirements.
+7. Advancement profile, goal and evidence semantics.
+8. Coach scope, memory/retention controls and model/provider.
+9. Initial AI Workforce task permissions and budget limits.
+10. Which opportunity/outcome capabilities have enough user evidence to justify implementation.
+11. Portfolio sharing and verification policy.
+12. Pilot audience, geography and commercial validation assumptions.
 
-Do not block the entire product foundation on decisions that are only relevant to later phases. Equally, do not make an irreversible choice before its phase requires it.
+An open question remains a proposal until both parties explicitly accept the decision. Do not hide a material product choice inside an implementation detail.
 
----
+## 20. Definition of done for UPSHIFT on Quizare
 
-## 20. Definition of done for the integration
+The transformation is not complete merely because Quizare has been rebranded, a microlearning section has been added or a Coach chat window appears.
 
-The transformation is not complete merely because Quizare has been rebranded or Primer screens appear inside it.
+UPSHIFT is successful when:
 
-The integration is successful when:
-
-- A user can sign in through the Quizare account foundation.
-- The user can establish and manage one primary advancement objective.
-- Today provides a useful, prioritised next action.
-- The user can learn inside the UPSHIFT application through the integrated Primer learning domain.
-- Learning progress, notes, bookmarks and project work are preserved and associated with the correct canonical user.
-- The user can build and retain practical project artifacts.
-- Quizare continues to provide trusted assessments and competition results.
-- Learning, project and challenge evidence can contribute to a coherent advancement record without duplicating their source data.
-- The Coach can use authorised context to guide and review progress.
-- The initial AI workers can execute bounded tasks with appropriate approval, cost and audit controls.
+- A user can sign in through the existing Quizare account foundation.
+- The application communicates one coherent UPSHIFT product experience.
+- The user can establish and manage a meaningful advancement objective.
+- Today provides a useful, prioritised and explainable next action.
+- Learn makes valuable knowledge accessible through concise, interactive and actionable learning.
+- Learning connects to practical actions rather than ending at content completion.
+- Build lets the user create, retain, review and selectively share useful work.
+- Challenges continues to provide trusted assessments and competition results.
+- Learning, project and challenge evidence contribute to a coherent advancement record without duplicating authoritative source records.
+- Coach guides the user across the platform with authorised context.
+- The initial AI Workforce completes bounded tasks under explicit user control.
+- Progress claims distinguish activity, self-report, system-recorded events and independent verification.
 - Users can inspect, correct, export and control their personal context.
-- Existing Quizare competition, security, role, result and operational tests still pass.
-- Primer's original records remain recoverable until the migration is formally signed off.
-- The product remains focused, fast and understandable rather than becoming a collection of unrelated tools.
+- Existing Quizare competition, security, role, result and operational tests continue to pass.
+- No production dependency on the Primer repository or its Firebase project exists.
+- The product remains focused on personal advancement rather than becoming a collection of unrelated tools.
 
----
+The defining acceptance question is:
+
+**Does the complete product help a real user move from ambition to better decisions, greater capability, useful execution and measurable advancement?**
 
 ## 21. Recommended immediate engineering sequence
+
+Proceed in this order, with each product decision passing the joint acceptance protocol in section 22:
+
+1. **Maintain the accepted direction:** UPSHIFT is the product; Quizare is the implementation foundation; Primer is reference material only.
+2. **Agree the first target user and advancement problem.** Avoid designing for an abstract "everyone" before the first journey is precise.
+3. **Agree the end-to-end UPSHIFT journey:** Today, goal, Coach, Learn, Build, Challenges and evidence.
+4. **Agree the first vertical slice and its observable acceptance criteria.**
+5. **Update this blueprint with the accepted notion before implementation begins.**
+6. **Implement the accepted increment only in Quizare.**
+7. **Run relevant existing and new quality gates; retain the results.**
+8. **Update this blueprint with the actual files/domains changed, tests, commit and remaining work.**
+9. **Review the product result together before accepting the next increment.**
+10. **Introduce bounded AI Workforce and outcome capabilities only when their place in the user journey is clear.**
+
+### Final product principle
+
+**Quizare is the foundation. UPSHIFT is the ambition. Primer is an inspiration—not the destination.**
+
+The engineering objective is not to merge two applications or reproduce an old learning app. It is to build one coherent platform that helps people make progress by combining coaching, learning, practical execution, trusted assessment and bounded AI work.
+
+
 
 Do these in order:
 
@@ -1776,3 +1759,95 @@ Do these in order:
 Quizare is the foundation because it already provides the central application, identity direction, trusted assessment engine and governance infrastructure. Primer contributes the learning, practical development and competency capabilities. UPSHIFT adds the intelligence that connects ambition, learning, execution and outcomes.
 
 The engineering objective is not to make Quizare bigger. It is to make every retained capability serve the same user journey.
+
+
+## 22. Joint product decision and progress protocol
+
+This section governs how the product and this blueprint evolve. It is an operating agreement for the collaboration, not a substitute for engineering acceptance tests.
+
+### 22.1 Think together; do not execute blindly
+
+Both parties contribute to product thinking.
+
+- The user may introduce an idea, observation, problem, screenshot, product reference or proposed direction.
+- The assistant must reason independently, research where useful, test assumptions, identify trade-offs and challenge ideas respectfully when there is a stronger alternative.
+- The assistant must not turn a suggestion, reference or its own recommendation into an accepted product decision without explicit agreement.
+- The user must not be expected to accept an idea merely because the assistant has presented it confidently.
+- Where either party disagrees, the disagreement and alternatives remain visible. Do not describe the proposal as jointly accepted.
+
+The objective is the best product decision, not automatic agreement or automatic execution.
+
+### 22.2 Joint acceptance gate
+
+A material product or architecture notion follows this sequence:
+
+1. **Notion:** State the user problem, proposed idea or product principle.
+2. **Reasoning:** Examine the user value, fit with UPSHIFT, alternatives, costs, risks and dependencies.
+3. **Recommendation:** The assistant gives an independent recommendation and explains any disagreement.
+4. **Acceptance:** Both parties explicitly accept the decision. Silence, a test passing or a code change is not acceptance.
+5. **Record:** Update this blueprint with the accepted decision before implementation.
+6. **Implement:** Make the agreed changes in Quizare only, within the accepted scope.
+7. **Verify:** Run the relevant checks and record the actual results.
+8. **Progress update:** Update this blueprint with the implemented progress, commit reference, test evidence, limitations and next decision.
+
+### 22.3 Decision status vocabulary
+
+Use these labels consistently:
+
+- **Idea:** A thought or opportunity raised for discussion.
+- **Proposed:** A reasoned option with supporting rationale, not yet jointly accepted.
+- **Jointly accepted:** Explicitly agreed by both parties and recorded in this blueprint.
+- **In progress:** Implementation has started within the accepted scope.
+- **Verified:** Acceptance criteria and relevant tests have passed.
+- **Deferred:** Deliberately postponed, with the reason recorded.
+- **Rejected:** Considered and not selected, with the reason recorded where useful.
+
+Do not label a proposed feature as committed work or an implemented screen as a verified product outcome.
+
+### 22.4 Required contents of each accepted decision
+
+For every material accepted notion, record:
+
+- Decision ID and date.
+- The problem or opportunity.
+- The accepted product/technical decision.
+- Why it fits the UPSHIFT thesis.
+- Important alternatives and trade-offs considered.
+- Scope and explicit non-goals.
+- Data, security, UX and operational implications.
+- Acceptance criteria.
+- Implementation status and verification evidence once delivered.
+
+### 22.5 Blueprint update cadence
+
+This Markdown file is the shared source of truth.
+
+Update it:
+- Immediately after a material notion has been jointly accepted and before implementing that decision.
+- After each meaningful implementation milestone.
+- After verification, including failed checks or known limitations.
+- When scope, architecture, sequencing or an accepted decision changes.
+
+A progress update must describe what actually changed; it must not claim work that has not been performed. Include relevant Quizare commit SHAs, test results and open issues. Keep exploratory ideas clearly marked as proposals so the accepted direction remains unambiguous.
+
+Small terminal commands do not each require a separate document revision, but each meaningful product/engineering milestone does.
+
+### 22.6 Current joint agreement
+
+As of 1 December 2026, the following direction is accepted:
+
+- UPSHIFT remains the overarching product goal.
+- Quizare is the sole repository in which UPSHIFT will be implemented.
+- The purpose is to combine Quizare's existing platform capabilities with the wider UPSHIFT advancement vision.
+- Google Primer informs the design of accessible, bite-sized, interactive and actionable learning.
+- `maxxmitchy/Primer` is a read-only conceptual/reference prototype, not a repository to merge, repair, migrate or maintain for this project.
+- Learning is one capability within UPSHIFT; it does not replace the Coach, AI Workforce, advancement, Build, Challenges or outcomes vision.
+- Material future decisions and progress updates follow the joint acceptance protocol in this section.
+
+### 22.7 Progress log
+
+| Date | Progress / decision | Status |
+|---|---|---|
+| 1 Dec 2026 | Confirmed UPSHIFT as the overarching product and Quizare as the sole implementation repository; clarified Primer references are inspiration only | Jointly accepted |
+| 1 Dec 2026 | Captured Quizare baseline at `cfbfc64cddc6c1be816f98f2dec866f233cff508`; frontend, rules, backend, recovery drill and production build checks passed | Verified baseline |
+
