@@ -568,8 +568,8 @@ export class AdvancementStore {
       action.goalId === goal.id && action.planId === plan.id &&
       ["in_progress", "accepted", "suggested"].includes(action.status),
     );
-    const rank: Record<string, number> = { in_progress: 0, accepted: 1, suggested: 2 };
-    actions.sort((a, b) => rank[a.status] - rank[b.status] || byScheduledDate(a, b));
+    const rank: Partial<Record<AdvancementActionStatus, number>> = { in_progress: 0, accepted: 1, suggested: 2 };
+    actions.sort((a, b) => (rank[a.status] ?? 99) - (rank[b.status] ?? 99) || byScheduledDate(a, b));
     const selected = actions[0];
 
     if (!selected) {
