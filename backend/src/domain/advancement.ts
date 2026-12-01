@@ -45,6 +45,7 @@ export interface AdvancementProfile extends AdvancementProfileInput {
   verifiedCapabilities: EvidenceReference[];
   currentPrimaryGoalId: string | null;
   profileCompleteness: number;
+  lastReviewedAtMs: number | null;
   createdAtMs: number;
   updatedAtMs: number;
 }
@@ -121,8 +122,11 @@ export interface LinkedResourceReference {
   resourceId: string;
 }
 
+export type EvidenceProvenance = "user_reported" | "system_recorded" | "independently_verified";
+
 export interface EvidenceReference extends LinkedResourceReference {
   label?: string;
+  provenance: EvidenceProvenance;
 }
 
 export interface AdvancementActionInput {
@@ -148,13 +152,15 @@ export interface AdvancementAction extends AdvancementActionInput {
   updatedAtMs: number;
 }
 
+export type AdvancementMilestoneStatus = "not_started" | "in_progress" | "achieved" | "superseded";
+
 export interface AdvancementMilestone extends PlanMilestoneInput {
   id: string;
   uid: string;
   goalId: string;
   planId: string;
   planVersion: number;
-  status: "not_started" | "in_progress" | "achieved" | "superseded";
+  status: AdvancementMilestoneStatus;
   evidenceRefs: EvidenceReference[];
   achievedAtMs: number | null;
   createdAtMs: number;
@@ -443,7 +449,9 @@ export function validateEvidenceReferences(input: unknown): ValidationResult<Evi
     if (!sourceSystem || !resourceType || !resourceId || label === null) {
       return { ok: false, message: "Evidence reference is invalid." };
     }
-    result.push({ sourceSystem, resourceType, resourceId, ...(label ? { label } : {}) });
+    // Client-supplied references are user-reported until a trusted source
+    // integration checks the record and upgrades its provenance.
+    result.push({ sourceSystem, resourceType, resourceId, ...(label ? { label } : {}), provenance: "user_reported" });
   }
   return { ok: true, value: result };
 }
@@ -467,6 +475,16 @@ export function isValidActionTransition(from: AdvancementActionStatus, to: Advan
     blocked: ["accepted", "skipped"],
     completed: [],
     skipped: [],
+  };
+  return transitions[from].includes(to);
+}
+
+export function isValidMilestoneTransition(from: AdvancementMilestoneStatus, to: AdvancementMilestoneStatus): boolean {
+  const transitions: Record<AdvancementMilestoneStatus, readonly AdvancementMilestoneStatus[]> = {
+    not_started: ["in_progress", "achieved"],
+    in_progress: ["achieved"],
+    achieved: [],
+    superseded: [],
   };
   return transitions[from].includes(to);
 }
