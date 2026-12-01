@@ -366,8 +366,8 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     });
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('LIVE');
-    await expect(participantSession.page.getByRole('button', { name: 'Start Live Quiz', exact: true })).toBeVisible();
-    await participantSession.page.getByRole('button', { name: 'Start Live Quiz', exact: true }).click();
+    await expect(participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true })).toBeVisible();
+    await participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true }).click();
     // Entry loads the first server-timed question directly; the "Get ready." transition
     // is shown only between questions after an answer has been submitted.
     await expect(participantSession.page.getByRole('heading', {
@@ -389,7 +389,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     // runs it can time out before Playwright paints its heading, so assert the
     // durable timeout record after the arena reaches its completed state.
     await expect(participantSession.page.getByRole('heading', {
-      name: 'You have completed the test.',
+      name: 'You have completed the challenge.',
     })).toBeVisible({ timeout: 25_000 });
 
     const attempts = await db.collection('quiz_attempts')
@@ -466,14 +466,14 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await navigate(adminPreviewSession.page, 'Discover');
     await adminPreviewSession.page.getByLabel('Search challenges').fill(title);
     await adminPreviewSession.page.getByRole('button', { name: `Open ${title}` }).click();
-    await expect(adminPreviewSession.page.getByRole('button', { name: 'Preview as Participant', exact: true })).toBeVisible();
+    await expect(adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true })).toBeVisible();
     const adminProfileRef = db.collection('users').doc(masterAdmin.uid);
     const adminProfileBefore = (await adminProfileRef.get()).data()!;
     const quizBeforePreview = (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()!;
     const adminAuditBefore = await db.collection('audit_logs')
       .where('targetId', '==', quizIdHolder.value).where('actorId', '==', masterAdmin.uid).get();
 
-    await adminPreviewSession.page.getByRole('button', { name: 'Preview as Participant', exact: true }).click();
+    await adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true }).click();
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
     await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
     const previewQuestion = adminPreviewSession.page.locator('[data-testid="trusted-live-arena"] h2');
@@ -498,7 +498,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     // it must not inherit the first preview's answered question.
     await adminPreviewSession.page.goBack();
     await expect(adminPreviewSession.page.getByRole('heading', { name: title })).toBeVisible();
-    await adminPreviewSession.page.getByRole('button', { name: 'Preview as Participant', exact: true }).click();
+    await adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true }).click();
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
     await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
 
