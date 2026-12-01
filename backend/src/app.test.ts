@@ -59,6 +59,34 @@ describe("QUIZARE API foundation", () => {
     assert.equal(update.status, 401);
   });
 
+  it("protects all advancement profile, goal, plan, action and Today routes with Firebase authentication", async () => {
+    const responses = await Promise.all([
+      request(app).get("/v1/advancement/profile"),
+      request(app).put("/v1/advancement/profile").send({}),
+      request(app).get("/v1/advancement/goals"),
+      request(app).post("/v1/advancement/goals").send({}),
+      request(app).get("/v1/advancement/goals/goal_test"),
+      request(app).patch("/v1/advancement/goals/goal_test").send({}),
+      request(app).post("/v1/advancement/goals/goal_test/activate").send({}),
+      request(app).post("/v1/advancement/goals/goal_test/pause").send({}),
+      request(app).post("/v1/advancement/goals/goal_test/complete").send({}),
+      request(app).post("/v1/advancement/goals/goal_test/abandon").send({}),
+      request(app).get("/v1/advancement/goals/goal_test/plans"),
+      request(app).post("/v1/advancement/goals/goal_test/plans").send({}),
+      request(app).get("/v1/advancement/plans/plan_test"),
+      request(app).post("/v1/advancement/plans/plan_test/approve").send({}),
+      request(app).get("/v1/advancement/actions"),
+      request(app).post("/v1/advancement/actions").send({}),
+      request(app).post("/v1/advancement/actions/action_test/accept").send({}),
+      request(app).post("/v1/advancement/actions/action_test/start").send({}),
+      request(app).post("/v1/advancement/actions/action_test/complete").send({}),
+      request(app).post("/v1/advancement/actions/action_test/skip").send({}),
+      request(app).get("/v1/advancement/goals/goal_test/milestones"),
+      request(app).get("/v1/advancement/today"),
+    ]);
+    assert.ok(responses.every((response) => response.status === 401));
+  });
+
   it("protects question repository reads, contributions, imports and review decisions with verified authentication", async () => {
     const list = await request(app).get("/v1/question-bank");
     const submit = await request(app).post("/v1/question-bank").send({});
