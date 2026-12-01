@@ -6,7 +6,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import {
-  canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, createQuizDocument,
+  calculateQuizDurationSeconds, canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, createQuizDocument,
   validateCreateQuizInput, type ModerationDecision, type ReviewDecision,
 } from "../domain/quiz-lifecycle.js";
 import { MasterQuestionStore } from "../repositories/master-question-store.js";
@@ -315,6 +315,8 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
       const existing = await tx.get(quizRef.collection("questions").orderBy("orderIndex"));
       activeIds = existing.docs.map((doc) => doc.id);
     }
+    const activeQuestionSnapshots = await Promise.all(activeIds.map((id) => tx.get(quizRef.collection("questions").doc(id))));
+    const activeQuestionById = new Map(activeIds.map((id, index) => [id, activeQuestionSnapshots[index]]));
     const activeSet = new Set(activeIds);
     for (const id of removedIds as string[]) {
       if (!activeSet.has(id)) throw Object.assign(new Error("A question selected for removal is no longer in this question set."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
@@ -340,6 +342,14 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
       nextIds.splice(0, nextIds.length, ...(order as string[]));
     }
     if (nextIds.length < 1 || nextIds.length > 200) throw Object.assign(new Error("A quiz must contain between 1 and 200 questions."), { status: 400, code: "INVALID_QUESTION_COUNT" });
+    const preparedById = new Map(preparedChanges.map((item) => [String(item.publicQuestion.id), item.publicQuestion]));
+    const defaultQuestionTimer = hasTimerChange ? req.body.questionTimerSeconds : quiz.questionTimerSeconds;
+    const durationSeconds = calculateQuizDurationSeconds(nextIds.map((id) => {
+      const changedQuestion = preparedById.get(id);
+      if (changedQuestion) return changedQuestion.timerSeconds;
+      return activeQuestionById.get(id)?.data()?.timerSeconds;
+    }), defaultQuestionTimer);
+    const endTimeMs = Number(quiz.startTimeMs) + durationSeconds * 1000;
     const nextRevision = liveRevision + 1;
     const resubmittedForReview = !["DRAFT", "CHANGES_REQUESTED"].includes(String(quiz.status));
     const changedIds = new Set(preparedChanges.map((item) => String(item.publicQuestion.id)));
@@ -361,6 +371,7 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
     tx.update(quizRef, {
       questionCount: nextIds.length, questionDocumentIds: nextIds,
       ...(hasTimerChange ? { questionTimerSeconds: req.body.questionTimerSeconds } : {}),
+      durationSeconds, endTimeMs,
       questionSetRevision: nextRevision, questionSetUpdatedAtMs: now,
       ...(resubmittedForReview ? { status: "SUBMITTED_FOR_REVIEW", reviewerApproved: false, moderatorApproved: false, reviewNote: "", moderationNote: "", questionFlags: [] } : {}),
       updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now,
@@ -384,7 +395,7 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
       createdAt: FieldValue.serverTimestamp(),
     });
     return {
-      questionCount: nextIds.length, questionSetRevision: nextRevision, resubmittedForReview,
+      questionCount: nextIds.length, questionSetRevision: nextRevision, durationSeconds, endTimeMs, resubmittedForReview,
       quizTitle: String(quiz.title ?? "your competition"), reviewerId: String(quiz.reviewerId ?? ""),
       moderatorId: String(quiz.moderatorId ?? ""),
     };
