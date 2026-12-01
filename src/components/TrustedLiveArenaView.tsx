@@ -294,7 +294,7 @@ export const TrustedLiveArenaView: React.FC = () => {
               </div>
               <div>
                 <p className="text-xs text-white/45">Scheduled end</p>
-                <p className="mt-0.5 text-sm font-semibold text-white">{quiz.endTimeMs ? new Date(quiz.endTimeMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Confirmed when session starts"}</p>
+                <p className="mt-0.5 text-sm font-semibold text-white">{quiz.endTimeMs ? new Date(quiz.endTimeMs).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Confirmed when session starts"}</p>
               </div>
             </div>
           </div>
@@ -395,7 +395,7 @@ export const TrustedLiveArenaView: React.FC = () => {
           <div className="flex items-center gap-2 text-xs text-[#F8D7A8]"><Clock3 className="h-4 w-4 shrink-0" /><span>Overall quiz time remaining</span></div>
           <div className="text-right">
             <strong className="block font-mono text-sm tabular-nums text-[#F3B76B]">{formatTimeRemaining(quizRemainingMs)}</strong>
-            {quizEndsAtMs !== null && <span className="mt-0.5 block text-[10px] text-white/45">Ends {new Date(quizEndsAtMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
+            {quizEndsAtMs !== null && <span className="mt-0.5 block text-[10px] text-white/45">Ends {new Date(quizEndsAtMs).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>}
           </div>
         </div>
         <p data-testid="arena-refresh-warning" className="mt-2 text-[11px] leading-5 text-white/45">Avoid refreshing or closing this page. Any answer not yet submitted may be lost; submitted answers remain saved. The overall deadline is fixed from the scheduled start and will not reset or extend if you refresh.</p>
