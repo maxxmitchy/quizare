@@ -176,6 +176,8 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
 export function createQuizDocument(input: CreateQuizInput, creator: { uid: string; displayName: string }, now: number) {
   const id = `quiz_${randomUUID().replace(/-/g, "")}`;
   const deadline = input.startTimeMs - 86_400_000;
+  const durationSeconds = calculateQuizDurationSeconds(input.questions.map((question) => question.timerSeconds), input.questionTimerSeconds);
+  const endTimeMs = input.startTimeMs + durationSeconds * 1000;
   const questions = input.questions.map((question, index) => {
     const questionId = question.id && validId(question.id) ? question.id : `question_${randomUUID().replace(/-/g, "")}`;
     return {
@@ -207,6 +209,7 @@ export function createQuizDocument(input: CreateQuizInput, creator: { uid: strin
     reviewerId: input.reviewerId, reviewerName: input.reviewerName,
     moderatorId: input.moderatorId, moderatorName: input.moderatorName,
     startTimeMs: input.startTimeMs, registrationDeadlineMs: deadline,
+    durationSeconds, endTimeMs,
     questionTimerSeconds: input.questionTimerSeconds, entryFeeMinor: input.entryFeeMinor,
     currency: input.currency.toUpperCase(), questionCount: questions.length,
     registeredCount: 0, prizeSplit: input.prizeSplit, scoringConfig: input.scoringConfig,
