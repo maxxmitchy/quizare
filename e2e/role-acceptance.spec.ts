@@ -339,7 +339,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await expect(moderatorSession.page.getByRole('heading', { name: 'Quality & Integrity Workbench' })).toBeVisible();
     await moderatorSession.page.getByRole('button', { name: /Moderator \(/ }).click();
     await expect(moderatorSession.page.getByRole('heading', { name: title })).toBeVisible();
-    await moderatorSession.page.getByRole('button', { name: 'Approve & Open Registration', exact: true }).click();
+    await moderatorSession.page.getByRole('button', { name: 'Approve & open registration', exact: true }).click();
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('REGISTRATION_OPEN');
 
