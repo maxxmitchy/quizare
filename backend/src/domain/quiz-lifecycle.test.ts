@@ -208,6 +208,8 @@ describe("trusted quiz lifecycle domain", () => {
     const now = Date.now();
     const result = createQuizDocument(input, { uid: "creator-1", displayName: "Creator" }, now);
     assert.equal(result.quiz.registrationDeadlineMs, input.startTimeMs - 86_400_000);
+    assert.equal(result.quiz.durationSeconds, 11);
+    assert.equal(result.quiz.endTimeMs, input.startTimeMs + 11_000);
     assert.equal(result.quiz.status, "SUBMITTED_FOR_REVIEW");
     assert.equal(result.quiz.challengeType, "STANDARD");
     assert.equal(result.quiz.rewardChallenge, null);
