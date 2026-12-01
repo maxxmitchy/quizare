@@ -98,7 +98,10 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       quizSnapshot = await quizRef.get();
       quiz = quizSnapshot.data()!;
     }
-    if (!isAdminPreview && (quiz.status !== "LIVE" || Number(quiz.startTimeMs) > Date.now())) {
+    const alreadyExpiredQuiz = quiz.status === "COMPLETED"
+      && Number.isFinite(Number(quiz.endTimeMs))
+      && Date.now() >= Number(quiz.endTimeMs);
+    if (!isAdminPreview && ((quiz.status !== "LIVE" && !alreadyExpiredQuiz) || Number(quiz.startTimeMs) > Date.now())) {
       return fail(res, 409, "COMPETITION_NOT_LIVE", "This competition is not live yet.");
     }
 
@@ -141,9 +144,13 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       }
       if (Date.now() >= quizEndsAtMs) {
         await adminDb.runTransaction(async (tx) => {
-          const current = await tx.get(attemptRef);
+          const [current, currentQuiz] = await Promise.all([tx.get(attemptRef), tx.get(quizRef)]);
+          const expiredAtMs = Date.now();
           if (current.exists && current.data()?.status === "IN_PROGRESS") {
-            tx.update(attemptRef, { status: "EXPIRED", expiredAtMs: Date.now(), updatedAt: FieldValue.serverTimestamp() });
+            tx.update(attemptRef, { status: "EXPIRED", expiredAtMs, updatedAt: FieldValue.serverTimestamp() });
+          }
+          if (!isAdminPreview && currentQuiz.exists && currentQuiz.data()?.status === "LIVE") {
+            tx.update(quizRef, { status: "COMPLETED", completedAtMs: expiredAtMs, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: expiredAtMs });
           }
         });
         return fail(res, 409, "QUIZ_TIME_EXPIRED", "The scheduled competition time limit has ended. This attempt is closed.");
@@ -159,6 +166,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     const now = Date.now();
     const quizEndsAtMs = isAdminPreview ? now + quizDurationSeconds * 1000 : scheduledQuizEndsAtMs;
     if (!isAdminPreview && now >= quizEndsAtMs) {
+      await quizRef.update({ status: "COMPLETED", completedAtMs: now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
       return res.json({ attemptId, status: "EXPIRED", currentQuestionIndex: 0, questionCount: questions.length, isAdminPreview: false, quizDurationSeconds, quizEndsAtMs, serverNowMs: now });
     }
     const questionOrder = shuffled(questions);
@@ -235,10 +243,13 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
     if (Number.isFinite(quizEndsAtMs) && Date.now() >= quizEndsAtMs) {
       const now = Date.now();
       await adminDb.runTransaction(async (tx) => {
-        const current = await tx.get(attemptRef);
+        const [current, currentQuiz] = await Promise.all([tx.get(attemptRef), tx.get(quizRef)]);
         if (current.exists && current.data()?.status === "IN_PROGRESS"
           && Number(current.data()?.quizEndsAtMs) <= now) {
           tx.update(attemptRef, { status: "EXPIRED", expiredAtMs: now, updatedAt: FieldValue.serverTimestamp() });
+        }
+        if (attempt.isAdminPreview !== true && currentQuiz.exists && currentQuiz.data()?.status === "LIVE") {
+          tx.update(quizRef, { status: "COMPLETED", completedAtMs: now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
         }
       });
       return res.json({ complete: true, status: "EXPIRED", quizEndsAtMs, serverNowMs: now });
@@ -275,7 +286,13 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
       tx.update(attemptRef, { questionStartedAtMs: now, updatedAt: FieldValue.serverTimestamp() });
       return now;
     });
-    if (startedAtMs === null) return res.json({ complete: true, status: "EXPIRED", quizEndsAtMs, serverNowMs: Date.now() });
+    if (startedAtMs === null) {
+      const expiredAtMs = Date.now();
+      if (attempt.isAdminPreview !== true && quizSnapshot.data()?.status === "LIVE") {
+        await quizRef.update({ status: "COMPLETED", completedAtMs: expiredAtMs, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: expiredAtMs });
+      }
+      return res.json({ complete: true, status: "EXPIRED", quizEndsAtMs, serverNowMs: expiredAtMs });
+    }
     const questionSnapshot = await questionRef.get();
     if (!questionSnapshot.exists) return fail(res, 409, "QUESTION_UNAVAILABLE", "The current question is unavailable.");
     const question = questionSnapshot.data()!;
@@ -331,6 +348,9 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       const nowMs = Date.now();
       if (Number.isFinite(quizEndsAtMs) && nowMs >= quizEndsAtMs) {
         tx.update(attemptRef, { status: "EXPIRED", expiredAtMs: nowMs, updatedAt: FieldValue.serverTimestamp() });
+        if (attempt.isAdminPreview !== true && quizSnapshot.exists && quizSnapshot.data()?.status === "LIVE") {
+          tx.update(quizRef, { status: "COMPLETED", completedAtMs: nowMs, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs });
+        }
         return { expired: true as const, accepted: false, complete: true, nextQuestionIndex: index };
       }
       if (!quizSnapshot.exists || (!attempt.isAdminPreview && quizSnapshot.data()?.status !== "LIVE")) throw Object.assign(new Error("This competition is no longer live."), { status: 409, code: "COMPETITION_NOT_LIVE" });
