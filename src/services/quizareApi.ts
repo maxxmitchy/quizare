@@ -133,6 +133,9 @@ export async function startCompetitionAttempt(quizId: string, previewSessionId?:
   questionCount: number;
   resumed?: boolean;
   isAdminPreview?: boolean;
+  quizDurationSeconds?: number;
+  quizEndsAtMs?: number;
+  serverNowMs?: number;
 }> {
   return apiRequest(`/v1/attempts/quizzes/${encodeURIComponent(quizId)}/start`, {
     method: "POST",
@@ -146,6 +149,7 @@ export async function fetchAttemptQuestion(attemptId: string): Promise<{
   question?: ApiAttemptQuestion;
   startedAtMs?: number;
   expiresAtMs?: number;
+  quizEndsAtMs?: number;
   serverNowMs?: number;
 }> {
   return apiRequest(`/v1/attempts/${encodeURIComponent(attemptId)}/question`);
