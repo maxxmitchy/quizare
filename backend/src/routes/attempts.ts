@@ -132,7 +132,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       }
       if (Date.now() >= quizEndsAtMs) {
         await adminDb.runTransaction(async (tx) => {
-          const [current, currentQuiz] = await Promise.all([tx.get(attemptRef), tx.get(quizRef)]);
+          const current = await tx.get(attemptRef);
           if (current.exists && current.data()?.status === "IN_PROGRESS") {
             tx.update(attemptRef, { status: "EXPIRED", expiredAtMs: Date.now(), updatedAt: FieldValue.serverTimestamp() });
           }
@@ -150,8 +150,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
     const now = Date.now();
     const quizEndsAtMs = isAdminPreview ? now + quizDurationSeconds * 1000 : Number(quiz.startTimeMs) + quizDurationSeconds * 1000;
     if (!isAdminPreview && now >= quizEndsAtMs) {
-      await quizRef.update({ status: "COMPLETED", completedAtMs: now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
-      return fail(res, 409, "QUIZ_TIME_EXPIRED", "The scheduled competition time limit has ended. New attempts are no longer accepted.");
+      return res.json({ attemptId, status: "EXPIRED", currentQuestionIndex: 0, questionCount: questions.length, isAdminPreview: false, quizDurationSeconds, quizEndsAtMs, serverNowMs: now });
     }
     const questionOrder = shuffled(questions);
     await adminDb.runTransaction(async (tx) => {
@@ -228,13 +227,10 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
       const quizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
       const now = Date.now();
       await adminDb.runTransaction(async (tx) => {
-        const [current, currentQuiz] = await Promise.all([tx.get(attemptRef), tx.get(quizRef)]);
+        const current = await tx.get(attemptRef);
         if (current.exists && current.data()?.status === "IN_PROGRESS"
           && Number(current.data()?.quizEndsAtMs) <= now) {
           tx.update(attemptRef, { status: "EXPIRED", expiredAtMs: now, updatedAt: FieldValue.serverTimestamp() });
-        }
-        if (attempt.isAdminPreview !== true && currentQuiz.exists && currentQuiz.data()?.status === "LIVE") {
-          tx.update(quizRef, { status: "COMPLETED", completedAtMs: now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
         }
       });
       return res.json({ complete: true, status: "EXPIRED", quizEndsAtMs, serverNowMs: now });
