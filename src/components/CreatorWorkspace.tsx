@@ -424,7 +424,7 @@ export const CreatorWorkspace: React.FC = () => {
     } finally { setEditingBusy(false); }
   };
   const startTimeMs = new Date(startDateInput).getTime();
-  const overallDurationSeconds = questions.reduce((total, question) => total + (question.timerSeconds ?? questionTimerSeconds) + 3, 0);
+  const overallDurationSeconds = questions.reduce((total, question) => total + (question.timerSeconds ?? questionTimerSeconds), 0) + Math.max(0, questions.length - 1) * 3 + (questions.length > 0 ? 1 : 0);
   const overallDurationLabel = `${Math.floor(overallDurationSeconds / 60)}m ${overallDurationSeconds % 60}s`;
   const overallEndTimeMs = startTimeMs + overallDurationSeconds * 1000;
   const deadlineMs = computeEnforcedRegistrationDeadline(startTimeMs);
