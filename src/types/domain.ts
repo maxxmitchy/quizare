@@ -178,6 +178,9 @@ export interface Quiz {
   moderatorName: string;
   startTimeMs: number;
   registrationDeadlineMs: number;
+  /** Fixed total attempt window calculated from the scheduled start and question timers. */
+  durationSeconds?: number;
+  endTimeMs?: number;
   questionTimerSeconds: number;
   entryFeeMinor: number;
   currency: string;
