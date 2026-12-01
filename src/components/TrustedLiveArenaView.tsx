@@ -206,7 +206,7 @@ export const TrustedLiveArenaView: React.FC = () => {
       // Modern browsers intentionally ignore custom beforeunload text and show
       // their own native confirmation dialog.
       event.preventDefault();
-      event.returnValue = "";
+      event.returnValue = "An answer that has not been submitted may be lost. Your saved answers remain, but the scheduled quiz deadline will not reset.";
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
@@ -398,7 +398,7 @@ export const TrustedLiveArenaView: React.FC = () => {
             {quizEndsAtMs !== null && <span className="mt-0.5 block text-[10px] text-white/45">Ends {new Date(quizEndsAtMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
           </div>
         </div>
-        <p data-testid="arena-refresh-warning" className="mt-2 text-[11px] leading-5 text-white/45">Avoid refreshing or closing this page. Any answer not yet submitted may be lost. The overall deadline is fixed from the scheduled start and will not reset or extend if you refresh.</p>
+        <p data-testid="arena-refresh-warning" className="mt-2 text-[11px] leading-5 text-white/45">Avoid refreshing or closing this page. Any answer not yet submitted may be lost; submitted answers remain saved. The overall deadline is fixed from the scheduled start and will not reset or extend if you refresh.</p>
         <section className="mt-7 flex items-center justify-between gap-4">
           <div><p className="font-display text-sm font-bold tracking-wide text-white">QUESTION {String(question.questionIndex + 1).padStart(2, "0")} <span className="mx-1 text-neutral-300">/</span> {String(question.questionCount).padStart(2, "0")}</p><p className="mt-1 text-[11px] text-white/45">{isAdminPreview ? "Timed participant preview · Not scored" : "Server-timed · FairPlay enabled"}</p></div>
           <div role="progressbar" aria-label="Question time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-live="off" data-testid="arena-timer" className={`relative flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-full bg-[#15251E] font-mono tabular-nums shadow-[0_0_35px_rgba(243,183,107,0.12)] ${urgent ? "text-red-300" : "text-[#F3B76B]"}`}><svg aria-hidden="true" viewBox="0 0 80 80" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"><circle cx="40" cy="40" r="36" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="4" /><circle cx="40" cy="40" r="36" fill="none" stroke={urgent ? "#F87171" : "#F3B76B"} strokeWidth="4" strokeLinecap="round" strokeDasharray="226.195" strokeDashoffset={226.195 * (1 - progress / 100)} className="transition-[stroke-dashoffset] duration-100 motion-reduce:transition-none" /></svg><span className="text-sm font-bold leading-none sm:text-2xl">{String(secondsLeft).padStart(2, "0")}</span><span className="mt-1 text-[9px] font-sans font-bold tracking-[0.16em] sm:text-[11px]">SECONDS</span></div>
