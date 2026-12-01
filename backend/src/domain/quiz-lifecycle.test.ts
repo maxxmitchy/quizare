@@ -43,7 +43,7 @@ describe("trusted quiz lifecycle domain", () => {
 
   it("calculates a fixed quiz duration from every question timer plus reveal and transition allowances", () => {
     assert.equal(calculateQuizDurationSeconds([8], 15), 11);
-    assert.equal(calculateQuizDurationSeconds([8, undefined, 60], 15), 88);
+    assert.equal(calculateQuizDurationSeconds([8, undefined, 60], 15), 92);
     assert.equal(calculateQuizDurationSeconds([30, 30, 30], 30), 99);
     assert.throws(() => calculateQuizDurationSeconds([], 15), /at least one question/);
   });
