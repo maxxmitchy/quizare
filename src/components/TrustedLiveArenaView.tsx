@@ -288,6 +288,14 @@ export const TrustedLiveArenaView: React.FC = () => {
                 <p className="text-xs text-white/45">Time per question</p>
                 <p className="mt-0.5 text-sm font-semibold text-white">{quiz.questionTimerSeconds} seconds</p>
               </div>
+              <div>
+                <p className="text-xs text-white/45">Overall time limit</p>
+                <p className="mt-0.5 text-sm font-semibold text-white">{formatTimeRemaining((quiz.durationSeconds ?? quiz.questionCount * (quiz.questionTimerSeconds + 3)) * 1000)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-white/45">Scheduled end</p>
+                <p className="mt-0.5 text-sm font-semibold text-white">{quiz.endTimeMs ? new Date(quiz.endTimeMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Confirmed when session starts"}</p>
+              </div>
             </div>
           </div>
           <p className="mt-4 rounded-xl bg-white/[0.04] px-4 py-3 text-xs leading-5 text-white/60">
@@ -385,7 +393,10 @@ export const TrustedLiveArenaView: React.FC = () => {
         {!isOnline && <div role="status" className="mt-4 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-xs leading-5 text-red-100">Your device is offline. The official timer continues on the server. Reconnect to submit or confirm your response.</div>}
         <div data-testid="arena-quiz-deadline" className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#F3B76B]/25 bg-[#F3B76B]/[0.07] px-4 py-3">
           <div className="flex items-center gap-2 text-xs text-[#F8D7A8]"><Clock3 className="h-4 w-4 shrink-0" /><span>Overall quiz time remaining</span></div>
-          <strong className="font-mono text-sm tabular-nums text-[#F3B76B]">{formatTimeRemaining(quizRemainingMs)}</strong>
+          <div className="text-right">
+            <strong className="block font-mono text-sm tabular-nums text-[#F3B76B]">{formatTimeRemaining(quizRemainingMs)}</strong>
+            {quizEndsAtMs !== null && <span className="mt-0.5 block text-[10px] text-white/45">Ends {new Date(quizEndsAtMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
+          </div>
         </div>
         <p data-testid="arena-refresh-warning" className="mt-2 text-[11px] leading-5 text-white/45">Avoid refreshing or closing this page. Any answer not yet submitted may be lost. The overall deadline is fixed from the scheduled start and will not reset or extend if you refresh.</p>
         <section className="mt-7 flex items-center justify-between gap-4">
