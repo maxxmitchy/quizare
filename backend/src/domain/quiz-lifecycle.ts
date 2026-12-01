@@ -89,7 +89,7 @@ export const QUIZ_INTER_QUESTION_ALLOWANCE_SECONDS = 3;
 
 export function calculateQuizDurationSeconds(questionTimerValues: unknown[], competitionDefault: unknown): number {
   if (questionTimerValues.length === 0) throw new Error("A quiz must contain at least one question.");
-  const responseTimeSeconds = questionTimerValues.reduce(
+  const responseTimeSeconds = questionTimerValues.reduce<number>(
     (total, timer) => total + resolveQuestionTimerSeconds(timer, competitionDefault),
     0,
   );
