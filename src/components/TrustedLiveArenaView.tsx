@@ -13,6 +13,8 @@ type Question = {
 const panel = "rounded-2xl border border-white/10 bg-[#13251E]";
 
 const getPreviewSessionId = (quizId: string): string => {
+  const fallback = () => `preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+  if (typeof window === "undefined") return fallback();
   const storageKey = `quizare:preview-session:${quizId}`;
   try {
     const existing = window.sessionStorage.getItem(storageKey);
@@ -182,6 +184,15 @@ export const TrustedLiveArenaView: React.FC = () => {
       window.removeEventListener("offline", updateOnline);
     };
   }, []);
+
+  useEffect(() => {
+    if (phase !== "complete" || !isAdminPreview || !quiz?.id) return;
+    try {
+      window.sessionStorage.removeItem(`quizare:preview-session:${quiz.id}`);
+    } catch {
+      // Session storage may be unavailable in restricted browser contexts.
+    }
+  }, [phase, isAdminPreview, quiz?.id]);
 
   useEffect(() => {
     if (!attemptId || phase === "complete" || phase === "ready" || phase === "error") return;
