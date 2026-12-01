@@ -1182,7 +1182,7 @@ New UPSHIFT collections must be added through a reviewed change to the existing 
 
 - Keep the default-deny baseline.
 - Prefer trusted API access for advancement, Coach, AI work items, private learning records, project artifacts and sensitive profile data.
-- Do not add broad client reads/writes to make imported Primer components function.
+- Do not add broad client reads/writes to make new UPSHIFT features function.
 - Do not deploy a replacement ruleset that omits existing Quizare matches.
 - Do not deploy changes to **smash-jamb-prod** as part of the UPSHIFT integration.
 - Add emulator tests for every new collection and access pattern before deployment.
