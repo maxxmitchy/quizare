@@ -82,6 +82,8 @@ describe("QUIZARE API foundation", () => {
       request(app).post("/v1/advancement/actions/action_test/complete").send({}),
       request(app).post("/v1/advancement/actions/action_test/skip").send({}),
       request(app).get("/v1/advancement/goals/goal_test/milestones"),
+      request(app).post("/v1/advancement/milestones/milestone_test/start").send({}),
+      request(app).post("/v1/advancement/milestones/milestone_test/complete").send({ evidenceRefs: [] }),
       request(app).get("/v1/advancement/today"),
     ]);
     assert.ok(responses.every((response) => response.status === 401));
