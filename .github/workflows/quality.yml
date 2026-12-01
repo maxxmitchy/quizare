@@ -38,12 +38,13 @@ jobs:
         run: npm run test:rules
       - name: Production build
         env:
-          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
-          VITE_QUIZARE_API_URL: ${{ vars.VITE_QUIZARE_API_URL }}
+          # Build-time placeholders validate the client bundle without requiring
+          # production Firebase credentials in pull-request CI.
+          VITE_FIREBASE_API_KEY: ci-build-placeholder-key
+          VITE_FIREBASE_AUTH_DOMAIN: quizare-prod.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: quizare-prod
+          VITE_FIREBASE_STORAGE_BUCKET: quizare-prod.firebasestorage.app
+          VITE_FIREBASE_APP_ID: ci-build-placeholder-app
         run: npm run build
 
   backend:
