@@ -53,14 +53,60 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
 }
 
 async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Rankings' | 'Governance'): Promise<void> {
-  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+  const isMobile = (page.viewportSize()?.width ?? 1440) < 1280;
+
+  if (view === 'Rankings') {
+    const resultActions = [
+      page.getByRole('button', { name: 'Review results', exact: true }),
+      page.getByRole('button', { name: 'View your submitted result', exact: true }),
+      page.getByRole('button', { name: 'View verified results', exact: true }),
+    ];
+    // Quiz details and the authorised result action hydrate asynchronously
+    // after opening a challenge. Poll rather than taking a one-shot snapshot.
+    await expect.poll(async () => {
+      const visibility = await Promise.all(
+        resultActions.map((action) => action.isVisible().catch(() => false)),
+      );
+      return visibility.some(Boolean);
+    }, {
+      timeout: 20_000,
+      message: 'Expected an authorised result action to appear on challenge details.',
+    }).toBe(true);
+
+    for (const action of resultActions) {
+      if (await action.isVisible().catch(() => false)) {
+        await action.click();
+        return;
+      }
+    }
+    throw new Error('The authorised result action disappeared before it could be opened.');
+  }
+
+  if (view === 'Discover') {
+    if (isMobile) {
+      const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
+      if (await openMenu.isVisible()) await openMenu.click();
+      await page.getByRole('navigation', { name: 'Mobile navigation' })
+        .getByRole('button', { name: 'Challenges', exact: true }).click();
+    } else {
+      await page.getByRole('navigation', { name: 'Primary navigation' })
+        .getByRole('button', { name: 'Challenges', exact: true }).click();
+    }
+    return;
+  }
+
+  const label = view === 'Create' ? 'Contribute' : view === 'Review' ? 'Quality & Review' : view;
+  if (isMobile) {
     const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
     if (await openMenu.isVisible()) await openMenu.click();
     await page.getByRole('navigation', { name: 'Mobile navigation' })
-      .getByRole('button', { name: view === 'Create' ? 'Contribute' : view === 'Review' ? 'Quality & Review' : view, exact: true }).click();
+      .getByRole('button', { name: label, exact: true }).click();
   } else {
-    await page.getByRole('navigation', { name: 'Primary navigation' })
-      .getByRole('button', { name: view === 'Create' ? 'Contribute' : view === 'Review' ? 'Quality & Review' : view, exact: true }).click();
+    const workspaceMenu = page.getByRole('menu', { name: 'Specialist workspaces' });
+    if (!(await workspaceMenu.isVisible().catch(() => false))) {
+      await page.getByRole('button', { name: 'Workspaces', exact: true }).click();
+    }
+    await workspaceMenu.getByRole('menuitem', { name: label, exact: true }).click();
   }
 }
 
@@ -231,15 +277,27 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     contexts.push(reviewerSession.context);
     // Sign-out visibility only proves Firebase authentication. Wait for the
     // trusted custom-claim profile hydration before attempting protected nav.
-    const governanceNavigation = reviewerSession.page.getByRole(
-      'navigation', { name: (viewport.width ?? 1440) < 1280 ? 'Mobile navigation' : 'Primary navigation' },
-    ).getByRole('button', { name: 'Governance', exact: true });
-    await expect(governanceNavigation).toBeVisible({ timeout: 20_000 });
+    if ((viewport.width ?? 1440) < 1280) {
+      const openMenu = reviewerSession.page.getByRole('button', { name: 'Open navigation menu' });
+      if (await openMenu.isVisible()) await openMenu.click();
+      await expect(reviewerSession.page.getByRole('navigation', { name: 'Mobile navigation' })
+        .getByRole('button', { name: 'Governance', exact: true })).toBeVisible({ timeout: 20_000 });
+    } else {
+      await reviewerSession.page.getByRole('button', { name: 'Workspaces', exact: true }).click();
+      await expect(reviewerSession.page.getByRole('menu', { name: 'Specialist workspaces' })
+        .getByRole('menuitem', { name: 'Governance', exact: true })).toBeVisible({ timeout: 20_000 });
+    }
     await navigate(reviewerSession.page, 'Governance');
     await expect(reviewerSession.page.getByRole('heading', { name: 'Canonical question operations' })).toBeVisible();
+    // Other viewport projects share the Firestore emulator and can populate
+    // the queue concurrently. Open this test's own row, never the first row.
+    const ownMasterQuestionRow = reviewerSession.page.locator('article').filter({
+      has: reviewerSession.page.getByText(masterQuestionStem, { exact: true }),
+    });
+    await expect(ownMasterQuestionRow).toHaveCount(1);
+    await ownMasterQuestionRow.getByRole('button', { name: 'Open review', exact: true }).click();
     await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
-    await reviewerSession.page.getByRole('button', { name: 'Open review', exact: true }).first().click();
-    await expect(reviewerSession.page.getByRole('heading', { name: masterQuestionStem })).toBeVisible();
+    await expect(reviewerSession.page.getByRole('heading', { name: 'Your independent answer' })).toBeVisible();
     await reviewerSession.page.getByLabel('Select option A').check();
     await reviewerSession.page.getByLabel('Independent review note').fill('Verified factual accuracy, clarity and source provenance.');
     reviewerSession.page.once('dialog', (dialog) => void dialog.accept());
@@ -287,7 +345,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await reviewerSession.page.reload();
     await navigate(reviewerSession.page, 'Review');
     await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible();
-    await reviewerSession.page.getByRole('button', { name: 'Approve Question Set', exact: true }).click();
+    await reviewerSession.page.getByRole('button', { name: 'Approve question set', exact: true }).click();
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('APPROVED');
 
@@ -298,7 +356,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await expect(moderatorSession.page.getByRole('heading', { name: 'Quality & Integrity Workbench' })).toBeVisible();
     await moderatorSession.page.getByRole('button', { name: /Moderator \(/ }).click();
     await expect(moderatorSession.page.getByRole('heading', { name: title })).toBeVisible();
-    await moderatorSession.page.getByRole('button', { name: 'Approve & Open Registration', exact: true }).click();
+    await moderatorSession.page.getByRole('button', { name: 'Approve & open registration', exact: true }).click();
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('REGISTRATION_OPEN');
 
@@ -325,10 +383,14 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     });
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('LIVE');
-    await expect(participantSession.page.getByRole('button', { name: 'Start Live Quiz', exact: true })).toBeVisible();
-    await participantSession.page.getByRole('button', { name: 'Start Live Quiz', exact: true }).click();
-    // Entry loads the first server-timed question directly; the "Get ready." transition
-    // is shown only between questions after an answer has been submitted.
+    await expect(participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true })).toBeVisible();
+    await participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true }).click();
+    // The live arena deliberately presents a pre-start gate. Confirm the session
+    // details, then start the attempt so the first server-timed question can load.
+    const startGate = participantSession.page.getByRole('dialog');
+    await expect(startGate.getByRole('heading', { name: 'Ready to participate?' })).toBeVisible();
+    await startGate.getByRole('button', { name: 'Start challenge', exact: true }).click();
+    // The "Get ready." transition is reserved for between-question movement.
     await expect(participantSession.page.getByRole('heading', {
       name: 'Which option is the updated verified answer for this role acceptance journey?',
     })).toBeVisible({ timeout: 20_000 });
@@ -348,7 +410,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     // runs it can time out before Playwright paints its heading, so assert the
     // durable timeout record after the arena reaches its completed state.
     await expect(participantSession.page.getByRole('heading', {
-      name: 'You have completed the test.',
+      name: 'You have completed the challenge.',
     })).toBeVisible({ timeout: 25_000 });
 
     const attempts = await db.collection('quiz_attempts')
@@ -370,7 +432,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await moderatorSession.page.getByRole('button', { name: `Open ${title}` }).click();
     await navigate(moderatorSession.page, 'Rankings');
     await expect(moderatorSession.page.getByRole('heading', { name: 'Result verification' })).toBeVisible();
-    await moderatorSession.page.getByRole('button', { name: 'Close competition', exact: true }).click();
+    await moderatorSession.page.getByRole('button', { name: 'Close challenge', exact: true }).click();
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('COMPLETED');
     // The live arena deliberately hides global navigation. Leave through
@@ -380,7 +442,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await participantSession.page.getByLabel('Search challenges').fill(title);
     await participantSession.page.getByRole('button', { name: `Open ${title}` }).click();
     await navigate(participantSession.page, 'Rankings');
-    await expect(participantSession.page.getByRole('heading', { name: 'Your competition result' })).toBeVisible();
+    await expect(participantSession.page.getByRole('heading', { name: 'Your challenge result' })).toBeVisible();
     await expect(participantSession.page.getByText(/human FairPlay review/i)).toBeVisible();
     const appealNote = participantSession.page.getByPlaceholder('Explain any circumstances the moderator should consider…');
     await appealNote.fill('I experienced an unstable connection during the timed attempt; please review the session context.');
@@ -425,14 +487,14 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await navigate(adminPreviewSession.page, 'Discover');
     await adminPreviewSession.page.getByLabel('Search challenges').fill(title);
     await adminPreviewSession.page.getByRole('button', { name: `Open ${title}` }).click();
-    await expect(adminPreviewSession.page.getByRole('button', { name: 'Preview as Participant', exact: true })).toBeVisible();
+    await expect(adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true })).toBeVisible();
     const adminProfileRef = db.collection('users').doc(masterAdmin.uid);
     const adminProfileBefore = (await adminProfileRef.get()).data()!;
     const quizBeforePreview = (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()!;
     const adminAuditBefore = await db.collection('audit_logs')
       .where('targetId', '==', quizIdHolder.value).where('actorId', '==', masterAdmin.uid).get();
 
-    await adminPreviewSession.page.getByRole('button', { name: 'Preview as Participant', exact: true }).click();
+    await adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true }).click();
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
     await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
     const previewQuestion = adminPreviewSession.page.locator('[data-testid="trusted-live-arena"] h2');
@@ -457,7 +519,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     // it must not inherit the first preview's answered question.
     await adminPreviewSession.page.goBack();
     await expect(adminPreviewSession.page.getByRole('heading', { name: title })).toBeVisible();
-    await adminPreviewSession.page.getByRole('button', { name: 'Preview as Participant', exact: true }).click();
+    await adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true }).click();
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
     await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
 

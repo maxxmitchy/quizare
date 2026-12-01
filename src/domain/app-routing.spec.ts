@@ -4,6 +4,11 @@ import { buildRoute, readRouteFromLocation, resolveRoute } from "./app-routing";
 describe("application URL routing", () => {
   it.each([
     ["/", "home"],
+    ["/today", "home"],
+    ["/learn", "learn"],
+    ["/build", "build"],
+    ["/coach", "coach"],
+    ["/challenges", "discover"],
     ["/discover", "discover"],
     ["/creator", "create"],
     ["/review", "review"],
@@ -12,6 +17,19 @@ describe("application URL routing", () => {
     ["/admin", "admin"],
   ] as const)("resolves %s", (path, view) => {
     expect(resolveRoute(path)).toEqual({ view, quizId: "" });
+  });
+
+  it("builds canonical UPSHIFT routes", () => {
+    expect(buildRoute("learn")).toBe("/learn");
+    expect(buildRoute("build")).toBe("/build");
+    expect(buildRoute("coach")).toBe("/coach");
+    expect(buildRoute("discover")).toBe("/challenges");
+    expect(buildRoute("home")).toBe("/");
+  });
+
+  it("keeps legacy discovery links valid while making Challenges canonical", () => {
+    expect(resolveRoute("/discover")).toEqual({ view: "discover", quizId: "" });
+    expect(buildRoute("discover")).toBe("/challenges");
   });
 
   it("resolves quiz detail, live and results URLs", () => {

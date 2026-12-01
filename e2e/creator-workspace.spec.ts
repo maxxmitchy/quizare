@@ -76,8 +76,9 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
   } else {
     // Wait for the auth listener and profile hydration, which may outlast the sign-in request.
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
-    const primaryNavigation = page.getByRole('navigation', { name: 'Primary navigation' });
-    const createAction = primaryNavigation.getByRole('button', { name: 'Contribute', exact: true });
+    await page.getByRole('button', { name: 'Workspaces', exact: true }).click();
+    const workspaceMenu = page.getByRole('menu', { name: 'Specialist workspaces' });
+    const createAction = workspaceMenu.getByRole('menuitem', { name: 'Contribute', exact: true });
     await expect(createAction).toBeVisible({ timeout: 20_000 });
     await createAction.click();
   }
@@ -103,7 +104,9 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
       mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
       await mobileNavigation.getByRole('button', { name: 'Contribute', exact: true }).click();
     } else {
-      await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('button', { name: 'Contribute', exact: true }).click();
+      await page.getByRole('button', { name: 'Workspaces', exact: true }).click();
+      await page.getByRole('menu', { name: 'Specialist workspaces' })
+        .getByRole('menuitem', { name: 'Contribute', exact: true }).click();
     }
   }
   const competitionStep = stepsNavigation.getByRole('button', { name: /^Format/ });

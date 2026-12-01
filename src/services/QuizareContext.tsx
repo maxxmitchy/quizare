@@ -42,6 +42,9 @@ import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuiz
 
 export type AppView =
   | 'home'
+  | 'learn'
+  | 'build'
+  | 'coach'
   | 'discover'
   | 'quiz-details'
   | 'live-arena'

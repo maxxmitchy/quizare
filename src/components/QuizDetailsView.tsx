@@ -83,6 +83,11 @@ export const QuizDetailsView: React.FC = () => {
     inviteCodeInput
   );
 
+  const canReviewResults = Boolean(currentUser && (
+    quiz.moderatorId === currentUser.uid ||
+    currentUser.roles.includes('MODERATOR') ||
+    currentUser.roles.includes('ADMIN')
+  ));
 
   const handleConfirmRegistration = async () => {
     if (registrationSubmitting) return;
@@ -258,6 +263,16 @@ export const QuizDetailsView: React.FC = () => {
                     Admin-only simulation. It does not create an official attempt, score, ranking or challenge statistics.
                   </p>
                 </section>
+              )}
+              {canReviewResults && ['LIVE', 'COMPLETED', 'RESULTS_FINALIZED'].includes(quiz.status) && (
+                <button
+                  type="button"
+                  onClick={() => navigate('results', quiz.id)}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#B7834B]/40 bg-[#FBF7EF] px-4 py-2.5 text-sm font-semibold text-[#704A27] hover:bg-[#F5EBD9] dark:border-[#F3B76B]/30 dark:bg-[#171A14] dark:text-[#F3B76B] dark:hover:bg-[#20251D]"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  Review results
+                </button>
               )}
               {quiz.status === 'RESULTS_FINALIZED' ? (
                 <button
