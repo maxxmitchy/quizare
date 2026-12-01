@@ -328,7 +328,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await reviewerSession.page.reload();
     await navigate(reviewerSession.page, 'Review');
     await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible();
-    await reviewerSession.page.getByRole('button', { name: 'Approve Question Set', exact: true }).click();
+    await reviewerSession.page.getByRole('button', { name: 'Approve question set', exact: true }).click();
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('APPROVED');
 
