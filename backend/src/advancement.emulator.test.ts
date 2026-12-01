@@ -113,6 +113,7 @@ test("UPSHIFT Advancement API enforces ownership, goal concurrency, plan approva
   assert.equal(savedProfile.body.profile.schemaVersion, 1);
   assert.equal(savedProfile.body.profile.profileCompleteness, 100);
   assert.equal(savedProfile.body.profile.currentPrimaryGoalId, null);
+  assert.equal(typeof savedProfile.body.profile.lastReviewedAtMs, "number");
 
   const otherProfile = await request(app).get("/v1/advancement/profile").set(auth(other));
   assert.equal(otherProfile.status, 200);
@@ -194,6 +195,7 @@ test("UPSHIFT Advancement API enforces ownership, goal concurrency, plan approva
   assert.equal(firstMilestones.status, 200);
   assert.equal(firstMilestones.body.milestones.length, 1);
   assert.equal(firstMilestones.body.milestones[0].status, "not_started");
+  const firstMilestoneId = firstMilestones.body.milestones[0].id as string;
 
   const secondPlanResponse = await request(app).post(`/v1/advancement/goals/${activeGoalId}/plans`).set(auth(owner)).send({
     ...planInput,
@@ -205,6 +207,37 @@ test("UPSHIFT Advancement API enforces ownership, goal concurrency, plan approva
   const secondApproval = await request(app).post(`/v1/advancement/plans/${secondPlanId}/approve`).set(auth(owner)).send({});
   assert.equal(secondApproval.status, 200);
   assert.equal(secondApproval.body.plan.supersedesPlanId, firstPlanId);
+
+  const staleMilestoneCompletion = await request(app).post(`/v1/advancement/milestones/${firstMilestoneId}/complete`)
+    .set(auth(owner)).send({ evidenceRefs: [{ sourceSystem: "user_reported", resourceType: "document", resourceId: "old_evidence" }] });
+  assert.equal(staleMilestoneCompletion.status, 409);
+  assert.equal(staleMilestoneCompletion.body.error.code, "MILESTONE_PLAN_SUPERSEDED");
+
+  const currentMilestones = await request(app).get(`/v1/advancement/goals/${activeGoalId}/milestones`).set(auth(owner));
+  const currentMilestone = currentMilestones.body.milestones.find((item: { planId: string }) => item.planId === secondPlanId);
+  assert.ok(currentMilestone);
+  assert.equal(currentMilestone.status, "not_started");
+
+  const crossUserMilestone = await request(app).post(`/v1/advancement/milestones/${currentMilestone.id}/start`).set(auth(other)).send({});
+  assert.equal(crossUserMilestone.status, 404);
+
+  const startedMilestone = await request(app).post(`/v1/advancement/milestones/${currentMilestone.id}/start`).set(auth(owner)).send({});
+  assert.equal(startedMilestone.status, 200);
+  assert.equal(startedMilestone.body.milestone.status, "in_progress");
+
+  const missingMilestoneEvidence = await request(app).post(`/v1/advancement/milestones/${currentMilestone.id}/complete`)
+    .set(auth(owner)).send({});
+  assert.equal(missingMilestoneEvidence.status, 400);
+  assert.equal(missingMilestoneEvidence.body.error.code, "MILESTONE_EVIDENCE_REQUIRED");
+
+  const completedMilestone = await request(app).post(`/v1/advancement/milestones/${currentMilestone.id}/complete`)
+    .set(auth(owner)).send({
+      evidenceRefs: [{ sourceSystem: "external", resourceType: "interview_log", resourceId: "interviews_001", label: "Buyer interview record" }],
+    });
+  assert.equal(completedMilestone.status, 200);
+  assert.equal(completedMilestone.body.milestone.status, "achieved");
+  assert.equal(typeof completedMilestone.body.milestone.achievedAtMs, "number");
+  assert.equal(completedMilestone.body.milestone.evidenceRefs[0].provenance, "user_reported");
 
   const previousPlan = await request(app).get(`/v1/advancement/plans/${firstPlanId}`).set(auth(owner));
   assert.equal(previousPlan.status, 200);
@@ -265,6 +298,7 @@ test("UPSHIFT Advancement API enforces ownership, goal concurrency, plan approva
     resourceType: "document",
     resourceId: "evidence_123",
     label: "Interview guide draft",
+    provenance: "user_reported",
   });
 
   const completedToday = await request(app).get("/v1/advancement/today").set(auth(owner));
@@ -288,4 +322,24 @@ test("UPSHIFT Advancement API enforces ownership, goal concurrency, plan approva
 
   const reactivation = await request(app).post(`/v1/advancement/goals/${activeGoalId}/activate`).set(auth(owner)).send({});
   assert.equal(reactivation.status, 409);
+
+  const nextGoalActivation = await request(app).post(`/v1/advancement/goals/${goalIds[2]}/activate`).set(auth(owner)).send({});
+  assert.equal(nextGoalActivation.status, 200);
+
+  const oldDraftPlan = await request(app).post(`/v1/advancement/goals/${goalIds[2]}/plans`).set(auth(owner)).send(planInput);
+  const newestDraftPlan = await request(app).post(`/v1/advancement/goals/${goalIds[2]}/plans`).set(auth(owner)).send({
+    ...planInput,
+    strategySummary: "Use the newest evidence to refine the delivery approach and success criteria.",
+  });
+  assert.equal(oldDraftPlan.status, 201);
+  assert.equal(newestDraftPlan.status, 201);
+  assert.equal(oldDraftPlan.body.plan.version, 1);
+  assert.equal(newestDraftPlan.body.plan.version, 2);
+
+  const staleDraftApproval = await request(app).post(`/v1/advancement/plans/${oldDraftPlan.body.plan.id}/approve`).set(auth(owner)).send({});
+  assert.equal(staleDraftApproval.status, 409);
+  assert.equal(staleDraftApproval.body.error.code, "PLAN_VERSION_STALE");
+  const latestDraftApproval = await request(app).post(`/v1/advancement/plans/${newestDraftPlan.body.plan.id}/approve`).set(auth(owner)).send({});
+  assert.equal(latestDraftApproval.status, 200);
+  assert.equal(latestDraftApproval.body.plan.approvalStatus, "approved");
 });
