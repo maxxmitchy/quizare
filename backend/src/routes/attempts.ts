@@ -7,7 +7,7 @@ import { adminDb } from "../firebase.js";
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
 import { allocateRewardAcceptanceOrdinal, considerRewardQualifier, isRewardParticipationOpen, type RewardClaim } from "../domain/reward-challenges.js";
 import { canParticipantViewResult } from "../domain/result-visibility.js";
-import { resolveQuestionTimerSeconds } from "../domain/quiz-lifecycle.js";
+import { calculateQuizDurationSeconds, resolveQuestionTimerSeconds } from "../domain/quiz-lifecycle.js";
 import { attemptCollectionName, hasAdminPreviewAccess, isAdminPreviewAttemptId } from "../domain/admin-preview.js";
 
 export const attemptsRouter = Router();
@@ -102,6 +102,17 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       return fail(res, 409, "COMPETITION_NOT_LIVE", "This competition is not live yet.");
     }
 
+    const questionSnapshot = await quizRef.collection("questions").orderBy("orderIndex").get();
+    const activeQuestionIds = Array.isArray(quiz.questionDocumentIds)
+      ? new Set(quiz.questionDocumentIds.filter((id: unknown): id is string => typeof id === "string"))
+      : null;
+    const activeQuestionDocs = questionSnapshot.docs.filter((item) => !activeQuestionIds || activeQuestionIds.has(item.id));
+    const questions = activeQuestionDocs.map((item) => item.id);
+    if (questions.length !== Number(quiz.questionCount)) {
+      return fail(res, 409, "QUESTION_SET_UNAVAILABLE", "The approved question set is incomplete. Contact the competition host.");
+    }
+    const quizDurationSeconds = calculateQuizDurationSeconds(activeQuestionDocs.map((item) => item.data().timerSeconds), quiz.questionTimerSeconds);
+
     const existingAttempt = await attemptRef.get();
     if (existingAttempt.exists) {
       const data = existingAttempt.data()!;
@@ -109,21 +120,39 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
         return res.json({ attemptId, status: data.status, currentQuestionIndex: data.currentQuestionIndex, questionCount: data.questionOrder?.length ?? 0, isAdminPreview: data.isAdminPreview === true });
       }
       if (data.status !== "IN_PROGRESS") return fail(res, 409, "ATTEMPT_CLOSED", "This competition attempt is already closed.");
-      return res.json({ attemptId, status: data.status, currentQuestionIndex: data.currentQuestionIndex, questionCount: data.questionOrder?.length ?? 0, resumed: true, isAdminPreview: data.isAdminPreview === true });
-    }
-
-    const questionSnapshot = await quizRef.collection("questions").orderBy("orderIndex").get();
-    const activeQuestionIds = Array.isArray(quiz.questionDocumentIds)
-      ? new Set(quiz.questionDocumentIds.filter((id: unknown): id is string => typeof id === "string"))
-      : null;
-    const questions = questionSnapshot.docs
-      .filter((item) => !activeQuestionIds || activeQuestionIds.has(item.id))
-      .map((item) => item.id);
-    if (questions.length !== Number(quiz.questionCount)) {
-      return fail(res, 409, "QUESTION_SET_UNAVAILABLE", "The approved question set is incomplete. Contact the competition host.");
+      const quizEndsAtMs = Number(data.quizEndsAtMs ?? (
+        isAdminPreview ? Number(data.startedAtMs ?? Date.now()) + quizDurationSeconds * 1000
+          : Number(quiz.startTimeMs) + quizDurationSeconds * 1000
+      ));
+      if (!Number.isFinite(data.quizEndsAtMs)) {
+        await attemptRef.update({ quizDurationSeconds, quizEndsAtMs, updatedAt: FieldValue.serverTimestamp() });
+      }
+      if (Date.now() >= quizEndsAtMs) {
+        await adminDb.runTransaction(async (tx) => {
+          const [current, currentQuiz] = await Promise.all([tx.get(attemptRef), tx.get(quizRef)]);
+          if (current.exists && current.data()?.status === "IN_PROGRESS") {
+            tx.update(attemptRef, { status: "EXPIRED", expiredAtMs: Date.now(), updatedAt: FieldValue.serverTimestamp() });
+          }
+          if (!isAdminPreview && currentQuiz.exists && currentQuiz.data()?.status === "LIVE") {
+            tx.update(quizRef, { status: "COMPLETED", completedAtMs: Date.now(), updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
+          }
+        });
+        return fail(res, 409, "QUIZ_TIME_EXPIRED", "The scheduled competition time limit has ended. This attempt is closed.");
+      }
+      return res.json({
+        attemptId, status: data.status, currentQuestionIndex: data.currentQuestionIndex,
+        questionCount: data.questionOrder?.length ?? 0, resumed: true,
+        isAdminPreview: data.isAdminPreview === true, quizDurationSeconds, quizEndsAtMs,
+        serverNowMs: Date.now(),
+      });
     }
 
     const now = Date.now();
+    const quizEndsAtMs = isAdminPreview ? now + quizDurationSeconds * 1000 : Number(quiz.startTimeMs) + quizDurationSeconds * 1000;
+    if (!isAdminPreview && now >= quizEndsAtMs) {
+      await quizRef.update({ status: "COMPLETED", completedAtMs: now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
+      return fail(res, 409, "QUIZ_TIME_EXPIRED", "The scheduled competition time limit has ended. New attempts are no longer accepted.");
+    }
     const questionOrder = shuffled(questions);
     await adminDb.runTransaction(async (tx) => {
       const [current, currentQuiz] = await Promise.all([tx.get(attemptRef), tx.get(quizRef)]);
@@ -137,6 +166,9 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
         endsAtMs: currentQuiz.data()?.rewardChallenge?.endsAtMs,
         nowMs: Date.now(),
       })) throw Object.assign(new Error("This Reward Challenge is not accepting new attempts."), { status: 409, code: "REWARD_CHALLENGE_CLOSED" });
+      if (!isAdminPreview && Date.now() >= quizEndsAtMs) {
+        throw Object.assign(new Error("The scheduled competition time limit has ended."), { status: 409, code: "QUIZ_TIME_EXPIRED" });
+      }
       if (current.exists) return;
       tx.create(attemptRef, {
         id: attemptId,
@@ -149,6 +181,8 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
         focusLossCount: 0,
         ...(isAdminPreview ? { isAdminPreview: true } : {}),
         startedAtMs: now,
+        quizDurationSeconds,
+        quizEndsAtMs,
         updatedAt: FieldValue.serverTimestamp(),
         createdAt: FieldValue.serverTimestamp(),
       });
@@ -172,6 +206,9 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       questionCount: questionOrder.length,
       resumed: false,
       isAdminPreview,
+      quizDurationSeconds,
+      quizEndsAtMs,
+      serverNowMs: Date.now(),
     });
   } catch (error) {
     next(error);
