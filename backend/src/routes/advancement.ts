@@ -127,6 +127,34 @@ advancementRouter.get("/goals/:goalId/milestones", async (req, res, next) => {
   }
 });
 
+advancementRouter.post("/milestones/:milestoneId/start", async (req, res, next) => {
+  try {
+    const milestone = await store.transitionMilestone(actorUid(req.firebaseUser!), req.params.milestoneId, "in_progress");
+    return res.status(200).json({ milestone });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+advancementRouter.post("/milestones/:milestoneId/complete", async (req, res, next) => {
+  try {
+    const validation = validateEvidenceReferences(req.body?.evidenceRefs);
+    if (!validation.ok) return fail(res, 400, "INVALID_MILESTONE_EVIDENCE", validation.message);
+    if (validation.value.length === 0) {
+      return fail(res, 400, "MILESTONE_EVIDENCE_REQUIRED", "Provide at least one evidence reference before completing a milestone.");
+    }
+    const milestone = await store.transitionMilestone(
+      actorUid(req.firebaseUser!),
+      req.params.milestoneId,
+      "achieved",
+      validation.value,
+    );
+    return res.status(200).json({ milestone });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 advancementRouter.get("/goals/:goalId", async (req, res, next) => {
   try {
     const goal = await store.getGoal(actorUid(req.firebaseUser!), req.params.goalId);
