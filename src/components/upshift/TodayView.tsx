@@ -19,7 +19,7 @@ const statusLabel: Record<string, string> = {
 };
 
 export const TodayView: React.FC = () => {
-  const { currentUser, navigate } = useQuizare();
+  const { currentUser, navigate, setAuthModalOpen } = useQuizare();
   const [today, setToday] = useState<AdvancementToday | null>(null);
   const [milestones, setMilestones] = useState<AdvancementMilestone[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,7 +51,16 @@ export const TodayView: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!currentUser) {
+      setToday(null);
+      setMilestones([]);
+      setError("");
+      setLoading(false);
+      return;
+    }
+    void load();
+  }, [currentUser, load]);
 
   const runAction = async (transition: "accept" | "start" | "complete") => {
     const action = today?.nextAction;
@@ -113,6 +122,13 @@ export const TodayView: React.FC = () => {
         <div role="status" className="mt-8 flex min-h-64 items-center justify-center gap-3 text-sm text-neutral-500">
           <LoaderCircle className="h-4 w-4 animate-spin" /> Loading your advancement record…
         </div>
+      ) : !currentUser ? (
+        <section className="mt-8 max-w-2xl rounded-2xl border border-neutral-200 bg-white p-6 dark:border-white/10 dark:bg-[#111713] sm:p-8">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8A592A] dark:text-[#F3B76B]">Your private workspace</p>
+          <h2 className="mt-3 text-xl font-semibold text-[#172D29] dark:text-white">Sign in to see your Today.</h2>
+          <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Your goals, plans and progress are private. Sign in to continue where you left off.</p>
+          <button type="button" onClick={() => setAuthModalOpen(true)} className="mt-5 min-h-11 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#294A41] dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in / Register</button>
+        </section>
       ) : !today ? (
         <section className="mt-8 rounded-2xl border border-neutral-200 bg-white p-6 dark:border-white/10 dark:bg-[#111713]">
           <h2 className="text-base font-semibold text-[#172D29] dark:text-white">We could not load Today.</h2>
