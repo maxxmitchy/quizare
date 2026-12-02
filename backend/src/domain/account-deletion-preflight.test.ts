@@ -142,6 +142,14 @@ describe("account deletion preflight", () => {
     assert.ok(result.issues.length >= 10);
   });
 
+  it("requires known private reward-record counts even when other inventory flags claim completeness", () => {
+    const evidence = clearEvidence();
+    evidence.inventory.rewardFundingIdempotencyRecordCount = null;
+    const result = evaluateAccountDeletionPreflight(evidence);
+    assert.equal(result.status, "REVIEW_REQUIRED");
+    assert.ok(result.issues.some((issue) => issue.code === "PRIVATE_DATA_INVENTORY_INCOMPLETE"));
+  });
+
   it("rejects invalid negative or unsafe counts by requiring review", () => {
     const evidence = clearEvidence();
     evidence.participation.activeAttemptCount = -1;
