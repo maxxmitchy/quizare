@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import express from "express";
 import type { DecodedIdToken } from "firebase-admin/auth";
 import request from "supertest";
-import { createApp } from "./app.js";
+import { createApp, mountQuizareApi } from "./app.js";
 import { createRequireAuth } from "./middleware/require-auth.js";
 
 const app = createApp({ firestoreReadinessProbe: async () => {} });
@@ -35,6 +35,21 @@ describe("QUIZARE API foundation", () => {
       error: { code: "DEPENDENCY_UNAVAILABLE", message: "A required service is unavailable." },
     });
     assert.equal(JSON.stringify(response.body).includes("private Firestore"), false);
+  });
+
+  it("allows the PUT method used by advancement profile writes in CORS preflight", async () => {
+    const corsApp = express();
+    mountQuizareApi(corsApp, { firestoreReadinessProbe: async () => {} }, { allowSameOrigin: true });
+    const response = await request(corsApp)
+      .options("/v1/advancement/profile")
+      .set("Origin", "http://quizare.test")
+      .set("Host", "quizare.test")
+      .set("Access-Control-Request-Method", "PUT")
+      .set("Access-Control-Request-Headers", "authorization,content-type");
+
+    assert.equal(response.status, 204);
+    assert.match(response.headers["access-control-allow-methods"], /\\bPUT\\b/);
+    assert.equal(response.headers["access-control-allow-origin"], "http://quizare.test");
   });
 
   it("rejects an unauthenticated identity request", async () => {
