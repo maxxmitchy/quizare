@@ -37,6 +37,9 @@ export type AccountDeletionPreflightEvidence = {
     externalProcessorsReviewed: boolean;
     rewardFundingIdempotencyRecordCount: number | null;
     payoutBeneficiaryRecordCount: number | null;
+    privateProfileRecordCount: number | null;
+    fairPlayCaseRecordCount: number | null;
+    creatorInvitationRecordCount: number | null;
     legalHoldStatus: "CLEAR" | "HELD" | "UNKNOWN";
   };
   roles: {
