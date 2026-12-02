@@ -142,7 +142,7 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
     }),
     ownerAttempt.set({ userId: ownerId, quizId: fundingQuizId, status: "IN_PROGRESS", isAdminPreview: false }),
     winnerAttempt.set({ userId: ownerId, quizId: winnerQuizId, status: "VERIFIED" }),
-    provisionalAttempt.set({ userId: ownerId, quizId: provisionalQuizId, status: "VERIFIED" }),
+    provisionalAttempt.set({ userId: ownerId, quizId: provisionalQuizId, status: "SUBMITTED" }),
     foreignAttempt.set({ userId: otherId, quizId: fundingQuizId, status: "IN_PROGRESS", isAdminPreview: false }),
     ownerDispute.set({ submittedBy: ownerId, quizId: refundQuizId, status: "OPEN" }),
     foreignDispute.set({ submittedBy: otherId, quizId: refundQuizId, status: "OPEN" }),
