@@ -357,3 +357,35 @@ The pure evaluator preserves a hard blocker for any known positive financial obl
 Tests use an injected fake reader to cover owner filtering, pagination, last-administrator detection across Auth pages, role-claim reconciliation, unknown statuses, preview-attempt exclusion, duplicate records, owner mismatches, read errors and page exhaustion. These are adapter/domain tests, not yet Firestore-emulator integration tests. Emulator-backed coverage against real document shapes and indexes remains a required next step.
 
 **Safety boundary:** this adapter is not a deletion workflow and cannot currently establish readiness. Do not expose or enable account deletion until financial schemas, private-data inventory, external processors, legal holds, shared-content transfer, durable operation persistence, access blocking, retry/recovery and retention controls are complete.
+
+
+## 11.5 Reward Challenge financial ownership and settlement schema findings
+
+A source review of the Reward Challenge financial domain and routes confirms that financial evidence is distributed across parent ledgers, nested checkout attempts, winner claims, private beneficiary records and the quiz's denormalised reward state. A deletion preflight must reconcile these records; querying only one parent status is insufficient.
+
+| Record | Persisted location | Verified owner/identity fields | Status and interpretation |
+|---|---|---|---|
+| Funding parent | `reward_funding/{quizId}` | `creatorId`, `quizId` | `PENDING`, `VERIFIED`, `FAILED`, `REFUND_PENDING`, `REFUNDED`, `RECONCILIATION_REQUIRED`; parent also stores current/last failed attempt references |
+| Funding checkout attempts | `reward_funding/{quizId}/attempts/{attemptId}` | `creatorId`, `quizId`, `id` | `CREATED`, `CHECKOUT_CREATED`, `AWAITING_PAYMENT`, `VERIFIED`, `FAILED`, `RECONCILIATION_REQUIRED`; an ambiguous provider outcome is explicitly retained for reconciliation |
+| Funding idempotency | `reward_funding_idempotency/{idempotencyId}` | `userId`, `quizId`, `attemptId` | Idempotency/duplicate-prevention record, not a settled-money ledger by itself; preserve until the approved operational retention window |
+| Refund ledger | `reward_refunds/{quizId}` | `creatorId`, `quizId`, `requestedBy` | `PENDING`, `REFUND_PENDING`, `RECONCILIATION_REQUIRED`, `REFUNDED`; acknowledgement is not settlement; confirmed refund requires independent administrator evidence |
+| Payout ledger | `reward_payouts/reward_payout_{quizId}` | `winnerUserId`, `quizId`, `claimId` | `PENDING`, `PROCESSING`, `PAID`, `FAILED`, `REVERSED`, `RECONCILIATION_REQUIRED`; provider acknowledgement is not payment; only exact provider reconciliation marks the claim settled |
+| Private payout beneficiary | `reward_payout_private/{quizId}` | `userId`, `quizId` | Stores verified bank beneficiary data including account number, bank code and account name; never export raw values; deletion/retention requires a separate restricted-data policy |
+| Winner claim | `reward_challenge_claims/{quizId}` | `confirmedWinnerUserId`, `provisionalWinnerUserId`, `quizId` | `OPEN`, `RESERVED`, `AWAITING_REVIEW`, `CONFIRMED`, `DISQUALIFIED`, `SETTLED`; reconcile confirmed winner identity against payout and quiz reward state |
+| Quiz reward state | `quizzes/{quizId}.rewardChallenge` | Parent quiz `creatorId`; nested reward stores funding/challenge status | Denormalised cross-check, not a substitute for the funding/refund/payout ledgers |
+
+The route implementation confirms these ownership relationships at write time: the funding parent and each nested attempt store `creatorId`; idempotency records store `userId`; refund intents store `creatorId`; payout records store `winnerUserId`; and private beneficiary records store `userId`. The creator-owned quiz remains shared competition content and must not be deleted as a side effect of account erasure.
+
+**Preflight implications:**
+
+- Creator deletion must reconcile the funding parent and every nested checkout attempt. `CREATED`, `CHECKOUT_CREATED`, `AWAITING_PAYMENT` and `RECONCILIATION_REQUIRED` attempts are not safe to ignore: an open or ambiguous checkout may still resolve externally. `VERIFIED` funding remains tied to the challenge's prize/refund lifecycle and must be reconciled with challenge, claim, refund and payout state.
+- A refund in `PENDING`, `REFUND_PENDING` or `RECONCILIATION_REQUIRED` is unresolved. A `REFUNDED` refund is settled only when the funding parent and quiz reward state also agree.
+- A winner's payout in `PENDING`, `PROCESSING` or `RECONCILIATION_REQUIRED` is unresolved. `FAILED` and `REVERSED` must not be silently counted as paid; they require explicit policy/reconciliation because the claim is only marked `SETTLED` when exact provider requery confirms `PAID`.
+- The confirmed winner claim must be checked even if a payout document is missing. Conversely, a payout document without a matching confirmed winner or claim amount/currency agreement is a reconciliation issue.
+- Private beneficiary data is not itself proof of an unpaid reward, but it is restricted personal/financial data that needs a controlled deletion or retention outcome after payout settlement.
+- The idempotency record is not a money obligation by itself, but it must not be indiscriminately removed while a provider request or retry/reconciliation window remains open.
+- The reviewed Reward Challenge routes use these specific collections. No general user-scoped `transactions` or `chargebacks` ledger was confirmed by this source review; that must remain unknown until the wider repository and provider integration inventory is completed.
+
+The current preflight reader does not yet read these financial records. The next implementation must extend the injected reader with bounded parent and nested-attempt enumeration, verify every owner field, cross-check quiz/claim/funding/refund/payout states, and return unknown evidence on any missing record, malformed status, failed read or incomplete page. It must avoid counting the same economic obligation multiple times merely because it appears in both a parent quiz and a ledger document.
+
+**Source review boundary:** these findings are based on the current Reward Challenge domain and route write/read paths. They do not establish a complete inventory of legacy payments, other payment providers, chargebacks, external processor records, or all historical production documents. Emulator-backed tests and production-shape verification remain required.
