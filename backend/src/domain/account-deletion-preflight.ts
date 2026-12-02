@@ -121,7 +121,7 @@ export function evaluateAccountDeletionPreflight(
   if (financialCounts.some((value) => !isKnownCount(value))) {
     issues.push({ code: "FINANCIAL_INVENTORY_UNKNOWN", disposition: "REVIEW" });
   } else {
-    const total = financialCounts.reduce((sum, value) => sum + value, 0);
+    const total = financialCounts.reduce<number>((sum, value) => sum + (value ?? 0), 0);
     if (total > 0) issues.push({ code: "FINANCIAL_OBLIGATIONS_MUST_RESOLVE", disposition: "BLOCKER", count: total });
   }
 
