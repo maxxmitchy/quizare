@@ -1,64 +1,437 @@
-import React from "react";
-import { FileSearch, Layers3, MessageSquareText, ShieldCheck } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { ArrowRight, CheckCircle2, ClipboardList, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
+import {
+  activateAdvancementGoal,
+  approveAdvancementPlan,
+  createAdvancementAction,
+  createAdvancementGoal,
+  createAdvancementPlan,
+  fetchAdvancementPlans,
+  fetchAdvancementToday,
+  patchAdvancementGoal,
+  saveAdvancementProfile,
+  type AdvancementPlan,
+  type AdvancementToday,
+} from "../../services/upshiftApi";
 
-const stages = [
-  { number: "01", title: "Opportunity", description: "Define a specific buyer, problem and outcome worth investigating.", icon: FileSearch },
-  { number: "02", title: "Research", description: "Separate reliable findings from assumptions, gaps and counter-evidence.", icon: FileSearch },
-  { number: "03", title: "Offer and proof", description: "Shape the scope, deliverables and a useful sample of your work.", icon: Layers3 },
-  { number: "04", title: "Review and test", description: "Check the offer, test it yourself with real buyers and record what happens.", icon: MessageSquareText },
-];
+const splitList = (value: string) => value.split(",").map((item) => item.trim()).filter(Boolean);
+const fieldClass = "mt-1.5 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none transition focus:border-[#9A672F] focus:ring-2 focus:ring-[#9A672F]/15 dark:border-white/15 dark:bg-[#0B100D] dark:text-white";
+const labelClass = "block text-xs font-medium text-neutral-700 dark:text-neutral-300";
 
 export const BuildView: React.FC = () => {
   const { currentUser, setAuthModalOpen, navigate } = useQuizare();
+  const [today, setToday] = useState<AdvancementToday | null>(null);
+  const [plans, setPlans] = useState<AdvancementPlan[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [draftPlan, setDraftPlan] = useState<AdvancementPlan | null>(null);
+  const [profileEditing, setProfileEditing] = useState(false);
+  const [goalEditing, setGoalEditing] = useState(false);
+
+  const [profession, setProfession] = useState("");
+  const [role, setRole] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [experienceLevel, setExperienceLevel] = useState("");
+  const [skills, setSkills] = useState("");
+  const [interests, setInterests] = useState("");
+  const [ambitions, setAmbitions] = useState("");
+  const [availableTime, setAvailableTime] = useState("");
+  const [constraints, setConstraints] = useState("");
+  const [workingStyle, setWorkingStyle] = useState("Independent work with periodic check-ins");
+
+  const [goalTitle, setGoalTitle] = useState("");
+  const [goalDescription, setGoalDescription] = useState("");
+  const [goalCategory, setGoalCategory] = useState("Professional opportunity");
+  const [desiredOutcome, setDesiredOutcome] = useState("");
+  const [baseline, setBaseline] = useState("");
+  const [target, setTarget] = useState("");
+  const [measurementMethod, setMeasurementMethod] = useState("");
+  const [targetDate, setTargetDate] = useState("");
+
+  const [strategy, setStrategy] = useState("");
+  const [assumptions, setAssumptions] = useState("");
+  const [milestoneTitle, setMilestoneTitle] = useState("");
+  const [milestoneCriteria, setMilestoneCriteria] = useState("");
+  const [weeklyFocus, setWeeklyFocus] = useState("");
+
+  const [actionTitle, setActionTitle] = useState("");
+  const [actionDescription, setActionDescription] = useState("");
+  const [actionType, setActionType] = useState<"learn" | "practise" | "build" | "challenge" | "publish" | "research" | "outreach" | "review">("research");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const result = await fetchAdvancementToday();
+      setToday(result);
+      if (result.profile) {
+        setProfession(result.profile.professionalIdentity.profession || "");
+        setRole(result.profile.professionalIdentity.role || "");
+        setIndustry(result.profile.professionalIdentity.industry || "");
+        setExperienceLevel(result.profile.professionalIdentity.experienceLevel || "");
+        setSkills(result.profile.selfReportedSkills.join(", "));
+        setInterests(result.profile.interests.join(", "));
+        setAmbitions(result.profile.ambitions.join(", "));
+        setAvailableTime(result.profile.availableTime || "");
+        setConstraints(result.profile.resourceConstraints.join(", "));
+        setWorkingStyle(result.profile.preferredWorkingStyle || "");
+      }
+      if (result.primaryGoal) {
+        setGoalTitle(result.primaryGoal.title);
+        setGoalDescription(result.primaryGoal.description);
+        setGoalCategory(result.primaryGoal.category);
+        setDesiredOutcome(result.primaryGoal.desiredOutcome);
+        setBaseline(result.primaryGoal.baseline || "");
+        setTarget(result.primaryGoal.target || "");
+        setMeasurementMethod(result.primaryGoal.measurementMethod || "");
+        setTargetDate(result.primaryGoal.targetDate || "");
+        const goalPlans = await fetchAdvancementPlans(result.primaryGoal.id);
+        setPlans(goalPlans);
+        const savedDraft = goalPlans.find((plan) => plan.approvalStatus === "draft");
+        setDraftPlan(savedDraft || null);
+        if (result.approvedPlan) {
+          setStrategy(result.approvedPlan.strategySummary);
+          setAssumptions(result.approvedPlan.assumptions.join(", "));
+          setWeeklyFocus(result.approvedPlan.weeklyFocus.join(", "));
+        } else if (savedDraft) {
+          setStrategy(savedDraft.strategySummary);
+          setAssumptions(savedDraft.assumptions.join(", "));
+          setWeeklyFocus(savedDraft.weeklyFocus.join(", "));
+          setMilestoneTitle(savedDraft.milestones[0]?.title || "");
+          setMilestoneCriteria(savedDraft.milestones[0]?.successCriteria || "");
+        }
+      } else {
+        setPlans([]);
+        setDraftPlan(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Your Build workspace could not be loaded.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { if (currentUser) void load(); else setLoading(false); }, [currentUser, load]);
+
+  const saveProfileAndGoal = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await saveAdvancementProfile({
+        professionalIdentity: {
+          ...(profession.trim() ? { profession: profession.trim() } : {}),
+          ...(role.trim() ? { role: role.trim() } : {}),
+          ...(industry.trim() ? { industry: industry.trim() } : {}),
+          ...(experienceLevel.trim() ? { experienceLevel: experienceLevel.trim() } : {}),
+        },
+        selfReportedSkills: splitList(skills),
+        interests: splitList(interests),
+        ambitions: splitList(ambitions),
+        ...(availableTime.trim() ? { availableTime: availableTime.trim() } : {}),
+        resourceConstraints: splitList(constraints),
+        ...(workingStyle.trim() ? { preferredWorkingStyle: workingStyle.trim() } : {}),
+        communicationPreferences: [],
+      });
+      const goal = await createAdvancementGoal({
+        title: goalTitle.trim(),
+        description: goalDescription.trim(),
+        category: goalCategory.trim(),
+        desiredOutcome: desiredOutcome.trim(),
+        ...(baseline.trim() ? { baseline: baseline.trim() } : {}),
+        ...(target.trim() ? { target: target.trim() } : {}),
+        ...(measurementMethod.trim() ? { measurementMethod: measurementMethod.trim() } : {}),
+        ...(targetDate ? { targetDate } : {}),
+        constraints: splitList(constraints),
+        priority: "normal",
+      });
+      await activateAdvancementGoal(goal.id);
+      setNotice("Your profile and primary goal have been saved. Next, create a plan you can review and approve.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "We could not save your profile and goal.");
+      await load();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveProfileEdits = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    try {
+      await saveAdvancementProfile({
+        professionalIdentity: {
+          ...(profession.trim() ? { profession: profession.trim() } : {}),
+          ...(role.trim() ? { role: role.trim() } : {}),
+          ...(industry.trim() ? { industry: industry.trim() } : {}),
+          ...(experienceLevel.trim() ? { experienceLevel: experienceLevel.trim() } : {}),
+        },
+        selfReportedSkills: splitList(skills), interests: splitList(interests), ambitions: splitList(ambitions),
+        ...(availableTime.trim() ? { availableTime: availableTime.trim() } : {}),
+        resourceConstraints: splitList(constraints),
+        ...(workingStyle.trim() ? { preferredWorkingStyle: workingStyle.trim() } : {}),
+        communicationPreferences: today?.profile?.communicationPreferences ?? [],
+      });
+      setProfileEditing(false); setNotice("Your professional context has been updated."); await load();
+    } catch (err) { setError(err instanceof Error ? err.message : "Your professional context could not be updated."); }
+    finally { setSaving(false); }
+  };
+
+  const saveGoalEdits = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); if (!today?.primaryGoal) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      await patchAdvancementGoal(today.primaryGoal.id, {
+        title: goalTitle.trim(), description: goalDescription.trim(), category: goalCategory.trim(), desiredOutcome: desiredOutcome.trim(),
+        ...(baseline.trim() ? { baseline: baseline.trim() } : {}),
+        ...(target.trim() ? { target: target.trim() } : {}),
+        ...(measurementMethod.trim() ? { measurementMethod: measurementMethod.trim() } : {}),
+        targetDate: targetDate || null, constraints: splitList(constraints),
+      });
+      setGoalEditing(false); setNotice("Your primary goal has been updated."); await load();
+    } catch (err) { setError(err instanceof Error ? err.message : "Your primary goal could not be updated."); }
+    finally { setSaving(false); }
+  };
+  const savePlanDraft = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!today?.primaryGoal) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const plan = await createAdvancementPlan(today.primaryGoal.id, {
+        strategySummary: strategy.trim(),
+        assumptions: splitList(assumptions),
+        milestones: [{ title: milestoneTitle.trim(), successCriteria: milestoneCriteria.trim() }],
+        weeklyFocus: splitList(weeklyFocus),
+        recommendedLearningRefs: [],
+        recommendedProjectRefs: [],
+        recommendedChallengeRefs: [],
+      });
+      setDraftPlan(plan);
+      setPlans((previous) => [plan, ...previous.filter((item) => item.id !== plan.id)]);
+      setNotice("Plan draft saved. Review the strategy and milestone below before approving it.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The plan draft could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const approvePlan = async () => {
+    if (!draftPlan) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await approveAdvancementPlan(draftPlan.id);
+      setDraftPlan(null);
+      setNotice("Your plan is approved. Add the first concrete action to make it available on Today.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The plan could not be approved.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveFirstAction = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!today?.primaryGoal || !today.approvedPlan) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      await createAdvancementAction({
+        goalId: today.primaryGoal.id,
+        planId: today.approvedPlan.id,
+        title: actionTitle.trim(),
+        description: actionDescription.trim(),
+        actionType,
+      });
+      setActionTitle("");
+      setActionDescription("");
+      setNotice("Your first action has been added. Open Today to review and accept it.");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The action could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!currentUser) {
+    return (
+      <main className="mx-auto w-full max-w-[920px] px-4 py-10 sm:px-6">
+        <section className="rounded-2xl border border-neutral-200 bg-white p-6 dark:border-white/10 dark:bg-[#111713]">
+          <LockKeyhole className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" />
+          <h1 className="mt-3 text-lg font-semibold text-[#172D29] dark:text-white">Sign in to create your workspace</h1>
+          <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">Your professional context, goals and plans are private to your account.</p>
+          <button type="button" onClick={() => setAuthModalOpen(true)} className="mt-5 min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in</button>
+        </section>
+      </main>
+    );
+  }
 
   return (
-    <main className="mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 sm:py-10">
+    <main className="mx-auto w-full max-w-[1040px] px-4 py-7 sm:px-6 sm:py-9">
       <header className="max-w-3xl">
         <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · BUILD</p>
-        <h1 className="mt-3 type-page-title text-[#172D29] dark:text-white">Turn an idea into work you can stand behind.</h1>
-        <p className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">
-          Build is where your opportunity, research, offer, sample work, reviews and real-world tests come together.
-          Each piece stays connected to the decision or buyer problem it supports.
-        </p>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#172D29] dark:text-white sm:text-[28px]">Build your advancement plan.</h1>
+        <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Start with the experience you choose to share. Define one outcome, shape a plan and approve it before any action becomes active work.</p>
       </header>
 
-      {!currentUser ? (
-        <section className="mt-8 rounded-2xl border border-neutral-200 bg-white p-6 dark:border-white/10 dark:bg-[#111713]">
-          <ShieldCheck className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" aria-hidden="true" />
-          <h2 className="mt-3 text-base font-semibold text-[#172D29] dark:text-white">Your work is private by default</h2>
-          <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Sign in to create and manage your own opportunity workspace.</p>
-          <button type="button" onClick={() => setAuthModalOpen(true)} className="mt-5 min-h-11 rounded-xl bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in</button>
-        </section>
+      {error && <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200">{error}</div>}
+      {notice && <div role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">{notice}</div>}
+
+      {loading ? (
+        <div role="status" className="mt-10 flex min-h-48 items-center justify-center gap-3 text-sm text-neutral-500"><LoaderCircle className="h-4 w-4 animate-spin" /> Loading your saved work…</div>
+      ) : !today?.primaryGoal ? (
+        <form onSubmit={(event) => void saveProfileAndGoal(event)} className="mt-7 space-y-6">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-7">
+            <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F3B76B]/20 text-xs font-bold text-[#8A592A]">1</span><h2 className="text-base font-semibold text-[#172D29] dark:text-white">A little about your experience</h2></div>
+            <p className="mt-2 text-xs leading-5 text-neutral-500 dark:text-neutral-400">Only share what you want UPSHIFT to use. Skills and experience are self-reported; they are not independently verified.</p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <label className={labelClass}>Profession<input required value={profession} onChange={(e) => setProfession(e.target.value)} maxLength={100} placeholder="e.g. Pharmacist" className={fieldClass} /></label>
+              <label className={labelClass}>Current role (optional)<input value={role} onChange={(e) => setRole(e.target.value)} maxLength={100} placeholder="e.g. Community pharmacist" className={fieldClass} /></label>
+              <label className={labelClass}>Industry<input required value={industry} onChange={(e) => setIndustry(e.target.value)} maxLength={100} placeholder="e.g. Healthcare" className={fieldClass} /></label>
+              <label className={labelClass}>Experience level (optional)<input value={experienceLevel} onChange={(e) => setExperienceLevel(e.target.value)} maxLength={100} placeholder="e.g. Experienced professional" className={fieldClass} /></label>
+              <label className={`${labelClass} sm:col-span-2`}>Skills you choose to identify<input required value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="Separate with commas: stock management, analysis, training" className={fieldClass} /></label>
+              <label className={`${labelClass} sm:col-span-2`}>Interests<input required value={interests} onChange={(e) => setInterests(e.target.value)} placeholder="Separate with commas" className={fieldClass} /></label>
+              <label className={`${labelClass} sm:col-span-2`}>What would you like to achieve?<textarea required rows={2} value={ambitions} onChange={(e) => setAmbitions(e.target.value)} placeholder="Separate ambitions with commas" className={fieldClass} /></label>
+              <label className={labelClass}>Time available<input value={availableTime} onChange={(e) => setAvailableTime(e.target.value)} placeholder="e.g. 5 hours per week" className={fieldClass} /></label>
+              <label className={labelClass}>Working style<input value={workingStyle} onChange={(e) => setWorkingStyle(e.target.value)} className={fieldClass} /></label>
+              <label className={`${labelClass} sm:col-span-2`}>Constraints or limited resources (optional)<input value={constraints} onChange={(e) => setConstraints(e.target.value)} placeholder="Separate with commas" className={fieldClass} /></label>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-7">
+            <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F3B76B]/20 text-xs font-bold text-[#8A592A]">2</span><h2 className="text-base font-semibold text-[#172D29] dark:text-white">Choose one meaningful goal</h2></div>
+            <p className="mt-2 text-xs leading-5 text-neutral-500 dark:text-neutral-400">Be specific about the outcome. You can refine these details later; no market demand or income is assumed.</p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <label className={`${labelClass} sm:col-span-2`}>Goal title<input required minLength={3} maxLength={120} value={goalTitle} onChange={(e) => setGoalTitle(e.target.value)} placeholder="e.g. Develop and test a productised professional service" className={fieldClass} /></label>
+              <label className={`${labelClass} sm:col-span-2`}>What is this goal about?<textarea required rows={3} maxLength={2000} value={goalDescription} onChange={(e) => setGoalDescription(e.target.value)} placeholder="Describe the problem or opportunity you want to work on." className={fieldClass} /></label>
+              <label className={labelClass}>Category<input required value={goalCategory} onChange={(e) => setGoalCategory(e.target.value)} maxLength={60} className={fieldClass} /></label>
+              <label className={labelClass}>Target date (optional)<input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} className={fieldClass} /></label>
+              <label className={`${labelClass} sm:col-span-2`}>Desired outcome<textarea required rows={2} maxLength={1000} value={desiredOutcome} onChange={(e) => setDesiredOutcome(e.target.value)} placeholder="What will be observably different when you achieve this?" className={fieldClass} /></label>
+              <label className={labelClass}>Current baseline (optional)<input value={baseline} onChange={(e) => setBaseline(e.target.value)} maxLength={500} placeholder="What is true today?" className={fieldClass} /></label>
+              <label className={labelClass}>Target (optional)<input value={target} onChange={(e) => setTarget(e.target.value)} maxLength={500} placeholder="What are you aiming to reach?" className={fieldClass} /></label>
+              <label className={`${labelClass} sm:col-span-2`}>How will you measure it? (optional)<input value={measurementMethod} onChange={(e) => setMeasurementMethod(e.target.value)} maxLength={500} placeholder="What evidence would demonstrate progress?" className={fieldClass} /></label>
+            </div>
+          </section>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="flex items-center gap-2 text-xs text-neutral-500"><ShieldCheck className="h-4 w-4" /> Private to your account · You can edit this later</p>
+            <button type="submit" disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save and activate goal"} <ArrowRight className="h-4 w-4" /></button>
+          </div>
+        </form>
       ) : (
-        <>
-          <section className="mt-8 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-7">
-            <div className="flex items-center justify-between gap-3">
-              <div><p className="text-xs font-semibold text-[#8A592A] dark:text-[#F3B76B]">YOUR WORKSPACE</p><h2 className="mt-2 text-xl font-semibold text-[#172D29] dark:text-white">One connected journey</h2></div>
-              <span className="rounded-full bg-neutral-100 px-3 py-1 text-[11px] font-medium text-neutral-600 dark:bg-white/10 dark:text-neutral-300">Not started</span>
-            </div>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              {stages.map((stage) => {
-                const Icon = stage.icon;
-                return (
-                  <article key={stage.number} className="rounded-xl border border-neutral-200 p-4 dark:border-white/10">
-                    <div className="flex items-center gap-2 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400"><span className="font-mono">{stage.number}</span><Icon className="h-4 w-4" aria-hidden="true" /></div>
-                    <h3 className="mt-3 text-sm font-semibold text-neutral-900 dark:text-white">{stage.title}</h3>
-                    <p className="mt-1.5 text-xs leading-5 text-neutral-600 dark:text-neutral-400">{stage.description}</p>
-                  </article>
-                );
-              })}
+        <div className="mt-7 space-y-5">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8A592A] dark:text-[#F3B76B]">Active primary goal</p>
+                <h2 className="mt-2 text-lg font-semibold text-[#172D29] dark:text-white">{today.primaryGoal.title}</h2>
+                <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{today.primaryGoal.desiredOutcome}</p></div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => { setProfileEditing((value) => !value); setGoalEditing(false); }} className="min-h-9 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/5">{profileEditing ? "Close profile editor" : "Edit professional context"}</button>
+                <button type="button" onClick={() => { setGoalEditing((value) => !value); setProfileEditing(false); }} className="min-h-9 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/5">{goalEditing ? "Close goal editor" : "Edit goal details"}</button>
+              </div>
             </div>
           </section>
-          <section className="mt-5 rounded-2xl border border-dashed border-neutral-300 p-5 dark:border-white/15 sm:p-6">
-            <h2 className="text-sm font-semibold text-neutral-900 dark:text-white">Your first opportunity has not been created yet.</h2>
-            <p className="mt-2 max-w-3xl text-xs leading-5 text-neutral-600 dark:text-neutral-400">
-              The next increment connects this workspace to your saved capability profile and goal. We are not showing
-              sample projects or invented progress as though they belong to you.
-            </p>
-            <button type="button" onClick={() => navigate("home")} className="mt-4 inline-flex min-h-10 items-center rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-white dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/5">Back to Today</button>
-          </section>
-        </>
+
+          {profileEditing && (
+            <form onSubmit={(event) => void saveProfileEdits(event)} className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6">
+              <h2 className="text-base font-semibold text-[#172D29] dark:text-white">Professional context</h2>
+              <p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">These details are self-reported and can be changed whenever your experience or priorities change.</p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className={labelClass}>Profession<input value={profession} onChange={(e) => setProfession(e.target.value)} maxLength={100} className={fieldClass} /></label>
+                <label className={labelClass}>Current role<input value={role} onChange={(e) => setRole(e.target.value)} maxLength={100} className={fieldClass} /></label>
+                <label className={labelClass}>Industry<input value={industry} onChange={(e) => setIndustry(e.target.value)} maxLength={100} className={fieldClass} /></label>
+                <label className={labelClass}>Experience level<input value={experienceLevel} onChange={(e) => setExperienceLevel(e.target.value)} maxLength={100} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>Skills you choose to identify<input value={skills} onChange={(e) => setSkills(e.target.value)} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>Interests<input value={interests} onChange={(e) => setInterests(e.target.value)} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>What would you like to achieve?<textarea rows={2} value={ambitions} onChange={(e) => setAmbitions(e.target.value)} className={fieldClass} /></label>
+                <label className={labelClass}>Time available<input value={availableTime} onChange={(e) => setAvailableTime(e.target.value)} className={fieldClass} /></label>
+                <label className={labelClass}>Working style<input value={workingStyle} onChange={(e) => setWorkingStyle(e.target.value)} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>Constraints or limited resources<input value={constraints} onChange={(e) => setConstraints(e.target.value)} className={fieldClass} /></label>
+              </div>
+              <div className="mt-5 flex justify-end"><button type="submit" disabled={saving} className="min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save professional context"}</button></div>
+            </form>
+          )}
+
+          {goalEditing && (
+            <form onSubmit={(event) => void saveGoalEdits(event)} className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6">
+              <h2 className="text-base font-semibold text-[#172D29] dark:text-white">Edit your primary goal</h2>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className={`${labelClass} sm:col-span-2`}>Goal title<input required minLength={3} maxLength={120} value={goalTitle} onChange={(e) => setGoalTitle(e.target.value)} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>What is this goal about?<textarea required rows={3} maxLength={2000} value={goalDescription} onChange={(e) => setGoalDescription(e.target.value)} className={fieldClass} /></label>
+                <label className={labelClass}>Category<input required value={goalCategory} onChange={(e) => setGoalCategory(e.target.value)} maxLength={60} className={fieldClass} /></label>
+                <label className={labelClass}>Target date (optional)<input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>Desired outcome<textarea required rows={2} maxLength={1000} value={desiredOutcome} onChange={(e) => setDesiredOutcome(e.target.value)} className={fieldClass} /></label>
+                <label className={labelClass}>Current baseline<input value={baseline} onChange={(e) => setBaseline(e.target.value)} maxLength={500} className={fieldClass} /></label>
+                <label className={labelClass}>Target<input value={target} onChange={(e) => setTarget(e.target.value)} maxLength={500} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>How will you measure it?<input value={measurementMethod} onChange={(e) => setMeasurementMethod(e.target.value)} maxLength={500} className={fieldClass} /></label>
+              </div>
+              <div className="mt-5 flex justify-end"><button type="submit" disabled={saving} className="min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save goal details"}</button></div>
+            </form>
+          )}
+
+          {!today.approvedPlan && (
+            <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-7">
+              <div className="flex items-center gap-2"><ClipboardList className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" /><h2 className="text-base font-semibold text-[#172D29] dark:text-white">Create a plan you can stand behind</h2></div>
+              <p className="mt-2 text-xs leading-5 text-neutral-500 dark:text-neutral-400">This is a user-authored plan draft, not an AI recommendation. Include assumptions and one observable milestone. Nothing becomes active until you approve it.</p>
+              {!draftPlan ? (
+                <form onSubmit={(event) => void savePlanDraft(event)} className="mt-5 space-y-4">
+                  <label className={labelClass}>Strategy summary<textarea required minLength={10} maxLength={4000} rows={3} value={strategy} onChange={(e) => setStrategy(e.target.value)} placeholder="Describe the approach you intend to take." className={fieldClass} /></label>
+                  <label className={labelClass}>Assumptions to test<input value={assumptions} onChange={(e) => setAssumptions(e.target.value)} placeholder="Separate with commas" className={fieldClass} /></label>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className={labelClass}>First milestone<input required minLength={3} maxLength={120} value={milestoneTitle} onChange={(e) => setMilestoneTitle(e.target.value)} placeholder="e.g. Complete 5 buyer discovery conversations" className={fieldClass} /></label>
+                    <label className={labelClass}>Success criteria<input required minLength={5} maxLength={500} value={milestoneCriteria} onChange={(e) => setMilestoneCriteria(e.target.value)} placeholder="What evidence will show this is done?" className={fieldClass} /></label>
+                  </div>
+                  <label className={labelClass}>This week's focus (comma-separated)<input value={weeklyFocus} onChange={(e) => setWeeklyFocus(e.target.value)} placeholder="e.g. Prepare interview guide, identify participants" className={fieldClass} /></label>
+                  <button type="submit" disabled={saving} className="min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving draft…" : "Save plan draft"}</button>
+                </form>
+              ) : (
+                <div className="mt-5 rounded-xl border border-[#9A672F]/25 bg-[#FAF8F4] p-4 dark:bg-white/[0.03]">
+                  <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold text-[#172D29] dark:text-white">Plan draft · version {draftPlan.version}</h3><span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Awaiting your approval</span></div>
+                  <p className="mt-3 text-sm leading-6 text-neutral-700 dark:text-neutral-300">{draftPlan.strategySummary}</p>
+                  <p className="mt-3 text-xs font-semibold text-neutral-700 dark:text-neutral-300">{draftPlan.milestones[0]?.title}</p>
+                  <p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">{draftPlan.milestones[0]?.successCriteria}</p>
+                  {draftPlan.assumptions.length > 0 && <p className="mt-3 text-xs leading-5 text-neutral-500 dark:text-neutral-400">Assumptions: {draftPlan.assumptions.join(" · ")}</p>}
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => setDraftPlan(null)} className="min-h-10 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">Revise draft</button>
+                    <button type="button" onClick={() => void approvePlan()} disabled={saving} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Approving…" : "Approve this plan"} <CheckCircle2 className="h-3.5 w-3.5" /></button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {today.approvedPlan && (
+            <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8A592A] dark:text-[#F3B76B]">Approved plan · v{today.approvedPlan.version}</p><h2 className="mt-2 text-base font-semibold text-[#172D29] dark:text-white">Add your first action</h2></div><span className="rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">Approved by you</span></div>
+              <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{today.approvedPlan.strategySummary}</p>
+              {!today.nextAction && (
+                <form onSubmit={(event) => void saveFirstAction(event)} className="mt-5 grid gap-4 sm:grid-cols-2">
+                  <label className={`${labelClass} sm:col-span-2`}>Action title<input required minLength={3} maxLength={160} value={actionTitle} onChange={(e) => setActionTitle(e.target.value)} placeholder="e.g. Draft the questions for buyer discovery" className={fieldClass} /></label>
+                  <label className={`${labelClass} sm:col-span-2`}>What needs to be done?<textarea required rows={2} maxLength={1500} value={actionDescription} onChange={(e) => setActionDescription(e.target.value)} placeholder="Describe the concrete work involved." className={fieldClass} /></label>
+                  <label className={labelClass}>Action type<select value={actionType} onChange={(e) => setActionType(e.target.value as typeof actionType)} className={fieldClass}><option value="research">Research</option><option value="build">Build</option><option value="learn">Learn</option><option value="practise">Practise</option><option value="review">Review</option><option value="outreach">Outreach</option><option value="publish">Publish</option><option value="challenge">Challenge</option></select></label>
+                  <div className="flex items-end"><button type="submit" disabled={saving} className="min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Adding…" : "Add first action"}</button></div>
+                </form>
+              )}
+              {today.nextAction && <p className="mt-4 text-sm text-neutral-600 dark:text-neutral-400">Your next action is already on Today: <strong className="text-neutral-900 dark:text-white">{today.nextAction.title}</strong></p>}
+            </section>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-neutral-500">Profile and plan records are saved privately to your account.</p>
+            <button type="button" onClick={() => navigate("home")} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/5">Back to Today <ArrowRight className="h-3.5 w-3.5" /></button>
+          </div>
+        </div>
       )}
     </main>
   );

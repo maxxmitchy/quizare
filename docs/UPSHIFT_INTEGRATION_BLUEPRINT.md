@@ -2,16 +2,17 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.1  
-**Prepared:** 1 December 2026  
+**Version:** 1.8.3  
+**Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
 **Product references:** Original Google Primer product; maxxmitchy/Primer (read-only conceptual/reference prototype)  
-**Implementation branch:** main
+**Implementation branch:** main (with active delivery branches recorded in section 22.7)
 
 | Baseline | Commit / result |
 |---|---|
-| Quizare main | `cfbfc64cddc6c1be816f98f2dec866f233cff508` |
+| Quizare main after UPSHIFT shell and Advancement backend merges | `4685b7b08016ddf3059917985ba6d8c1664e704e` |
+| Current persisted Today delivery | PR #8, `feat/upshift-today-persisted-journey` (draft; not merged) |
 | Quizare local quality baseline | Passed on 1 December 2026; see section 1.2 |
 
 This blueprint defines how the existing Quizare application evolves into UPSHIFT. It is the shared product and engineering authority for accepted decisions, proposed work, implementation progress and verification.
@@ -2311,6 +2312,15 @@ As of 1 December 2026, the following direction is accepted:
 | 1 Dec 2026 | Verified current Quizare route, shell, API request, auth middleware, route registration, Firestore and test patterns; recorded exact integration map and first increment sequence in sections 31–32 | Architecture inspection recorded |
 | 1 Dec 2026 | Reviewed current NAFDAC GSDP 2024, unwholesome-medicines handling guideline 2024, PCN premises guideline 2025 and Nigeria Data Protection Act 2023; restricted the pharmacy service to an analysis-only advisory snapshot and documented data/operational boundaries | Regulatory scope updated |
 | 1 Dec 2026 | Finalised execution-document links and corrected the pilot copy to consistently describe an advisory analysis snapshot, never an operational stock-control tool | Documentation aligned; playbook commit `973ba08c6d2fc9e293bf48b583bbeeafe3a9d7fc` |
+| 2 Dec 2026 | PR #6 merged the UPSHIFT application shell/navigation foundation into Quizare main (merge commit `71eb777fae76a9df27ffef00874e2e66c156b184`) | Merged |
+| 2 Dec 2026 | PR #7 merged the Advancement backend foundation: private versioned profile, goal lifecycle, approved plans, milestones/actions, evidence provenance, authenticated API and persisted Today projection (main merge commit `4685b7b08016ddf3059917985ba6d8c1664e704e`) | Merged; CI and quality gates passed |
+| 2 Dec 2026 | PR #8 opened as draft to connect Today and Build to persisted Advancement records; adds typed API client, profile/goal setup, user-authored plan draft/approval, first action creation and evidence-backed action transitions. Initial implementation commit: `d6385c3936a76879c17347272f22304668c8fe9d` | In progress; not merged |
+| 2 Dec 2026 | PR #8 Quality Gate passed (run `46782669259`): frontend tests, rules, authorization, recovery drill, backend tests/typecheck and builds all green. Existing role-acceptance browser journey passed desktop/tablet/mobile. The new UPSHIFT browser journey did not start because the second Playwright invocation could not start its configured emulator/webServer process; no UPSHIFT browser assertions ran. | Partially verified; browser harness issue under correction |
+| 2 Dec 2026 | Consolidated the two draft browser journeys into one Playwright invocation. The rerun confirmed the emulator lifecycle issue is resolved: the existing role-acceptance journey passed, and the UPSHIFT journey passed on desktop. Tablet/mobile failed at a sign-in assertion because the test expected the mobile menu to remain open after the sign-in CTA closed it. | Harness issue resolved; responsive test assertion defect identified |
+| 2 Dec 2026 | Corrected the mobile sign-in journey to reopen the mobile menu before asserting the authenticated Sign out control. Added a defensive signed-out fallback inside Today and avoided private API calls without an authenticated user. The application intentionally routes signed-out visitors to the public HomeView, whose Join QUIZARE action opens sign-in. | Fixes committed; awaiting targeted browser verification |
+| 2 Dec 2026 | Verified PR #8 current head: non-browser CI passed, Quality Gate passed, and all six targeted role/UPSHIFT authenticated browser journeys passed across desktop, tablet and mobile (CI run 46787718022). The signed-out test initially targeted TodayView directly, but the actual application route intentionally renders public HomeView for signed-out visitors. This was a test expectation mismatch, not a broken sign-in flow; the regression test now exercises HomeView's Join QUIZARE action. | Authenticated responsive journeys verified; signed-out test pending |
+| 2 Dec 2026 | Added user-facing editing for saved professional context and primary-goal details, using existing authenticated profile PUT and goal PATCH endpoints. Expanded the browser journey to update both records before plan creation; added the signed-out public HomeView sign-in journey to the draft CI selection. | Implementation committed |
+| 2 Dec 2026 | Latest head passed CI run `46790256645` and Quality Gate run `46790256555`. All nine targeted Playwright tests passed across desktop, tablet and mobile. The authenticated journey also verifies the edited profile and goal values directly in Firestore. | Targeted release checks green; PR ready for full-suite checkpoint |
 
 ### 22.8 Delegated planning authority
 
@@ -2933,16 +2943,33 @@ Pharmacy-specific inventory analytics, templates, automated expiry/reorder logic
 
 ### 32.2 Immediate next engineering milestone
 
-The recommended first code milestone is **UPSHIFT shell and route foundation**, not the AI workforce and not the pharmacy inventory workflow.
+**Completed:** the UPSHIFT shell/navigation foundation and the Advancement backend foundation are merged into `main` (PRs #6 and #7). The remaining work in Increment B is to verify and finish the user-facing persisted Today/Build journey.
 
-It should:
-- Add Today, Learn, Build and Challenges route/view identities.
-- Preserve all existing Quizare routes and access checks.
-- Rework learner navigation while keeping specialist workspaces reachable.
-- Add real empty/onboarding states and lazy-load feature areas.
-- Avoid introducing new production collections or external AI/cloud dependencies in this first increment.
-- Keep the existing brand/payment configuration untouched except for a separately accepted identity milestone.
-- Pass route tests, existing role/auth checks, responsive tests, full frontend lint/test/build and the existing backend/security baseline.
+The current delivery is PR #8: [Connect Today to persisted advancement work](https://github.com/maxxmitchy/quizare/pull/8). It adds:
+- A separate authenticated, typed UPSHIFT API client.
+- Today rendered from the authenticated user's persisted profile, primary goal, approved plan, milestones and next action.
+- User-controlled accept/start/complete action transitions; completion requires an evidence reference labelled as user-reported.
+- Build flow for professional context, primary-goal creation/activation, user-authored plan draft/review/approval and first action creation.
+- Resume of a saved plan draft.
+- A browser journey covering the full profile-to-evidenced-completion flow.
 
-After this milestone, implement the first persisted advancement profile/goal slice. The product must never look complete before its underlying state and journey actually work.
+**Current verification state (2 December 2026):**
+- PR #8 is open, ready for review and unmerged. Its latest implementation/test commits are being re-verified; do not merge until all current-head checks pass.
+- The targeted Playwright checkpoint passed **9/9** across desktop, tablet and mobile: role approval, signed-out public HomeView sign-in and authenticated UPSHIFT profile-to-evidenced-completion journeys.
+- Full-suite CI run `46791647633` exposed one repeated test-contract mismatch: `e2e/navigation.spec.ts` expected the obsolete public Build marketing heading on desktop, tablet and mobile. The implementation now correctly gates Build behind sign-in for signed-out visitors. The run had **46 passed, 3 failed, 2 skipped**; all three failures were the same assertion in the UPSHIFT navigation journey, not three separate application defects.
+- Corrected the navigation journey to assert the signed-out private-workspace gate and its explanatory copy, then continue to Coach. URL assertions were also simplified to explicit pathname polling to avoid fragile escaping.
+- Non-browser CI on the failed full-suite run passed lint, frontend tests, rules, authorization, recovery drill, backend typecheck/tests and builds. Quality Gate also passed on the previously verified head.
+- The full Playwright suite must be rerun on the corrected latest head. Any new failures must be isolated from the job logs and fixed without weakening product or security assertions.
+- Export, account deletion/cascade and retention remain Increment B follow-up requirements before broader user onboarding.
+
+**Next steps, in order:**
+1. Run full Playwright and all required quality checks on the corrected current head.
+2. Inspect every failure by test name, browser profile and root cause; fix product defects or stale tests appropriately, then rerun.
+3. Merge PR #8 only after every required current-head check passes; verify the merge commit and update `main`.
+4. Complete Advancement export, account deletion/cascade and retention rules before expanding the user cohort.
+5. Close remaining user-facing goal lifecycle/progress-projection gaps, then begin Increment C — opportunity and offer core.
+
+The next product increment after Increment B is **Increment C — opportunity and offer core**: opportunity brief, research provenance, immutable offer versions, sample artifact metadata/reviews, user-led market-test records and feedback. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
+
+The product must never look complete before its underlying state and journey actually work.
 
