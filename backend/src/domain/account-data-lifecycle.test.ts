@@ -105,6 +105,10 @@ describe("account export lifecycle", () => {
     assert.equal(ready.ok, true);
     if (!ready.ok) return;
     assert.equal(ready.value.expiresAtMs, 500);
+    const earlyExpiry = transitionAccountExportOperation(ready.value, "EXPIRED", 499);
+    assert.equal(earlyExpiry.ok, false);
+    const changedExpiry = transitionAccountExportOperation(ready.value, "EXPIRED", 500, { expiresAtMs: 499 });
+    assert.equal(changedExpiry.ok, false);
     const expired = transitionAccountExportOperation(ready.value, "EXPIRED", 500);
     assert.equal(expired.ok, true);
   });
