@@ -185,7 +185,7 @@ export function buildAccountDataExport(
       email: typeof source.identity.email === "string" ? source.identity.email : null,
       emailVerified: source.identity.emailVerified === true,
     },
-    profile: profileProjection(uid, source.profile),
+    profile: profileProjection(uid, source.profile ?? null),
     data: {
       advancement: {
         profiles: source.advancementProfiles?.flatMap((record) => {
