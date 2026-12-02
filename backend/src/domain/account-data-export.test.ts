@@ -15,6 +15,23 @@ test("exports only allowlisted records owned by the authenticated account", () =
       { id: "goal-own", data: { uid: "user-1", title: "Build", status: "active", secret: "never" } },
       { id: "goal-other", data: { uid: "user-2", title: "Other account goal" } },
     ],
+    advancementPlans: [{
+      id: "plan-own",
+      data: {
+        uid: "user-1",
+        milestones: [{ title: "First milestone", successCriteria: "Ship it", dueDate: "2026-12-10", internalNote: "never" }],
+        privateField: "never",
+      },
+    }],
+    advancementActions: [{
+      id: "action-own",
+      data: {
+        uid: "user-1",
+        title: "Complete a task",
+        linkedResource: { sourceSystem: "quizare", resourceType: "quiz", resourceId: "quiz-1", secret: "never" },
+        completionEvidenceRefs: [{ sourceSystem: "quizare", resourceType: "project", resourceId: "project-1", provenance: "user_reported", private: "never" }],
+      },
+    }],
     registrations: [
       { id: "reg-own", data: { userId: "user-1", quizId: "quiz-1", paymentStatus: "VERIFIED_PAID", transactionId: "provider-secret" } },
       { id: "reg-other", data: { userId: "user-2", quizId: "quiz-2" } },
@@ -57,6 +74,15 @@ test("exports only allowlisted records owned by the authenticated account", () =
   });
   assert.equal(result.data.advancement.goals.length, 1);
   assert.equal(result.data.advancement.goals[0].id, "goal-own");
+  assert.deepEqual(result.data.advancement.plans[0].milestones, [{
+    title: "First milestone", successCriteria: "Ship it", dueDate: "2026-12-10",
+  }]);
+  assert.deepEqual(result.data.advancement.actions[0].linkedResource, {
+    sourceSystem: "quizare", resourceType: "quiz", resourceId: "quiz-1",
+  });
+  assert.deepEqual(result.data.advancement.actions[0].completionEvidenceRefs, [{
+    sourceSystem: "quizare", resourceType: "project", resourceId: "project-1", provenance: "user_reported",
+  }]);
   assert.equal(result.data.quizParticipation.registrations.length, 1);
   assert.equal("transactionId" in result.data.quizParticipation.registrations[0], false);
   assert.equal("focusLossCount" in result.data.quizParticipation.attempts[0], false);
