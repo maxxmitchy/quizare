@@ -298,7 +298,7 @@ export class AccountDeletionPreflightStore {
       const fundingRecord = entry.fundingRecord?.data;
       if (!entry.quiz || entry.quiz.id !== quizId || entry.quiz.data.challengeType !== "REWARD"
         || typeof entry.quiz.data.creatorId !== "string" || !isRecord(reward)
-        || !entry.fundingRecord || fundingRecord?.quizId !== quizId
+        || !fundingRecord || fundingRecord.quizId !== quizId
         || fundingRecord.creatorId !== entry.quiz.data.creatorId || fundingRecord.status !== "VERIFIED"
         || reward.fundingStatus !== "VERIFIED" || reward.status !== expectedRewardStatus
         || !Number.isSafeInteger(claim.amountMinor) || claim.amountMinor !== reward.amountMinor
