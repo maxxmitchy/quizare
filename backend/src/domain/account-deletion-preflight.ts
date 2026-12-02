@@ -123,7 +123,6 @@ export function evaluateAccountDeletionPreflight(
     evidence.finance.chargebackCount,
     evidence.finance.unpaidRewardCount,
     evidence.finance.pendingPayoutCount,
-    evidence.finance.unresolvedWinnerClaimCount,
   ];
   const knownFinancialTotal = financialCounts.reduce<number>(
     (sum, value) => sum + (isKnownCount(value) ? value : 0),
@@ -142,6 +141,8 @@ export function evaluateAccountDeletionPreflight(
       disposition: "BLOCKER",
       count: evidence.finance.unresolvedWinnerClaimCount,
     });
+  } else if (!isKnownCount(evidence.finance.unresolvedWinnerClaimCount)) {
+    issues.push({ code: "FINANCIAL_INVENTORY_UNKNOWN", disposition: "REVIEW" });
   }
   if (financialCounts.some((value) => !isKnownCount(value))) {
     issues.push({ code: "FINANCIAL_INVENTORY_UNKNOWN", disposition: "REVIEW" });
