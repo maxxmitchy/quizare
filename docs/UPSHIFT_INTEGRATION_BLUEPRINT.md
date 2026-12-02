@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.5  
+**Version:** 1.8.6  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -2992,20 +2992,42 @@ The next product increment after this data-lifecycle milestone is **Increment C 
 The product must never look complete before its underlying state and journey actually work.
 
 
-### 32.4 Account lifecycle foundation — implemented, CI verified
+### 32.4 Account data lifecycle — serializer foundation implemented, CI verified
 
 **Branch:** `feat/upshift-data-lifecycle`  
 **PR:** [#9 — Account data lifecycle foundation](https://github.com/maxxmitchy/quizare/pull/9) (draft)  
-**Verified head:** `e04c81767d7639090f5066d9cd8e08324fdf3673`
+**Verified implementation head:** `e964fe6822fa346bba8ad61ffd55a1431db7e5be`
 
-The first pure-domain lifecycle implementation is now committed:
+The account-lifecycle domain foundation and first export projection are committed:
+
 - `backend/src/domain/account-data-lifecycle.ts` defines typed export and deletion operation contracts, explicit allowed transitions, monotonic timestamp validation, classified failure states and phase-specific retry paths.
-- `backend/src/domain/account-data-lifecycle.test.ts` exercises the initial state, required deletion ordering, terminal completion, failure classification, retry behaviour, export readiness and expiry.
-- The lifecycle tests are included in the backend test command.
-- No Firebase Auth/Firestore destructive workflow, export endpoint, downloadable archive or retention worker is enabled by this foundation.
+- `backend/src/domain/account-data-lifecycle.test.ts` covers deletion ordering, terminal completion, failure classification, retries, export readiness and expiry invariants. Early expiry and changing the recorded expiry during expiration are rejected.
+- `backend/src/domain/account-data-export.ts` provides a version-1, allowlisted projection for identity/profile, Advancement, quiz participation, progression, account activity and dispute submissions. It verifies the authoritative owner field for each supplied record and normalises supported timestamps.
+- `backend/src/domain/account-data-export.test.ts` verifies owner isolation, allowlist boundaries, nested-object filtering, sensitive-field exclusions and timestamp handling.
+- The backend test command includes both lifecycle and export projection tests.
+- The data-lifecycle specification records the export projection contract and current inventory limitations.
 
-**Verification on the exact head above (2 December 2026):**
-- PR CI run [46796704671](https://github.com/maxxmitchy/quizare/actions/runs/46796704671) passed, including responsive Playwright browser tests and TypeScript/unit/security/build checks.
-- PR Quality Gate run [46796704550](https://github.com/maxxmitchy/quizare/actions/runs/46796704550) passed, including frontend/rules/browser-domain checks and trusted API typecheck/tests/build.
+**Export boundary:** this is a pure projection/serializer, not a complete account export. It does not query Firestore, guarantee pagination/completeness, persist an archive, issue a download URL or expose an endpoint. Some account-linked collections and creator/contributor records remain subject to field-level ownership and licensing reconciliation. Notifications and other omitted collections must be reviewed before declaring export coverage complete.
 
-**Next implementation slice:** tighten export-expiry timing invariants, then complete field-level ownership mapping and build allowlisted, owner-scoped export serializers with tests. The PR remains draft until the complete lifecycle implementation and release gates are satisfied.
+**Destructive-operation boundary:** no Firebase Auth/Firestore account deletion workflow, export endpoint, downloadable archive, retention worker or production data mutation is enabled. The serializer does not establish deletion readiness or legal retention periods.
+
+**Verification on exact implementation head `e964fe6822fa346bba8ad61ffd55a1431db7e5be` (2 December 2026):**
+
+- PR CI run [46800541792](https://github.com/maxxmitchy/quizare/actions/runs/46800541792) passed. The TypeScript/unit/security/build job passed, including lint, frontend tests, rules, authorization, recovery, typecheck, backend tests and production builds. The responsive browser job passed its targeted role and UPSHIFT Playwright journeys. The workflow's separate full Playwright suite step was skipped by its configured condition; it is not recorded here as a full-suite pass.
+- PR Quality Gate run [46800541866](https://github.com/maxxmitchy/quizare/actions/runs/46800541866) passed, including frontend/rules/browser-domain checks and trusted API typecheck, tests and build.
+- Backend test output on this head: **248 tests passed, 0 failed**.
+- PR #9 remains open and draft. Do not merge until the complete account lifecycle scope and agreed release gates are satisfied.
+
+**Next implementation sequence:**
+
+1. Build a paginated, authenticated-UID-scoped Firestore export data loader behind a narrow repository/adapter boundary. Every query must use the verified owner field; every page must be consumed; missing indexes, read failures or page-limit exhaustion must fail the operation rather than return a partial export.
+2. Reconcile omitted account-linked collections (including notifications and achievements) and verify each field/owner key against repository schemas before adding it to the export.
+3. Add adapter tests for pagination, ownership filtering, empty collections, query failures, duplicate prevention and hard page limits; add emulator-backed coverage where the current test infrastructure supports it.
+4. Profile realistic account sizes before choosing synchronous JSON delivery versus a durable asynchronous archive. Do not create a download endpoint or storage URL until archive persistence, access control, expiry and cleanup are designed and tested.
+5. Implement deletion preflight and blockers (administrator roles, authored/published quizzes, active attempts, open disputes/appeals and unsettled financial obligations).
+6. Implement the durable deletion saga, owner-scoped bounded deletion, shared-record transfer/pseudonymisation and post-delete verification only after dependencies and legal holds are reconciled.
+7. Add configurable retention jobs and backup-restore tombstone replay only after the retention schedule and legal holds are approved.
+
+The next product increment after this data-lifecycle milestone remains **Increment C — opportunity and offer core**. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
+
+The product must never look complete before its underlying state and journey actually work.
