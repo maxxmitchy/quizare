@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import testRunner from "node:test";
+import {
+  AccountDataExportLoadError,
+  AccountDataExportStore,
+  type AccountDataExportCursor,
+  type AccountDataExportPage,
+  type AccountDataExportReader,
+  type ExportRecord,
+} from "./account-data-export-store.js";
+
+const test = testRunner;
+
+class FakeReader implements AccountDataExportReader {
+  readonly documents = new Map<string, ExportRecord | null>();
+  readonly collections = new Map<string, ExportRecord[]>();
+  readonly calls: Array<{ collection: string; ownerField: string; uid: string }> = [];
+  failCollection: string | null = null;
+  overridePage: ((collection: string, cursor: AccountDataExportCursor | null, pageSize: number) => AccountDataExportPage) | null = null;
+
+  async getDocument(collection: string, documentId: string): Promise<ExportRecord | null> {
+    return this.documents.get(`${collection}/${documentId}`) ?? null;
+  }
+
+  async getOwnedPage(
+    collection: string,
+    ownerField: string,
+    uid: string,
+    pageSize: number,
+    cursor: AccountDataExportCursor | null,
+  ): Promise<AccountDataExportPage> {
+    this.calls.push({ collection, ownerField, uid });
+    if (this.failCollection === collection) throw new Error("reader failure");
+    if (this.overridePage) return this.overridePage(collection, cursor, pageSize);
+    const owned = (this.collections.get(collection) ?? [])
+      .filter((record) => record.data[ownerField] === uid)
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const offset = cursor ? Number(cursor.token) : 0;
+    const records = owned.slice(offset, offset + pageSize);
+    const nextOffset = offset + records.length;
+    return {
+      records,
+      nextCursor: records.length === pageSize && nextOffset < owned.length
+        ? { id: records.at(-1)!.id, token: nextOffset }
+        : null,
+    };
+  }
+}
+
+test("loads all confirmed owner-scoped collections across pages and direct documents", async () => {
+  const reader = new FakeReader();
+  reader.documents.set("users/user-1", { id: "user-1", data: { uid: "user-1", displayName: "Member" } });
+  reader.documents.set("advancement_profiles/user-1", { id: "user-1", data: { uid: "user-1" } });
+  reader.documents.set("progression_accounts/user-1", { id: "user-1", data: { uid: "user-1", totalPoints: 7 } });
+  reader.collections.set("advancement_goals", [
+    ...[1, 2, 3, 4, 5].map((n) => ({ id: `goal-${n}`, data: { uid: "user-1", title: `Goal ${n}` } })),
+    { id: "goal-foreign", data: { uid: "user-2", title: "Not yours" } },
+  ]);
+  reader.collections.set("quiz_answers", [{ id: "answer-1", data: { userId: "user-1", attemptId: "attempt-1" } }]);
+  reader.collections.set("reward_disputes", [{ id: "dispute-1", data: { submittedBy: "user-1", reason: "My dispute" } }]);
+
+  const store = new AccountDataExportStore(reader, { pageSize: 2, maxPagesPerCollection: 3 });
+  const source = await store.load("user-1", { uid: "user-1", email: "member@example.test" });
+
+  assert.equal(source.profile?.id, "user-1");
+  assert.equal(source.advancementProfiles?.[0]?.id, "user-1");
+  assert.equal(source.progressionAccount?.id, "user-1");
+  assert.deepEqual(source.advancementGoals?.map((record) => record.id), ["goal-1", "goal-2", "goal-3", "goal-4", "goal-5"]);
+  assert.equal(source.answers?.[0]?.id, "answer-1");
+  assert.equal(source.disputes?.[0]?.id, "dispute-1");
+  assert.equal(reader.calls.length, 12);
+  assert.deepEqual(reader.calls.find((call) => call.collection === "quiz_answers"), {
+    collection: "quiz_answers", ownerField: "userId", uid: "user-1",
+  });
+  assert.deepEqual(reader.calls.find((call) => call.collection === "reward_disputes"), {
+    collection: "reward_disputes", ownerField: "submittedBy", uid: "user-1",
+  });
+  assert.equal(reader.calls.some((call) => ["fairplay_cases", "notifications", "quiz_preview_answers", "transactions"].includes(call.collection)), false);
+});
+
+test("returns empty arrays for empty owned collections and rejects a mismatched identity", async () => {
+  const reader = new FakeReader();
+  const source = await new AccountDataExportStore(reader).load("user-1", { uid: "user-1" });
+  assert.deepEqual(source.advancementGoals, []);
+  assert.deepEqual(source.disputes, []);
+  await assert.rejects(
+    () => new AccountDataExportStore(reader).load("user-1", { uid: "user-2" }),
+    (error: unknown) => error instanceof AccountDataExportLoadError && error.code === "INVALID_EXPORT_IDENTITY",
+  );
+});
+
+test("fails closed when any collection read fails", async () => {
+  const reader = new FakeReader();
+  reader.failCollection = "quiz_attempts";
+  await assert.rejects(() => new AccountDataExportStore(reader).load("user-1", { uid: "user-1" }), /reader failure/);
+});
+
+test("allows an exact page-limit boundary only after an empty continuation probe", async () => {
+  const reader = new FakeReader();
+  reader.collections.set("advancement_goals", [{ id: "goal-1", data: { uid: "user-1" } }]);
+  const source = await new AccountDataExportStore(reader, { pageSize: 1, maxPagesPerCollection: 1 })
+    .load("user-1", { uid: "user-1" });
+  assert.equal(source.advancementGoals?.length, 1);
+
+  reader.collections.set("advancement_goals", [
+    { id: "goal-1", data: { uid: "user-1" } },
+    { id: "goal-2", data: { uid: "user-1" } },
+  ]);
+  await assert.rejects(
+    () => new AccountDataExportStore(reader, { pageSize: 1, maxPagesPerCollection: 1 }).load("user-1", { uid: "user-1" }),
+    (error: unknown) => error instanceof AccountDataExportLoadError && error.code === "EXPORT_PAGE_LIMIT_EXCEEDED",
+  );
+});
+
+test("rejects owner mismatches, duplicate records and invalid cursors", async () => {
+  const reader = new FakeReader();
+  reader.overridePage = () => ({
+    records: [{ id: "foreign", data: { uid: "user-2" } }],
+    nextCursor: null,
+  });
+  await assert.rejects(
+    () => new AccountDataExportStore(reader).load("user-1", { uid: "user-1" }),
+    (error: unknown) => error instanceof AccountDataExportLoadError && error.code === "EXPORT_OWNER_MISMATCH",
+  );
+
+  reader.overridePage = (_collection, cursor) => cursor
+    ? { records: [{ id: "same", data: { uid: "user-1" } }], nextCursor: null }
+    : { records: [{ id: "same", data: { uid: "user-1" } }], nextCursor: { id: "wrong", token: 1 } };
+  await assert.rejects(
+    () => new AccountDataExportStore(reader, { pageSize: 1 }).load("user-1", { uid: "user-1" }),
+    (error: unknown) => error instanceof AccountDataExportLoadError && error.code === "EXPORT_CURSOR_INVALID",
+  );
+
+  reader.overridePage = (_collection, cursor) => cursor
+    ? { records: [{ id: "same", data: { uid: "user-1" } }], nextCursor: null }
+    : { records: [{ id: "same", data: { uid: "user-1" } }], nextCursor: { id: "same", token: 1 } };
+  await assert.rejects(
+    () => new AccountDataExportStore(reader, { pageSize: 1 }).load("user-1", { uid: "user-1" }),
+    (error: unknown) => error instanceof AccountDataExportLoadError && error.code === "EXPORT_DUPLICATE_RECORD",
+  );
+});
