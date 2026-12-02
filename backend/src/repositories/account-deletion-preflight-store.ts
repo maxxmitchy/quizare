@@ -170,12 +170,17 @@ export class AccountDeletionPreflightStore {
     }
 
     let assignedGovernanceRoleCount: number | null = null;
-    if (!roleAssignment) {
-      assignedGovernanceRoleCount = 0;
-    } else if (roleAssignment.data.uid === undefined || roleAssignment.data.uid === uid) {
-      const roles = roleAssignment.data.roles;
-      if (Array.isArray(roles) && roles.every((role) => typeof role === "string" && MANAGED_ROLES.has(role))) {
-        assignedGovernanceRoleCount = roles.length;
+    const assignedRoles = roleAssignment
+      ? roleAssignment.data.uid === undefined || roleAssignment.data.uid === uid
+        ? roleAssignment.data.roles
+        : null
+      : [];
+    if (Array.isArray(assignedRoles) && assignedRoles.every((role) => typeof role === "string" && MANAGED_ROLES.has(role))) {
+      const firestoreRoles = [...new Set(assignedRoles as string[])].sort();
+      const authRoles = authInventory.currentManagedRoles;
+      if (authRoles && firestoreRoles.length === authRoles.length
+        && firestoreRoles.every((role, index) => role === authRoles[index])) {
+        assignedGovernanceRoleCount = firestoreRoles.length;
       }
     }
 
@@ -245,12 +250,16 @@ export class AccountDeletionPreflightStore {
     throw new AccountDeletionPreflightLoadError("PREFLIGHT_PAGE_LIMIT_EXCEEDED", `The ${collection} inventory could not be completed.`);
   }
 
-  private async readAuthUsers(uid: string): Promise<{ isLastAdministrator: boolean | null }> {
+  private async readAuthUsers(uid: string): Promise<{
+    isLastAdministrator: boolean | null;
+    currentManagedRoles: string[] | null;
+  }> {
     let pageToken: string | undefined;
     let pageCount = 0;
     let currentUser: UserRecord | undefined;
     let anotherAdministrator = false;
     let foundAdmin = false;
+    let currentManagedRoles: string[] | null = null;
     do {
       if (pageCount >= this.maxAuthPages) {
         throw new AccountDeletionPreflightLoadError("PREFLIGHT_AUTH_PAGE_LIMIT_EXCEEDED", "The Firebase Auth account inventory exceeds the configured page limit.");
@@ -269,6 +278,12 @@ export class AccountDeletionPreflightStore {
         if (user.uid === uid) {
           currentUser = user;
           foundAdmin = isAdmin;
+          currentManagedRoles = [...new Set(roles.filter((role): role is string =>
+            typeof role === "string" && MANAGED_ROLES.has(role)))].sort();
+          if (claims.admin === true && !currentManagedRoles.includes("ADMIN")) {
+            currentManagedRoles.push("ADMIN");
+            currentManagedRoles.sort();
+          }
         } else if (isAdmin) {
           anotherAdministrator = true;
         }
@@ -277,7 +292,10 @@ export class AccountDeletionPreflightStore {
       pageCount += 1;
     } while (pageToken);
 
-    if (!currentUser) return { isLastAdministrator: null };
-    return { isLastAdministrator: foundAdmin ? !anotherAdministrator : false };
+    if (!currentUser) return { isLastAdministrator: null, currentManagedRoles: null };
+    return {
+      isLastAdministrator: foundAdmin ? !anotherAdministrator : false,
+      currentManagedRoles,
+    };
   }
 }
