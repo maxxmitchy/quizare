@@ -198,6 +198,9 @@ export class AccountDeletionPreflightStore {
           externalProcessorsReviewed: false,
           rewardFundingIdempotencyRecordCount: null,
           payoutBeneficiaryRecordCount: null,
+          privateProfileRecordCount: null,
+          fairPlayCaseRecordCount: null,
+          creatorInvitationRecordCount: null,
           legalHoldStatus: "UNKNOWN",
         },
         roles: { isLastAdministrator: null, assignedGovernanceRoleCount: null },
@@ -216,7 +219,8 @@ export class AccountDeletionPreflightStore {
 
     const [
       quizzes, attempts, disputes, funding, refunds, payouts, confirmedWinnerClaims,
-      provisionalWinnerClaims, fundingIdempotencyRecords, payoutBeneficiaries, roleAssignment, authInventory,
+      provisionalWinnerClaims, fundingIdempotencyRecords, payoutBeneficiaries, privateProfileRecords,
+      fairPlayCases, creatorInvitations, roleAssignment, authInventory,
     ] = await Promise.all([
       this.readAllOwned("quizzes", "creatorId", uid),
       this.readAllOwned("quiz_attempts", "userId", uid),
@@ -228,6 +232,9 @@ export class AccountDeletionPreflightStore {
       this.readAllOwned("reward_challenge_claims", "provisionalWinnerUserId", uid),
       this.readAllOwned("reward_funding_idempotency", "userId", uid),
       this.readAllOwned("reward_payout_private", "userId", uid),
+      this.readAllOwnedSubcollection("users", uid, "private", "uid", uid),
+      this.readAllOwned("fairplay_cases", "userId", uid),
+      this.readAllOwned("quiz_invitations", "creatorId", uid),
       this.reader.getDocument("role_assignments", uid),
       this.readAuthUsers(uid),
     ]);
@@ -644,6 +651,9 @@ export class AccountDeletionPreflightStore {
         externalProcessorsReviewed: false,
         rewardFundingIdempotencyRecordCount,
         payoutBeneficiaryRecordCount,
+        privateProfileRecordCount: privateProfileRecords.length,
+        fairPlayCaseRecordCount: fairPlayCases.length,
+        creatorInvitationRecordCount: creatorInvitations.length,
         legalHoldStatus: "UNKNOWN",
       },
       roles: { isLastAdministrator, assignedGovernanceRoleCount },

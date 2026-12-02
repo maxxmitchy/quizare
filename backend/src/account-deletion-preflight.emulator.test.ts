@@ -75,6 +75,10 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
   const foreignAttempt = trackedDocument("quiz_attempts", `foreign_attempt_${suffix}`);
   const ownerDispute = trackedDocument("reward_disputes", `owner_dispute_${suffix}`);
   const foreignDispute = trackedDocument("reward_disputes", `foreign_dispute_${suffix}`);
+  const privateProfile = adminDb.collection("users").doc(ownerId).collection("private").doc("profile");
+  cleanupRefs.push(privateProfile);
+  const fairPlayCase = trackedDocument("fairplay_cases", `fairplay_${suffix}`);
+  const creatorInvitation = trackedDocument("quiz_invitations", `invitation_${suffix}`);
 
   await Promise.all([
     fundingQuiz.set({
@@ -146,6 +150,9 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
     foreignAttempt.set({ userId: otherId, quizId: fundingQuizId, status: "IN_PROGRESS", isAdminPreview: false }),
     ownerDispute.set({ submittedBy: ownerId, quizId: refundQuizId, status: "OPEN" }),
     foreignDispute.set({ submittedBy: otherId, quizId: refundQuizId, status: "OPEN" }),
+    privateProfile.set({ uid: ownerId, email: "owner@example.test", phone: "+2348000000000", payoutBankSummary: "Sensitive summary" }),
+    fairPlayCase.set({ userId: ownerId, quizId: refundQuizId, riskScore: 88, signalDescription: "restricted", reviewStatus: "OPEN" }),
+    creatorInvitation.set({ creatorId: ownerId, quizId: refundQuizId, invitationSecret: "must-not-be-returned" }),
   ]);
   await funding.collection("attempts").doc(fundingAttemptId).set({
     id: fundingAttemptId, quizId: fundingQuizId, creatorId: ownerId, status: "AWAITING_PAYMENT",
@@ -168,6 +175,9 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
   assert.equal(evidence.finance.unresolvedWinnerClaimCount, 1);
   assert.equal(evidence.inventory.rewardFundingIdempotencyRecordCount, 1);
   assert.equal(evidence.inventory.payoutBeneficiaryRecordCount, 1);
+  assert.equal(evidence.inventory.privateProfileRecordCount, 1);
+  assert.equal(evidence.inventory.fairPlayCaseRecordCount, 1);
+  assert.equal(evidence.inventory.creatorInvitationRecordCount, 1);
   assert.equal(evidence.inventory.complete, false);
   assert.equal(evidence.inventory.privateDataEnumerationComplete, false);
 
@@ -178,4 +188,36 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
   });
   assert.equal(unknown.finance.unresolvedWinnerClaimCount, null);
   assert.equal(unknown.finance.pendingPayoutCount, null);
+});
+
+test("deletion preflight fails closed on real emulator pagination exhaustion and Firestore read errors", async () => {
+  const ownerId = await createAccount("failure-path");
+  const firstQuiz = trackedDocument("quizzes", "pf_failure_a_" + suffix);
+  const secondQuiz = trackedDocument("quizzes", "pf_failure_b_" + suffix);
+  await Promise.all([
+    firstQuiz.set({ creatorId: ownerId, status: "DRAFT", challengeType: "STANDARD" }),
+    secondQuiz.set({ creatorId: ownerId, status: "DRAFT", challengeType: "STANDARD" }),
+  ]);
+  const reader = new FirestoreAccountDeletionPreflightReader(adminDb, adminAuth);
+  await assert.rejects(
+    () => new AccountDeletionPreflightStore(reader, { pageSize: 1, maxPagesPerCollection: 1 }).load(ownerId, {
+      authenticatedOwner: true, recentlyReauthenticated: true,
+    }),
+    (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "PREFLIGHT_PAGE_LIMIT_EXCEEDED",
+  );
+
+  const failingReader = {
+    getDocument: (...args: Parameters<typeof reader.getDocument>) => reader.getDocument(...args),
+    getOwnedPage: (collection: string, ownerField: string, uid: string, pageSize: number, cursor: Parameters<typeof reader.getOwnedPage>[4]) =>
+      collection === "quizzes"
+        ? reader.getOwnedPage("invalid//collection", ownerField, uid, pageSize, cursor)
+        : reader.getOwnedPage(collection, ownerField, uid, pageSize, cursor),
+    getOwnedSubcollectionPage: (...args: Parameters<typeof reader.getOwnedSubcollectionPage>) => reader.getOwnedSubcollectionPage(...args),
+    listAuthUsers: (...args: Parameters<typeof reader.listAuthUsers>) => reader.listAuthUsers(...args),
+  };
+  await assert.rejects(
+    () => new AccountDeletionPreflightStore(failingReader).load(ownerId, {
+      authenticatedOwner: true, recentlyReauthenticated: true,
+    }),
+  );
 });
