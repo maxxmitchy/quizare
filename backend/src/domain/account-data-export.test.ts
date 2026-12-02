@@ -119,6 +119,9 @@ test("does not leak plain nested objects or unsupported array members", () => {
     sourceSystem: "quizare", resourceType: "quiz", resourceId: "quiz-1", provenance: "system_recorded",
   }]);
   assert.deepEqual(result.data.progression.accounts, [{ id: "user-1", totalPoints: 20 }]);
+  assert.deepEqual(result.data.progression.ledger, [{
+    id: "ledger-own", pointsDelta: 20, event: "QUIZ_COMPLETED", sourceId: "quiz-1", ruleVersion: "v1",
+  }]);
 });
 
 test("normalizes Firestore timestamps and rejects invalid generation timestamps", () => {
