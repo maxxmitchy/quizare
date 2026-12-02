@@ -3045,7 +3045,7 @@ The next financial-inventory slice extends the read-only deletion preflight to c
 - `reward_funding_idempotency` queried by `userId`, with each record checked against its owner-scoped funding parent and nested checkout attempt.
 - `reward_payout_private` queried by `userId`, with each record checked against the canonical quiz ID and the matching confirmed winner claim. Raw bank fields are never returned in preflight evidence.
 - `reward_challenge_claims` queried by both `confirmedWinnerUserId` and `provisionalWinnerUserId`, deduplicated by canonical quiz document ID and checked for consistent identity and known status.
-- Every winner claim is reconciled against its canonical quiz, verified funding parent and owner-scoped participant attempt. Creator identity, reward amount/currency, denormalised challenge status, winner UID, quiz ID and verified attempt status must all agree.
+- Every winner claim is reconciled against its canonical quiz, verified funding parent and owner-scoped participant attempt. Creator identity, reward amount/currency, denormalised challenge status, winner UID and quiz ID must agree. A provisional candidate must still have a submitted attempt; a confirmed winner must have a verified attempt.
 - Provisional claims in `RESERVED` or `AWAITING_REVIEW` are surfaced as `finance.unresolvedWinnerClaimCount` and block deletion until moderator review resolves the claim. Unknown/future claim statuses remain unknown and require review.
 - Inventory counts for idempotency and private beneficiary records are surfaced without treating either as a second financial obligation. Global private-data completeness remains false.
 
