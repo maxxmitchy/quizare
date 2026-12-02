@@ -20,6 +20,15 @@ export interface AccountDeletionPreflightReader {
     pageSize: number,
     cursor: AccountDeletionInventoryCursor | null,
   ): Promise<AccountDeletionInventoryPage>;
+  getOwnedSubcollectionPage(
+    parentCollection: string,
+    parentId: string,
+    subcollection: string,
+    ownerField: string,
+    uid: string,
+    pageSize: number,
+    cursor: AccountDeletionInventoryCursor | null,
+  ): Promise<AccountDeletionInventoryPage>;
   listAuthUsers(pageSize: number, pageToken?: string): Promise<{ users: UserRecord[]; pageToken?: string }>;
 }
 
@@ -39,6 +48,31 @@ export class FirestoreAccountDeletionPreflightReader implements AccountDeletionP
     cursor: AccountDeletionInventoryCursor | null,
   ): Promise<AccountDeletionInventoryPage> {
     let query: Query = this.db.collection(collection)
+      .where(ownerField, "==", uid)
+      .orderBy(FieldPath.documentId())
+      .limit(pageSize);
+    if (cursor) query = query.startAfter(cursor.token as QueryDocumentSnapshot);
+    const snapshot = await query.get();
+    const records = snapshot.docs.map((doc) => ({ id: doc.id, data: doc.data() }));
+    const last = snapshot.docs.at(-1);
+    return {
+      records,
+      nextCursor: snapshot.docs.length === pageSize && last
+        ? { id: last.id, token: last }
+        : null,
+    };
+  }
+
+  async getOwnedSubcollectionPage(
+    parentCollection: string,
+    parentId: string,
+    subcollection: string,
+    ownerField: string,
+    uid: string,
+    pageSize: number,
+    cursor: AccountDeletionInventoryCursor | null,
+  ): Promise<AccountDeletionInventoryPage> {
+    let query: Query = this.db.collection(parentCollection).doc(parentId).collection(subcollection)
       .where(ownerField, "==", uid)
       .orderBy(FieldPath.documentId())
       .limit(pageSize);
@@ -95,6 +129,17 @@ const ATTEMPT_KNOWN_STATUSES = new Set([
   "IN_PROGRESS", "SUBMITTED", "EXPIRED", "ABANDONED", "VERIFIED", "DISQUALIFIED",
 ]);
 const DISPUTE_KNOWN_STATUSES = new Set(["OPEN", "DECIDED"]);
+const FUNDING_PARENT_KNOWN_STATUSES = new Set([
+  "PENDING", "VERIFIED", "FAILED", "REFUND_PENDING", "REFUNDED", "RECONCILIATION_REQUIRED",
+]);
+const FUNDING_ATTEMPT_KNOWN_STATUSES = new Set([
+  "CREATED", "CHECKOUT_CREATED", "AWAITING_PAYMENT", "VERIFIED", "FAILED", "RECONCILIATION_REQUIRED",
+]);
+const REFUND_KNOWN_STATUSES = new Set(["PENDING", "REFUND_PENDING", "RECONCILIATION_REQUIRED", "REFUNDED"]);
+const PAYOUT_KNOWN_STATUSES = new Set([
+  "PENDING", "PROCESSING", "PAID", "FAILED", "REVERSED", "RECONCILIATION_REQUIRED",
+]);
+const CLAIM_KNOWN_STATUSES = new Set(["OPEN", "RESERVED", "AWAITING_REVIEW", "CONFIRMED", "DISQUALIFIED", "SETTLED"]);
 const MANAGED_ROLES = new Set(["REVIEWER", "MODERATOR", "ADMIN"]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -138,13 +183,22 @@ export class AccountDeletionPreflightStore {
       throw new AccountDeletionPreflightLoadError("INVALID_PREFLIGHT_IDENTITY", "A valid authenticated account and re-authentication result are required.");
     }
 
-    const [quizzes, attempts, disputes, roleAssignment, authInventory] = await Promise.all([
+    const [quizzes, attempts, disputes, funding, refunds, payouts, winnerClaims, roleAssignment, authInventory] = await Promise.all([
       this.readAllOwned("quizzes", "creatorId", uid),
       this.readAllOwned("quiz_attempts", "userId", uid),
       this.readAllOwned("reward_disputes", "submittedBy", uid),
+      this.readAllOwned("reward_funding", "creatorId", uid),
+      this.readAllOwned("reward_refunds", "creatorId", uid),
+      this.readAllOwned("reward_payouts", "winnerUserId", uid),
+      this.readAllOwned("reward_challenge_claims", "confirmedWinnerUserId", uid),
       this.reader.getDocument("role_assignments", uid),
       this.readAuthUsers(uid),
     ]);
+    const fundingAttemptsByQuiz = await Promise.all(funding.map(async (record) => ({
+      quizId: record.data.quizId === undefined ? record.id : String(record.data.quizId),
+      parent: record,
+      attempts: await this.readAllOwnedSubcollection("reward_funding", record.id, "attempts", "creatorId", uid),
+    })));
 
     const publishedQuizCount = quizzes.filter((record) => QUIZ_PUBLISHED_STATUSES.has(String(record.data.status))).length;
     const unresolvedSharedContentCount = quizzes.length;
@@ -187,6 +241,116 @@ export class AccountDeletionPreflightStore {
       }
     }
 
+    let pendingFundingCount: number | null = 0;
+    for (const entry of fundingAttemptsByQuiz) {
+      const parentStatus = entry.parent.data.status;
+      if (typeof parentStatus !== "string" || !FUNDING_PARENT_KNOWN_STATUSES.has(parentStatus)) {
+        pendingFundingCount = null;
+        break;
+      }
+      const currentAttemptId = entry.parent.data.currentAttemptId;
+      const activeAttempts = entry.attempts.filter((attempt) => {
+        const status = attempt.data.status;
+        return typeof status === "string"
+          && ["CREATED", "CHECKOUT_CREATED", "AWAITING_PAYMENT", "RECONCILIATION_REQUIRED"].includes(status);
+      });
+      for (const attempt of entry.attempts) {
+        if (typeof attempt.data.status !== "string" || !FUNDING_ATTEMPT_KNOWN_STATUSES.has(attempt.data.status)) {
+          pendingFundingCount = null;
+          break;
+        }
+      }
+      if (pendingFundingCount === null) break;
+      if (typeof currentAttemptId === "string" && currentAttemptId.length > 0) {
+        const currentAttempt = entry.attempts.find((attempt) => attempt.id === currentAttemptId);
+        if (!currentAttempt) {
+          pendingFundingCount = null;
+          break;
+        }
+        if (parentStatus === "PENDING" || parentStatus === "RECONCILIATION_REQUIRED") {
+          if (!["CREATED", "CHECKOUT_CREATED", "AWAITING_PAYMENT", "RECONCILIATION_REQUIRED"].includes(String(currentAttempt.data.status))) {
+            pendingFundingCount = null;
+            break;
+          }
+          pendingFundingCount += 1;
+        } else if (parentStatus === "VERIFIED" && currentAttempt.data.status !== "VERIFIED") {
+          pendingFundingCount = null;
+          break;
+        }
+      } else if (activeAttempts.length > 0) {
+        // An active/ambiguous attempt without the parent's current pointer is inconsistent.
+        pendingFundingCount = null;
+        break;
+      } else if (parentStatus === "RECONCILIATION_REQUIRED") {
+        pendingFundingCount += 1;
+      }
+    }
+
+    let pendingRefundCount: number | null = 0;
+    const fundingByQuiz = new Map(funding.map((record) => [
+      String(record.data.quizId ?? record.id), record,
+    ]));
+    for (const refund of refunds) {
+      const status = refund.data.status;
+      if (typeof status !== "string" || !REFUND_KNOWN_STATUSES.has(status)) {
+        pendingRefundCount = null;
+        break;
+      }
+      const fundingRecord = fundingByQuiz.get(String(refund.data.quizId ?? refund.id));
+      if (status === "REFUNDED") {
+        if (!fundingRecord || fundingRecord.data.status !== "REFUNDED") {
+          pendingRefundCount = null;
+          break;
+        }
+      } else {
+        pendingRefundCount += 1;
+      }
+    }
+
+    let pendingPayoutCount: number | null = 0;
+    const claimsByQuiz = new Map(winnerClaims.map((claim) => [
+      String(claim.data.quizId ?? claim.id), claim,
+    ]));
+    const payoutQuizIds = new Set<string>();
+    for (const payout of payouts) {
+      const quizId = typeof payout.data.quizId === "string" ? payout.data.quizId : "";
+      const status = payout.data.status;
+      if (!quizId || payoutQuizIds.has(quizId) || typeof status !== "string" || !PAYOUT_KNOWN_STATUSES.has(status)) {
+        pendingPayoutCount = null;
+        break;
+      }
+      payoutQuizIds.add(quizId);
+      const claim = claimsByQuiz.get(quizId);
+      if (!claim || claim.data.confirmedWinnerUserId !== uid
+        || typeof claim.data.status !== "string" || !CLAIM_KNOWN_STATUSES.has(claim.data.status)) {
+        pendingPayoutCount = null;
+        break;
+      }
+      if (status === "PAID") {
+        if (claim.data.status !== "SETTLED") {
+          pendingPayoutCount = null;
+          break;
+        }
+      } else {
+        if (claim.data.status === "SETTLED") {
+          pendingPayoutCount = null;
+          break;
+        }
+        pendingPayoutCount += 1;
+      }
+    }
+    for (const claim of winnerClaims) {
+      const quizId = String(claim.data.quizId ?? claim.id);
+      if (!CLAIM_KNOWN_STATUSES.has(String(claim.data.status))
+        || !["CONFIRMED", "SETTLED"].includes(String(claim.data.status))
+        || !payoutQuizIds.has(quizId)) {
+        // A confirmed winner without a matching payout ledger, or a settled claim
+        // without a paid payout, is a reconciliation gap rather than a zero balance.
+        pendingPayoutCount = null;
+        break;
+      }
+    }
+
     const isLastAdministrator = authInventory.isLastAdministrator;
 
     return {
@@ -204,10 +368,13 @@ export class AccountDeletionPreflightStore {
       // transaction/chargeback ledger or every nested provider attempt.
       // Keep these unknown rather than interpreting absent queries as zero.
       finance: {
-        pendingRefundCount: null,
+        pendingFundingCount,
+        pendingRefundCount,
         chargebackCount: null,
+        // Creator-side funded prize liabilities still require a complete cross-check
+        // against quiz reward state, claims, refunds and payouts.
         unpaidRewardCount: null,
-        pendingPayoutCount: null,
+        pendingPayoutCount,
       },
     };
   }
@@ -251,6 +418,56 @@ export class AccountDeletionPreflightStore {
       cursor = page.nextCursor;
     }
     throw new AccountDeletionPreflightLoadError("PREFLIGHT_PAGE_LIMIT_EXCEEDED", `The ${collection} inventory could not be completed.`);
+  }
+
+  private async readAllOwnedSubcollection(
+    parentCollection: string,
+    parentId: string,
+    subcollection: string,
+    ownerField: string,
+    uid: string,
+  ): Promise<AccountDeletionInventoryRecord[]> {
+    const records: AccountDeletionInventoryRecord[] = [];
+    const seen = new Set<string>();
+    let cursor: AccountDeletionInventoryCursor | null = null;
+    const collectionLabel = `${parentCollection}/${parentId}/${subcollection}`;
+    for (let pageNumber = 0; pageNumber <= this.maxPagesPerCollection; pageNumber += 1) {
+      const page = await this.reader.getOwnedSubcollectionPage(
+        parentCollection, parentId, subcollection, ownerField, uid, this.pageSize, cursor,
+      );
+      if (!page || !Array.isArray(page.records) || page.records.length > this.pageSize) {
+        throw new AccountDeletionPreflightLoadError("PREFLIGHT_PAGE_INVALID", `The preflight reader returned an invalid page for ${collectionLabel}.`);
+      }
+      if (page.records.length === 0 && page.nextCursor !== null) {
+        throw new AccountDeletionPreflightLoadError("PREFLIGHT_CURSOR_INVALID", `An empty page for ${collectionLabel} cannot have a continuation cursor.`);
+      }
+      if (page.nextCursor && page.records.length !== this.pageSize) {
+        throw new AccountDeletionPreflightLoadError("PREFLIGHT_CURSOR_INVALID", `A partial page for ${collectionLabel} cannot have a continuation cursor.`);
+      }
+      for (const record of page.records) {
+        if (!record || typeof record.id !== "string" || !record.id.trim() || !isRecord(record.data)) {
+          throw new AccountDeletionPreflightLoadError("PREFLIGHT_PAGE_INVALID", `The preflight reader returned a malformed record for ${collectionLabel}.`);
+        }
+        if (record.data[ownerField] !== uid) {
+          throw new AccountDeletionPreflightLoadError("PREFLIGHT_OWNER_MISMATCH", `An owner mismatch was detected in ${collectionLabel}.`);
+        }
+        if (seen.has(record.id)) {
+          throw new AccountDeletionPreflightLoadError("PREFLIGHT_DUPLICATE_RECORD", `A duplicate document was returned from ${collectionLabel}.`);
+        }
+        seen.add(record.id);
+        records.push(record);
+      }
+      if (!page.nextCursor) return records;
+      const last = page.records.at(-1);
+      if (!last || page.nextCursor.id !== last.id || page.nextCursor.id === cursor?.id) {
+        throw new AccountDeletionPreflightLoadError("PREFLIGHT_CURSOR_INVALID", `The preflight reader returned an invalid cursor for ${collectionLabel}.`);
+      }
+      if (pageNumber === this.maxPagesPerCollection) {
+        throw new AccountDeletionPreflightLoadError("PREFLIGHT_PAGE_LIMIT_EXCEEDED", `The ${collectionLabel} inventory exceeds the configured page limit.`);
+      }
+      cursor = page.nextCursor;
+    }
+    throw new AccountDeletionPreflightLoadError("PREFLIGHT_PAGE_LIMIT_EXCEEDED", `The ${collectionLabel} inventory could not be completed.`);
   }
 
   private async readAuthUsers(uid: string): Promise<{
