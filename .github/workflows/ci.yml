@@ -95,6 +95,9 @@ jobs:
       - name: Run failing role-acceptance test for draft pull requests
         if: github.event_name == 'pull_request' && github.event.pull_request.draft == true
         run: npx playwright test e2e/role-acceptance.spec.ts --grep "separate creator, reviewer, moderator and participant browser sessions complete the approval and registration journey"
+      - name: Run UPSHIFT Advancement browser journey for draft pull requests
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft == true
+        run: npx playwright test e2e/upshift-advancement.spec.ts
       - name: Run full Playwright suite
         if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
         run: npm run test:e2e
