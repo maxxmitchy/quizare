@@ -478,8 +478,8 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await participantSession.page.getByLabel('Search challenges').fill(title);
     await participantSession.page.getByRole('button', { name: `Open ${title}` }).click();
     await navigate(participantSession.page, 'Rankings');
-    await expect(participantSession.page.getByRole('heading', { name: 'The podium' })).toBeVisible();
-    await expect(participantSession.page.getByRole('region', { name: 'Your official placement' })).toBeVisible();
+    await expect(participantSession.page.getByRole('heading', { name: 'Final standings' })).toBeVisible();
+    await expect(participantSession.page.getByRole('region', { name: 'Your challenge placement' })).toBeVisible();
 
     // Administrator: exercise the participant preview through the actual browser UI.
     const adminPreviewSession = await openRolePage(browser, masterAdmin, viewport);
@@ -495,8 +495,11 @@ test('separate creator, reviewer, moderator and participant browser sessions com
       .where('targetId', '==', quizIdHolder.value).where('actorId', '==', masterAdmin.uid).get();
 
     await adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true }).click();
+    const adminPreviewGate = adminPreviewSession.page.getByRole('dialog');
+    await expect(adminPreviewGate.getByRole('heading', { name: 'Ready to participate?' })).toBeVisible();
+    await adminPreviewGate.getByRole('button', { name: 'Start challenge', exact: true }).click();
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
-    await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
+    await expect(adminPreviewSession.page.getByText('ADMIN PREVIEW · NOT RANKED', { exact: true })).toBeVisible();
     const previewQuestion = adminPreviewSession.page.locator('[data-testid="trusted-live-arena"] h2');
     await expect(previewQuestion).toBeVisible();
     await adminPreviewSession.page.getByRole('button', { name: /Option [A-D]/ }).first().click();
@@ -520,8 +523,11 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await adminPreviewSession.page.goBack();
     await expect(adminPreviewSession.page.getByRole('heading', { name: title })).toBeVisible();
     await adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true }).click();
+    const adminPreviewGateSecond = adminPreviewSession.page.getByRole('dialog');
+    await expect(adminPreviewGateSecond.getByRole('heading', { name: 'Ready to participate?' })).toBeVisible();
+    await adminPreviewGateSecond.getByRole('button', { name: 'Start challenge', exact: true }).click();
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
-    await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
+    await expect(adminPreviewSession.page.getByText('ADMIN PREVIEW · NOT RANKED', { exact: true })).toBeVisible();
 
     await expect.poll(async () => (await previewAttemptsRef
       .where('quizId', '==', quizIdHolder.value)
