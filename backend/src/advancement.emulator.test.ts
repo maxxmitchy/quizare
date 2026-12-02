@@ -283,6 +283,14 @@ test("UPSHIFT Advancement API enforces ownership, goal concurrency, plan approva
   const started = await request(app).post(`/v1/advancement/actions/${actionId}/start`).set(auth(owner)).send({});
   assert.equal(started.status, 200);
   assert.equal(started.body.action.status, "in_progress");
+
+  const missingActionEvidence = await request(app)
+    .post(`/v1/advancement/actions/${actionId}/complete`)
+    .set(auth(owner))
+    .send({});
+  assert.equal(missingActionEvidence.status, 400);
+  assert.equal(missingActionEvidence.body.error.code, "ACTION_EVIDENCE_REQUIRED");
+
   const completed = await request(app).post(`/v1/advancement/actions/${actionId}/complete`).set(auth(owner)).send({
     evidenceRefs: [{
       sourceSystem: "quizare",
