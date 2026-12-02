@@ -36,7 +36,7 @@ export type AccountDataExportSource = {
 };
 
 export type AccountDataExport = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   generatedAtMs: number;
   identity: { uid: string; email: string | null; emailVerified: boolean };
   profile: Record<string, unknown> | null;
@@ -182,7 +182,7 @@ export function buildAccountDataExport(
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     generatedAtMs,
     identity: {
       uid,
