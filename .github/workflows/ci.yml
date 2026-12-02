@@ -92,12 +92,13 @@ jobs:
       - name: Install ephemeral Playwright runner
         run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
       - run: npx playwright install --with-deps chromium
-      - name: Run failing role-acceptance test for draft pull requests
+      - name: Run targeted role and UPSHIFT browser journeys for draft pull requests
         if: github.event_name == 'pull_request' && github.event.pull_request.draft == true
-        run: npx playwright test e2e/role-acceptance.spec.ts --grep "separate creator, reviewer, moderator and participant browser sessions complete the approval and registration journey"
-      - name: Run UPSHIFT Advancement browser journey for draft pull requests
-        if: github.event_name == 'pull_request' && github.event.pull_request.draft == true
-        run: npx playwright test e2e/upshift-advancement.spec.ts
+        run: >-
+          npx playwright test
+          e2e/role-acceptance.spec.ts
+          e2e/upshift-advancement.spec.ts
+          --grep "separate creator, reviewer, moderator and participant browser sessions complete the approval and registration journey|an authenticated user can create a profile, activate a goal, approve a plan and complete evidenced work"
       - name: Run full Playwright suite
         if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
         run: npm run test:e2e
