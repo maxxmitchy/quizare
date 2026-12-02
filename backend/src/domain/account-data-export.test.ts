@@ -73,24 +73,24 @@ test("exports only allowlisted records owned by the authenticated account", () =
     id: "user-1", displayName: "Member", handle: "member", bio: "Hello", phoneNumber: "+2348000000000",
   });
   assert.equal(result.data.advancement.goals.length, 1);
-  assert.equal(result.data.advancement.goals[0].id, "goal-own");
-  assert.deepEqual(result.data.advancement.plans[0].milestones, [{
+  assert.equal(result.data.advancement.goals[0]!.id, "goal-own");
+  assert.deepEqual(result.data.advancement.plans[0]!.milestones, [{
     title: "First milestone", successCriteria: "Ship it", dueDate: "2026-12-10",
   }]);
-  assert.deepEqual(result.data.advancement.actions[0].linkedResource, {
+  assert.deepEqual(result.data.advancement.actions[0]!.linkedResource, {
     sourceSystem: "quizare", resourceType: "quiz", resourceId: "quiz-1",
   });
-  assert.deepEqual(result.data.advancement.actions[0].completionEvidenceRefs, [{
+  assert.deepEqual(result.data.advancement.actions[0]!.completionEvidenceRefs, [{
     sourceSystem: "quizare", resourceType: "project", resourceId: "project-1", provenance: "user_reported",
   }]);
   assert.equal(result.data.quizParticipation.registrations.length, 1);
-  assert.equal("transactionId" in result.data.quizParticipation.registrations[0], false);
-  assert.equal("focusLossCount" in result.data.quizParticipation.attempts[0], false);
-  assert.equal("correctOptionIndex" in result.data.quizParticipation.answers[0], false);
-  assert.equal("moderatorRank" in result.data.quizParticipation.results[0], false);
-  assert.equal("summary" in result.data.accountActivity.entries[0], false);
-  assert.equal("evidenceReferences" in result.data.disputes.submissions[0], false);
-  assert.equal("decision" in result.data.disputes.submissions[0], false);
+  assert.equal("transactionId" in result.data.quizParticipation.registrations[0]!, false);
+  assert.equal("focusLossCount" in result.data.quizParticipation.attempts[0]!, false);
+  assert.equal("correctOptionIndex" in result.data.quizParticipation.answers[0]!, false);
+  assert.equal("moderatorRank" in result.data.quizParticipation.results[0]!, false);
+  assert.equal("summary" in result.data.accountActivity.entries[0]!, false);
+  assert.equal("evidenceReferences" in result.data.disputes.submissions[0]!, false);
+  assert.equal("decision" in result.data.disputes.submissions[0]!, false);
   assert.equal("admin" in (result.profile ?? {}), false);
 });
 
@@ -114,8 +114,8 @@ test("does not leak plain nested objects or unsupported array members", () => {
     },
   }, 50);
 
-  assert.deepEqual(result.data.advancement.profiles[0].professionalIdentity, { profession: "Pharmacist" });
-  assert.deepEqual(result.data.advancement.profiles[0].verifiedCapabilities, [{
+  assert.deepEqual(result.data.advancement.profiles[0]!.professionalIdentity, { profession: "Pharmacist" });
+  assert.deepEqual(result.data.advancement.profiles[0]!.verifiedCapabilities, [{
     sourceSystem: "quizare", resourceType: "quiz", resourceId: "quiz-1", provenance: "system_recorded",
   }]);
   assert.deepEqual(result.data.progression.accounts, [{ id: "user-1", totalPoints: 20 }]);
@@ -132,7 +132,7 @@ test("normalizes Firestore timestamps and rejects invalid generation timestamps"
       data: { actorId: "user-1", action: "LOGIN", createdAt: { toDate: () => new Date("2026-12-02T00:00:00.000Z") } },
     }],
   }, 10);
-  assert.equal(result.data.accountActivity.entries[0].createdAt, "2026-12-02T00:00:00.000Z");
+  assert.equal(result.data.accountActivity.entries[0]!.createdAt, "2026-12-02T00:00:00.000Z");
   assert.throws(() => buildAccountDataExport({ identity: { uid: "user-1" } }, -1));
 });
 
