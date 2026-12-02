@@ -341,11 +341,17 @@ export class AccountDeletionPreflightStore {
     }
     for (const claim of winnerClaims) {
       const quizId = String(claim.data.quizId ?? claim.id);
-      if (!CLAIM_KNOWN_STATUSES.has(String(claim.data.status))
-        || !["CONFIRMED", "SETTLED"].includes(String(claim.data.status))
-        || !payoutQuizIds.has(quizId)) {
-        // A confirmed winner without a matching payout ledger, or a settled claim
-        // without a paid payout, is a reconciliation gap rather than a zero balance.
+      const status = claim.data.status;
+      if (typeof status !== "string" || !CLAIM_KNOWN_STATUSES.has(status)
+        || !["CONFIRMED", "SETTLED"].includes(status)) {
+        pendingPayoutCount = null;
+        break;
+      }
+      if (status === "CONFIRMED" && !payoutQuizIds.has(quizId)) {
+        // A confirmed winner with no payout ledger is a known unpaid obligation.
+        pendingPayoutCount += 1;
+      } else if (status === "SETTLED" && !payoutQuizIds.has(quizId)) {
+        // A settled claim without its payout ledger cannot be verified as settled.
         pendingPayoutCount = null;
         break;
       }
