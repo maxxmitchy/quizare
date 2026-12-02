@@ -85,14 +85,36 @@ const pickNested = (value: unknown, fields: readonly string[]): Record<string, E
   return pick(value as Record<string, unknown>, fields);
 };
 
+const pickWithNested = (
+  data: Record<string, unknown>,
+  fields: readonly string[],
+  nestedFields: Readonly<Record<string, readonly string[]>> = {},
+): Record<string, unknown> => {
+  const result: Record<string, unknown> = pick(data, fields);
+  for (const [field, allowedNestedFields] of Object.entries(nestedFields)) {
+    const value = data[field];
+    if (Array.isArray(value)) {
+      result[field] = value.flatMap((item) => {
+        const projected = pickNested(item, allowedNestedFields);
+        return projected ? [projected] : [];
+      });
+    } else {
+      const projected = pickNested(value, allowedNestedFields);
+      if (projected) result[field] = projected;
+    }
+  }
+  return result;
+};
+
 const project = (
   uid: string,
   records: readonly ExportRecord[] | undefined,
   ownerField: string,
   fields: readonly string[],
+  nestedFields: Readonly<Record<string, readonly string[]>> = {},
 ): Record<string, unknown>[] => (records ?? [])
   .filter((record) => record.data[ownerField] === uid)
-  .map((record) => ({ id: record.id, ...pick(record.data, fields) }));
+  .map((record) => ({ id: record.id, ...pickWithNested(record.data, fields, nestedFields) }));
 
 const advancementProfile = (uid: string, record: ExportRecord | null): Record<string, unknown> | null => {
   if (!record || record.data.uid !== uid) return null;
@@ -161,19 +183,22 @@ export function buildAccountDataExport(
           "isPrimary", "planVersionCounter", "approvedPlanId", "createdAtMs", "updatedAtMs",
         ]),
         plans: project(uid, source.advancementPlans, "uid", [
-          "goalId", "strategySummary", "assumptions", "milestones", "weeklyFocus",
+          "goalId", "strategySummary", "assumptions", "weeklyFocus",
           "recommendedLearningRefs", "recommendedProjectRefs", "recommendedChallengeRefs",
           "version", "approvalStatus", "approvedAtMs", "supersedesPlanId", "createdAtMs", "updatedAtMs",
-        ]),
+        ], { milestones: ["title", "successCriteria", "dueDate"] }),
         actions: project(uid, source.advancementActions, "uid", [
-          "goalId", "planId", "title", "description", "actionType", "linkedResource",
-          "scheduledDate", "planVersion", "status", "completionEvidenceRefs",
+          "goalId", "planId", "title", "description", "actionType",
+          "scheduledDate", "planVersion", "status",
           "acceptedAtMs", "startedAtMs", "completedAtMs", "createdAtMs", "updatedAtMs",
-        ]),
+        ], {
+          linkedResource: ["sourceSystem", "resourceType", "resourceId"],
+          completionEvidenceRefs: ["sourceSystem", "resourceType", "resourceId", "label", "provenance"],
+        }),
         milestones: project(uid, source.advancementMilestones, "uid", [
           "goalId", "planId", "planVersion", "title", "successCriteria", "dueDate",
-          "status", "evidenceRefs", "achievedAtMs", "createdAtMs", "updatedAtMs",
-        ]),
+          "status", "achievedAtMs", "createdAtMs", "updatedAtMs",
+        ], { evidenceRefs: ["sourceSystem", "resourceType", "resourceId", "label", "provenance"] }),
       },
       quizParticipation: {
         registrations: project(uid, source.registrations, "userId", [
