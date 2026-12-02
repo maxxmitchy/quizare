@@ -9,6 +9,7 @@ import {
   createAdvancementPlan,
   fetchAdvancementPlans,
   fetchAdvancementToday,
+  patchAdvancementGoal,
   saveAdvancementProfile,
   type AdvancementPlan,
   type AdvancementToday,
@@ -27,6 +28,8 @@ export const BuildView: React.FC = () => {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [draftPlan, setDraftPlan] = useState<AdvancementPlan | null>(null);
+  const [profileEditing, setProfileEditing] = useState(false);
+  const [goalEditing, setGoalEditing] = useState(false);
 
   const [profession, setProfession] = useState("");
   const [role, setRole] = useState("");
@@ -157,6 +160,42 @@ export const BuildView: React.FC = () => {
     }
   };
 
+  const saveProfileEdits = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    try {
+      await saveAdvancementProfile({
+        professionalIdentity: {
+          ...(profession.trim() ? { profession: profession.trim() } : {}),
+          ...(role.trim() ? { role: role.trim() } : {}),
+          ...(industry.trim() ? { industry: industry.trim() } : {}),
+          ...(experienceLevel.trim() ? { experienceLevel: experienceLevel.trim() } : {}),
+        },
+        selfReportedSkills: splitList(skills), interests: splitList(interests), ambitions: splitList(ambitions),
+        ...(availableTime.trim() ? { availableTime: availableTime.trim() } : {}),
+        resourceConstraints: splitList(constraints),
+        ...(workingStyle.trim() ? { preferredWorkingStyle: workingStyle.trim() } : {}),
+        communicationPreferences: today?.profile?.communicationPreferences ?? [],
+      });
+      setProfileEditing(false); setNotice("Your professional context has been updated."); await load();
+    } catch (err) { setError(err instanceof Error ? err.message : "Your professional context could not be updated."); }
+    finally { setSaving(false); }
+  };
+
+  const saveGoalEdits = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); if (!today?.primaryGoal) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      await patchAdvancementGoal(today.primaryGoal.id, {
+        title: goalTitle.trim(), description: goalDescription.trim(), category: goalCategory.trim(), desiredOutcome: desiredOutcome.trim(),
+        ...(baseline.trim() ? { baseline: baseline.trim() } : {}),
+        ...(target.trim() ? { target: target.trim() } : {}),
+        ...(measurementMethod.trim() ? { measurementMethod: measurementMethod.trim() } : {}),
+        targetDate: targetDate || null, constraints: splitList(constraints),
+      });
+      setGoalEditing(false); setNotice("Your primary goal has been updated."); await load();
+    } catch (err) { setError(err instanceof Error ? err.message : "Your primary goal could not be updated."); }
+    finally { setSaving(false); }
+  };
   const savePlanDraft = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!today?.primaryGoal) return;
@@ -293,10 +332,53 @@ export const BuildView: React.FC = () => {
       ) : (
         <div className="mt-7 space-y-5">
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8A592A] dark:text-[#F3B76B]">Active primary goal</p>
-            <h2 className="mt-2 text-lg font-semibold text-[#172D29] dark:text-white">{today.primaryGoal.title}</h2>
-            <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{today.primaryGoal.desiredOutcome}</p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8A592A] dark:text-[#F3B76B]">Active primary goal</p>
+                <h2 className="mt-2 text-lg font-semibold text-[#172D29] dark:text-white">{today.primaryGoal.title}</h2>
+                <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{today.primaryGoal.desiredOutcome}</p></div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => { setProfileEditing((value) => !value); setGoalEditing(false); }} className="min-h-9 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/5">{profileEditing ? "Close profile editor" : "Edit professional context"}</button>
+                <button type="button" onClick={() => { setGoalEditing((value) => !value); setProfileEditing(false); }} className="min-h-9 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/5">{goalEditing ? "Close goal editor" : "Edit goal details"}</button>
+              </div>
+            </div>
           </section>
+
+          {profileEditing && (
+            <form onSubmit={(event) => void saveProfileEdits(event)} className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6">
+              <h2 className="text-base font-semibold text-[#172D29] dark:text-white">Professional context</h2>
+              <p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">These details are self-reported and can be changed whenever your experience or priorities change.</p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className={labelClass}>Profession<input value={profession} onChange={(e) => setProfession(e.target.value)} maxLength={100} className={fieldClass} /></label>
+                <label className={labelClass}>Current role<input value={role} onChange={(e) => setRole(e.target.value)} maxLength={100} className={fieldClass} /></label>
+                <label className={labelClass}>Industry<input value={industry} onChange={(e) => setIndustry(e.target.value)} maxLength={100} className={fieldClass} /></label>
+                <label className={labelClass}>Experience level<input value={experienceLevel} onChange={(e) => setExperienceLevel(e.target.value)} maxLength={100} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>Skills you choose to identify<input value={skills} onChange={(e) => setSkills(e.target.value)} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>Interests<input value={interests} onChange={(e) => setInterests(e.target.value)} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>What would you like to achieve?<textarea rows={2} value={ambitions} onChange={(e) => setAmbitions(e.target.value)} className={fieldClass} /></label>
+                <label className={labelClass}>Time available<input value={availableTime} onChange={(e) => setAvailableTime(e.target.value)} className={fieldClass} /></label>
+                <label className={labelClass}>Working style<input value={workingStyle} onChange={(e) => setWorkingStyle(e.target.value)} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>Constraints or limited resources<input value={constraints} onChange={(e) => setConstraints(e.target.value)} className={fieldClass} /></label>
+              </div>
+              <div className="mt-5 flex justify-end"><button type="submit" disabled={saving} className="min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save professional context"}</button></div>
+            </form>
+          )}
+
+          {goalEditing && (
+            <form onSubmit={(event) => void saveGoalEdits(event)} className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6">
+              <h2 className="text-base font-semibold text-[#172D29] dark:text-white">Edit your primary goal</h2>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className={`${labelClass} sm:col-span-2`}>Goal title<input required minLength={3} maxLength={120} value={goalTitle} onChange={(e) => setGoalTitle(e.target.value)} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>What is this goal about?<textarea required rows={3} maxLength={2000} value={goalDescription} onChange={(e) => setGoalDescription(e.target.value)} className={fieldClass} /></label>
+                <label className={labelClass}>Category<input required value={goalCategory} onChange={(e) => setGoalCategory(e.target.value)} maxLength={60} className={fieldClass} /></label>
+                <label className={labelClass}>Target date (optional)<input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>Desired outcome<textarea required rows={2} maxLength={1000} value={desiredOutcome} onChange={(e) => setDesiredOutcome(e.target.value)} className={fieldClass} /></label>
+                <label className={labelClass}>Current baseline<input value={baseline} onChange={(e) => setBaseline(e.target.value)} maxLength={500} className={fieldClass} /></label>
+                <label className={labelClass}>Target<input value={target} onChange={(e) => setTarget(e.target.value)} maxLength={500} className={fieldClass} /></label>
+                <label className={`${labelClass} sm:col-span-2`}>How will you measure it?<input value={measurementMethod} onChange={(e) => setMeasurementMethod(e.target.value)} maxLength={500} className={fieldClass} /></label>
+              </div>
+              <div className="mt-5 flex justify-end"><button type="submit" disabled={saving} className="min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save goal details"}</button></div>
+            </form>
+          )}
 
           {!today.approvedPlan && (
             <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-7">

@@ -104,6 +104,16 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
     await page.getByLabel("Desired outcome").fill("A clearly scoped service and documented feedback from prospective buyers.");
     await page.getByRole("button", { name: "Save and activate goal" }).click();
 
+    await expect(page.getByRole("button", { name: "Edit professional context" })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "Edit professional context" }).click();
+    await page.getByLabel("Profession").fill("Operations strategist");
+    await page.getByRole("button", { name: "Save professional context" }).click();
+    await expect(page.getByText("Your professional context has been updated.")).toBeVisible();
+    await page.getByRole("button", { name: "Edit goal details" }).click();
+    await page.getByLabel("What is this goal about?").fill("Package operational experience into a scoped service, test buyer interest and refine from feedback.");
+    await page.getByRole("button", { name: "Save goal details" }).click();
+    await expect(page.getByText("Your primary goal has been updated.")).toBeVisible();
+
     await expect(page.getByRole("heading", { name: "Create a plan you can stand behind" })).toBeVisible({ timeout: 20_000 });
     await page.getByLabel("Strategy summary").fill("Interview prospective buyers, identify one repeated operational problem, then define a small and deliverable service.");
     await page.getByLabel("Assumptions to test").fill("The problem is frequent, buyers recognise its cost, buyers will consider outside help");

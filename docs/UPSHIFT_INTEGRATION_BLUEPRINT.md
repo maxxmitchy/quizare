@@ -2318,6 +2318,8 @@ As of 1 December 2026, the following direction is accepted:
 | 2 Dec 2026 | PR #8 Quality Gate passed (run `46782669259`): frontend tests, rules, authorization, recovery drill, backend tests/typecheck and builds all green. Existing role-acceptance browser journey passed desktop/tablet/mobile. The new UPSHIFT browser journey did not start because the second Playwright invocation could not start its configured emulator/webServer process; no UPSHIFT browser assertions ran. | Partially verified; browser harness issue under correction |
 | 2 Dec 2026 | Consolidated the two draft browser journeys into one Playwright invocation. The rerun confirmed the emulator lifecycle issue is resolved: the existing role-acceptance journey passed, and the UPSHIFT journey passed on desktop. Tablet/mobile failed at a sign-in assertion because the test expected the mobile menu to remain open after the sign-in CTA closed it. | Harness issue resolved; responsive test assertion defect identified |
 | 2 Dec 2026 | Corrected the mobile sign-in journey to reopen the mobile menu before asserting the authenticated Sign out control. Added an explicit signed-out Today prompt, avoided private API calls when no user is authenticated, and added a signed-out Today browser test. | Fixes committed; awaiting targeted browser verification |
+| 2 Dec 2026 | Verified PR #8 current head: non-browser CI passed, Quality Gate passed, and all six targeted role/UPSHIFT authenticated browser journeys passed across desktop, tablet and mobile (CI run 46787718022). The signed-out Today regression test was not selected by the initial grep filter; workflow filter is being expanded to include it. | Authenticated responsive journeys verified; signed-out test pending |
+| 2 Dec 2026 | Added user-facing editing for saved professional context and primary-goal details, using existing authenticated profile PUT and goal PATCH endpoints. Expanded the browser journey to update both records before plan creation; added signed-out Today to the draft CI selection. | Implementation committed; targeted verification pending |
 
 ### 22.8 Delegated planning authority
 
@@ -2957,8 +2959,10 @@ The current delivery is PR #8: [Connect Today to persisted advancement work](htt
 - The existing role-acceptance browser journey passed. The new UPSHIFT end-to-end journey passed on desktop but failed on tablet and mobile because the test asserted that the mobile navigation remained open after the sign-in CTA had closed it. This is a test assertion/interaction mismatch; the authenticated product flow has not yet been fully verified across responsive projects.
 - The mobile test now reopens the navigation before asserting the authenticated Sign out control.
 - Today now has an explicit signed-out state and avoids requesting private Advancement data when no user is authenticated. A responsive signed-out browser regression test verifies the sign-in entry point.
-- The main browser journey now reloads the browser after saving a plan draft and verifies the saved draft is restored before the user approves it.
-- These latest fixes and expanded acceptance coverage are committed on PR #8; targeted browser verification is pending.
+- The main browser journey reloads the browser after saving a plan draft and verifies the saved draft is restored before the user approves it.
+- CI run 46787718022 passed: the existing role-acceptance journey and the authenticated UPSHIFT journey both passed on desktop, tablet and mobile (six tests total). The signed-out Today test was not selected by the original grep expression; the draft workflow filter has now been expanded to include it.
+- Build now supports editing saved professional context and primary-goal details using the existing authenticated profile and goal-update API routes. The browser journey covers both edits before plan creation.
+- The latest editing and workflow-filter changes are committed on PR #8; targeted verification is pending.
 
 **Next steps, in order:**
 1. Run the targeted role-acceptance and UPSHIFT browser journeys on the latest PR head, including the signed-out Today regression and desktop/tablet/mobile authenticated flow.

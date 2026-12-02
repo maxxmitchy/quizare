@@ -98,7 +98,7 @@ jobs:
           npx playwright test
           e2e/role-acceptance.spec.ts
           e2e/upshift-advancement.spec.ts
-          --grep "separate creator, reviewer, moderator and participant browser sessions complete the approval and registration journey|an authenticated user can create a profile, activate a goal, approve a plan and complete evidenced work"
+          --grep "separate creator, reviewer, moderator and participant browser sessions complete the approval and registration journey|an authenticated user can create a profile, activate a goal, approve a plan and complete evidenced work|signed-out visitors receive a sign-in prompt on Today"
       - name: Run full Playwright suite
         if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
         run: npm run test:e2e

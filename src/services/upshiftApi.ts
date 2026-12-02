@@ -142,6 +142,15 @@ export async function createAdvancementGoal(input: {
   })).goal;
 }
 
+export async function patchAdvancementGoal(goalId: string, input: {
+  title?: string; description?: string; category?: string; desiredOutcome?: string;
+  baseline?: string; target?: string; measurementMethod?: string; targetDate?: string | null;
+  constraints?: string[]; priority?: "low" | "normal" | "high";
+}): Promise<AdvancementGoal> {
+  return (await request<{ goal: AdvancementGoal }>(`/v1/advancement/goals/${encodeURIComponent(goalId)}`, {
+    method: "PATCH", body: JSON.stringify(input),
+  })).goal;
+}
 export async function activateAdvancementGoal(goalId: string): Promise<AdvancementGoal> {
   return (await request<{ goal: AdvancementGoal }>(`/v1/advancement/goals/${encodeURIComponent(goalId)}/activate`, {
     method: "POST", body: "{}",
