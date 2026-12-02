@@ -109,9 +109,9 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
   assert.deepEqual(evidence.participation, { activeAttemptCount: 1, openDisputeCount: 1 });
   assert.deepEqual(
     [...new Set(reader.calls.map((call) => call.collection))].sort(),
-    ["quiz_attempts", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_payouts", "reward_refunds"],
+    ["quiz_attempts", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds"],
   );
-  assert.equal(reader.calls.length, 13);
+  assert.equal(reader.calls.length, 16);
   assert.equal(evidence.inventory.complete, false);
   assert.equal(evidence.finance.chargebackCount, null);
 });
@@ -150,6 +150,18 @@ test("counts active funding attempts, pending refunds and unresolved winner payo
   reader.collections.set("reward_challenge_claims", [
     { id: "quiz-winner", data: { quizId: "quiz-winner", confirmedWinnerUserId: "member-1", confirmedWinnerAttemptId: "attempt-winner", amountMinor: 750, currency: "NGN", status: "CONFIRMED" } },
   ]);
+  reader.collections.set("reward_funding_idempotency", [
+    { id: "idempotency-owner", data: { userId: "member-1", quizId: "quiz-funding", attemptId: "attempt-open", idempotencyKey: "checkout-idempotency-key" } },
+    { id: "idempotency-other", data: { userId: "member-2", quizId: "quiz-funding", attemptId: "attempt-open", idempotencyKey: "other-owner-key" } },
+  ]);
+  reader.collections.set("reward_payout_private", [
+    { id: "quiz-winner", data: { quizId: "quiz-winner", userId: "member-1", verified: true, accountNumber: "1234567890" } },
+    { id: "other-beneficiary", data: { quizId: "other-beneficiary", userId: "member-2", verified: true } },
+  ]);
+  reader.collections.set("reward_challenge_claims", [
+    { id: "quiz-winner", data: { quizId: "quiz-winner", confirmedWinnerUserId: "member-1", confirmedWinnerAttemptId: "attempt-winner", amountMinor: 750, currency: "NGN", status: "CONFIRMED" } },
+    { id: "quiz-provisional", data: { quizId: "quiz-provisional", provisionalWinnerUserId: "member-1", provisionalWinnerAttemptId: "attempt-provisional", status: "AWAITING_REVIEW" } },
+  ]);
   const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
     authenticatedOwner: true, recentlyReauthenticated: true,
   });
@@ -159,7 +171,10 @@ test("counts active funding attempts, pending refunds and unresolved winner payo
     chargebackCount: null,
     unpaidRewardCount: 0,
     pendingPayoutCount: 1,
+    unresolvedWinnerClaimCount: 1,
   });
+  assert.equal(evidence.inventory.rewardFundingIdempotencyRecordCount, 1);
+  assert.equal(evidence.inventory.payoutBeneficiaryRecordCount, 1);
   assert.deepEqual(reader.subcollectionCalls, [
     {
       parentCollection: "reward_funding", parentId: "quiz-funding",
@@ -261,6 +276,31 @@ test("blocks a confirmed winner when the payout ledger has not yet been created"
     authenticatedOwner: true, recentlyReauthenticated: true,
   });
   assert.equal(evidence.finance.pendingPayoutCount, 1);
+});
+
+test("keeps private reward inventory and provisional winner claims unknown when owner references disagree", async () => {
+  const reader = setup();
+  reader.collections.set("quizzes", [
+    { id: "quiz-funding", data: { creatorId: "member-1", challengeType: "REWARD", status: "APPROVED", rewardChallenge: { status: "AWAITING_FUNDING", fundingStatus: "PENDING", amountMinor: 1000, currency: "NGN" } } },
+  ]);
+  reader.collections.set("reward_funding", [
+    { id: "quiz-funding", data: { quizId: "quiz-funding", creatorId: "member-1", amountMinor: 1000, currency: "NGN", status: "PENDING", currentAttemptId: "attempt-open" } },
+  ]);
+  reader.subcollections.set("reward_funding/quiz-funding/attempts", [
+    { id: "attempt-open", data: { id: "attempt-open", quizId: "quiz-funding", creatorId: "member-1", status: "AWAITING_PAYMENT" } },
+  ]);
+  reader.collections.set("reward_funding_idempotency", [
+    { id: "idempotency-owner", data: { userId: "member-1", quizId: "quiz-funding", attemptId: "missing-attempt", idempotencyKey: "checkout-idempotency-key" } },
+  ]);
+  reader.collections.set("reward_challenge_claims", [
+    { id: "quiz-provisional", data: { quizId: "quiz-provisional", provisionalWinnerUserId: "member-1", status: "UNRECOGNISED" } },
+  ]);
+  const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
+    authenticatedOwner: true, recentlyReauthenticated: true,
+  });
+  assert.equal(evidence.inventory.rewardFundingIdempotencyRecordCount, null);
+  assert.equal(evidence.finance.unresolvedWinnerClaimCount, null);
+  assert.equal(evidence.finance.pendingPayoutCount, null);
 });
 
 test("detects the last administrator using all Firebase Auth pages", async () => {
