@@ -240,6 +240,9 @@ advancementRouter.post("/actions/:actionId/complete", async (req, res, next) => 
   try {
     const validation = validateEvidenceReferences(req.body?.evidenceRefs);
     if (!validation.ok) return fail(res, 400, "INVALID_COMPLETION_EVIDENCE", validation.message);
+    if (validation.value.length === 0) {
+      return fail(res, 400, "ACTION_EVIDENCE_REQUIRED", "Provide at least one evidence reference before completing an action.");
+    }
     const action = await store.transitionAction(actorUid(req.firebaseUser!), req.params.actionId, "completed", validation.value);
     return res.status(200).json({ action });
   } catch (error) {
