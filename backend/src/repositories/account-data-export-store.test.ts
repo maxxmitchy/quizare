@@ -6,8 +6,8 @@ import {
   type AccountDataExportCursor,
   type AccountDataExportPage,
   type AccountDataExportReader,
-  type ExportRecord,
 } from "./account-data-export-store.js";
+import type { ExportRecord } from "../domain/account-data-export.js";
 
 const test = testRunner;
 
