@@ -113,6 +113,12 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
     await page.getByRole("button", { name: "Save plan draft" }).click();
 
     await expect(page.getByRole("heading", { name: /Plan draft · version 1/ })).toBeVisible();
+
+    // A saved draft must survive a full browser reload before the user approves it.
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Build your advancement plan." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Plan draft · version 1/ })).toBeVisible();
+
     await page.getByRole("button", { name: "Approve this plan" }).click();
     await expect(page.getByRole("heading", { name: "Add your first action" })).toBeVisible({ timeout: 20_000 });
 
