@@ -450,6 +450,7 @@ export class AccountDeletionPreflightStore {
     if (!winnerClaimInventoryConsistent) pendingPayoutCount = null;
     const payoutQuizIds = new Set<string>();
     for (const payout of payouts) {
+      if (pendingPayoutCount === null) break;
       const quizId = typeof payout.data.quizId === "string" ? payout.data.quizId : "";
       const status = payout.data.status;
       if (!quizId || payoutQuizIds.has(quizId) || typeof status !== "string" || !PAYOUT_KNOWN_STATUSES.has(status)) {
