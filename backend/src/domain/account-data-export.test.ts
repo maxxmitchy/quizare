@@ -137,7 +137,7 @@ test("requires an authenticated owner and does not export a mismatched profile",
   assert.throws(() => buildAccountDataExport({ identity: { uid: " " } }, 1));
   const result = buildAccountDataExport({
     identity: { uid: "user-1" },
-    profile: { id: "user-2", data: { uid: "user-2", displayName: "Other" } },
+    profile: { id: "user-2", data: { displayName: "Other" } },
   }, 1);
   assert.equal(result.profile, null);
 });
