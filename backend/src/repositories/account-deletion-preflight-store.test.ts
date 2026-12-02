@@ -152,13 +152,66 @@ test("counts active funding attempts, pending refunds and unresolved winner payo
     pendingFundingCount: 1,
     pendingRefundCount: 1,
     chargebackCount: null,
-    unpaidRewardCount: null,
+    unpaidRewardCount: 0,
     pendingPayoutCount: 1,
   });
   assert.deepEqual(reader.subcollectionCalls, [{
     parentCollection: "reward_funding", parentId: "quiz-funding",
     subcollection: "attempts", ownerField: "creatorId", uid: "member-1",
   }]);
+});
+
+test("counts a creator's confirmed winner reward when no payout ledger exists", async () => {
+  const reader = setup();
+  reader.collections.set("quizzes", [
+    { id: "quiz-created", data: { creatorId: "member-1", challengeType: "REWARD", status: "COMPLETED", rewardChallenge: { status: "AWARDED" } } },
+  ]);
+  reader.documents.set("reward_challenge_claims/quiz-created", {
+    id: "quiz-created",
+    data: { quizId: "quiz-created", status: "CONFIRMED", confirmedWinnerUserId: "winner-1" },
+  });
+  const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
+    authenticatedOwner: true, recentlyReauthenticated: true,
+  });
+  assert.equal(evidence.finance.unpaidRewardCount, 1);
+});
+
+test("recognises a creator reward as settled only when claim and payout both reconcile", async () => {
+  const reader = setup();
+  reader.collections.set("quizzes", [
+    { id: "quiz-created", data: { creatorId: "member-1", challengeType: "REWARD", status: "COMPLETED", rewardChallenge: { status: "PAID" } } },
+  ]);
+  reader.documents.set("reward_challenge_claims/quiz-created", {
+    id: "quiz-created",
+    data: { quizId: "quiz-created", status: "SETTLED", confirmedWinnerUserId: "winner-1" },
+  });
+  reader.documents.set("reward_payouts/reward_payout_quiz-created", {
+    id: "reward_payout_quiz-created",
+    data: { quizId: "quiz-created", winnerUserId: "winner-1", status: "PAID" },
+  });
+  const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
+    authenticatedOwner: true, recentlyReauthenticated: true,
+  });
+  assert.equal(evidence.finance.unpaidRewardCount, 0);
+});
+
+test("keeps creator reward liabilities unknown when claim and payout state disagree", async () => {
+  const reader = setup();
+  reader.collections.set("quizzes", [
+    { id: "quiz-created", data: { creatorId: "member-1", challengeType: "REWARD", status: "COMPLETED", rewardChallenge: { status: "PAID" } } },
+  ]);
+  reader.documents.set("reward_challenge_claims/quiz-created", {
+    id: "quiz-created",
+    data: { quizId: "quiz-created", status: "CONFIRMED", confirmedWinnerUserId: "winner-1" },
+  });
+  reader.documents.set("reward_payouts/reward_payout_quiz-created", {
+    id: "reward_payout_quiz-created",
+    data: { quizId: "quiz-created", winnerUserId: "someone-else", status: "PAID" },
+  });
+  const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
+    authenticatedOwner: true, recentlyReauthenticated: true,
+  });
+  assert.equal(evidence.finance.unpaidRewardCount, null);
 });
 
 test("keeps funding and payout counts unknown when nested attempts or winner claims do not reconcile", async () => {
