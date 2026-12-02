@@ -7,7 +7,7 @@ test('homepage primary action opens the discovery lobby', async ({ page }) => {
   await page.getByRole('button', { name: /Explore challenges/i }).first().click();
   await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Challenges', exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\\/challenges$/);
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/challenges');
 });
 
 test('mobile navigation opens, navigates, and closes after selection', async ({ page }) => {
@@ -21,7 +21,7 @@ test('mobile navigation opens, navigates, and closes after selection', async ({ 
   await expect(mobileNavigation).toBeVisible();
   await mobileNavigation.getByRole('button', { name: 'Challenges', exact: true }).click();
   await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toHaveCount(0);
-  await expect(page).toHaveURL(/\\/challenges$/);
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/challenges');
   await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeVisible();
 });
 
@@ -30,17 +30,17 @@ test('UPSHIFT destinations load from the primary navigation', async ({ page }) =
   await page.goto('/');
 
   await page.getByRole('button', { name: 'Learn', exact: true }).click();
-  await expect(page).toHaveURL(/\\/learn$/);
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/learn');
   await expect(page.getByRole('heading', { name: 'Learn what moves your work forward.' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Build', exact: true }).click();
-  await expect(page).toHaveURL(/\\/build$/);
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/build');
   // Build is a private workspace: signed-out visitors must see the sign-in gate,
   // not the previous public marketing placeholder.
   await expect(page.getByRole('heading', { name: 'Sign in to create your workspace' })).toBeVisible();
   await expect(page.getByText('Your professional context, goals and plans are private to your account.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Coach', exact: true }).click();
-  await expect(page).toHaveURL(/\\/coach$/);
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/coach');
   await expect(page.getByRole('heading', { name: 'A thinking partner for your next move.' })).toBeVisible();
 });
