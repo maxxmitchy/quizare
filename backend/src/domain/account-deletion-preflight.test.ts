@@ -11,12 +11,14 @@ const clearEvidence = (): AccountDeletionPreflightEvidence => ({
     complete: true,
     privateDataEnumerationComplete: true,
     externalProcessorsReviewed: true,
+    rewardFundingIdempotencyRecordCount: 0,
+    payoutBeneficiaryRecordCount: 0,
     legalHoldStatus: "CLEAR",
   },
   roles: { isLastAdministrator: false, assignedGovernanceRoleCount: 0 },
   creatorContent: { publishedQuizCount: 0, unresolvedSharedContentCount: 0 },
   participation: { activeAttemptCount: 0, openDisputeCount: 0 },
-  finance: { pendingFundingCount: 0, pendingRefundCount: 0, chargebackCount: 0, unpaidRewardCount: 0, pendingPayoutCount: 0 },
+  finance: { pendingFundingCount: 0, pendingRefundCount: 0, chargebackCount: 0, unpaidRewardCount: 0, pendingPayoutCount: 0, unresolvedWinnerClaimCount: 0 },
 });
 
 describe("account deletion preflight", () => {
@@ -86,6 +88,24 @@ describe("account deletion preflight", () => {
     const result = evaluateAccountDeletionPreflight(evidence);
     assert.equal(result.status, "BLOCKED");
     assert.ok(result.issues.some((issue) => issue.code === "FINANCIAL_OBLIGATIONS_MUST_RESOLVE" && issue.count === 4));
+  });
+
+  it("blocks an account with a provisional winner claim until moderator review resolves it", () => {
+    const evidence = clearEvidence();
+    evidence.finance.unresolvedWinnerClaimCount = 1;
+    const result = evaluateAccountDeletionPreflight(evidence);
+    assert.equal(result.status, "BLOCKED");
+    assert.ok(result.issues.some((issue) =>
+      issue.code === "WINNER_CLAIMS_MUST_RESOLVE" && issue.disposition === "BLOCKER" && issue.count === 1,
+    ));
+  });
+
+  it("requires review when provisional winner claim inventory is unknown", () => {
+    const evidence = clearEvidence();
+    evidence.finance.unresolvedWinnerClaimCount = null;
+    const result = evaluateAccountDeletionPreflight(evidence);
+    assert.equal(result.status, "REVIEW_REQUIRED");
+    assert.ok(result.issues.some((issue) => issue.code === "FINANCIAL_INVENTORY_UNKNOWN"));
   });
 
   it("blocks known financial obligations even when another financial inventory is unknown", () => {
