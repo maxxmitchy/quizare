@@ -10,8 +10,6 @@ import {
 } from "./account-deletion-preflight-store.js";
 
 const test = testRunner;
-type FakeUser = Pick<UserRecord, "uid" | "customClaims">;
-
 class FakeReader implements AccountDeletionPreflightReader {
   readonly documents = new Map<string, { id: string; data: Record<string, unknown> } | null>();
   readonly collections = new Map<string, Array<{ id: string; data: Record<string, unknown> }>>();
@@ -98,6 +96,18 @@ test("does not mark an administrator as last when another administrator exists",
     authenticatedOwner: true, recentlyReauthenticated: true,
   });
   assert.equal(evidence.roles.isLastAdministrator, false);
+});
+
+
+test("requires Firestore role assignments to match Firebase Auth claims", async () => {
+  const reader = setup();
+  reader.authPages.splice(0, reader.authPages.length, { users: [user("member-1", { roles: ["ADMIN"] })] });
+  reader.documents.set("role_assignments/member-1", { id: "member-1", data: { uid: "member-1", roles: [] } });
+  const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
+    authenticatedOwner: true, recentlyReauthenticated: true,
+  });
+  assert.equal(evidence.roles.isLastAdministrator, true);
+  assert.equal(evidence.roles.assignedGovernanceRoleCount, null);
 });
 
 test("keeps unknown attempt, dispute and role schemas unresolved", async () => {
