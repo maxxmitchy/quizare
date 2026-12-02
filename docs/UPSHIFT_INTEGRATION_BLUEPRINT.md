@@ -2954,20 +2954,20 @@ The current delivery is PR #8: [Connect Today to persisted advancement work](htt
 - A browser journey covering the full profile-to-evidenced-completion flow.
 
 **Current verification state (2 December 2026):**
-- PR #8 remains draft and unmerged; current verified head before this documentation update: `16f63b46354952a030b5480daf3f4bcee3155a53`.
-- CI run `46790256645` passed. Its non-browser job passed lint, unit tests, rules tests, authorization tests, recovery drill, backend typecheck/tests and frontend/backend builds.
-- Quality Gate run `46790256555` passed both frontend/rules/browser-domain checks and trusted API typecheck/tests/build.
-- The targeted Playwright run completed with **9 passed** across desktop, tablet and mobile: existing role-acceptance flow (3), signed-out public HomeView sign-in flow (3), and authenticated UPSHIFT journey (3).
-- The authenticated journey covers profile creation, primary-goal activation, editing saved professional context, editing goal details, plan draft creation and reload/resume, explicit plan approval, first-action creation, accept/start transitions and evidence-backed completion.
-- The browser journey directly verifies the edited profession and goal description in Firestore after completion. Evidence remains labelled `user_reported`; no AI-generated facts or progress are introduced.
-- The signed-out application route intentionally renders the public HomeView, not TodayView. The Join QUIZARE action opens the sign-in modal; the responsive browser test verifies this actual route. TodayView also retains a defensive signed-out fallback and avoids private API calls when unauthenticated.
-- PR #8 has no outstanding review threads. The full Playwright suite has not yet run; it is the next release checkpoint.
+- PR #8 is open, ready for review and unmerged. Its latest implementation/test commits are being re-verified; do not merge until all current-head checks pass.
+- The targeted Playwright checkpoint passed **9/9** across desktop, tablet and mobile: role approval, signed-out public HomeView sign-in and authenticated UPSHIFT profile-to-evidenced-completion journeys.
+- Full-suite CI run `46791647633` exposed one repeated test-contract mismatch: `e2e/navigation.spec.ts` expected the obsolete public Build marketing heading on desktop, tablet and mobile. The implementation now correctly gates Build behind sign-in for signed-out visitors. The run had **46 passed, 3 failed, 2 skipped**; all three failures were the same assertion in the UPSHIFT navigation journey, not three separate application defects.
+- Corrected the navigation journey to assert the signed-out private-workspace gate and its explanatory copy, then continue to Coach. URL assertions were also simplified to explicit pathname polling to avoid fragile escaping.
+- Non-browser CI on the failed full-suite run passed lint, frontend tests, rules, authorization, recovery drill, backend typecheck/tests and builds. Quality Gate also passed on the previously verified head.
+- The full Playwright suite must be rerun on the corrected latest head. Any new failures must be isolated from the job logs and fixed without weakening product or security assertions.
+- Export, account deletion/cascade and retention remain Increment B follow-up requirements before broader user onboarding.
 
 **Next steps, in order:**
-1. Mark PR #8 ready for review and run the full Playwright suite plus all current-head quality gates.
-2. Merge only after every required check passes; verify the merge commit and update `main`.
-3. Complete the remaining Increment B data-lifecycle work in a follow-up: define and implement Advancement export, account deletion/cascade and retention rules before expanding the user cohort.
-4. Close any remaining user-facing goal lifecycle/progress-projection gaps, then begin Increment C — opportunity and offer core.
+1. Run full Playwright and all required quality checks on the corrected current head.
+2. Inspect every failure by test name, browser profile and root cause; fix product defects or stale tests appropriately, then rerun.
+3. Merge PR #8 only after every required current-head check passes; verify the merge commit and update `main`.
+4. Complete Advancement export, account deletion/cascade and retention rules before expanding the user cohort.
+5. Close remaining user-facing goal lifecycle/progress-projection gaps, then begin Increment C — opportunity and offer core.
 
 The next product increment after Increment B is **Increment C — opportunity and offer core**: opportunity brief, research provenance, immutable offer versions, sample artifact metadata/reviews, user-led market-test records and feedback. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
 
