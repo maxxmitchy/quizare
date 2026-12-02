@@ -3033,3 +3033,34 @@ The account-lifecycle foundation now includes these implemented layers:
 The next product increment after this data-lifecycle milestone remains **Increment C — opportunity and offer core**. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
 
 The product must never look complete before its underlying state and journey actually work.
+
+### 32.5 Reward financial inventory extension — implementation in verification
+
+**Branch:** `feat/upshift-data-lifecycle`  
+**PR:** [#9 — Account data lifecycle foundation](https://github.com/maxxmitchy/quizare/pull/9) (draft)  
+**Previous verified head:** `ba2c3c6851e571bcdddb5a578b6100d3a7b833a1`
+
+The next financial-inventory slice extends the read-only deletion preflight to cover records that are directly owned by the account but were not represented by creator funding/refund/payout counts alone:
+
+- `reward_funding_idempotency` queried by `userId`, with each record checked against its owner-scoped funding parent and nested checkout attempt.
+- `reward_payout_private` queried by `userId`, with each record checked against the canonical quiz ID and the matching confirmed winner claim. Raw bank fields are never returned in preflight evidence.
+- `reward_challenge_claims` queried by both `confirmedWinnerUserId` and `provisionalWinnerUserId`, deduplicated by canonical quiz document ID and checked for consistent identity and known status.
+- Provisional claims in `RESERVED` or `AWAITING_REVIEW` are surfaced as `finance.unresolvedWinnerClaimCount` and block deletion until moderator review resolves the claim. Unknown/future claim statuses remain unknown and require review.
+- Inventory counts for idempotency and private beneficiary records are surfaced without treating either as a second financial obligation. Global private-data completeness remains false.
+
+Tests added or extended:
+- Domain tests for provisional-winner blockers and unknown claim status.
+- Repository tests for owner-scoped idempotency and private beneficiary records, exact claim references, cross-ledger mismatches and unresolved provisional claims.
+- `backend/src/account-deletion-preflight.emulator.test.ts` seeds real Firebase Auth/Firestore emulator records for funding parents, nested attempts, idempotency, refunds, confirmed payouts, private beneficiaries, provisional winner claims, attempts and disputes. It includes a second account to verify owner isolation and a future unknown status to verify fail-closed behaviour.
+- The emulator test is included in `npm run test:authz`.
+
+**Verification boundary:** the previous PR-head Quality Gate and CI both passed on `ba2c3c6`. The new commits are not yet verified. Do not mark this increment complete until the updated backend tests, Auth/Firestore emulator suite, frontend/rules checks, production builds and responsive browser checks pass on the exact latest head.
+
+**Next steps after this slice verifies:**
+1. Reconcile the remaining notification, private-profile, legacy-payment, chargeback and external-processor inventory. Do not set `privateDataEnumerationComplete` or `externalProcessorsReviewed` true based only on the Reward Challenge review.
+2. Add explicit emulator failure-path coverage for missing/mismatched parent documents, malformed owner references, page exhaustion and inaccessible collections where the existing adapter contract can represent those cases.
+3. Complete privacy/legal decisions for beneficiary data, audit evidence, shared competition records, retention triggers and legal holds.
+4. Design durable operation persistence, access blocking, leases/heartbeats, idempotent retries and recovery before any destructive operation is exposed.
+5. Keep export archive delivery and account deletion disabled until their storage, expiry, settlement, transfer, tombstone and restore-replay controls are implemented and verified.
+
+No destructive endpoint or mutation has been added. PR #9 remains draft and must not be merged solely because CI is green.
