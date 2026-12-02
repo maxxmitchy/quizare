@@ -303,7 +303,8 @@ export class AccountDeletionPreflightStore {
         || reward.fundingStatus !== "VERIFIED" || reward.status !== expectedRewardStatus
         || !Number.isSafeInteger(claim.amountMinor) || claim.amountMinor !== reward.amountMinor
         || claim.amountMinor !== fundingRecord.amountMinor || claim.currency !== reward.currency
-        || claim.currency !== fundingRecord.currency || !winnerId || !winnerAttempt
+        || claim.currency !== fundingRecord.currency || winnerId !== uid
+        || typeof winnerAttemptId !== "string" || !winnerAttempt
         || winnerAttempt.data.userId !== uid || winnerAttempt.data.quizId !== quizId
         || winnerAttempt.data.status !== "VERIFIED") {
         winnerClaimInventoryConsistent = false;
