@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.6  
+**Version:** 1.8.7  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -2992,43 +2992,44 @@ The next product increment after this data-lifecycle milestone is **Increment C 
 The product must never look complete before its underlying state and journey actually work.
 
 
-### 32.4 Account data lifecycle — export loader and deletion preflight foundation verified
+### 32.4 Account data lifecycle — export loader and read-only deletion preflight verified
 
 **Branch:** `feat/upshift-data-lifecycle`  
 **PR:** [#9 — Account data lifecycle foundation](https://github.com/maxxmitchy/quizare/pull/9) (draft)  
-**Verified implementation head:** `efce63f75228aa9bdcbd7927f7460d570306fdfd`
+**Verified implementation head:** `06b4d42758d6141ecf4255f6219e21cde2e1bfe2`
 
-The account-lifecycle foundation now includes three implemented layers:
+The account-lifecycle foundation now includes these implemented layers:
 
 - `backend/src/domain/account-data-lifecycle.ts` defines typed export and deletion operation contracts, explicit allowed transitions, monotonic timestamp validation, classified failure states and phase-specific retry paths.
 - `backend/src/domain/account-data-export.ts` provides a version-1 allowlisted projection for identity/profile, Advancement, quiz participation, progression, account activity and dispute submissions. It independently checks authoritative ownership fields and normalises supported timestamps.
-- `backend/src/repositories/account-data-export-store.ts` loads the current export projection from Firestore through an injected reader. It reads the user, Advancement-profile and progression-account documents by canonical UID, and runs owner-scoped paginated queries for the 12 collections: `advancement_goals` (`uid`), `advancement_plans` (`uid`), `advancement_actions` (`uid`), `advancement_milestones` (`uid`), `quiz_registrations` (`userId`), `quiz_attempts` (`userId`), `quiz_answers` (`userId`), `quiz_results` (`userId`), `progression_ledger` (`uid`), `progression_milestones` (`uid`), `audit_logs` (`actorId`) and `reward_disputes` (`submittedBy`).
-- The export store bounds page size (default 250, maximum 500) and pages per collection (default 100, maximum 1,000). It orders by document ID, follows continuation cursors including a final empty probe for an exactly full last page, and rejects malformed pages, invalid cursors, duplicate IDs, owner mismatches and page-limit exhaustion. Any collection read failure rejects the load; the store does not return a partial source.
-- The export store deliberately does not query FairPlay cases, preview attempts/answers, notifications (pending field-level review), quiz/question content, answer keys, private payout data, provider payloads, role/security records or other shared/platform collections.
-- `backend/src/domain/account-deletion-preflight.ts` is a pure, non-destructive evaluator. It distinguishes hard blockers from manual-review requirements for owner authentication/re-authentication, last-administrator risk, governance roles, creator-owned shared content, active attempts, open disputes, financial obligations, incomplete private-data inventory, external processors and legal holds. Unknown inventory is never treated as zero; only fully known, clear evidence can return `READY`.
-- Focused tests cover the lifecycle state machine, projection allowlists, export-store pagination/ownership/failure handling and deletion-preflight outcomes. The backend test command now includes the export-store and preflight test files.
+- `backend/src/repositories/account-data-export-store.ts` loads the current export projection from Firestore through an injected reader. It reads the user, Advancement-profile and progression-account documents by canonical UID, and runs owner-scoped paginated queries for 12 collections: `advancement_goals` (`uid`), `advancement_plans` (`uid`), `advancement_actions` (`uid`), `advancement_milestones` (`uid`), `quiz_registrations` (`userId`), `quiz_attempts` (`userId`), `quiz_answers` (`userId`), `quiz_results` (`userId`), `progression_ledger` (`uid`), `progression_milestones` (`uid`), `audit_logs` (`actorId`) and `reward_disputes` (`submittedBy`).
+- The export store bounds page size (default 250, maximum 500) and pages per collection (default 100, maximum 1,000). It orders by document ID, follows continuation cursors including a final empty probe for an exactly full last page, and rejects malformed pages, invalid cursors, duplicate IDs, owner mismatches and page-limit exhaustion. Any collection read failure rejects the load; no partial source is returned.
+- `backend/src/domain/account-deletion-preflight.ts` is a pure evaluator that distinguishes hard blockers from manual-review requirements. Unknown counts require review; known positive obligations remain blockers even when another financial count is unknown.
+- `backend/src/repositories/account-deletion-preflight-store.ts` adds a read-only, injected Firestore/Auth evidence adapter. It pages owner-scoped creator quizzes (`creatorId`), participant attempts (`userId`) and dispute submissions (`submittedBy`); reads `role_assignments/{uid}`; and enumerates Firebase Auth users to assess last-administrator risk. It verifies that managed roles in Firestore agree with the current user's Auth claims. Bounded pagination, owner validation, duplicate detection, Auth page limits and read failures fail closed.
+- The preflight adapter excludes `isAdminPreview === true` attempts from active participant counts. Unknown attempt/dispute statuses and role mismatches remain unknown rather than being treated as clear.
+- The adapter deliberately leaves private-data completeness, external processor review and legal-hold status unresolved. All financial counts remain unknown until user-scoped transaction, chargeback, refund, reward and payout schemas—including nested provider attempts—are reconciled. Therefore this adapter cannot produce a deletion-ready assessment in the current implementation.
+- Focused tests cover lifecycle transitions, projection allowlists, export pagination/ownership/failure handling, preflight outcomes, Auth administrator enumeration, role-claim reconciliation, preview-attempt exclusion and bounded inventory failures.
 
-**Export boundary:** the loader and projection are still not a complete user-facing export. There is no endpoint, durable job, archive persistence, download URL, retention worker or delivery/expiry mechanism. The independently paginated Firestore reads do not provide a point-in-time snapshot across collections; a concurrent write may mean that different collections reflect slightly different moments. The loader fails closed on query errors and bounded-page exhaustion but does not claim transactional snapshot consistency. Notifications, private profile data and additional user-linked collections still require field-level and legal reconciliation.
+**Export boundary:** the loader and projection are not a complete user-facing export. There is no endpoint, durable job, archive persistence, download URL, retention worker or delivery/expiry mechanism. Independently paginated Firestore reads do not provide a point-in-time snapshot across collections. Notifications, private profile data and additional user-linked collections still require field-level and legal reconciliation.
 
-**Deletion boundary:** preflight is currently a pure evaluator, not a Firestore-backed assessment. No deletion-preflight API, access-blocking action, durable saga, recursive data deletion, Firebase Auth deletion, anonymisation/transfer, tombstone, legal-hold registry or retention worker is enabled. No account data is mutated or deleted by this slice. A `READY` result is meaningful only when a future trusted adapter supplies verified, complete evidence; callers must not fabricate clear evidence or treat the pure domain test fixture as production readiness.
+**Deletion boundary:** the new adapter is read-only and is not exposed as an API. It does not block access, persist a deletion operation, mutate Firestore, transfer shared content, settle financial obligations, recursively delete data or delete Firebase Auth identities. No tombstone, legal-hold registry or retention worker is enabled. No account data is mutated or deleted by this slice. The inventory is intentionally incomplete and finance/legal evidence is unknown; a deletion workflow must remain disabled.
 
-**Verification on exact implementation head `efce63f75228aa9bdcbd7927f7460d570306fdfd` (2 December 2026):**
+**Verification on exact implementation head `06b4d42758d6141ecf4255f6219e21cde2e1bfe2` (2 December 2026):**
 
-- PR CI run [46807030131](https://github.com/maxxmitchy/quizare/actions/runs/46807030131) passed. Both the TypeScript/unit/security/build job and the responsive browser job completed successfully. The backend job included lint, frontend tests, rules lint/tests, authorization tests, recovery drill, typecheck, backend tests and frontend/backend production builds. Targeted role and UPSHIFT Playwright journeys passed.
-- PR Quality Gate run [46807030135](https://github.com/maxxmitchy/quizare/actions/runs/46807030135) passed, including frontend/rules/browser-domain checks and trusted API typecheck, tests and build.
-- These are verified passes on the same exact PR head. The PR remains open and draft; passing CI does not satisfy the remaining account-lifecycle scope or authorise merge.
+- PR Quality Gate run [46970509726](https://github.com/maxxmitchy/quizare/actions/runs/46970509726) passed. Trusted API typecheck, backend tests and build passed; frontend, rules and browser-domain checks passed.
+- PR CI run [46970509766](https://github.com/maxxmitchy/quizare/actions/runs/46970509766) passed. Both the TypeScript/unit/security/build job and responsive browser job completed successfully. Targeted role and UPSHIFT Playwright journeys passed. The full Playwright suite was skipped by the workflow's draft-PR policy.
+- These checks ran against the same exact PR head. PR #9 remains open and draft. Passing CI does not satisfy the remaining account-lifecycle scope or authorise merge.
 
 **Next implementation sequence:**
 
-1. Reconcile the exact Firestore schemas and lifecycle states for disputes, active attempts, creator-owned quizzes/shared content, governance roles, refunds, chargebacks, rewards, funding attempts and payouts. Do not infer financial obligations from a single parent status where nested attempts or provider outcomes can remain unresolved.
-2. Build an injected, read-only deletion-preflight evidence reader with bounded pagination, verified owner scoping, explicit unknown/error outcomes and no mutation. Add emulator-backed tests for real document shapes, cross-user isolation, query failures, page exhaustion and status classification.
-3. Resolve notification/private-profile export treatment and remaining personal-data ownership fields; explicitly document fields that are excluded for security, third-party privacy, legal or contractual reasons.
-4. Design durable operation persistence, access blocking, leases/heartbeats, idempotent retry and recovery across Firestore and Firebase Auth before enabling any destructive workflow.
-5. Implement shared-content transfer/pseudonymisation and financial settlement/transfer policy before recursive deletion; never delete shared quiz/question content or unsettled financial evidence as a side effect of participant erasure.
+1. Reconcile exact Firestore schemas and lifecycle states for disputes, participant attempts, creator-owned quizzes/shared content, governance roles, refunds, chargebacks, rewards, funding attempts and payouts. Do not infer financial obligations from a parent status while nested attempts or provider outcomes remain unresolved.
+2. Add emulator-backed tests for the preflight adapter using real document shapes, cross-user isolation, query failures, page exhaustion and status classification.
+3. Resolve notification/private-profile export treatment and remaining personal-data ownership fields; document exclusions for security, third-party privacy, legal or contractual reasons.
+4. Design durable operation persistence, access blocking, leases/heartbeats, idempotent retry and recovery across Firestore and Firebase Auth before enabling destructive workflows.
+5. Implement shared-content transfer/pseudonymisation and financial settlement/transfer policy before recursive deletion.
 6. Design archive storage, access control, expiry, cleanup and retention schedule before exposing export download.
 7. Add configurable retention jobs, legal-hold controls and backup-restore tombstone replay only after policy approval.
 
 The next product increment after this data-lifecycle milestone remains **Increment C — opportunity and offer core**. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
-
 
 The product must never look complete before its underlying state and journey actually work.
