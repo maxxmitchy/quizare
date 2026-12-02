@@ -2316,7 +2316,8 @@ As of 1 December 2026, the following direction is accepted:
 | 2 Dec 2026 | PR #7 merged the Advancement backend foundation: private versioned profile, goal lifecycle, approved plans, milestones/actions, evidence provenance, authenticated API and persisted Today projection (main merge commit `4685b7b08016ddf3059917985ba6d8c1664e704e`) | Merged; CI and quality gates passed |
 | 2 Dec 2026 | PR #8 opened as draft to connect Today and Build to persisted Advancement records; adds typed API client, profile/goal setup, user-authored plan draft/approval, first action creation and evidence-backed action transitions. Initial implementation commit: `d6385c3936a76879c17347272f22304668c8fe9d` | In progress; not merged |
 | 2 Dec 2026 | PR #8 Quality Gate passed (run `46782669259`): frontend tests, rules, authorization, recovery drill, backend tests/typecheck and builds all green. Existing role-acceptance browser journey passed desktop/tablet/mobile. The new UPSHIFT browser journey did not start because the second Playwright invocation could not start its configured emulator/webServer process; no UPSHIFT browser assertions ran. | Partially verified; browser harness issue under correction |
-| 2 Dec 2026 | Consolidated the two draft browser journeys into one Playwright invocation so they share a single Firebase emulator/webServer lifecycle; awaiting rerun evidence | In progress |
+| 2 Dec 2026 | Consolidated the two draft browser journeys into one Playwright invocation. The rerun confirmed the emulator lifecycle issue is resolved: the existing role-acceptance journey passed, and the UPSHIFT journey passed on desktop. Tablet/mobile failed at a sign-in assertion because the test expected the mobile menu to remain open after the sign-in CTA closed it. | Harness issue resolved; responsive test assertion defect identified |
+| 2 Dec 2026 | Corrected the mobile sign-in journey to reopen the mobile menu before asserting the authenticated Sign out control. Added an explicit signed-out Today prompt, avoided private API calls when no user is authenticated, and added a signed-out Today browser test. | Fixes committed; awaiting targeted browser verification |
 
 ### 22.8 Delegated planning authority
 
@@ -2951,17 +2952,19 @@ The current delivery is PR #8: [Connect Today to persisted advancement work](htt
 
 **Current verification state (2 December 2026):**
 - PR #8 remains draft and unmerged.
-- The non-browser Quality Gate passed on PR #8's initial head.
-- The existing role-acceptance journey passed desktop, tablet and mobile.
-- The new UPSHIFT browser journey was blocked before its test began: a second Playwright invocation could not start the configured Firebase emulator/webServer process. The failure is recorded as a browser-harness lifecycle issue, not a passing product test.
-- The draft CI workflow has been changed to run both targeted journeys in one Playwright invocation, sharing one emulator/webServer lifecycle. The rerun must establish whether this resolves the harness failure and then expose any real application/test defects.
+- The non-browser Quality Gate and all non-browser CI checks passed on the prior head.
+- The combined Playwright invocation resolved the earlier emulator/webServer lifecycle problem.
+- The existing role-acceptance browser journey passed. The new UPSHIFT end-to-end journey passed on desktop but failed on tablet and mobile because the test asserted that the mobile navigation remained open after the sign-in CTA had closed it. This is a test assertion/interaction mismatch; the authenticated product flow has not yet been fully verified across responsive projects.
+- The mobile test now reopens the navigation before asserting the authenticated Sign out control.
+- Today now has an explicit signed-out state and avoids requesting private Advancement data when no user is authenticated. A dedicated signed-out browser regression test has been added.
+- These latest fixes are committed on PR #8; targeted browser verification is pending.
 
 **Next steps, in order:**
-1. Re-run PR #8 draft CI after the single-invocation workflow change.
-2. Fix only demonstrated failures; keep assertions intact and distinguish application defects from test-harness/environment failures.
-3. Once the full profile → goal → plan approval → action → evidence journey passes, review the diff and mark PR #8 ready.
-4. Run the full Playwright suite and all current-head quality gates; merge only when every required check passes.
-5. After merge, finish Increment B's remaining acceptance gaps (including profile editing/resume behaviour, goal lifecycle coverage, export/deletion policy and any missing progress projection) before beginning Increment C.
+1. Run the targeted role-acceptance and UPSHIFT browser journeys on the latest PR head, including the signed-out Today regression and desktop/tablet/mobile authenticated flow.
+2. Fix any demonstrated product or test defects without weakening assertions.
+3. Review profile/goal lifecycle and saved-plan resume behaviour; close Increment B acceptance gaps including profile editing, goal lifecycle coverage, export/deletion policy and any missing progress projection.
+4. Once targeted journeys and code review are clean, mark PR #8 ready and run the full Playwright suite plus all current-head quality gates.
+5. Merge only after every required check passes; then proceed to Increment C.
 
 The next product increment after Increment B is **Increment C — opportunity and offer core**: opportunity brief, research provenance, immutable offer versions, sample artifact metadata/reviews, user-led market-test records and feedback. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
 
