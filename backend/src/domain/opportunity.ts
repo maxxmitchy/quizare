@@ -232,9 +232,9 @@ export function validateSampleArtifact(input: unknown): OpportunityValidation<Sa
   const title = text(input.title, 3, 160), summary = text(input.summary, 10, 2000);
   const content = text(input.content, 10, 20000);
   const evidenceReferences = list(input.evidenceReferences, 20, 240);
-  if (!validId(offerVersionId) || !title || !summary || !storageRef || /^https?:\/\//i.test(storageRef) ||
+  if (!validId(offerVersionId) || !title || !summary || !content ||
       !oneOf(input.kind, ["sample", "proposal", "process", "worksheet", "report", "other"] as const) || !evidenceReferences) {
-    return { ok: false, message: "Sample artifact details or private storage reference are invalid." };
+    return { ok: false, message: "Sample artifact details or content are invalid." };
   }
   return { ok: true, value: { offerVersionId, title, kind: input.kind, summary, content, evidenceReferences } };
 }
