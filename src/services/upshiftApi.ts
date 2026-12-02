@@ -207,3 +207,10 @@ export async function fetchAdvancementMilestones(goalId: string): Promise<Advanc
     `/v1/advancement/goals/${encodeURIComponent(goalId)}/milestones`,
   )).milestones;
 }
+
+
+export async function fetchAdvancementPlans(goalId: string): Promise<AdvancementPlan[]> {
+  return (await request<{ plans: AdvancementPlan[] }>(
+    `/v1/advancement/goals/${encodeURIComponent(goalId)}/plans`,
+  )).plans;
+}
