@@ -79,6 +79,18 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
   assert.equal(evidence.finance.chargebackCount, null);
 });
 
+test("does not treat admin preview attempts as active participant attempts", async () => {
+  const reader = setup();
+  reader.collections.set("quiz_attempts", [
+    { id: "preview", data: { userId: "member-1", status: "IN_PROGRESS", isAdminPreview: true } },
+    { id: "real", data: { userId: "member-1", status: "IN_PROGRESS", isAdminPreview: false } },
+  ]);
+  const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
+    authenticatedOwner: true, recentlyReauthenticated: true,
+  });
+  assert.equal(evidence.participation.activeAttemptCount, 1);
+});
+
 test("detects the last administrator using all Firebase Auth pages", async () => {
   const reader = setup();
   reader.authPages.splice(0, reader.authPages.length,
