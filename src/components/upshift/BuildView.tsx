@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, ClipboardList, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
+import { OpportunityWorkspace } from "./OpportunityWorkspace";
 import {
   activateAdvancementGoal,
   approveAdvancementPlan,
@@ -323,6 +324,8 @@ export const BuildView: React.FC = () => {
               <label className={`${labelClass} sm:col-span-2`}>How will you measure it? (optional)<input value={measurementMethod} onChange={(e) => setMeasurementMethod(e.target.value)} maxLength={500} placeholder="What evidence would demonstrate progress?" className={fieldClass} /></label>
             </div>
           </section>
+
+          <OpportunityWorkspace />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="flex items-center gap-2 text-xs text-neutral-500"><ShieldCheck className="h-4 w-4" /> Private to your account · You can edit this later</p>
