@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.2  
+**Version:** 1.8.3  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -2319,7 +2319,8 @@ As of 1 December 2026, the following direction is accepted:
 | 2 Dec 2026 | Consolidated the two draft browser journeys into one Playwright invocation. The rerun confirmed the emulator lifecycle issue is resolved: the existing role-acceptance journey passed, and the UPSHIFT journey passed on desktop. Tablet/mobile failed at a sign-in assertion because the test expected the mobile menu to remain open after the sign-in CTA closed it. | Harness issue resolved; responsive test assertion defect identified |
 | 2 Dec 2026 | Corrected the mobile sign-in journey to reopen the mobile menu before asserting the authenticated Sign out control. Added a defensive signed-out fallback inside Today and avoided private API calls without an authenticated user. The application intentionally routes signed-out visitors to the public HomeView, whose Join QUIZARE action opens sign-in. | Fixes committed; awaiting targeted browser verification |
 | 2 Dec 2026 | Verified PR #8 current head: non-browser CI passed, Quality Gate passed, and all six targeted role/UPSHIFT authenticated browser journeys passed across desktop, tablet and mobile (CI run 46787718022). The signed-out test initially targeted TodayView directly, but the actual application route intentionally renders public HomeView for signed-out visitors. This was a test expectation mismatch, not a broken sign-in flow; the regression test now exercises HomeView's Join QUIZARE action. | Authenticated responsive journeys verified; signed-out test pending |
-| 2 Dec 2026 | Added user-facing editing for saved professional context and primary-goal details, using existing authenticated profile PUT and goal PATCH endpoints. Expanded the browser journey to update both records before plan creation; added the signed-out public HomeView sign-in journey to the draft CI selection. | Implementation committed; targeted verification pending |
+| 2 Dec 2026 | Added user-facing editing for saved professional context and primary-goal details, using existing authenticated profile PUT and goal PATCH endpoints. Expanded the browser journey to update both records before plan creation; added the signed-out public HomeView sign-in journey to the draft CI selection. | Implementation committed |
+| 2 Dec 2026 | Latest head passed CI run `46790256645` and Quality Gate run `46790256555`. All nine targeted Playwright tests passed across desktop, tablet and mobile. The authenticated journey also verifies the edited profile and goal values directly in Firestore. | Targeted release checks green; PR ready for full-suite checkpoint |
 
 ### 22.8 Delegated planning authority
 
@@ -2953,22 +2954,20 @@ The current delivery is PR #8: [Connect Today to persisted advancement work](htt
 - A browser journey covering the full profile-to-evidenced-completion flow.
 
 **Current verification state (2 December 2026):**
-- PR #8 remains draft and unmerged.
-- The non-browser Quality Gate and all non-browser CI checks passed on the prior head.
-- The combined Playwright invocation resolved the earlier emulator/webServer lifecycle problem.
-- The existing role-acceptance browser journey passed. The new UPSHIFT end-to-end journey passed on desktop but failed on tablet and mobile because the test asserted that the mobile navigation remained open after the sign-in CTA had closed it. This is a test assertion/interaction mismatch; the authenticated product flow has not yet been fully verified across responsive projects.
-- The mobile test now reopens the navigation before asserting the authenticated Sign out control.
-- TodayView retains a defensive signed-out fallback and avoids requesting private Advancement data when no user is authenticated. The application routes signed-out visitors to the public HomeView; its Join QUIZARE action opens sign-in. The browser regression verifies that actual entry path across desktop, tablet and mobile.
-- The main browser journey reloads the browser after saving a plan draft and verifies the saved draft is restored before the user approves it.
-- CI run 46787718022 passed: the existing role-acceptance journey and the authenticated UPSHIFT journey both passed on desktop, tablet and mobile (six tests total). The signed-out Today test was not selected by the original grep expression; the draft workflow filter has now been expanded to include it.
-- Build now supports editing saved professional context and primary-goal details using the existing authenticated profile and goal-update API routes. The browser journey covers both edits, reloads the saved plan draft, and verifies the edited profile and goal values directly in Firestore after the end-to-end journey.
-- The latest editing and corrected signed-out public-entry test are committed on PR #8. The Quality Gate passed on run 46789649324 and CI passed on run 46789649284. The full Playwright suite remains the next release checkpoint.
+- PR #8 remains draft and unmerged; current verified head before this documentation update: `16f63b46354952a030b5480daf3f4bcee3155a53`.
+- CI run `46790256645` passed. Its non-browser job passed lint, unit tests, rules tests, authorization tests, recovery drill, backend typecheck/tests and frontend/backend builds.
+- Quality Gate run `46790256555` passed both frontend/rules/browser-domain checks and trusted API typecheck/tests/build.
+- The targeted Playwright run completed with **9 passed** across desktop, tablet and mobile: existing role-acceptance flow (3), signed-out public HomeView sign-in flow (3), and authenticated UPSHIFT journey (3).
+- The authenticated journey covers profile creation, primary-goal activation, editing saved professional context, editing goal details, plan draft creation and reload/resume, explicit plan approval, first-action creation, accept/start transitions and evidence-backed completion.
+- The browser journey directly verifies the edited profession and goal description in Firestore after completion. Evidence remains labelled `user_reported`; no AI-generated facts or progress are introduced.
+- The signed-out application route intentionally renders the public HomeView, not TodayView. The Join QUIZARE action opens the sign-in modal; the responsive browser test verifies this actual route. TodayView also retains a defensive signed-out fallback and avoids private API calls when unauthenticated.
+- PR #8 has no outstanding review threads. The full Playwright suite has not yet run; it is the next release checkpoint.
 
 **Next steps, in order:**
-1. Review the final PR diff and acceptance evidence; confirm profile and goal edits are persisted and the saved plan resumes after reload.
-2. Close Increment B's remaining data-lifecycle gap: define and implement the Advancement export/deletion/retention policy before collecting broader user work records.
-3. Once review is clean, mark PR #8 ready and run the full Playwright suite plus all current-head quality gates.
-4. Merge only after every required check passes; then proceed to Increment C.
+1. Mark PR #8 ready for review and run the full Playwright suite plus all current-head quality gates.
+2. Merge only after every required check passes; verify the merge commit and update `main`.
+3. Complete the remaining Increment B data-lifecycle work in a follow-up: define and implement Advancement export, account deletion/cascade and retention rules before expanding the user cohort.
+4. Close any remaining user-facing goal lifecycle/progress-projection gaps, then begin Increment C — opportunity and offer core.
 
 The next product increment after Increment B is **Increment C — opportunity and offer core**: opportunity brief, research provenance, immutable offer versions, sample artifact metadata/reviews, user-led market-test records and feedback. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
 
