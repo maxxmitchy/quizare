@@ -220,10 +220,11 @@ export function buildAccountDataExport(
       progression: {
         accounts: progressionAccountProjection(uid, source.progressionAccount ?? null),
         ledger: project(uid, source.progressionLedger, "uid", [
-          "eventId", "source", "sourceId", "points", "reason", "createdAt", "createdAtMs",
+          "event", "pointsDelta", "sourceId", "ruleVersion", "createdAt",
         ]),
         milestones: project(uid, source.progressionMilestones, "uid", [
-          "milestoneId", "earnedAtMs", "createdAt", "createdAtMs",
+          "milestoneId", "title", "description", "threshold", "event",
+          "earnedFromQuizId", "earnedAt", "rulesetVersion",
         ]),
       },
       accountActivity: {
