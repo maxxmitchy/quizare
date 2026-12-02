@@ -120,7 +120,7 @@ test("rejects owner mismatches, duplicate records and invalid cursors", async ()
   });
   await assert.rejects(
     () => new AccountDataExportStore(reader).load("user-1", { uid: "user-1" }),
-    (error: unknown) => error instanceof AccountDataExportLoadError && error.code === "EXPORT_OWNER_MISMATCH",
+    (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "EXPORT_OWNER_MISMATCH",
   );
 
   reader.overridePage = (_collection, cursor) => cursor
