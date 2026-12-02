@@ -95,7 +95,7 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
     await page.getByLabel("What would you like to achieve?").fill("Develop a useful advisory service, test it with buyers");
     await page.getByLabel("Goal title").fill("Develop and test an operations advisory offer");
     await page.getByLabel("What is this goal about?").fill("Package existing operational experience into a scoped service and test buyer interest.");
-    await page.getByLabel("Desired outcome").fill("A clearly scoped service and documented feedback from prospective buyers.");
+    await page.getByLabel("Desired outcome").first().fill("A clearly scoped service and documented feedback from prospective buyers.");
     await page.getByRole("button", { name: "Save and activate goal" }).click();
 
     await expect(page.getByRole("button", { name: "Edit professional context" })).toBeVisible({ timeout: 20_000 });
@@ -217,7 +217,7 @@ test("an authenticated user can take an opportunity through research, offer, sam
 
     await workspace.getByLabel("Opportunity title").fill("Pharmacy stock reliability sprint");
     await workspace.getByLabel("Who has this problem?").fill("Independent community pharmacy owners");
-    await workspace.getByLabel("Problem").fill("Expiry and replenishment risks are difficult to prioritise.");
+    await workspace.getByLabel("Problem", { exact: true }).fill("Expiry and replenishment risks are difficult to prioritise.");
     await workspace.getByLabel("Desired outcome").fill("A reliable baseline and practical action plan.");
     await workspace.getByRole("button", { name: "Save opportunity" }).click();
     await expect(workspace.getByText("Opportunity saved.", { exact: false })).toBeVisible();
