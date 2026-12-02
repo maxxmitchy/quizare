@@ -89,6 +89,7 @@ const ownedCollections: readonly OwnedCollection[] = [
   { sourceKey: "progressionMilestones", collection: "progression_milestones", ownerField: "uid" },
   { sourceKey: "activity", collection: "audit_logs", ownerField: "actorId" },
   { sourceKey: "disputes", collection: "reward_disputes", ownerField: "submittedBy" },
+  { sourceKey: "notifications", collection: "notifications", ownerField: "userId" },
 ];
 
 export class AccountDataExportStore {
