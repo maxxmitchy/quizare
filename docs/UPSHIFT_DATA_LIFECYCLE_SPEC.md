@@ -311,6 +311,7 @@ The adapter reads `users/{uid}`, `advancement_profiles/{uid}` and `progression_a
 | `progression_ledger`, `progression_milestones` | `uid` |
 | `audit_logs` | `actorId` |
 | `reward_disputes` | `submittedBy` |
+| `notifications` | `userId` |
 
 Default page size is 250 (maximum 500); default page limit is 100 per collection (maximum 1,000). The reader uses a document-ID cursor and the store follows every continuation. A full final page is followed by an empty probe, avoiding ambiguity when the total record count is an exact multiple of the page size. Invalid pages/cursors, duplicate IDs, owner mismatches, read errors and page-limit exhaustion fail the whole load; no partial source is returned.
 
