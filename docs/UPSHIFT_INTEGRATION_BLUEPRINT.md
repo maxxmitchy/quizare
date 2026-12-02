@@ -2958,18 +2958,17 @@ The current delivery is PR #8: [Connect Today to persisted advancement work](htt
 - The combined Playwright invocation resolved the earlier emulator/webServer lifecycle problem.
 - The existing role-acceptance browser journey passed. The new UPSHIFT end-to-end journey passed on desktop but failed on tablet and mobile because the test asserted that the mobile navigation remained open after the sign-in CTA had closed it. This is a test assertion/interaction mismatch; the authenticated product flow has not yet been fully verified across responsive projects.
 - The mobile test now reopens the navigation before asserting the authenticated Sign out control.
-- Today now has an explicit signed-out state and avoids requesting private Advancement data when no user is authenticated. A responsive signed-out browser regression test verifies the sign-in entry point.
+- TodayView retains a defensive signed-out fallback and avoids requesting private Advancement data when no user is authenticated. The application routes signed-out visitors to the public HomeView; its Join QUIZARE action opens sign-in. The browser regression verifies that actual entry path across desktop, tablet and mobile.
 - The main browser journey reloads the browser after saving a plan draft and verifies the saved draft is restored before the user approves it.
 - CI run 46787718022 passed: the existing role-acceptance journey and the authenticated UPSHIFT journey both passed on desktop, tablet and mobile (six tests total). The signed-out Today test was not selected by the original grep expression; the draft workflow filter has now been expanded to include it.
-- Build now supports editing saved professional context and primary-goal details using the existing authenticated profile and goal-update API routes. The browser journey covers both edits before plan creation.
-- The latest editing, workflow-filter and corrected signed-out public-entry test are committed on PR #8; targeted verification is pending.
+- Build now supports editing saved professional context and primary-goal details using the existing authenticated profile and goal-update API routes. The browser journey covers both edits, reloads the saved plan draft, and verifies the edited profile and goal values directly in Firestore after the end-to-end journey.
+- The latest editing and corrected signed-out public-entry test are committed on PR #8. The Quality Gate passed on run 46789649324 and CI passed on run 46789649284. The full Playwright suite remains the next release checkpoint.
 
 **Next steps, in order:**
-1. Run the targeted role-acceptance and UPSHIFT browser journeys on the latest PR head, including the public HomeView sign-in journey and desktop/tablet/mobile authenticated flow.
-2. Fix any demonstrated product or test defects without weakening assertions.
-3. Review profile/goal lifecycle and saved-plan resume behaviour; close Increment B acceptance gaps including profile editing, goal lifecycle coverage, export/deletion policy and any missing progress projection.
-4. Once targeted journeys and code review are clean, mark PR #8 ready and run the full Playwright suite plus all current-head quality gates.
-5. Merge only after every required check passes; then proceed to Increment C.
+1. Review the final PR diff and acceptance evidence; confirm profile and goal edits are persisted and the saved plan resumes after reload.
+2. Close Increment B's remaining data-lifecycle gap: define and implement the Advancement export/deletion/retention policy before collecting broader user work records.
+3. Once review is clean, mark PR #8 ready and run the full Playwright suite plus all current-head quality gates.
+4. Merge only after every required check passes; then proceed to Increment C.
 
 The next product increment after Increment B is **Increment C — opportunity and offer core**: opportunity brief, research provenance, immutable offer versions, sample artifact metadata/reviews, user-led market-test records and feedback. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
 

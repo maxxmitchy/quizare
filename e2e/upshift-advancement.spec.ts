@@ -146,7 +146,9 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
     const plans = await db.collection("advancement_plans").where("uid", "==", actor.uid).get();
     const actions = await db.collection("advancement_actions").where("uid", "==", actor.uid).get();
     expect(profile.exists).toBe(true);
+    expect(profile.data()?.professionalIdentity.profession).toBe("Operations strategist");
     expect(goals.docs[0]?.data().status).toBe("active");
+    expect(goals.docs[0]?.data().description).toBe("Package operational experience into a scoped service, test buyer interest and refine from feedback.");
     expect(plans.docs[0]?.data().approvalStatus).toBe("approved");
     expect(actions.docs[0]?.data().status).toBe("completed");
     expect(actions.docs[0]?.data().completionEvidenceRefs[0]?.provenance).toBe("user_reported");
