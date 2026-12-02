@@ -14,6 +14,7 @@ export type AccountDeletionPreflightIssueCode =
   | "OPEN_DISPUTES_MUST_RESOLVE"
   | "DISPUTE_INVENTORY_UNKNOWN"
   | "FINANCIAL_OBLIGATIONS_MUST_RESOLVE"
+  | "WINNER_CLAIMS_MUST_RESOLVE"
   | "FINANCIAL_INVENTORY_UNKNOWN"
   | "PRIVATE_DATA_INVENTORY_INCOMPLETE"
   | "EXTERNAL_PROCESSOR_REVIEW_INCOMPLETE"
@@ -34,6 +35,8 @@ export type AccountDeletionPreflightEvidence = {
     complete: boolean;
     privateDataEnumerationComplete: boolean;
     externalProcessorsReviewed: boolean;
+    rewardFundingIdempotencyRecordCount: number | null;
+    payoutBeneficiaryRecordCount: number | null;
     legalHoldStatus: "CLEAR" | "HELD" | "UNKNOWN";
   };
   roles: {
@@ -54,6 +57,7 @@ export type AccountDeletionPreflightEvidence = {
     chargebackCount: number | null;
     unpaidRewardCount: number | null;
     pendingPayoutCount: number | null;
+    unresolvedWinnerClaimCount: number | null;
   };
 };
 
@@ -119,6 +123,7 @@ export function evaluateAccountDeletionPreflight(
     evidence.finance.chargebackCount,
     evidence.finance.unpaidRewardCount,
     evidence.finance.pendingPayoutCount,
+    evidence.finance.unresolvedWinnerClaimCount,
   ];
   const knownFinancialTotal = financialCounts.reduce<number>(
     (sum, value) => sum + (isKnownCount(value) ? value : 0),
@@ -129,6 +134,13 @@ export function evaluateAccountDeletionPreflight(
       code: "FINANCIAL_OBLIGATIONS_MUST_RESOLVE",
       disposition: "BLOCKER",
       count: knownFinancialTotal,
+    });
+  }
+  if (isKnownCount(evidence.finance.unresolvedWinnerClaimCount) && evidence.finance.unresolvedWinnerClaimCount > 0) {
+    issues.push({
+      code: "WINNER_CLAIMS_MUST_RESOLVE",
+      disposition: "BLOCKER",
+      count: evidence.finance.unresolvedWinnerClaimCount,
     });
   }
   if (financialCounts.some((value) => !isKnownCount(value))) {
