@@ -14,6 +14,8 @@ class FakeReader implements AccountDeletionPreflightReader {
   readonly documents = new Map<string, { id: string; data: Record<string, unknown> } | null>();
   readonly collections = new Map<string, Array<{ id: string; data: Record<string, unknown> }>>();
   readonly authPages: Array<{ users: UserRecord[]; pageToken?: string }> = [];
+  readonly subcollections = new Map<string, Array<{ id: string; data: Record<string, unknown> }>>();
+  readonly subcollectionCalls: Array<{ parentCollection: string; parentId: string; subcollection: string; ownerField: string; uid: string }> = [];
   readonly calls: Array<{ collection: string; ownerField: string; uid: string }> = [];
   failCollection: string | null = null;
   overridePage: ((collection: string, cursor: AccountDeletionInventoryCursor | null, pageSize: number) => AccountDeletionInventoryPage) | null = null;
@@ -27,6 +29,26 @@ class FakeReader implements AccountDeletionPreflightReader {
     if (this.failCollection === collection) throw new Error("inventory read failed");
     if (this.overridePage) return this.overridePage(collection, cursor, pageSize);
     const owned = (this.collections.get(collection) ?? []).filter((item) => item.data[ownerField] === uid).sort((a, b) => a.id.localeCompare(b.id));
+    const offset = cursor ? Number(cursor.token) : 0;
+    const records = owned.slice(offset, offset + pageSize);
+    const nextOffset = offset + records.length;
+    return { records, nextCursor: records.length === pageSize ? { id: records.at(-1)!.id, token: nextOffset } : null };
+  }
+
+  async getOwnedSubcollectionPage(
+    parentCollection: string,
+    parentId: string,
+    subcollection: string,
+    ownerField: string,
+    uid: string,
+    pageSize: number,
+    cursor: AccountDeletionInventoryCursor | null,
+  ) {
+    this.subcollectionCalls.push({ parentCollection, parentId, subcollection, ownerField, uid });
+    const key = `${parentCollection}/${parentId}/${subcollection}`;
+    const owned = (this.subcollections.get(key) ?? [])
+      .filter((item) => item.data[ownerField] === uid)
+      .sort((a, b) => a.id.localeCompare(b.id));
     const offset = cursor ? Number(cursor.token) : 0;
     const records = owned.slice(offset, offset + pageSize);
     const nextOffset = offset + records.length;
@@ -89,6 +111,57 @@ test("does not treat admin preview attempts as active participant attempts", asy
     authenticatedOwner: true, recentlyReauthenticated: true,
   });
   assert.equal(evidence.participation.activeAttemptCount, 1);
+});
+
+test("counts active funding attempts, pending refunds and unresolved winner payouts", async () => {
+  const reader = setup();
+  reader.collections.set("reward_funding", [
+    { id: "quiz-funding", data: { id: "quiz-funding", quizId: "quiz-funding", creatorId: "member-1", status: "PENDING", currentAttemptId: "attempt-open" } },
+  ]);
+  reader.subcollections.set("reward_funding/quiz-funding/attempts", [
+    { id: "attempt-open", data: { id: "attempt-open", quizId: "quiz-funding", creatorId: "member-1", status: "AWAITING_PAYMENT" } },
+  ]);
+  reader.collections.set("reward_refunds", [
+    { id: "quiz-refund", data: { quizId: "quiz-refund", creatorId: "member-1", status: "REFUND_PENDING" } },
+  ]);
+  reader.collections.set("reward_payouts", [
+    { id: "reward_payout_quiz-winner", data: { quizId: "quiz-winner", winnerUserId: "member-1", status: "PROCESSING" } },
+  ]);
+  reader.collections.set("reward_challenge_claims", [
+    { id: "quiz-winner", data: { quizId: "quiz-winner", confirmedWinnerUserId: "member-1", status: "CONFIRMED" } },
+  ]);
+  const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
+    authenticatedOwner: true, recentlyReauthenticated: true,
+  });
+  assert.deepEqual(evidence.finance, {
+    pendingFundingCount: 1,
+    pendingRefundCount: 1,
+    chargebackCount: null,
+    unpaidRewardCount: null,
+    pendingPayoutCount: 1,
+  });
+  assert.deepEqual(reader.subcollectionCalls, [{
+    parentCollection: "reward_funding", parentId: "quiz-funding",
+    subcollection: "attempts", ownerField: "creatorId", uid: "member-1",
+  }]);
+});
+
+test("keeps funding and payout counts unknown when nested attempts or winner claims do not reconcile", async () => {
+  const reader = setup();
+  reader.collections.set("reward_funding", [
+    { id: "quiz-funding", data: { quizId: "quiz-funding", creatorId: "member-1", status: "PENDING", currentAttemptId: "missing-attempt" } },
+  ]);
+  reader.collections.set("reward_payouts", [
+    { id: "reward_payout_quiz-winner", data: { quizId: "quiz-winner", winnerUserId: "member-1", status: "PAID" } },
+  ]);
+  reader.collections.set("reward_challenge_claims", [
+    { id: "quiz-winner", data: { quizId: "quiz-winner", confirmedWinnerUserId: "member-1", status: "CONFIRMED" } },
+  ]);
+  const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
+    authenticatedOwner: true, recentlyReauthenticated: true,
+  });
+  assert.equal(evidence.finance.pendingFundingCount, null);
+  assert.equal(evidence.finance.pendingPayoutCount, null);
 });
 
 test("detects the last administrator using all Firebase Auth pages", async () => {
