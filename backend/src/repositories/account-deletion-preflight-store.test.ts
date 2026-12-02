@@ -109,7 +109,7 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
   assert.deepEqual(evidence.participation, { activeAttemptCount: 1, openDisputeCount: 1 });
   assert.deepEqual(
     [...new Set(reader.calls.map((call) => call.collection))].sort(),
-    ["quiz_attempts", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds"],
+    ["fairplay_cases", "quiz_attempts", "quiz_invitations", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds"],
   );
   assert.equal(reader.calls.length, 16);
   assert.equal(evidence.inventory.complete, false);
