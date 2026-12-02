@@ -3034,11 +3034,11 @@ The next product increment after this data-lifecycle milestone remains **Increme
 
 The product must never look complete before its underlying state and journey actually work.
 
-### 32.5 Reward financial inventory extension — implementation in verification
+### 32.5 Reward financial inventory extension — verified
 
 **Branch:** `feat/upshift-data-lifecycle`  
 **PR:** [#9 — Account data lifecycle foundation](https://github.com/maxxmitchy/quizare/pull/9) (draft)  
-**Previous verified head:** `ba2c3c6851e571bcdddb5a578b6100d3a7b833a1`
+**Verified implementation head:** `0cc01dc43f27bdc9067a22f212a5231b40a11a56`
 
 The next financial-inventory slice extends the read-only deletion preflight to cover records that are directly owned by the account but were not represented by creator funding/refund/payout counts alone:
 
@@ -3055,7 +3055,7 @@ Tests added or extended:
 - `backend/src/account-deletion-preflight.emulator.test.ts` seeds real Firebase Auth/Firestore emulator records for funding parents, nested attempts, idempotency, refunds, confirmed payouts, private beneficiaries, provisional winner claims, attempts and disputes. It includes a second account to verify owner isolation and a future unknown status to verify fail-closed behaviour.
 - The emulator test is included in `npm run test:authz`.
 
-**Verification boundary:** the previous PR-head Quality Gate and CI both passed on `ba2c3c6`. The new commits are not yet verified. Do not mark this increment complete until the updated backend tests, Auth/Firestore emulator suite, frontend/rules checks, production builds and responsive browser checks pass on the exact latest head.
+**Exact-head verification (2 December 2026):** PR Quality Gate run [46981998627](https://github.com/maxxmitchy/quizare/actions/runs/46981998627) and PR CI run [46981998711](https://github.com/maxxmitchy/quizare/actions/runs/46981998711) both passed on `0cc01dc43f27bdc9067a22f212a5231b40a11a56`. The emulator-backed deletion-preflight test, Auth/Firestore authorization suite, backend unit/type/build checks, frontend/rules checks and targeted responsive Playwright journeys passed. The workflow skipped the full Playwright suite under its draft-PR policy; the targeted role and UPSHIFT journeys completed successfully.
 
 **Next steps after this slice verifies:**
 1. Reconcile the remaining notification, private-profile, legacy-payment, chargeback and external-processor inventory. Do not set `privateDataEnumerationComplete` or `externalProcessorsReviewed` true based only on the Reward Challenge review.
@@ -3076,6 +3076,6 @@ Tests now verify:
 - Exclusion of an unrecognised notification field.
 - The export store now covers 13 owner-scoped collections.
 
-**Verification boundary:** this notification increment is committed after the latest passing Quality Gate head and must be included in the next exact-head CI run. It does not add an export endpoint, archive storage, download delivery or expiry worker. FairPlay cases, quiz-preview records, role/security collections, private payout data, provider payloads and shared/platform-wide records remain excluded pending separate decisions. The export is still not complete or user-accessible.
+**Verification:** the notification increment is included in exact-head CI and Quality Gate runs [46981998711](https://github.com/maxxmitchy/quizare/actions/runs/46981998711) and [46981998627](https://github.com/maxxmitchy/quizare/actions/runs/46981998627), both successful on `0cc01dc43f27bdc9067a22f212a5231b40a11a56`. It does not add an export endpoint, archive storage, download delivery or expiry worker. FairPlay cases, quiz-preview records, role/security collections, private payout data, provider payloads and shared/platform-wide records remain excluded pending separate decisions. The export is still not complete or user-accessible.
 
 **Next steps:** finish the notification/private-profile and remaining ownership inventory, then add the remaining emulator failure-path cases. Only after those inventories and privacy/retention decisions are resolved should durable export/deletion operation persistence and access blocking be designed.
