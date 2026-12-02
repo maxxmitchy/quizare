@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.3  
+**Version:** 1.8.4  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -11,8 +11,8 @@
 
 | Baseline | Commit / result |
 |---|---|
-| Quizare main after UPSHIFT shell and Advancement backend merges | `4685b7b08016ddf3059917985ba6d8c1664e704e` |
-| Current persisted Today delivery | PR #8, `feat/upshift-today-persisted-journey` (draft; not merged) |
+| Quizare main after UPSHIFT shell and Advancement backend merges | `4685b7b08016ddf3059917985ba6d8c1664e704e` |\n| Quizare main after persisted Today/Build journey (PR #8) | `b8aacba1be4e2945c88be508158da6df901aa04f` |
+| Current persisted Today delivery | PR #8 merged to `main`; merge commit `b8aacba1be4e2945c88be508158da6df901aa04f` |
 | Quizare local quality baseline | Passed on 1 December 2026; see section 1.2 |
 
 This blueprint defines how the existing Quizare application evolves into UPSHIFT. It is the shared product and engineering authority for accepted decisions, proposed work, implementation progress and verification.
@@ -2320,7 +2320,7 @@ As of 1 December 2026, the following direction is accepted:
 | 2 Dec 2026 | Corrected the mobile sign-in journey to reopen the mobile menu before asserting the authenticated Sign out control. Added a defensive signed-out fallback inside Today and avoided private API calls without an authenticated user. The application intentionally routes signed-out visitors to the public HomeView, whose Join QUIZARE action opens sign-in. | Fixes committed; awaiting targeted browser verification |
 | 2 Dec 2026 | Verified PR #8 current head: non-browser CI passed, Quality Gate passed, and all six targeted role/UPSHIFT authenticated browser journeys passed across desktop, tablet and mobile (CI run 46787718022). The signed-out test initially targeted TodayView directly, but the actual application route intentionally renders public HomeView for signed-out visitors. This was a test expectation mismatch, not a broken sign-in flow; the regression test now exercises HomeView's Join QUIZARE action. | Authenticated responsive journeys verified; signed-out test pending |
 | 2 Dec 2026 | Added user-facing editing for saved professional context and primary-goal details, using existing authenticated profile PUT and goal PATCH endpoints. Expanded the browser journey to update both records before plan creation; added the signed-out public HomeView sign-in journey to the draft CI selection. | Implementation committed |
-| 2 Dec 2026 | Latest head passed CI run `46790256645` and Quality Gate run `46790256555`. All nine targeted Playwright tests passed across desktop, tablet and mobile. The authenticated journey also verifies the edited profile and goal values directly in Firestore. | Targeted release checks green; PR ready for full-suite checkpoint |
+| 2 Dec 2026 | Latest head passed CI run `46790256645` and Quality Gate run `46790256555`. All nine targeted Playwright tests passed across desktop, tablet and mobile. The authenticated journey also verifies the edited profile and goal values directly in Firestore. | Targeted release checks green; PR ready for full-suite checkpoint |\n| 2 Dec 2026 | Full CI run `46793309307` and Quality Gate run `46793309319` passed on PR #8 head `8e11bbd3c8ff0e234d55f98728a386e5fb4dd0d5`. The full Playwright suite exposed one stale signed-out Build heading assertion; the test was corrected to assert the private-workspace sign-in gate. | Full PR-head checks green |\n| 2 Dec 2026 | PR #8 merged to `main` as `b8aacba1be4e2945c88be508158da6df901aa04f`. Fresh main CI run `46794264851` and Quality Gate run `46794264932` both passed, including responsive Playwright, frontend/rules/authz, backend tests/typecheck and builds. | Merged and main-branch verified |\n| 2 Dec 2026 | Started `feat/upshift-data-lifecycle` from the verified main commit. Added `docs/UPSHIFT_DATA_LIFECYCLE_SPEC.md` with a first-pass Firestore/Auth inventory, export contract, deletion saga, retention framework, privacy/security controls and test/release gates. Exact retention durations and legal exceptions remain subject to privacy/legal approval. | Specification drafted; implementation not yet started |
 
 ### 22.8 Delegated planning authority
 
@@ -2941,11 +2941,11 @@ The industry-neutral application shell, route compatibility, advancement foundat
 
 Pharmacy-specific inventory analytics, templates, automated expiry/reorder logic, data imports and any operational integration remain gated on the pilot validation and professional/regulatory review.
 
-### 32.2 Immediate next engineering milestone
+### 32.2 Persisted Today/Build journey — completed
 
-**Completed:** the UPSHIFT shell/navigation foundation and the Advancement backend foundation are merged into `main` (PRs #6 and #7). The remaining work in Increment B is to verify and finish the user-facing persisted Today/Build journey.
+**Completed:** the UPSHIFT shell/navigation foundation, Advancement backend foundation and persisted Today/Build journey are merged into `main` (PRs #6, #7 and #8).
 
-The current delivery is PR #8: [Connect Today to persisted advancement work](https://github.com/maxxmitchy/quizare/pull/8). It adds:
+PR #8: [Connect Today to persisted advancement work](https://github.com/maxxmitchy/quizare/pull/8), merged as `b8aacba1be4e2945c88be508158da6df901aa04f`. It adds:
 - A separate authenticated, typed UPSHIFT API client.
 - Today rendered from the authenticated user's persisted profile, primary goal, approved plan, milestones and next action.
 - User-controlled accept/start/complete action transitions; completion requires an evidence reference labelled as user-reported.
@@ -2953,23 +2953,35 @@ The current delivery is PR #8: [Connect Today to persisted advancement work](htt
 - Resume of a saved plan draft.
 - A browser journey covering the full profile-to-evidenced-completion flow.
 
-**Current verification state (2 December 2026):**
-- PR #8 is open, ready for review and unmerged. Its latest implementation/test commits are being re-verified; do not merge until all current-head checks pass.
-- The targeted Playwright checkpoint passed **9/9** across desktop, tablet and mobile: role approval, signed-out public HomeView sign-in and authenticated UPSHIFT profile-to-evidenced-completion journeys.
-- Full-suite CI run `46791647633` exposed one repeated test-contract mismatch: `e2e/navigation.spec.ts` expected the obsolete public Build marketing heading on desktop, tablet and mobile. The implementation now correctly gates Build behind sign-in for signed-out visitors. The run had **46 passed, 3 failed, 2 skipped**; all three failures were the same assertion in the UPSHIFT navigation journey, not three separate application defects.
-- Corrected the navigation journey to assert the signed-out private-workspace gate and its explanatory copy, then continue to Coach. URL assertions were also simplified to explicit pathname polling to avoid fragile escaping.
-- Non-browser CI on the failed full-suite run passed lint, frontend tests, rules, authorization, recovery drill, backend typecheck/tests and builds. Quality Gate also passed on the previously verified head.
-- The full Playwright suite must be rerun on the corrected latest head. Any new failures must be isolated from the job logs and fixed without weakening product or security assertions.
-- Export, account deletion/cascade and retention remain Increment B follow-up requirements before broader user onboarding.
+**Verification (2 December 2026):**
+- PR-head CI run [46793309307](https://github.com/maxxmitchy/quizare/actions/runs/46793309307) passed.
+- PR-head Quality Gate run [46793309319](https://github.com/maxxmitchy/quizare/actions/runs/46793309319) passed.
+- Fresh main CI run [46794264851](https://github.com/maxxmitchy/quizare/actions/runs/46794264851) passed on merge commit `b8aacba1be4e2945c88be508158da6df901aa04f`.
+- Fresh main Quality Gate run [46794264932](https://github.com/maxxmitchy/quizare/actions/runs/46794264932) passed on the same merge commit.
+- Main verification includes responsive Playwright, frontend unit/rules/authz/recovery checks, backend tests/typecheck and production builds.
+
+### 32.3 Immediate next engineering milestone — account data lifecycle
+
+**Active branch:** `feat/upshift-data-lifecycle`, created from verified main commit `b8aacba1be4e2945c88be508158da6df901aa04f`.
+
+The initial specification is [UPSHIFT Account Data Lifecycle — Inventory and Implementation Specification](./UPSHIFT_DATA_LIFECYCLE_SPEC.md). It records:
+- A first-pass inventory of identity, profile, Advancement, quiz participation, progression, creator/governance, dispute, audit and financial records.
+- A versioned, owner-scoped export contract using allowlisted serializers rather than raw Firestore dumps.
+- A durable account-deletion saga that blocks access first, resolves shared/financial dependencies, deletes private records in bounded pages and verifies completion.
+- A retention framework that distinguishes private work, competition integrity, financial obligations, disputes, security logs, exports and backups.
+- Emulator, domain, security, retry and backup-restore tests and release gates.
+
+**Important implementation boundary:** do not indiscriminately cascade-delete shared quizzes, official results, financial ledgers, disputes, audit evidence or another participant's records. Resolve ownership and legal/financial dependencies first; preserve the minimum authoritative record and pseudonymise where permitted. No exact retention durations are to be hardcoded before privacy/legal review. The current repository does not show a configured Firebase Storage bucket/rules or a first-party evidence-file store; confirm external processors and production infrastructure before making an erasure claim.
 
 **Next steps, in order:**
-1. Run full Playwright and all required quality checks on the corrected current head.
-2. Inspect every failure by test name, browser profile and root cause; fix product defects or stale tests appropriately, then rerun.
-3. Merge PR #8 only after every required current-head check passes; verify the merge commit and update `main`.
-4. Complete Advancement export, account deletion/cascade and retention rules before expanding the user cohort.
-5. Close remaining user-facing goal lifecycle/progress-projection gaps, then begin Increment C — opportunity and offer core.
+1. Complete the collection/field ownership inventory, including all user-linked query fields, nested subcollections and financial dependency states.
+2. Define and test explicit export serializers for the user's own data, with strict exclusions for third-party data, answer keys, private moderation/security fields and raw bank credentials.
+3. Implement the export job lifecycle, secure download, expiry and cleanup.
+4. Implement deletion preflight and blockers (administrator roles, authored/published quizzes, active attempts, open disputes/appeals and unsettled financial obligations).
+5. Implement the durable deletion saga, owner-scoped recursive deletion, shared-record anonymisation/transfer and post-delete verification.
+6. Add configurable retention jobs and backup-restore tombstone replay only after the retention schedule and legal holds are approved.
+7. Run full CI, rules, authz, recovery and browser suites on the release head; do not enable broad account deletion until all gates pass.
 
-The next product increment after Increment B is **Increment C — opportunity and offer core**: opportunity brief, research provenance, immutable offer versions, sample artifact metadata/reviews, user-led market-test records and feedback. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
+The next product increment after this data-lifecycle milestone is **Increment C — opportunity and offer core**: opportunity brief, research provenance, immutable offer versions, sample artifact metadata/reviews, user-led market-test records and feedback. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
 
 The product must never look complete before its underlying state and journey actually work.
-
