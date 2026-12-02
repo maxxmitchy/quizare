@@ -40,6 +40,14 @@ test("opportunity-to-evidence journey persists owner-scoped research, immutable 
     summary: "The owner described recurring expiry review challenges.",
     findings: ["Expiry checks are manual"], limitations: ["One interview only"],
   });
+  const foreignOpportunity = await store.create(other, {
+    title: "Foreign opportunity", audience: "Other pharmacy owners",
+    problem: "A separate owner problem.", desiredOutcome: "A separate outcome.",
+  });
+  const foreignResearch = await store.addResearch(other, foreignOpportunity.id, {
+    sourceType: "customer_interview", title: "Foreign interview", capturedAtMs: 1_799_999_000_000,
+    summary: "Research owned by another account.", findings: ["A foreign finding"], limitations: ["Not this user's evidence"],
+  });
   const offerInput = {
     buyer: "Independent community pharmacy owner", problem: "Expiry exposure is hard to see early.",
     outcome: "A baseline and prioritised improvement plan.", scope: "Review consented SKU-level inventory and sales data.",
@@ -48,10 +56,17 @@ test("opportunity-to-evidence journey persists owner-scoped research, immutable 
     pricingHypothesis: { basis: "To be tested with buyers", assumptions: ["Data quality affects effort"] },
     proofReferences: [research.id],
   };
+  await assert.rejects(() => store.createOfferVersion(owner, opportunity.id, { ...offerInput, proofReferences: [foreignResearch.id] }),
+    (error: unknown) => error instanceof OpportunityStoreError && error.code === "EVIDENCE_REFERENCE_NOT_FOUND");
   const offerV1 = await store.createOfferVersion(owner, opportunity.id, offerInput);
   const offerV2 = await store.createOfferVersion(owner, opportunity.id, { ...offerInput, outcome: "An updated baseline and action plan." });
   assert.equal(offerV1.version, 1); assert.equal(offerV2.version, 2);
   assert.equal((await adminDb.collection("upshift_offer_versions").doc(offerV1.id).get()).data()?.outcome, offerInput.outcome);
+  await assert.rejects(() => store.createArtifact(owner, opportunity.id, {
+    offerVersionId: offerV2.id, title: "Foreign-reference sample", kind: "sample",
+    summary: "An illustrative report generated from invented data.",
+    content: "Synthetic example with a foreign research reference that must be rejected.", evidenceReferences: [foreignResearch.id],
+  }), (error: unknown) => error instanceof OpportunityStoreError && error.code === "EVIDENCE_REFERENCE_NOT_FOUND");
   const artifact = await store.createArtifact(owner, opportunity.id, {
     offerVersionId: offerV2.id, title: "Synthetic sample stock report", kind: "sample",
     summary: "An illustrative report generated from invented data.",
