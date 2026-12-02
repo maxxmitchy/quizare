@@ -66,6 +66,10 @@ test("exports only allowlisted records owned by the authenticated account", () =
         status: "OPEN", evidenceReferences: ["private-storage-ref"], decision: { note: "internal reviewer note" },
       },
     }],
+    notifications: [
+      { id: "notification-own", data: { userId: "user-1", title: "Competition updated", body: "Your competition has new questions.", read: false, createdAt: 100, internalToken: "never" } },
+      { id: "notification-other", data: { userId: "user-2", title: "Other account notification" } },
+    ],
   }, 1234);
 
   assert.equal(result.schemaVersion, 1);
@@ -91,6 +95,11 @@ test("exports only allowlisted records owned by the authenticated account", () =
   assert.equal("summary" in result.data.accountActivity.entries[0]!, false);
   assert.equal("evidenceReferences" in result.data.disputes.submissions[0]!, false);
   assert.equal("decision" in result.data.disputes.submissions[0]!, false);
+  assert.deepEqual(result.data.notifications.items, [{
+    id: "notification-own", title: "Competition updated",
+    body: "Your competition has new questions.", read: false, createdAt: 100,
+  }]);
+  assert.equal("internalToken" in result.data.notifications.items[0]!, false);
   assert.equal("admin" in (result.profile ?? {}), false);
 });
 
