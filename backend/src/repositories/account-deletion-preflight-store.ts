@@ -272,6 +272,44 @@ export class AccountDeletionPreflightStore {
       attempts: await this.readAllOwnedSubcollection("reward_funding", record.id, "attempts", "creatorId", uid),
     })));
     const fundingAttemptsByQuizId = new Map(fundingAttemptsByQuiz.map((entry) => [entry.quizId, entry]));
+    const participantAttemptsById = new Map(attempts.map((attempt) => [attempt.id, attempt]));
+    const winnerRewardRecords = await Promise.all(winnerClaims.map(async (claim) => {
+      const quizId = String(claim.data.quizId ?? claim.id);
+      const [quiz, fundingRecord] = await Promise.all([
+        this.reader.getDocument("quizzes", quizId),
+        this.reader.getDocument("reward_funding", quizId),
+      ]);
+      return { claim, quiz, fundingRecord };
+    }));
+    for (const entry of winnerRewardRecords) {
+      const claim = entry.claim.data;
+      const quizId = String(claim.quizId ?? entry.claim.id);
+      const reward = entry.quiz?.data.rewardChallenge;
+      const status = String(claim.status ?? "");
+      const expectedRewardStatus = status === "RESERVED" || status === "AWAITING_REVIEW"
+        ? "WINNER_PENDING_VERIFICATION"
+        : status === "CONFIRMED" ? "AWARDED" : status === "SETTLED" ? "PAID" : null;
+      const winnerId = status === "CONFIRMED" || status === "SETTLED"
+        ? claim.confirmedWinnerUserId : claim.provisionalWinnerUserId;
+      const winnerAttemptId = status === "CONFIRMED" || status === "SETTLED"
+        ? claim.confirmedWinnerAttemptId : claim.provisionalWinnerAttemptId;
+      const winnerAttempt = typeof winnerAttemptId === "string"
+        ? participantAttemptsById.get(winnerAttemptId) : null;
+      const fundingRecord = entry.fundingRecord?.data;
+      if (!entry.quiz || entry.quiz.id !== quizId || entry.quiz.data.challengeType !== "REWARD"
+        || typeof entry.quiz.data.creatorId !== "string" || !isRecord(reward)
+        || !entry.fundingRecord || fundingRecord?.quizId !== quizId
+        || fundingRecord.creatorId !== entry.quiz.data.creatorId || fundingRecord.status !== "VERIFIED"
+        || reward.fundingStatus !== "VERIFIED" || reward.status !== expectedRewardStatus
+        || !Number.isSafeInteger(claim.amountMinor) || claim.amountMinor !== reward.amountMinor
+        || claim.amountMinor !== fundingRecord.amountMinor || claim.currency !== reward.currency
+        || claim.currency !== fundingRecord.currency || !winnerId || !winnerAttempt
+        || winnerAttempt.data.userId !== uid || winnerAttempt.data.quizId !== quizId
+        || winnerAttempt.data.status !== "VERIFIED") {
+        winnerClaimInventoryConsistent = false;
+        break;
+      }
+    }
     let rewardFundingIdempotencyRecordCount: number | null = fundingIdempotencyRecords.length;
     for (const record of fundingIdempotencyRecords) {
       const quizId = typeof record.data.quizId === "string" ? record.data.quizId : "";
