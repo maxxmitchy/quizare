@@ -239,7 +239,7 @@ test("an authenticated user can take an opportunity through research, offer, sam
 
     await workspace.getByRole("button", { name: "Samples & review" }).click();
     await workspace.getByLabel("Artifact title").fill("Synthetic sample stock report");
-    await workspace.getByLabel("Summary").nth(1).fill("A representative report built from invented sample data.");
+    await workspace.getByLabel("Summary").fill("A representative report built from invented sample data.");
     await workspace.getByLabel("Sample content").fill("SAMPLE DATA ONLY\nSKU-A: expiry in 30 days; proposed action: review stock rotation.\nSKU-B: low movement; proposed action: assess replenishment quantity.");
     await workspace.getByRole("button", { name: "Save private sample" }).click();
     await expect(workspace.getByText("Sample content saved privately", { exact: false })).toBeVisible();
