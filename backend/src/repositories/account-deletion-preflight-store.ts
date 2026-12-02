@@ -222,10 +222,19 @@ export class AccountDeletionPreflightStore {
       this.reader.getDocument("role_assignments", uid),
       this.readAuthUsers(uid),
     ]);
+    const quizzesById = new Map(quizzes.map((quiz) => [quiz.id, quiz]));
+    const fundingByQuiz = new Map(funding.map((record) => [
+      String(record.data.quizId ?? record.id), record,
+    ]));
+    const refundsByQuiz = new Map(refunds.map((record) => [
+      String(record.data.quizId ?? record.id), record,
+    ]));
     const creatorRewardRecords = await Promise.all(quizzes
       .filter((quiz) => quiz.data.challengeType === "REWARD")
       .map(async (quiz) => ({
         quiz,
+        funding: fundingByQuiz.get(quiz.id) ?? null,
+        refund: refundsByQuiz.get(quiz.id) ?? null,
         claim: await this.reader.getDocument("reward_challenge_claims", quiz.id),
         payout: await this.reader.getDocument("reward_payouts", `reward_payout_${quiz.id}`),
       })));
@@ -283,6 +292,17 @@ export class AccountDeletionPreflightStore {
         pendingFundingCount = null;
         break;
       }
+      const parentQuiz = quizzesById.get(entry.quizId);
+      const reward = parentQuiz?.data.rewardChallenge;
+      if (!parentQuiz || parentQuiz.data.challengeType !== "REWARD" || !isRecord(reward)
+        || entry.parent.data.quizId !== entry.quizId || entry.parent.data.creatorId !== uid
+        || reward.fundingStatus !== parentStatus
+        || !Number.isSafeInteger(entry.parent.data.amountMinor)
+        || entry.parent.data.amountMinor !== reward.amountMinor
+        || entry.parent.data.currency !== reward.currency) {
+        pendingFundingCount = null;
+        break;
+      }
       const currentAttemptId = entry.parent.data.currentAttemptId;
       const activeAttempts = entry.attempts.filter((attempt) => {
         const status = attempt.data.status;
@@ -290,7 +310,9 @@ export class AccountDeletionPreflightStore {
           && ["CREATED", "CHECKOUT_CREATED", "AWAITING_PAYMENT", "RECONCILIATION_REQUIRED"].includes(status);
       });
       for (const attempt of entry.attempts) {
-        if (typeof attempt.data.status !== "string" || !FUNDING_ATTEMPT_KNOWN_STATUSES.has(attempt.data.status)) {
+        if (typeof attempt.data.status !== "string" || !FUNDING_ATTEMPT_KNOWN_STATUSES.has(attempt.data.status)
+          || attempt.data.quizId !== entry.quizId || attempt.data.creatorId !== uid
+          || (attempt.data.id !== undefined && attempt.data.id !== attempt.id)) {
           pendingFundingCount = null;
           break;
         }
@@ -322,23 +344,53 @@ export class AccountDeletionPreflightStore {
     }
 
     let pendingRefundCount: number | null = 0;
-    const fundingByQuiz = new Map(funding.map((record) => [
-      String(record.data.quizId ?? record.id), record,
-    ]));
     for (const refund of refunds) {
       const status = refund.data.status;
-      if (typeof status !== "string" || !REFUND_KNOWN_STATUSES.has(status)) {
+      const quizId = typeof refund.data.quizId === "string" ? refund.data.quizId : "";
+      const fundingRecord = fundingByQuiz.get(quizId);
+      const quiz = quizzesById.get(quizId);
+      const reward = quiz?.data.rewardChallenge;
+      if (!quiz || quiz.data.challengeType !== "REWARD" || !isRecord(reward)
+        || refund.data.creatorId !== uid || !quizId || !fundingRecord
+        || fundingRecord.data.quizId !== quizId || fundingRecord.data.creatorId !== uid
+        || refund.data.originalProviderReference !== fundingRecord.data.providerReference
+        || refund.data.amountMinor !== fundingRecord.data.amountMinor
+        || refund.data.currency !== fundingRecord.data.currency
+        || refund.data.provider !== fundingRecord.data.provider
+        || typeof status !== "string" || !REFUND_KNOWN_STATUSES.has(status)) {
         pendingRefundCount = null;
         break;
       }
-      const fundingRecord = fundingByQuiz.get(String(refund.data.quizId ?? refund.id));
       if (status === "REFUNDED") {
-        if (!fundingRecord || fundingRecord.data.status !== "REFUNDED") {
+        if (fundingRecord.data.status !== "REFUNDED"
+          || reward.status !== "REFUNDED" || reward.fundingStatus !== "REFUNDED") {
           pendingRefundCount = null;
           break;
         }
       } else {
+        const expectedFundingStatus = status === "PENDING" || status === "REFUND_PENDING"
+          ? "REFUND_PENDING" : "RECONCILIATION_REQUIRED";
+        if (fundingRecord.data.status !== expectedFundingStatus
+          || reward.status !== "REFUND_PENDING"
+          || reward.fundingStatus !== expectedFundingStatus) {
+          pendingRefundCount = null;
+          break;
+        }
         pendingRefundCount += 1;
+      }
+    }
+    for (const [quizId, fundingRecord] of fundingByQuiz) {
+      if (pendingRefundCount === null) break;
+      const reward = quizzesById.get(quizId)?.data.rewardChallenge;
+      const refund = refundsByQuiz.get(quizId);
+      if (["REFUND_PENDING", "REFUNDED"].includes(String(fundingRecord.data.status))) {
+        if (!refund || !isRecord(reward)
+          || (fundingRecord.data.status === "REFUNDED"
+            ? reward.status !== "REFUNDED" || reward.fundingStatus !== "REFUNDED"
+            : reward.status !== "REFUND_PENDING" || reward.fundingStatus !== fundingRecord.data.status)) {
+          pendingRefundCount = null;
+          break;
+        }
       }
     }
 
@@ -356,7 +408,10 @@ export class AccountDeletionPreflightStore {
       }
       payoutQuizIds.add(quizId);
       const claim = claimsByQuiz.get(quizId);
-      if (!claim || claim.data.confirmedWinnerUserId !== uid
+      if (!claim || claim.data.quizId !== quizId || claim.data.confirmedWinnerUserId !== uid
+        || typeof claim.data.confirmedWinnerAttemptId !== "string" || !claim.data.confirmedWinnerAttemptId
+        || payout.data.claimId !== claim.id
+        || payout.data.amountMinor !== claim.data.amountMinor || payout.data.currency !== claim.data.currency
         || typeof claim.data.status !== "string" || !CLAIM_KNOWN_STATUSES.has(claim.data.status)) {
         pendingPayoutCount = null;
         break;
@@ -404,6 +459,15 @@ export class AccountDeletionPreflightStore {
       }
       const claim = entry.claim?.data;
       const payout = entry.payout?.data;
+      const fundingRecord = entry.funding?.data;
+      if (!fundingRecord || fundingRecord.quizId !== entry.quiz.id
+        || fundingRecord.creatorId !== uid || fundingRecord.status !== "VERIFIED"
+        || fundingRecord.amountMinor !== reward.amountMinor
+        || fundingRecord.currency !== reward.currency
+        || reward.fundingStatus !== "VERIFIED") {
+        unpaidRewardCount = null;
+        break;
+      }
       if (!claim) {
         if (["WINNER_PENDING_VERIFICATION", "AWARDED", "PAID"].includes(challengeStatus)) {
           unpaidRewardCount = null;
@@ -411,13 +475,15 @@ export class AccountDeletionPreflightStore {
         }
         continue;
       }
-      if (claim.quizId !== entry.quiz.id || typeof claim.status !== "string"
-        || !CLAIM_KNOWN_STATUSES.has(claim.status)) {
+      if (entry.claim?.id !== entry.quiz.id || claim.quizId !== entry.quiz.id
+        || claim.amountMinor !== reward.amountMinor || claim.currency !== reward.currency
+        || typeof claim.status !== "string" || !CLAIM_KNOWN_STATUSES.has(claim.status)) {
         unpaidRewardCount = null;
         break;
       }
       if (claim.status === "CONFIRMED") {
-        if (typeof claim.confirmedWinnerUserId !== "string" || !claim.confirmedWinnerUserId) {
+        if (typeof claim.confirmedWinnerUserId !== "string" || !claim.confirmedWinnerUserId
+          || typeof claim.confirmedWinnerAttemptId !== "string" || !claim.confirmedWinnerAttemptId) {
           unpaidRewardCount = null;
           break;
         }
@@ -425,7 +491,9 @@ export class AccountDeletionPreflightStore {
           unpaidRewardCount += 1;
           continue;
         }
-        if (payout.quizId !== entry.quiz.id || payout.winnerUserId !== claim.confirmedWinnerUserId
+        if (payout.quizId !== entry.quiz.id || payout.claimId !== entry.claim.id
+          || payout.winnerUserId !== claim.confirmedWinnerUserId
+          || payout.amountMinor !== claim.amountMinor || payout.currency !== claim.currency
           || typeof payout.status !== "string" || !PAYOUT_KNOWN_STATUSES.has(payout.status)) {
           unpaidRewardCount = null;
           break;
@@ -437,12 +505,14 @@ export class AccountDeletionPreflightStore {
           break;
         }
       } else if (claim.status === "SETTLED") {
-        if (!payout || payout.quizId !== entry.quiz.id
-          || payout.winnerUserId !== claim.confirmedWinnerUserId || payout.status !== "PAID") {
+        if (!payout || payout.quizId !== entry.quiz.id || payout.claimId !== entry.claim.id
+          || payout.winnerUserId !== claim.confirmedWinnerUserId
+          || payout.amountMinor !== claim.amountMinor || payout.currency !== claim.currency
+          || payout.status !== "PAID" || challengeStatus !== "PAID") {
           unpaidRewardCount = null;
           break;
         }
-      } else if (["WINNER_PENDING_VERIFICATION", "AWARDED", "PAID"].includes(challengeStatus)) {
+      } else if (["AWARDED", "PAID"].includes(challengeStatus)) {
         unpaidRewardCount = null;
         break;
       }
