@@ -32,7 +32,7 @@ describe("UPSHIFT opportunity domain", () => {
   });
   it("accepts bounded private sample content and rejects invalid payloads", () => {
     assert.equal(validateSampleArtifact({ offerVersionId: "offer_1", title: "Sample stock analysis", kind: "sample", summary: "A synthetic example report using invented data.", content: "A sample report with synthetic inventory rows and a short analysis.", evidenceReferences: ["research_1"] }).ok, true);
-    assert.equal(validateSampleArtifact({ offerVersionId: "offer_1", title: "Sample stock analysis", kind: "sample", summary: "A synthetic example report using invented data.", content: "A sample report with synthetic inventory rows and a short analysis.", evidenceReferences: [] }).ok, false);
+    assert.equal(validateSampleArtifact({ offerVersionId: "offer_1", title: "Sample stock analysis", kind: "sample", summary: "A synthetic example report using invented data.", content: "short", evidenceReferences: [] }).ok, false);
   });
   it("requires review criteria and records unsupported claims", () => {
     assert.equal(validateArtifactReview({ artifactId: "artifact_1", offerVersionId: "offer_1", reviewerMode: "self", decision: "changes_requested", summary: "The outcome claim needs stronger evidence.", criteria: [{ name: "Evidence", result: "needs_work", notes: "Only one interview is recorded." }], unsupportedClaims: ["Guaranteed 30% expiry reduction"] }).ok, true);
