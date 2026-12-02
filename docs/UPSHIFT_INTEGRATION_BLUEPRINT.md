@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.7  
+**Version:** 1.8.8  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3079,3 +3079,19 @@ Tests now verify:
 **Verification:** the notification increment is included in exact-head CI and Quality Gate runs [46981998711](https://github.com/maxxmitchy/quizare/actions/runs/46981998711) and [46981998627](https://github.com/maxxmitchy/quizare/actions/runs/46981998627), both successful on `0cc01dc43f27bdc9067a22f212a5231b40a11a56`. It does not add an export endpoint, archive storage, download delivery or expiry worker. FairPlay cases, quiz-preview records, role/security collections, private payout data, provider payloads and shared/platform-wide records remain excluded pending separate decisions. The export is still not complete or user-accessible.
 
 **Next steps:** finish the notification/private-profile and remaining ownership inventory, then add the remaining emulator failure-path cases. Only after those inventories and privacy/retention decisions are resolved should durable export/deletion operation persistence and access blocking be designed.
+
+
+### 32.7 Account export — legacy transaction history and remaining privacy boundaries
+
+The next source review confirmed the legacy `transactions` collection has a direct participant owner field (`userId`) and a narrow Firestore-rule schema. The version-1 export source now reads this collection with bounded owner-scoped pagination and projects only the transaction ID, quiz ID, provider, amount in minor currency units, currency, lifecycle status and timestamps. It excludes the idempotency key and all unknown fields. This is legacy quiz-entry transaction history; it does not replace the separately reconciled Reward Challenge ledgers or establish a complete payment-provider/chargeback inventory.
+
+The export loader now covers **14 confirmed owner-scoped top-level collections**. Domain and repository tests cover the allowlisted projection, foreign-owner exclusion and loader ownership query.
+
+The same review confirmed the following exclusions and follow-up decisions:
+
+- `users/{uid}/private/{docId}` is owner-readable under Firestore rules and allows `email`, `phone` and `payoutBankSummary`. The payout summary is potentially sensitive financial data; its production shape and masking requirements have not been verified. It remains outside the export until a field-level projection and restricted-data policy are approved.
+- `fairplay_cases` is written with `userId`, but contains risk scores, integrity signals and review status. These are restricted competition-integrity records, not ordinary learning history. The export must not reveal raw risk signals, reviewer notes or internal evidence. A separate policy must define whether the account holder receives a minimal case status or their own submitted statement.
+- `quiz_invitations` is creator-owned through `creatorId`, but represents shared workflow state and may contain invitation secrets. It is not treated as a participant-owned export record.
+- The inspected rules and route paths do not establish a complete chargeback collection or complete external-processor inventory. Chargeback and processor-review evidence must remain unknown until the actual schemas, provider APIs/dashboards and production records are reconciled.
+
+**Current branch:** `feat/upshift-legacy-transaction-export`, based on the verified PR #9 implementation branch. This is follow-up work, not a merge of PR #9 and not an activation of export or deletion endpoints. The remaining private-profile, FairPlay, invitation and external financial inventories, plus emulator failure-path coverage and privacy/legal decisions, remain on the implementation sequence.
