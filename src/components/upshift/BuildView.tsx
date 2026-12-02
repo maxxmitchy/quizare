@@ -325,8 +325,6 @@ export const BuildView: React.FC = () => {
             </div>
           </section>
 
-          <OpportunityWorkspace />
-
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="flex items-center gap-2 text-xs text-neutral-500"><ShieldCheck className="h-4 w-4" /> Private to your account · You can edit this later</p>
             <button type="submit" disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save and activate goal"} <ArrowRight className="h-4 w-4" /></button>
@@ -436,6 +434,7 @@ export const BuildView: React.FC = () => {
           </div>
         </div>
       )}
+      <OpportunityWorkspace />
     </main>
   );
 };
