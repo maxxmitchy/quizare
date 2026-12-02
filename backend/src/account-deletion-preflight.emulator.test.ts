@@ -79,6 +79,13 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
   cleanupRefs.push(privateProfile);
   const fairPlayCase = trackedDocument("fairplay_cases", `fairplay_${suffix}`);
   const creatorInvitation = trackedDocument("quiz_invitations", `invitation_${suffix}`);
+  const opportunityBrief = trackedDocument("upshift_opportunities", `opportunity_${suffix}`);
+  const opportunityResearch = trackedDocument("upshift_research_evidence", `research_${suffix}`);
+  const opportunityOffer = trackedDocument("upshift_offer_versions", `offer_${suffix}`);
+  const opportunityArtifact = trackedDocument("upshift_sample_artifacts", `artifact_${suffix}`);
+  const opportunityReview = trackedDocument("upshift_artifact_reviews", `review_${suffix}`);
+  const opportunityMarketTest = trackedDocument("upshift_market_tests", `market_test_${suffix}`);
+  const opportunityFeedback = trackedDocument("upshift_market_feedback", `feedback_${suffix}`);
 
   await Promise.all([
     fundingQuiz.set({
@@ -153,6 +160,13 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
     privateProfile.set({ uid: ownerId, email: "owner@example.test", phone: "+2348000000000", payoutBankSummary: "Sensitive summary" }),
     fairPlayCase.set({ userId: ownerId, quizId: refundQuizId, riskScore: 88, signalDescription: "restricted", reviewStatus: "OPEN" }),
     creatorInvitation.set({ creatorId: ownerId, quizId: refundQuizId, invitationSecret: "must-not-be-returned" }),
+    opportunityBrief.set({ uid: ownerId, title: "Private opportunity", problem: "A user-owned problem" }),
+    opportunityResearch.set({ uid: ownerId, opportunityId: opportunityBrief.id, title: "Private research" }),
+    opportunityOffer.set({ uid: ownerId, opportunityId: opportunityBrief.id, version: 1 }),
+    opportunityArtifact.set({ uid: ownerId, opportunityId: opportunityBrief.id, content: "Private sample" }),
+    opportunityReview.set({ uid: ownerId, opportunityId: opportunityBrief.id, decision: "accepted" }),
+    opportunityMarketTest.set({ uid: ownerId, opportunityId: opportunityBrief.id, status: "planned" }),
+    opportunityFeedback.set({ uid: ownerId, opportunityId: opportunityBrief.id, feedbackType: "positive" }),
   ]);
   await funding.collection("attempts").doc(fundingAttemptId).set({
     id: fundingAttemptId, quizId: fundingQuizId, creatorId: ownerId, status: "AWAITING_PAYMENT",
@@ -178,6 +192,13 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
   assert.equal(evidence.inventory.privateProfileRecordCount, 1);
   assert.equal(evidence.inventory.fairPlayCaseRecordCount, 1);
   assert.equal(evidence.inventory.creatorInvitationRecordCount, 1);
+  assert.equal(evidence.inventory.opportunityBriefRecordCount, 1);
+  assert.equal(evidence.inventory.opportunityResearchRecordCount, 1);
+  assert.equal(evidence.inventory.opportunityOfferVersionRecordCount, 1);
+  assert.equal(evidence.inventory.opportunityArtifactRecordCount, 1);
+  assert.equal(evidence.inventory.opportunityReviewRecordCount, 1);
+  assert.equal(evidence.inventory.opportunityMarketTestRecordCount, 1);
+  assert.equal(evidence.inventory.opportunityFeedbackRecordCount, 1);
   assert.equal(evidence.inventory.complete, false);
   assert.equal(evidence.inventory.privateDataEnumerationComplete, false);
 
