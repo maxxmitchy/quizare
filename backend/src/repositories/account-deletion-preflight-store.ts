@@ -450,10 +450,9 @@ export class AccountDeletionPreflightStore {
 
     let unpaidRewardCount: number | null = 0;
     for (const entry of creatorRewardRecords) {
-      const challengeStatus = entry.quiz.data.rewardChallenge && isRecord(entry.quiz.data.rewardChallenge)
-        ? entry.quiz.data.rewardChallenge.status
-        : null;
-      if (typeof challengeStatus !== "string" || !REWARD_CHALLENGE_KNOWN_STATUSES.has(challengeStatus)) {
+      const reward = isRecord(entry.quiz.data.rewardChallenge) ? entry.quiz.data.rewardChallenge : null;
+      const challengeStatus = reward?.status;
+      if (!reward || typeof challengeStatus !== "string" || !REWARD_CHALLENGE_KNOWN_STATUSES.has(challengeStatus)) {
         unpaidRewardCount = null;
         break;
       }
