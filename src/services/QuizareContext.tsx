@@ -435,6 +435,16 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     }
     const targetQuizId = quizId ?? (view === 'quiz-details' || view === 'live-arena' || view === 'results' ? selectedQuizId : '');
+    // Every explicit administrator preview entry starts a new isolated preview.
+    // Clearing at the navigation boundary is reliable for both browser Back and
+    // in-app exits, and avoids carrying a stale attempt ID into a new session.
+    if (view === 'live-arena' && currentUser?.roles.includes('ADMIN') && targetQuizId) {
+      try {
+        window.sessionStorage.removeItem(`quizare:preview-session:${targetQuizId}`);
+      } catch {
+        // Storage may be unavailable in restricted browser contexts.
+      }
+    }
     const nextUrl = buildRoute(view, targetQuizId);
     if (window.location.pathname + window.location.search !== nextUrl) {
       window.history.pushState({ quizare: true }, '', nextUrl);
