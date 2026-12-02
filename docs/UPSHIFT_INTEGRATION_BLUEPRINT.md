@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.3  
+**Version:** 1.8.7  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -12,7 +12,8 @@
 | Baseline | Commit / result |
 |---|---|
 | Quizare main after UPSHIFT shell and Advancement backend merges | `4685b7b08016ddf3059917985ba6d8c1664e704e` |
-| Current persisted Today delivery | PR #8, `feat/upshift-today-persisted-journey` (draft; not merged) |
+| Quizare main after persisted Today/Build journey (PR #8) | `b8aacba1be4e2945c88be508158da6df901aa04f` |
+| Current persisted Today delivery | PR #8 merged to `main`; merge commit `b8aacba1be4e2945c88be508158da6df901aa04f` |
 | Quizare local quality baseline | Passed on 1 December 2026; see section 1.2 |
 
 This blueprint defines how the existing Quizare application evolves into UPSHIFT. It is the shared product and engineering authority for accepted decisions, proposed work, implementation progress and verification.
@@ -2321,6 +2322,9 @@ As of 1 December 2026, the following direction is accepted:
 | 2 Dec 2026 | Verified PR #8 current head: non-browser CI passed, Quality Gate passed, and all six targeted role/UPSHIFT authenticated browser journeys passed across desktop, tablet and mobile (CI run 46787718022). The signed-out test initially targeted TodayView directly, but the actual application route intentionally renders public HomeView for signed-out visitors. This was a test expectation mismatch, not a broken sign-in flow; the regression test now exercises HomeView's Join QUIZARE action. | Authenticated responsive journeys verified; signed-out test pending |
 | 2 Dec 2026 | Added user-facing editing for saved professional context and primary-goal details, using existing authenticated profile PUT and goal PATCH endpoints. Expanded the browser journey to update both records before plan creation; added the signed-out public HomeView sign-in journey to the draft CI selection. | Implementation committed |
 | 2 Dec 2026 | Latest head passed CI run `46790256645` and Quality Gate run `46790256555`. All nine targeted Playwright tests passed across desktop, tablet and mobile. The authenticated journey also verifies the edited profile and goal values directly in Firestore. | Targeted release checks green; PR ready for full-suite checkpoint |
+| 2 Dec 2026 | Full CI run `46793309307` and Quality Gate run `46793309319` passed on PR #8 head `8e11bbd3c8ff0e234d55f98728a386e5fb4dd0d5`. The full Playwright suite exposed one stale signed-out Build heading assertion; the test was corrected to assert the private-workspace sign-in gate. | Full PR-head checks green |
+| 2 Dec 2026 | PR #8 merged to `main` as `b8aacba1be4e2945c88be508158da6df901aa04f`. Fresh main CI run `46794264851` and Quality Gate run `46794264932` both passed, including responsive Playwright, frontend/rules/authz, backend tests/typecheck and builds. | Merged and main-branch verified |
+| 2 Dec 2026 | Started `feat/upshift-data-lifecycle` from the verified main commit. Added `docs/UPSHIFT_DATA_LIFECYCLE_SPEC.md` with a first-pass Firestore/Auth inventory, export contract, deletion saga, retention framework, privacy/security controls and test/release gates. Exact retention durations and legal exceptions remain subject to privacy/legal approval. | Specification drafted; implementation not yet started |
 
 ### 22.8 Delegated planning authority
 
@@ -2934,6 +2938,7 @@ These documents are the working execution instruments under this blueprint:
 | [Pharmacy Pilot Playbook](./UPSHIFT_PHARMACY_PILOT_PLAYBOOK.md) | Buyer/provider interviews, minimum data, manual diagnostic, scope, quality gates and pilot scorecard |
 | [First Release Screen Specification](./UPSHIFT_FIRST_RELEASE_SCREEN_SPEC.md) | Navigation, routes, onboarding, Today, Learn, Build, Coach, Challenges and exact screen/file acceptance criteria |
 | [UPSHIFT Integration Blueprint](./UPSHIFT_INTEGRATION_BLUEPRINT.md) | Accepted decisions, architecture, data/API contracts, delivery roadmap and source of truth |
+| [UPSHIFT Account Data Lifecycle](./UPSHIFT_DATA_LIFECYCLE_SPEC.md) | Account-data inventory, export, deletion, retention, privacy controls and release gates |
 
 ### 32.1 What proceeds in parallel
 
@@ -2941,11 +2946,11 @@ The industry-neutral application shell, route compatibility, advancement foundat
 
 Pharmacy-specific inventory analytics, templates, automated expiry/reorder logic, data imports and any operational integration remain gated on the pilot validation and professional/regulatory review.
 
-### 32.2 Immediate next engineering milestone
+### 32.2 Persisted Today/Build journey — completed
 
-**Completed:** the UPSHIFT shell/navigation foundation and the Advancement backend foundation are merged into `main` (PRs #6 and #7). The remaining work in Increment B is to verify and finish the user-facing persisted Today/Build journey.
+**Completed:** the UPSHIFT shell/navigation foundation, Advancement backend foundation and persisted Today/Build journey are merged into `main` (PRs #6, #7 and #8).
 
-The current delivery is PR #8: [Connect Today to persisted advancement work](https://github.com/maxxmitchy/quizare/pull/8). It adds:
+PR #8: [Connect Today to persisted advancement work](https://github.com/maxxmitchy/quizare/pull/8), merged as `b8aacba1be4e2945c88be508158da6df901aa04f`. It adds:
 - A separate authenticated, typed UPSHIFT API client.
 - Today rendered from the authenticated user's persisted profile, primary goal, approved plan, milestones and next action.
 - User-controlled accept/start/complete action transitions; completion requires an evidence reference labelled as user-reported.
@@ -2953,23 +2958,124 @@ The current delivery is PR #8: [Connect Today to persisted advancement work](htt
 - Resume of a saved plan draft.
 - A browser journey covering the full profile-to-evidenced-completion flow.
 
-**Current verification state (2 December 2026):**
-- PR #8 is open, ready for review and unmerged. Its latest implementation/test commits are being re-verified; do not merge until all current-head checks pass.
-- The targeted Playwright checkpoint passed **9/9** across desktop, tablet and mobile: role approval, signed-out public HomeView sign-in and authenticated UPSHIFT profile-to-evidenced-completion journeys.
-- Full-suite CI run `46791647633` exposed one repeated test-contract mismatch: `e2e/navigation.spec.ts` expected the obsolete public Build marketing heading on desktop, tablet and mobile. The implementation now correctly gates Build behind sign-in for signed-out visitors. The run had **46 passed, 3 failed, 2 skipped**; all three failures were the same assertion in the UPSHIFT navigation journey, not three separate application defects.
-- Corrected the navigation journey to assert the signed-out private-workspace gate and its explanatory copy, then continue to Coach. URL assertions were also simplified to explicit pathname polling to avoid fragile escaping.
-- Non-browser CI on the failed full-suite run passed lint, frontend tests, rules, authorization, recovery drill, backend typecheck/tests and builds. Quality Gate also passed on the previously verified head.
-- The full Playwright suite must be rerun on the corrected latest head. Any new failures must be isolated from the job logs and fixed without weakening product or security assertions.
-- Export, account deletion/cascade and retention remain Increment B follow-up requirements before broader user onboarding.
+**Verification (2 December 2026):**
+- PR-head CI run [46793309307](https://github.com/maxxmitchy/quizare/actions/runs/46793309307) passed.
+- PR-head Quality Gate run [46793309319](https://github.com/maxxmitchy/quizare/actions/runs/46793309319) passed.
+- Fresh main CI run [46794264851](https://github.com/maxxmitchy/quizare/actions/runs/46794264851) passed on merge commit `b8aacba1be4e2945c88be508158da6df901aa04f`.
+- Fresh main Quality Gate run [46794264932](https://github.com/maxxmitchy/quizare/actions/runs/46794264932) passed on the same merge commit.
+- Main verification includes responsive Playwright, frontend unit/rules/authz/recovery checks, backend tests/typecheck and production builds.
+
+### 32.3 Immediate next engineering milestone — account data lifecycle
+
+**Active branch:** `feat/upshift-data-lifecycle`, created from verified main commit `b8aacba1be4e2945c88be508158da6df901aa04f`.
+
+The initial specification is [UPSHIFT Account Data Lifecycle — Inventory and Implementation Specification](./UPSHIFT_DATA_LIFECYCLE_SPEC.md). It records:
+- A first-pass inventory of identity, profile, Advancement, quiz participation, progression, creator/governance, dispute, audit and financial records.
+- A versioned, owner-scoped export contract using allowlisted serializers rather than raw Firestore dumps.
+- A durable account-deletion saga that blocks access first, resolves shared/financial dependencies, deletes private records in bounded pages and verifies completion.
+- A retention framework that distinguishes private work, competition integrity, financial obligations, disputes, security logs, exports and backups.
+- Emulator, domain, security, retry and backup-restore tests and release gates.
+
+**Important implementation boundary:** do not indiscriminately cascade-delete shared quizzes, official results, financial ledgers, disputes, audit evidence or another participant's records. Resolve ownership and legal/financial dependencies first; preserve the minimum authoritative record and pseudonymise where permitted. No exact retention durations are to be hardcoded before privacy/legal review. The current repository does not show a configured Firebase Storage bucket/rules or a first-party evidence-file store; confirm external processors and production infrastructure before making an erasure claim.
 
 **Next steps, in order:**
-1. Run full Playwright and all required quality checks on the corrected current head.
-2. Inspect every failure by test name, browser profile and root cause; fix product defects or stale tests appropriately, then rerun.
-3. Merge PR #8 only after every required current-head check passes; verify the merge commit and update `main`.
-4. Complete Advancement export, account deletion/cascade and retention rules before expanding the user cohort.
-5. Close remaining user-facing goal lifecycle/progress-projection gaps, then begin Increment C — opportunity and offer core.
+1. Complete the collection/field ownership inventory, including all user-linked query fields, nested subcollections and financial dependency states.
+2. Define and test explicit export serializers for the user's own data, with strict exclusions for third-party data, answer keys, private moderation/security fields and raw bank credentials.
+3. Implement the export job lifecycle, secure download, expiry and cleanup.
+4. Implement deletion preflight and blockers (administrator roles, authored/published quizzes, active attempts, open disputes/appeals and unsettled financial obligations).
+5. Implement the durable deletion saga, owner-scoped recursive deletion, shared-record anonymisation/transfer and post-delete verification.
+6. Add configurable retention jobs and backup-restore tombstone replay only after the retention schedule and legal holds are approved.
+7. Run full CI, rules, authz, recovery and browser suites on the release head; do not enable broad account deletion until all gates pass.
 
-The next product increment after Increment B is **Increment C — opportunity and offer core**: opportunity brief, research provenance, immutable offer versions, sample artifact metadata/reviews, user-led market-test records and feedback. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
+The next product increment after this data-lifecycle milestone is **Increment C — opportunity and offer core**: opportunity brief, research provenance, immutable offer versions, sample artifact metadata/reviews, user-led market-test records and feedback. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
 
 The product must never look complete before its underlying state and journey actually work.
 
+
+### 32.4 Account data lifecycle — export loader and read-only deletion preflight verified
+
+**Branch:** `feat/upshift-data-lifecycle`  
+**PR:** [#9 — Account data lifecycle foundation](https://github.com/maxxmitchy/quizare/pull/9) (draft)  
+**Verified implementation head:** `06b4d42758d6141ecf4255f6219e21cde2e1bfe2`
+
+The account-lifecycle foundation now includes these implemented layers:
+
+- `backend/src/domain/account-data-lifecycle.ts` defines typed export and deletion operation contracts, explicit allowed transitions, monotonic timestamp validation, classified failure states and phase-specific retry paths.
+- `backend/src/domain/account-data-export.ts` provides a version-1 allowlisted projection for identity/profile, Advancement, quiz participation, progression, account activity and dispute submissions. It independently checks authoritative ownership fields and normalises supported timestamps.
+- `backend/src/repositories/account-data-export-store.ts` loads the current export projection from Firestore through an injected reader. It reads the user, Advancement-profile and progression-account documents by canonical UID, and runs owner-scoped paginated queries for 12 collections: `advancement_goals` (`uid`), `advancement_plans` (`uid`), `advancement_actions` (`uid`), `advancement_milestones` (`uid`), `quiz_registrations` (`userId`), `quiz_attempts` (`userId`), `quiz_answers` (`userId`), `quiz_results` (`userId`), `progression_ledger` (`uid`), `progression_milestones` (`uid`), `audit_logs` (`actorId`) and `reward_disputes` (`submittedBy`).
+- The export store bounds page size (default 250, maximum 500) and pages per collection (default 100, maximum 1,000). It orders by document ID, follows continuation cursors including a final empty probe for an exactly full last page, and rejects malformed pages, invalid cursors, duplicate IDs, owner mismatches and page-limit exhaustion. Any collection read failure rejects the load; no partial source is returned.
+- `backend/src/domain/account-deletion-preflight.ts` is a pure evaluator that distinguishes hard blockers from manual-review requirements. Unknown counts require review; known positive obligations remain blockers even when another financial count is unknown.
+- `backend/src/repositories/account-deletion-preflight-store.ts` adds a read-only, injected Firestore/Auth evidence adapter. It pages owner-scoped creator quizzes (`creatorId`), participant attempts (`userId`) and dispute submissions (`submittedBy`); reads `role_assignments/{uid}`; and enumerates Firebase Auth users to assess last-administrator risk. It verifies that managed roles in Firestore agree with the current user's Auth claims. Bounded pagination, owner validation, duplicate detection, Auth page limits and read failures fail closed.
+- The preflight adapter excludes `isAdminPreview === true` attempts from active participant counts. Unknown attempt/dispute statuses and role mismatches remain unknown rather than being treated as clear.
+- The adapter deliberately leaves private-data completeness, external processor review and legal-hold status unresolved. All financial counts remain unknown until user-scoped transaction, chargeback, refund, reward and payout schemas—including nested provider attempts—are reconciled. Therefore this adapter cannot produce a deletion-ready assessment in the current implementation.
+- Focused tests cover lifecycle transitions, projection allowlists, export pagination/ownership/failure handling, preflight outcomes, Auth administrator enumeration, role-claim reconciliation, preview-attempt exclusion and bounded inventory failures.
+
+**Export boundary:** the loader and projection are not a complete user-facing export. There is no endpoint, durable job, archive persistence, download URL, retention worker or delivery/expiry mechanism. Independently paginated Firestore reads do not provide a point-in-time snapshot across collections. Notifications, private profile data and additional user-linked collections still require field-level and legal reconciliation.
+
+**Deletion boundary:** the new adapter is read-only and is not exposed as an API. It does not block access, persist a deletion operation, mutate Firestore, transfer shared content, settle financial obligations, recursively delete data or delete Firebase Auth identities. No tombstone, legal-hold registry or retention worker is enabled. No account data is mutated or deleted by this slice. The inventory is intentionally incomplete and finance/legal evidence is unknown; a deletion workflow must remain disabled.
+
+**Verification on exact implementation head `06b4d42758d6141ecf4255f6219e21cde2e1bfe2` (2 December 2026):**
+
+- PR Quality Gate run [46970509726](https://github.com/maxxmitchy/quizare/actions/runs/46970509726) passed. Trusted API typecheck, backend tests and build passed; frontend, rules and browser-domain checks passed.
+- PR CI run [46970509766](https://github.com/maxxmitchy/quizare/actions/runs/46970509766) passed. Both the TypeScript/unit/security/build job and responsive browser job completed successfully. Targeted role and UPSHIFT Playwright journeys passed. The full Playwright suite was skipped by the workflow's draft-PR policy.
+- These checks ran against the same exact PR head. PR #9 remains open and draft. Passing CI does not satisfy the remaining account-lifecycle scope or authorise merge.
+
+**Next implementation sequence:**
+
+1. Extend the preflight inventory to the now-mapped Reward Challenge records: `reward_funding/{quizId}` and nested `attempts`, `reward_refunds/{quizId}`, `reward_payouts/reward_payout_{quizId}`, `reward_payout_private/{quizId}`, `reward_challenge_claims/{quizId}` and the quiz reward state. Reconcile owner fields and lifecycle statuses across the records; do not infer settlement from provider acknowledgement or count the same obligation twice. The field/status map is in spec section 11.5.
+2. Add emulator-backed tests for the preflight adapter using real document shapes, cross-user isolation, query failures, page exhaustion and status classification.
+3. Resolve notification/private-profile export treatment and remaining personal-data ownership fields; document exclusions for security, third-party privacy, legal or contractual reasons.
+4. Design durable operation persistence, access blocking, leases/heartbeats, idempotent retry and recovery across Firestore and Firebase Auth before enabling destructive workflows.
+5. Implement shared-content transfer/pseudonymisation and financial settlement/transfer policy before recursive deletion.
+6. Design archive storage, access control, expiry, cleanup and retention schedule before exposing export download.
+7. Add configurable retention jobs, legal-hold controls and backup-restore tombstone replay only after policy approval.
+
+The next product increment after this data-lifecycle milestone remains **Increment C — opportunity and offer core**. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
+
+The product must never look complete before its underlying state and journey actually work.
+
+### 32.5 Reward financial inventory extension — verified
+
+**Branch:** `feat/upshift-data-lifecycle`  
+**PR:** [#9 — Account data lifecycle foundation](https://github.com/maxxmitchy/quizare/pull/9) (draft)  
+**Verified implementation head:** `0cc01dc43f27bdc9067a22f212a5231b40a11a56`
+
+The next financial-inventory slice extends the read-only deletion preflight to cover records that are directly owned by the account but were not represented by creator funding/refund/payout counts alone:
+
+- `reward_funding_idempotency` queried by `userId`, with each record checked against its owner-scoped funding parent and nested checkout attempt.
+- `reward_payout_private` queried by `userId`, with each record checked against the canonical quiz ID and the matching confirmed winner claim. Raw bank fields are never returned in preflight evidence.
+- `reward_challenge_claims` queried by both `confirmedWinnerUserId` and `provisionalWinnerUserId`, deduplicated by canonical quiz document ID and checked for consistent identity and known status.
+- Every winner claim is reconciled against its canonical quiz, verified funding parent and owner-scoped participant attempt. Creator identity, reward amount/currency, denormalised challenge status, winner UID and quiz ID must agree. A provisional candidate must still have a submitted attempt; a confirmed winner must have a verified attempt.
+- Provisional claims in `RESERVED` or `AWAITING_REVIEW` are surfaced as `finance.unresolvedWinnerClaimCount` and block deletion until moderator review resolves the claim. Unknown/future claim statuses remain unknown and require review.
+- Inventory counts for idempotency and private beneficiary records are surfaced without treating either as a second financial obligation. Global private-data completeness remains false.
+
+Tests added or extended:
+- Domain tests for provisional-winner blockers and unknown claim status.
+- Repository tests for owner-scoped idempotency and private beneficiary records, exact claim references, cross-ledger mismatches and unresolved provisional claims.
+- `backend/src/account-deletion-preflight.emulator.test.ts` seeds real Firebase Auth/Firestore emulator records for funding parents, nested attempts, idempotency, refunds, confirmed payouts, private beneficiaries, provisional winner claims, attempts and disputes. It includes a second account to verify owner isolation and a future unknown status to verify fail-closed behaviour.
+- The emulator test is included in `npm run test:authz`.
+
+**Exact-head verification (2 December 2026):** PR Quality Gate run [46981998627](https://github.com/maxxmitchy/quizare/actions/runs/46981998627) and PR CI run [46981998711](https://github.com/maxxmitchy/quizare/actions/runs/46981998711) both passed on `0cc01dc43f27bdc9067a22f212a5231b40a11a56`. The emulator-backed deletion-preflight test, Auth/Firestore authorization suite, backend unit/type/build checks, frontend/rules checks and targeted responsive Playwright journeys passed. The workflow skipped the full Playwright suite under its draft-PR policy; the targeted role and UPSHIFT journeys completed successfully.
+
+**Next steps after this slice verifies:**
+1. Reconcile the remaining notification, private-profile, legacy-payment, chargeback and external-processor inventory. Do not set `privateDataEnumerationComplete` or `externalProcessorsReviewed` true based only on the Reward Challenge review.
+2. Add explicit emulator failure-path coverage for missing/mismatched parent documents, malformed owner references, page exhaustion and inaccessible collections where the existing adapter contract can represent those cases.
+3. Complete privacy/legal decisions for beneficiary data, audit evidence, shared competition records, retention triggers and legal holds.
+4. Design durable operation persistence, access blocking, leases/heartbeats, idempotent retries and recovery before any destructive operation is exposed.
+5. Keep export archive delivery and account deletion disabled until their storage, expiry, settlement, transfer, tombstone and restore-replay controls are implemented and verified.
+
+No destructive endpoint or mutation has been added. PR #9 remains draft and must not be merged solely because CI is green.
+
+### 32.6 Account export — owner-scoped notification history
+
+A source review of the quiz revision routes confirmed that notification documents are written with `userId`, `title`, `body`, `read` and `createdAt`. The account export source now includes a paginated `notifications` query scoped to `userId === authenticatedUid`; the allowlisted export projection returns only `id`, `title`, `body`, `read` and `createdAt`. Unknown notification fields and foreign-recipient documents are excluded.
+
+Tests now verify:
+- Notification ownership filtering in the export store.
+- Projection of the supported notification fields only.
+- Exclusion of an unrecognised notification field.
+- The export store now covers 13 owner-scoped collections.
+
+**Verification:** the notification increment is included in exact-head CI and Quality Gate runs [46981998711](https://github.com/maxxmitchy/quizare/actions/runs/46981998711) and [46981998627](https://github.com/maxxmitchy/quizare/actions/runs/46981998627), both successful on `0cc01dc43f27bdc9067a22f212a5231b40a11a56`. It does not add an export endpoint, archive storage, download delivery or expiry worker. FairPlay cases, quiz-preview records, role/security collections, private payout data, provider payloads and shared/platform-wide records remain excluded pending separate decisions. The export is still not complete or user-accessible.
+
+**Next steps:** finish the notification/private-profile and remaining ownership inventory, then add the remaining emulator failure-path cases. Only after those inventories and privacy/retention decisions are resolved should durable export/deletion operation persistence and access blocking be designed.

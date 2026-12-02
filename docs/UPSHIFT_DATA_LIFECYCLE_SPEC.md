@@ -1,0 +1,414 @@
+# UPSHIFT Account Data Lifecycle — Inventory and Implementation Specification
+
+**Document ID:** UPSHIFT-DATA-001  
+**Status:** Engineering specification; retention periods and legally retained records require privacy/legal review before production activation  
+**Date:** 2 December 2026  
+**Repository:** maxxmitchy/quizare  
+**Baseline:** `b8aacba1be4e2945c88be508158da6df901aa04f`
+
+## 1. Purpose and non-negotiable principles
+
+This document defines how UPSHIFT and the existing QUIZARE account platform should export, delete, retain and protect account data. It is an implementation specification, not a legal opinion or a claim of compliance.
+
+Principles:
+
+1. **User control:** an authenticated account holder can request a portable export and request account deletion without contacting support for an ordinary case.
+2. **No false promise of instant erasure:** deletion is a durable, observable workflow across Firebase Authentication, Firestore, and any future object storage or connected processors.
+3. **Fail closed:** once a deletion request is accepted, block new sign-in/session use and private writes while the deletion operation is pending. A failed cross-system step must remain visible and retryable.
+4. **Preserve platform integrity:** do not delete or rewrite shared competition records, another user's data, official financial ledgers, dispute evidence, moderation decisions or audit records merely because one participant requests deletion.
+5. **Minimise retained identity:** where a record must remain for a documented legal, financial, security, fraud-prevention or competition-integrity purpose, retain the minimum fields and pseudonymise the account reference where possible.
+6. **Export is not a database dump:** never expose other users' information, answer keys, private bank details, provider credentials, internal security metadata or privileged moderation material.
+7. **No arbitrary retention durations:** every category needs a stated purpose, owner, legal basis/contractual requirement, retention trigger and approved duration. Do not invent a number of years in code.
+8. **Provenance and auditability:** export and deletion operations have stable IDs, timestamps, state transitions, idempotency and minimal operational audit records.
+9. **Backups:** logical deletion does not instantly erase immutable backups. Backup expiry, restoration safeguards and post-restore deletion replay must be documented and tested before claiming full erasure.
+10. **No production rollout until review:** legal/privacy review, processor inventory, retention schedule and operational runbook are release gates.
+
+## 2. Verified current architecture and data inventory
+
+The inventory below was derived from the current `main` branch after PR #8 merge. It is an engineering inventory, not yet a complete data-processing register. New code must extend it when new collections, processors or file stores are added.
+
+### 2.1 Identity, profile and access control
+
+| Data location | Current purpose / likely personal data | Export | Deletion treatment |
+|---|---|---|---|
+| `users/{uid}` | Public/member profile, email/phone and profile fields; includes operational counters and possible suspension fields | Export user-visible profile fields; exclude internal security fields | Delete or anonymise after dependencies are handled; preserve no unnecessary public profile |
+| `users/{uid}/private/*` | Private profile subcollection permitted by Firestore rules | Export owner-visible records | Recursively enumerate and delete |
+| `user_handles/{handle}` | Handle-to-UID reservation | Include handle in profile export, not internal mapping metadata | Delete only if mapping still points to the deleting UID |
+| `user_roles/{uid}`, `admins/{uid}`, `role_assignments/{uid}` | Privileged access/role assignments | Export non-sensitive role history only where appropriate | Require administrator-role transfer/revocation workflow; never allow self-service deletion to strand the last administrator |
+| `account_security_states/{uid}`, `account_security_operations/{operationId}` | Suspension/reinstatement state and cross-system operation history | Do not expose operational internals in ordinary export | Preserve minimal security/audit record for approved period; remove account-linked operational data when no longer required |
+
+### 2.2 UPSHIFT Advancement
+
+| Collection | Ownership key / contents | Export | Deletion |
+|---|---|---|---|
+| `advancement_profiles/{uid}` | UID-keyed private professional profile, skills, interests, ambitions and preferences | Include complete owner record | Delete |
+| `advancement_goals` | Owner-scoped goal records | Include owner's records | Delete by owner UID |
+| `advancement_plans` | Owner-scoped plans and approval state | Include owner's records | Delete by owner UID |
+| `advancement_actions` | Owner-scoped actions and evidence references | Include owner's records and provenance | Delete records; separately handle referenced files if/when a file store is added |
+| `advancement_milestones` | Owner-scoped milestone records | Include owner's records | Delete by owner UID |
+
+The repository currently stores these five collections in `backend/src/repositories/advancement-store.ts`. Deletion must use owner filters and must not infer ownership from document IDs alone.
+
+### 2.3 QUIZARE participation and learning history
+
+| Collection / record | Ownership and sensitivity | Export / deletion treatment |
+|---|---|---|
+| `quiz_registrations` | `userId` identifies participant; includes payment/registration state | Export the user's own registration details with payment references appropriately masked; retain only legally/financially required ledger fields, otherwise delete/anonymise |
+| `quiz_attempts` | `userId` identifies participant; includes timing, status and focus-loss metadata | Export own attempt history, subject to integrity restrictions; preserve official competition outcomes only in minimised/pseudonymised form where required |
+| `quiz_answers` | Linked to attempts and participant; contains submitted answers | Export own submissions where allowed; delete or irreversibly anonymise after any required appeal/integrity window |
+| `quiz_results` | `userId` identifies participant; completion, verification and score | Export own results; do not erase official contest accounting or alter other participants' ranks. Use a documented anonymisation/pseudonymisation path where retention is justified |
+| `fairplay_cases` | Participant/attempt-linked integrity case | Export only the user's own statement/status where appropriate; retain restricted evidence/decision only for documented integrity/dispute period, then delete or anonymise |
+| `notifications` | `userId` identifies recipient | Export user-visible notification history where useful; delete |
+| `achievements` | User-linked achievement records; exact ownership schema needs confirmation | Include only verified owner records; delete or anonymise according to competition-history policy |
+| `progression_accounts`, `progression_ledger`, `progression_milestones` | UID-keyed totals, award ledger and milestones | Export personal progression history; preserve competition accounting integrity using pseudonymous references where required |
+| `progression_daily_totals`, `progression_processed_events` | Some document IDs encode UID and event identity | Identify by authoritative fields and deterministic ID rules; delete or anonymise after reconciliation, never rely only on a string-prefix guess |
+| `leaderboards`, `prize_allocations` | Shared/aggregated competition results and winner allocation | Do not delete the shared document because one user requests deletion. Retain the minimum official record; anonymise the public identity where policy permits and preserve award/payable obligations |
+
+### 2.4 Creator, contributor and governance records
+
+| Collection / records | Treatment |
+|---|---|
+| `quizzes/{quizId}` and its `questions` / `answer_keys` subcollections | A quiz can be shared, published, attempted or relied on by other users. Do not cascade-delete a quiz solely because its creator deletes their account. Transfer ownership to an authorised custodian or unpublish/archive it under a reviewed policy. Never expose answer keys in export. |
+| `quiz_reviews`, `quiz_moderation`, `quiz_invitations` | Shared workflow records. Preserve moderation/competition history; remove or pseudonymise the account's personal attribution only where permitted and safe. |
+| `question_bank` and nested `answer_key` | Contributor-authored educational content may be reused by the platform and other learners. Determine licence/consent at submission; preserve canonical content only under that licence, and remove profile attribution or delete content if no valid licence exists. Never include protected answer-key material in a general account export. |
+| `master_questions` and nested `reviews` / `versions`; `master_question_imports`; fingerprints and taxonomy | Shared question-governance data, not automatically user-owned. Preserve approved question-bank integrity; remove unnecessary submitter identity or retain restricted provenance only under the approved governance policy. |
+| `categories`, `category_proposals` | Category proposals may contain `proposedBy`. Export the user's proposal text/status; preserve adopted shared categories; delete or pseudonymise unadopted proposal attribution according to policy. |
+| `reward_disputes` and nested `decisions` | User-submitted dispute statements and appeal history. Export the user's own submissions/decisions, excluding reviewer private notes and third-party personal data. Keep open disputes and required evidence under restricted access until resolved and any approved retention period expires. |
+| `audit_logs` | Actor/action/target operational history. Not a user-owned document store. Do not expose internal security logs wholesale. Preserve minimum audit evidence for an approved period; pseudonymise actor references when feasible. |
+
+### 2.5 Financial and payout records
+
+Collections include `transactions`, `reward_funding` and nested `attempts`, `reward_funding_idempotency`, `reward_challenge_claims` and nested `candidates`, `reward_payout_private`, `reward_payouts`, `reward_refunds`, `prize_allocations`, and legacy `payouts` / `prize_pools`.
+
+These records may be required to reconcile payments, refunds, chargebacks, tax/accounting, fraud, disputes and outstanding payout obligations. They must not be indiscriminately deleted by a generic account cascade.
+
+- Export the account holder's own payment and reward history, with full bank account numbers, secrets, provider payloads and other sensitive fields excluded or masked.
+- A winner's unpaid or disputed reward, pending refund, chargeback, payout or other unresolved financial obligation blocks final account deletion until the obligation is resolved or a reviewed process transfers the obligation and records the decision.
+- Remove raw beneficiary/bank details as soon as no longer necessary under provider, legal and operational requirements. Keep only masked references and the minimum ledger/audit evidence required.
+- Keep authoritative financial amounts, provider references, state transitions and idempotency evidence for the approved financial retention period. Pseudonymise personal identifiers where legally permissible.
+- Do not make an export endpoint a way to retrieve another participant's funding, payout or bank data.
+
+### 2.6 Storage and external processors
+
+Current `firebase.json` configures Firestore and Auth emulators but no Firebase Storage rules or bucket. The reward dispute API explicitly accepts opaque evidence references rather than file URLs or bytes. The backend Firebase module initialises Auth and Firestore only. Therefore, no first-party user file store is verified in this repository at this baseline.
+
+Before adding uploads or AI/connected processors, record:
+- provider and region;
+- data categories and purpose;
+- controller/processor role and contract;
+- access and encryption controls;
+- export mechanism;
+- deletion API and deletion confirmation;
+- provider backup/retention behaviour;
+- subprocessors and cross-border transfers;
+- failure/retry and evidence of completion.
+
+Do not assume deleting a Firestore reference deletes an external object or processor copy.
+
+### 2.7 Platform-wide, preview and operational collections
+
+The following collections also exist in the Firestore rules and/or backend route code. They are not automatically part of an individual user's export or deletion cascade:
+
+| Collection | Classification | Account lifecycle handling |
+|---|---|---|
+| `admins`, `user_roles`, `role_assignments` | Privileged identity/role state | Treat as access-control dependencies; transfer/revoke through controlled admin workflow |
+| `categories`, `question_taxonomy` | Shared reference data | Never delete because one proposer/account is deleted |
+| `quiz_preview_attempts`, `quiz_preview_answers` | Privileged preview/testing records | Exclude from ordinary participant export; inspect ownership and operational need before cleanup |
+| `quiz_reviews`, `quiz_moderation`, `quiz_invitations` | Shared competition workflow | Preserve official decisions/invitations as required; remove or pseudonymise account attribution only under an approved policy |
+| `leaderboards`, `prize_pools`, `payouts` | Shared competition and financial outputs | Preserve authoritative records; never delete whole documents as a side effect of one account request |
+| `master_question_fingerprints`, `master_question_fingerprint_meta` | Deduplication/index metadata | Shared system data; no direct user export; remove only through canonical content-governance cleanup |
+| `progression_config`, `progression_rulesets`, `progression_jobs`, `assessment_periods` | Global configuration and operational processing | Exclude from user export; preserve system history and configuration provenance |
+| `progression_daily_totals`, `progression_processed_events` | User-linked aggregate/idempotency data | Export only meaningful user-facing aggregates; delete or anonymise by verified UID field after reconciliation |
+| `reward_funding_idempotency` | Payment idempotency/anti-duplicate control | Exclude from export; retain only for the approved payment reconciliation/duplicate-prevention period |
+| `account_security_states`, `account_security_operations` | Security operation state | Exclude from ordinary export; preserve minimal restricted audit state for approved period |
+| `audit_logs` | Cross-account operational/security audit | Not a user-owned collection; do not bulk-export or cascade-delete |
+
+Collection names are not enough to establish ownership. For every query and nested collection, implementation must verify the document's authoritative UID field and its relationship to the account. In particular, preview collections, invitations, achievements, transaction records, reward claims, nested payment attempts and payout documents need schema-level review before being included in a destructive operation.
+
+## 3. Account export contract
+
+### 3.1 User experience
+
+- Authenticated user requests an export from account/privacy controls.
+- Require recent authentication for sensitive export retrieval.
+- Create a durable export job with a random opaque ID and a bounded, short-lived download capability.
+- Show queued, processing, ready, expired and failed states.
+- Notify the user when ready; do not email the archive as an attachment.
+- Expire the download capability and delete the generated archive after a configured short operational window.
+- Rate-limit requests and prevent concurrent unbounded exports.
+
+### 3.2 Archive format
+
+Use a versioned ZIP containing:
+- `manifest.json`: export schema version, generated timestamp, account reference, included categories, exclusions and known limitations.
+- One JSON file per domain/category (profile, advancement, quiz participation, progression, disputes, notifications, achievements, payment history).
+- Human-readable CSV only where it materially improves portability; JSON remains the lossless source.
+- A README explaining field names, timestamps, provenance and excluded records.
+
+Export only records whose owner relationship has been verified server-side. Never export:
+- other users' records or personal information;
+- quiz answer keys, unpublished question-bank secrets or moderation-only content;
+- provider credentials, authentication tokens, internal security state or raw bank details;
+- internal audit trails that reveal other actors or security controls;
+- data that the account holder has no right to access.
+
+Use explicit per-domain serializers and allowlists. Never serialise raw Firestore documents directly into a downloadable archive.
+
+### 3.3 Snapshot consistency and scale
+
+- Use bounded, paginated reads and record export job start/end times.
+- Include per-domain record counts and report partial failure; do not label an incomplete archive complete.
+- Where a consistent point-in-time snapshot is not supported, document that the export is a best-effort snapshot across the stated interval.
+- Do not use an unbounded query or a single Firestore batch for an account with large history.
+- Do not include data created after deletion has been accepted unless the deletion workflow explicitly requires it for reconciliation.
+
+## 4. Account deletion contract
+
+### 4.1 States
+
+Recommended durable state machine:
+
+`REQUESTED → BLOCKING_ACCESS → BLOCKED → RECONCILING_DEPENDENCIES → DELETING_DATA → DELETING_AUTH_IDENTITY → COMPLETED`
+
+Failure states are explicit and retryable: `BLOCK_FAILED`, `DEPENDENCY_REVIEW_REQUIRED`, `DATA_DELETE_FAILED`, `AUTH_DELETE_FAILED`, `RECONCILIATION_REQUIRED`.
+
+- Every operation has a random operation ID, actor UID, timestamps, idempotency key, progress cursor and bounded error classification.
+- The account is disabled and refresh tokens revoked before destructive work begins. New private writes and sessions remain blocked.
+- Use a durable tombstone/operation record outside the account's own profile so progress survives profile deletion.
+- Do not delete the tombstone until the approved operational/audit period expires.
+- Repeated requests resume the same pending operation; they must not create duplicate deletion jobs.
+- Cross-system work is a saga, not a pretend atomic Firestore/Auth transaction.
+
+### 4.2 Preflight blockers
+
+Before deleting data:
+- Confirm the requester owns the authenticated account and has recently reauthenticated.
+- Prevent self-service deletion of the last administrator; require a separate role-transfer/revocation process.
+- Detect creator-owned published quizzes, assigned reviewer/moderator roles, active attempts, open disputes/appeals, pending refunds, chargebacks, unpaid rewards and pending payouts.
+- For each dependency, apply a documented action: transfer, close, settle, preserve with pseudonymised attribution, or require manual review.
+- Do not silently delete or transfer a quiz, question set, reward, payment or dispute.
+- Provide the user a clear list of blockers and the action required before the request can proceed.
+
+### 4.3 Deletion phases
+
+1. Create a durable deletion operation and place the account into a fail-closed deletion-pending state.
+2. Disable Firebase Auth account and revoke refresh tokens; invalidate private API access.
+3. Resolve or transfer shared responsibilities and financial obligations.
+4. Export data if the user explicitly requested it before deletion; never make export a hidden prerequisite.
+5. Delete direct owner-scoped private data in bounded, resumable pages, including nested subcollections using recursive deletion where appropriate.
+6. Remove user handle mappings only when they still belong to the UID.
+7. Remove or anonymise personal identifiers in shared records according to category-specific policy; preserve official competition/financial integrity.
+8. Delete external objects and instruct connected processors to erase data where supported; record confirmations or outstanding limitations.
+9. Delete the Firebase Auth identity after data and dependencies are reconciled.
+10. Verify absence of in-scope personal records using an independent post-delete audit query.
+11. Mark the operation complete and provide a completion summary, including any categories retained under an approved exception and their scheduled review/expiry.
+
+### 4.4 Data integrity rules
+
+- Do not delete a quiz because its creator deletes their account; transfer/archive/unpublish through a controlled workflow.
+- Do not erase financial records required to substantiate a payment, refund, chargeback or payout.
+- Do not remove another user's attempt, answer, dispute, profile or audit record.
+- Do not alter official scoring or leaderboard outcomes as a side effect of deletion.
+- Do not retain full identity in an audit log merely because the UID is convenient. Use a separate pseudonymous subject reference where feasible.
+- Never use a broad collection wipe or query without a verified owner field and explicit allowlisted collection contract.
+
+## 5. Retention policy framework
+
+Retention periods must be approved by privacy/legal review against the Nigeria Data Protection Act 2023, applicable tax/accounting/payment-provider terms, contractual dispute windows, fraud/security needs and any other relevant jurisdiction where users are served.
+
+| Category | Purpose | Retention trigger | Required policy decision |
+|---|---|---|---|
+| Profile and Advancement private records | Deliver requested service | Account deletion completion | Delete promptly after completed request, subject to legal hold |
+| Drafts and user-generated private artifacts | User work and export | Account deletion or user deletion | Delete promptly; external copies need provider confirmation |
+| Quiz answers and attempt telemetry | Scoring, fairness, appeals | Competition close/finalisation | Define appeal/integrity period; then delete or anonymise |
+| Verified results and leaderboard entries | Competition history and prize integrity | Final result / award settlement | Define minimum public/official record and anonymisation approach |
+| Payments, refunds, payouts and bank beneficiary data | Financial reconciliation, legal/accounting obligations | Transaction settlement and statutory/contractual trigger | Legal/finance must set separate periods for ledgers vs raw bank data |
+| Disputes and fair-play evidence | Resolve disputes and prevent abuse | Case closure / appeal end | Define case retention and evidence access controls |
+| Security and audit logs | Security, incident investigation and accountability | Event creation / incident closure | Define limited retention; pseudonymise subject references |
+| Export archives | User portability | Archive generation | Short expiry; delete archive and revoke download capability |
+| Deletion tombstones | Prevent resurrection and prove completion | Deletion completion | Retain minimal pseudonymous operation evidence for approved period |
+| Backups | Disaster recovery | Backup creation | Define expiry and post-restore deletion replay |
+
+No exact duration should be hardcoded until the policy register has approved values and owners. Build retention configuration so category-specific periods can be changed without code rewrites.
+
+## 6. Security and operational controls
+
+- Reuse the canonical Firebase Auth UID; never accept a client-supplied UID as the subject.
+- Use recent-authentication checks for export download and deletion confirmation.
+- Require CSRF/origin controls already applied by the API and apply rate limits to job creation/status/download endpoints.
+- Store exports outside public hosting, encrypted at rest, with owner-bound access and short-lived signed downloads.
+- Avoid logging exported content, bank data, tokens, raw provider payloads or full deletion error payloads.
+- Use least-privilege service identities for Auth, Firestore and any future object storage.
+- Record only minimal operation metadata in audit logs.
+- A deletion-pending account must not be able to create new private data or resume a session.
+- Make workers idempotent, page-bounded and observable; use leases/heartbeats so abandoned jobs can be recovered.
+- On backup restore, replay deletion tombstones before restoring user-facing access.
+
+## 7. Test plan and release gates
+
+### Domain tests
+- Every state transition, invalid transition and retry.
+- Same idempotency key resumes the same operation.
+- Failure at each cross-system boundary leaves account blocked and operation recoverable.
+- Export allowlists exclude secrets, answer keys, third-party personal data and raw bank details.
+- Deletion blockers cover admin role, creator-owned quiz, open dispute, pending payout/refund and active attempt.
+- Pseudonymisation never changes official amounts, score calculations or winner identity needed to settle an obligation.
+
+### Emulator/integration tests
+- Owner-only export across every user-owned collection.
+- Cross-user records never enter another user's export.
+- Recursive subcollection deletion and pagination beyond one batch/page.
+- Handle deletion does not remove another user's mapping.
+- A deleted account cannot write private data or access protected routes.
+- Retry after Auth disable, Firestore delete, or Auth identity delete failure.
+- Shared quiz, results, prize allocation and financial ledger remain intact when a participant is deleted.
+- Backup restore replays deletion tombstones before access is restored.
+
+### Release gates
+1. Complete collection/field inventory and identify every external processor.
+2. Approve retention schedule and legal-hold exceptions.
+3. Implement export serializers and tests.
+4. Implement deletion preflight, durable saga and recursive owner-scoped deletion.
+5. Implement anonymisation/transfer for shared records and settlement blockers for financial records.
+6. Implement retention workers and backup-restore replay.
+7. Complete privacy/security review and operational runbook.
+8. Run full CI, rules, authz, recovery and browser suites on the release head.
+9. Enable for a small controlled cohort before general availability.
+
+## 8. Known gaps requiring resolution before code is declared complete
+
+- Confirm exact ownership fields and query/index strategy for `achievements`, `quiz_answers`, `fairplay_cases`, `transactions`, `reward_challenge_claims`, `reward_funding` nested attempts, `prize_allocations`, `progression_daily_totals` and `progression_processed_events`.
+- Determine all profile fields and sensitive fields in `users/{uid}` and private subcollections.
+- Decide the legal/contractual retention periods and legal-hold workflow.
+- Define contributor licences and account-deletion treatment for authored quizzes and question-bank content.
+- Confirm whether any production bucket, third-party file store, analytics provider, email provider or AI processor exists outside this repository's visible configuration.
+- Define public leaderboard identity handling after account deletion.
+- Decide whether an unresolved financial obligation blocks deletion or is transferred under a documented process.
+- Confirm last-administrator and role-holder transfer procedure.
+
+Until these are resolved, the system must not advertise complete account erasure or a fixed retention schedule.
+
+
+## 11.1 Export projection implementation boundary
+
+The first implementation slice adds a pure, version-1 allowlisted projection in `backend/src/domain/account-data-export.ts`, with focused privacy tests. It independently checks each record's authoritative owner field before including it. The projection covers the user profile, Advancement records, quiz registrations/attempts/answers/results, progression account/ledger/milestones, actor-scoped account activity, and dispute submissions.
+
+The projection intentionally excludes role/admin claims, private profile subcollections, provider transaction identifiers, answer keys/correct-option indices, moderation/FairPlay internals, reviewer decision notes, evidence-storage references, raw payout beneficiary data, provider payloads, and unknown object fields. Firestore timestamps are normalised to ISO strings. Known Advancement nested structures are projected field-by-field rather than copied wholesale.
+
+This is a serializer/projection only: no endpoint, job runner, archive storage, download URL, or account export operation is activated yet. Before enabling an endpoint, the integration must wire complete paginated UID-scoped reads, reconcile any additional user-owned collections (including any private profile data that is legally exportable), test real Firestore document shapes, and provide a durable delivery/expiry mechanism. A projection test passing is not proof that the repository's entire personal-data inventory has been exported.
+
+
+## 11.2 Bounded Firestore export loader implementation
+
+The current loader is implemented in `backend/src/repositories/account-data-export-store.ts`. It accepts the canonical authenticated UID and identity supplied by its trusted caller, uses an injected reader boundary, and returns the source consumed by the version-1 allowlisted projection.
+
+The adapter reads `users/{uid}`, `advancement_profiles/{uid}` and `progression_accounts/{uid}` by document ID. It queries these collections using the listed owner field and document-ID ordering:
+
+| Collection | Owner field |
+|---|---|
+| `advancement_goals`, `advancement_plans`, `advancement_actions`, `advancement_milestones` | `uid` |
+| `quiz_registrations`, `quiz_attempts`, `quiz_answers`, `quiz_results` | `userId` |
+| `progression_ledger`, `progression_milestones` | `uid` |
+| `audit_logs` | `actorId` |
+| `reward_disputes` | `submittedBy` |
+| `notifications` | `userId` |
+
+Default page size is 250 (maximum 500); default page limit is 100 per collection (maximum 1,000). The reader uses a document-ID cursor and the store follows every continuation. A full final page is followed by an empty probe, avoiding ambiguity when the total record count is an exact multiple of the page size. Invalid pages/cursors, duplicate IDs, owner mismatches, read errors and page-limit exhaustion fail the whole load; no partial source is returned.
+
+The loader does not query FairPlay cases, quiz-preview records, quiz/question content, answer keys, role/security collections, private payout data, provider payloads or shared/platform-wide records. Notifications are now included through an owner-scoped `userId` query and a field allowlist; notification delivery metadata and unrelated recipient records are excluded. Other exclusions remain intentional pending privacy, ownership, licensing and financial reconciliation.
+
+**Consistency limitation:** each collection is paginated independently. Firestore reads across these collections are not a single transaction or point-in-time snapshot. Concurrent writes during a long export can therefore cause the resulting source to represent slightly different collection moments. The current loader must not be described as snapshot-consistent or a complete export. A future archive job should record generation metadata and decide whether a quiescence/versioning strategy is required for the product's portability guarantees.
+
+## 11.3 Deletion preflight domain implementation boundary
+
+The pure evaluator in `backend/src/domain/account-deletion-preflight.ts` converts trusted evidence into `READY`, `BLOCKED` or `REVIEW_REQUIRED`. It treats unknown or invalid counts as review requirements, blocks unauthenticated or non-recently-reauthenticated requests, protects the last administrator, requires governance-role transfer review, preserves creator-owned shared content for review, blocks active attempts/open disputes and unresolved financial obligations, and requires complete private-data/external-processor/legal-hold evidence.
+
+This evaluator performs no Firestore reads and no mutations. A read-only Firestore/Auth evidence adapter is now implemented in `backend/src/repositories/account-deletion-preflight-store.ts`; it is described in section 11.4. The evaluator and adapter must distinguish a verified zero from a failed/incomplete query. They must never map query errors, missing indexes, truncated result sets or unknown statuses to zero. The evaluator's `READY` branch is not permission to delete unless every evidence field came from a trusted, complete assessment tied to the same authenticated UID and current account state.
+
+No account blocking, deletion saga, recursive deletion, Firebase Auth deletion, shared-content transfer, archive generation or retention worker is enabled. The adapter deliberately reports incomplete private-data/external-processor/legal-hold evidence and unknown financial counts, so it does not establish deletion readiness. Cross-system deletion remains non-atomic and must be implemented only with durable operation persistence, idempotent phases, leases/heartbeats, classified retry and recovery, and a verified backup-restore/tombstone strategy.
+
+
+## 11.4 Read-only Firestore/Auth deletion-preflight evidence adapter
+
+The current implementation is `backend/src/repositories/account-deletion-preflight-store.ts`. It accepts the canonical UID and trusted requester-authentication/re-authentication evidence supplied by its caller. It uses an injected `AccountDeletionPreflightReader`, with a Firebase Admin Firestore/Auth implementation and bounded pagination.
+
+The adapter reads `role_assignments/{uid}` directly and queries these owner-scoped collections:
+
+| Collection | Owner field | Evidence derived |
+|---|---|---|
+| `quizzes` | `creatorId` | Published quiz count and creator-owned shared-content review count |
+| `quiz_attempts` | `userId` | Active participant attempt count |
+| `reward_disputes` | `submittedBy` | Open dispute count |
+
+It enumerates Firebase Auth users through `listUsers` pagination to determine whether the current user is the last administrator. The current user's managed roles from Auth custom claims are normalised and compared with `role_assignments/{uid}.roles`. A missing current Auth user, malformed role assignment, or mismatch leaves the governance-role count unknown. A complete Auth scan is required; Auth page-limit exhaustion fails the load rather than assuming there is no other administrator.
+
+Firestore queries filter by the authoritative owner field, order by document ID and use document-ID continuation cursors. Defaults are 250 documents per page (maximum 500), 100 pages per collection (maximum 1,000), 1,000 Auth users per page (maximum 1,000) and 100 Auth pages (maximum 1,000). Full pages are followed by an empty probe when necessary. Invalid pages/cursors, duplicate IDs, owner mismatches, read failures and page-limit exhaustion fail closed.
+
+Known quiz statuses are classified explicitly. Creator-owned quizzes remain shared content requiring review regardless of draft/published state; published statuses are counted separately. Attempt statuses are restricted to the known lifecycle set. Records with `isAdminPreview === true` are excluded from active participant counts because privileged preview sessions are not real participant sessions. Dispute statuses are restricted to `OPEN` and `DECIDED`. Unknown or missing status values produce unknown counts rather than a false zero.
+
+The adapter deliberately returns the following unresolved evidence:
+
+- `inventory.complete`, `privateDataEnumerationComplete` and `externalProcessorsReviewed` remain false.
+- `legalHoldStatus` remains `UNKNOWN`.
+- Pending refunds, chargebacks, unpaid rewards and pending payouts remain null. The repository's user-scoped financial ledgers and nested provider-attempt outcomes have not yet been fully reconciled.
+- The adapter is read-only, has no API route and does not block access or mutate Firestore/Auth.
+
+The pure evaluator preserves a hard blocker for any known positive financial obligation even if another financial inventory is unknown; the unknown inventory also produces a review issue. Consequently, known obligations cannot be hidden by an unrelated missing financial count.
+
+Tests use an injected fake reader to cover owner filtering, pagination, last-administrator detection across Auth pages, role-claim reconciliation, unknown statuses, preview-attempt exclusion, duplicate records, owner mismatches, read errors and page exhaustion. These are adapter/domain tests, not yet Firestore-emulator integration tests. Emulator-backed coverage against real document shapes and indexes remains a required next step.
+
+**Safety boundary:** this adapter is not a deletion workflow and cannot currently establish readiness. Do not expose or enable account deletion until financial schemas, private-data inventory, external processors, legal holds, shared-content transfer, durable operation persistence, access blocking, retry/recovery and retention controls are complete.
+
+
+## 11.5 Reward Challenge financial ownership and settlement schema findings
+
+A source review of the Reward Challenge financial domain and routes confirms that financial evidence is distributed across parent ledgers, nested checkout attempts, winner claims, private beneficiary records and the quiz's denormalised reward state. A deletion preflight must reconcile these records; querying only one parent status is insufficient.
+
+| Record | Persisted location | Verified owner/identity fields | Status and interpretation |
+|---|---|---|---|
+| Funding parent | `reward_funding/{quizId}` | `creatorId`, `quizId` | `PENDING`, `VERIFIED`, `FAILED`, `REFUND_PENDING`, `REFUNDED`, `RECONCILIATION_REQUIRED`; parent also stores current/last failed attempt references |
+| Funding checkout attempts | `reward_funding/{quizId}/attempts/{attemptId}` | `creatorId`, `quizId`, `id` | `CREATED`, `CHECKOUT_CREATED`, `AWAITING_PAYMENT`, `VERIFIED`, `FAILED`, `RECONCILIATION_REQUIRED`; an ambiguous provider outcome is explicitly retained for reconciliation |
+| Funding idempotency | `reward_funding_idempotency/{idempotencyId}` | `userId`, `quizId`, `attemptId` | Idempotency/duplicate-prevention record, not a settled-money ledger by itself; preserve until the approved operational retention window |
+| Refund ledger | `reward_refunds/{quizId}` | `creatorId`, `quizId`, `requestedBy` | `PENDING`, `REFUND_PENDING`, `RECONCILIATION_REQUIRED`, `REFUNDED`; acknowledgement is not settlement; confirmed refund requires independent administrator evidence |
+| Payout ledger | `reward_payouts/reward_payout_{quizId}` | `winnerUserId`, `quizId`, `claimId` | `PENDING`, `PROCESSING`, `PAID`, `FAILED`, `REVERSED`, `RECONCILIATION_REQUIRED`; provider acknowledgement is not payment; only exact provider reconciliation marks the claim settled |
+| Private payout beneficiary | `reward_payout_private/{quizId}` | `userId`, `quizId` | Stores verified bank beneficiary data including account number, bank code and account name; never export raw values; deletion/retention requires a separate restricted-data policy |
+| Winner claim | `reward_challenge_claims/{quizId}` | `confirmedWinnerUserId`, `provisionalWinnerUserId`, `quizId` | `OPEN`, `RESERVED`, `AWAITING_REVIEW`, `CONFIRMED`, `DISQUALIFIED`, `SETTLED`; reconcile confirmed winner identity against payout and quiz reward state |
+| Quiz reward state | `quizzes/{quizId}.rewardChallenge` | Parent quiz `creatorId`; nested reward stores funding/challenge status | Denormalised cross-check, not a substitute for the funding/refund/payout ledgers |
+
+The route implementation confirms these ownership relationships at write time: the funding parent and each nested attempt store `creatorId`; idempotency records store `userId`; refund intents store `creatorId`; payout records store `winnerUserId`; and private beneficiary records store `userId`. The creator-owned quiz remains shared competition content and must not be deleted as a side effect of account erasure.
+
+**Preflight implications:**
+
+- Creator deletion must reconcile the funding parent and every nested checkout attempt. `CREATED`, `CHECKOUT_CREATED`, `AWAITING_PAYMENT` and `RECONCILIATION_REQUIRED` attempts are not safe to ignore: an open or ambiguous checkout may still resolve externally. `VERIFIED` funding remains tied to the challenge's prize/refund lifecycle and must be reconciled with challenge, claim, refund and payout state.
+- A refund in `PENDING`, `REFUND_PENDING` or `RECONCILIATION_REQUIRED` is unresolved. A `REFUNDED` refund is settled only when the funding parent and quiz reward state also agree.
+- A winner's payout in `PENDING`, `PROCESSING` or `RECONCILIATION_REQUIRED` is unresolved. `FAILED` and `REVERSED` must not be silently counted as paid; they require explicit policy/reconciliation because the claim is only marked `SETTLED` when exact provider requery confirms `PAID`.
+- The confirmed winner claim must be checked even if a payout document is missing. Conversely, a payout document without a matching confirmed winner or claim amount/currency agreement is a reconciliation issue.
+- Private beneficiary data is not itself proof of an unpaid reward, but it is restricted personal/financial data that needs a controlled deletion or retention outcome after payout settlement.
+- The idempotency record is not a money obligation by itself, but it must not be indiscriminately removed while a provider request or retry/reconciliation window remains open.
+- The reviewed Reward Challenge routes use these specific collections. No general user-scoped `transactions` or `chargebacks` ledger was confirmed by this source review; that must remain unknown until the wider repository and provider integration inventory is completed.
+
+The read-only preflight adapter now performs bounded, owner-scoped reads for creator funding parents and nested attempts, refunds, payout ledgers, confirmed and provisional winner claims, funding idempotency records and private payout beneficiaries. It cross-checks quiz reward state, claim identity, payout amount/currency, refund references and the creator's funding parent. Provisional claims in `RESERVED` or `AWAITING_REVIEW` are counted separately as unresolved winner claims and block deletion until moderator review resolves them. Idempotency and private beneficiary records are inventoried but are not themselves counted as money obligations.
+
+The adapter rejects or marks evidence unknown when owner fields, document IDs, references, lifecycle statuses or cross-ledger values disagree. For every provisional or confirmed winner claim it also reads the canonical quiz and funding parent, verifies that the funding owner matches the quiz creator, checks exact amount/currency and verified funding state, and checks that the provisional/confirmed winner attempt belongs to the requesting account and quiz. Provisional candidates must still be in the submitted state; a moderator-confirmed winner must have a verified attempt. The denormalised quiz reward status must agree with the claim lifecycle (`WINNER_PENDING_VERIFICATION`, `AWARDED` or `PAID`). A confirmed winner with no payout record remains an unpaid payout obligation; a paid payout without a matching settled claim remains unknown. A refund is counted once at the refund-intent level, not again as a second funding obligation. The idempotency record must reference an existing owner-scoped funding parent and nested attempt; a beneficiary record must match the confirmed winner claim. The adapter does not return or export raw beneficiary fields.
+
+The current implementation records counts for the owner's reward-funding idempotency and private payout-beneficiary documents, while the global private-data inventory remains explicitly incomplete. General transaction/chargeback inventories, other payment providers, legacy payment records, external processor records and all historical production document shapes are not yet confirmed.
+
+**Source review boundary:** these findings are based on the current Reward Challenge domain and route write/read paths. They do not establish a complete inventory of legacy payments, other payment providers, chargebacks, external processor records, or all historical production documents. Firestore/Auth emulator-backed tests and production-shape verification remain required.
+
+## 11.6 Reward financial preflight implementation and emulator verification
+
+The implementation extends `AccountDeletionPreflightReader` with owner-scoped reads for `reward_funding_idempotency` (`userId`), `reward_payout_private` (`userId`) and provisional winner claims (`provisionalWinnerUserId`), in addition to confirmed winner claims (`confirmedWinnerUserId`). The two winner-claim queries are deduplicated by canonical quiz document ID and must agree if they return the same document.
+
+The preflight evidence now exposes:
+- `finance.unresolvedWinnerClaimCount` for provisional claims in `RESERVED` or `AWAITING_REVIEW`; a positive count is a deletion blocker, and unknown claim state requires review.
+- `inventory.rewardFundingIdempotencyRecordCount` and `inventory.payoutBeneficiaryRecordCount` as inventory counts only. They do not imply that these records are safe to erase; private-data completeness remains false until all personal-data sources and retention decisions are reviewed.
+
+A new `backend/src/account-deletion-preflight.emulator.test.ts` seeds real Auth and Firestore emulator records for funding, nested checkout attempts, idempotency, refund, confirmed payout, private beneficiary, provisional winner, creator quiz, participant attempt and dispute. It includes a second account's records to verify owner isolation and changes a claim to an unrecognised future status to verify fail-closed classification. The test is added to `npm run test:authz`.
+
+**Current boundary:** this is still read-only preflight evidence. It does not implement export delivery, deletion-operation persistence, session/access blocking, legal holds, settlement, shared-content transfer, recursive deletion or retention jobs. The new emulator test must pass on the exact PR head before this increment is considered verified.
+
+## 11.7 Notification ownership and export projection
+
+A route-source review confirmed that quiz question-set revisions create documents in `notifications` with the fields `id`, `userId`, `title`, `body`, `read` and `createdAt`. The recipient is the authoritative owner. The account export loader now reads this collection with `where("userId", "==", authenticatedUid)` and the version-1 projection includes only `id`, `title`, `body`, `read` and `createdAt`. Foreign recipients are excluded and unrecognised fields are not projected.
+
+The notification projection is covered by tests for owner isolation and the allowlist. This adds the thirteenth owner-scoped collection to the export loader. It does not make the export complete: FairPlay cases, quiz-preview records, role/security collections, private payout data, provider payloads, quiz/question content and shared/platform-wide records remain excluded pending separate ownership and privacy decisions. The loader is still a read-only source builder with no endpoint, durable archive, download delivery or expiry worker.
