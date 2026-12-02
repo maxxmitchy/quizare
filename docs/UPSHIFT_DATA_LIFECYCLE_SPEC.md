@@ -287,3 +287,12 @@ No exact duration should be hardcoded until the policy register has approved val
 - Confirm last-administrator and role-holder transfer procedure.
 
 Until these are resolved, the system must not advertise complete account erasure or a fixed retention schedule.
+
+
+## 11.1 Export projection implementation boundary
+
+The first implementation slice adds a pure, version-1 allowlisted projection in `backend/src/domain/account-data-export.ts`, with focused privacy tests. It independently checks each record's authoritative owner field before including it. The projection covers the user profile, Advancement records, quiz registrations/attempts/answers/results, progression account/ledger/milestones, actor-scoped account activity, and dispute submissions.
+
+The projection intentionally excludes role/admin claims, private profile subcollections, provider transaction identifiers, answer keys/correct-option indices, moderation/FairPlay internals, reviewer decision notes, evidence-storage references, raw payout beneficiary data, provider payloads, and unknown object fields. Firestore timestamps are normalised to ISO strings. Known Advancement nested structures are projected field-by-field rather than copied wholesale.
+
+This is a serializer/projection only: no endpoint, job runner, archive storage, download URL, or account export operation is activated yet. Before enabling an endpoint, the integration must wire complete paginated UID-scoped reads, reconcile any additional user-owned collections (including any private profile data that is legally exportable), test real Firestore document shapes, and provide a durable delivery/expiry mechanism. A projection test passing is not proof that the repository's entire personal-data inventory has been exported.
