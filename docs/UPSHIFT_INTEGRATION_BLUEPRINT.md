@@ -11,7 +11,8 @@
 
 | Baseline | Commit / result |
 |---|---|
-| Quizare main after UPSHIFT shell and Advancement backend merges | `4685b7b08016ddf3059917985ba6d8c1664e704e` |\n| Quizare main after persisted Today/Build journey (PR #8) | `b8aacba1be4e2945c88be508158da6df901aa04f` |
+| Quizare main after UPSHIFT shell and Advancement backend merges | `4685b7b08016ddf3059917985ba6d8c1664e704e` |
+| Quizare main after persisted Today/Build journey (PR #8) | `b8aacba1be4e2945c88be508158da6df901aa04f` |
 | Current persisted Today delivery | PR #8 merged to `main`; merge commit `b8aacba1be4e2945c88be508158da6df901aa04f` |
 | Quizare local quality baseline | Passed on 1 December 2026; see section 1.2 |
 
@@ -2320,7 +2321,10 @@ As of 1 December 2026, the following direction is accepted:
 | 2 Dec 2026 | Corrected the mobile sign-in journey to reopen the mobile menu before asserting the authenticated Sign out control. Added a defensive signed-out fallback inside Today and avoided private API calls without an authenticated user. The application intentionally routes signed-out visitors to the public HomeView, whose Join QUIZARE action opens sign-in. | Fixes committed; awaiting targeted browser verification |
 | 2 Dec 2026 | Verified PR #8 current head: non-browser CI passed, Quality Gate passed, and all six targeted role/UPSHIFT authenticated browser journeys passed across desktop, tablet and mobile (CI run 46787718022). The signed-out test initially targeted TodayView directly, but the actual application route intentionally renders public HomeView for signed-out visitors. This was a test expectation mismatch, not a broken sign-in flow; the regression test now exercises HomeView's Join QUIZARE action. | Authenticated responsive journeys verified; signed-out test pending |
 | 2 Dec 2026 | Added user-facing editing for saved professional context and primary-goal details, using existing authenticated profile PUT and goal PATCH endpoints. Expanded the browser journey to update both records before plan creation; added the signed-out public HomeView sign-in journey to the draft CI selection. | Implementation committed |
-| 2 Dec 2026 | Latest head passed CI run `46790256645` and Quality Gate run `46790256555`. All nine targeted Playwright tests passed across desktop, tablet and mobile. The authenticated journey also verifies the edited profile and goal values directly in Firestore. | Targeted release checks green; PR ready for full-suite checkpoint |\n| 2 Dec 2026 | Full CI run `46793309307` and Quality Gate run `46793309319` passed on PR #8 head `8e11bbd3c8ff0e234d55f98728a386e5fb4dd0d5`. The full Playwright suite exposed one stale signed-out Build heading assertion; the test was corrected to assert the private-workspace sign-in gate. | Full PR-head checks green |\n| 2 Dec 2026 | PR #8 merged to `main` as `b8aacba1be4e2945c88be508158da6df901aa04f`. Fresh main CI run `46794264851` and Quality Gate run `46794264932` both passed, including responsive Playwright, frontend/rules/authz, backend tests/typecheck and builds. | Merged and main-branch verified |\n| 2 Dec 2026 | Started `feat/upshift-data-lifecycle` from the verified main commit. Added `docs/UPSHIFT_DATA_LIFECYCLE_SPEC.md` with a first-pass Firestore/Auth inventory, export contract, deletion saga, retention framework, privacy/security controls and test/release gates. Exact retention durations and legal exceptions remain subject to privacy/legal approval. | Specification drafted; implementation not yet started |
+| 2 Dec 2026 | Latest head passed CI run `46790256645` and Quality Gate run `46790256555`. All nine targeted Playwright tests passed across desktop, tablet and mobile. The authenticated journey also verifies the edited profile and goal values directly in Firestore. | Targeted release checks green; PR ready for full-suite checkpoint |
+| 2 Dec 2026 | Full CI run `46793309307` and Quality Gate run `46793309319` passed on PR #8 head `8e11bbd3c8ff0e234d55f98728a386e5fb4dd0d5`. The full Playwright suite exposed one stale signed-out Build heading assertion; the test was corrected to assert the private-workspace sign-in gate. | Full PR-head checks green |
+| 2 Dec 2026 | PR #8 merged to `main` as `b8aacba1be4e2945c88be508158da6df901aa04f`. Fresh main CI run `46794264851` and Quality Gate run `46794264932` both passed, including responsive Playwright, frontend/rules/authz, backend tests/typecheck and builds. | Merged and main-branch verified |
+| 2 Dec 2026 | Started `feat/upshift-data-lifecycle` from the verified main commit. Added `docs/UPSHIFT_DATA_LIFECYCLE_SPEC.md` with a first-pass Firestore/Auth inventory, export contract, deletion saga, retention framework, privacy/security controls and test/release gates. Exact retention durations and legal exceptions remain subject to privacy/legal approval. | Specification drafted; implementation not yet started |
 
 ### 22.8 Delegated planning authority
 
@@ -2934,6 +2938,7 @@ These documents are the working execution instruments under this blueprint:
 | [Pharmacy Pilot Playbook](./UPSHIFT_PHARMACY_PILOT_PLAYBOOK.md) | Buyer/provider interviews, minimum data, manual diagnostic, scope, quality gates and pilot scorecard |
 | [First Release Screen Specification](./UPSHIFT_FIRST_RELEASE_SCREEN_SPEC.md) | Navigation, routes, onboarding, Today, Learn, Build, Coach, Challenges and exact screen/file acceptance criteria |
 | [UPSHIFT Integration Blueprint](./UPSHIFT_INTEGRATION_BLUEPRINT.md) | Accepted decisions, architecture, data/API contracts, delivery roadmap and source of truth |
+| [UPSHIFT Account Data Lifecycle](./UPSHIFT_DATA_LIFECYCLE_SPEC.md) | Account-data inventory, export, deletion, retention, privacy controls and release gates |
 
 ### 32.1 What proceeds in parallel
 
