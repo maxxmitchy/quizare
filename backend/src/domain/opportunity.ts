@@ -73,7 +73,7 @@ export interface SampleArtifact extends SampleArtifactInput {
 export interface ArtifactReviewInput {
   artifactId: string;
   offerVersionId: string;
-  reviewerMode: "self" | "peer";
+  reviewerMode: "self";
   decision: "accepted" | "changes_requested";
   summary: string;
   criteria: Array<{ name: string; result: "pass" | "needs_work" | "not_applicable"; notes: string }>;
@@ -255,7 +255,7 @@ export function validateArtifactReview(input: unknown): OpportunityValidation<Ar
     criteria.push({ name, result: item.result, notes });
   }
   if (!validId(artifactId) || !validId(offerVersionId) || !summary || !unsupportedClaims ||
-      !oneOf(input.reviewerMode, ["self", "peer"] as const) || !oneOf(input.decision, ["accepted", "changes_requested"] as const) ||
+      !oneOf(input.reviewerMode, ["self"] as const) || !oneOf(input.decision, ["accepted", "changes_requested"] as const) ||
       criteria.length === 0) return { ok: false, message: "Review decision, summary or criteria are invalid." };
   return { ok: true, value: { artifactId, offerVersionId, reviewerMode: input.reviewerMode, decision: input.decision, summary, criteria, unsupportedClaims } };
 }

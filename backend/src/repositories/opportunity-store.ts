@@ -89,6 +89,19 @@ export class OpportunityStore {
     return value;
   }
 
+  async update(uid: string, opportunityId: string, input: OpportunityBriefInput): Promise<OpportunityBrief> {
+    const current = await this.ownedOpportunity(uid, opportunityId);
+    if (input.linkedGoalId) {
+      const goal = await this.db.collection("advancement_goals").doc(input.linkedGoalId).get();
+      if (!goal.exists || goal.data()?.uid !== uid) {
+        throw new OpportunityStoreError("The linked advancement goal was not found.", "GOAL_NOT_FOUND", 404);
+      }
+    }
+    const value: OpportunityBrief = { ...current, ...input, id: current.id, uid, status: current.status, createdAtMs: current.createdAtMs, updatedAtMs: this.now() };
+    await this.db.collection(COLLECTIONS.opportunities).doc(opportunityId).set(value);
+    return value;
+  }
+
   async transition(uid: string, opportunityId: string, status: OpportunityStatus): Promise<OpportunityBrief> {
     const current = await this.ownedOpportunity(uid, opportunityId);
     const allowed: Record<OpportunityStatus, OpportunityStatus[]> = {
