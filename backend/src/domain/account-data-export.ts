@@ -31,6 +31,7 @@ export type AccountDataExportSource = {
   progressionMilestones?: readonly ExportRecord[];
   activity?: readonly ExportRecord[];
   disputes?: readonly ExportRecord[];
+  notifications?: readonly ExportRecord[];
 };
 
 export type AccountDataExport = {
@@ -59,6 +60,7 @@ export type AccountDataExport = {
     };
     accountActivity: { entries: Record<string, unknown>[] };
     disputes: { submissions: Record<string, unknown>[] };
+    notifications: { items: Record<string, unknown>[] };
   };
 };
 
@@ -250,6 +252,11 @@ export function buildAccountDataExport(
       disputes: {
         submissions: project(uid, source.disputes, "submittedBy", [
           "quizId", "type", "reason", "status", "appealOf", "createdAt",
+        ]),
+      },
+      notifications: {
+        items: project(uid, source.notifications, "userId", [
+          "title", "body", "read", "createdAt",
         ]),
       },
     },
