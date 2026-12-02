@@ -186,6 +186,14 @@ export function transitionAccountExportOperation(
   if (nextStatus === "READY" && (!Number.isSafeInteger(expiresAtMs) || (expiresAtMs ?? 0) <= nowMs)) {
     return { ok: false, message: "A ready export must have a future expiry timestamp." };
   }
+  if (nextStatus === "EXPIRED") {
+    if (options.expiresAtMs !== undefined && options.expiresAtMs !== operation.expiresAtMs) {
+      return { ok: false, message: "An export's expiry timestamp cannot be changed while expiring it." };
+    }
+    if (!Number.isSafeInteger(operation.expiresAtMs) || nowMs < (operation.expiresAtMs ?? Number.POSITIVE_INFINITY)) {
+      return { ok: false, message: "An export cannot expire before its recorded expiry timestamp." };
+    }
+  }
   return {
     ok: true,
     value: {
