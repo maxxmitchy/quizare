@@ -30,7 +30,7 @@ describe("UPSHIFT opportunity domain", () => {
     assert.equal(validateOfferVersion({ ...offer(), pricingHypothesis: { basis: "Market guess", assumptions: [], amountMinor: 1000 } }).ok, false);
     assert.equal(validateOfferVersion({ ...offer(), unsupportedPromise: "Guaranteed savings" }).ok, false);
   });
-  it("accepts only private storage references for sample artifacts", () => {
+  it("accepts bounded private sample content and rejects invalid payloads", () => {
     assert.equal(validateSampleArtifact({ offerVersionId: "offer_1", title: "Sample stock analysis", kind: "sample", summary: "A synthetic example report using invented data.", content: "A sample report with synthetic inventory rows and a short analysis.", evidenceReferences: ["research_1"] }).ok, true);
     assert.equal(validateSampleArtifact({ offerVersionId: "offer_1", title: "Sample stock analysis", kind: "sample", summary: "A synthetic example report using invented data.", content: "A sample report with synthetic inventory rows and a short analysis.", evidenceReferences: [] }).ok, false);
   });
