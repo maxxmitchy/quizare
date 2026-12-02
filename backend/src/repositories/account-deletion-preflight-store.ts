@@ -364,6 +364,7 @@ export class AccountDeletionPreflightStore {
       }
     }
     for (const claim of winnerClaims) {
+      if (pendingPayoutCount === null) break;
       const quizId = String(claim.data.quizId ?? claim.id);
       const status = claim.data.status;
       if (typeof status !== "string" || !CLAIM_KNOWN_STATUSES.has(status)
