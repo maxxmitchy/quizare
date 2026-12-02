@@ -66,6 +66,15 @@ test("exports only allowlisted records owned by the authenticated account", () =
         status: "OPEN", evidenceReferences: ["private-storage-ref"], decision: { note: "internal reviewer note" },
       },
     }],
+    transactions: [
+      { id: "tx-own", data: {
+        userId: "user-1", quizId: "quiz-1", provider: "PAYSTACK",
+        amountMinor: 50000, currency: "NGN", status: "VERIFIED",
+        idempotencyKey: "internal-idempotency-key", providerPayload: { secret: "never" },
+        createdAt: 100, updatedAt: 200,
+      } },
+      { id: "tx-other", data: { userId: "user-2", quizId: "quiz-2", amountMinor: 99000, currency: "NGN" } },
+    ],
     notifications: [
       { id: "notification-own", data: { userId: "user-1", title: "Competition updated", body: "Your competition has new questions.", read: false, createdAt: 100, internalToken: "never" } },
       { id: "notification-other", data: { userId: "user-2", title: "Other account notification" } },
@@ -88,6 +97,12 @@ test("exports only allowlisted records owned by the authenticated account", () =
     sourceSystem: "quizare", resourceType: "project", resourceId: "project-1", provenance: "user_reported",
   }]);
   assert.equal(result.data.quizParticipation.registrations.length, 1);
+  assert.deepEqual(result.data.payments.transactions, [{
+    id: "tx-own", quizId: "quiz-1", provider: "PAYSTACK",
+    amountMinor: 50000, currency: "NGN", status: "VERIFIED", createdAt: 100, updatedAt: 200,
+  }]);
+  assert.equal("idempotencyKey" in result.data.payments.transactions[0]!, false);
+  assert.equal("providerPayload" in result.data.payments.transactions[0]!, false);
   assert.equal("transactionId" in result.data.quizParticipation.registrations[0]!, false);
   assert.equal("focusLossCount" in result.data.quizParticipation.attempts[0]!, false);
   assert.equal("correctOptionIndex" in result.data.quizParticipation.answers[0]!, false);
