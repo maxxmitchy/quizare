@@ -148,7 +148,9 @@ export function evaluateAccountDeletionPreflight(
     issues.push({ code: "FINANCIAL_INVENTORY_UNKNOWN", disposition: "REVIEW" });
   }
 
-  if (!evidence.inventory.complete || !evidence.inventory.privateDataEnumerationComplete) {
+  if (!evidence.inventory.complete || !evidence.inventory.privateDataEnumerationComplete
+    || !isKnownCount(evidence.inventory.rewardFundingIdempotencyRecordCount)
+    || !isKnownCount(evidence.inventory.payoutBeneficiaryRecordCount)) {
     issues.push({ code: "PRIVATE_DATA_INVENTORY_INCOMPLETE", disposition: "REVIEW" });
   }
   if (!evidence.inventory.externalProcessorsReviewed) {
