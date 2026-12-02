@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.4  
+**Version:** 1.8.5  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -2990,3 +2990,22 @@ The initial specification is [UPSHIFT Account Data Lifecycle — Inventory and I
 The next product increment after this data-lifecycle milestone is **Increment C — opportunity and offer core**: opportunity brief, research provenance, immutable offer versions, sample artifact metadata/reviews, user-led market-test records and feedback. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
 
 The product must never look complete before its underlying state and journey actually work.
+
+
+### 32.4 Account lifecycle foundation — implemented, CI verified
+
+**Branch:** `feat/upshift-data-lifecycle`  
+**PR:** [#9 — Account data lifecycle foundation](https://github.com/maxxmitchy/quizare/pull/9) (draft)  
+**Verified head:** `e04c81767d7639090f5066d9cd8e08324fdf3673`
+
+The first pure-domain lifecycle implementation is now committed:
+- `backend/src/domain/account-data-lifecycle.ts` defines typed export and deletion operation contracts, explicit allowed transitions, monotonic timestamp validation, classified failure states and phase-specific retry paths.
+- `backend/src/domain/account-data-lifecycle.test.ts` exercises the initial state, required deletion ordering, terminal completion, failure classification, retry behaviour, export readiness and expiry.
+- The lifecycle tests are included in the backend test command.
+- No Firebase Auth/Firestore destructive workflow, export endpoint, downloadable archive or retention worker is enabled by this foundation.
+
+**Verification on the exact head above (2 December 2026):**
+- PR CI run [46796704671](https://github.com/maxxmitchy/quizare/actions/runs/46796704671) passed, including responsive Playwright browser tests and TypeScript/unit/security/build checks.
+- PR Quality Gate run [46796704550](https://github.com/maxxmitchy/quizare/actions/runs/46796704550) passed, including frontend/rules/browser-domain checks and trusted API typecheck/tests/build.
+
+**Next implementation slice:** tighten export-expiry timing invariants, then complete field-level ownership mapping and build allowlisted, owner-scoped export serializers with tests. The PR remains draft until the complete lifecycle implementation and release gates are satisfied.
