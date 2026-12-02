@@ -3065,3 +3065,17 @@ Tests added or extended:
 5. Keep export archive delivery and account deletion disabled until their storage, expiry, settlement, transfer, tombstone and restore-replay controls are implemented and verified.
 
 No destructive endpoint or mutation has been added. PR #9 remains draft and must not be merged solely because CI is green.
+
+### 32.6 Account export — owner-scoped notification history
+
+A source review of the quiz revision routes confirmed that notification documents are written with `userId`, `title`, `body`, `read` and `createdAt`. The account export source now includes a paginated `notifications` query scoped to `userId === authenticatedUid`; the allowlisted export projection returns only `id`, `title`, `body`, `read` and `createdAt`. Unknown notification fields and foreign-recipient documents are excluded.
+
+Tests now verify:
+- Notification ownership filtering in the export store.
+- Projection of the supported notification fields only.
+- Exclusion of an unrecognised notification field.
+- The export store now covers 13 owner-scoped collections.
+
+**Verification boundary:** this notification increment is committed after the latest passing Quality Gate head and must be included in the next exact-head CI run. It does not add an export endpoint, archive storage, download delivery or expiry worker. FairPlay cases, quiz-preview records, role/security collections, private payout data, provider payloads and shared/platform-wide records remain excluded pending separate decisions. The export is still not complete or user-accessible.
+
+**Next steps:** finish the notification/private-profile and remaining ownership inventory, then add the remaining emulator failure-path cases. Only after those inventories and privacy/retention decisions are resolved should durable export/deletion operation persistence and access blocking be designed.
