@@ -196,6 +196,8 @@ export class AccountDeletionPreflightStore {
           complete: false,
           privateDataEnumerationComplete: false,
           externalProcessorsReviewed: false,
+          rewardFundingIdempotencyRecordCount: null,
+          payoutBeneficiaryRecordCount: null,
           legalHoldStatus: "UNKNOWN",
         },
         roles: { isLastAdministrator: null, assignedGovernanceRoleCount: null },
@@ -207,11 +209,15 @@ export class AccountDeletionPreflightStore {
           chargebackCount: null,
           unpaidRewardCount: null,
           pendingPayoutCount: null,
+          unresolvedWinnerClaimCount: null,
         },
       };
     }
 
-    const [quizzes, attempts, disputes, funding, refunds, payouts, winnerClaims, roleAssignment, authInventory] = await Promise.all([
+    const [
+      quizzes, attempts, disputes, funding, refunds, payouts, confirmedWinnerClaims,
+      provisionalWinnerClaims, fundingIdempotencyRecords, payoutBeneficiaries, roleAssignment, authInventory,
+    ] = await Promise.all([
       this.readAllOwned("quizzes", "creatorId", uid),
       this.readAllOwned("quiz_attempts", "userId", uid),
       this.readAllOwned("reward_disputes", "submittedBy", uid),
@@ -219,6 +225,9 @@ export class AccountDeletionPreflightStore {
       this.readAllOwned("reward_refunds", "creatorId", uid),
       this.readAllOwned("reward_payouts", "winnerUserId", uid),
       this.readAllOwned("reward_challenge_claims", "confirmedWinnerUserId", uid),
+      this.readAllOwned("reward_challenge_claims", "provisionalWinnerUserId", uid),
+      this.readAllOwned("reward_funding_idempotency", "userId", uid),
+      this.readAllOwned("reward_payout_private", "userId", uid),
       this.reader.getDocument("role_assignments", uid),
       this.readAuthUsers(uid),
     ]);
@@ -226,6 +235,25 @@ export class AccountDeletionPreflightStore {
     const fundingByQuiz = new Map(funding.map((record) => [
       String(record.data.quizId ?? record.id), record,
     ]));
+    const winnerClaimsById = new Map<string, AccountDeletionInventoryRecord>();
+    let winnerClaimInventoryConsistent = true;
+    for (const claim of [...confirmedWinnerClaims, ...provisionalWinnerClaims]) {
+      const quizId = typeof claim.data.quizId === "string" ? claim.data.quizId : "";
+      if (!quizId || claim.id !== quizId || claim.data.quizId !== quizId
+        || (claim.data.confirmedWinnerUserId !== uid && claim.data.provisionalWinnerUserId !== uid)
+        || typeof claim.data.status !== "string" || !CLAIM_KNOWN_STATUSES.has(claim.data.status)) {
+        winnerClaimInventoryConsistent = false;
+        continue;
+      }
+      const existing = winnerClaimsById.get(claim.id);
+      if (existing && JSON.stringify(existing.data) !== JSON.stringify(claim.data)) {
+        winnerClaimInventoryConsistent = false;
+        continue;
+      }
+      winnerClaimsById.set(claim.id, claim);
+    }
+    const winnerClaims = [...winnerClaimsById.values()];
+    const claimsByQuiz = new Map(winnerClaims.map((claim) => [String(claim.data.quizId), claim]));
     const refundsByQuiz = new Map(refunds.map((record) => [
       String(record.data.quizId ?? record.id), record,
     ]));
@@ -243,6 +271,30 @@ export class AccountDeletionPreflightStore {
       parent: record,
       attempts: await this.readAllOwnedSubcollection("reward_funding", record.id, "attempts", "creatorId", uid),
     })));
+    const fundingAttemptsByQuizId = new Map(fundingAttemptsByQuiz.map((entry) => [entry.quizId, entry]));
+    let rewardFundingIdempotencyRecordCount: number | null = fundingIdempotencyRecords.length;
+    for (const record of fundingIdempotencyRecords) {
+      const quizId = typeof record.data.quizId === "string" ? record.data.quizId : "";
+      const attemptId = typeof record.data.attemptId === "string" ? record.data.attemptId : "";
+      const fundingEntry = fundingAttemptsByQuizId.get(quizId);
+      if (record.data.userId !== uid || !quizId || !attemptId
+        || !fundingEntry || !fundingEntry.attempts.some((attempt) => attempt.id === attemptId)
+        || typeof record.data.idempotencyKey !== "string" || !record.data.idempotencyKey.trim()) {
+        rewardFundingIdempotencyRecordCount = null;
+        break;
+      }
+    }
+    let payoutBeneficiaryRecordCount: number | null = payoutBeneficiaries.length;
+    for (const beneficiary of payoutBeneficiaries) {
+      const quizId = typeof beneficiary.data.quizId === "string" ? beneficiary.data.quizId : "";
+      const claim = claimsByQuiz.get(quizId);
+      if (!quizId || beneficiary.id !== quizId || beneficiary.data.userId !== uid
+        || !claim || claim.data.confirmedWinnerUserId !== uid
+        || !["CONFIRMED", "SETTLED"].includes(String(claim.data.status))) {
+        payoutBeneficiaryRecordCount = null;
+        break;
+      }
+    }
 
     const publishedQuizCount = quizzes.filter((record) => QUIZ_PUBLISHED_STATUSES.has(String(record.data.status))).length;
     const unresolvedSharedContentCount = quizzes.length;
@@ -395,9 +447,7 @@ export class AccountDeletionPreflightStore {
     }
 
     let pendingPayoutCount: number | null = 0;
-    const claimsByQuiz = new Map(winnerClaims.map((claim) => [
-      String(claim.data.quizId ?? claim.id), claim,
-    ]));
+    if (!winnerClaimInventoryConsistent) pendingPayoutCount = null;
     const payoutQuizIds = new Set<string>();
     for (const payout of payouts) {
       const quizId = typeof payout.data.quizId === "string" ? payout.data.quizId : "";
@@ -429,11 +479,12 @@ export class AccountDeletionPreflightStore {
         pendingPayoutCount += 1;
       }
     }
-    for (const claim of winnerClaims) {
+    for (const claim of confirmedWinnerClaims) {
       if (pendingPayoutCount === null) break;
       const quizId = String(claim.data.quizId ?? claim.id);
       const status = claim.data.status;
       if (typeof status !== "string" || !CLAIM_KNOWN_STATUSES.has(status)
+        || claim.data.confirmedWinnerUserId !== uid
         || !["CONFIRMED", "SETTLED"].includes(status)) {
         pendingPayoutCount = null;
         break;
@@ -444,6 +495,29 @@ export class AccountDeletionPreflightStore {
       } else if (status === "SETTLED" && !payoutQuizIds.has(quizId)) {
         // A settled claim without its payout ledger cannot be verified as settled.
         pendingPayoutCount = null;
+        break;
+      }
+    }
+
+    let unresolvedWinnerClaimCount: number | null = winnerClaimInventoryConsistent ? 0 : null;
+    for (const claim of provisionalWinnerClaims) {
+      if (unresolvedWinnerClaimCount === null) break;
+      const status = claim.data.status;
+      if (claim.id !== claim.data.quizId || claim.data.quizId === undefined
+        || claim.data.provisionalWinnerUserId !== uid
+        || typeof status !== "string" || !CLAIM_KNOWN_STATUSES.has(status)) {
+        unresolvedWinnerClaimCount = null;
+        break;
+      }
+      if (status === "RESERVED" || status === "AWAITING_REVIEW") {
+        unresolvedWinnerClaimCount += 1;
+      } else if (["CONFIRMED", "SETTLED"].includes(status)) {
+        if (claim.data.confirmedWinnerUserId !== uid) {
+          unresolvedWinnerClaimCount = null;
+          break;
+        }
+      } else {
+        unresolvedWinnerClaimCount = null;
         break;
       }
     }
@@ -527,6 +601,8 @@ export class AccountDeletionPreflightStore {
         complete: false,
         privateDataEnumerationComplete: false,
         externalProcessorsReviewed: false,
+        rewardFundingIdempotencyRecordCount,
+        payoutBeneficiaryRecordCount,
         legalHoldStatus: "UNKNOWN",
       },
       roles: { isLastAdministrator, assignedGovernanceRoleCount },
@@ -543,6 +619,7 @@ export class AccountDeletionPreflightStore {
         // confirmed winner claim and payout ledger reconcile exactly.
         unpaidRewardCount,
         pendingPayoutCount,
+        unresolvedWinnerClaimCount,
       },
     };
   }
