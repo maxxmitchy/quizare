@@ -44,7 +44,8 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.getByLabel("Password").fill(actor.password);
   await page.getByRole("button", { name: "Sign in with Email" }).click();
   if ((page.viewportSize()?.width ?? 1440) < 1280) {
-    // The mobile navigation remains open while the sign-in modal is used.
+    // Opening the sign-in modal closes the mobile menu; reopen it to verify the authenticated state.
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
     await expect(page.getByRole("navigation", { name: "Mobile navigation" })
       .getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 20_000 });
   } else {
