@@ -88,6 +88,21 @@ describe("account deletion preflight", () => {
     assert.ok(result.issues.some((issue) => issue.code === "FINANCIAL_OBLIGATIONS_MUST_RESOLVE" && issue.count === 4));
   });
 
+  it("blocks known financial obligations even when another financial inventory is unknown", () => {
+    const evidence = clearEvidence();
+    evidence.finance.pendingPayoutCount = 1;
+    evidence.finance.chargebackCount = null;
+    const result = evaluateAccountDeletionPreflight(evidence);
+    assert.equal(result.status, "BLOCKED");
+    assert.equal(result.canBeginDeletion, false);
+    assert.ok(result.issues.some((issue) =>
+      issue.code === "FINANCIAL_OBLIGATIONS_MUST_RESOLVE" && issue.disposition === "BLOCKER" && issue.count === 1,
+    ));
+    assert.ok(result.issues.some((issue) =>
+      issue.code === "FINANCIAL_INVENTORY_UNKNOWN" && issue.disposition === "REVIEW",
+    ));
+  });
+
   it("fails closed when any inventory, owner, or legal-hold signal is unknown", () => {
     const evidence = clearEvidence();
     evidence.inventory.complete = false;
