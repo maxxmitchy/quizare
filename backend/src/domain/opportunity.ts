@@ -63,7 +63,7 @@ export interface SampleArtifactInput {
   title: string;
   kind: ArtifactKind;
   summary: string;
-  storageRef: string;
+  content: string;
   evidenceReferences: string[];
 }
 export interface SampleArtifact extends SampleArtifactInput {
@@ -226,17 +226,17 @@ export function validateOfferVersion(input: unknown): OpportunityValidation<Offe
 }
 
 export function validateSampleArtifact(input: unknown): OpportunityValidation<SampleArtifactInput> {
-  const keys = ["offerVersionId", "title", "kind", "summary", "storageRef", "evidenceReferences"] as const;
+  const keys = ["offerVersionId", "title", "kind", "summary", "content", "evidenceReferences"] as const;
   if (!isRecord(input) || !only(input, keys)) return { ok: false, message: "Provide an artifact without owner or review fields." };
   const offerVersionId = input.offerVersionId;
   const title = text(input.title, 3, 160), summary = text(input.summary, 10, 2000);
-  const storageRef = text(input.storageRef, 3, 240);
+  const content = text(input.content, 10, 20000);
   const evidenceReferences = list(input.evidenceReferences, 20, 240);
   if (!validId(offerVersionId) || !title || !summary || !storageRef || /^https?:\/\//i.test(storageRef) ||
       !oneOf(input.kind, ["sample", "proposal", "process", "worksheet", "report", "other"] as const) || !evidenceReferences) {
     return { ok: false, message: "Sample artifact details or private storage reference are invalid." };
   }
-  return { ok: true, value: { offerVersionId, title, kind: input.kind, summary, storageRef, evidenceReferences } };
+  return { ok: true, value: { offerVersionId, title, kind: input.kind, summary, content, evidenceReferences } };
 }
 
 export function validateArtifactReview(input: unknown): OpportunityValidation<ArtifactReviewInput> {

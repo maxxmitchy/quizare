@@ -223,3 +223,135 @@ export async function fetchAdvancementPlans(goalId: string): Promise<Advancement
     `/v1/advancement/goals/${encodeURIComponent(goalId)}/plans`,
   )).plans;
 }
+
+
+export type OpportunityStatus = "draft" | "researching" | "qualified" | "parked" | "closed";
+export type ResearchSourceType = "public_url" | "customer_interview" | "first_party_data" | "observation" | "document" | "other";
+export type ArtifactKind = "sample" | "proposal" | "process" | "worksheet" | "report" | "other";
+export type ArtifactReviewStatus = "not_reviewed" | "changes_requested" | "accepted";
+export type MarketTestStatus = "planned" | "in_progress" | "completed" | "cancelled";
+export type MarketFeedbackType = "positive" | "negative" | "mixed" | "no_response" | "meeting" | "proposal_requested" | "paid_commitment" | "other";
+
+export interface OpportunityBriefInput {
+  title: string; audience: string; problem: string; desiredOutcome: string;
+  context?: string; linkedGoalId?: string;
+}
+export interface OpportunityBrief extends OpportunityBriefInput {
+  id: string; uid: string; status: OpportunityStatus; createdAtMs: number; updatedAtMs: number;
+}
+export interface ResearchEvidenceInput {
+  sourceType: ResearchSourceType; title: string; sourceUrl?: string; publisher?: string;
+  capturedAtMs: number; summary: string; findings: string[]; limitations: string[];
+}
+export interface ResearchEvidence extends ResearchEvidenceInput {
+  id: string; uid: string; opportunityId: string; createdAtMs: number;
+}
+export interface PricingHypothesis { amountMinor?: number; currency?: string; basis: string; assumptions: string[]; }
+export interface OfferVersionInput {
+  buyer: string; problem: string; outcome: string; scope: string; exclusions: string[];
+  deliverables: string[]; method: string; timeframe: string; capacity: string;
+  pricingHypothesis: PricingHypothesis; proofReferences: string[];
+}
+export interface OfferVersion extends OfferVersionInput {
+  id: string; uid: string; opportunityId: string; version: number; createdAtMs: number;
+}
+export interface SampleArtifactInput {
+  offerVersionId: string; title: string; kind: ArtifactKind; summary: string;
+  content: string; evidenceReferences: string[];
+}
+export interface SampleArtifact extends SampleArtifactInput {
+  id: string; uid: string; opportunityId: string; reviewStatus: ArtifactReviewStatus;
+  createdAtMs: number; updatedAtMs: number;
+}
+export interface ArtifactReviewInput {
+  artifactId: string; offerVersionId: string; reviewerMode: "self";
+  decision: "accepted" | "changes_requested"; summary: string;
+  criteria: Array<{ name: string; result: "pass" | "needs_work" | "not_applicable"; notes: string }>;
+  unsupportedClaims: string[];
+}
+export interface ArtifactReview extends ArtifactReviewInput {
+  id: string; uid: string; opportunityId: string; createdAtMs: number;
+}
+export interface MarketTestInput {
+  offerVersionId: string; hypothesis: string; audience: string;
+  channel: "direct_conversation" | "email" | "community" | "event" | "survey" | "other";
+  plannedStartAtMs: number; plannedEndAtMs: number; successSignal: string;
+}
+export interface MarketTest extends MarketTestInput {
+  id: string; uid: string; opportunityId: string; status: MarketTestStatus;
+  createdAtMs: number; updatedAtMs: number;
+}
+export interface MarketFeedbackInput {
+  feedbackType: MarketFeedbackType; summary: string; collectedAtMs: number; evidenceReferences: string[];
+}
+export interface MarketFeedback extends MarketFeedbackInput {
+  id: string; uid: string; opportunityId: string; marketTestId: string; createdAtMs: number;
+}
+export interface OpportunityEvidence {
+  sourceSystem: "upshift";
+  resourceType: "research" | "offer_version" | "sample_artifact" | "artifact_review" | "market_test" | "market_feedback";
+  resourceId: string; label: string; provenance: "system_recorded" | "user_reported";
+  verification: "not_independently_verified";
+}
+export interface OpportunityWorkspace {
+  opportunity: OpportunityBrief; research: ResearchEvidence[]; offerVersions: OfferVersion[];
+  artifacts: SampleArtifact[]; reviews: ArtifactReview[]; marketTests: MarketTest[];
+  feedback: MarketFeedback[]; evidence: OpportunityEvidence[];
+}
+
+export async function fetchOpportunities(): Promise<OpportunityBrief[]> {
+  return (await request<{ opportunities: OpportunityBrief[] }>("/v1/opportunities")).opportunities;
+}
+export async function createOpportunity(input: OpportunityBriefInput): Promise<OpportunityBrief> {
+  return (await request<{ opportunity: OpportunityBrief }>("/v1/opportunities", {
+    method: "POST", body: JSON.stringify(input),
+  })).opportunity;
+}
+export async function updateOpportunity(id: string, input: OpportunityBriefInput): Promise<OpportunityBrief> {
+  return (await request<{ opportunity: OpportunityBrief }>("/v1/opportunities/" + encodeURIComponent(id), {
+    method: "PUT", body: JSON.stringify(input),
+  })).opportunity;
+}
+export async function fetchOpportunityWorkspace(id: string): Promise<OpportunityWorkspace> {
+  return (await request<{ workspace: OpportunityWorkspace }>("/v1/opportunities/" + encodeURIComponent(id))).workspace;
+}
+export async function transitionOpportunity(id: string, status: OpportunityStatus): Promise<OpportunityBrief> {
+  return (await request<{ opportunity: OpportunityBrief }>("/v1/opportunities/" + encodeURIComponent(id) + "/status", {
+    method: "PATCH", body: JSON.stringify({ status }),
+  })).opportunity;
+}
+export async function addOpportunityResearch(id: string, input: ResearchEvidenceInput): Promise<ResearchEvidence> {
+  return (await request<{ research: ResearchEvidence }>("/v1/opportunities/" + encodeURIComponent(id) + "/research", {
+    method: "POST", body: JSON.stringify(input),
+  })).research;
+}
+export async function createOpportunityOfferVersion(id: string, input: OfferVersionInput): Promise<OfferVersion> {
+  return (await request<{ offerVersion: OfferVersion }>("/v1/opportunities/" + encodeURIComponent(id) + "/offers", {
+    method: "POST", body: JSON.stringify(input),
+  })).offerVersion;
+}
+export async function createOpportunityArtifact(id: string, input: SampleArtifactInput): Promise<SampleArtifact> {
+  return (await request<{ artifact: SampleArtifact }>("/v1/opportunities/" + encodeURIComponent(id) + "/artifacts", {
+    method: "POST", body: JSON.stringify(input),
+  })).artifact;
+}
+export async function reviewOpportunityArtifact(id: string, input: ArtifactReviewInput): Promise<ArtifactReview> {
+  return (await request<{ review: ArtifactReview }>("/v1/opportunities/" + encodeURIComponent(id) + "/reviews", {
+    method: "POST", body: JSON.stringify(input),
+  })).review;
+}
+export async function createOpportunityMarketTest(id: string, input: MarketTestInput): Promise<MarketTest> {
+  return (await request<{ marketTest: MarketTest }>("/v1/opportunities/" + encodeURIComponent(id) + "/market-tests", {
+    method: "POST", body: JSON.stringify(input),
+  })).marketTest;
+}
+export async function transitionOpportunityMarketTest(id: string, marketTestId: string, status: MarketTestStatus): Promise<MarketTest> {
+  return (await request<{ marketTest: MarketTest }>("/v1/opportunities/" + encodeURIComponent(id) + "/market-tests/" + encodeURIComponent(marketTestId) + "/status", {
+    method: "PATCH", body: JSON.stringify({ status }),
+  })).marketTest;
+}
+export async function addOpportunityMarketFeedback(id: string, marketTestId: string, input: MarketFeedbackInput): Promise<MarketFeedback> {
+  return (await request<{ feedback: MarketFeedback }>("/v1/opportunities/" + encodeURIComponent(id) + "/market-tests/" + encodeURIComponent(marketTestId) + "/feedback", {
+    method: "POST", body: JSON.stringify(input),
+  })).feedback;
+}

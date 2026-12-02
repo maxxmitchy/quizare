@@ -55,7 +55,7 @@ test("opportunity-to-evidence journey persists owner-scoped research, immutable 
   const artifact = await store.createArtifact(owner, opportunity.id, {
     offerVersionId: offerV2.id, title: "Synthetic sample stock report", kind: "sample",
     summary: "An illustrative report generated from invented data.",
-    storageRef: "users/private/sample-report.pdf", evidenceReferences: [research.id],
+    content: "Synthetic example: five sample SKUs with expiry dates and proposed actions.", evidenceReferences: [research.id],
   });
   await store.reviewArtifact(owner, opportunity.id, {
     artifactId: artifact.id, offerVersionId: offerV2.id, reviewerMode: "self",
