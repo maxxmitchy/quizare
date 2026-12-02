@@ -459,15 +459,6 @@ export class AccountDeletionPreflightStore {
       }
       const claim = entry.claim?.data;
       const payout = entry.payout?.data;
-      const fundingRecord = entry.funding?.data;
-      if (!fundingRecord || fundingRecord.quizId !== entry.quiz.id
-        || fundingRecord.creatorId !== uid || fundingRecord.status !== "VERIFIED"
-        || fundingRecord.amountMinor !== reward.amountMinor
-        || fundingRecord.currency !== reward.currency
-        || reward.fundingStatus !== "VERIFIED") {
-        unpaidRewardCount = null;
-        break;
-      }
       if (!claim) {
         if (["WINNER_PENDING_VERIFICATION", "AWARDED", "PAID"].includes(challengeStatus)) {
           unpaidRewardCount = null;
@@ -480,6 +471,17 @@ export class AccountDeletionPreflightStore {
         || typeof claim.status !== "string" || !CLAIM_KNOWN_STATUSES.has(claim.status)) {
         unpaidRewardCount = null;
         break;
+      }
+      if (claim.status === "CONFIRMED" || claim.status === "SETTLED") {
+        const fundingRecord = entry.funding?.data;
+        if (!fundingRecord || fundingRecord.quizId !== entry.quiz.id
+          || fundingRecord.creatorId !== uid || fundingRecord.status !== "VERIFIED"
+          || fundingRecord.amountMinor !== reward.amountMinor
+          || fundingRecord.currency !== reward.currency
+          || reward.fundingStatus !== "VERIFIED") {
+          unpaidRewardCount = null;
+          break;
+        }
       }
       if (claim.status === "CONFIRMED") {
         if (typeof claim.confirmedWinnerUserId !== "string" || !claim.confirmedWinnerUserId
