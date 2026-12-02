@@ -65,6 +65,13 @@ async function navigateTo(page: Page, destination: "Build" | "Today"): Promise<v
   }
 }
 
+test("signed-out visitors receive a sign-in prompt on Today", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Sign in to see your Today." })).toBeVisible();
+  await page.getByRole("button", { name: "Sign in / Register" }).click();
+  await expect(page.getByLabel("Email Address")).toBeVisible();
+});
+
 test("an authenticated user can create a profile, activate a goal, approve a plan and complete evidenced work", async ({ page }) => {
   test.setTimeout(150_000);
   process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
