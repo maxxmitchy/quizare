@@ -140,6 +140,10 @@ const PAYOUT_KNOWN_STATUSES = new Set([
   "PENDING", "PROCESSING", "PAID", "FAILED", "REVERSED", "RECONCILIATION_REQUIRED",
 ]);
 const CLAIM_KNOWN_STATUSES = new Set(["OPEN", "RESERVED", "AWAITING_REVIEW", "CONFIRMED", "DISQUALIFIED", "SETTLED"]);
+const REWARD_CHALLENGE_KNOWN_STATUSES = new Set([
+  "DRAFT", "AWAITING_REVIEW", "AWAITING_FUNDING", "LIVE", "WINNER_PENDING_VERIFICATION",
+  "AWARDED", "PAID", "EXPIRED", "REFUND_PENDING", "REFUNDED", "CANCELLED",
+]);
 const MANAGED_ROLES = new Set(["REVIEWER", "MODERATOR", "ADMIN"]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -218,6 +222,13 @@ export class AccountDeletionPreflightStore {
       this.reader.getDocument("role_assignments", uid),
       this.readAuthUsers(uid),
     ]);
+    const creatorRewardRecords = await Promise.all(quizzes
+      .filter((quiz) => quiz.data.challengeType === "REWARD")
+      .map(async (quiz) => ({
+        quiz,
+        claim: await this.reader.getDocument("reward_challenge_claims", quiz.id),
+        payout: await this.reader.getDocument("reward_payouts", `reward_payout_${quiz.id}`),
+      })));
     const fundingAttemptsByQuiz = await Promise.all(funding.map(async (record) => ({
       quizId: record.data.quizId === undefined ? record.id : String(record.data.quizId),
       parent: record,
@@ -382,6 +393,61 @@ export class AccountDeletionPreflightStore {
       }
     }
 
+    let unpaidRewardCount: number | null = 0;
+    for (const entry of creatorRewardRecords) {
+      const challengeStatus = entry.quiz.data.rewardChallenge && isRecord(entry.quiz.data.rewardChallenge)
+        ? entry.quiz.data.rewardChallenge.status
+        : null;
+      if (typeof challengeStatus !== "string" || !REWARD_CHALLENGE_KNOWN_STATUSES.has(challengeStatus)) {
+        unpaidRewardCount = null;
+        break;
+      }
+      const claim = entry.claim?.data;
+      const payout = entry.payout?.data;
+      if (!claim) {
+        if (["WINNER_PENDING_VERIFICATION", "AWARDED", "PAID"].includes(challengeStatus)) {
+          unpaidRewardCount = null;
+          break;
+        }
+        continue;
+      }
+      if (claim.quizId !== entry.quiz.id || typeof claim.status !== "string"
+        || !CLAIM_KNOWN_STATUSES.has(claim.status)) {
+        unpaidRewardCount = null;
+        break;
+      }
+      if (claim.status === "CONFIRMED") {
+        if (typeof claim.confirmedWinnerUserId !== "string" || !claim.confirmedWinnerUserId) {
+          unpaidRewardCount = null;
+          break;
+        }
+        if (!payout) {
+          unpaidRewardCount += 1;
+          continue;
+        }
+        if (payout.quizId !== entry.quiz.id || payout.winnerUserId !== claim.confirmedWinnerUserId
+          || typeof payout.status !== "string" || !PAYOUT_KNOWN_STATUSES.has(payout.status)) {
+          unpaidRewardCount = null;
+          break;
+        }
+        if (payout.status !== "PAID") unpaidRewardCount += 1;
+        else {
+          // A paid ledger without the claim's terminal settlement marker is inconsistent.
+          unpaidRewardCount = null;
+          break;
+        }
+      } else if (claim.status === "SETTLED") {
+        if (!payout || payout.quizId !== entry.quiz.id
+          || payout.winnerUserId !== claim.confirmedWinnerUserId || payout.status !== "PAID") {
+          unpaidRewardCount = null;
+          break;
+        }
+      } else if (["WINNER_PENDING_VERIFICATION", "AWARDED", "PAID"].includes(challengeStatus)) {
+        unpaidRewardCount = null;
+        break;
+      }
+    }
+
     const isLastAdministrator = authInventory.isLastAdministrator;
 
     return {
@@ -402,9 +468,9 @@ export class AccountDeletionPreflightStore {
         pendingFundingCount,
         pendingRefundCount,
         chargebackCount: null,
-        // Creator-side funded prize liabilities still require a complete cross-check
-        // against quiz reward state, claims, refunds and payouts.
-        unpaidRewardCount: null,
+        // Creator-side reward liabilities are counted only when the creator's quiz,
+        // confirmed winner claim and payout ledger reconcile exactly.
+        unpaidRewardCount,
         pendingPayoutCount,
       },
     };
