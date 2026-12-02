@@ -49,6 +49,7 @@ export type AccountDeletionPreflightEvidence = {
     openDisputeCount: number | null;
   };
   finance: {
+    pendingFundingCount: number | null;
     pendingRefundCount: number | null;
     chargebackCount: number | null;
     unpaidRewardCount: number | null;
@@ -113,6 +114,7 @@ export function evaluateAccountDeletionPreflight(
   addCountIssue(issues, "OPEN_DISPUTES_MUST_RESOLVE", evidence.participation.openDisputeCount, "BLOCKER");
 
   const financialCounts = [
+    evidence.finance.pendingFundingCount,
     evidence.finance.pendingRefundCount,
     evidence.finance.chargebackCount,
     evidence.finance.unpaidRewardCount,
