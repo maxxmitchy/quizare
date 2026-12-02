@@ -244,7 +244,7 @@ test("an authenticated user can take an opportunity through research, offer, sam
     await workspace.getByRole("button", { name: "Save private sample" }).click();
     await expect(workspace.getByText("Sample content saved privately", { exact: false })).toBeVisible();
 
-    await workspace.getByLabel("Sample", { exact: true }).selectOption({ label: "Synthetic sample stock report" });
+    await workspace.getByRole("combobox", { name: "Sample", exact: true }).selectOption({ label: "Synthetic sample stock report" });
     await workspace.getByLabel("Review summary").fill("The report is clear, but the proposed impact needs evidence.");
     await workspace.getByLabel("Notes").fill("The example uses synthetic data and must not imply measured savings.");
     await workspace.getByLabel("Unsupported claims to remove or prove (comma-separated)").fill("Guaranteed reduction in expiry losses");
