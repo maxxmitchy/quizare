@@ -160,7 +160,23 @@ test("counts active funding attempts, pending refunds and unresolved winner payo
   ]);
   reader.collections.set("reward_challenge_claims", [
     { id: "quiz-winner", data: { quizId: "quiz-winner", confirmedWinnerUserId: "member-1", confirmedWinnerAttemptId: "attempt-winner", amountMinor: 750, currency: "NGN", status: "CONFIRMED" } },
-    { id: "quiz-provisional", data: { quizId: "quiz-provisional", provisionalWinnerUserId: "member-1", provisionalWinnerAttemptId: "attempt-provisional", status: "AWAITING_REVIEW" } },
+    { id: "quiz-provisional", data: { quizId: "quiz-provisional", provisionalWinnerUserId: "member-1", provisionalWinnerAttemptId: "attempt-provisional", amountMinor: 650, currency: "NGN", status: "AWAITING_REVIEW" } },
+  ]);
+  reader.documents.set("quizzes/quiz-winner", {
+    id: "quiz-winner", data: { creatorId: "creator-1", challengeType: "REWARD", rewardChallenge: { status: "AWARDED", fundingStatus: "VERIFIED", amountMinor: 750, currency: "NGN" } },
+  });
+  reader.documents.set("reward_funding/quiz-winner", {
+    id: "quiz-winner", data: { quizId: "quiz-winner", creatorId: "creator-1", status: "VERIFIED", amountMinor: 750, currency: "NGN" },
+  });
+  reader.documents.set("quizzes/quiz-provisional", {
+    id: "quiz-provisional", data: { creatorId: "creator-2", challengeType: "REWARD", rewardChallenge: { status: "WINNER_PENDING_VERIFICATION", fundingStatus: "VERIFIED", amountMinor: 650, currency: "NGN" } },
+  });
+  reader.documents.set("reward_funding/quiz-provisional", {
+    id: "quiz-provisional", data: { quizId: "quiz-provisional", creatorId: "creator-2", status: "VERIFIED", amountMinor: 650, currency: "NGN" },
+  });
+  reader.collections.set("quiz_attempts", [
+    { id: "attempt-winner", data: { userId: "member-1", quizId: "quiz-winner", status: "VERIFIED" } },
+    { id: "attempt-provisional", data: { userId: "member-1", quizId: "quiz-provisional", status: "VERIFIED" } },
   ]);
   const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
     authenticatedOwner: true, recentlyReauthenticated: true,
@@ -270,7 +286,16 @@ test("keeps funding and payout counts unknown when nested attempts or winner cla
 test("blocks a confirmed winner when the payout ledger has not yet been created", async () => {
   const reader = setup();
   reader.collections.set("reward_challenge_claims", [
-    { id: "quiz-winner", data: { quizId: "quiz-winner", confirmedWinnerUserId: "member-1", status: "CONFIRMED" } },
+    { id: "quiz-winner", data: { quizId: "quiz-winner", confirmedWinnerUserId: "member-1", confirmedWinnerAttemptId: "attempt-winner", amountMinor: 750, currency: "NGN", status: "CONFIRMED" } },
+  ]);
+  reader.documents.set("quizzes/quiz-winner", {
+    id: "quiz-winner", data: { creatorId: "creator-1", challengeType: "REWARD", rewardChallenge: { status: "AWARDED", fundingStatus: "VERIFIED", amountMinor: 750, currency: "NGN" } },
+  });
+  reader.documents.set("reward_funding/quiz-winner", {
+    id: "quiz-winner", data: { quizId: "quiz-winner", creatorId: "creator-1", status: "VERIFIED", amountMinor: 750, currency: "NGN" },
+  });
+  reader.collections.set("quiz_attempts", [
+    { id: "attempt-winner", data: { userId: "member-1", quizId: "quiz-winner", status: "VERIFIED" } },
   ]);
   const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
     authenticatedOwner: true, recentlyReauthenticated: true,
