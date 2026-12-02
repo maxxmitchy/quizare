@@ -111,8 +111,15 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
     [...new Set(reader.calls.map((call) => call.collection))].sort(),
     ["fairplay_cases", "quiz_attempts", "quiz_invitations", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "upshift_opportunities", "upshift_research_evidence", "upshift_offer_versions", "upshift_sample_artifacts", "upshift_artifact_reviews", "upshift_market_tests", "upshift_market_feedback"],
   );
-  assert.equal(reader.calls.length, 16);
+  assert.equal(reader.calls.length, 19);
   assert.equal(evidence.inventory.complete, false);
+  assert.equal(evidence.inventory.opportunityBriefRecordCount, 0);
+  assert.equal(evidence.inventory.opportunityResearchRecordCount, 0);
+  assert.equal(evidence.inventory.opportunityOfferVersionRecordCount, 0);
+  assert.equal(evidence.inventory.opportunityArtifactRecordCount, 0);
+  assert.equal(evidence.inventory.opportunityReviewRecordCount, 0);
+  assert.equal(evidence.inventory.opportunityMarketTestRecordCount, 0);
+  assert.equal(evidence.inventory.opportunityFeedbackRecordCount, 0);
   assert.equal(evidence.finance.chargebackCount, null);
 });
 
@@ -192,6 +199,10 @@ test("counts active funding attempts, pending refunds and unresolved winner payo
   assert.equal(evidence.inventory.rewardFundingIdempotencyRecordCount, 1);
   assert.equal(evidence.inventory.payoutBeneficiaryRecordCount, 1);
   assert.deepEqual(reader.subcollectionCalls, [
+    {
+      parentCollection: "users", parentId: "member-1",
+      subcollection: "private", ownerField: "uid", uid: "member-1",
+    },
     {
       parentCollection: "reward_funding", parentId: "quiz-funding",
       subcollection: "attempts", ownerField: "creatorId", uid: "member-1",
