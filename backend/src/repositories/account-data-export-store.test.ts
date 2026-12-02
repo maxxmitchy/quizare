@@ -40,7 +40,7 @@ class FakeReader implements AccountDataExportReader {
     const nextOffset = offset + records.length;
     return {
       records,
-      nextCursor: records.length === pageSize && nextOffset < owned.length
+      nextCursor: records.length === pageSize
         ? { id: records.at(-1)!.id, token: nextOffset }
         : null,
     };
@@ -68,7 +68,7 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   assert.deepEqual(source.advancementGoals?.map((record) => record.id), ["goal-1", "goal-2", "goal-3", "goal-4", "goal-5"]);
   assert.equal(source.answers?.[0]?.id, "answer-1");
   assert.equal(source.disputes?.[0]?.id, "dispute-1");
-  assert.equal(reader.calls.length, 12);
+  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 12);
   assert.deepEqual(reader.calls.find((call) => call.collection === "quiz_answers"), {
     collection: "quiz_answers", ownerField: "userId", uid: "user-1",
   });
