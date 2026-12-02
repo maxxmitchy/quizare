@@ -1,0 +1,161 @@
+import assert from "node:assert/strict";
+import testRunner from "node:test";
+import type { UserRecord } from "firebase-admin/auth";
+import {
+  AccountDeletionPreflightLoadError,
+  AccountDeletionPreflightStore,
+  type AccountDeletionInventoryCursor,
+  type AccountDeletionInventoryPage,
+  type AccountDeletionPreflightReader,
+} from "./account-deletion-preflight-store.js";
+
+const test = testRunner;
+type FakeUser = Pick<UserRecord, "uid" | "customClaims">;
+
+class FakeReader implements AccountDeletionPreflightReader {
+  readonly documents = new Map<string, { id: string; data: Record<string, unknown> } | null>();
+  readonly collections = new Map<string, Array<{ id: string; data: Record<string, unknown> }>>();
+  readonly authPages: Array<{ users: UserRecord[]; pageToken?: string }> = [];
+  readonly calls: Array<{ collection: string; ownerField: string; uid: string }> = [];
+  failCollection: string | null = null;
+  overridePage: ((collection: string, cursor: AccountDeletionInventoryCursor | null, pageSize: number) => AccountDeletionInventoryPage) | null = null;
+
+  async getDocument(collection: string, id: string) {
+    return this.documents.get(`${collection}/${id}`) ?? null;
+  }
+
+  async getOwnedPage(collection: string, ownerField: string, uid: string, pageSize: number, cursor: AccountDeletionInventoryCursor | null) {
+    this.calls.push({ collection, ownerField, uid });
+    if (this.failCollection === collection) throw new Error("inventory read failed");
+    if (this.overridePage) return this.overridePage(collection, cursor, pageSize);
+    const owned = (this.collections.get(collection) ?? []).filter((item) => item.data[ownerField] === uid).sort((a, b) => a.id.localeCompare(b.id));
+    const offset = cursor ? Number(cursor.token) : 0;
+    const records = owned.slice(offset, offset + pageSize);
+    const nextOffset = offset + records.length;
+    return { records, nextCursor: records.length === pageSize ? { id: records.at(-1)!.id, token: nextOffset } : null };
+  }
+
+  async listAuthUsers(pageSize: number, pageToken?: string) {
+    const index = pageToken ? Number(pageToken) : 0;
+    const page = this.authPages[index] ?? { users: [] };
+    return { users: page.users.slice(0, pageSize), ...(page.pageToken ? { pageToken: page.pageToken } : {}) };
+  }
+}
+
+const user = (uid: string, customClaims: Record<string, unknown> = {}) =>
+  ({ uid, customClaims } as UserRecord);
+
+const setup = () => {
+  const reader = new FakeReader();
+  reader.authPages.push({ users: [user("member-1")] });
+  reader.documents.set("role_assignments/member-1", { id: "member-1", data: { uid: "member-1", roles: [] } });
+  return reader;
+};
+
+test("loads bounded creator, attempt and dispute inventories using verified owner fields", async () => {
+  const reader = setup();
+  reader.collections.set("quizzes", [
+    { id: "quiz-1", data: { creatorId: "member-1", status: "LIVE" } },
+    { id: "quiz-2", data: { creatorId: "member-1", status: "DRAFT" } },
+    { id: "foreign", data: { creatorId: "member-2", status: "LIVE" } },
+  ]);
+  reader.collections.set("quiz_attempts", [
+    { id: "attempt-1", data: { userId: "member-1", status: "IN_PROGRESS" } },
+    { id: "attempt-2", data: { userId: "member-1", status: "EXPIRED" } },
+  ]);
+  reader.collections.set("reward_disputes", [
+    { id: "dispute-1", data: { submittedBy: "member-1", status: "OPEN" } },
+    { id: "dispute-2", data: { submittedBy: "member-1", status: "DECIDED" } },
+  ]);
+  const evidence = await new AccountDeletionPreflightStore(reader, { pageSize: 1 }).load("member-1", {
+    authenticatedOwner: true, recentlyReauthenticated: true,
+  });
+  assert.deepEqual(evidence.creatorContent, { publishedQuizCount: 1, unresolvedSharedContentCount: 2 });
+  assert.deepEqual(evidence.participation, { activeAttemptCount: 1, openDisputeCount: 1 });
+  assert.deepEqual(reader.calls.map((call) => call.collection).sort(), ["quiz_attempts", "quizzes", "reward_disputes"]);
+  assert.equal(evidence.inventory.complete, false);
+  assert.equal(evidence.finance.chargebackCount, null);
+});
+
+test("detects the last administrator using all Firebase Auth pages", async () => {
+  const reader = setup();
+  reader.authPages.splice(0, reader.authPages.length,
+    { users: [user("member-1", { admin: true })], pageToken: "1" },
+    { users: [user("member-2", { roles: ["REVIEWER"] })] },
+  );
+  const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
+    authenticatedOwner: true, recentlyReauthenticated: true,
+  });
+  assert.equal(evidence.roles.isLastAdministrator, true);
+});
+
+test("does not mark an administrator as last when another administrator exists", async () => {
+  const reader = setup();
+  reader.authPages.splice(0, reader.authPages.length, {
+    users: [user("member-1", { roles: ["ADMIN"] }), user("member-2", { admin: true })],
+  });
+  const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
+    authenticatedOwner: true, recentlyReauthenticated: true,
+  });
+  assert.equal(evidence.roles.isLastAdministrator, false);
+});
+
+test("keeps unknown attempt, dispute and role schemas unresolved", async () => {
+  const reader = setup();
+  reader.collections.set("quiz_attempts", [{ id: "attempt-1", data: { userId: "member-1", status: "NEW_UNKNOWN_STATUS" } }]);
+  reader.collections.set("reward_disputes", [{ id: "dispute-1", data: { submittedBy: "member-1" } }]);
+  reader.documents.set("role_assignments/member-1", { id: "member-1", data: { uid: "member-1", roles: ["UNRECOGNISED"] } });
+  const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
+    authenticatedOwner: true, recentlyReauthenticated: true,
+  });
+  assert.equal(evidence.participation.activeAttemptCount, null);
+  assert.equal(evidence.participation.openDisputeCount, null);
+  assert.equal(evidence.roles.assignedGovernanceRoleCount, null);
+});
+
+test("fails closed on read errors, owner mismatches, duplicate records and page exhaustion", async () => {
+  const reader = setup();
+  reader.failCollection = "quizzes";
+  await assert.rejects(
+    () => new AccountDeletionPreflightStore(reader).load("member-1", { authenticatedOwner: true, recentlyReauthenticated: true }),
+    /inventory read failed/,
+  );
+
+  reader.failCollection = null;
+  reader.overridePage = (collection) => collection === "quizzes"
+    ? { records: [{ id: "foreign", data: { creatorId: "member-2", status: "LIVE" } }], nextCursor: null }
+    : { records: [], nextCursor: null };
+  await assert.rejects(
+    () => new AccountDeletionPreflightStore(reader).load("member-1", { authenticatedOwner: true, recentlyReauthenticated: true }),
+    (error: unknown) => error instanceof AccountDeletionPreflightLoadError && error.code === "PREFLIGHT_OWNER_MISMATCH",
+  );
+
+  reader.overridePage = (collection, cursor) => collection !== "quizzes"
+    ? { records: [], nextCursor: null }
+    : cursor
+      ? { records: [{ id: "same", data: { creatorId: "member-1", status: "LIVE" } }], nextCursor: null }
+      : { records: [{ id: "same", data: { creatorId: "member-1", status: "LIVE" } }], nextCursor: { id: "same", token: 1 } };
+  await assert.rejects(
+    () => new AccountDeletionPreflightStore(reader, { pageSize: 1 }).load("member-1", { authenticatedOwner: true, recentlyReauthenticated: true }),
+    (error: unknown) => error instanceof AccountDeletionPreflightLoadError && error.code === "PREFLIGHT_DUPLICATE_RECORD",
+  );
+
+  reader.overridePage = (collection) => collection === "quizzes"
+    ? { records: [{ id: "quiz-1", data: { creatorId: "member-1", status: "LIVE" } }], nextCursor: { id: "quiz-1", token: 1 } }
+    : { records: [], nextCursor: null };
+  await assert.rejects(
+    () => new AccountDeletionPreflightStore(reader, { pageSize: 1, maxPagesPerCollection: 1 }).load("member-1", { authenticatedOwner: true, recentlyReauthenticated: true }),
+    (error: unknown) => error instanceof AccountDeletionPreflightLoadError && error.code === "PREFLIGHT_PAGE_LIMIT_EXCEEDED",
+  );
+});
+
+test("requires a complete Auth inventory rather than assuming no other administrator", async () => {
+  const reader = setup();
+  reader.authPages.splice(0, reader.authPages.length, { users: [user("member-1", { admin: true })], pageToken: "1" });
+  await assert.rejects(
+    () => new AccountDeletionPreflightStore(reader, { authPageSize: 1, maxAuthPages: 1 }).load("member-1", {
+      authenticatedOwner: true, recentlyReauthenticated: true,
+    }),
+    (error: unknown) => error instanceof AccountDeletionPreflightLoadError && error.code === "PREFLIGHT_AUTH_PAGE_LIMIT_EXCEEDED",
+  );
+});
