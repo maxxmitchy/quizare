@@ -114,26 +114,29 @@ test("allows an exact page-limit boundary only after an empty continuation probe
 
 test("rejects owner mismatches, duplicate records and invalid cursors", async () => {
   const reader = new FakeReader();
-  reader.overridePage = () => ({
-    records: [{ id: "foreign", data: { uid: "user-2" } }],
-    nextCursor: null,
-  });
+  reader.overridePage = (collection) => collection === "advancement_goals"
+    ? { records: [{ id: "foreign", data: { uid: "user-2" } }], nextCursor: null }
+    : { records: [], nextCursor: null };
   await assert.rejects(
     () => new AccountDataExportStore(reader).load("user-1", { uid: "user-1" }),
     (error: unknown) => { assert.equal((error as { code?: unknown })?.code, "EXPORT_OWNER_MISMATCH"); return true; },
   );
 
-  reader.overridePage = (_collection, cursor) => cursor
-    ? { records: [{ id: "same", data: { uid: "user-1" } }], nextCursor: null }
-    : { records: [{ id: "same", data: { uid: "user-1" } }], nextCursor: { id: "wrong", token: 1 } };
+  reader.overridePage = (collection, cursor) => collection !== "advancement_goals"
+    ? { records: [], nextCursor: null }
+    : cursor
+      ? { records: [{ id: "same", data: { uid: "user-1" } }], nextCursor: null }
+      : { records: [{ id: "same", data: { uid: "user-1" } }], nextCursor: { id: "wrong", token: 1 } };
   await assert.rejects(
     () => new AccountDataExportStore(reader, { pageSize: 1 }).load("user-1", { uid: "user-1" }),
     (error: unknown) => error instanceof AccountDataExportLoadError && error.code === "EXPORT_CURSOR_INVALID",
   );
 
-  reader.overridePage = (_collection, cursor) => cursor
-    ? { records: [{ id: "same", data: { uid: "user-1" } }], nextCursor: null }
-    : { records: [{ id: "same", data: { uid: "user-1" } }], nextCursor: { id: "same", token: 1 } };
+  reader.overridePage = (collection, cursor) => collection !== "advancement_goals"
+    ? { records: [], nextCursor: null }
+    : cursor
+      ? { records: [{ id: "same", data: { uid: "user-1" } }], nextCursor: null }
+      : { records: [{ id: "same", data: { uid: "user-1" } }], nextCursor: { id: "same", token: 1 } };
   await assert.rejects(
     () => new AccountDataExportStore(reader, { pageSize: 1 }).load("user-1", { uid: "user-1" }),
     (error: unknown) => error instanceof AccountDataExportLoadError && error.code === "EXPORT_DUPLICATE_RECORD",
