@@ -3064,7 +3064,7 @@ Tests added or extended:
 4. Design durable operation persistence, access blocking, leases/heartbeats, idempotent retries and recovery before any destructive operation is exposed.
 5. Keep export archive delivery and account deletion disabled until their storage, expiry, settlement, transfer, tombstone and restore-replay controls are implemented and verified.
 
-No destructive endpoint or mutation has been added. PR #9 has been merged into main and must not be merged solely because CI is green.
+No destructive endpoint or mutation has been added. Account deletion remains disabled until all required inventory, policy and operational controls are complete.
 
 ### 32.6 Account export — owner-scoped notification history
 
@@ -3094,7 +3094,7 @@ The same review confirmed the following exclusions and follow-up decisions:
 - `quiz_invitations` is creator-owned through `creatorId`, but represents shared workflow state and may contain invitation secrets. It is not treated as a participant-owned export record.
 - The inspected rules and route paths do not establish a complete chargeback collection or complete external-processor inventory. Chargeback and processor-review evidence must remain unknown until the actual schemas, provider APIs/dashboards and production records are reconciled.
 
-**Current branch:** `feat/upshift-legacy-transaction-export`, based on the verified PR #9 implementation branch. This is follow-up work, not a merge of PR #9 and not an activation of export or deletion endpoints. The remaining private-profile, FairPlay, invitation and external financial inventories, plus emulator failure-path coverage and privacy/legal decisions, remain on the implementation sequence.
+**Historical stacked branch:** `feat/upshift-legacy-transaction-export` (superseded after PR #9 merged). The maintained follow-up is now `feat/upshift-transaction-export-mainline`, based directly on `main`. This work is not an activation of export or deletion endpoints. The remaining private-profile, FairPlay, invitation and external financial inventories, plus emulator failure-path coverage and privacy/legal decisions, remain on the implementation sequence.
 
 ### 32.8 Mainline status after account-lifecycle foundation merge
 
