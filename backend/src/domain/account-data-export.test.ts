@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import testRunner from "node:test";
+import { buildAccountDataExport } from "./account-data-export.js";
+
+const test = testRunner;
+
+test("exports only allowlisted records owned by the authenticated account", () => {
+  const result = buildAccountDataExport({
+    identity: { uid: "user-1", email: "member@example.test", emailVerified: true },
+    profile: { id: "user-1", data: {
+      uid: "user-1", displayName: "Member", handle: "member", bio: "Hello",
+      phoneNumber: "+2348000000000", admin: true, roles: ["ADMIN"], privateNotes: "never",
+    } },
+    advancementGoals: [
+      { id: "goal-own", data: { uid: "user-1", title: "Build", status: "active", secret: "never" } },
+      { id: "goal-other", data: { uid: "user-2", title: "Other account goal" } },
+    ],
+    registrations: [
+      { id: "reg-own", data: { userId: "user-1", quizId: "quiz-1", paymentStatus: "VERIFIED_PAID", transactionId: "provider-secret" } },
+      { id: "reg-other", data: { userId: "user-2", quizId: "quiz-2" } },
+    ],
+    attempts: [{
+      id: "attempt-own", data: {
+        userId: "user-1", quizId: "quiz-1", score: 90, completionStatus: "VERIFIED",
+        focusLossCount: 8, userName: "Member", moderatorNotes: "private",
+      },
+    }],
+    answers: [{
+      id: "answer-own", data: {
+        userId: "user-1", attemptId: "attempt-own", quizId: "quiz-1",
+        questionId: "question-1", selectedOptionIndex: 2, correctOptionIndex: 1,
+      },
+    }],
+    results: [{
+      id: "result-own", data: {
+        userId: "user-1", quizId: "quiz-1", score: 90, moderatorRank: 1,
+        userName: "Member", completionStatus: "VERIFIED",
+      },
+    }],
+    progressionLedger: [{
+      id: "ledger-own", data: { uid: "user-1", points: 20, reason: "Quiz completed", providerPayload: { token: "secret" } },
+    }],
+    activity: [{
+      id: "activity-own", data: { actorId: "user-1", action: "PROFILE_UPDATED", summary: "contains other personal data", targetId: "profile", createdAt: 100 },
+    }],
+    disputes: [{
+      id: "dispute-own", data: {
+        submittedBy: "user-1", quizId: "quiz-1", type: "RESULT", reason: "My result is wrong",
+        status: "OPEN", evidenceReferences: ["private-storage-ref"], decision: { note: "internal reviewer note" },
+      },
+    }],
+  }, 1234);
+
+  assert.equal(result.schemaVersion, 1);
+  assert.deepEqual(result.profile, {
+    id: "user-1", displayName: "Member", handle: "member", bio: "Hello", phoneNumber: "+2348000000000",
+  });
+  assert.equal(result.data.advancement.goals.length, 1);
+  assert.equal(result.data.advancement.goals[0].id, "goal-own");
+  assert.equal(result.data.quizParticipation.registrations.length, 1);
+  assert.equal("transactionId" in result.data.quizParticipation.registrations[0], false);
+  assert.equal("focusLossCount" in result.data.quizParticipation.attempts[0], false);
+  assert.equal("correctOptionIndex" in result.data.quizParticipation.answers[0], false);
+  assert.equal("moderatorRank" in result.data.quizParticipation.results[0], false);
+  assert.equal("summary" in result.data.accountActivity.entries[0], false);
+  assert.equal("evidenceReferences" in result.data.disputes.submissions[0], false);
+  assert.equal("decision" in result.data.disputes.submissions[0], false);
+  assert.equal("admin" in (result.profile ?? {}), false);
+});
+
+test("does not leak plain nested objects or unsupported array members", () => {
+  const result = buildAccountDataExport({
+    identity: { uid: "user-1" },
+    advancementProfiles: [{
+      id: "user-1",
+      data: {
+        uid: "user-1",
+        professionalIdentity: { profession: "Pharmacist", privateClaim: "never" },
+        verifiedCapabilities: [
+          { sourceSystem: "quizare", resourceType: "quiz", resourceId: "quiz-1", provenance: "system_recorded", private: "never" },
+          "not-an-object",
+        ],
+      },
+    }],
+    progressionAccount: {
+      id: "user-1",
+      data: { uid: "user-1", totalPoints: 20, privateBalance: 9000 },
+    },
+  }, 50);
+
+  assert.deepEqual(result.data.advancement.profiles[0].professionalIdentity, { profession: "Pharmacist" });
+  assert.deepEqual(result.data.advancement.profiles[0].verifiedCapabilities, [{
+    sourceSystem: "quizare", resourceType: "quiz", resourceId: "quiz-1", provenance: "system_recorded",
+  }]);
+  assert.deepEqual(result.data.progression.accounts, [{ id: "user-1", totalPoints: 20 }]);
+});
+
+test("normalizes Firestore timestamps and rejects invalid generation timestamps", () => {
+  const result = buildAccountDataExport({
+    identity: { uid: "user-1" },
+    activity: [{
+      id: "event-1",
+      data: { actorId: "user-1", action: "LOGIN", createdAt: { toDate: () => new Date("2026-12-02T00:00:00.000Z") } },
+    }],
+  }, 10);
+  assert.equal(result.data.accountActivity.entries[0].createdAt, "2026-12-02T00:00:00.000Z");
+  assert.throws(() => buildAccountDataExport({ identity: { uid: "user-1" } }, -1));
+});
+
+test("requires an authenticated owner and does not export a mismatched profile", () => {
+  assert.throws(() => buildAccountDataExport({ identity: { uid: " " } }, 1));
+  const result = buildAccountDataExport({
+    identity: { uid: "user-1" },
+    profile: { id: "user-2", data: { uid: "user-2", displayName: "Other" } },
+  }, 1);
+  assert.equal(result.profile, null);
+});
