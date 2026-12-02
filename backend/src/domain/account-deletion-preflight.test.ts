@@ -16,7 +16,7 @@ const clearEvidence = (): AccountDeletionPreflightEvidence => ({
   roles: { isLastAdministrator: false, assignedGovernanceRoleCount: 0 },
   creatorContent: { publishedQuizCount: 0, unresolvedSharedContentCount: 0 },
   participation: { activeAttemptCount: 0, openDisputeCount: 0 },
-  finance: { pendingRefundCount: 0, chargebackCount: 0, unpaidRewardCount: 0, pendingPayoutCount: 0 },
+  finance: { pendingFundingCount: 0, pendingRefundCount: 0, chargebackCount: 0, unpaidRewardCount: 0, pendingPayoutCount: 0 },
 });
 
 describe("account deletion preflight", () => {
