@@ -2956,8 +2956,9 @@ The current delivery is PR #8: [Connect Today to persisted advancement work](htt
 - The combined Playwright invocation resolved the earlier emulator/webServer lifecycle problem.
 - The existing role-acceptance browser journey passed. The new UPSHIFT end-to-end journey passed on desktop but failed on tablet and mobile because the test asserted that the mobile navigation remained open after the sign-in CTA had closed it. This is a test assertion/interaction mismatch; the authenticated product flow has not yet been fully verified across responsive projects.
 - The mobile test now reopens the navigation before asserting the authenticated Sign out control.
-- Today now has an explicit signed-out state and avoids requesting private Advancement data when no user is authenticated. A dedicated signed-out browser regression test has been added.
-- These latest fixes are committed on PR #8; targeted browser verification is pending.
+- Today now has an explicit signed-out state and avoids requesting private Advancement data when no user is authenticated. A responsive signed-out browser regression test verifies the sign-in entry point.
+- The main browser journey now reloads the browser after saving a plan draft and verifies the saved draft is restored before the user approves it.
+- These latest fixes and expanded acceptance coverage are committed on PR #8; targeted browser verification is pending.
 
 **Next steps, in order:**
 1. Run the targeted role-acceptance and UPSHIFT browser journeys on the latest PR head, including the signed-out Today regression and desktop/tablet/mobile authenticated flow.
