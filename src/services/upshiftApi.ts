@@ -188,3 +188,22 @@ export async function transitionAdvancementAction(
 export async function fetchAdvancementGoals(): Promise<AdvancementGoal[]> {
   return (await request<{ goals: AdvancementGoal[] }>("/v1/advancement/goals")).goals;
 }
+
+
+export interface AdvancementMilestone {
+  id: string;
+  goalId: string;
+  planId: string;
+  title: string;
+  successCriteria: string;
+  dueDate?: string;
+  status: "not_started" | "in_progress" | "achieved" | "superseded";
+  evidenceRefs: Array<{ sourceSystem: string; resourceType: string; resourceId: string; label?: string; provenance: string }>;
+  achievedAtMs: number | null;
+}
+
+export async function fetchAdvancementMilestones(goalId: string): Promise<AdvancementMilestone[]> {
+  return (await request<{ milestones: AdvancementMilestone[] }>(
+    `/v1/advancement/goals/${encodeURIComponent(goalId)}/milestones`,
+  )).milestones;
+}
