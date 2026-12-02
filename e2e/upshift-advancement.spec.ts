@@ -43,8 +43,13 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.getByLabel("Email Address").fill(actor.email);
   await page.getByLabel("Password").fill(actor.password);
   await page.getByRole("button", { name: "Sign in with Email" }).click();
-  await expect(page.getByRole("button", { name: /UPSHIFT Test User|Test User/ }).first())
-    .toBeVisible({ timeout: 20_000 });
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await expect(page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "Close navigation menu" }).click();
+  } else {
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 20_000 });
+  }
 }
 
 async function navigateTo(page: Page, destination: "Build" | "Today"): Promise<void> {
@@ -59,7 +64,7 @@ async function navigateTo(page: Page, destination: "Build" | "Today"): Promise<v
   }
 }
 
-test("an authenticated user can create a profile, activate a goal, approve a plan and complete evidenced work", async ({ page }, testInfo) => {
+test("an authenticated user can create a profile, activate a goal, approve a plan and complete evidenced work", async ({ page }) => {
   test.setTimeout(150_000);
   process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
   process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
