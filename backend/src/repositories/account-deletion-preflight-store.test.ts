@@ -160,10 +160,16 @@ test("counts active funding attempts, pending refunds and unresolved winner payo
     unpaidRewardCount: 0,
     pendingPayoutCount: 1,
   });
-  assert.deepEqual(reader.subcollectionCalls, [{
-    parentCollection: "reward_funding", parentId: "quiz-funding",
-    subcollection: "attempts", ownerField: "creatorId", uid: "member-1",
-  }]);
+  assert.deepEqual(reader.subcollectionCalls, [
+    {
+      parentCollection: "reward_funding", parentId: "quiz-funding",
+      subcollection: "attempts", ownerField: "creatorId", uid: "member-1",
+    },
+    {
+      parentCollection: "reward_funding", parentId: "quiz-refund",
+      subcollection: "attempts", ownerField: "creatorId", uid: "member-1",
+    },
+  ]);
 });
 
 test("counts a creator's confirmed winner reward when no payout ledger exists", async () => {
@@ -209,7 +215,7 @@ test("recognises a creator reward as settled only when claim and payout both rec
 test("keeps creator reward liabilities unknown when claim and payout state disagree", async () => {
   const reader = setup();
   reader.collections.set("quizzes", [
-    { id: "quiz-created", data: { creatorId: "member-1", challengeType: "REWARD", status: "COMPLETED", rewardChallenge: { status: "PAID" } } },
+    { id: "quiz-created", data: { creatorId: "member-1", challengeType: "REWARD", status: "COMPLETED", rewardChallenge: { status: "AWARDED", fundingStatus: "VERIFIED", amountMinor: 1000, currency: "NGN" } } },
   ]);
   reader.documents.set("reward_challenge_claims/quiz-created", {
     id: "quiz-created",
