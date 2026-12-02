@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Clock3, Play, ShieldCheck, Wifi } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
-import { readRouteFromLocation } from "../domain/app-routing";
 import {
   fetchAttemptQuestion, recordAttemptFocusLoss,
   startCompetitionAttempt, submitAttemptAnswer,
@@ -219,29 +218,6 @@ export const TrustedLiveArenaView: React.FC = () => {
     }
   }, [phase, isAdminPreview, quiz?.id]);
   
-  // A browser Back navigation leaves the preview route without unmounting
-  // this component until React processes the route update. Rotate both the
-  // persisted and in-memory session IDs so reopening starts a fresh preview.
-  useEffect(() => {
-    if (!isAdminUser || !quiz?.id) return;
-
-    const resetPreviewSessionOnExit = () => {
-      if (readRouteFromLocation(window.location).view === "live-arena") return;
-
-      try {
-        window.sessionStorage.removeItem(`quizare:preview-session:${quiz.id}`);
-      } catch {
-        // Storage may be unavailable in restricted browser contexts.
-      }
-
-      previewSessionIdRef.current = getPreviewSessionId(quiz.id);
-    };
-
-    window.addEventListener("popstate", resetPreviewSessionOnExit);
-    return () => window.removeEventListener("popstate", resetPreviewSessionOnExit);
-  }, [isAdminUser, quiz?.id]);
-
-
   useEffect(() => {
     if (!attemptId || quizEndsAtMs === null || phase === "ready" || phase === "complete" || phase === "expired") return;
     const tick = () => {
