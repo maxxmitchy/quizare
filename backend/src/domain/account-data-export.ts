@@ -117,7 +117,7 @@ const project = (
   .map((record) => ({ id: record.id, ...pickWithNested(record.data, fields, nestedFields) }));
 
 const advancementProfile = (uid: string, record: ExportRecord | null): Record<string, unknown> | null => {
-  if (!record || record.data.uid !== uid) return null;
+  if (!record || record.id !== uid || record.data.uid !== uid) return null;
   const data = record.data;
   const result: Record<string, unknown> = {
     id: record.id,
@@ -139,7 +139,7 @@ const advancementProfile = (uid: string, record: ExportRecord | null): Record<st
 };
 
 const profileProjection = (uid: string, record: ExportRecord | null): Record<string, unknown> | null => {
-  if (!record || (record.data.uid !== undefined && record.data.uid !== uid)) return null;
+  if (!record || record.id !== uid || (record.data.uid !== undefined && record.data.uid !== uid)) return null;
   return { id: record.id, ...pick(record.data, [
     "displayName", "handle", "bio", "phoneNumber", "createdAt", "updatedAt",
   ]) };
