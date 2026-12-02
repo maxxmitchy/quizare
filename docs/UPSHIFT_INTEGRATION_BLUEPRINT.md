@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.9  
+**Version:** 1.8.10  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3106,12 +3106,38 @@ The account-data lifecycle foundation is now part of the main codebase. It provi
 
 The follow-up legacy transaction export has been carried onto a clean branch from the merged mainline as `feat/upshift-transaction-export-mainline`. It increments the export contract to schema version 2, adds a bounded `userId`-scoped legacy transaction query and a strict payment projection, and records the schema-evidence mismatch with the frontend payment model. The Firestore-rule schema is not treated as proof of production transaction shape; real records and the active payment write path still require verification.
 
-**Immediate sequence:**
-1. Verify the two post-merge mainline workflows (QUIZARE CI and Quality Gate) on merge commit `d895a3aaf00164f6e2467116588ce0cdd1078659`.
-2. Run the version-2 transaction-export branch against mainline CI; resolve any failures before marking it ready.
-3. Complete the private-profile, FairPlay, invitation, chargeback and external-processor inventory, plus explicit emulator failure-path coverage.
-4. Complete the opportunity and offer core (Increment C): research provenance, immutable offer versions, sample-artifact/review records and user-led market tests.
-5. Build contextual Coach and bounded AI Workforce work items, alongside the first useful Learn path (Increment D).
-6. Validate the pharmacy pilot manually against the agreed buyer, provider, data-quality, privacy and paid-commitment gates before implementing pharmacy-specific automation.
+**Immediate sequence (2 December 2026):**
+1. PR #11 is ready for review. Its exact-head Quality Gate and CI targeted browser journeys passed; the ready-for-review CI run [46989290902](https://github.com/maxxmitchy/quizare/actions/runs/46989290902) is running the full browser suite. PR #11 is not merged.
+2. The current delivery branch feat/upshift-opportunity-offer-core is stacked on PR #11 and carries the first persisted Opportunity/Offer API plus private-data inventory and emulator failure-path extensions. Its CI must pass before the branch is marked ready.
+3. Complete the Build UI journey and explicit Advancement evidence linking, then verify the end-to-end opportunity → research → offer version → sample → review → market test → feedback → evidence journey in Playwright.
+4. Add the first targeted Learn path and contextual Coach around that persisted journey; do not start broad AI automation until this journey is stable.
+5. Add bounded Research, Creation and Review work items with approval, cancellation, retry, provenance and usage controls; keep manual workflows available.
+6. Finish production-only account-data validation with authorised production-record sampling, processor reconciliation and privacy/legal retention decisions. Keep export/deletion activation disabled until these gates and operational controls are complete.
+7. Validate the pharmacy pilot manually against the agreed buyer, provider, data-quality, privacy and paid-commitment gates before implementing pharmacy-specific automation.
 
-No completion percentage is asserted by this blueprint. The remaining work spans multiple substantial product increments; a green CI run or a merged account-lifecycle foundation is not equivalent to a complete UPSHIFT experience.
+No completion percentage is asserted by this blueprint. A green CI run, a persisted API foundation or a ready-for-review PR is not equivalent to a complete UPSHIFT experience.
+
+### 32.9 Account-data inventory extension and emulator failure paths — implementation in progress
+
+The current delivery branch adds bounded, owner-scoped count-only inventory for three previously excluded repository-known sources:
+- users/{uid}/private/{docId} queried by uid under the authenticated user's private profile path. The preflight records only the count; it does not return email, phone or payoutBankSummary values.
+- fairplay_cases queried by userId. Only the count is retained; risk scores, signal descriptions, reviewer notes and integrity evidence remain restricted.
+- quiz_invitations queried by creatorId. Only the count is retained; invitation secrets and shared workflow payloads are not exposed.
+
+The read-only preflight still reports privateDataEnumerationComplete: false and externalProcessorsReviewed: false. Chargeback inventory remains unknown. These source-level counts do not prove the shape or completeness of production records, provider-side copies or retention obligations. Production data sampling, external processor review, legal holds, retention policy and shared-record disposition remain outstanding. Account deletion remains disabled.
+
+The emulator suite is extended to seed real Auth/Firestore records for those three sources and assert count-only treatment. Additional emulator failure-path coverage exercises actual Firestore pagination exhaustion and a Firestore query failure; existing repository unit tests continue to cover owner mismatches, duplicate IDs, malformed cursors, read failures and Auth page exhaustion.
+
+### 32.10 Increment C — Opportunity and Offer Core — first persisted API slice
+
+**Branch:** feat/upshift-opportunity-offer-core (stacked on PR #11; not merged)
+
+The branch introduces strict domain contracts and authenticated API/store foundations for:
+- User-owned opportunity briefs, optionally linked to an owned Advancement goal.
+- Research records with source type, capture time, source URL/publisher where applicable, findings and limitations.
+- Append-only offer versions with explicit buyer, problem, outcome, scope, exclusions, deliverables, method, timeframe, capacity, pricing assumptions and proof references.
+- Private-storage sample artifact metadata and append-only self-review records with explicit unsupported-claim findings.
+- User-led market tests with hypotheses, audience, channel, schedule and success signal.
+- User-entered feedback records and an evidence projection that references authoritative source records while explicitly marking evidence as not independently verified.
+
+The current slice is a backend foundation, not the complete user journey. The Build UI, secure artifact upload/download integration, peer-review identity, evidence-to-Advancement action wiring and browser acceptance journey remain to be implemented and tested. No external outreach, publication, payment or income claim is automated. Pharmacy-specific templates remain subject to manual pilot validation.

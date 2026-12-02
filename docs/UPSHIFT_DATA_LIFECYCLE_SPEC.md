@@ -428,3 +428,16 @@ The same source review identified adjacent lifecycle records that are deliberate
 - The rules and currently inspected route paths do not establish a complete standalone chargeback collection or a complete external-processor data inventory. Keep chargeback counts and processor review unknown until the relevant schemas, provider dashboards/APIs and production records are reconciled.
 
 The source loader now covers fourteen confirmed owner-scoped top-level collections. This is a bounded increment, not a declaration of complete account portability. Private profile subcollections, FairPlay integrity records, invitation workflow, legacy and provider-side financial history, and external processor records remain explicit inventory/review work.
+
+
+## 11.9 Private profile, FairPlay and invitation inventory extension
+
+The read-only deletion preflight now performs bounded owner-scoped inventory reads for three repository-known sources in addition to the existing Reward Challenge financial records:
+
+- users/{uid}/private/{docId} through the user's private subcollection, filtered by the document's uid. The adapter retains only a count. It does not return email, phone or payoutBankSummary values; payout summaries remain excluded from export pending a field-level policy.
+- fairplay_cases filtered by userId. The adapter retains only a count. Risk scores, signal descriptions, reviewer notes and internal evidence remain restricted and are not projected into ordinary account data.
+- quiz_invitations filtered by creatorId. The adapter retains only a count. Invitation secrets and shared workflow payloads are not returned or exported as participant-owned records.
+
+The emulator test seeds real Auth/Firestore records for each collection and verifies the count-only result. A further emulator test verifies fail-closed behaviour on actual Firestore pagination exhaustion and a Firestore query failure. Existing repository unit tests continue to cover owner mismatch, duplicate record IDs, invalid cursors, injected read failures and Auth inventory page exhaustion.
+
+**Important boundary:** the global privateDataEnumerationComplete and externalProcessorsReviewed flags remain false. A repository-known collection count is not proof that every historical production document, payment processor copy, chargeback, support system, backup or legal retention obligation has been inventoried. The chargeback count remains unknown. Production-record sampling, processor dashboards/APIs, retention/legal decisions, shared-record transfer and backup-restore controls remain outstanding. Account deletion remains disabled; export delivery is not enabled.
