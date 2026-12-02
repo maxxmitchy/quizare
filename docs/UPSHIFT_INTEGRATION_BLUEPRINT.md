@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.7  
+**Version:** 1.8.9  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -2995,7 +2995,7 @@ The product must never look complete before its underlying state and journey act
 ### 32.4 Account data lifecycle — export loader and read-only deletion preflight verified
 
 **Branch:** `feat/upshift-data-lifecycle`  
-**PR:** [#9 — Account data lifecycle foundation](https://github.com/maxxmitchy/quizare/pull/9) (draft)  
+**PR:** [#9 — Account data lifecycle foundation](https://github.com/maxxmitchy/quizare/pull/9) (merged)  
 **Verified implementation head:** `06b4d42758d6141ecf4255f6219e21cde2e1bfe2`
 
 The account-lifecycle foundation now includes these implemented layers:
@@ -3018,7 +3018,7 @@ The account-lifecycle foundation now includes these implemented layers:
 
 - PR Quality Gate run [46970509726](https://github.com/maxxmitchy/quizare/actions/runs/46970509726) passed. Trusted API typecheck, backend tests and build passed; frontend, rules and browser-domain checks passed.
 - PR CI run [46970509766](https://github.com/maxxmitchy/quizare/actions/runs/46970509766) passed. Both the TypeScript/unit/security/build job and responsive browser job completed successfully. Targeted role and UPSHIFT Playwright journeys passed. The full Playwright suite was skipped by the workflow's draft-PR policy.
-- These checks ran against the same exact PR head. PR #9 remains open and draft. Passing CI does not satisfy the remaining account-lifecycle scope or authorise merge.
+- These checks ran against the same exact PR head. PR #9 was merged into main on 2 December 2026. Passing CI does not satisfy the remaining account-lifecycle scope or authorise merge.
 
 **Next implementation sequence:**
 
@@ -3037,7 +3037,7 @@ The product must never look complete before its underlying state and journey act
 ### 32.5 Reward financial inventory extension — verified
 
 **Branch:** `feat/upshift-data-lifecycle`  
-**PR:** [#9 — Account data lifecycle foundation](https://github.com/maxxmitchy/quizare/pull/9) (draft)  
+**PR:** [#9 — Account data lifecycle foundation](https://github.com/maxxmitchy/quizare/pull/9) (merged)  
 **Verified implementation head:** `0cc01dc43f27bdc9067a22f212a5231b40a11a56`
 
 The next financial-inventory slice extends the read-only deletion preflight to cover records that are directly owned by the account but were not represented by creator funding/refund/payout counts alone:
@@ -3064,7 +3064,7 @@ Tests added or extended:
 4. Design durable operation persistence, access blocking, leases/heartbeats, idempotent retries and recovery before any destructive operation is exposed.
 5. Keep export archive delivery and account deletion disabled until their storage, expiry, settlement, transfer, tombstone and restore-replay controls are implemented and verified.
 
-No destructive endpoint or mutation has been added. PR #9 remains draft and must not be merged solely because CI is green.
+No destructive endpoint or mutation has been added. PR #9 has been merged into main and must not be merged solely because CI is green.
 
 ### 32.6 Account export — owner-scoped notification history
 
@@ -3079,3 +3079,39 @@ Tests now verify:
 **Verification:** the notification increment is included in exact-head CI and Quality Gate runs [46981998711](https://github.com/maxxmitchy/quizare/actions/runs/46981998711) and [46981998627](https://github.com/maxxmitchy/quizare/actions/runs/46981998627), both successful on `0cc01dc43f27bdc9067a22f212a5231b40a11a56`. It does not add an export endpoint, archive storage, download delivery or expiry worker. FairPlay cases, quiz-preview records, role/security collections, private payout data, provider payloads and shared/platform-wide records remain excluded pending separate decisions. The export is still not complete or user-accessible.
 
 **Next steps:** finish the notification/private-profile and remaining ownership inventory, then add the remaining emulator failure-path cases. Only after those inventories and privacy/retention decisions are resolved should durable export/deletion operation persistence and access blocking be designed.
+
+
+### 32.7 Account export — legacy transaction history and remaining privacy boundaries
+
+The next source review confirmed the Firestore rules require a direct participant owner field (`userId`) and define a narrow legacy `transactions` schema. The expanded version-2 export source now reads this collection with bounded owner-scoped pagination and projects only the transaction ID, quiz ID, provider, amount in minor currency units, currency, lifecycle status and timestamps. Because the payments section changes the export contract, the schema version is incremented rather than silently extending version 1. It excludes the idempotency key and all unknown fields. The frontend `PaymentTransaction` model and payment adapters use a different, richer shape (fee components, a reference and millisecond timestamps), and no active backend writer for this legacy collection was found in the inspected route set. The rule-level schema therefore establishes a safe query/projection contract, not proof of the production documents' actual shape. Verify real records and the active payment write path before exposing the export. This is not a complete payment-provider/chargeback inventory and does not replace the separately reconciled Reward Challenge ledgers.
+
+The export loader now covers **14 confirmed owner-scoped top-level collections**. Domain and repository tests cover the allowlisted projection, foreign-owner exclusion and loader ownership query.
+
+The same review confirmed the following exclusions and follow-up decisions:
+
+- `users/{uid}/private/{docId}` is owner-readable under Firestore rules and allows `email`, `phone` and `payoutBankSummary`. The payout summary is potentially sensitive financial data; its production shape and masking requirements have not been verified. It remains outside the export until a field-level projection and restricted-data policy are approved.
+- `fairplay_cases` is written with `userId`, but contains risk scores, integrity signals and review status. These are restricted competition-integrity records, not ordinary learning history. The export must not reveal raw risk signals, reviewer notes or internal evidence. A separate policy must define whether the account holder receives a minimal case status or their own submitted statement.
+- `quiz_invitations` is creator-owned through `creatorId`, but represents shared workflow state and may contain invitation secrets. It is not treated as a participant-owned export record.
+- The inspected rules and route paths do not establish a complete chargeback collection or complete external-processor inventory. Chargeback and processor-review evidence must remain unknown until the actual schemas, provider APIs/dashboards and production records are reconciled.
+
+**Current branch:** `feat/upshift-legacy-transaction-export`, based on the verified PR #9 implementation branch. This is follow-up work, not a merge of PR #9 and not an activation of export or deletion endpoints. The remaining private-profile, FairPlay, invitation and external financial inventories, plus emulator failure-path coverage and privacy/legal decisions, remain on the implementation sequence.
+
+### 32.8 Mainline status after account-lifecycle foundation merge
+
+**PR #9:** merged into `main` on 2 December 2026 by squash merge.  
+**Merge commit:** `d895a3aaf00164f6e2467116588ce0cdd1078659`.  
+**Verified main ref:** `main` points to the same merge commit.
+
+The account-data lifecycle foundation is now part of the main codebase. It provides a version-1 allowlisted export source/projection and a read-only deletion preflight with Reward Challenge financial reconciliation. It does not provide a user-facing export or executable account deletion. Deletion remains disabled until the complete inventory, privacy/legal controls, durable operation saga, retention and restore controls are implemented and verified.
+
+The follow-up legacy transaction export has been carried onto a clean branch from the merged mainline as `feat/upshift-transaction-export-mainline`. It increments the export contract to schema version 2, adds a bounded `userId`-scoped legacy transaction query and a strict payment projection, and records the schema-evidence mismatch with the frontend payment model. The Firestore-rule schema is not treated as proof of production transaction shape; real records and the active payment write path still require verification.
+
+**Immediate sequence:**
+1. Verify the two post-merge mainline workflows (QUIZARE CI and Quality Gate) on merge commit `d895a3aaf00164f6e2467116588ce0cdd1078659`.
+2. Run the version-2 transaction-export branch against mainline CI; resolve any failures before marking it ready.
+3. Complete the private-profile, FairPlay, invitation, chargeback and external-processor inventory, plus explicit emulator failure-path coverage.
+4. Complete the opportunity and offer core (Increment C): research provenance, immutable offer versions, sample-artifact/review records and user-led market tests.
+5. Build contextual Coach and bounded AI Workforce work items, alongside the first useful Learn path (Increment D).
+6. Validate the pharmacy pilot manually against the agreed buyer, provider, data-quality, privacy and paid-commitment gates before implementing pharmacy-specific automation.
+
+No completion percentage is asserted by this blueprint. The remaining work spans multiple substantial product increments; a green CI run or a merged account-lifecycle foundation is not equivalent to a complete UPSHIFT experience.
