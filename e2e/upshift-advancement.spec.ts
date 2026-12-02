@@ -68,7 +68,13 @@ async function navigateTo(page: Page, destination: "Build" | "Today"): Promise<v
 test("signed-out visitors receive a sign-in prompt on Today", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign in to see your Today." })).toBeVisible();
-  await page.getByRole("button", { name: "Sign in / Register" }).click();
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await page.getByRole("navigation", { name: "Mobile navigation" })
+      .getByRole("button", { name: "Sign in / Register" }).click();
+  } else {
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  }
   await expect(page.getByLabel("Email Address")).toBeVisible();
 });
 
