@@ -223,7 +223,7 @@ test("an authenticated user can take an opportunity through research, offer, sam
     await expect(workspace.getByText("Opportunity saved.", { exact: false })).toBeVisible();
 
     await workspace.getByLabel("Source title").fill("Discovery conversation 01");
-    await workspace.getByLabel("Summary").first().fill("A pharmacy owner described manual expiry reviews and late replenishment decisions.");
+    await workspace.getByLabel("Summary", { exact: true }).fill("A pharmacy owner described manual expiry reviews and late replenishment decisions.");
     await workspace.getByLabel("Findings (comma-separated)").fill("Expiry review is manual,Replenishment decisions are often reactive");
     await workspace.getByLabel("Limitations (comma-separated)").fill("One conversation only,No independent sales data");
     await workspace.getByRole("button", { name: "Save research" }).click();
@@ -231,7 +231,7 @@ test("an authenticated user can take an opportunity through research, offer, sam
 
     await workspace.getByRole("button", { name: "Offer", exact: true }).click();
     await workspace.getByLabel("Buyer problem").fill("Expiry exposure is difficult to see early.");
-    await workspace.getByLabel("Outcome").fill("A clear baseline and prioritised action plan.");
+    await workspace.getByLabel("Outcome", { exact: true }).fill("A clear baseline and prioritised action plan.");
     await workspace.getByLabel("Scope").fill("Review consented SKU-level inventory and sales data.");
     await workspace.getByLabel("Method").fill("Review data, identify exceptions and present findings.");
     await workspace.getByRole("button", { name: "Save new offer version" }).click();
@@ -239,12 +239,12 @@ test("an authenticated user can take an opportunity through research, offer, sam
 
     await workspace.getByRole("button", { name: "Samples & review" }).click();
     await workspace.getByLabel("Artifact title").fill("Synthetic sample stock report");
-    await workspace.getByLabel("Summary").fill("A representative report built from invented sample data.");
+    await workspace.getByLabel("Summary", { exact: true }).fill("A representative report built from invented sample data.");
     await workspace.getByLabel("Sample content").fill("SAMPLE DATA ONLY\nSKU-A: expiry in 30 days; proposed action: review stock rotation.\nSKU-B: low movement; proposed action: assess replenishment quantity.");
     await workspace.getByRole("button", { name: "Save private sample" }).click();
     await expect(workspace.getByText("Sample content saved privately", { exact: false })).toBeVisible();
 
-    await workspace.getByLabel("Sample").selectOption({ label: "Synthetic sample stock report" });
+    await workspace.getByLabel("Sample", { exact: true }).selectOption({ label: "Synthetic sample stock report" });
     await workspace.getByLabel("Review summary").fill("The report is clear, but the proposed impact needs evidence.");
     await workspace.getByLabel("Notes").fill("The example uses synthetic data and must not imply measured savings.");
     await workspace.getByLabel("Unsupported claims to remove or prove (comma-separated)").fill("Guaranteed reduction in expiry losses");
