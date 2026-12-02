@@ -322,6 +322,38 @@ The loader does not query FairPlay cases, quiz-preview records, notifications, q
 
 The pure evaluator in `backend/src/domain/account-deletion-preflight.ts` converts trusted evidence into `READY`, `BLOCKED` or `REVIEW_REQUIRED`. It treats unknown or invalid counts as review requirements, blocks unauthenticated or non-recently-reauthenticated requests, protects the last administrator, requires governance-role transfer review, preserves creator-owned shared content for review, blocks active attempts/open disputes and unresolved financial obligations, and requires complete private-data/external-processor/legal-hold evidence.
 
-This evaluator performs no Firestore reads and no mutations. The current repository slice does not yet provide a production evidence reader or preflight API. A production adapter must query bounded, authoritative records and distinguish a verified zero from a failed/incomplete query. It must never map query errors, missing indexes, truncated result sets or unknown statuses to zero. The evaluator's `READY` branch is not permission to delete unless every evidence field came from a trusted, complete assessment tied to the same authenticated UID and current account state.
+This evaluator performs no Firestore reads and no mutations. A read-only Firestore/Auth evidence adapter is now implemented in `backend/src/repositories/account-deletion-preflight-store.ts`; it is described in section 11.4. The evaluator and adapter must distinguish a verified zero from a failed/incomplete query. They must never map query errors, missing indexes, truncated result sets or unknown statuses to zero. The evaluator's `READY` branch is not permission to delete unless every evidence field came from a trusted, complete assessment tied to the same authenticated UID and current account state.
 
-No account blocking, deletion saga, recursive deletion, Firebase Auth deletion, shared-content transfer, archive generation or retention worker is enabled by this implementation. Cross-system deletion remains non-atomic and must be implemented only with durable operation persistence, idempotent phases, leases/heartbeats, classified retry and recovery, and a verified backup-restore/tombstone strategy.
+No account blocking, deletion saga, recursive deletion, Firebase Auth deletion, shared-content transfer, archive generation or retention worker is enabled. The adapter deliberately reports incomplete private-data/external-processor/legal-hold evidence and unknown financial counts, so it does not establish deletion readiness. Cross-system deletion remains non-atomic and must be implemented only with durable operation persistence, idempotent phases, leases/heartbeats, classified retry and recovery, and a verified backup-restore/tombstone strategy.
+
+
+## 11.4 Read-only Firestore/Auth deletion-preflight evidence adapter
+
+The current implementation is `backend/src/repositories/account-deletion-preflight-store.ts`. It accepts the canonical UID and trusted requester-authentication/re-authentication evidence supplied by its caller. It uses an injected `AccountDeletionPreflightReader`, with a Firebase Admin Firestore/Auth implementation and bounded pagination.
+
+The adapter reads `role_assignments/{uid}` directly and queries these owner-scoped collections:
+
+| Collection | Owner field | Evidence derived |
+|---|---|---|
+| `quizzes` | `creatorId` | Published quiz count and creator-owned shared-content review count |
+| `quiz_attempts` | `userId` | Active participant attempt count |
+| `reward_disputes` | `submittedBy` | Open dispute count |
+
+It enumerates Firebase Auth users through `listUsers` pagination to determine whether the current user is the last administrator. The current user's managed roles from Auth custom claims are normalised and compared with `role_assignments/{uid}.roles`. A missing current Auth user, malformed role assignment, or mismatch leaves the governance-role count unknown. A complete Auth scan is required; Auth page-limit exhaustion fails the load rather than assuming there is no other administrator.
+
+Firestore queries filter by the authoritative owner field, order by document ID and use document-ID continuation cursors. Defaults are 250 documents per page (maximum 500), 100 pages per collection (maximum 1,000), 1,000 Auth users per page (maximum 1,000) and 100 Auth pages (maximum 1,000). Full pages are followed by an empty probe when necessary. Invalid pages/cursors, duplicate IDs, owner mismatches, read failures and page-limit exhaustion fail closed.
+
+Known quiz statuses are classified explicitly. Creator-owned quizzes remain shared content requiring review regardless of draft/published state; published statuses are counted separately. Attempt statuses are restricted to the known lifecycle set. Records with `isAdminPreview === true` are excluded from active participant counts because privileged preview sessions are not real participant sessions. Dispute statuses are restricted to `OPEN` and `DECIDED`. Unknown or missing status values produce unknown counts rather than a false zero.
+
+The adapter deliberately returns the following unresolved evidence:
+
+- `inventory.complete`, `privateDataEnumerationComplete` and `externalProcessorsReviewed` remain false.
+- `legalHoldStatus` remains `UNKNOWN`.
+- Pending refunds, chargebacks, unpaid rewards and pending payouts remain null. The repository's user-scoped financial ledgers and nested provider-attempt outcomes have not yet been fully reconciled.
+- The adapter is read-only, has no API route and does not block access or mutate Firestore/Auth.
+
+The pure evaluator preserves a hard blocker for any known positive financial obligation even if another financial inventory is unknown; the unknown inventory also produces a review issue. Consequently, known obligations cannot be hidden by an unrelated missing financial count.
+
+Tests use an injected fake reader to cover owner filtering, pagination, last-administrator detection across Auth pages, role-claim reconciliation, unknown statuses, preview-attempt exclusion, duplicate records, owner mismatches, read errors and page exhaustion. These are adapter/domain tests, not yet Firestore-emulator integration tests. Emulator-backed coverage against real document shapes and indexes remains a required next step.
+
+**Safety boundary:** this adapter is not a deletion workflow and cannot currently establish readiness. Do not expose or enable account deletion until financial schemas, private-data inventory, external processors, legal holds, shared-content transfer, durable operation persistence, access blocking, retry/recovery and retention controls are complete.
