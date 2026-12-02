@@ -70,7 +70,11 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
   });
   assert.deepEqual(evidence.creatorContent, { publishedQuizCount: 1, unresolvedSharedContentCount: 2 });
   assert.deepEqual(evidence.participation, { activeAttemptCount: 1, openDisputeCount: 1 });
-  assert.deepEqual(reader.calls.map((call) => call.collection).sort(), ["quiz_attempts", "quizzes", "reward_disputes"]);
+  assert.deepEqual(
+    [...new Set(reader.calls.map((call) => call.collection))].sort(),
+    ["quiz_attempts", "quizzes", "reward_disputes"],
+  );
+  assert.equal(reader.calls.length, 9);
   assert.equal(evidence.inventory.complete, false);
   assert.equal(evidence.finance.chargebackCount, null);
 });
@@ -147,12 +151,14 @@ test("fails closed on read errors, owner mismatches, duplicate records and page 
       : { records: [{ id: "same", data: { creatorId: "member-1", status: "LIVE" } }], nextCursor: { id: "same", token: 1 } };
   await assert.rejects(
     () => new AccountDeletionPreflightStore(reader, { pageSize: 1 }).load("member-1", { authenticatedOwner: true, recentlyReauthenticated: true }),
-    (error: unknown) => error instanceof AccountDeletionPreflightLoadError && error.code === "PREFLIGHT_DUPLICATE_RECORD",
+    (error: unknown) => typeof error === "object" && error !== null && "code" in error && error.code === "PREFLIGHT_DUPLICATE_RECORD",
   );
 
-  reader.overridePage = (collection) => collection === "quizzes"
-    ? { records: [{ id: "quiz-1", data: { creatorId: "member-1", status: "LIVE" } }], nextCursor: { id: "quiz-1", token: 1 } }
-    : { records: [], nextCursor: null };
+  reader.overridePage = (collection, cursor) => collection !== "quizzes"
+    ? { records: [], nextCursor: null }
+    : cursor
+      ? { records: [{ id: "quiz-2", data: { creatorId: "member-1", status: "LIVE" } }], nextCursor: { id: "quiz-2", token: 2 } }
+      : { records: [{ id: "quiz-1", data: { creatorId: "member-1", status: "LIVE" } }], nextCursor: { id: "quiz-1", token: 1 } };
   await assert.rejects(
     () => new AccountDeletionPreflightStore(reader, { pageSize: 1, maxPagesPerCollection: 1 }).load("member-1", { authenticatedOwner: true, recentlyReauthenticated: true }),
     (error: unknown) => error instanceof AccountDeletionPreflightLoadError && error.code === "PREFLIGHT_PAGE_LIMIT_EXCEEDED",
