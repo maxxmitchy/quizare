@@ -1,0 +1,283 @@
+import { FieldPath, type Firestore, type Query, type QueryDocumentSnapshot } from "firebase-admin/firestore";
+import type { Auth, UserRecord } from "firebase-admin/auth";
+import type {
+  AccountDeletionPreflightEvidence,
+} from "../domain/account-deletion-preflight.js";
+
+export type AccountDeletionInventoryRecord = { id: string; data: Record<string, unknown> };
+export type AccountDeletionInventoryCursor = { id: string; token: unknown };
+export type AccountDeletionInventoryPage = {
+  records: AccountDeletionInventoryRecord[];
+  nextCursor: AccountDeletionInventoryCursor | null;
+};
+
+export interface AccountDeletionPreflightReader {
+  getDocument(collection: string, documentId: string): Promise<AccountDeletionInventoryRecord | null>;
+  getOwnedPage(
+    collection: string,
+    ownerField: string,
+    uid: string,
+    pageSize: number,
+    cursor: AccountDeletionInventoryCursor | null,
+  ): Promise<AccountDeletionInventoryPage>;
+  listAuthUsers(pageSize: number, pageToken?: string): Promise<{ users: UserRecord[]; pageToken?: string }>;
+}
+
+export class FirestoreAccountDeletionPreflightReader implements AccountDeletionPreflightReader {
+  constructor(private readonly db: Firestore, private readonly auth: Auth) {}
+
+  async getDocument(collection: string, documentId: string): Promise<AccountDeletionInventoryRecord | null> {
+    const snapshot = await this.db.collection(collection).doc(documentId).get();
+    return snapshot.exists ? { id: snapshot.id, data: snapshot.data() ?? {} } : null;
+  }
+
+  async getOwnedPage(
+    collection: string,
+    ownerField: string,
+    uid: string,
+    pageSize: number,
+    cursor: AccountDeletionInventoryCursor | null,
+  ): Promise<AccountDeletionInventoryPage> {
+    let query: Query = this.db.collection(collection)
+      .where(ownerField, "==", uid)
+      .orderBy(FieldPath.documentId())
+      .limit(pageSize);
+    if (cursor) query = query.startAfter(cursor.token as QueryDocumentSnapshot);
+    const snapshot = await query.get();
+    const records = snapshot.docs.map((doc) => ({ id: doc.id, data: doc.data() }));
+    const last = snapshot.docs.at(-1);
+    return {
+      records,
+      nextCursor: snapshot.docs.length === pageSize && last
+        ? { id: last.id, token: last }
+        : null,
+    };
+  }
+
+  async listAuthUsers(pageSize: number, pageToken?: string) {
+    const page = await this.auth.listUsers(pageSize, pageToken);
+    return { users: page.users, ...(page.pageToken ? { pageToken: page.pageToken } : {}) };
+  }
+}
+
+export type AccountDeletionPreflightStoreOptions = {
+  pageSize?: number;
+  maxPagesPerCollection?: number;
+  authPageSize?: number;
+  maxAuthPages?: number;
+};
+
+export type AccountDeletionPreflightLoadErrorCode =
+  | "INVALID_PREFLIGHT_IDENTITY"
+  | "PREFLIGHT_PAGE_INVALID"
+  | "PREFLIGHT_CURSOR_INVALID"
+  | "PREFLIGHT_PAGE_LIMIT_EXCEEDED"
+  | "PREFLIGHT_OWNER_MISMATCH"
+  | "PREFLIGHT_DUPLICATE_RECORD"
+  | "PREFLIGHT_AUTH_PAGE_LIMIT_EXCEEDED";
+
+export class AccountDeletionPreflightLoadError extends Error {
+  constructor(readonly code: AccountDeletionPreflightLoadErrorCode, message: string) {
+    super(message);
+    this.name = "AccountDeletionPreflightLoadError";
+  }
+}
+
+const QUIZ_PUBLISHED_STATUSES = new Set([
+  "APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED",
+  "LIVE", "COMPLETED", "RESULTS_FINALIZED", "SUSPENDED",
+]);
+const QUIZ_KNOWN_STATUSES = new Set([
+  "DRAFT", "SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS", "CHANGES_REQUESTED",
+  ...QUIZ_PUBLISHED_STATUSES,
+]);
+const ATTEMPT_KNOWN_STATUSES = new Set([
+  "IN_PROGRESS", "SUBMITTED", "EXPIRED", "ABANDONED", "VERIFIED", "DISQUALIFIED",
+]);
+const DISPUTE_KNOWN_STATUSES = new Set(["OPEN", "DECIDED"]);
+const MANAGED_ROLES = new Set(["REVIEWER", "MODERATOR", "ADMIN"]);
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+export class AccountDeletionPreflightStore {
+  private readonly pageSize: number;
+  private readonly maxPagesPerCollection: number;
+  private readonly authPageSize: number;
+  private readonly maxAuthPages: number;
+
+  constructor(
+    private readonly reader: AccountDeletionPreflightReader,
+    options: AccountDeletionPreflightStoreOptions = {},
+  ) {
+    this.pageSize = options.pageSize ?? 250;
+    this.maxPagesPerCollection = options.maxPagesPerCollection ?? 100;
+    this.authPageSize = options.authPageSize ?? 1000;
+    this.maxAuthPages = options.maxAuthPages ?? 100;
+    if (!Number.isInteger(this.pageSize) || this.pageSize < 1 || this.pageSize > 500) {
+      throw new RangeError("Deletion preflight page size must be between 1 and 500.");
+    }
+    if (!Number.isInteger(this.maxPagesPerCollection) || this.maxPagesPerCollection < 1 || this.maxPagesPerCollection > 1000) {
+      throw new RangeError("Deletion preflight page limit must be between 1 and 1000.");
+    }
+    if (!Number.isInteger(this.authPageSize) || this.authPageSize < 1 || this.authPageSize > 1000) {
+      throw new RangeError("Deletion preflight Auth page size must be between 1 and 1000.");
+    }
+    if (!Number.isInteger(this.maxAuthPages) || this.maxAuthPages < 1 || this.maxAuthPages > 1000) {
+      throw new RangeError("Deletion preflight Auth page limit must be between 1 and 1000.");
+    }
+  }
+
+  async load(
+    uidInput: string,
+    requester: AccountDeletionPreflightEvidence["requester"],
+  ): Promise<AccountDeletionPreflightEvidence> {
+    const uid = typeof uidInput === "string" ? uidInput.trim() : "";
+    if (!uid || uid.length > 128 || !requester || typeof requester.authenticatedOwner !== "boolean"
+      || typeof requester.recentlyReauthenticated !== "boolean") {
+      throw new AccountDeletionPreflightLoadError("INVALID_PREFLIGHT_IDENTITY", "A valid authenticated account and re-authentication result are required.");
+    }
+
+    const [quizzes, attempts, disputes, roleAssignment, authInventory] = await Promise.all([
+      this.readAllOwned("quizzes", "creatorId", uid),
+      this.readAllOwned("quiz_attempts", "userId", uid),
+      this.readAllOwned("reward_disputes", "submittedBy", uid),
+      this.reader.getDocument("role_assignments", uid),
+      this.readAuthUsers(uid),
+    ]);
+
+    const publishedQuizCount = quizzes.filter((record) => QUIZ_PUBLISHED_STATUSES.has(String(record.data.status))).length;
+    const unresolvedSharedContentCount = quizzes.length;
+
+    let activeAttemptCount: number | null = 0;
+    for (const attempt of attempts) {
+      const status = attempt.data.status;
+      if (typeof status !== "string" || !ATTEMPT_KNOWN_STATUSES.has(status)) {
+        activeAttemptCount = null;
+        break;
+      }
+      if (status === "IN_PROGRESS") activeAttemptCount += 1;
+    }
+
+    let openDisputeCount: number | null = 0;
+    for (const dispute of disputes) {
+      const status = dispute.data.status;
+      if (typeof status !== "string" || !DISPUTE_KNOWN_STATUSES.has(status)) {
+        openDisputeCount = null;
+        break;
+      }
+      if (status === "OPEN") openDisputeCount += 1;
+    }
+
+    let assignedGovernanceRoleCount: number | null = null;
+    if (!roleAssignment) {
+      assignedGovernanceRoleCount = 0;
+    } else if (roleAssignment.data.uid === undefined || roleAssignment.data.uid === uid) {
+      const roles = roleAssignment.data.roles;
+      if (Array.isArray(roles) && roles.every((role) => typeof role === "string" && MANAGED_ROLES.has(role))) {
+        assignedGovernanceRoleCount = roles.length;
+      }
+    }
+
+    const isLastAdministrator = authInventory.isLastAdministrator;
+
+    return {
+      requester,
+      inventory: {
+        complete: false,
+        privateDataEnumerationComplete: false,
+        externalProcessorsReviewed: false,
+        legalHoldStatus: "UNKNOWN",
+      },
+      roles: { isLastAdministrator, assignedGovernanceRoleCount },
+      creatorContent: { publishedQuizCount, unresolvedSharedContentCount },
+      participation: { activeAttemptCount, openDisputeCount },
+      // The current repository does not expose a complete, user-scoped
+      // transaction/chargeback ledger or every nested provider attempt.
+      // Keep these unknown rather than interpreting absent queries as zero.
+      finance: {
+        pendingRefundCount: null,
+        chargebackCount: null,
+        unpaidRewardCount: null,
+        pendingPayoutCount: null,
+      },
+    };
+  }
+
+  private async readAllOwned(collection: string, ownerField: string, uid: string): Promise<AccountDeletionInventoryRecord[]> {
+    const records: AccountDeletionInventoryRecord[] = [];
+    const seen = new Set<string>();
+    let cursor: AccountDeletionInventoryCursor | null = null;
+    for (let pageNumber = 0; pageNumber <= this.maxPagesPerCollection; pageNumber += 1) {
+      const page = await this.reader.getOwnedPage(collection, ownerField, uid, this.pageSize, cursor);
+      if (!page || !Array.isArray(page.records) || page.records.length > this.pageSize) {
+        throw new AccountDeletionPreflightLoadError("PREFLIGHT_PAGE_INVALID", `The preflight reader returned an invalid page for ${collection}.`);
+      }
+      if (page.records.length === 0 && page.nextCursor !== null) {
+        throw new AccountDeletionPreflightLoadError("PREFLIGHT_CURSOR_INVALID", `An empty page for ${collection} cannot have a continuation cursor.`);
+      }
+      if (page.nextCursor && page.records.length !== this.pageSize) {
+        throw new AccountDeletionPreflightLoadError("PREFLIGHT_CURSOR_INVALID", `A partial page for ${collection} cannot have a continuation cursor.`);
+      }
+      for (const record of page.records) {
+        if (!record || typeof record.id !== "string" || !record.id.trim() || !isRecord(record.data)) {
+          throw new AccountDeletionPreflightLoadError("PREFLIGHT_PAGE_INVALID", `The preflight reader returned a malformed record for ${collection}.`);
+        }
+        if (record.data[ownerField] !== uid) {
+          throw new AccountDeletionPreflightLoadError("PREFLIGHT_OWNER_MISMATCH", `An owner mismatch was detected in ${collection}.`);
+        }
+        if (seen.has(record.id)) {
+          throw new AccountDeletionPreflightLoadError("PREFLIGHT_DUPLICATE_RECORD", `A duplicate document was returned from ${collection}.`);
+        }
+        seen.add(record.id);
+        records.push(record);
+      }
+      if (!page.nextCursor) return records;
+      const last = page.records.at(-1);
+      if (!last || page.nextCursor.id !== last.id || page.nextCursor.id === cursor?.id) {
+        throw new AccountDeletionPreflightLoadError("PREFLIGHT_CURSOR_INVALID", `The preflight reader returned an invalid cursor for ${collection}.`);
+      }
+      if (pageNumber === this.maxPagesPerCollection) {
+        throw new AccountDeletionPreflightLoadError("PREFLIGHT_PAGE_LIMIT_EXCEEDED", `The ${collection} inventory exceeds the configured page limit.`);
+      }
+      cursor = page.nextCursor;
+    }
+    throw new AccountDeletionPreflightLoadError("PREFLIGHT_PAGE_LIMIT_EXCEEDED", `The ${collection} inventory could not be completed.`);
+  }
+
+  private async readAuthUsers(uid: string): Promise<{ isLastAdministrator: boolean | null }> {
+    let pageToken: string | undefined;
+    let pageCount = 0;
+    let currentUser: UserRecord | undefined;
+    let anotherAdministrator = false;
+    let foundAdmin = false;
+    do {
+      if (pageCount >= this.maxAuthPages) {
+        throw new AccountDeletionPreflightLoadError("PREFLIGHT_AUTH_PAGE_LIMIT_EXCEEDED", "The Firebase Auth account inventory exceeds the configured page limit.");
+      }
+      const page = await this.reader.listAuthUsers(this.authPageSize, pageToken);
+      if (!page || !Array.isArray(page.users)) {
+        throw new AccountDeletionPreflightLoadError("PREFLIGHT_PAGE_INVALID", "Firebase Auth returned an invalid account inventory page.");
+      }
+      for (const user of page.users) {
+        if (!user || typeof user.uid !== "string" || !user.uid) {
+          throw new AccountDeletionPreflightLoadError("PREFLIGHT_PAGE_INVALID", "Firebase Auth returned a malformed account record.");
+        }
+        const claims = user.customClaims ?? {};
+        const roles = Array.isArray(claims.roles) ? claims.roles : [];
+        const isAdmin = claims.admin === true || roles.includes("ADMIN");
+        if (user.uid === uid) {
+          currentUser = user;
+          foundAdmin = isAdmin;
+        } else if (isAdmin) {
+          anotherAdministrator = true;
+        }
+      }
+      pageToken = page.pageToken;
+      pageCount += 1;
+    } while (pageToken);
+
+    if (!currentUser) return { isLastAdministrator: null };
+    return { isLastAdministrator: foundAdmin ? !anotherAdministrator : false };
+  }
+}
