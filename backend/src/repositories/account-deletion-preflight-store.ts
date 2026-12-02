@@ -156,6 +156,9 @@ export class AccountDeletionPreflightStore {
         activeAttemptCount = null;
         break;
       }
+      // Admin preview attempts are privileged testing artifacts, not live
+      // participant sessions that should block the account owner's deletion.
+      if (attempt.data.isAdminPreview === true) continue;
       if (status === "IN_PROGRESS") activeAttemptCount += 1;
     }
 
