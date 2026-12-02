@@ -112,6 +112,13 @@ test("does not leak plain nested objects or unsupported array members", () => {
       id: "user-1",
       data: { uid: "user-1", totalPoints: 20, privateBalance: 9000 },
     },
+    progressionLedger: [{
+      id: "ledger-own",
+      data: {
+        uid: "user-1", pointsDelta: 20, event: "QUIZ_COMPLETED", sourceId: "quiz-1",
+        ruleVersion: "v1", idempotencyKey: "internal-key", providerPayload: { token: "secret" },
+      },
+    }],
   }, 50);
 
   assert.deepEqual(result.data.advancement.profiles[0]!.professionalIdentity, { profession: "Pharmacist" });
