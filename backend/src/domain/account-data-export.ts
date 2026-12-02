@@ -16,7 +16,7 @@ export type AccountDataExportSource = {
     email?: string | null;
     emailVerified?: boolean;
   };
-  profile: ExportRecord | null;
+  profile?: ExportRecord | null;
   advancementProfiles?: readonly ExportRecord[];
   advancementGoals?: readonly ExportRecord[];
   advancementPlans?: readonly ExportRecord[];
@@ -39,11 +39,26 @@ export type AccountDataExport = {
   identity: { uid: string; email: string | null; emailVerified: boolean };
   profile: Record<string, unknown> | null;
   data: {
-    advancement: Record<string, Record<string, unknown>[]>;
-    quizParticipation: Record<string, Record<string, unknown>[]>;
-    progression: Record<string, Record<string, unknown>[]>;
-    accountActivity: Record<string, Record<string, unknown>[]>;
-    disputes: Record<string, Record<string, unknown>[]>;
+    advancement: {
+      profiles: Record<string, unknown>[];
+      goals: Record<string, unknown>[];
+      plans: Record<string, unknown>[];
+      actions: Record<string, unknown>[];
+      milestones: Record<string, unknown>[];
+    };
+    quizParticipation: {
+      registrations: Record<string, unknown>[];
+      attempts: Record<string, unknown>[];
+      answers: Record<string, unknown>[];
+      results: Record<string, unknown>[];
+    };
+    progression: {
+      accounts: Record<string, unknown>[];
+      ledger: Record<string, unknown>[];
+      milestones: Record<string, unknown>[];
+    };
+    accountActivity: { entries: Record<string, unknown>[] };
+    disputes: { submissions: Record<string, unknown>[] };
   };
 };
 
