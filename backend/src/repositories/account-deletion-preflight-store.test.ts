@@ -176,7 +176,7 @@ test("counts active funding attempts, pending refunds and unresolved winner payo
   });
   reader.collections.set("quiz_attempts", [
     { id: "attempt-winner", data: { userId: "member-1", quizId: "quiz-winner", status: "VERIFIED" } },
-    { id: "attempt-provisional", data: { userId: "member-1", quizId: "quiz-provisional", status: "VERIFIED" } },
+    { id: "attempt-provisional", data: { userId: "member-1", quizId: "quiz-provisional", status: "SUBMITTED" } },
   ]);
   const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
     authenticatedOwner: true, recentlyReauthenticated: true,
