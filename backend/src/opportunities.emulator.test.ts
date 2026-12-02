@@ -31,6 +31,8 @@ test("opportunity-to-evidence journey persists owner-scoped research, immutable 
     desiredOutcome: "A reliable baseline and practical action plan.",
   });
   assert.equal(opportunity.status, "draft");
+  await assert.rejects(() => store.transition(owner, opportunity.id, "qualified"),
+    (error: unknown) => error instanceof OpportunityStoreError && error.code === "RESEARCH_EVIDENCE_REQUIRED");
   await assert.rejects(() => store.workspace(other, opportunity.id),
     (error: unknown) => error instanceof OpportunityStoreError && error.code === "OPPORTUNITY_NOT_FOUND");
   const research = await store.addResearch(owner, opportunity.id, {
@@ -74,6 +76,10 @@ test("opportunity-to-evidence journey persists owner-scoped research, immutable 
   });
   const workspace = await store.workspace(owner, opportunity.id);
   assert.equal(workspace.research.length, 1); assert.equal(workspace.offerVersions.length, 2);
+  const qualified = await store.transition(owner, opportunity.id, "researching");
+  assert.equal(qualified.status, "researching");
+  const reviewedOpportunity = await store.transition(owner, opportunity.id, "qualified");
+  assert.equal(reviewedOpportunity.status, "qualified");
   assert.equal(workspace.artifacts[0]?.reviewStatus, "changes_requested");
   assert.equal(workspace.reviews.length, 1); assert.equal(workspace.marketTests[0]?.status, "in_progress");
   assert.equal(workspace.feedback.length, 1);

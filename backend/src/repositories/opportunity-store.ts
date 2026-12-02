@@ -104,6 +104,12 @@ export class OpportunityStore {
 
   async transition(uid: string, opportunityId: string, status: OpportunityStatus): Promise<OpportunityBrief> {
     const current = await this.ownedOpportunity(uid, opportunityId);
+    if (status === "qualified") {
+      const research = await this.ownedRecords<ResearchEvidence>(COLLECTIONS.research, uid, opportunityId);
+      if (research.length === 0) {
+        throw new OpportunityStoreError("Add at least one sourced research record before qualifying an opportunity.", "RESEARCH_EVIDENCE_REQUIRED", 409);
+      }
+    }
     const allowed: Record<OpportunityStatus, OpportunityStatus[]> = {
       draft: ["researching", "parked", "closed"],
       researching: ["qualified", "parked", "closed"],
@@ -111,12 +117,22 @@ export class OpportunityStore {
       parked: ["researching", "closed"],
       closed: [],
     };
-    if (current.status !== status && !allowed[current.status].includes(status)) {
-      throw new OpportunityStoreError("That opportunity status transition is not allowed.", "INVALID_OPPORTUNITY_TRANSITION", 409);
-    }
-    const next = { ...current, status, updatedAtMs: this.now() };
-    await this.db.collection(COLLECTIONS.opportunities).doc(opportunityId).set(next);
-    return next;
+    const ref = this.db.collection(COLLECTIONS.opportunities).doc(opportunityId);
+    return this.db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      const data = snapshot.data();
+      if (!data || data.uid !== uid) {
+        throw new OpportunityStoreError("Opportunity not found.", "OPPORTUNITY_NOT_FOUND", 404);
+      }
+      const latest = asData<OpportunityBrief>(data);
+      if (latest.status !== status && !allowed[latest.status].includes(status)) {
+        throw new OpportunityStoreError("That opportunity status transition is not allowed.", "INVALID_OPPORTUNITY_TRANSITION", 409);
+      }
+      if (latest.status === status) return latest;
+      const next = { ...latest, status, updatedAtMs: this.now() };
+      tx.update(ref, { status, updatedAtMs: next.updatedAtMs });
+      return next;
+    });
   }
 
   async addResearch(uid: string, opportunityId: string, input: ResearchEvidenceInput): Promise<ResearchEvidence> {
@@ -213,6 +229,9 @@ export class OpportunityStore {
     const test = await this.db.collection(COLLECTIONS.marketTests).doc(marketTestId).get();
     if (!test.exists || test.data()?.uid !== uid || test.data()?.opportunityId !== opportunityId) {
       throw new OpportunityStoreError("Market test not found.", "MARKET_TEST_NOT_FOUND", 404);
+    }
+    if (test.data()?.status !== "in_progress" && test.data()?.status !== "completed") {
+      throw new OpportunityStoreError("Feedback can only be recorded for an active or completed market test.", "MARKET_TEST_NOT_FEEDBACKABLE", 409);
     }
     const id = randomUUID().replace(/-/g, "");
     const value: MarketFeedback = { ...input, id, uid, opportunityId, marketTestId, createdAtMs: this.now() };
