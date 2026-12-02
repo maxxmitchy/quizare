@@ -58,6 +58,10 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   ]);
   reader.collections.set("quiz_answers", [{ id: "answer-1", data: { userId: "user-1", attemptId: "attempt-1" } }]);
   reader.collections.set("reward_disputes", [{ id: "dispute-1", data: { submittedBy: "user-1", reason: "My dispute" } }]);
+  reader.collections.set("notifications", [
+    { id: "notification-1", data: { userId: "user-1", title: "Competition updated", body: "New questions are available.", read: false } },
+    { id: "notification-foreign", data: { userId: "user-2", title: "Not yours" } },
+  ]);
 
   const store = new AccountDataExportStore(reader, { pageSize: 2, maxPagesPerCollection: 3 });
   const source = await store.load("user-1", { uid: "user-1", email: "member@example.test" });
@@ -68,14 +72,18 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   assert.deepEqual(source.advancementGoals?.map((record) => record.id), ["goal-1", "goal-2", "goal-3", "goal-4", "goal-5"]);
   assert.equal(source.answers?.[0]?.id, "answer-1");
   assert.equal(source.disputes?.[0]?.id, "dispute-1");
-  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 12);
+  assert.equal(source.notifications?.[0]?.id, "notification-1");
+  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 13);
   assert.deepEqual(reader.calls.find((call) => call.collection === "quiz_answers"), {
     collection: "quiz_answers", ownerField: "userId", uid: "user-1",
   });
   assert.deepEqual(reader.calls.find((call) => call.collection === "reward_disputes"), {
     collection: "reward_disputes", ownerField: "submittedBy", uid: "user-1",
   });
-  assert.equal(reader.calls.some((call) => ["fairplay_cases", "notifications", "quiz_preview_answers", "transactions"].includes(call.collection)), false);
+  assert.deepEqual(reader.calls.find((call) => call.collection === "notifications"), {
+    collection: "notifications", ownerField: "userId", uid: "user-1",
+  });
+  assert.equal(reader.calls.some((call) => ["fairplay_cases", "quiz_preview_answers", "transactions"].includes(call.collection)), false);
 });
 
 test("returns empty arrays for empty owned collections and rejects a mismatched identity", async () => {
