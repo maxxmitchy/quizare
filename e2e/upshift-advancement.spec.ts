@@ -167,3 +167,141 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
     await deleteApp(adminApp);
   }
 });
+
+
+test("an authenticated user can take an opportunity through research, offer, sample review, market feedback and Advancement evidence", async ({ page }) => {
+  test.setTimeout(180_000);
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
+  process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const adminApp = initializeApp({ projectId: "demo-quizare" }, `upshift-opportunity-${suffix}`);
+  const adminAuth = getAuth(adminApp);
+  const db = getFirestore(adminApp);
+  let actor: Actor | null = null;
+
+  try {
+    actor = await createActor(adminAuth, db, suffix);
+    const now = Date.now();
+    const goalId = `opportunity_goal_${suffix}`;
+    const planId = `opportunity_plan_${suffix}`;
+    await db.collection("advancement_profiles").doc(actor.uid).set({
+      uid: actor.uid, schemaVersion: 1,
+      professionalIdentity: { profession: "Pharmacist", industry: "Community pharmacy" },
+      selfReportedSkills: ["research"], interests: ["operations"], ambitions: ["build a service"],
+      resourceConstraints: [], communicationPreferences: [], verifiedCapabilities: [],
+      currentPrimaryGoalId: goalId, profileCompleteness: 100, lastReviewedAtMs: null,
+      createdAtMs: now, updatedAtMs: now,
+    });
+    await db.collection("advancement_goals").doc(goalId).set({
+      id: goalId, uid: actor.uid, title: "Develop a pharmacy operations service",
+      description: "Create and test a bounded operational service with prospective buyers.",
+      category: "Professional opportunity", desiredOutcome: "A tested offer with documented work and feedback.",
+      constraints: [], priority: "normal", status: "active", source: "user_created",
+      isPrimary: true, planVersionCounter: 1, approvedPlanId: planId,
+      createdAtMs: now, updatedAtMs: now,
+    });
+    await db.collection("advancement_plans").doc(planId).set({
+      id: planId, uid: actor.uid, goalId, version: 1,
+      strategySummary: "Research a buyer problem, build a scoped sample and test it.",
+      assumptions: [], milestones: [], weeklyFocus: ["Research and build"],
+      recommendedLearningRefs: [], recommendedProjectRefs: [], recommendedChallengeRefs: [],
+      approvalStatus: "approved", approvedAtMs: now, supersedesPlanId: null,
+      createdAtMs: now, updatedAtMs: now,
+    });
+
+    await signIn(page, actor);
+    await navigateTo(page, "Build");
+    const workspace = page.getByRole("region", { name: "Turn a real problem into work you can stand behind." });
+    await expect(workspace.getByRole("heading", { name: "Turn a real problem into work you can stand behind." })).toBeVisible();
+
+    await workspace.getByLabel("Opportunity title").fill("Pharmacy stock reliability sprint");
+    await workspace.getByLabel("Who has this problem?").fill("Independent community pharmacy owners");
+    await workspace.getByLabel("Problem").fill("Expiry and replenishment risks are difficult to prioritise.");
+    await workspace.getByLabel("Desired outcome").fill("A reliable baseline and practical action plan.");
+    await workspace.getByRole("button", { name: "Save opportunity" }).click();
+    await expect(workspace.getByText("Opportunity saved.", { exact: false })).toBeVisible();
+
+    await workspace.getByLabel("Source title").fill("Discovery conversation 01");
+    await workspace.getByLabel("Summary").first().fill("A pharmacy owner described manual expiry reviews and late replenishment decisions.");
+    await workspace.getByLabel("Findings (comma-separated)").fill("Expiry review is manual,Replenishment decisions are often reactive");
+    await workspace.getByLabel("Limitations (comma-separated)").fill("One conversation only,No independent sales data");
+    await workspace.getByRole("button", { name: "Save research" }).click();
+    await expect(workspace.getByText("Research record saved", { exact: false })).toBeVisible();
+
+    await workspace.getByRole("button", { name: "Offer", exact: true }).click();
+    await workspace.getByLabel("Buyer problem").fill("Expiry exposure is difficult to see early.");
+    await workspace.getByLabel("Outcome").fill("A clear baseline and prioritised action plan.");
+    await workspace.getByLabel("Scope").fill("Review consented SKU-level inventory and sales data.");
+    await workspace.getByLabel("Method").fill("Review data, identify exceptions and present findings.");
+    await workspace.getByRole("button", { name: "Save new offer version" }).click();
+    await expect(workspace.getByText("Offer version 1 saved", { exact: false })).toBeVisible();
+
+    await workspace.getByRole("button", { name: "Samples & review" }).click();
+    await workspace.getByLabel("Artifact title").fill("Synthetic sample stock report");
+    await workspace.getByLabel("Summary").nth(1).fill("A representative report built from invented sample data.");
+    await workspace.getByLabel("Sample content").fill("SAMPLE DATA ONLY\nSKU-A: expiry in 30 days; proposed action: review stock rotation.\nSKU-B: low movement; proposed action: assess replenishment quantity.");
+    await workspace.getByRole("button", { name: "Save private sample" }).click();
+    await expect(workspace.getByText("Sample content saved privately", { exact: false })).toBeVisible();
+
+    await workspace.getByLabel("Sample").selectOption({ label: "Synthetic sample stock report" });
+    await workspace.getByLabel("Review summary").fill("The report is clear, but the proposed impact needs evidence.");
+    await workspace.getByLabel("Notes").fill("The example uses synthetic data and must not imply measured savings.");
+    await workspace.getByLabel("Unsupported claims to remove or prove (comma-separated)").fill("Guaranteed reduction in expiry losses");
+    await workspace.getByRole("button", { name: "Save self-review" }).click();
+    await expect(workspace.getByText("Self-review saved", { exact: false })).toBeVisible();
+
+    await workspace.getByRole("button", { name: "Market test" }).click();
+    await workspace.getByLabel("Hypothesis").fill("Independent pharmacy owners will agree to review a sample report.");
+    await workspace.getByRole("button", { name: "Save market test" }).click();
+    await expect(workspace.getByText("Market test plan saved", { exact: false })).toBeVisible();
+    await workspace.getByRole("button", { name: "Start test" }).click();
+    await workspace.getByLabel("What happened?").fill("One owner reviewed the sample and requested a follow-up discussion.");
+    await workspace.getByRole("button", { name: "Save feedback" }).click();
+    await expect(workspace.getByText("Feedback recorded as user-reported evidence", { exact: false })).toBeVisible();
+
+    await workspace.getByRole("button", { name: "Evidence" }).click();
+    const artifactEvidence = workspace.locator("article").filter({ hasText: "Synthetic sample stock report" }).last();
+    await artifactEvidence.getByRole("button", { name: "Add to my Advancement record" }).click();
+    await expect(workspace.getByRole("status").filter({ hasText: "Evidence linked to a completed Advancement action" })).toBeVisible({ timeout: 20_000 });
+
+    const opportunities = await db.collection("upshift_opportunities").where("uid", "==", actor.uid).get();
+    const research = await db.collection("upshift_research_evidence").where("uid", "==", actor.uid).get();
+    const offers = await db.collection("upshift_offer_versions").where("uid", "==", actor.uid).get();
+    const artifacts = await db.collection("upshift_sample_artifacts").where("uid", "==", actor.uid).get();
+    const reviews = await db.collection("upshift_artifact_reviews").where("uid", "==", actor.uid).get();
+    const tests = await db.collection("upshift_market_tests").where("uid", "==", actor.uid).get();
+    const feedback = await db.collection("upshift_market_feedback").where("uid", "==", actor.uid).get();
+    const actions = await db.collection("advancement_actions").where("uid", "==", actor.uid).get();
+    expect(opportunities.size).toBe(1);
+    expect(opportunities.docs[0]?.data().linkedGoalId).toBe(goalId);
+    expect(research.size).toBe(1);
+    expect(offers.size).toBe(1);
+    expect(artifacts.size).toBe(1);
+    expect(artifacts.docs[0]?.data().reviewStatus).toBe("changes_requested");
+    expect(reviews.size).toBe(1);
+    expect(tests.docs[0]?.data().status).toBe("in_progress");
+    expect(feedback.size).toBe(1);
+    expect(actions.docs.some((doc) => doc.data().status === "completed" &&
+      doc.data().completionEvidenceRefs?.some((ref: { resourceId: string }) => ref.resourceId === artifacts.docs[0]?.id))).toBe(true);
+  } finally {
+    if (actor) {
+      const collections = [
+        "upshift_opportunities", "upshift_research_evidence", "upshift_offer_versions",
+        "upshift_sample_artifacts", "upshift_artifact_reviews", "upshift_market_tests",
+        "upshift_market_feedback", "advancement_goals", "advancement_plans",
+        "advancement_actions", "advancement_milestones",
+      ];
+      for (const collection of collections) {
+        const snapshot = await db.collection(collection).where("uid", "==", actor.uid).get();
+        const batch = db.batch();
+        snapshot.docs.forEach((document) => batch.delete(document.ref));
+        if (!snapshot.empty) await batch.commit();
+      }
+      await db.collection("advancement_profiles").doc(actor.uid).delete().catch(() => {});
+      await db.collection("users").doc(actor.uid).delete().catch(() => {});
+      await adminAuth.deleteUser(actor.uid).catch(() => {});
+    }
+    await deleteApp(adminApp);
+  }
+});
