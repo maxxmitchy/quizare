@@ -94,9 +94,9 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
   assert.deepEqual(evidence.participation, { activeAttemptCount: 1, openDisputeCount: 1 });
   assert.deepEqual(
     [...new Set(reader.calls.map((call) => call.collection))].sort(),
-    ["quiz_attempts", "quizzes", "reward_disputes"],
+    ["quiz_attempts", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_payouts", "reward_refunds"],
   );
-  assert.equal(reader.calls.length, 9);
+  assert.equal(reader.calls.length, 13);
   assert.equal(evidence.inventory.complete, false);
   assert.equal(evidence.finance.chargebackCount, null);
 });
@@ -162,6 +162,17 @@ test("keeps funding and payout counts unknown when nested attempts or winner cla
   });
   assert.equal(evidence.finance.pendingFundingCount, null);
   assert.equal(evidence.finance.pendingPayoutCount, null);
+});
+
+test("blocks a confirmed winner when the payout ledger has not yet been created", async () => {
+  const reader = setup();
+  reader.collections.set("reward_challenge_claims", [
+    { id: "quiz-winner", data: { quizId: "quiz-winner", confirmedWinnerUserId: "member-1", status: "CONFIRMED" } },
+  ]);
+  const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", {
+    authenticatedOwner: true, recentlyReauthenticated: true,
+  });
+  assert.equal(evidence.finance.pendingPayoutCount, 1);
 });
 
 test("detects the last administrator using all Firebase Auth pages", async () => {
