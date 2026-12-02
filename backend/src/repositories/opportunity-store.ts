@@ -67,6 +67,22 @@ export class OpportunityStore {
       (record as { opportunityId?: string }).opportunityId === opportunityId);
   }
 
+  private async ownedEvidenceReference(uid: string, opportunityId: string, resourceId: string): Promise<void> {
+    assertId(resourceId, "evidence");
+    const collections = [
+      COLLECTIONS.research, COLLECTIONS.offers, COLLECTIONS.artifacts,
+      COLLECTIONS.reviews, COLLECTIONS.marketTests, COLLECTIONS.feedback,
+    ];
+    const snapshots = await Promise.all(collections.map((name) => this.db.collection(name).doc(resourceId).get()));
+    const owned = snapshots.some((snapshot) => {
+      const value = snapshot.data();
+      return snapshot.exists && value?.uid === uid && value?.opportunityId === opportunityId;
+    });
+    if (!owned) {
+      throw new OpportunityStoreError("An evidence reference does not belong to this opportunity.", "EVIDENCE_REFERENCE_NOT_FOUND", 404);
+    }
+  }
+
   async list(uid: string): Promise<OpportunityBrief[]> {
     assertUid(uid);
     const snapshot = await this.db.collection(COLLECTIONS.opportunities).where("uid", "==", uid).limit(101).get();
@@ -125,6 +141,9 @@ export class OpportunityStore {
         throw new OpportunityStoreError("Opportunity not found.", "OPPORTUNITY_NOT_FOUND", 404);
       }
       const latest = asData<OpportunityBrief>(data);
+      if (!Object.prototype.hasOwnProperty.call(allowed, latest.status)) {
+        throw new OpportunityStoreError("The stored opportunity status is unknown; manual review is required.", "UNKNOWN_OPPORTUNITY_STATUS", 409);
+      }
       if (latest.status !== status && !allowed[latest.status].includes(status)) {
         throw new OpportunityStoreError("That opportunity status transition is not allowed.", "INVALID_OPPORTUNITY_TRANSITION", 409);
       }
@@ -144,6 +163,7 @@ export class OpportunityStore {
 
   async createOfferVersion(uid: string, opportunityId: string, input: OfferVersionInput): Promise<OfferVersion> {
     await this.ownedOpportunity(uid, opportunityId);
+    await Promise.all(input.proofReferences.map((resourceId) => this.ownedEvidenceReference(uid, opportunityId, resourceId)));
     const collection = this.db.collection(COLLECTIONS.offers);
     const ref = collection.doc(randomUUID().replace(/-/g, ""));
     return this.db.runTransaction(async (tx) => {
@@ -168,6 +188,7 @@ export class OpportunityStore {
   async createArtifact(uid: string, opportunityId: string, input: SampleArtifactInput): Promise<SampleArtifact> {
     await this.ownedOpportunity(uid, opportunityId);
     await this.ownedOffer(uid, opportunityId, input.offerVersionId);
+    await Promise.all(input.evidenceReferences.map((resourceId) => this.ownedEvidenceReference(uid, opportunityId, resourceId)));
     const now = this.now(), id = randomUUID().replace(/-/g, "");
     const value: SampleArtifact = { ...input, id, uid, opportunityId, reviewStatus: "not_reviewed", createdAtMs: now, updatedAtMs: now };
     await this.db.collection(COLLECTIONS.artifacts).doc(id).create(value);
@@ -215,6 +236,9 @@ export class OpportunityStore {
         in_progress: ["completed", "cancelled"],
         completed: [], cancelled: [],
       };
+      if (!Object.prototype.hasOwnProperty.call(allowed, current.status)) {
+        throw new OpportunityStoreError("The stored market-test status is unknown; manual review is required.", "UNKNOWN_MARKET_TEST_STATUS", 409);
+      }
       if (current.status !== status && !allowed[current.status as MarketTest["status"]].includes(status)) {
         throw new OpportunityStoreError("That market test transition is not allowed.", "INVALID_MARKET_TEST_TRANSITION", 409);
       }
