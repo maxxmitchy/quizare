@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, BriefcaseBusiness, CheckCircle2, LoaderCircle, Plus, RefreshCw, ShieldCheck } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { BriefcaseBusiness, LoaderCircle, Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
 import {
   addOpportunityMarketFeedback, addOpportunityResearch, createOpportunity, createOpportunityArtifact,
@@ -93,11 +93,6 @@ export const OpportunityWorkspace: React.FC = () => {
   const [feedbackSummary, setFeedbackSummary] = useState("");
   const [feedbackRefs, setFeedbackRefs] = useState("");
 
-  const activeOpportunity = useMemo(
-    () => opportunities.find((item) => item.id === selectedId) ?? workspace?.opportunity ?? null,
-    [opportunities, selectedId, workspace],
-  );
-
   const loadList = useCallback(async () => {
     if (!currentUser) return;
     const rows = await fetchOpportunities();
@@ -115,7 +110,7 @@ export const OpportunityWorkspace: React.FC = () => {
       setReviewArtifactId((current) => current || value.artifacts[0]?.id || "");
       setReviewVersionId((current) => current || value.artifacts[0]?.offerVersionId || "");
       setTestVersionId((current) => current || value.offerVersions.at(-1)?.id || "");
-      setFeedbackTestId((current) => current || value.marketTests[0]?.id || "");
+      setFeedbackTestId((current) => current || value.marketTests.find((item) => item.status === "in_progress" || item.status === "completed")?.id || "");
     } catch (err) {
       setError(err instanceof Error ? err.message : "The opportunity workspace could not be loaded.");
     } finally { setLoading(false); }
@@ -153,9 +148,11 @@ export const OpportunityWorkspace: React.FC = () => {
   const submitBrief = (event: React.FormEvent) => {
     event.preventDefault();
     void runSave(async () => {
+      const today = await fetchAdvancementToday();
       const created = await createOpportunity({
         title: briefTitle.trim(), audience: briefAudience.trim(), problem: briefProblem.trim(),
         desiredOutcome: briefOutcome.trim(), ...(briefContext.trim() ? { context: briefContext.trim() } : {}),
+        ...(today.primaryGoal ? { linkedGoalId: today.primaryGoal.id } : {}),
       });
       setBriefTitle(""); setBriefProblem(""); setBriefOutcome(""); setBriefContext("");
       setSelectedId(created.id); setNotice("Opportunity saved. Add sourced research before qualifying it.");
@@ -453,7 +450,7 @@ export const OpportunityWorkspace: React.FC = () => {
                     </form>
                     <form onSubmit={submitFeedback} className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713]">
                       <h3 className="text-sm font-semibold text-[#172D29] dark:text-white">Record actual feedback</h3>
-                      <label className={labelClass + " mt-3"}>Market test<select required value={feedbackTestId} onChange={(e) => setFeedbackTestId(e.target.value)} className={fieldClass}><option value="">Choose test</option>{workspace.marketTests.map((item) => <option key={item.id} value={item.id}>{item.hypothesis}</option>)}</select></label>
+                      <label className={labelClass + " mt-3"}>Market test<select required value={feedbackTestId} onChange={(e) => setFeedbackTestId(e.target.value)} className={fieldClass}><option value="">Choose test</option>{workspace.marketTests.filter((item) => item.status === "in_progress" || item.status === "completed").map((item) => <option key={item.id} value={item.id}>{item.hypothesis}</option>)}</select></label>
                       <label className={labelClass + " mt-3"}>Feedback type<select value={feedbackType} onChange={(e) => setFeedbackType(e.target.value as MarketFeedbackType)} className={fieldClass}><option value="positive">Positive</option><option value="negative">Negative</option><option value="mixed">Mixed</option><option value="no_response">No response</option><option value="meeting">Meeting</option><option value="proposal_requested">Proposal requested</option><option value="paid_commitment">Paid commitment (user-reported)</option><option value="other">Other</option></select></label>
                       <label className={labelClass + " mt-3"}>What happened?<textarea required minLength={5} value={feedbackSummary} onChange={(e) => setFeedbackSummary(e.target.value)} className={fieldClass} rows={3} /></label>
                       <label className={labelClass + " mt-3"}>Supporting references (comma-separated)<input value={feedbackRefs} onChange={(e) => setFeedbackRefs(e.target.value)} className={fieldClass} /></label>
