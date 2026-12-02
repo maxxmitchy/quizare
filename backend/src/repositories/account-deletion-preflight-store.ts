@@ -293,6 +293,7 @@ export class AccountDeletionPreflightStore {
         ? claim.confirmedWinnerUserId : claim.provisionalWinnerUserId;
       const winnerAttemptId = status === "CONFIRMED" || status === "SETTLED"
         ? claim.confirmedWinnerAttemptId : claim.provisionalWinnerAttemptId;
+      const expectedAttemptStatus = status === "RESERVED" || status === "AWAITING_REVIEW" ? "SUBMITTED" : "VERIFIED";
       const winnerAttempt = typeof winnerAttemptId === "string"
         ? participantAttemptsById.get(winnerAttemptId) : null;
       const fundingRecord = entry.fundingRecord?.data;
@@ -306,7 +307,7 @@ export class AccountDeletionPreflightStore {
         || claim.currency !== fundingRecord.currency || winnerId !== uid
         || typeof winnerAttemptId !== "string" || !winnerAttempt
         || winnerAttempt.data.userId !== uid || winnerAttempt.data.quizId !== quizId
-        || winnerAttempt.data.status !== "VERIFIED") {
+        || winnerAttempt.data.status !== expectedAttemptStatus) {
         winnerClaimInventoryConsistent = false;
         break;
       }
