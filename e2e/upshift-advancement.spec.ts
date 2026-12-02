@@ -65,16 +65,10 @@ async function navigateTo(page: Page, destination: "Build" | "Today"): Promise<v
   }
 }
 
-test("signed-out visitors receive a sign-in prompt on Today", async ({ page }) => {
+test("signed-out visitors can open sign-in from the public home page", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Sign in to see your Today." })).toBeVisible();
-  if ((page.viewportSize()?.width ?? 1440) < 1280) {
-    await page.getByRole("button", { name: "Open navigation menu" }).click();
-    await page.getByRole("navigation", { name: "Mobile navigation" })
-      .getByRole("button", { name: "Sign in / Register" }).click();
-  } else {
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  }
+  await expect(page.getByRole("heading", { name: /Where professionals come together/ })).toBeVisible();
+  await page.getByRole("button", { name: "Join QUIZARE", exact: true }).click();
   await expect(page.getByLabel("Email Address")).toBeVisible();
 });
 
