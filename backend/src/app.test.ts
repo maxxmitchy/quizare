@@ -48,7 +48,7 @@ describe("QUIZARE API foundation", () => {
       .set("Access-Control-Request-Headers", "authorization,content-type");
 
     assert.equal(response.status, 204);
-    assert.match(response.headers["access-control-allow-methods"], /\\bPUT\\b/);
+    assert.match(response.headers["access-control-allow-methods"], /\bPUT\b/);
     assert.equal(response.headers["access-control-allow-origin"], "http://quizare.test");
   });
 
