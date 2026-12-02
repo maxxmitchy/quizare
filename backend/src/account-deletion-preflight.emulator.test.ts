@@ -51,12 +51,18 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
   const winnerQuizId = `pf_winner_${suffix}`;
   const provisionalQuizId = `pf_provisional_${suffix}`;
   const fundingAttemptId = `attempt_${suffix}`;
+  const winnerAttemptId = `winner_attempt_${suffix}`;
+  const provisionalAttemptId = `provisional_attempt_${suffix}`;
 
   const fundingQuiz = trackedDocument("quizzes", fundingQuizId);
   const refundQuiz = trackedDocument("quizzes", refundQuizId);
   const foreignQuiz = trackedDocument("quizzes", `foreign_${suffix}`);
+  const winnerQuiz = trackedDocument("quizzes", winnerQuizId);
+  const provisionalQuiz = trackedDocument("quizzes", provisionalQuizId);
   const funding = trackedDocument("reward_funding", fundingQuizId);
   const refundFunding = trackedDocument("reward_funding", refundQuizId);
+  const winnerFunding = trackedDocument("reward_funding", winnerQuizId);
+  const provisionalFunding = trackedDocument("reward_funding", provisionalQuizId);
   const refund = trackedDocument("reward_refunds", refundQuizId);
   const payout = trackedDocument("reward_payouts", `reward_payout_${winnerQuizId}`);
   const beneficiary = trackedDocument("reward_payout_private", winnerQuizId);
@@ -64,6 +70,8 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
   const winnerClaim = trackedDocument("reward_challenge_claims", winnerQuizId);
   const provisionalClaim = trackedDocument("reward_challenge_claims", provisionalQuizId);
   const ownerAttempt = trackedDocument("quiz_attempts", `owner_attempt_${suffix}`);
+  const winnerAttempt = trackedDocument("quiz_attempts", winnerAttemptId);
+  const provisionalAttempt = trackedDocument("quiz_attempts", provisionalAttemptId);
   const foreignAttempt = trackedDocument("quiz_attempts", `foreign_attempt_${suffix}`);
   const ownerDispute = trackedDocument("reward_disputes", `owner_dispute_${suffix}`);
   const foreignDispute = trackedDocument("reward_disputes", `foreign_dispute_${suffix}`);
@@ -81,6 +89,14 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
       creatorId: otherId, challengeType: "REWARD", status: "APPROVED",
       rewardChallenge: { status: "AWAITING_FUNDING", fundingStatus: "PENDING", amountMinor: 990000, currency: "NGN" },
     }),
+    winnerQuiz.set({
+      creatorId: otherId, challengeType: "REWARD", status: "COMPLETED",
+      rewardChallenge: { status: "AWARDED", fundingStatus: "VERIFIED", amountMinor: 75000, currency: "NGN" },
+    }),
+    provisionalQuiz.set({
+      creatorId: otherId, challengeType: "REWARD", status: "COMPLETED",
+      rewardChallenge: { status: "WINNER_PENDING_VERIFICATION", fundingStatus: "VERIFIED", amountMinor: 65000, currency: "NGN" },
+    }),
     funding.set({
       id: fundingQuizId, quizId: fundingQuizId, creatorId: ownerId,
       provider: "TRANSACTPAY", providerReference: "provider-funding-reference",
@@ -90,6 +106,12 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
       id: refundQuizId, quizId: refundQuizId, creatorId: ownerId,
       provider: "TRANSACTPAY", providerReference: "provider-refund-reference",
       amountMinor: 150000, currency: "NGN", status: "REFUND_PENDING",
+    }),
+    winnerFunding.set({
+      quizId: winnerQuizId, creatorId: otherId, amountMinor: 75000, currency: "NGN", status: "VERIFIED",
+    }),
+    provisionalFunding.set({
+      quizId: provisionalQuizId, creatorId: otherId, amountMinor: 65000, currency: "NGN", status: "VERIFIED",
     }),
     refund.set({
       id: `reward_refund_${refundQuizId}`, quizId: refundQuizId, creatorId: ownerId,
@@ -110,15 +132,17 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
     }),
     winnerClaim.set({
       quizId: winnerQuizId, confirmedWinnerUserId: ownerId,
-      confirmedWinnerAttemptId: `winner_attempt_${suffix}`,
+      confirmedWinnerAttemptId: winnerAttemptId,
       amountMinor: 75000, currency: "NGN", status: "CONFIRMED",
     }),
     provisionalClaim.set({
       quizId: provisionalQuizId, provisionalWinnerUserId: ownerId,
-      provisionalWinnerAttemptId: `provisional_attempt_${suffix}`,
-      status: "AWAITING_REVIEW",
+      provisionalWinnerAttemptId: provisionalAttemptId,
+      amountMinor: 65000, currency: "NGN", status: "AWAITING_REVIEW",
     }),
     ownerAttempt.set({ userId: ownerId, quizId: fundingQuizId, status: "IN_PROGRESS", isAdminPreview: false }),
+    winnerAttempt.set({ userId: ownerId, quizId: winnerQuizId, status: "VERIFIED" }),
+    provisionalAttempt.set({ userId: ownerId, quizId: provisionalQuizId, status: "VERIFIED" }),
     foreignAttempt.set({ userId: otherId, quizId: fundingQuizId, status: "IN_PROGRESS", isAdminPreview: false }),
     ownerDispute.set({ submittedBy: ownerId, quizId: refundQuizId, status: "OPEN" }),
     foreignDispute.set({ submittedBy: otherId, quizId: refundQuizId, status: "OPEN" }),
