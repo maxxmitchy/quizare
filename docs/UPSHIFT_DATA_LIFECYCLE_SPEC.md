@@ -296,3 +296,32 @@ The first implementation slice adds a pure, version-1 allowlisted projection in 
 The projection intentionally excludes role/admin claims, private profile subcollections, provider transaction identifiers, answer keys/correct-option indices, moderation/FairPlay internals, reviewer decision notes, evidence-storage references, raw payout beneficiary data, provider payloads, and unknown object fields. Firestore timestamps are normalised to ISO strings. Known Advancement nested structures are projected field-by-field rather than copied wholesale.
 
 This is a serializer/projection only: no endpoint, job runner, archive storage, download URL, or account export operation is activated yet. Before enabling an endpoint, the integration must wire complete paginated UID-scoped reads, reconcile any additional user-owned collections (including any private profile data that is legally exportable), test real Firestore document shapes, and provide a durable delivery/expiry mechanism. A projection test passing is not proof that the repository's entire personal-data inventory has been exported.
+
+
+## 11.2 Bounded Firestore export loader implementation
+
+The current loader is implemented in `backend/src/repositories/account-data-export-store.ts`. It accepts the canonical authenticated UID and identity supplied by its trusted caller, uses an injected reader boundary, and returns the source consumed by the version-1 allowlisted projection.
+
+The adapter reads `users/{uid}`, `advancement_profiles/{uid}` and `progression_accounts/{uid}` by document ID. It queries these collections using the listed owner field and document-ID ordering:
+
+| Collection | Owner field |
+|---|---|
+| `advancement_goals`, `advancement_plans`, `advancement_actions`, `advancement_milestones` | `uid` |
+| `quiz_registrations`, `quiz_attempts`, `quiz_answers`, `quiz_results` | `userId` |
+| `progression_ledger`, `progression_milestones` | `uid` |
+| `audit_logs` | `actorId` |
+| `reward_disputes` | `submittedBy` |
+
+Default page size is 250 (maximum 500); default page limit is 100 per collection (maximum 1,000). The reader uses a document-ID cursor and the store follows every continuation. A full final page is followed by an empty probe, avoiding ambiguity when the total record count is an exact multiple of the page size. Invalid pages/cursors, duplicate IDs, owner mismatches, read errors and page-limit exhaustion fail the whole load; no partial source is returned.
+
+The loader does not query FairPlay cases, quiz-preview records, notifications, quiz/question content, answer keys, role/security collections, private payout data, provider payloads or shared/platform-wide records. These exclusions are intentional pending privacy, ownership, licensing and financial reconciliation.
+
+**Consistency limitation:** each collection is paginated independently. Firestore reads across these collections are not a single transaction or point-in-time snapshot. Concurrent writes during a long export can therefore cause the resulting source to represent slightly different collection moments. The current loader must not be described as snapshot-consistent or a complete export. A future archive job should record generation metadata and decide whether a quiescence/versioning strategy is required for the product's portability guarantees.
+
+## 11.3 Deletion preflight domain implementation boundary
+
+The pure evaluator in `backend/src/domain/account-deletion-preflight.ts` converts trusted evidence into `READY`, `BLOCKED` or `REVIEW_REQUIRED`. It treats unknown or invalid counts as review requirements, blocks unauthenticated or non-recently-reauthenticated requests, protects the last administrator, requires governance-role transfer review, preserves creator-owned shared content for review, blocks active attempts/open disputes and unresolved financial obligations, and requires complete private-data/external-processor/legal-hold evidence.
+
+This evaluator performs no Firestore reads and no mutations. The current repository slice does not yet provide a production evidence reader or preflight API. A production adapter must query bounded, authoritative records and distinguish a verified zero from a failed/incomplete query. It must never map query errors, missing indexes, truncated result sets or unknown statuses to zero. The evaluator's `READY` branch is not permission to delete unless every evidence field came from a trusted, complete assessment tied to the same authenticated UID and current account state.
+
+No account blocking, deletion saga, recursive deletion, Firebase Auth deletion, shared-content transfer, archive generation or retention worker is enabled by this implementation. Cross-system deletion remains non-atomic and must be implemented only with durable operation persistence, idempotent phases, leases/heartbeats, classified retry and recovery, and a verified backup-restore/tombstone strategy.
