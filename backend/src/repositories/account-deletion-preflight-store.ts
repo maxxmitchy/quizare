@@ -183,6 +183,30 @@ export class AccountDeletionPreflightStore {
       throw new AccountDeletionPreflightLoadError("INVALID_PREFLIGHT_IDENTITY", "A valid authenticated account and re-authentication result are required.");
     }
 
+    // Do not enumerate sensitive account, governance or financial inventories until
+    // the caller has established owner authentication and recent re-authentication.
+    if (!requester.authenticatedOwner || !requester.recentlyReauthenticated) {
+      return {
+        requester,
+        inventory: {
+          complete: false,
+          privateDataEnumerationComplete: false,
+          externalProcessorsReviewed: false,
+          legalHoldStatus: "UNKNOWN",
+        },
+        roles: { isLastAdministrator: null, assignedGovernanceRoleCount: null },
+        creatorContent: { publishedQuizCount: null, unresolvedSharedContentCount: null },
+        participation: { activeAttemptCount: null, openDisputeCount: null },
+        finance: {
+          pendingFundingCount: null,
+          pendingRefundCount: null,
+          chargebackCount: null,
+          unpaidRewardCount: null,
+          pendingPayoutCount: null,
+        },
+      };
+    }
+
     const [quizzes, attempts, disputes, funding, refunds, payouts, winnerClaims, roleAssignment, authInventory] = await Promise.all([
       this.readAllOwned("quizzes", "creatorId", uid),
       this.readAllOwned("quiz_attempts", "userId", uid),
