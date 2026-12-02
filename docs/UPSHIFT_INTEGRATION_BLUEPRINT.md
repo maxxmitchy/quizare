@@ -3022,7 +3022,7 @@ The account-lifecycle foundation now includes these implemented layers:
 
 **Next implementation sequence:**
 
-1. Reconcile exact Firestore schemas and lifecycle states for disputes, participant attempts, creator-owned quizzes/shared content, governance roles, refunds, chargebacks, rewards, funding attempts and payouts. Do not infer financial obligations from a parent status while nested attempts or provider outcomes remain unresolved.
+1. Extend the preflight inventory to the now-mapped Reward Challenge records: `reward_funding/{quizId}` and nested `attempts`, `reward_refunds/{quizId}`, `reward_payouts/reward_payout_{quizId}`, `reward_payout_private/{quizId}`, `reward_challenge_claims/{quizId}` and the quiz reward state. Reconcile owner fields and lifecycle statuses across the records; do not infer settlement from provider acknowledgement or count the same obligation twice. The field/status map is in spec section 11.5.
 2. Add emulator-backed tests for the preflight adapter using real document shapes, cross-user isolation, query failures, page exhaustion and status classification.
 3. Resolve notification/private-profile export treatment and remaining personal-data ownership fields; document exclusions for security, third-party privacy, legal or contractual reasons.
 4. Design durable operation persistence, access blocking, leases/heartbeats, idempotent retry and recovery across Firestore and Firebase Auth before enabling destructive workflows.
