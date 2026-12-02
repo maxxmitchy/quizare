@@ -1,84 +1,209 @@
-import React from "react";
-import { ArrowRight, Compass, Layers3, Lightbulb, ShieldCheck } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { ArrowRight, CheckCircle2, Circle, Compass, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
+import {
+  fetchAdvancementMilestones,
+  fetchAdvancementToday,
+  transitionAdvancementAction,
+  type AdvancementMilestone,
+  type AdvancementToday,
+} from "../../services/upshiftApi";
+
+const statusLabel: Record<string, string> = {
+  suggested: "Suggested",
+  accepted: "Accepted",
+  in_progress: "In progress",
+  completed: "Completed",
+  skipped: "Skipped",
+  blocked: "Blocked",
+};
 
 export const TodayView: React.FC = () => {
   const { currentUser, navigate } = useQuizare();
+  const [today, setToday] = useState<AdvancementToday | null>(null);
+  const [milestones, setMilestones] = useState<AdvancementMilestone[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
+  const [evidenceLabel, setEvidenceLabel] = useState("");
+  const [evidenceReference, setEvidenceReference] = useState("");
   const firstName = currentUser?.displayName.trim().split(/\s+/)[0] || "there";
 
+  const load = useCallback(async (quiet = false) => {
+    if (quiet) setRefreshing(true);
+    else setLoading(true);
+    setError("");
+    try {
+      const result = await fetchAdvancementToday();
+      setToday(result);
+      if (result.primaryGoal && result.approvedPlan) {
+        const rows = await fetchAdvancementMilestones(result.primaryGoal.id);
+        setMilestones(rows.filter((item) => item.planId === result.approvedPlan?.id && item.status !== "superseded"));
+      } else {
+        setMilestones([]);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Your advancement workspace could not be loaded.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const runAction = async (transition: "accept" | "start" | "complete") => {
+    const action = today?.nextAction;
+    if (!action) return;
+    if (transition === "complete" && (!evidenceLabel.trim() || !evidenceReference.trim())) {
+      setError("Add a short description and reference for the work you completed before recording it.");
+      return;
+    }
+    setActionBusy(true);
+    setError("");
+    try {
+      await transitionAdvancementAction(action.id, transition, transition === "complete" ? [{
+        sourceSystem: "user_reported",
+        resourceType: "evidence_reference",
+        resourceId: evidenceReference.trim(),
+        label: evidenceLabel.trim(),
+      }] : undefined);
+      setEvidenceLabel("");
+      setEvidenceReference("");
+      await load(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That action could not be updated.");
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const goal = today?.primaryGoal;
+  const action = today?.nextAction;
+  const milestoneCount = milestones.length;
+  const achievedCount = milestones.filter((item) => item.status === "achieved").length;
+
   return (
-    <main className="mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 sm:py-10">
-      <header className="max-w-3xl">
-        <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · TODAY</p>
-        <h1 className="mt-3 text-2xl font-semibold leading-tight tracking-tight text-[#172D29] dark:text-white sm:text-[30px]">
-          Good to have you here, {firstName}.
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">
-          Turn what you already know and can do into useful work. We’ll help you investigate an opportunity,
-          shape a clear offer, create proof and learn from real feedback.
-        </p>
+    <main className="mx-auto w-full max-w-[1180px] px-4 py-7 sm:px-6 sm:py-9">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-3xl">
+          <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · TODAY</p>
+          <h1 className="mt-2 text-2xl font-semibold leading-tight tracking-tight text-[#172D29] dark:text-white sm:text-[28px]">
+            Good to have you here, {firstName}.
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">
+            One useful next step, grounded in the goal and work you have actually recorded.
+          </p>
+        </div>
+        <button type="button" onClick={() => void load(true)} disabled={loading || refreshing}
+          className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/5">
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} /> Refresh
+        </button>
       </header>
 
-      <section className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.85fr)]">
-        <div className="rounded-2xl border border-[#172D29]/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#111713] sm:p-7">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#8A592A] dark:text-[#F3B76B]">
-            <Compass className="h-4 w-4" aria-hidden="true" />
-            YOUR FIRST MOVE
-          </div>
-          <h2 className="mt-4 max-w-xl text-xl font-semibold leading-snug text-[#172D29] dark:text-white sm:text-2xl">
-            Start with the experience you already have.
-          </h2>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">
-            Your first goal is not to build a business plan or generate content. It is to identify a problem
-            you can credibly help someone solve, then find out whether that problem matters to them.
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate("build")}
-            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#172D29] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#294A41] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7834B] focus-visible:ring-offset-2 dark:bg-[#F3B76B] dark:text-[#172D29] dark:hover:bg-[#F8C987]"
-          >
-            Open your workspace
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
+      {error && (
+        <div role="alert" className="mt-5 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200">
+          <span>{error}</span>
+          <button type="button" onClick={() => void load()} className="shrink-0 text-xs font-semibold underline">Try again</button>
         </div>
+      )}
 
-        <aside className="rounded-2xl border border-neutral-200 bg-[#F7F8F6] p-5 dark:border-white/10 dark:bg-[#101411] sm:p-6">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[#172D29] dark:text-white">
-            <ShieldCheck className="h-4 w-4 text-[#9A672F] dark:text-[#F3B76B]" aria-hidden="true" />
-            Your work stays yours
-          </div>
-          <p className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">
-            AI suggestions are drafts, not facts. Your work remains private by default, and you decide what to
-            approve, test or share.
-          </p>
-          <div className="mt-5 border-t border-neutral-200 pt-4 dark:border-white/10">
-            <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">What we are building towards</p>
-            <ul className="mt-3 space-y-3 text-xs leading-5 text-neutral-600 dark:text-neutral-400">
-              <li className="flex items-start gap-2"><span className="mt-1 h-1.5 w-1.5 rounded-full bg-[#B7834B]" />A clear opportunity and buyer problem</li>
-              <li className="flex items-start gap-2"><span className="mt-1 h-1.5 w-1.5 rounded-full bg-[#B7834B]" />A credible offer and useful sample work</li>
-              <li className="flex items-start gap-2"><span className="mt-1 h-1.5 w-1.5 rounded-full bg-[#B7834B]" />A real-world test and evidence-led next step</li>
-            </ul>
-          </div>
-        </aside>
-      </section>
-
-      <section className="mt-6 rounded-2xl border border-dashed border-neutral-300 bg-white/70 p-5 dark:border-white/15 dark:bg-white/[0.02] sm:p-6">
-        <div className="flex items-start gap-3">
-          <Layers3 className="mt-0.5 h-5 w-5 shrink-0 text-neutral-500" aria-hidden="true" />
-          <div>
-            <h2 className="text-sm font-semibold text-neutral-900 dark:text-white">Your advancement record starts here</h2>
-            <p className="mt-1.5 max-w-3xl text-xs leading-5 text-neutral-600 dark:text-neutral-400">
-              You have not created an UPSHIFT goal yet. We are connecting this workspace to your saved capability,
-              goal and project records next. No progress or results will be shown until they are backed by your work.
+      {loading ? (
+        <div role="status" className="mt-8 flex min-h-64 items-center justify-center gap-3 text-sm text-neutral-500">
+          <LoaderCircle className="h-4 w-4 animate-spin" /> Loading your advancement record…
+        </div>
+      ) : !today ? (
+        <section className="mt-8 rounded-2xl border border-neutral-200 bg-white p-6 dark:border-white/10 dark:bg-[#111713]">
+          <h2 className="text-base font-semibold text-[#172D29] dark:text-white">We could not load Today.</h2>
+          <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">Your saved work has not been changed. Try loading it again.</p>
+          <button type="button" onClick={() => void load()} className="mt-4 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Retry</button>
+        </section>
+      ) : !goal ? (
+        <section className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)]">
+          <div className="rounded-2xl border border-[#172D29]/10 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111713] sm:p-8">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#8A592A] dark:text-[#F3B76B]"><Compass className="h-4 w-4" /> YOUR NEXT MOVE</div>
+            <h2 className="mt-4 text-xl font-semibold leading-snug text-[#172D29] dark:text-white sm:text-2xl">
+              {today.recommendation?.title || "Start with the experience you already have."}
+            </h2>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">
+              {today.recommendation?.reason || "Add a little professional context, choose one outcome that matters and build a plan you are comfortable approving."}
             </p>
+            <button type="button" onClick={() => navigate("build")} className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#172D29] px-4 py-3 text-sm font-semibold text-white hover:bg-[#294A41] dark:bg-[#F3B76B] dark:text-[#172D29]">
+              Set up your first goal <ArrowRight className="h-4 w-4" />
+            </button>
           </div>
-        </div>
-      </section>
+          <aside className="rounded-2xl border border-neutral-200 bg-[#F7F8F6] p-6 dark:border-white/10 dark:bg-[#101411]">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#172D29] dark:text-white"><ShieldCheck className="h-4 w-4 text-[#9A672F] dark:text-[#F3B76B]" /> Your work stays yours</div>
+            <p className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Only details you choose to provide are saved. Suggestions remain suggestions until you review and approve them.</p>
+            {today.profile && <p className="mt-4 border-t border-neutral-200 pt-4 text-xs text-neutral-500 dark:border-white/10 dark:text-neutral-400">Profile context saved · {today.profile.profileCompleteness}% complete</p>}
+          </aside>
+        </section>
+      ) : (
+        <>
+          <section className="mt-7 rounded-2xl border border-[#172D29]/10 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#111713] sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8A592A] dark:text-[#F3B76B]">Your primary goal</p>
+                <h2 className="mt-2 text-xl font-semibold text-[#172D29] dark:text-white">{goal.title}</h2>
+              </div>
+              <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold capitalize text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">{goal.status}</span>
+            </div>
+            <p className="mt-3 max-w-3xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">{goal.desiredOutcome}</p>
+            {goal.targetDate && <p className="mt-3 text-xs text-neutral-500">Target date · {new Date(`${goal.targetDate}T00:00:00`).toLocaleDateString()}</p>}
+          </section>
 
-      <div className="mt-6 flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-500">
-        <Lightbulb className="h-4 w-4" aria-hidden="true" />
-        A useful next step is better than a long list of tasks.
-      </div>
+          <section className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(260px,0.75fr)]">
+            <div className="rounded-2xl border border-[#172D29]/10 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-7">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[#8A592A] dark:text-[#F3B76B]">The next useful action</p>
+                {action && <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[10px] font-semibold text-neutral-600 dark:bg-white/10 dark:text-neutral-300">{statusLabel[action.status]}</span>}
+              </div>
+              {action ? (
+                <>
+                  <h2 className="mt-3 text-lg font-semibold text-[#172D29] dark:text-white">{action.title}</h2>
+                  <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{action.description}</p>
+                  <p className="mt-3 text-xs leading-5 text-neutral-500 dark:text-neutral-400">{action.reason}</p>
+                  {action.status === "suggested" && <button type="button" disabled={actionBusy} onClick={() => void runAction("accept")} className="mt-5 min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{actionBusy ? "Saving…" : "Accept this action"}</button>}
+                  {action.status === "accepted" && <button type="button" disabled={actionBusy} onClick={() => void runAction("start")} className="mt-5 min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{actionBusy ? "Saving…" : "Start working"}</button>}
+                  {action.status === "in_progress" && (
+                    <div className="mt-5 space-y-3">
+                      <div><label htmlFor="evidence-label" className="mb-1 block text-xs font-medium text-neutral-700 dark:text-neutral-300">What did you complete?</label><input id="evidence-label" value={evidenceLabel} onChange={(event) => setEvidenceLabel(event.target.value)} maxLength={120} placeholder="e.g. Interview notes from two pharmacy owners" className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-[#9A672F] dark:border-white/15 dark:bg-[#0B100D] dark:text-white" /></div>
+                      <div><label htmlFor="evidence-reference" className="mb-1 block text-xs font-medium text-neutral-700 dark:text-neutral-300">Evidence reference</label><input id="evidence-reference" value={evidenceReference} onChange={(event) => setEvidenceReference(event.target.value)} maxLength={160} placeholder="A document ID, URL or your own reference" className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-[#9A672F] dark:border-white/15 dark:bg-[#0B100D] dark:text-white" /></div>
+                      <p className="text-[11px] leading-5 text-neutral-500">This will be recorded as user-reported evidence, not independently verified.</p>
+                      <button type="button" disabled={actionBusy || !evidenceLabel.trim() || !evidenceReference.trim()} onClick={() => void runAction("complete")} className="min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{actionBusy ? "Saving…" : "Record completion"}</button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <h2 className="mt-3 text-lg font-semibold text-[#172D29] dark:text-white">{today.recommendation?.title || "Your plan is ready for its next step."}</h2>
+                  <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{today.recommendation?.reason || "Add one concrete action to your approved plan."}</p>
+                  <button type="button" onClick={() => navigate("build")} className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/5">Open Build <ArrowRight className="h-3.5 w-3.5" /></button>
+                </>
+              )}
+            </div>
+
+            <aside className="rounded-2xl border border-neutral-200 bg-[#F7F8F6] p-5 dark:border-white/10 dark:bg-[#101411] sm:p-6">
+              <p className="text-xs font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400">Plan progress</p>
+              {today.approvedPlan ? (
+                <>
+                  <h3 className="mt-2 text-sm font-semibold text-[#172D29] dark:text-white">Approved plan · v{today.approvedPlan.version}</h3>
+                  <p className="mt-2 text-xs leading-5 text-neutral-600 dark:text-neutral-400">{today.approvedPlan.strategySummary}</p>
+                  <div className="mt-5 flex items-center justify-between text-xs text-neutral-600 dark:text-neutral-300"><span>Milestones achieved</span><strong>{achievedCount} of {milestoneCount}</strong></div>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-neutral-200 dark:bg-white/10"><div className="h-full rounded-full bg-[#9A672F] dark:bg-[#F3B76B]" style={{ width: milestoneCount ? `${(achievedCount / milestoneCount) * 100}%` : "0%" }} /></div>
+                  <ul className="mt-4 space-y-3">
+                    {milestones.map((milestone) => <li key={milestone.id} className="flex items-start gap-2 text-xs leading-5 text-neutral-700 dark:text-neutral-300">{milestone.status === "achieved" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-neutral-400" />}<span>{milestone.title}<span className="ml-2 text-[10px] capitalize text-neutral-500">{milestone.status.replace("_", " ")}</span></span></li>)}
+                  </ul>
+                  {milestoneCount === 0 && <p className="mt-3 text-xs text-neutral-500">No milestones were defined in this plan.</p>}
+                </>
+              ) : (
+                <><h3 className="mt-2 text-sm font-semibold text-[#172D29] dark:text-white">A plan has not been approved yet.</h3><p className="mt-2 text-xs leading-5 text-neutral-600 dark:text-neutral-400">Your goal is saved. Review and approve a plan in Build before starting its actions.</p><button type="button" onClick={() => navigate("build")} className="mt-4 text-xs font-semibold text-[#8A592A] underline dark:text-[#F3B76B]">Continue in Build</button></>
+              )}
+            </aside>
+          </section>
+        </>
+      )}
     </main>
   );
 };
