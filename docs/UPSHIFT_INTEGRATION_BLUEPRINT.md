@@ -2,16 +2,17 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.1  
-**Prepared:** 1 December 2026  
+**Version:** 1.8.2  
+**Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
 **Product references:** Original Google Primer product; maxxmitchy/Primer (read-only conceptual/reference prototype)  
-**Implementation branch:** main
+**Implementation branch:** main (with active delivery branches recorded in section 22.7)
 
 | Baseline | Commit / result |
 |---|---|
-| Quizare main | `cfbfc64cddc6c1be816f98f2dec866f233cff508` |
+| Quizare main after UPSHIFT shell and Advancement backend merges | `4685b7b08016ddf3059917985ba6d8c1664e704e` |
+| Current persisted Today delivery | PR #8, `feat/upshift-today-persisted-journey` (draft; not merged) |
 | Quizare local quality baseline | Passed on 1 December 2026; see section 1.2 |
 
 This blueprint defines how the existing Quizare application evolves into UPSHIFT. It is the shared product and engineering authority for accepted decisions, proposed work, implementation progress and verification.
@@ -2311,6 +2312,11 @@ As of 1 December 2026, the following direction is accepted:
 | 1 Dec 2026 | Verified current Quizare route, shell, API request, auth middleware, route registration, Firestore and test patterns; recorded exact integration map and first increment sequence in sections 31–32 | Architecture inspection recorded |
 | 1 Dec 2026 | Reviewed current NAFDAC GSDP 2024, unwholesome-medicines handling guideline 2024, PCN premises guideline 2025 and Nigeria Data Protection Act 2023; restricted the pharmacy service to an analysis-only advisory snapshot and documented data/operational boundaries | Regulatory scope updated |
 | 1 Dec 2026 | Finalised execution-document links and corrected the pilot copy to consistently describe an advisory analysis snapshot, never an operational stock-control tool | Documentation aligned; playbook commit `973ba08c6d2fc9e293bf48b583bbeeafe3a9d7fc` |
+| 2 Dec 2026 | PR #6 merged the UPSHIFT application shell/navigation foundation into Quizare main (merge commit `71eb777fae76a9df27ffef00874e2e66c156b184`) | Merged |
+| 2 Dec 2026 | PR #7 merged the Advancement backend foundation: private versioned profile, goal lifecycle, approved plans, milestones/actions, evidence provenance, authenticated API and persisted Today projection (main merge commit `4685b7b08016ddf3059917985ba6d8c1664e704e`) | Merged; CI and quality gates passed |
+| 2 Dec 2026 | PR #8 opened as draft to connect Today and Build to persisted Advancement records; adds typed API client, profile/goal setup, user-authored plan draft/approval, first action creation and evidence-backed action transitions. Initial implementation commit: `d6385c3936a76879c17347272f22304668c8fe9d` | In progress; not merged |
+| 2 Dec 2026 | PR #8 Quality Gate passed (run `46782669259`): frontend tests, rules, authorization, recovery drill, backend tests/typecheck and builds all green. Existing role-acceptance browser journey passed desktop/tablet/mobile. The new UPSHIFT browser journey did not start because the second Playwright invocation could not start its configured emulator/webServer process; no UPSHIFT browser assertions ran. | Partially verified; browser harness issue under correction |
+| 2 Dec 2026 | Consolidated the two draft browser journeys into one Playwright invocation so they share a single Firebase emulator/webServer lifecycle; awaiting rerun evidence | In progress |
 
 ### 22.8 Delegated planning authority
 
@@ -2933,16 +2939,31 @@ Pharmacy-specific inventory analytics, templates, automated expiry/reorder logic
 
 ### 32.2 Immediate next engineering milestone
 
-The recommended first code milestone is **UPSHIFT shell and route foundation**, not the AI workforce and not the pharmacy inventory workflow.
+**Completed:** the UPSHIFT shell/navigation foundation and the Advancement backend foundation are merged into `main` (PRs #6 and #7). The remaining work in Increment B is to verify and finish the user-facing persisted Today/Build journey.
 
-It should:
-- Add Today, Learn, Build and Challenges route/view identities.
-- Preserve all existing Quizare routes and access checks.
-- Rework learner navigation while keeping specialist workspaces reachable.
-- Add real empty/onboarding states and lazy-load feature areas.
-- Avoid introducing new production collections or external AI/cloud dependencies in this first increment.
-- Keep the existing brand/payment configuration untouched except for a separately accepted identity milestone.
-- Pass route tests, existing role/auth checks, responsive tests, full frontend lint/test/build and the existing backend/security baseline.
+The current delivery is PR #8: [Connect Today to persisted advancement work](https://github.com/maxxmitchy/quizare/pull/8). It adds:
+- A separate authenticated, typed UPSHIFT API client.
+- Today rendered from the authenticated user's persisted profile, primary goal, approved plan, milestones and next action.
+- User-controlled accept/start/complete action transitions; completion requires an evidence reference labelled as user-reported.
+- Build flow for professional context, primary-goal creation/activation, user-authored plan draft/review/approval and first action creation.
+- Resume of a saved plan draft.
+- A browser journey covering the full profile-to-evidenced-completion flow.
 
-After this milestone, implement the first persisted advancement profile/goal slice. The product must never look complete before its underlying state and journey actually work.
+**Current verification state (2 December 2026):**
+- PR #8 remains draft and unmerged.
+- The non-browser Quality Gate passed on PR #8's initial head.
+- The existing role-acceptance journey passed desktop, tablet and mobile.
+- The new UPSHIFT browser journey was blocked before its test began: a second Playwright invocation could not start the configured Firebase emulator/webServer process. The failure is recorded as a browser-harness lifecycle issue, not a passing product test.
+- The draft CI workflow has been changed to run both targeted journeys in one Playwright invocation, sharing one emulator/webServer lifecycle. The rerun must establish whether this resolves the harness failure and then expose any real application/test defects.
+
+**Next steps, in order:**
+1. Re-run PR #8 draft CI after the single-invocation workflow change.
+2. Fix only demonstrated failures; keep assertions intact and distinguish application defects from test-harness/environment failures.
+3. Once the full profile → goal → plan approval → action → evidence journey passes, review the diff and mark PR #8 ready.
+4. Run the full Playwright suite and all current-head quality gates; merge only when every required check passes.
+5. After merge, finish Increment B's remaining acceptance gaps (including profile editing/resume behaviour, goal lifecycle coverage, export/deletion policy and any missing progress projection) before beginning Increment C.
+
+The next product increment after Increment B is **Increment C — opportunity and offer core**: opportunity brief, research provenance, immutable offer versions, sample artifact metadata/reviews, user-led market-test records and feedback. Coach/AI Workforce and pharmacy-specific automation remain later; pharmacy-specific automation stays gated by manual validation.
+
+The product must never look complete before its underlying state and journey actually work.
 
