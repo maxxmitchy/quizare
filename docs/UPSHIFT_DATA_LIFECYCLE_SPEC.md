@@ -105,6 +105,26 @@ Before adding uploads or AI/connected processors, record:
 
 Do not assume deleting a Firestore reference deletes an external object or processor copy.
 
+### 2.7 Platform-wide, preview and operational collections
+
+The following collections also exist in the Firestore rules and/or backend route code. They are not automatically part of an individual user's export or deletion cascade:
+
+| Collection | Classification | Account lifecycle handling |
+|---|---|---|
+| `admins`, `user_roles`, `role_assignments` | Privileged identity/role state | Treat as access-control dependencies; transfer/revoke through controlled admin workflow |
+| `categories`, `question_taxonomy` | Shared reference data | Never delete because one proposer/account is deleted |
+| `quiz_preview_attempts`, `quiz_preview_answers` | Privileged preview/testing records | Exclude from ordinary participant export; inspect ownership and operational need before cleanup |
+| `quiz_reviews`, `quiz_moderation`, `quiz_invitations` | Shared competition workflow | Preserve official decisions/invitations as required; remove or pseudonymise account attribution only under an approved policy |
+| `leaderboards`, `prize_pools`, `payouts` | Shared competition and financial outputs | Preserve authoritative records; never delete whole documents as a side effect of one account request |
+| `master_question_fingerprints`, `master_question_fingerprint_meta` | Deduplication/index metadata | Shared system data; no direct user export; remove only through canonical content-governance cleanup |
+| `progression_config`, `progression_rulesets`, `progression_jobs`, `assessment_periods` | Global configuration and operational processing | Exclude from user export; preserve system history and configuration provenance |
+| `progression_daily_totals`, `progression_processed_events` | User-linked aggregate/idempotency data | Export only meaningful user-facing aggregates; delete or anonymise by verified UID field after reconciliation |
+| `reward_funding_idempotency` | Payment idempotency/anti-duplicate control | Exclude from export; retain only for the approved payment reconciliation/duplicate-prevention period |
+| `account_security_states`, `account_security_operations` | Security operation state | Exclude from ordinary export; preserve minimal restricted audit state for approved period |
+| `audit_logs` | Cross-account operational/security audit | Not a user-owned collection; do not bulk-export or cascade-delete |
+
+Collection names are not enough to establish ownership. For every query and nested collection, implementation must verify the document's authoritative UID field and its relationship to the account. In particular, preview collections, invitations, achievements, transaction records, reward claims, nested payment attempts and payout documents need schema-level review before being included in a destructive operation.
+
 ## 3. Account export contract
 
 ### 3.1 User experience
