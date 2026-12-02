@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { adminDb, credentialMode } from "./firebase.js";
 import { createHealthRouter, type FirestoreReadinessProbe } from "./routes/health.js";
 import { meRouter } from "./routes/me.js";
+import { advancementRouter } from "./routes/advancement.js";
 import { quizzesRouter } from "./routes/quizzes.js";
 import { usersRouter } from "./routes/users.js";
 import { registrationsRouter } from "./routes/registrations.js";
@@ -110,7 +111,7 @@ export function mountQuizareApi(
     ) {
       cors({
         origin: true,
-        methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
         maxAge: 600,
       })(req, res, next);
@@ -148,6 +149,7 @@ export function mountQuizareApi(
     message: { error: { code: "RATE_LIMITED", message: "Too many requests. Please try again shortly." } },
   }));
   app.use("/v1/me", meRouter);
+  app.use("/v1/advancement", advancementRouter);
   app.use("/v1/quizzes", quizzesRouter);
   app.use("/v1/users", usersRouter);
   app.use("/v1/registrations", registrationsRouter);

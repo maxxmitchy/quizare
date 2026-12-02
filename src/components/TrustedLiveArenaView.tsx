@@ -217,7 +217,7 @@ export const TrustedLiveArenaView: React.FC = () => {
       // Storage may be unavailable in restricted browser contexts.
     }
   }, [phase, isAdminPreview, quiz?.id]);
-
+  
   useEffect(() => {
     if (!attemptId || quizEndsAtMs === null || phase === "ready" || phase === "complete" || phase === "expired") return;
     const tick = () => {

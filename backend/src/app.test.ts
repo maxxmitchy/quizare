@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import express from "express";
 import type { DecodedIdToken } from "firebase-admin/auth";
 import request from "supertest";
-import { createApp } from "./app.js";
+import { createApp, mountQuizareApi } from "./app.js";
 import { createRequireAuth } from "./middleware/require-auth.js";
 
 const app = createApp({ firestoreReadinessProbe: async () => {} });
@@ -37,6 +37,21 @@ describe("QUIZARE API foundation", () => {
     assert.equal(JSON.stringify(response.body).includes("private Firestore"), false);
   });
 
+  it("allows the PUT method used by advancement profile writes in CORS preflight", async () => {
+    const corsApp = express();
+    mountQuizareApi(corsApp, { firestoreReadinessProbe: async () => {} }, { allowSameOrigin: true });
+    const response = await request(corsApp)
+      .options("/v1/advancement/profile")
+      .set("Origin", "http://quizare.test")
+      .set("Host", "quizare.test")
+      .set("Access-Control-Request-Method", "PUT")
+      .set("Access-Control-Request-Headers", "authorization,content-type");
+
+    assert.equal(response.status, 204);
+    assert.match(response.headers["access-control-allow-methods"] ?? "", /\bPUT\b/);
+    assert.equal(response.headers["access-control-allow-origin"], "http://quizare.test");
+  });
+
   it("rejects an unauthenticated identity request", async () => {
     const response = await request(app).get("/v1/me");
     assert.equal(response.status, 401);
@@ -57,6 +72,36 @@ describe("QUIZARE API foundation", () => {
     assert.equal(activity.status, 401);
     assert.equal(read.status, 401);
     assert.equal(update.status, 401);
+  });
+
+  it("protects all advancement profile, goal, plan, action and Today routes with Firebase authentication", async () => {
+    const responses = await Promise.all([
+      request(app).get("/v1/advancement/profile"),
+      request(app).put("/v1/advancement/profile").send({}),
+      request(app).get("/v1/advancement/goals"),
+      request(app).post("/v1/advancement/goals").send({}),
+      request(app).get("/v1/advancement/goals/goal_test"),
+      request(app).patch("/v1/advancement/goals/goal_test").send({}),
+      request(app).post("/v1/advancement/goals/goal_test/activate").send({}),
+      request(app).post("/v1/advancement/goals/goal_test/pause").send({}),
+      request(app).post("/v1/advancement/goals/goal_test/complete").send({}),
+      request(app).post("/v1/advancement/goals/goal_test/abandon").send({}),
+      request(app).get("/v1/advancement/goals/goal_test/plans"),
+      request(app).post("/v1/advancement/goals/goal_test/plans").send({}),
+      request(app).get("/v1/advancement/plans/plan_test"),
+      request(app).post("/v1/advancement/plans/plan_test/approve").send({}),
+      request(app).get("/v1/advancement/actions"),
+      request(app).post("/v1/advancement/actions").send({}),
+      request(app).post("/v1/advancement/actions/action_test/accept").send({}),
+      request(app).post("/v1/advancement/actions/action_test/start").send({}),
+      request(app).post("/v1/advancement/actions/action_test/complete").send({}),
+      request(app).post("/v1/advancement/actions/action_test/skip").send({}),
+      request(app).get("/v1/advancement/goals/goal_test/milestones"),
+      request(app).post("/v1/advancement/milestones/milestone_test/start").send({}),
+      request(app).post("/v1/advancement/milestones/milestone_test/complete").send({ evidenceRefs: [] }),
+      request(app).get("/v1/advancement/today"),
+    ]);
+    assert.ok(responses.every((response) => response.status === 401));
   });
 
   it("protects question repository reads, contributions, imports and review decisions with verified authentication", async () => {
