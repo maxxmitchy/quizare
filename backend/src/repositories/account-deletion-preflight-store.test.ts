@@ -72,6 +72,21 @@ const setup = () => {
   return reader;
 };
 
+test("does not enumerate sensitive inventories before owner authentication and recent re-authentication", async () => {
+  for (const requester of [
+    { authenticatedOwner: false, recentlyReauthenticated: true },
+    { authenticatedOwner: true, recentlyReauthenticated: false },
+  ]) {
+    const reader = setup();
+    const evidence = await new AccountDeletionPreflightStore(reader).load("member-1", requester);
+    assert.deepEqual(reader.calls, []);
+    assert.equal(evidence.roles.isLastAdministrator, null);
+    assert.equal(evidence.creatorContent.unresolvedSharedContentCount, null);
+    assert.equal(evidence.finance.pendingPayoutCount, null);
+    assert.equal(evidence.inventory.complete, false);
+  }
+});
+
 test("loads bounded creator, attempt and dispute inventories using verified owner fields", async () => {
   const reader = setup();
   reader.collections.set("quizzes", [
