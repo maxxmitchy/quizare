@@ -63,6 +63,20 @@ export interface AdvancementProfile {
   lastReviewedAtMs: number | null;
   createdAtMs: number;
   updatedAtMs: number;
+  sharing?: ProfessionalProfileSharing;
+}
+
+export interface ProfessionalProfileSharing {
+  visibility: "private" | "public";
+  fields: {
+    professionalIdentity: boolean;
+    selfReportedSkills: boolean;
+    interests: boolean;
+    ambitions: boolean;
+    completedWork: boolean;
+    verifiedCapabilities: boolean;
+    independentReviews: boolean;
+  };
 }
 
 export interface AdvancementGoal {
@@ -138,6 +152,18 @@ export interface ProfessionalPortfolio {
   evidence: ProfessionalPortfolioEvidence[];
   sharing: { enabled: false; reason: string };
 }
+export async function fetchProfessionalProfileSharing(): Promise<ProfessionalProfileSharing> {
+  return (await request<{ sharing: ProfessionalProfileSharing }>("/v1/advancement/profile/sharing")).sharing;
+}
+export async function saveProfessionalProfileSharing(input: ProfessionalProfileSharing): Promise<ProfessionalProfileSharing> {
+  return (await request<{ sharing: ProfessionalProfileSharing }>("/v1/advancement/profile/sharing", {
+    method: "PUT", body: JSON.stringify(input),
+  })).sharing;
+}
+export async function fetchAccountPublicIdentity(): Promise<{ displayName: string; handle: string }> {
+  return request<{ displayName: string; handle: string }>("/v1/me/profile");
+}
+
 export async function fetchProfessionalPortfolio(): Promise<ProfessionalPortfolio> {
   return request<ProfessionalPortfolio>("/v1/advancement/portfolio");
 }
