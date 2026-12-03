@@ -184,6 +184,7 @@ test("does not leak plain nested objects or unsupported array members", () => {
       data: {
         uid: "user-1",
         professionalIdentity: { profession: "Pharmacist", privateClaim: "never" },
+        sharing: { visibility: "public", fields: { professionalIdentity: true, selfReportedSkills: false, verifiedCapabilities: true, privateToken: "never" }, privateToken: "never" },
         verifiedCapabilities: [
           { sourceSystem: "quizare", resourceType: "quiz", resourceId: "quiz-1", provenance: "system_recorded", private: "never" },
           "not-an-object",
@@ -204,6 +205,9 @@ test("does not leak plain nested objects or unsupported array members", () => {
   }, 50);
 
   assert.deepEqual(result.data.advancement.profiles[0]!.professionalIdentity, { profession: "Pharmacist" });
+  assert.deepEqual(result.data.advancement.profiles[0]!.sharing, {
+    visibility: "public", fields: { professionalIdentity: true, selfReportedSkills: false, verifiedCapabilities: true },
+  });
   assert.deepEqual(result.data.advancement.profiles[0]!.verifiedCapabilities, [{
     sourceSystem: "quizare", resourceType: "quiz", resourceId: "quiz-1", provenance: "system_recorded",
   }]);
