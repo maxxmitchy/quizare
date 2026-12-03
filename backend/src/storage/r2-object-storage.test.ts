@@ -14,7 +14,7 @@ const config: CloudflareR2StorageConfig = {
   region: "auto",
 };
 const key = "upshift/private/owner_1/opp_1/artifact_1/file_1";
-const checksum = Buffer.from("verified-checksum").toString("base64");
+const checksum = Buffer.alloc(32, 7).toString("base64");
 const objectHeaders = {
   "content-length": "13",
   "content-type": "application/pdf",
