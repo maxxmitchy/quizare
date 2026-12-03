@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { EditorialStore, EditorialStoreError } from "../repositories/editorial-store.js";
+import { aggregateEditorialFeedback } from "../domain/editorial-feedback-report.js";
 import { adminDb } from "../firebase.js";
 import { EditorialWorkflowError, type EditorialDecision, type EditorialWorkflow } from "../domain/editorial-workflow.js";
 
@@ -131,6 +132,32 @@ learningEditorialRouter.post("/workflows/:courseId/publish", async (req, res, ne
     if (!isPublisher(actor)) return fail(res, 403, "EDITORIAL_PUBLISHER_REQUIRED", "Administrator publishing access is required.");
     const workflow = await store.publish(actor.uid, req.params.courseId);
     return res.json({ workflow });
+  } catch (error) {
+    const response = handleError(error, next);
+    if (response) return fail(res, response.status, response.code, response.message);
+  }
+});
+
+
+learningEditorialRouter.get("/feedback-report", async (req, res, next) => {
+  try {
+    if (!isReviewer(req.firebaseUser!)) {
+      return fail(res, 403, "EDITORIAL_REVIEWER_REQUIRED", "Independent reviewer access is required.");
+    }
+    // The bounded live aggregation fails closed above 5,000 completed lesson
+    // feedback records; it never returns free-text comments or learner IDs.
+    const snapshot = await adminDb.collection("upshift_learning_progress")
+      .where("feedback.rating", ">=", 1)
+      .limit(5001)
+      .get();
+    if (snapshot.size > 5000) {
+      return fail(res, 503, "EDITORIAL_FEEDBACK_REPORT_LIMIT", "The feedback report exceeds its safe live aggregation limit. Use the governed reporting pipeline.");
+    }
+    const aggregates = aggregateEditorialFeedback(snapshot.docs.map((doc) => ({
+      lessonId: doc.data().lessonId,
+      feedback: doc.data().feedback,
+    })));
+    return res.json({ minimumCohort: 10, aggregates });
   } catch (error) {
     const response = handleError(error, next);
     if (response) return fail(res, response.status, response.code, response.message);
