@@ -68,7 +68,7 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(initial.body.lessons[0].progress, "not_started");
 
   const nullPayload = await request(app).post("/v1/learn/lessons/find-a-real-problem/start")
-    .set(auth(owner)).send(null);
+    .set(auth(owner)).set("Content-Type", "application/json").send("null");
   assert.equal(nullPayload.status, 400);
 
   const unknownLesson = await request(app).post("/v1/learn/lessons/not-a-real-lesson/start").set(auth(owner)).send({});
