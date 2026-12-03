@@ -523,3 +523,12 @@ The backend provides a dry-run-first operator command (`npm run reconcile:artifa
 A pending object is recoverable only when provider HEAD metadata matches the stored byte count and content type, contains a canonical base64 SHA-256 digest representing 32 bytes, and carries exact custom metadata for owner UID, opportunity ID, artifact ID and file ID. Only then may the metadata record transition to `available`. Missing or mismatched objects are moved to `deleting`, removed idempotently, and finalized as `deleted`. Rejected and interrupted deleting records use the same retry path. Available and deleted records are never selected for cleanup.
 
 The inventory queries use a dedicated composite Firestore index and are bounded by the configured per-invocation candidate limit. It does not imply complete object-store enumeration, orphan discovery for objects with no Firestore record, automated scheduling, alerting or a malware scanner. Signature validation is not antivirus scanning. Account deletion remains disabled; this reconciler is limited to the artifact-file lifecycle.
+
+
+### 11.17 Malware scanning gate for new artifact uploads
+
+New private artifact uploads are scanned by the trusted API using ClamAV `clamd` INSTREAM before a pending Firestore record is created or bytes are written to object storage. Only a clean scanner response proceeds. An infected response is rejected; missing configuration, connection errors, timeout, malformed or unknown scanner responses fail closed and return service unavailable. No file is marked available without a completed clean scan.
+
+The scanner endpoint is configured only through server-side `UPSHIFT_MALWARE_SCANNER_HOST`, `UPSHIFT_MALWARE_SCANNER_PORT` (default 3310) and `UPSHIFT_MALWARE_SCANNER_TIMEOUT_MS` (default 10000, bounded 500–30000). The endpoint must be private and reachable only from the trusted API. The ClamAV service must not be exposed to the public internet.
+
+Unit tests validate INSTREAM framing and clean, infected and unavailable responses. Production release remains blocked on deployment of a pinned, maintained ClamAV service, signature updates, health monitoring, private network controls, resource limits, live non-production EICAR verification and alerting. Previously stored objects are not retroactively scanned by this new-upload gate. Account deletion remains disabled.
