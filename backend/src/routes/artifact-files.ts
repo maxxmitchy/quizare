@@ -70,7 +70,7 @@ artifactFilesRouter.post(
       const checksum = createHash("sha256").update(req.body).digest("base64");
       await storage.putObject({
         key: pending.objectPath,
-        body: Readable.from(req.body),
+        body: Readable.from([req.body]),
         contentLength: req.body.byteLength,
         contentType: validation.value.contentType,
         checksumSha256: checksum,
