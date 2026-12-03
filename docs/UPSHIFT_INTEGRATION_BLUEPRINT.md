@@ -3673,3 +3673,11 @@ The Today action card now exposes the trusted result-linking journey for an in-p
 Added authenticated `GET /v1/advancement/portfolio`, a read-only owner-scoped projection across Advancement goals/actions, completed Learn lessons, Build opportunities/evidence and verified/finalized QUIZARE competition results. The endpoint exposes summary counts and a provenance-aware evidence timeline; it does not expose sample artifact bodies, private research notes, third-party information or uploaded files.
 
 The Build workspace renders this private portfolio summary and recent evidence. Public/share links remain disabled until granular visibility controls, export/deletion lifecycle and independent peer review are complete. The endpoint re-queries every source using the authenticated uid; the client cannot submit another uid or arbitrary source IDs.
+
+### 32.40.1 Portfolio verification correction — 3 December 2026
+
+The first full-CI run for the portfolio implementation exposed a mismatch in the emulator fixture: the trusted competition-linking path was seeded with a finalized leaderboard, but the portfolio projection correctly reads the canonical per-participant `quiz_results` records. The fixture now seeds the owner-scoped, verified and finalized result document that the projection is designed to consume, and removes those result records during test cleanup. This preserves the separation between the leaderboard aggregate used to validate the link and the participant result record used for portfolio display.
+
+The same run exposed a Playwright selector collision: the partial label match for `Profession` also matched the accessible name `Professional portfolio` on the new portfolio region. The browser journey now targets the exact Profession textbox role/name. This is a selector correction, not a reduction in journey coverage.
+
+The correction is committed directly to `main`. Quality Gate had passed on the preceding SHA; Full CI did not. Both workflows must pass again on the corrected latest SHA before the portfolio increment is considered verified.
