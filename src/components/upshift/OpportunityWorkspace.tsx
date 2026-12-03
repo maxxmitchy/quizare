@@ -46,6 +46,7 @@ export const OpportunityWorkspace: React.FC = () => {
   const [reviewerAssignments, setReviewerAssignments] = useState<PeerReviewAssignment[]>([]);
   const [peerReviewSubmissions, setPeerReviewSubmissions] = useState<PeerReviewSubmission[]>([]);
   const [reviewerLookupBusy, setReviewerLookupBusy] = useState(false);
+  const [peerReviewConsent, setPeerReviewConsent] = useState(false);
 
   const [briefTitle, setBriefTitle] = useState("");
   const [briefAudience, setBriefAudience] = useState("Independent community pharmacy owners");
@@ -250,9 +251,9 @@ export const OpportunityWorkspace: React.FC = () => {
         expiresAtMs: Date.now() + 7 * 24 * 60 * 60 * 1000,
         consentToLimitedArtifactAccess: true,
       });
-      setReviewerLookup(null); setReviewerHandle("");
+      setReviewerLookup(null); setReviewerHandle(""); setPeerReviewConsent(false);
       await refreshSelected();
-      setNotice("A seven-day invitation was sent. The reviewer will see only this artifact version after accepting.");
+      setNotice("The seven-day invitation is now available in the reviewer’s inbox. They will see only this artifact version after accepting.");
     });
   };
 
@@ -481,9 +482,13 @@ export const OpportunityWorkspace: React.FC = () => {
                         <button type="submit" disabled={reviewerLookupBusy || saving || !reviewerHandle.trim()} className={secondaryClass}>{reviewerLookupBusy ? "Searching…" : "Find reviewer"}</button>
                       </form>
                       {reviewerLookup && (
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-neutral-50 p-3 dark:bg-white/5">
+                        <div className="mt-3 rounded-lg bg-neutral-50 p-3 dark:bg-white/5">
                           <div><p className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">{reviewerLookup.displayName}</p><p className="text-[10px] text-neutral-500">@{reviewerLookup.handle}</p></div>
-                          <button type="button" onClick={invitePeerReviewer} disabled={saving || !reviewArtifactId} className={buttonClass}>Invite for 7 days</button>
+                          <label className="mt-3 flex items-start gap-2 text-[10px] leading-4 text-neutral-600 dark:text-neutral-300">
+                            <input type="checkbox" checked={peerReviewConsent} onChange={(e) => setPeerReviewConsent(e.target.checked)} className="mt-0.5 accent-[#9A672F]" />
+                            I consent to sharing only the selected artifact snapshot with this reviewer for up to seven days. My other workspace records remain private.
+                          </label>
+                          <button type="button" onClick={invitePeerReviewer} disabled={saving || !reviewArtifactId || !peerReviewConsent} className={buttonClass + " mt-3"}>Invite for 7 days</button>
                         </div>
                       )}
                       <div className="mt-3 space-y-2">
