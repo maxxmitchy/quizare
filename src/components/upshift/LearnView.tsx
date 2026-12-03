@@ -11,7 +11,6 @@ import {
   LoaderCircle,
   LockKeyhole,
   RefreshCw,
-  Sparkles,
 } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
 import {
@@ -375,20 +374,6 @@ export const LearnView: React.FC = () => {
                 <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/15">
                   <div className="h-full rounded-full bg-[#F3B76B]" style={{ width: courseResponse.course.progress.percentComplete + "%" }} />
                 </div>
-              </section>
-
-              <section className="mt-5 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#A66C32] dark:text-[#F3B76B]" />
-                  <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">What you will be able to do</h2>
-                </div>
-                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {courseResponse.course.outcomes.map((outcome) => (
-                    <li key={outcome} className="flex gap-2 text-sm leading-5 text-neutral-600 dark:text-neutral-300">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#9A672F] dark:text-[#F3B76B]" /> {outcome}
-                    </li>
-                  ))}
-                </ul>
               </section>
 
               <section className="mt-7">
