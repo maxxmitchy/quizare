@@ -45,7 +45,7 @@ export function resolvePrivateStorageConfig(
     if (!bucket || /^(https?:|gs:\/\/)/i.test(bucket) || /[\s/]/.test(bucket)) {
       throw new StorageConfigError("FIREBASE_STORAGE_BUCKET must be a bucket name, not a URL.");
     }
-    return { provider: "firebase", bucket };
+    return { provider: "firebase", ...(bucket ? { bucket } : {}) };
   }
 
   const accountId = required(env, "CLOUDFLARE_R2_ACCOUNT_ID");
