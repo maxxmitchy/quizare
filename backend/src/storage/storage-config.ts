@@ -2,7 +2,7 @@ import type { ObjectStorageProviderName } from "./object-storage.js";
 
 export type FirebaseStorageConfig = {
   provider: "firebase";
-  bucket: string;
+  bucket?: string;
 };
 
 export type CloudflareR2StorageConfig = {
