@@ -14,6 +14,7 @@ type Crumb = { label: string; view: AppView; quizId?: string; current?: boolean 
 
 const viewLabel: Partial<Record<AppView, string>> = {
   home: "Today",
+  "public-profile": "Professional profile",
   learn: "Learn",
   build: "Build",
   coach: "Coach",
