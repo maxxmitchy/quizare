@@ -2,8 +2,8 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.15  
-**Prepared:** 2 December 2026  
+**Version:** 1.8.16  
+**Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
 **Product references:** Original Google Primer product; maxxmitchy/Primer (read-only conceptual/reference prototype)  
@@ -3250,3 +3250,57 @@ The current Coach screen is an intentional non-chat placeholder and the backend 
 ### 32.21 Coach provider configuration test correction — 3 December 2026
 
 The first exact-head Full CI run for the model-provider seam reported 301 passing backend tests and one failing new provider test. The failure was in the test expectation: the provider intentionally defaults to the trusted HTTPS OpenAI-compatible endpoint when `COACH_MODEL_BASE_URL` is omitted, but the test incorrectly treated an omitted base URL as missing credentials. The implementation's documented default is retained. The test now separately verifies that the default endpoint configuration constructs a provider when key and model are present, and that a missing key or model disables provider construction. No production behavior or test gate is weakened. Re-run Full CI and Quality Gate on the corrected main head; the responsive browser suite from the preceding head remains a separate verification result.
+
+
+### 32.22 Primer-style self-paced learning library — product requirement and implementation sequence — 3 December 2026
+
+**Status:** Accepted product requirement; full catalogue and progression implementation pending.
+
+The persisted Learn increment in section 32.17 is a foundation, not the complete learning product. UPSHIFT must provide a substantial, pre-authored library of self-paced learning experiences that users can discover, start, pause, resume, complete and continue through related material. This is a core product capability inspired by the concise, practical, guided learning experience of Google Primer. Google Primer and the `maxxmitchy/Primer` reference prototype remain design references only; Quizare remains the sole implementation home.
+
+#### Product experience
+
+- **Discoverable library:** users can browse and search curated courses/studies by subject, topic, skill, level, estimated time, format and learning outcome.
+- **Structured content:** a course or study contains an ordered learning path, sections/modules and individual lessons. Lessons may include concise explanations, examples, visual material, practical exercises, reflection prompts, knowledge checks and downloadable/reference resources where appropriate.
+- **Self-paced progression:** users can begin any eligible course, move lesson by lesson, leave and resume later, revisit completed lessons and see progress at lesson, module and course level. Completion state must be persisted to the authenticated account and survive reload and device changes.
+- **Related learning:** every course and lesson can point to related or next-best studies, prerequisite material, deeper dives and practical follow-ons. A learner can move sideways into a related topic or continue vertically into a more advanced course without losing their original progress.
+- **Guided recommendations:** recommend the next lesson or course using explicit prerequisites, topic/skill relationships, the learner's stated goals, prior progress and relevant Build/Advancement context. Explain why an item is recommended. Do not make a learner's path rigid: allow exploration and user choice except where a genuine prerequisite is required.
+- **Practical transfer:** connect relevant lessons to exercises and optional Build actions so users can apply what they learn. A lesson completion is a record of learner progress, not proof of mastery, competence or an independently verified outcome.
+- **Coach integration:** Coach may recommend relevant pre-authored lessons or learning paths in response to a user's goal or knowledge gap. It should link to the actual published content and explain the relevance; it must not invent course titles or pretend unpublished content exists.
+- **Editorial quality:** content is authored, reviewed, versioned and published through a controlled content workflow. AI may assist drafting or adaptation later, but generated content must not silently become canonical published curriculum.
+
+#### Content model and administration
+
+Implement a versioned content model with stable identifiers and explicit relationships for at least:
+- Course/study: title, summary, audience, outcomes, level, estimated duration, tags and publication status.
+- Module/section: parent course, sequence, title and learning purpose.
+- Lesson: parent module/course, stable ID, sequence, content blocks, examples, exercise, knowledge check and estimated time.
+- Learning relationships: prerequisites, related lessons/courses, recommended follow-ons, topic/skill taxonomy and rationale.
+- Content version: immutable published version, author/editor, review status, publication timestamps and change history.
+- Learner progress: per-user course enrolment, lesson state, last position/visit, completion timestamps, optional assessment results and the content version against which progress was recorded.
+
+Content is public/catalogue data only when published. Drafts and editorial operations require appropriate staff permissions. Learner progress and any personal recommendations remain private and owner-scoped. Do not place course authoring privileges or private learner state in browser-trusted writes.
+
+#### Implementation phases
+
+1. **Learn foundation — completed baseline, limited scope:** the first five authored lessons and owner-scoped persisted start/completion progress exist. They validate the basic path and progress mechanics only.
+2. **Curriculum and catalogue model:** define stable course/module/lesson schemas, content versioning, topic/skill taxonomy, prerequisite and related-content relationships, validation and seed/import workflow. Add a maintainable editorial publishing process; do not hardcode the long-term catalogue into one source file.
+3. **Self-paced learner experience:** build catalogue discovery, course/study overview, lesson reader, navigation, resume state, lesson/module/course progress, revisit and responsive acceptance journeys.
+4. **Related-content progression:** add curated related/next lessons, prerequisite handling, course-to-course navigation, completion recommendations and transparent recommendation reasons. Test that recommendations do not strand learners or hide optional exploration.
+5. **Personalised learning guidance:** use declared goals, skill gaps, learning history and Build context to rank relevant published content. Begin with explainable deterministic rules and curated relationships; introduce AI-assisted recommendations only behind evidence, privacy, evaluation and user-control gates.
+6. **Coach and Learn integration:** Coach can deep-link to actual lessons/courses, suggest a study sequence, and help the learner apply exercises to an Advancement goal or Build opportunity. The user remains in control of enrolment and consequential changes.
+7. **Content operations and measurement:** establish editorial review, version lifecycle, content quality checks, accessibility, localisation readiness, usage and completion analytics, learner feedback and curriculum maintenance.
+
+#### Acceptance criteria for the full Learn capability
+
+- A content editor can create, validate, review, publish and update versioned courses and lessons without a code deployment for every content change.
+- A learner can discover a published course, start it, complete individual lessons at their own pace, pause, resume, revisit and see accurate persisted progress.
+- A learner can navigate to related and more advanced material, with prerequisites enforced only when explicitly configured.
+- Progress is retained across sign-in sessions and devices and is correctly tied to the content version completed.
+- Recommendations reference existing published content, respect ownership/privacy, explain their rationale and never fabricate availability.
+- Course and lesson content is accessible, mobile-friendly, concise and practical, with exercises that connect learning to real work.
+- Account export and deletion preflight inventory cover all learner-progress and recommendation data introduced. Deletion remains disabled until the existing global privacy and operational gates are satisfied.
+- Tests cover content publication boundaries, invalid relationships, progression, version changes, progress persistence, owner isolation, malformed records, pagination and responsive user journeys.
+
+**Roadmap correction:** the earlier phrase “first targeted Learn path” must not be interpreted as the intended final learning experience. The full pre-created, self-paced, related-course library described here is a first-class UPSHIFT workstream. It should proceed after the curriculum/catalogue schema is defined, while the contextual Coach work continues in parallel only where its API and context contracts do not depend on unfinished learning features. Coach-to-Learn recommendations must use the published catalogue once it exists.
+
