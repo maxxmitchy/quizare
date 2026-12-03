@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.36  
+**Version:** 1.8.37  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3823,3 +3823,16 @@ The new `upshift_artifact_files` collection is browser Firestore-denied and incl
 Peer-review assignments continue to expose only the explicit text snapshot. No attachment object is made available to a reviewer. The upload API uses a bounded in-memory request buffer capped at 20 MiB; a future resumable/multipart strategy must preserve the same integrity and ownership checks.
 
 Outstanding before production release: provider-specific live integration checks, malware-scanning/handling policy, storage IAM and bucket privacy verification, orphan-object reconciliation worker, attachment UI integration, full browser upload/download/delete journeys and deployment configuration. Do not enable R2 in production or claim full Build completion until those gates pass.
+
+
+### 32.48 Private artifact reconciliation command — 3 December 2026
+
+**Status: bounded reconciliation policy and dry-run-first operator command implemented; CI verification pending.**
+
+The attachment lifecycle now includes a conservative recovery path for interrupted writes and deletes. The backend package exposes `npm run reconcile:artifact-files`, which defaults to dry-run. Operators must pass `--apply` to mutate records or objects; optional `--limit=100` and `--age-minutes=60` bounds are validated (maximum 500 records and 30 days).
+
+The command scans a bounded oldest-first window of at most 5,000 metadata records and considers only stale `upload_pending`, `rejected` and `deleting` states. It never selects `available` or `deleted` records. A pending upload is recovered to `available` only when provider HEAD metadata matches the persisted byte count and MIME type, contains a canonical 32-byte SHA-256 digest, and its provider custom metadata matches the exact owner, opportunity, artifact and file IDs. Missing or mismatched objects are moved through a durable deletion tombstone and removed idempotently. Rejected and already-deleting records are retried through the same tombstone path.
+
+The scan is bounded and intentionally does not claim to enumerate every stale record in an arbitrarily large collection. Repeated invocations advance through the oldest remaining inventory; operational scheduling and alerting remain deployment responsibilities. The command emits a dry-run/apply summary and exits non-zero when any candidate fails. It does not delete objects associated with available records, does not grant access to reviewers, and does not make account deletion executable.
+
+This increment does not provide malware scanning. Signature/MIME validation is not antivirus inspection. Malware scanning, quarantine/approval before availability, production bucket/IAM verification, real Firebase/R2 integration checks and browser upload/download/delete coverage remain release gates.
