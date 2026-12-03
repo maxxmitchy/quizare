@@ -10,6 +10,7 @@ import {
   reviewEditorialDraft,
   saveEditorialDraft,
   submitEditorialDraft,
+  startEditorialRevision,
   type EditorialCourseInput,
   type EditorialFeedbackAggregate,
   type EditorialLessonInput,
@@ -337,7 +338,19 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
                 <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713] sm:p-6">
                   <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                     <div><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#9A672F] dark:text-[#F3B76B]">Course design</p><h2 className="mt-1 text-base font-semibold text-[#172D29] dark:text-white">{workflow ? "Edit course draft" : "Create a new course"}</h2><p className="mt-1 text-xs leading-5 text-neutral-500">Every lesson needs a practical exercise and at least one dated HTTPS source.</p></div>
-                    {workflow && <span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-600 dark:bg-white/5 dark:text-neutral-300">{workflow.status.replace(/_/g, " ")}</span>}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {workflow && <span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-600 dark:bg-white/5 dark:text-neutral-300">{workflow.status.replace(/_/g, " ")}</span>}
+                      {workflow?.status === "published" && (
+                        <button type="button" disabled={busy} onClick={() => {
+                          setBusy(true);
+                          void startEditorialRevision(workflow.courseId).then((updated) => {
+                            setWorkflow(updated);
+                            if (updated.currentDraft) setDraft(updated.currentDraft);
+                            setMessage("A new draft revision is ready. The currently published version remains live until this revision is approved and published.");
+                          }).catch((err) => setError(err instanceof Error ? err.message : "A new revision could not be started.")).finally(() => setBusy(false));
+                        }} className="min-h-9 rounded-lg border border-neutral-200 px-3 text-[11px] font-semibold dark:border-white/10">Create new revision</button>
+                      )}
+                    </div>
                   </div>
                   <fieldset disabled={busy || !isEditable} className="min-w-0 space-y-4 disabled:opacity-70">
                     <div className="grid gap-3 sm:grid-cols-2">

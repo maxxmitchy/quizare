@@ -102,6 +102,16 @@ learningEditorialRouter.get("/workflows/:courseId", async (req, res, next) => {
   }
 });
 
+learningEditorialRouter.post("/workflows/:courseId/revision", async (req, res, next) => {
+  try {
+    const workflow = await store.startRevision(req.firebaseUser!.uid, req.params.courseId);
+    return res.json({ workflow });
+  } catch (error) {
+    const response = handleError(error, next);
+    if (response) return fail(res, response.status, response.code, response.message);
+  }
+});
+
 learningEditorialRouter.put("/workflows/:courseId/draft", async (req, res, next) => {
   try {
     const workflow = await store.saveDraft(req.firebaseUser!.uid, req.params.courseId, req.body);

@@ -764,3 +764,11 @@ export async function fetchEditorialFeedbackReport(): Promise<{
 }> {
   return request("/v1/learn/editorial/feedback-report");
 }
+
+
+export async function startEditorialRevision(courseId: string): Promise<EditorialWorkflowSummary> {
+  return (await request<{ workflow: EditorialWorkflowSummary }>(
+    "/v1/learn/editorial/workflows/" + encodeURIComponent(courseId) + "/revision",
+    { method: "POST", body: "{}" },
+  )).workflow;
+}
