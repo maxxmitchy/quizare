@@ -33,7 +33,11 @@ function handleError(error: unknown, next: import("express").NextFunction) {
 const reviewerProjection = (workflow: EditorialWorkflow) => ({
   courseId: workflow.courseId,
   status: workflow.status,
+  currentVersion: workflow.currentVersion,
   submittedVersionId: workflow.submittedVersionId,
+  approvedVersionId: workflow.approvedVersionId,
+  publishedVersionId: workflow.publishedVersionId,
+  reviewNote: workflow.reviewNote,
   updatedAtMs: workflow.updatedAtMs,
 });
 

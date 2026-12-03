@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.42  
+**Version:** 1.8.43  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3882,3 +3882,16 @@ Still outstanding for Workstream 4: editorial authoring and immutable content ve
 A typed editorial content model now validates course metadata, measurable outcomes, module/lesson relationships, practical exercises and dated HTTPS sources for every lesson. Canonical SHA-256 content hashes identify exact snapshots. The workflow models draft, in-review, changes-requested, approved and published states. The author cannot review their own content; the exact submitted version must be approved; publication must be performed by a third identity separate from both author and reviewer. A changes-requested revision must be submitted as a new version.
 
 This is intentionally a foundation only. Do not describe the editor workspace, persistence, immutable Firestore enforcement, reviewer interface, publication integration, expanded course catalogue or aggregated feedback reporting as complete until their routes, screens, owner/role authorization, account export/deletion handling, emulator tests and desktop/tablet/mobile journeys are implemented and verified.
+
+
+### 32.53 Editorial studio, independent review and feedback reporting — 4 December 2026
+
+**Status: backend authoring/review/publish workflow and learner-facing editorial studio implemented; published-course reader integration and full verification remain outstanding.**
+
+The editorial studio is linked from the Learning Library. Verified users can author structured course drafts with measurable outcomes, lesson sections, exercises and dated HTTPS sources. Drafts are owner-scoped. Submissions create versioned SHA-256 snapshots; the review queue is available only to REVIEWER/ADMIN claims and does not expose editor identity. Review decisions require substantive notes. ADMIN publishing is a separate queue and a separate identity from both author and reviewer. Version content is not overwritten through the API.
+
+Editorial feedback reports are available to reviewers and administrators. They expose lesson-level response count, average rating, usefulness and confidence-improvement rates only when at least ten responses exist. Smaller cohorts are suppressed. Comments and learner identifiers are not returned. Live reporting is bounded at 5,000 feedback records and fails closed above that limit.
+
+Account export schema 7 includes authored workflows, authored/reviewed immutable versions and editorial audit events through explicit allowlists. Account-deletion preflight inventories these records and flags content transfer/retention review.
+
+Remaining release blockers: version-aware published-course delivery in the learner catalog and reader, progress pinning to the content version a learner started, revision workflows for already-published courses, reviewed additional courses and lessons, complete emulator coverage for every editor/reviewer/publisher boundary, and desktop/tablet/mobile browser verification. Do not call Workstream 4 complete until these pass.
