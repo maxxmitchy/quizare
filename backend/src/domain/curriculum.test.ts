@@ -1,3 +1,6 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { LEARNING_PATH_VERSION, projectLearningPath } from "./learning.js";
 import {
   getPublishedCourse,
   projectLearningCatalog,
@@ -53,8 +56,7 @@ test("curriculum validation rejects duplicate modules, self-relations and unknow
 
 test("course detail projection keeps lesson order and progress scoped to supplied learner records", () => {
   const course = UPSHIFT_COURSES[0]!;
-  const path = projectLearningPath([]);
-  const detail = projectLearningCourse(course, path);
+  const detail = projectLearningCourse(course, projectLearningPath([]));
   assert.equal(detail.progress.percentComplete, 0);
   assert.equal(detail.progress.nextLessonId, "find-a-real-problem");
 });
