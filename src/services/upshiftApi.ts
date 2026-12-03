@@ -370,6 +370,7 @@ export interface LearningLesson {
   progress: LearningProgressStatus;
   startedAtMs: number | null;
   completedAtMs: number | null;
+  currentSlideIndex: number;
 }
 
 export interface LearningPath {
@@ -382,10 +383,41 @@ export async function fetchLearningPath(): Promise<LearningPath> {
   return request<LearningPath>("/v1/learn/path");
 }
 
+export interface LearningCourseSummary {
+  id: string; title: string; summary: string; audience: string; outcomes: string[];
+  level: "introductory" | "intermediate" | "advanced"; estimatedMinutes: number;
+  topicIds: string[]; skillIds: string[]; version: number; moduleCount: number; lessonCount: number;
+  progress: { totalLessons: number; completedLessons: number; inProgressLessons: number; percentComplete: number; nextLessonId: string | null };
+}
+
+export interface LearningCatalog {
+  schemaVersion: number; courses: LearningCourseSummary[];
+  summary: { publishedCourses: number; totalLessons: number; completedLessons: number };
+}
+
+export interface LearningCourseDetail extends Omit<LearningCourseSummary, "moduleCount" | "lessonCount"> {
+  modules: Array<{ id: string; title: string; purpose: string; lessonIds: string[]; lessons: LearningLesson[] }>;
+}
+
+export async function fetchLearningCatalog(): Promise<LearningCatalog> {
+  return request<LearningCatalog>("/v1/learn/catalog");
+}
+
+export async function fetchLearningCourse(courseId: string): Promise<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseDetail["modules"] }> {
+  return request(`/v1/learn/courses/${encodeURIComponent(courseId)}`);
+}
+
 export async function startLearningLesson(lessonId: string): Promise<LearningLesson> {
   return (await request<{ lesson: LearningLesson }>(
     `/v1/learn/lessons/${encodeURIComponent(lessonId)}/start`,
     { method: "POST", body: "{}" },
+  )).lesson;
+}
+
+export async function saveLearningLessonSlide(lessonId: string, currentSlideIndex: number): Promise<LearningLesson> {
+  return (await request<{ lesson: LearningLesson }>(
+    `/v1/learn/lessons/${encodeURIComponent(lessonId)}/slide`,
+    { method: "POST", body: JSON.stringify({ currentSlideIndex }) },
   )).lesson;
 }
 
