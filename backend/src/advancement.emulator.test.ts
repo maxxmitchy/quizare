@@ -309,6 +309,61 @@ test("UPSHIFT Advancement API enforces ownership, goal concurrency, plan approva
     provenance: "user_reported",
   });
 
+  const learningActionResponse = await request(app).post("/v1/advancement/actions").set(auth(owner)).send({
+    goalId: activeGoalId,
+    planId: secondPlanId,
+    title: "Complete the buyer discovery lesson",
+    description: "Study the relevant UPSHIFT learning material and link its completion record.",
+    actionType: "learn",
+  });
+  assert.equal(learningActionResponse.status, 201);
+  const learningActionId = learningActionResponse.body.action.id as string;
+  await request(app).post(`/v1/advancement/actions/${learningActionId}/accept`).set(auth(owner)).send({});
+  await request(app).post(`/v1/advancement/actions/${learningActionId}/start`).set(auth(owner)).send({});
+
+  const incompleteLink = await request(app)
+    .post(`/v1/advancement/actions/${learningActionId}/complete-learning/find-a-real-problem`)
+    .set(auth(owner)).send({});
+  assert.equal(incompleteLink.status, 409);
+  assert.equal(incompleteLink.body.error.code, "LEARNING_COMPLETION_REQUIRED");
+
+  const lessonProgressId = `${owner.uid}_find-a-real-problem`;
+  await adminDb.collection("upshift_learning_progress").doc(lessonProgressId).set({
+    id: lessonProgressId,
+    uid: owner.uid,
+    lessonId: "find-a-real-problem",
+    pathVersion: 1,
+    status: "completed",
+    startedAtMs: Date.now() - 60_000,
+    completedAtMs: Date.now(),
+    currentSlideIndex: 2,
+    updatedAtMs: Date.now(),
+  });
+
+  const crossUserLessonLink = await request(app)
+    .post(`/v1/advancement/actions/${learningActionId}/complete-learning/find-a-real-problem`)
+    .set(auth(other)).send({});
+  assert.equal(crossUserLessonLink.status, 404);
+
+  const linkedLesson = await request(app)
+    .post(`/v1/advancement/actions/${learningActionId}/complete-learning/find-a-real-problem`)
+    .set(auth(owner)).send({});
+  assert.equal(linkedLesson.status, 200);
+  assert.equal(linkedLesson.body.action.status, "completed");
+  assert.deepEqual(linkedLesson.body.action.completionEvidenceRefs[0], {
+    sourceSystem: "upshift",
+    resourceType: "completed_lesson",
+    resourceId: "find-a-real-problem",
+    label: "Find a problem worth solving",
+    provenance: "system_recorded",
+  });
+
+  const repeatedLessonLink = await request(app)
+    .post(`/v1/advancement/actions/${learningActionId}/complete-learning/find-a-real-problem`)
+    .set(auth(owner)).send({});
+  assert.equal(repeatedLessonLink.status, 200);
+  assert.equal(repeatedLessonLink.body.action.completionEvidenceRefs.length, 1);
+
   const completedToday = await request(app).get("/v1/advancement/today").set(auth(owner));
   assert.equal(completedToday.body.today.nextAction, null);
   assert.equal(completedToday.body.today.recommendation.title, "Choose the first action");
