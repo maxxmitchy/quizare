@@ -75,6 +75,8 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
   const foreignAttempt = trackedDocument("quiz_attempts", `foreign_attempt_${suffix}`);
   const ownerDispute = trackedDocument("reward_disputes", `owner_dispute_${suffix}`);
   const foreignDispute = trackedDocument("reward_disputes", `foreign_dispute_${suffix}`);
+  const learningProgress = trackedDocument("upshift_learning_progress", `${ownerId}_find-a-real-problem`);
+  const foreignLearningProgress = trackedDocument("upshift_learning_progress", `${otherId}_find-a-real-problem`);
   const privateProfile = adminDb.collection("users").doc(ownerId).collection("private").doc("profile");
   cleanupRefs.push(privateProfile);
   const fairPlayCase = trackedDocument("fairplay_cases", `fairplay_${suffix}`);
@@ -157,6 +159,9 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
     foreignAttempt.set({ userId: otherId, quizId: fundingQuizId, status: "IN_PROGRESS", isAdminPreview: false }),
     ownerDispute.set({ submittedBy: ownerId, quizId: refundQuizId, status: "OPEN" }),
     foreignDispute.set({ submittedBy: otherId, quizId: refundQuizId, status: "OPEN" }),
+    learningProgress.set({ uid: ownerId, lessonId: "find-a-real-problem", pathVersion: 1, status: "completed" }),
+    foreignLearningProgress.set({ uid: otherId, lessonId: "find-a-real-problem", pathVersion: 1, status: "completed" }),
+    foreignLearningProgress.set({ uid: otherId, lessonId: "find-a-real-problem", pathVersion: 1, status: "completed" }),
     privateProfile.set({ uid: ownerId, email: "owner@example.test", phone: "+2348000000000", payoutBankSummary: "Sensitive summary" }),
     fairPlayCase.set({ userId: ownerId, quizId: refundQuizId, riskScore: 88, signalDescription: "restricted", reviewStatus: "OPEN" }),
     creatorInvitation.set({ creatorId: ownerId, quizId: refundQuizId, invitationSecret: "must-not-be-returned" }),
@@ -189,6 +194,7 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
   assert.equal(evidence.finance.unresolvedWinnerClaimCount, 1);
   assert.equal(evidence.inventory.rewardFundingIdempotencyRecordCount, 1);
   assert.equal(evidence.inventory.payoutBeneficiaryRecordCount, 1);
+  assert.equal(evidence.inventory.learningProgressRecordCount, 1);
   assert.equal(evidence.inventory.privateProfileRecordCount, 1);
   assert.equal(evidence.inventory.fairPlayCaseRecordCount, 1);
   assert.equal(evidence.inventory.creatorInvitationRecordCount, 1);

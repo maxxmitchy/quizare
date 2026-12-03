@@ -13,6 +13,7 @@ const clearEvidence = (): AccountDeletionPreflightEvidence => ({
     externalProcessorsReviewed: true,
     rewardFundingIdempotencyRecordCount: 0,
     payoutBeneficiaryRecordCount: 0,
+    learningProgressRecordCount: 0,
     privateProfileRecordCount: 0,
     fairPlayCaseRecordCount: 0,
     creatorInvitationRecordCount: 0,
@@ -155,6 +156,14 @@ describe("account deletion preflight", () => {
   it("requires known private reward-record counts even when other inventory flags claim completeness", () => {
     const evidence = clearEvidence();
     evidence.inventory.rewardFundingIdempotencyRecordCount = null;
+    const result = evaluateAccountDeletionPreflight(evidence);
+    assert.equal(result.status, "REVIEW_REQUIRED");
+    assert.ok(result.issues.some((issue) => issue.code === "PRIVATE_DATA_INVENTORY_INCOMPLETE"));
+  });
+
+  it("requires a known owner-scoped Learn progress count", () => {
+    const evidence = clearEvidence();
+    evidence.inventory.learningProgressRecordCount = null;
     const result = evaluateAccountDeletionPreflight(evidence);
     assert.equal(result.status, "REVIEW_REQUIRED");
     assert.ok(result.issues.some((issue) => issue.code === "PRIVATE_DATA_INVENTORY_INCOMPLETE"));
