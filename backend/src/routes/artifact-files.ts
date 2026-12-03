@@ -9,6 +9,7 @@ import { config } from "../config.js";
 import { ArtifactFileStore, ArtifactFileStoreError } from "../repositories/artifact-file-store.js";
 import { createPrivateObjectStorage } from "../storage/private-object-storage.js";
 import type { ArtifactFileRecord } from "../domain/artifact-file.js";
+import { scanWithClamAv } from "../security/clamav-scanner.js";
 
 export const artifactFilesRouter = Router();
 artifactFilesRouter.use(requireAuth);
@@ -67,6 +68,16 @@ artifactFilesRouter.post(
       if (!validation.ok) return fail(res, 400, validation.code, validation.message);
       const contentValidation = validateArtifactFileContent(validation.value.contentType, req.body);
       if (!contentValidation.ok) return fail(res, 400, contentValidation.code, contentValidation.message);
+      if (!config.artifactMalwareScanner) {
+        return fail(res, 503, "MALWARE_SCANNER_UNAVAILABLE", "Private file uploads are temporarily unavailable because malware scanning is not configured.");
+      }
+      const scan = await scanWithClamAv(req.body, config.artifactMalwareScanner);
+      if (scan.status === "unavailable") {
+        return fail(res, 503, "MALWARE_SCANNER_UNAVAILABLE", "Private file uploads are temporarily unavailable because malware scanning could not be completed.");
+      }
+      if (scan.status === "infected") {
+        return fail(res, 422, "MALWARE_DETECTED", "The uploaded file did not pass the security scan.");
+      }
       const storage = privateStorage();
       pending = await store.createPending(uid(req.firebaseUser!), validation.value);
       const checksum = createHash("sha256").update(req.body).digest("base64");
