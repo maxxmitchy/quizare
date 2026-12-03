@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.11  
+**Version:** 1.8.12  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3191,15 +3191,13 @@ The responsive layout keeps the opportunity brief and its evidence workflow as t
 Acceptance checks: the opportunity heading is visible immediately on entering Build; first-time users can progress from experience to goal, return to experience without losing inputs, and save/activate the goal; the full Advancement journey and opportunity evidence journey continue to pass on mobile and desktop.
 
 
-### 32.14 Responsive browser-suite reconciliation — 3 December 2026
+### 32.14 Responsive browser-suite failure analysis and selector corrections — 3 December 2026
 
-The current mainline browser run exposed two stale acceptance assertions in `e2e/upshift-advancement.spec.ts`, each repeated across desktop, tablet and mobile:
+The full responsive Playwright run on main commit `3415707ca176597f8c2a3b569ff13911dbca8e9b` completed with 49 passing tests, six failed executions and two skipped tests. The six failures represent two distinct selector defects, each repeated across Chromium desktop, tablet and mobile; they are not six independent product regressions.
 
-- The first-time Build journey expected the second-step heading `Choose one meaningful goal` before the user had completed step one. The current two-step setup begins with `A little about your experience`; the goal heading is only rendered after `Continue to your goal`.
-- The opportunity journey expected the old workspace heading `Your opportunities`. The current workspace heading is `Turn an idea into evidence.`; the region retains the accessible name `Your opportunities` for navigation and landmark targeting.
+1. **First-time goal setup — incorrect duplicate-label targeting.** Build renders the Opportunity workspace before the Advancement setup form. Both contain a field labelled `Desired outcome`. The test used `getByLabel("Desired outcome").first()`, which filled the Opportunity brief rather than the goal form. The required goal outcome remained empty, native form validation correctly prevented submission, and the expected `Edit professional context` button never appeared. Correct the test by scoping the field lookup to the form containing `Choose one meaningful goal`. Preserve native validation and the full create/activate/persist journey.
+2. **Opportunity workspace — incorrect landmark accessible name.** The region has both `aria-label="Your opportunities"` and `aria-labelledby="opportunity-workspace-title"`. Per accessible-name computation, `aria-labelledby` takes precedence, so the region's actual accessible name is `Turn an idea into evidence.`. The test queried the overridden `aria-label`. Correct the test to target the actual accessible name; do not change the product landmark merely to accommodate a stale selector.
 
-The failures are acceptance-test drift, not evidence of a broken persistence/API journey. Correct the assertions to match the current user-visible steps and heading while preserving the full end-to-end flow and all three viewport projects. Do not remove the tests, relax their persistence assertions, or reduce device coverage.
-
-The mainline run on `b159dfedd20937a90f1d6dc37e077526f5218b7e` recorded 49 passing tests and six failures (the two assertions above across three viewport projects). The mainline subsequently received the accessible workspace region/name updates at `e766f00f02f3efa4755345b2361ba1e266381deb` and `7540ccbec3a957097b5a2b980d7da362e302acdb`. The correction is being applied directly to `main`, consistent with the current delivery instruction; the pending PRs remain separate and unmerged until their exact-head full CI and Quality Gate checks are green.
+The test corrections are applied to `e2e/upshift-advancement.spec.ts` on `main`. Re-run the full responsive suite and verify the two end-to-end journeys across all three viewport projects. Do not remove assertions, bypass native validation, weaken persistence checks, or reduce device coverage. The pending PRs remain separate and unmerged until exact-head full CI and Quality Gate checks pass.
 
 No production data, payment, export-delivery or deletion behavior is changed by this test-maintenance increment.
