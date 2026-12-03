@@ -19,6 +19,12 @@ describe("application URL routing", () => {
     expect(resolveRoute(path)).toEqual({ view, quizId: "" });
   });
 
+  it("resolves and builds public professional profile routes", () => {
+    expect(resolveRoute("/p/pharmacist_mitch")).toEqual({ view: "public-profile", quizId: "pharmacist_mitch" });
+    expect(buildRoute("public-profile", "pharmacist_mitch")).toBe("/p/pharmacist_mitch");
+    expect(resolveRoute("/p/invalid%2Fhandle")).toEqual({ view: "home", quizId: "" });
+  });
+
   it("builds canonical UPSHIFT routes", () => {
     expect(buildRoute("learn")).toBe("/learn");
     expect(buildRoute("build")).toBe("/build");
