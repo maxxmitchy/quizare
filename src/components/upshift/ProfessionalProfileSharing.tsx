@@ -30,7 +30,7 @@ const options: Array<{ key: keyof ProfessionalProfileSharing["fields"]; label: s
   { key: "independentReviews", label: "Independent reviews", description: "Review decisions, summaries and criteria; never reviewer account details" },
 ];
 
-export const ProfessionalProfileSharing: React.FC = () => {
+export const ProfessionalProfileSharingPanel: React.FC = () => {
   const [sharing, setSharing] = useState<ProfessionalProfileSharing>(defaults);
   const [handle, setHandle] = useState("");
   const [loading, setLoading] = useState(true);
