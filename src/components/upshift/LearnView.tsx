@@ -62,6 +62,7 @@ export const LearnView: React.FC = () => {
   const [activeCourseId, setActiveCourseId] = useState("");
   const [activeLessonId, setActiveLessonId] = useState("");
   const [slideIndex, setSlideIndex] = useState(0);
+  const [lessonIntroOpen, setLessonIntroOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [courseLoading, setCourseLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -184,6 +185,7 @@ export const LearnView: React.FC = () => {
       if (readyLesson !== lesson) applyLessonUpdate(readyLesson);
       setActiveLessonId(lesson.id);
       setSlideIndex(readyLesson.currentSlideIndex ?? 0);
+      setLessonIntroOpen(true);
       setScreen("reader");
       window.scrollTo({ top: 0, behavior: "instant" });
     } catch (err) {
@@ -215,6 +217,7 @@ export const LearnView: React.FC = () => {
     try {
       const updated = await completeLearningLesson(activeLesson.id);
       applyLessonUpdate(updated);
+      setLessonIntroOpen(false);
       setScreen("course");
       window.scrollTo({ top: 0, behavior: "instant" });
       void loadCatalog();
@@ -425,6 +428,38 @@ export const LearnView: React.FC = () => {
         </div>
       )}
 
+      {screen === "reader" && activeLesson && lessonIntroOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 px-4 py-6 backdrop-blur-sm" >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lesson-intro-title"
+            aria-describedby="lesson-intro-summary"
+            className="my-auto w-full max-w-[560px] rounded-3xl border border-white/10 bg-[#111713] p-5 text-white shadow-2xl shadow-black/40 sm:p-7"
+          >
+            <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#F3B76B]">
+              <span>{activeLesson.estimatedMinutes} min lesson</span>
+              <span aria-hidden="true">·</span>
+              <span>{statusLabel(activeLesson.progress)}</span>
+            </div>
+            <h1 id="lesson-intro-title" className="mt-4 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{activeLesson.title}</h1>
+            <p id="lesson-intro-summary" className="mt-3 text-sm leading-6 text-white/65 sm:text-base">{activeLesson.summary}</p>
+            <div className="mt-5 border-l-2 border-[#B77A3E] pl-4">
+              <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#F3B76B]">By the end of this lesson</p>
+              <p className="mt-2 text-sm leading-6 text-white/85">{activeLesson.objective}</p>
+            </div>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setLessonIntroOpen(false)}
+              className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-bold text-[#172D29] transition hover:bg-[#F6C98F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F3B76B]"
+            >
+              Start lesson <ArrowRight className="h-4 w-4" />
+            </button>
+          </section>
+        </div>
+      )}
+
       {screen === "reader" && activeLesson && (
         <div className="mx-auto max-w-[780px]">
           <div className="mb-4 flex items-center justify-between gap-3">
@@ -433,25 +468,6 @@ export const LearnView: React.FC = () => {
             </button>
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400">Lesson {activeLessonNumber} of {courseResponse?.course.progress.totalLessons}</span>
           </div>
-
-          <div className="mb-5">
-            <div className="mb-2 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
-              <span>Course progress</span>
-              <span className="font-semibold tabular-nums text-[#172D29] dark:text-white">{courseResponse?.course.progress.percentComplete ?? 0}%</span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10">
-              <div className="h-full rounded-full bg-[#B77A3E]" style={{ width: (courseResponse?.course.progress.percentComplete ?? 0) + "%" }} />
-            </div>
-          </div>
-
-          <header className="rounded-2xl border border-neutral-200 bg-white px-5 py-4 dark:border-white/10 dark:bg-[#111713] sm:px-6">
-            <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#9A672F] dark:text-[#F3B76B]">
-              <span>{activeLesson.estimatedMinutes} min lesson</span><span aria-hidden="true">·</span><span>{statusLabel(activeLesson.progress)}</span>
-            </div>
-            <h1 className="mt-2 text-xl font-semibold leading-tight tracking-tight text-[#172D29] dark:text-white sm:text-2xl">{activeLesson.title}</h1>
-            <p className="mt-1.5 text-sm leading-5 text-neutral-600 dark:text-neutral-400">{activeLesson.summary}</p>
-            <p className="mt-2 border-l-2 border-[#B77A3E] pl-3 text-xs leading-5 text-neutral-600 dark:text-neutral-300"><span className="font-semibold text-[#172D29] dark:text-white">By the end:</span> {activeLesson.objective}</p>
-          </header>
 
           <div className="mt-4 flex items-center justify-between gap-3">
             <p className="text-xs font-semibold text-[#172D29] dark:text-white">Lesson slides</p>
