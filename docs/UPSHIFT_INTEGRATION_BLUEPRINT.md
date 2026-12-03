@@ -3175,3 +3175,9 @@ The browser test uses exact accessible-role/name targeting for the sample select
 6. Introduce AI Workforce only after those workflows are stable, with bounded tasks, explicit approval, provenance, cancellation, retries and usage controls.
 
 No merge is authorised by this verification entry. PR #13 and PR #11 remain separate review units.
+
+### 32.12 Account export — legacy transaction history and remaining privacy boundaries
+
+The export now includes the legacy `transactions` collection using its rule-defined participant owner field, `userId`. The version-2 payments projection includes only transaction ID, quiz ID, provider, amount in minor units, currency, status and timestamps; it excludes idempotency keys and unknown fields. Owner-isolation and allowlist tests cover the projection and bounded collection read.
+
+The rule-level schema does not prove the shape of production records or the active payment writer. The frontend payment model is richer, and production sampling/provider reconciliation remain outstanding. This is not a complete payment, refund or chargeback inventory. Private profile subcollections, FairPlay integrity records and creator-owned invitations remain excluded pending separate privacy decisions. Keep export delivery and deletion disabled until all lifecycle controls are complete.

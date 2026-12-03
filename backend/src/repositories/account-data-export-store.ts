@@ -82,6 +82,7 @@ const ownedCollections: readonly OwnedCollection[] = [
   { sourceKey: "advancementActions", collection: "advancement_actions", ownerField: "uid" },
   { sourceKey: "advancementMilestones", collection: "advancement_milestones", ownerField: "uid" },
   { sourceKey: "registrations", collection: "quiz_registrations", ownerField: "userId" },
+  { sourceKey: "transactions", collection: "transactions", ownerField: "userId" },
   { sourceKey: "attempts", collection: "quiz_attempts", ownerField: "userId" },
   { sourceKey: "answers", collection: "quiz_answers", ownerField: "userId" },
   { sourceKey: "results", collection: "quiz_results", ownerField: "userId" },
