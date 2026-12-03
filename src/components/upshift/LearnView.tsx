@@ -429,7 +429,7 @@ export const LearnView: React.FC = () => {
                         {module.lessons.map((lesson, lessonIndex) => {
                           const orderedIndex = courseLessons.findIndex((item) => item.id === lesson.id);
                           const previousLesson = orderedIndex > 0 ? courseLessons[orderedIndex - 1] : null;
-                          const isLocked = Boolean(previousLesson && previousLesson.progress !== "completed");
+                          const isLocked = lesson.locked ?? Boolean(previousLesson && previousLesson.progress !== "completed");
                           return (
                             <li key={lesson.id}>
                               <button
