@@ -105,6 +105,11 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(prematureCompletion.status, 409);
   assert.equal(prematureCompletion.body.error.code, "LESSON_NOT_STARTED");
 
+  const prematureFeedback = await request(app).post("/v1/learn/lessons/find-a-real-problem/feedback")
+    .set(auth(owner)).send({ rating: 5, usefulness: "very_useful", confidenceChange: "more_confident", nextNeed: "no_follow_up", comment: "" });
+  assert.equal(prematureFeedback.status, 409);
+  assert.equal(prematureFeedback.body.error.code, "LESSON_NOT_COMPLETED");
+
   const started = await request(app).post("/v1/learn/lessons/find-a-real-problem/start").set(auth(owner)).send({});
   assert.equal(started.status, 200);
   assert.equal(started.body.lesson.progress, "in_progress");
@@ -160,6 +165,21 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(completed.status, 200);
   assert.equal(completed.body.lesson.progress, "completed");
   assert.equal(typeof completed.body.lesson.completedAtMs, "number");
+
+  const invalidFeedback = await request(app).post("/v1/learn/lessons/find-a-real-problem/feedback")
+    .set(auth(owner)).send({ rating: 6, usefulness: "very_useful", confidenceChange: "more_confident", nextNeed: "no_follow_up", comment: "" });
+  assert.equal(invalidFeedback.status, 400);
+  const savedFeedback = await request(app).post("/v1/learn/lessons/find-a-real-problem/feedback")
+    .set(auth(owner)).send({ rating: 5, usefulness: "very_useful", confidenceChange: "more_confident", nextNeed: "more_examples", comment: "A second worked example would help." });
+  assert.equal(savedFeedback.status, 200);
+  assert.equal(savedFeedback.body.feedback.rating, 5);
+  assert.equal(typeof savedFeedback.body.feedback.createdAtMs, "number");
+  const reloadedFeedback = await request(app).get("/v1/learn/lessons/find-a-real-problem/feedback").set(auth(owner));
+  assert.equal(reloadedFeedback.status, 200);
+  assert.equal(reloadedFeedback.body.feedback.comment, "A second worked example would help.");
+  const otherFeedback = await request(app).get("/v1/learn/lessons/find-a-real-problem/feedback").set(auth(other));
+  assert.equal(otherFeedback.status, 200);
+  assert.equal(otherFeedback.body.feedback, null);
 
   const unlockedNext = await request(app).post("/v1/learn/lessons/research-buyer-demand/start")
     .set(auth(owner)).send({});
