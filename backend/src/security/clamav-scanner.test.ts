@@ -3,7 +3,7 @@ import { createServer } from "node:net";
 import { describe, it } from "node:test";
 import { scanWithClamAv } from "./clamav-scanner.js";
 
-async function withScanner(reply: string, run: (port: number, received: () => Buffer) => Promise<void>) {
+async function withScanner(reply: string | null, run: (port: number, received: () => Buffer) => Promise<void>) {
   let received = Buffer.alloc(0);
   const server = createServer((socket) => {
     socket.on("data", (chunk) => { received = Buffer.concat([received, chunk]); });
@@ -47,7 +47,7 @@ describe("ClamAV INSTREAM scanner", () => {
     });
   });
 
-  it("rejects invalid scanner bounds", async () => {
+  it("enforces a hard deadline when the scanner accepts but never responds", async () => {\n    await withScanner(null, async (port) => {\n      const started = Date.now();\n      const result = await scanWithClamAv(Buffer.from("file"), { host: "127.0.0.1", port, timeoutMs: 500 });\n      assert.deepEqual(result, { status: "unavailable" });\n      assert.ok(Date.now() - started < 2_000);\n    });\n  });\n\n  it("rejects invalid scanner bounds", async () => {
     const result = await scanWithClamAv(Buffer.from("file"), { host: "", port: 0, timeoutMs: 1 });
     assert.deepEqual(result, { status: "unavailable" });
   });
