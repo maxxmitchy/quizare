@@ -427,7 +427,7 @@ The same source review identified adjacent lifecycle records that are deliberate
 - `quiz_invitations` is creator-owned by `creatorId` under the Firestore rules. Invitation records are shared workflow state and may contain invitation secrets. They are not participant-owned export records and are not included in this projection.
 - The rules and currently inspected route paths do not establish a complete standalone chargeback collection or a complete external-processor data inventory. Keep chargeback counts and processor review unknown until the relevant schemas, provider dashboards/APIs and production records are reconciled.
 
-The source loader now covers fourteen confirmed owner-scoped top-level collections. This is a bounded increment, not a declaration of complete account portability. Private profile subcollections, FairPlay integrity records, invitation workflow, legacy and provider-side financial history, and external processor records remain explicit inventory/review work.
+The source loader has since expanded beyond the original fourteen confirmed owner-scoped top-level collections. This remains a bounded increment, not a declaration of complete account portability. Private profile subcollections, FairPlay integrity records, invitation workflow, legacy and provider-side financial history, and external processor records remain explicit inventory/review work.
 
 
 ## 11.9 Private profile, FairPlay and invitation inventory extension
@@ -441,3 +441,17 @@ The read-only deletion preflight now performs bounded owner-scoped inventory rea
 The emulator test seeds real Auth/Firestore records for each collection and verifies the count-only result. A further emulator test verifies fail-closed behaviour on actual Firestore pagination exhaustion and a Firestore query failure. Existing repository unit tests continue to cover owner mismatch, duplicate record IDs, invalid cursors, injected read failures and Auth inventory page exhaustion.
 
 **Important boundary:** the global privateDataEnumerationComplete and externalProcessorsReviewed flags remain false. A repository-known collection count is not proof that every historical production document, payment processor copy, chargeback, support system, backup or legal retention obligation has been inventoried. The chargeback count remains unknown. Production-record sampling, processor dashboards/APIs, retention/legal decisions, shared-record transfer and backup-restore controls remain outstanding. Account deletion remains disabled; export delivery is not enabled.
+
+
+## 11.10 Independent artifact review lifecycle extension
+
+The Build workflow now persists two additional private collections:
+
+- `upshift_peer_review_assignments`: one owner-authorized invitation to a distinct reviewer for one opportunity artifact. The record carries `ownerUid`, `reviewerUid`, `opportunityId`, `artifactId`, bounded expiry, explicit limited-access consent, lifecycle status and a snapshot of the exact artifact version shared. The snapshot is private server-side data; normal list responses omit it.
+- `upshift_peer_review_submissions`: the assigned reviewer's bounded assessment, with server-derived `ownerUid`, `reviewerUid`, `assignmentId`, `artifactId`, submission timestamp and `independent_reviewer` provenance. A reviewer cannot supply or override these identity and provenance fields.
+
+The trusted API derives the acting UID from Firebase Authentication. Reviewers can see only their own invitations and can retrieve the artifact snapshot only after accepting an unexpired invitation. The owner can revoke an invitation or accepted assignment. The owner can retrieve submissions only for their own opportunity. Browser Firestore access is explicitly denied for both collections; the browser uses the authenticated API.
+
+Account export schema version 3 now includes assignments and submissions for both participant roles, with field-level allowlists. The artifact snapshot is included only in the participant's own export projection. Deletion preflight counts assignment and submission records where the account is the owner or reviewer and deduplicates record IDs across those roles. Unknown counts prevent deletion readiness.
+
+This extension does not enable account deletion. The current deletion preflight remains review-required because full private-data enumeration, external processor reconciliation, legal-hold resolution and an executable deletion workflow remain incomplete. The new records are inventoried, but their actual deletion, audit retention and backup-retention handling must be implemented and tested before account deletion can be enabled.
