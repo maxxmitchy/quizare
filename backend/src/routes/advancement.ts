@@ -13,6 +13,7 @@ import { AdvancementStore } from "../repositories/advancement-store.js";
 import { OpportunityStore } from "../repositories/opportunity-store.js";
 import { PeerReviewStore } from "../repositories/peer-review-store.js";
 import { LearningStore } from "../repositories/learning-store.js";
+import { DEFAULT_PROFESSIONAL_PROFILE_SHARING, validateProfessionalProfileSharing } from "../domain/professional-profile-sharing.js";
 
 export const advancementRouter = Router();
 advancementRouter.use(requireAuth);
@@ -32,6 +33,26 @@ advancementRouter.get("/profile", async (req, res, next) => {
   try {
     const profile = await store.getProfile(actorUid(req.firebaseUser!));
     return res.status(200).json({ profile });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+advancementRouter.get("/profile/sharing", async (req, res, next) => {
+  try {
+    const profile = await store.getProfile(actorUid(req.firebaseUser!));
+    return res.status(200).json({ sharing: profile?.sharing ?? DEFAULT_PROFESSIONAL_PROFILE_SHARING });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+advancementRouter.put("/profile/sharing", async (req, res, next) => {
+  try {
+    const validation = validateProfessionalProfileSharing(req.body);
+    if (!validation.ok) return fail(res, 400, "INVALID_PROFILE_SHARING", validation.message);
+    const sharing = await store.putProfileSharing(actorUid(req.firebaseUser!), validation.value);
+    return res.status(200).json({ sharing });
   } catch (error) {
     return next(error);
   }
