@@ -2,8 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { LEARNING_PATH_VERSION, type LearningLessonWithProgress } from "../domain/learning.js";
-import { getPreviousLessonId } from "../domain/curriculum.js";
-import { CURRICULUM_SCHEMA_VERSION, getPublishedCourse, projectLearningCatalog, projectLearningCourse } from "../domain/curriculum.js";
+import { CURRICULUM_SCHEMA_VERSION, getPreviousLessonId, getPublishedCourse, projectLearningCatalog, projectLearningCourse } from "../domain/curriculum.js";
 import { LearningStore } from "../repositories/learning-store.js";
 
 export const learningRouter = Router();
