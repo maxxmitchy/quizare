@@ -88,6 +88,52 @@ export const LearnView: React.FC = () => {
     else setLoading(false);
   }, [currentUser, loadCatalog]);
 
+  // Keep the lesson introduction genuinely modal for keyboard and assistive-
+  // technology users. The learner must explicitly choose Start lesson.
+  useEffect(() => {
+    if (!lessonIntroOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        // Do not silently abandon the required lesson-start confirmation.
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+      const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
+      if (!dialog) return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )).filter((element) => element.getAttribute("aria-hidden") !== "true");
+      if (!focusable.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown, true);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [lessonIntroOpen]);
+
   const courseLessons = useMemo(
     () => courseResponse?.modules.flatMap((module) => module.lessons) ?? [],
     [courseResponse],
