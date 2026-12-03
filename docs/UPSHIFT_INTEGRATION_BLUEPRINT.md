@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.13  
+**Version:** 1.8.14  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3211,3 +3211,11 @@ The correction on `main` commits the trusted API's returned profile into the sig
 This is a client-side state reconciliation fix; server-side profile validation and persistence remain authoritative. Verify it with the complete authentication acceptance journey, including registration, verification gate, sign-in and password recovery, then the full responsive Playwright suite. Do not weaken the phone requirement or change the test to accept the incomplete-profile screen.
 
 No payment, reward, export-delivery or account-deletion behavior is changed by this increment.
+
+### 32.16 Active-goal landmark assertion correction — 3 December 2026
+
+The latest full responsive Playwright run completed with 51 passed, three failed and one flaky. The three failures were the same goal-setup journey across desktop, tablet and mobile. The saved Build workspace and plan draft were present after reload in the captured page snapshots; the failure was the assertion's semantic role, not missing persisted data. The interface intentionally renders "Active primary goal" as an uppercase eyebrow paragraph above the actual goal heading, not as a heading itself.
+
+The test now asserts the exact visible text rather than incorrectly requiring a heading role. The actual goal title, persisted plan draft, approval, action creation and evidence completion assertions remain intact. The separate auth-refresh test also remains under observation: it passed on retry but was initially flaky, so it is not considered resolved solely by the retry.
+
+Next verification must run the full responsive Playwright suite on the updated main head and inspect any remaining authentication state failures. No test is skipped or weakened by this change.
