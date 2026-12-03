@@ -250,6 +250,19 @@ advancementRouter.post("/actions/:actionId/complete", async (req, res, next) => 
   }
 });
 
+advancementRouter.post("/actions/:actionId/complete-learning/:lessonId", async (req, res, next) => {
+  try {
+    const action = await store.linkCompletedLearningLesson(
+      actorUid(req.firebaseUser!),
+      req.params.actionId,
+      req.params.lessonId,
+    );
+    return res.status(200).json({ action });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 advancementRouter.post("/actions/:actionId/skip", async (req, res, next) => {
   try {
     const action = await store.transitionAction(actorUid(req.firebaseUser!), req.params.actionId, "skipped");
