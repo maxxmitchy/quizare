@@ -93,6 +93,35 @@ export function validateArtifactFileUploadInput(input: unknown): ArtifactFileVal
   };
 }
 
+/** Rejects obvious MIME spoofing before bytes enter private object storage. */
+export function validateArtifactFileContent(contentType: string, bytes: Buffer): ArtifactFileValidation<true> {
+  const starts = (...signature: number[]) => signature.every((value, index) => bytes[index] === value);
+  const valid = (() => {
+    switch (contentType) {
+      case "application/pdf": return bytes.subarray(0, 5).toString("ascii") === "%PDF-";
+      case "image/png": return starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+      case "image/jpeg": return starts(0xff, 0xd8, 0xff);
+      case "image/webp": return bytes.length >= 12
+        && bytes.subarray(0, 4).toString("ascii") === "RIFF"
+        && bytes.subarray(8, 12).toString("ascii") === "WEBP";
+      case "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+      case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+        return starts(0x50, 0x4b, 0x03, 0x04);
+      case "text/plain":
+      case "text/csv":
+        try {
+          return !bytes.includes(0) && new TextDecoder("utf-8", { fatal: true }).decode(bytes).length >= 0;
+        } catch {
+          return false;
+        }
+      default: return false;
+    }
+  })();
+  return valid
+    ? { ok: true, value: true }
+    : { ok: false, code: "FILE_CONTENT_MISMATCH", message: "The file content does not match its declared file type." };
+}
+
 export function canTransitionArtifactFile(
   current: ArtifactFileStatus,
   next: ArtifactFileStatus,
