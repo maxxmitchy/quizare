@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.30  
+**Version:** 1.8.31  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3681,3 +3681,31 @@ The first full-CI run for the portfolio implementation exposed a mismatch in the
 The same run exposed a Playwright selector collision: the partial label match for `Profession` also matched the accessible name `Professional portfolio` on the new portfolio region. The browser journey now targets the exact Profession textbox role/name. This is a selector correction, not a reduction in journey coverage.
 
 The correction is committed directly to `main`. Quality Gate had passed on the preceding SHA; Full CI did not. Both workflows must pass again on the corrected latest SHA before the portfolio increment is considered verified.
+
+## 32.41 — Learning Library expansion and sequenced course access — 3 December 2026
+
+**Status:** Implemented directly on `main`; Quality Gate and Full CI verification pending on the latest commit.
+
+The published Learning Library now contains three coherent courses and fifteen practical lessons. The original five lesson identifiers and their content remain stable so existing progress records remain valid.
+
+### Published pathway
+
+1. **Turn your expertise into a marketable offer** — introductory; five lessons covering problem discovery, buyer research, offer design, safe proof and responsible market testing.
+2. **Deliver a reliable professional advisory sprint** — intermediate; five lessons covering engagement scoping, minimum-data requests, data quality, operational analysis and prioritised recommendations. This course requires completion of course 1.
+3. **Communicate and grow professional value** — intermediate; five lessons covering decision-focused reporting, feedback and scope control, delivery measurement, repeatable workflows and professional boundaries. This course requires completion of course 2.
+
+### Access and progress controls
+
+- Catalogue responses expose prerequisite and related-course metadata so the client can render the learning pathway and progress-aware entry states.
+- Course detail responses withhold lesson content while any prerequisite course lesson remains incomplete.
+- The trusted LearningStore checks both the immediately preceding lesson and every lesson in prerequisite courses inside the Firestore transaction before starting, updating or completing a lesson. Client-side disabled controls are only a usability layer; the backend remains authoritative.
+- Existing per-user progress records and lesson IDs are retained. The learning path version remains unchanged because no existing lesson identity or progress-record schema was invalidated.
+- Unit and emulator tests cover catalogue size, stable references, prerequisite relationships, hidden locked content and server-side rejection of premature course access.
+
+### Remaining Learning Library gates
+
+This increment expands published content and navigation; it does not yet provide an editorial authoring/publishing console, content approval workflow, immutable lesson-version migration, localization, learner feedback/evaluation or adaptive recommendations. Those remain explicit follow-on requirements before treating the Learning Library as a fully governed content platform.
+
+### Coordinated programme status
+
+The six accepted workstreams remain in their original sequence. Competition-to-Advancement evidence and the private portfolio projection are implemented with CI-verified ownership boundaries. Build still requires secure object upload/download, lifecycle controls and independent review identity. Unified profile still requires granular sharing controls and export/deletion. Contextual Coach still requires real owner-authorized context, provenance, evaluation, consent/retention and approval-before-mutation. Community still requires discussions, moderation, reporting, peer feedback and collaboration workflows. No workstream is marked complete solely because its initial foundation exists.
