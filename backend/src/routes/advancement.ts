@@ -378,7 +378,6 @@ advancementRouter.get("/portfolio", async (req, res, next) => {
       .sort((a, b) => (b.completedAtMs ?? 0) - (a.completedAtMs ?? 0));
     return res.status(200).json({
       schemaVersion: 1,
-      visibility: "private",
       profile,
       goals: goals.map((goal) => ({
         id: goal.id, title: goal.title, category: goal.category, desiredOutcome: goal.desiredOutcome,
