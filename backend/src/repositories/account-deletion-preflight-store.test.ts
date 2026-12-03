@@ -98,6 +98,10 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
     { id: "attempt-1", data: { userId: "member-1", status: "IN_PROGRESS" } },
     { id: "attempt-2", data: { userId: "member-1", status: "EXPIRED" } },
   ]);
+  reader.collections.set("upshift_artifact_files", [
+    { id: "file-own", data: { ownerUid: "member-1", status: "available", objectPath: "upshift/private/member-1/file" } },
+    { id: "file-other", data: { ownerUid: "member-2", status: "available" } },
+  ]);
   reader.collections.set("reward_disputes", [
     { id: "dispute-1", data: { submittedBy: "member-1", status: "OPEN" } },
     { id: "dispute-2", data: { submittedBy: "member-1", status: "DECIDED" } },
@@ -109,7 +113,7 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
   assert.deepEqual(evidence.participation, { activeAttemptCount: 1, openDisputeCount: 1 });
   assert.deepEqual(
     [...new Set(reader.calls.map((call) => call.collection))].sort(),
-    ["fairplay_cases", "quiz_attempts", "quiz_invitations", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "upshift_artifact_reviews", "upshift_learning_progress", "upshift_market_feedback", "upshift_market_tests", "upshift_offer_versions", "upshift_opportunities", "upshift_peer_review_assignments", "upshift_peer_review_submissions", "upshift_research_evidence", "upshift_sample_artifacts"],
+    ["fairplay_cases", "quiz_attempts", "quiz_invitations", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "upshift_artifact_reviews", "upshift_learning_progress", "upshift_market_feedback", "upshift_market_tests", "upshift_offer_versions", "upshift_opportunities", "upshift_peer_review_assignments", "upshift_peer_review_submissions", "upshift_research_evidence", "upshift_sample_artifacts", "upshift_artifact_files"],
   );
   assert.ok(reader.calls.length >= 18);
   assert.equal(evidence.inventory.complete, false);
@@ -120,8 +124,10 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
   assert.equal(evidence.inventory.opportunityReviewRecordCount, 0);
   assert.equal(evidence.inventory.opportunityMarketTestRecordCount, 0);
   assert.equal(evidence.inventory.opportunityFeedbackRecordCount, 0);
+  assert.equal(evidence.inventory.artifactFileRecordCount, 1);
   assert.equal(evidence.inventory.peerReviewAssignmentRecordCount, 0);
   assert.equal(evidence.inventory.peerReviewSubmissionRecordCount, 0);
+  assert.equal(evidence.inventory.artifactFileRecordCount, 0);
   assert.equal(evidence.inventory.learningProgressRecordCount, 0);
   assert.equal(evidence.finance.chargebackCount, null);
 });
