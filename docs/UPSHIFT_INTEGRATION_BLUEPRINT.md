@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.26  
+**Version:** 1.8.27  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3503,3 +3503,12 @@ The view now consumes the shared `authReady` signal from `QuizareContext`:
 This is a presentation-state correction only. It does not change authentication, session persistence, authorization, catalogue APIs or learner progress. It prevents a transient null user from being mistaken for a signed-out session.
 
 **Acceptance:** On a refresh with a valid persisted Firebase session, the sign-in card must never render; the loading placeholder may appear briefly before the authenticated course library. On a genuinely signed-out visit, the sign-in card should appear after auth restoration completes.
+
+
+### 32.31 Remove oversized course outcomes panel — 3 December 2026
+
+**Status:** Implemented on `main`; CI verification pending.
+
+Removed the entire `What you will be able to do` outcomes panel from the Learn course overview. The section consumed substantial vertical space on mobile and pushed the actual study plan and lesson list farther down the page. It is removed rather than collapsed, shortened or moved elsewhere. Course title, summary, audience, duration, progress and module/lesson navigation remain intact. The now-unused Sparkles icon import was removed; CheckCircle2 remains because it is still used for lesson completion states.
+
+**Acceptance:** Course overview proceeds from the compact course header directly into the study plan and lesson list, with no outcomes panel rendered at any viewport size.
