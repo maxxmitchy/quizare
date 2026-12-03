@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { resolveFirebaseProjectId } from "./firebase-project.js";
 import { resolvePrivateStorageConfig } from "./storage/storage-config.js";
+import { resolveMalwareScannerConfig } from "./security/malware-scanner-config.js";
 
 const parseOrigins = (value: string | undefined): string[] =>
   (value ?? "").split(",").map((origin) => origin.trim().replace(/\/$/, "")).filter(Boolean);
@@ -26,6 +27,7 @@ const e2eMode = process.env.QUIZARE_E2E === "true";
 const projectId = resolveFirebaseProjectId(process.env, nodeEnv, e2eMode);
 const firestoreDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || "(default)";
 const privateStorage = resolvePrivateStorageConfig(process.env, projectId);
+const artifactMalwareScanner = resolveMalwareScannerConfig(process.env);
 const coachMaxOutputTokensRaw = Number.parseInt(process.env.COACH_MODEL_MAX_OUTPUT_TOKENS ?? "900", 10);
 const coachMaxOutputTokens = Number.isInteger(coachMaxOutputTokensRaw)
   ? Math.min(1600, Math.max(128, coachMaxOutputTokensRaw))
@@ -67,6 +69,7 @@ export const config = Object.freeze({
   projectId,
   firestoreDatabaseId,
   privateStorage,
+  artifactMalwareScanner,
   allowedOrigins,
   sameOriginMode,
   // The 200-question maximum can exceed 32 KB for bulk create/import operations.
