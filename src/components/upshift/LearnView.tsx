@@ -637,7 +637,7 @@ export const LearnView: React.FC = () => {
                       <textarea value={feedbackComment} onChange={(event) => setFeedbackComment(event.target.value)} maxLength={1200} rows={3} className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs dark:border-white/15 dark:bg-[#0B100D]" placeholder="What worked, what was unclear, or what would improve this lesson?" />
                     </label>
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-[10px] text-neutral-500">Your feedback is private to your account. It may be used in aggregated content-improvement reporting.</p>
+                      <p className="text-[10px] text-neutral-500">Your feedback is stored with your private learning record. Editorial reporting is not enabled yet.</p>
                       <button type="submit" disabled={feedbackSaving} className="min-h-9 rounded-lg bg-[#172D29] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{feedbackSaving ? "Saving…" : "Save feedback"}</button>
                     </div>
                   </form>
