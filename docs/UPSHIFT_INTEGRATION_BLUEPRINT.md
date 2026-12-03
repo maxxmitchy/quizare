@@ -3141,3 +3141,37 @@ The branch introduces strict domain contracts and authenticated API/store founda
 - User-entered feedback records and an evidence projection that references authoritative source records while explicitly marking evidence as not independently verified.
 
 The current slice is a backend foundation, not the complete user journey. The Build UI, secure artifact upload/download integration, peer-review identity, evidence-to-Advancement action wiring and browser acceptance journey remain to be implemented and tested. No external outreach, publication, payment or income claim is automated. Pharmacy-specific templates remain subject to manual pilot validation.
+
+
+### 32.11 Increment C — Opportunity and Offer Core — responsive journey verified
+
+**Implementation branch:** `feat/upshift-opportunity-offer-mainline`  
+**Pull request:** [#13 — Opportunity and Offer Core](https://github.com/maxxmitchy/quizare/pull/13)  
+**Verified implementation head:** `9af88046147176caa07b6b92e7957c1a6fde685b`
+
+The Build-screen opportunity workspace is now rendered at the shared page level, outside the goal-setup form. It is available to a user creating their first goal and to a user who already has an active goal. The browser journey now covers the persisted opportunity → research → immutable offer version → private sample → self-review → market test → user-reported feedback → Advancement evidence link.
+
+The browser test uses exact accessible-role/name targeting for the sample selector. The earlier run failed on all three viewport projects because the label-based selector did not resolve the sample control; the correction targets the exact `combobox` role and accessible name. The test was not weakened and the failed run remains recorded as failed.
+
+**Exact-head verification (3 December 2026):**
+- Main CI run [46999061426](https://github.com/maxxmitchy/quizare/actions/runs/46999061426) passed. Frontend lint/tests, Firestore rules, emulator authorisation, recovery drill, backend typecheck/tests, frontend/backend builds and the targeted responsive browser journeys all passed.
+- Quality Gate run [46999061406](https://github.com/maxxmitchy/quizare/actions/runs/46999061406) passed. Trusted API typecheck/tests/build and frontend, rules and browser-domain checks passed.
+- The targeted role and UPSHIFT journeys completed successfully. The workflow's separate full Playwright suite step was skipped; this is not recorded as a full-suite pass.
+- PR #13 was moved from draft to ready for review after the exact-head checks passed. It remains open and unmerged. PR #11 remains independent and unmerged.
+
+**Known implementation boundaries remain:**
+- Sample artifact references are private storage keys; secure upload, download and object-level authorization are not implemented by this increment.
+- Reviews are self-reviews; peer-review identity and authorization are not implemented.
+- Market feedback is user-entered and is not independently verified demand, revenue or commercial validation.
+- No external outreach, publication, payment or purchase order is automated.
+- Account inventory remains read-only and incomplete. `privateDataEnumerationComplete` and `externalProcessorsReviewed` remain false; chargeback count and legal-hold status remain unknown. Account export delivery and deletion remain disabled.
+
+**Next engineering sequence:**
+1. Continue the account-data inventory against repository collection writers, rules, ownership fields and nested records. Keep repository-known sources distinct from production-record and processor evidence.
+2. Add explicit inventory coverage for any remaining owner-scoped collections and nested records, with emulator tests for owner isolation, malformed/mismatched references, unknown statuses, query failures and pagination exhaustion.
+3. Document production-only gaps that cannot be closed from repository evidence: authorised production-record sampling, active payment-provider/chargeback reconciliation, processor/subprocessor inventory, data-region/retention terms, legal holds and approved retention periods.
+4. Keep export and deletion disabled until the inventory, policy, durable-operation, backup-restore and processor controls are complete.
+5. Build the persisted Learn path around the opportunity workflow, then contextual Coach using actual goals, plans, learning progress and opportunity evidence.
+6. Introduce AI Workforce only after those workflows are stable, with bounded tasks, explicit approval, provenance, cancellation, retries and usage controls.
+
+No merge is authorised by this verification entry. PR #13 and PR #11 remain separate review units.
