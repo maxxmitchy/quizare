@@ -409,6 +409,17 @@ A new `backend/src/account-deletion-preflight.emulator.test.ts` seeds real Auth 
 
 ## 11.7 Notification ownership and export projection
 
-A route-source review confirmed that quiz question-set revisions create documents in `notifications` with the fields `id`, `userId`, `title`, `body`, `read` and `createdAt`. The recipient is the authoritative owner. The account export loader now reads this collection with `where("userId", "==", authenticatedUid)` and the version-1 projection includes only `id`, `title`, `body`, `read` and `createdAt`. Foreign recipients are excluded and unrecognised fields are not projected.
+A route-source review confirmed that quiz question-set revisions create documents in `notifications` with the fields `id`, `userId`, `title`, `body`, `read` and `createdAt`. The recipient is the authoritative owner. The account export loader now reads this collection with `where("userId", "==", authenticatedUid)` and the version-2 projection includes only `id`, `title`, `body`, `read` and `createdAt`. Foreign recipients are excluded and unrecognised fields are not projected.
 
-The notification projection is covered by tests for owner isolation and the allowlist. This adds the thirteenth owner-scoped collection to the export loader. It does not make the export complete: FairPlay cases, quiz-preview records, role/security collections, private payout data, provider payloads, quiz/question content and shared/platform-wide records remain excluded pending separate ownership and privacy decisions. The loader is still a read-only source builder with no endpoint, durable archive, download delivery or expiry worker.
+The notification projection is covered by tests for owner isolation and the allowlist. This adds the fourteenth owner-scoped collection to the export loader. It does not make the export complete: FairPlay cases, quiz-preview records, role/security collections, private payout data, provider payloads, quiz/question content and shared/platform-wide records remain excluded pending separate ownership and privacy decisions. The loader is still a read-only source builder with no endpoint, durable archive, download delivery or expiry worker.
+
+## 11.8 UPSHIFT Learn progress ownership, export and preflight
+
+The persisted Learn path stores one progress document per authenticated account and lesson in `upshift_learning_progress/{uid}_{lessonId}`. The authoritative owner field is `uid`; the document also records its own ID, stable lesson ID, curriculum version, status (`in_progress` or `completed`), start/completion timestamps and update timestamp. The backend derives the UID from the verified Firebase identity. Clients cannot submit or override the owner, status, timestamps or curriculum version.
+
+The account export source reads this collection with `where("uid", "==", authenticatedUid)`. The version-2 `learning.progress` projection is allowlisted to `id`, `lessonId`, `pathVersion`, `status`, `startedAtMs`, `completedAtMs` and `updatedAtMs`. Foreign-owner records and unrecognised fields are excluded. Static lesson content is authored in the application and is not duplicated in each user's export.
+
+Deletion preflight now performs a bounded, owner-scoped count of `upshift_learning_progress` records and reports `learningProgressRecordCount`. A failed query, incomplete page traversal or mismatched owner remains a review condition. This addition does not set `privateDataEnumerationComplete` or `complete` to true: the broader inventory and processor/retention review remain incomplete, and user-facing export delivery and account deletion remain disabled.
+
+Tests cover export owner isolation and field allowlisting, the preflight collection query and count, and emulator-level owner separation. Lesson completion is a self-reported progress signal only; it is not proof of mastery, qualification or independently verified capability. No deletion or erasure workflow is introduced by this increment.
+
