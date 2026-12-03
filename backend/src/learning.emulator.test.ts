@@ -67,6 +67,9 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(initial.body.summary.completed, 0);
   assert.equal(initial.body.lessons[0].progress, "not_started");
   assert.equal(initial.body.lessons[0].currentSlideIndex, 0);
+  assert.equal(initial.body.lessons[0].locked, false);
+  assert.equal(initial.body.lessons[1].locked, true);
+  assert.equal(initial.body.lessons[1].sections.length, 0);
 
   const catalog = await request(app).get("/v1/learn/catalog").set(auth(owner));
   assert.equal(catalog.status, 200);
@@ -77,6 +80,8 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(course.status, 200);
   assert.equal(course.body.modules.length, 2);
   assert.equal(course.body.modules[0].lessons[0].id, "find-a-real-problem");
+  assert.equal(course.body.modules[0].lessons[1].locked, true);
+  assert.equal(course.body.modules[0].lessons[1].sections.length, 0);
 
   const nullPayload = await request(app).post("/v1/learn/lessons/find-a-real-problem/start")
     .set(auth(owner)).set("Content-Type", "application/json").send("null");
@@ -96,6 +101,34 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(started.body.lesson.progress, "in_progress");
   assert.equal(typeof started.body.lesson.startedAtMs, "number");
   assert.equal(started.body.lesson.currentSlideIndex, 0);
+
+  // Simulate an older account that already has an in-progress later lesson from before sequential locks.
+  const legacyNextId = owner.uid + "_research-buyer-demand";
+  await adminDb.collection(progressCollection).doc(legacyNextId).set({
+    id: legacyNextId,
+    uid: owner.uid,
+    lessonId: "research-buyer-demand",
+    pathVersion: 1,
+    status: "in_progress",
+    startedAtMs: 150,
+    completedAtMs: null,
+    currentSlideIndex: 1,
+    updatedAtMs: 150,
+  });
+
+  const lockedStart = await request(app).post("/v1/learn/lessons/research-buyer-demand/start").set(auth(owner)).send({});
+  assert.equal(lockedStart.status, 409);
+  assert.equal(lockedStart.body.error.code, "LESSON_LOCKED");
+
+  const lockedSlide = await request(app).post("/v1/learn/lessons/research-buyer-demand/slide")
+    .set(auth(owner)).send({ currentSlideIndex: 0 });
+  assert.equal(lockedSlide.status, 409);
+  assert.equal(lockedSlide.body.error.code, "LESSON_LOCKED");
+
+  const lockedCompletion = await request(app).post("/v1/learn/lessons/research-buyer-demand/complete")
+    .set(auth(owner)).send({});
+  assert.equal(lockedCompletion.status, 409);
+  assert.equal(lockedCompletion.body.error.code, "LESSON_LOCKED");
 
   const invalidSlide = await request(app).post("/v1/learn/lessons/find-a-real-problem/slide")
     .set(auth(owner)).send({ currentSlideIndex: 3 });
@@ -119,6 +152,19 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(completed.body.lesson.progress, "completed");
   assert.equal(typeof completed.body.lesson.completedAtMs, "number");
 
+  const unlockedNext = await request(app).post("/v1/learn/lessons/research-buyer-demand/start")
+    .set(auth(owner)).send({});
+  assert.equal(unlockedNext.status, 200);
+  assert.equal(unlockedNext.body.lesson.progress, "in_progress");
+  assert.equal(unlockedNext.body.lesson.currentSlideIndex, 1);
+  assert.equal(unlockedNext.body.lesson.sections.length, 2);
+
+  const refreshedCourse = await request(app).get("/v1/learn/courses/turn-expertise-into-an-offer").set(auth(owner));
+  assert.equal(refreshedCourse.status, 200);
+  assert.equal(refreshedCourse.body.modules[0].lessons[1].locked, false);
+  assert.equal(refreshedCourse.body.modules[0].lessons[1].sections.length, 2);
+  assert.equal(refreshedCourse.body.modules[1].lessons[0].locked, true);
+
   const repeatedCompletion = await request(app).post("/v1/learn/lessons/find-a-real-problem/complete")
     .set(auth(owner)).send({});
   assert.equal(repeatedCompletion.status, 200);
@@ -128,7 +174,8 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(reloaded.body.summary.completed, 1);
   assert.equal(reloaded.body.lessons[0].progress, "completed");
   assert.equal(reloaded.body.lessons[0].currentSlideIndex, 1);
-  assert.equal(reloaded.body.lessons[1].progress, "not_started");
+  assert.equal(reloaded.body.lessons[1].progress, "in_progress");
+  assert.equal(reloaded.body.lessons[1].currentSlideIndex, 0);
 
   const stored = await adminDb.collection(progressCollection).doc(`${owner.uid}_find-a-real-problem`).get();
   assert.equal(stored.data()?.uid, owner.uid);
