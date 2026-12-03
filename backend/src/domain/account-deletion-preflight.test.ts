@@ -151,6 +151,14 @@ describe("account deletion preflight", () => {
     assert.ok(result.issues.some((issue) => issue.code === "PRIVATE_DATA_INVENTORY_INCOMPLETE"));
   });
 
+  it("requires a known owner-scoped Learn progress count", () => {
+    const evidence = clearEvidence();
+    evidence.inventory.learningProgressRecordCount = null;
+    const result = evaluateAccountDeletionPreflight(evidence);
+    assert.equal(result.status, "REVIEW_REQUIRED");
+    assert.ok(result.issues.some((issue) => issue.code === "PRIVATE_DATA_INVENTORY_INCOMPLETE"));
+  });
+
   it("rejects invalid negative or unsafe counts by requiring review", () => {
     const evidence = clearEvidence();
     evidence.participation.activeAttemptCount = -1;
