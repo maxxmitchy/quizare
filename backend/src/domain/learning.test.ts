@@ -12,7 +12,7 @@ import {
 test("UPSHIFT learning path has unique stable lesson identifiers and practical exercises", () => {
   const ids = UPSHIFT_LESSONS.map((lesson) => lesson.id);
   assert.equal(new Set(ids).size, ids.length);
-  assert.equal(ids.length, 5);
+  assert.equal(ids.length, 15);
   for (const lesson of UPSHIFT_LESSONS) {
     assert.ok(lesson.objective.length > 0);
     assert.ok(lesson.sections.length > 0);
