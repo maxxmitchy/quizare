@@ -301,7 +301,7 @@ export const BuildView: React.FC = () => {
       <section className="mb-7 rounded-2xl border border-[#172D29]/10 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6" aria-labelledby="private-portfolio-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A592A] dark:text-[#F3B76B]">Your work, brought together</p><h2 id="private-portfolio-title" className="mt-1.5 text-lg font-semibold text-[#172D29] dark:text-white">Professional portfolio</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-neutral-600 dark:text-neutral-400">A private record of completed learning, governed challenge results and work created in Build. Evidence keeps its original verification status.</p></div>
-          <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[10px] font-medium text-neutral-600 dark:bg-white/10 dark:text-neutral-300">Private to you</span>
+          <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[10px] font-medium text-neutral-600 dark:bg-white/10 dark:text-neutral-300">{portfolio?.sharing.enabled ? "Selected sections public" : "Private to you"}</span>
         </div>
         {portfolioError && <p role="alert" className="mt-3 text-xs text-red-700 dark:text-red-300">{portfolioError} <button type="button" onClick={() => void loadPortfolio()} className="font-semibold underline">Retry</button></p>}
         {portfolioLoading && <p role="status" className="mt-4 text-xs text-neutral-500">Assembling your saved work…</p>}
