@@ -637,6 +637,69 @@ export class AdvancementStore {
     return snapshot.data() as AdvancementAction;
   }
 
+  async linkFinalizedCompetitionResult(uid: string, actionId: string, quizId: string): Promise<AdvancementAction> {
+    assertUid(uid);
+    assertDocumentId(actionId, "action");
+    assertDocumentId(quizId, "competition");
+    const actionRef = this.actionRef(actionId);
+    const quizRef = this.db.collection("quizzes").doc(quizId);
+    const leaderboardRef = this.db.collection("leaderboards").doc(quizId);
+    const now = this.now();
+
+    await this.db.runTransaction(async (tx) => {
+      const [actionSnapshot, quizSnapshot, leaderboardSnapshot] = await Promise.all([
+        tx.get(actionRef), tx.get(quizRef), tx.get(leaderboardRef),
+      ]);
+      if (!actionSnapshot.exists || actionSnapshot.data()?.uid !== uid) {
+        throw new AdvancementStoreError("Action not found.", "ACTION_NOT_FOUND", 404);
+      }
+      const action = actionSnapshot.data() as AdvancementAction;
+      const evidence: EvidenceReference = {
+        sourceSystem: "quizare",
+        resourceType: "finalized_competition_result",
+        resourceId: quizId,
+        label: "Moderator-finalized competition result",
+        provenance: "system_recorded",
+      };
+      const alreadyLinked = action.completionEvidenceRefs.some((item) =>
+        item.sourceSystem === evidence.sourceSystem && item.resourceType === evidence.resourceType &&
+        item.resourceId === evidence.resourceId && item.provenance === "system_recorded",
+      );
+      if (action.status === "completed" && alreadyLinked) return;
+      if (action.actionType !== "challenge" || action.status !== "in_progress") {
+        throw new AdvancementStoreError("Only an in-progress challenge action can be completed with a competition result.", "CHALLENGE_ACTION_REQUIRED", 409);
+      }
+      const goalSnapshot = await tx.get(this.goalRef(action.goalId));
+      if (!goalSnapshot.exists || goalSnapshot.data()?.uid !== uid) {
+        throw new AdvancementStoreError("Goal not found.", "GOAL_NOT_FOUND", 404);
+      }
+      const goal = goalSnapshot.data() as AdvancementGoal;
+      if (goal.status !== "active" || goal.approvedPlanId !== action.planId) {
+        throw new AdvancementStoreError("This action belongs to a goal or plan that is no longer active.", "ACTION_PLAN_SUPERSEDED", 409);
+      }
+      const quiz = quizSnapshot.data();
+      const board = leaderboardSnapshot.data();
+      if (!quizSnapshot.exists || !leaderboardSnapshot.exists || quiz?.status !== "RESULTS_FINALIZED" ||
+          quiz?.challengeType === "REWARD" || board?.status !== "FINALIZED" || board?.quizId !== quizId) {
+        throw new AdvancementStoreError("Only a standard competition with moderator-finalized results can be linked.", "FINALIZED_RESULT_REQUIRED", 409);
+      }
+      const entries = Array.isArray(board.entries) ? board.entries as Array<Record<string, unknown>> : [];
+      const ownEntry = entries.find((entry) => entry.userId === uid);
+      if (!ownEntry || ownEntry.completionStatus !== "VERIFIED") {
+        throw new AdvancementStoreError("No verified finalized result for this account was found.", "OWN_RESULT_REQUIRED", 404);
+      }
+      tx.update(actionRef, {
+        status: "completed",
+        completedAtMs: now,
+        completionEvidenceRefs: [...action.completionEvidenceRefs, evidence],
+        updatedAtMs: now,
+      });
+    });
+
+    const snapshot = await actionRef.get();
+    return snapshot.data() as AdvancementAction;
+  }
+
   async getToday(uid: string): Promise<AdvancementToday> {
     assertUid(uid);
     const [profile, allActions] = await Promise.all([

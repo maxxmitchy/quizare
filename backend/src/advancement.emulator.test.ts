@@ -18,6 +18,7 @@ const advancementCollections = [
   "advancement_plans",
   "advancement_actions",
   "advancement_milestones",
+  "upshift_learning_progress",
 ];
 
 type Actor = { uid: string; email: string; password: string; token: string };
@@ -405,4 +406,42 @@ test("UPSHIFT Advancement API enforces ownership, goal concurrency, plan approva
   const latestDraftApproval = await request(app).post(`/v1/advancement/plans/${newestDraftPlan.body.plan.id}/approve`).set(auth(owner)).send({});
   assert.equal(latestDraftApproval.status, 200);
   assert.equal(latestDraftApproval.body.plan.approvalStatus, "approved");
+
+  // Only a moderator-finalized standard result belonging to this account is trusted.
+  const challengeActionRef = adminDb.collection("advancement_actions").doc();
+  const challengePlanId = newestDraftPlan.body.plan.id as string;
+  await challengeActionRef.set({
+    id: challengeActionRef.id, uid: owner.uid, goalId: goalIds[2], planId: challengePlanId,
+    planVersion: newestDraftPlan.body.plan.version, title: "Complete a governed challenge",
+    description: "Participate in a finalized QUIZARE competition.", actionType: "challenge",
+    status: "in_progress", completionEvidenceRefs: [], acceptedAtMs: Date.now(),
+    startedAtMs: Date.now(), completedAtMs: null, createdAtMs: Date.now(), updatedAtMs: Date.now(),
+  });
+  const quizId = `verified_competition_${suffix}`;
+  await adminDb.collection("quizzes").doc(quizId).set({
+    id: quizId, status: "RESULTS_FINALIZED", challengeType: "STANDARD",
+  });
+  await adminDb.collection("leaderboards").doc(quizId).set({
+    id: quizId, quizId, status: "FINALIZED",
+    entries: [{ userId: owner.uid, completionStatus: "VERIFIED", rank: 4 }],
+  });
+  const linkedCompetition = await request(app)
+    .post(`/v1/advancement/actions/${challengeActionRef.id}/complete-competition/${quizId}`)
+    .set(auth(owner)).send({});
+  assert.equal(linkedCompetition.status, 200);
+  assert.equal(linkedCompetition.body.action.status, "completed");
+  assert.equal(linkedCompetition.body.action.completionEvidenceRefs[0].sourceSystem, "quizare");
+  assert.equal(linkedCompetition.body.action.completionEvidenceRefs[0].resourceType, "finalized_competition_result");
+  assert.equal(linkedCompetition.body.action.completionEvidenceRefs[0].provenance, "system_recorded");
+
+  const repeatedCompetitionLink = await request(app)
+    .post(`/v1/advancement/actions/${challengeActionRef.id}/complete-competition/${quizId}`)
+    .set(auth(owner)).send({});
+  assert.equal(repeatedCompetitionLink.status, 200);
+  assert.equal(repeatedCompetitionLink.body.action.completionEvidenceRefs.length, 1);
+
+  const crossUserCompetitionLink = await request(app)
+    .post(`/v1/advancement/actions/${challengeActionRef.id}/complete-competition/${quizId}`)
+    .set(auth(other)).send({});
+  assert.equal(crossUserCompetitionLink.status, 404);
 });

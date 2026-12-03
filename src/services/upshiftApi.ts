@@ -209,6 +209,13 @@ export async function linkCompletedLearningLesson(actionId: string, lessonId: st
   )).action;
 }
 
+export async function linkFinalizedCompetitionResult(actionId: string, quizId: string): Promise<AdvancementAction> {
+  return (await request<{ action: AdvancementAction }>(
+    `/v1/advancement/actions/${encodeURIComponent(actionId)}/complete-competition/${encodeURIComponent(quizId)}`,
+    { method: "POST", body: "{}" },
+  )).action;
+}
+
 export async function fetchAdvancementGoals(): Promise<AdvancementGoal[]> {
   return (await request<{ goals: AdvancementGoal[] }>("/v1/advancement/goals")).goals;
 }

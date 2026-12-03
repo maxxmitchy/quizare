@@ -3613,3 +3613,51 @@ UPSHIFT now has a server-authoritative path for connecting completed learning to
 The Today workspace now presents an account-owned completed-lesson selector for in-progress learning actions. It explains the evidence boundary and provides an explicit link action. No lesson progress is created or changed by linking, and no client-supplied evidence can upgrade its own provenance.
 
 Emulator coverage exercises incomplete lesson rejection, cross-user action isolation, successful trusted linking, provenance, and duplicate-link idempotency. Full Quality Gate and Playwright/Full CI verification must pass on the latest `main` SHA before this increment is considered complete.
+
+
+## 32.39 — UPSHIFT Professional Journey coordinated release (3 December 2026)
+
+**Delivery mode:** direct commits to `main`; no feature branches or pull requests.  
+**Baseline:** `954b41a863749668e5c9778781fb4049f308e429`.
+
+The accepted six-workstream sequence is retained:
+
+1. Competition → Advancement evidence.
+2. Complete Build and portfolio.
+3. Unified professional profile.
+4. Expand Learning Library.
+5. Contextual Coach.
+6. Community and collaboration.
+
+### 32.39.1 Competition → Advancement evidence
+
+A trusted linking endpoint connects a user's in-progress `challenge` action to a standard QUIZARE competition result only when the action belongs to the authenticated account, its goal is active and its plan remains approved, the competition is `RESULTS_FINALIZED`, a matching `FINALIZED` leaderboard exists, the competition is not a Reward Challenge, and that leaderboard contains the account's own `VERIFIED` entry.
+
+Evidence is recorded as `sourceSystem: quizare`, `resourceType: finalized_competition_result`, `provenance: system_recorded`. Repeated linking is idempotent. Attempts, provisional scores, unreviewed results, another participant's rank and Reward Challenge claims are not accepted.
+
+API: `POST /v1/advancement/actions/:actionId/complete-competition/:quizId`.
+
+### 32.39.2 Workstream delivery ledger
+
+| Workstream | Existing foundation | Status and remaining acceptance gate |
+|---|---|---|
+| Competition → Advancement | Governed results, moderator verification, finalized standard leaderboards, separate Reward Challenge winner confirmation | Trusted finalized-result link added; emulator coverage and CI must pass on the release SHA. |
+| Build and portfolio | Owner-scoped opportunities, research, append-only offer versions, private sample metadata, self-review, market tests and user-reported feedback | Existing workflow is usable; secure object upload/download, malware/content handling, artifact lifecycle and independent peer-review identity remain blockers before claiming a complete portfolio. |
+| Unified professional profile | Advancement profile, goals, plans, actions, milestones and provenance-aware evidence references | Complete shareable profile, visibility controls, export and verified-capability review remain outstanding. |
+| Learning Library | Typed course/module/lesson catalogue, persisted progress, reader and prerequisites | Current published catalogue remains a starter library. Content authoring/versioning, more reviewed courses, cross-course navigation and explainable recommendations remain outstanding. |
+| Contextual Coach | Coach shell and model-provider boundary | No simulated chat. Context assembly, owner isolation, provenance, evaluation, consent, retention and approval-before-mutation are required before enabling a live coach. |
+| Community and collaboration | Existing QUIZARE challenge participation and governance | Discussions, visibility controls, moderation, reporting, peer review and collaboration workflows remain to be implemented. |
+
+### 32.39.3 Product and evidence safeguards
+
+- `system_recorded`, `user_reported` and `independently_verified` remain distinct. Self-review and user feedback are not independent verification.
+- A competition result is evidence of a verified QUIZARE outcome, not a licence, qualification, regulatory standing or accredited CPD credit.
+- User-reported market response is not independently verified demand, revenue or income.
+- Reward Challenges must not be inferred from standard leaderboard finalization.
+- Shareable portfolios must not expose private opportunity notes, customer information, uploaded files, moderation records or third-party data by default.
+- Coach recommendations must explain their source context and ask before changing goals, plans, actions or published material.
+- Account export/deletion, retention schedules, processor inventory, file lifecycle and production privacy/legal gates remain release requirements.
+
+### 32.39.4 Verification record
+
+The baseline `954b41a863749668e5c9778781fb4049f308e429` had both Quality Gate and Full CI green. The new endpoint and emulator coverage require a fresh run; no green status is claimed until the new commit's workflows complete successfully.
