@@ -69,7 +69,7 @@ export class CloudflareR2PrivateObjectStorage implements PrivateObjectStorage {
 
     const canonicalHeaders = Object.entries(headers)
       .map(([name, value]) => [name.toLowerCase(), value.trim().replace(/\s+/g, " ")] as const)
-      .sort(([a], [b]) => a.localeCompare(b));
+      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
     const signedHeaders = ["host", ...canonicalHeaders.map(([name]) => name)].join(";");
     const canonicalHeaderBlock = [
       ["host", url.host] as const,
