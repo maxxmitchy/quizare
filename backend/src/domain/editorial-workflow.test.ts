@@ -91,3 +91,15 @@ test("submitted workflow cannot be edited or resubmitted before review", () => {
   assert.throws(() => createEditorialVersion(submitted, "editor-1", 12), /editable draft/i);
   assert.throws(() => submitEditorialVersion(submitted, version, 12), /cannot be submitted/i);
 });
+
+
+test("editorial drafts are owner-bound and returned revisions become editable without reusing a version", async () => {
+  const { createEditorialWorkflow, updateEditorialDraft } = await import("./editorial-workflow.js");
+  const draft = createEditorialWorkflow(course, "editor-1", 1);
+  assert.equal(draft.status, "draft");
+  assert.throws(() => updateEditorialDraft(draft, "other-editor", course, 2), /assigned editor/i);
+  assert.throws(() => updateEditorialDraft(draft, "editor-1", { ...course, id: "different-course" }, 2), /cannot change its course ID/i);
+  const updated = updateEditorialDraft(draft, "editor-1", { ...course, title: "Updated title" }, 3);
+  assert.equal(updated.currentDraft.title, "Updated title");
+  assert.equal(updated.updatedAtMs, 3);
+});

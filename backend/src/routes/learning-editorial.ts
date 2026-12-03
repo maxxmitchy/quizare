@@ -3,7 +3,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { EditorialStore, EditorialStoreError } from "../repositories/editorial-store.js";
 import { adminDb } from "../firebase.js";
-import type { EditorialDecision, EditorialWorkflow } from "../domain/editorial-workflow.js";
+import { EditorialWorkflowError, type EditorialDecision, type EditorialWorkflow } from "../domain/editorial-workflow.js";
 
 export const learningEditorialRouter = Router();
 learningEditorialRouter.use(requireAuth, requireVerifiedEmail);
@@ -17,6 +17,7 @@ const fail = (res: import("express").Response, status: number, code: string, mes
   res.status(status).json({ error: { code, message } });
 
 function handleError(error: unknown, next: import("express").NextFunction) {
+  if (error instanceof EditorialWorkflowError) return { status: error.status, code: error.code, message: error.message };
   if (error instanceof EditorialStoreError) {
     return { status: error.status, code: error.code, message: error.message };
   }
