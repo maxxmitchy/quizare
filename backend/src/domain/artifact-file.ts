@@ -58,7 +58,7 @@ export function sanitizeArtifactFileName(value: unknown): string | null {
     .replace(/[\u0000-\u001f\u007f]/g, "")
     .replace(/[^A-Za-z0-9._() -]/g, "_")
     .replace(/\s+/g, " ")
-    .replace(/^\\.+/, "")
+    .replace(/^\.+/, "")
     .slice(0, 120)
     .trim();
   if (!safe || safe === "." || safe === "..") return null;
