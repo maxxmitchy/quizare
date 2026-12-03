@@ -22,6 +22,7 @@ async function createActor(
     displayName: "UPSHIFT Learn Test User",
     handle: `upshift_learn_${suffix}`,
     bio: "",
+    phoneNumber: "+2348012345678",
     quizzesPlayed: 0,
     quizzesWon: 0,
     suspended: false,
