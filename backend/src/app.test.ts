@@ -145,6 +145,7 @@ describe("QUIZARE API foundation", () => {
   it("protects the persisted Learn path and lesson transitions with Firebase authentication", async () => {
     const responses = await Promise.all([
       request(app).get("/v1/learn/path"),
+      request(app).get("/v1/learn/recommendations"),
       request(app).post("/v1/learn/lessons/find-a-real-problem/start").send({}),
       request(app).post("/v1/learn/lessons/find-a-real-problem/complete").send({}),
       request(app).get("/v1/learn/lessons/find-a-real-problem/feedback"),
