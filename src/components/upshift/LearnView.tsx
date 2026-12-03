@@ -236,6 +236,7 @@ export const LearnView: React.FC = () => {
           setLessonIntroOpen(true);
           setScreen("reader");
           window.scrollTo({ top: 0, behavior: "instant" });
+          void loadCatalog();
         } catch {
           setLessonIntroOpen(false);
           setScreen("course");
