@@ -91,6 +91,7 @@ const ownedCollections: readonly OwnedCollection[] = [
   { sourceKey: "activity", collection: "audit_logs", ownerField: "actorId" },
   { sourceKey: "disputes", collection: "reward_disputes", ownerField: "submittedBy" },
   { sourceKey: "notifications", collection: "notifications", ownerField: "userId" },
+  { sourceKey: "learningProgress", collection: "upshift_learning_progress", ownerField: "uid" },
   { sourceKey: "opportunities", collection: "upshift_opportunities", ownerField: "uid" },
   { sourceKey: "opportunityResearch", collection: "upshift_research_evidence", ownerField: "uid" },
   { sourceKey: "opportunityOffers", collection: "upshift_offer_versions", ownerField: "uid" },

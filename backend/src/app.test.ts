@@ -122,6 +122,15 @@ describe("QUIZARE API foundation", () => {
     assert.ok(responses.every((response) => response.status === 401));
   });
 
+  it("protects the persisted Learn path and lesson transitions with Firebase authentication", async () => {
+    const responses = await Promise.all([
+      request(app).get("/v1/learn/path"),
+      request(app).post("/v1/learn/lessons/find-a-real-problem/start").send({}),
+      request(app).post("/v1/learn/lessons/find-a-real-problem/complete").send({}),
+    ]);
+    assert.ok(responses.every((response) => response.status === 401));
+  });
+
   it("protects question repository reads, contributions, imports and review decisions with verified authentication", async () => {
     const list = await request(app).get("/v1/question-bank");
     const submit = await request(app).post("/v1/question-bank").send({});
