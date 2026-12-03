@@ -138,6 +138,7 @@ export type LearningProgressRecord = {
   status: Exclude<LearningProgressStatus, "not_started">;
   startedAtMs: number;
   completedAtMs: number | null;
+  currentSlideIndex?: number;
   updatedAtMs: number;
 };
 
@@ -145,6 +146,7 @@ export type LearningLessonWithProgress = LearningLesson & {
   progress: LearningProgressStatus;
   startedAtMs: number | null;
   completedAtMs: number | null;
+  currentSlideIndex: number;
 };
 
 export function getLearningLesson(lessonId: string): LearningLesson | null {
@@ -171,6 +173,7 @@ export function projectLearningPath(
       progress: progress?.status ?? "not_started",
       startedAtMs: progress?.startedAtMs ?? null,
       completedAtMs: progress?.completedAtMs ?? null,
+      currentSlideIndex: progress?.currentSlideIndex ?? 0,
     };
   });
 }
