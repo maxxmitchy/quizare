@@ -99,6 +99,7 @@ const ownedCollections: readonly OwnedCollection[] = [
   { sourceKey: "opportunityReviews", collection: "upshift_artifact_reviews", ownerField: "uid" },
   { sourceKey: "opportunityMarketTests", collection: "upshift_market_tests", ownerField: "uid" },
   { sourceKey: "opportunityFeedback", collection: "upshift_market_feedback", ownerField: "uid" },
+  { sourceKey: "opportunityFiles", collection: "upshift_artifact_files", ownerField: "ownerUid" },
   { sourceKey: "peerReviewAssignmentsOwned", collection: "upshift_peer_review_assignments", ownerField: "ownerUid" },
   { sourceKey: "peerReviewAssignmentsReceived", collection: "upshift_peer_review_assignments", ownerField: "reviewerUid" },
   { sourceKey: "peerReviewSubmissionsOwned", collection: "upshift_peer_review_submissions", ownerField: "ownerUid" },
