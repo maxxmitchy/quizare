@@ -4,6 +4,7 @@ import { LEARNING_PATH_VERSION, projectLearningPath } from "./learning.js";
 import {
   getPublishedCourse,
   getPreviousLessonId,
+  getCoursePrerequisiteLessonIds,
   projectLearningCatalog,
   projectLearningCourse,
   UPSHIFT_COURSES,
@@ -17,6 +18,10 @@ test("published curriculum has stable hierarchy, valid lesson references and use
   assert.ok(course);
   assert.equal(course.modules.length, 2);
   assert.equal(course.modules.reduce((count, module) => count + module.lessonIds.length, 0), 5);
+  assert.equal(UPSHIFT_COURSES.length, 3);
+  assert.deepEqual(getCoursePrerequisiteLessonIds("define-a-bounded-engagement"), [
+    "find-a-real-problem", "research-buyer-demand", "scope-a-clear-offer", "make-proof-before-promises", "run-a-responsible-market-test"
+  ]);
   assert.equal(getPublishedCourse("draft-or-missing"), null);
 });
 
@@ -32,7 +37,7 @@ test("catalogue projection calculates course progress and next lesson from persi
     updatedAtMs: 20
   }]);
   const catalog = projectLearningCatalog(path);
-  assert.equal(catalog.length, 1);
+  assert.equal(catalog.length, 3);
   assert.deepEqual(catalog[0]?.progress, {
     totalLessons: 5,
     completedLessons: 1,
@@ -68,4 +73,14 @@ test("published lesson order exposes only the immediately preceding prerequisite
   assert.equal(getPreviousLessonId("research-buyer-demand"), "find-a-real-problem");
   assert.equal(getPreviousLessonId("scope-a-clear-offer"), "research-buyer-demand");
   assert.equal(getPreviousLessonId("missing-lesson"), null);
+});
+
+
+test("the published course sequence declares prerequisites and unique lesson ownership", () => {
+  const allLessonIds = UPSHIFT_COURSES.flatMap((course) => course.modules.flatMap((module) => module.lessonIds));
+  assert.equal(allLessonIds.length, 15);
+  assert.equal(new Set(allLessonIds).size, allLessonIds.length);
+  assert.deepEqual(UPSHIFT_COURSES[1]?.prerequisiteCourseIds, ["turn-expertise-into-an-offer"]);
+  assert.deepEqual(UPSHIFT_COURSES[2]?.prerequisiteCourseIds, ["deliver-a-reliable-advisory-sprint"]);
+  assert.equal(getCoursePrerequisiteLessonIds("present-findings-clearly").length, 5);
 });
