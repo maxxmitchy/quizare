@@ -86,6 +86,24 @@ learningRouter.get("/path", async (req, res, next) => {
   }
 });
 
+learningRouter.get("/lessons/:lessonId/feedback", async (req, res, next) => {
+  try {
+    const feedback = await store.getFeedback(req.firebaseUser!.uid, req.params.lessonId);
+    return res.status(200).json({ feedback });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+learningRouter.post("/lessons/:lessonId/feedback", async (req, res, next) => {
+  try {
+    const feedback = await store.submitFeedback(req.firebaseUser!.uid, req.params.lessonId, req.body);
+    return res.status(200).json({ feedback });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 learningRouter.post("/lessons/:lessonId/start", async (req, res, next) => {
   try {
     if (req.body !== undefined && (req.body === null || typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length > 0)) {
