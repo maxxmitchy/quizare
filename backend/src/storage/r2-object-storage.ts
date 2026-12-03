@@ -74,7 +74,7 @@ export class CloudflareR2PrivateObjectStorage implements PrivateObjectStorage {
     const canonicalHeaderBlock = [
       ["host", url.host] as const,
       ...canonicalHeaders,
-    ].sort(([a], [b]) => a.localeCompare(b)).map(([name, value]) => `${name}:${value}\n`).join("");
+    ].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([name, value]) => `${name}:${value}\n`).join("");
     const canonicalRequest = [method, url.pathname, url.searchParams.toString()].join("\n")
       + "\n" + canonicalHeaderBlock + signedHeaders + "\n" + payloadHash;
     const scope = `${dateStamp}/auto/s3/aws4_request`;
@@ -120,12 +120,12 @@ export class CloudflareR2PrivateObjectStorage implements PrivateObjectStorage {
   }
 
   async putObject(input: PutPrivateObjectInput): Promise<StoredObjectMetadata> {
-    const digest = checksumHex(input.checksumSha256);
+    checksumHex(input.checksumSha256);
     const response = await this.request("PUT", input.key, input);
     if (!response) throw new Error("Cloudflare R2 did not confirm the object upload.");
     const stored = await this.headObject(input.key);
     if (!stored || stored.contentLength !== input.contentLength || stored.contentType !== input.contentType
-      || stored.checksumSha256 !== input.checksumSha256 || digest.length !== 64) {
+      || stored.checksumSha256 !== input.checksumSha256) {
       await this.deleteObject(input.key);
       throw new Error("Stored R2 artifact metadata did not match the verified upload.");
     }
