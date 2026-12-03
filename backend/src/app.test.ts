@@ -147,6 +147,8 @@ describe("QUIZARE API foundation", () => {
       request(app).get("/v1/learn/path"),
       request(app).post("/v1/learn/lessons/find-a-real-problem/start").send({}),
       request(app).post("/v1/learn/lessons/find-a-real-problem/complete").send({}),
+      request(app).get("/v1/learn/lessons/find-a-real-problem/feedback"),
+      request(app).post("/v1/learn/lessons/find-a-real-problem/feedback").send({ rating: 5 }),
     ]);
     assert.ok(responses.every((response) => response.status === 401));
   });
