@@ -139,17 +139,17 @@ export const TodayView: React.FC = () => {
             {today.profile && <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[10px] font-medium text-neutral-500 dark:bg-white/5 dark:text-neutral-400">Context {today.profile.profileCompleteness}% complete</span>}
           </div>
           <div className="mt-4 grid gap-2 sm:grid-cols-3">
-            <button type="button" onClick={() => navigate("build")} className="group flex min-h-[88px] items-center gap-3 rounded-xl bg-[#F3B76B] px-3.5 py-3 text-left text-[#172D29] transition hover:bg-[#F8C987]">
+            <button type="button" onClick={() => navigate("build")} className="group flex min-h-[72px] items-center gap-3 rounded-xl bg-[#F3B76B] px-3.5 py-2.5 text-left text-[#172D29] transition hover:bg-[#F8C987]">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#172D29]/[0.08]"><Compass className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1"><span className="block text-xs font-bold">Set a direction</span><span className="mt-0.5 block text-[11px] leading-4 text-[#172D29]/75">Choose a goal worth working on</span></span>
               <ArrowRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" />
             </button>
-            <button type="button" onClick={() => navigate("learn")} className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-neutral-200 px-3.5 py-3 text-left transition hover:border-[#B7834B]/50 hover:bg-[#FAF8F4] dark:border-white/10 dark:hover:bg-white/[0.04]">
+            <button type="button" onClick={() => navigate("learn")} className="group flex min-h-[72px] items-center gap-3 rounded-xl border border-neutral-200 px-3.5 py-2.5 text-left transition hover:border-[#B7834B]/50 hover:bg-[#FAF8F4] dark:border-white/10 dark:hover:bg-white/[0.04]">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#9A672F]/10 text-[#9A672F] dark:text-[#F3B76B]"><BookOpen className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1"><span className="block text-xs font-bold text-[#172D29] dark:text-white">Learn something useful</span><span className="mt-0.5 block text-[11px] leading-4 text-neutral-500 dark:text-neutral-400">Build knowledge at your own pace</span></span>
               <ArrowRight className="h-4 w-4 shrink-0 text-neutral-400 transition group-hover:translate-x-0.5" />
             </button>
-            <button type="button" onClick={() => navigate("discover")} className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-neutral-200 px-3.5 py-3 text-left transition hover:border-[#B7834B]/50 hover:bg-[#FAF8F4] dark:border-white/10 dark:hover:bg-white/[0.04]">
+            <button type="button" onClick={() => navigate("discover")} className="group flex min-h-[72px] items-center gap-3 rounded-xl border border-neutral-200 px-3.5 py-2.5 text-left transition hover:border-[#B7834B]/50 hover:bg-[#FAF8F4] dark:border-white/10 dark:hover:bg-white/[0.04]">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#9A672F]/10 text-[#9A672F] dark:text-[#F3B76B]"><Trophy className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1"><span className="block text-xs font-bold text-[#172D29] dark:text-white">Test your knowledge</span><span className="mt-0.5 block text-[11px] leading-4 text-neutral-500 dark:text-neutral-400">Explore an available challenge</span></span>
               <ArrowRight className="h-4 w-4 shrink-0 text-neutral-400 transition group-hover:translate-x-0.5" />
