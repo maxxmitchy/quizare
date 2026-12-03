@@ -122,6 +122,17 @@ describe("QUIZARE API foundation", () => {
     assert.ok(responses.every((response) => response.status === 401));
   });
 
+  it("protects UPSHIFT artifact file listing, upload, download and deletion with Firebase authentication", async () => {
+    const responses = await Promise.all([
+      request(app).get("/v1/upshift/files/opportunities/opportunity_test/artifacts/artifact_test/files"),
+      request(app).post("/v1/upshift/files/opportunities/opportunity_test/artifacts/artifact_test/files")
+        .set("Content-Type", "application/pdf").set("X-File-Name", "evidence.pdf").send(Buffer.from("private")),
+      request(app).get("/v1/upshift/files/opportunities/opportunity_test/artifacts/artifact_test/files/file_test"),
+      request(app).delete("/v1/upshift/files/opportunities/opportunity_test/artifacts/artifact_test/files/file_test"),
+    ]);
+    assert.ok(responses.every((response) => response.status === 401));
+  });
+
   it("protects the persisted Learn path and lesson transitions with Firebase authentication", async () => {
     const responses = await Promise.all([
       request(app).get("/v1/learn/path"),
