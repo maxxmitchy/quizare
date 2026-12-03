@@ -128,6 +128,18 @@ export function getPublishedCourse(courseId: string): LearningCourse | null {
   return UPSHIFT_COURSES.find((course) => course.id === courseId && course.status === "published") ?? null;
 }
 
+/** Returns the immediately preceding lesson in the published course sequence. */
+export function getPreviousLessonId(lessonId: string): string | null {
+  for (const course of UPSHIFT_COURSES) {
+    if (course.status !== "published") continue;
+    const orderedLessonIds = course.modules.flatMap((module) => module.lessonIds);
+    const index = orderedLessonIds.indexOf(lessonId);
+    if (index > 0) return orderedLessonIds[index - 1] ?? null;
+    if (index === 0) return null;
+  }
+  return null;
+}
+
 export function projectLearningCourse(
   course: LearningCourse,
   lessonProgress: readonly LearningLessonWithProgress[],
