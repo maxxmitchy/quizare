@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.41  
+**Version:** 1.8.42  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3873,3 +3873,12 @@ Account export is schema version 6 and includes an allowlisted nested feedback p
 The recommendation endpoint returns up to three published courses with a reason and machine-readable signals. Ranking considers in-progress learning, completed prerequisites, profile interests/ambitions and the learner's most recent follow-up preference. The library treats recommendations as suggestions; it continues to display all courses and does not lock access based on recommendation score. This is deterministic and explainable, not an AI decision or guarantee of learning outcomes.
 
 Still outstanding for Workstream 4: editorial authoring and immutable content versions, editor/reviewer separation, source/citation requirements, content approval/publishing lifecycle, more reviewed course content, and aggregate feedback reporting with appropriate access and anonymisation. Feedback is currently private to the learner; no editor analytics/reporting view is enabled.
+
+
+### 32.52 Learning editorial governance — domain foundation — 4 December 2026
+
+**Status: domain validation and workflow state-machine foundation added; no editorial API or learner-facing publication enabled.**
+
+A typed editorial content model now validates course metadata, measurable outcomes, module/lesson relationships, practical exercises and dated HTTPS sources for every lesson. Canonical SHA-256 content hashes identify exact snapshots. The workflow models draft, in-review, changes-requested, approved and published states. The author cannot review their own content; the exact submitted version must be approved; publication must be performed by a third identity separate from both author and reviewer. A changes-requested revision must be submitted as a new version.
+
+This is intentionally a foundation only. Do not describe the editor workspace, persistence, immutable Firestore enforcement, reviewer interface, publication integration, expanded course catalogue or aggregated feedback reporting as complete until their routes, screens, owner/role authorization, account export/deletion handling, emulator tests and desktop/tablet/mobile journeys are implemented and verified.
