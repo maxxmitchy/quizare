@@ -56,7 +56,7 @@ const progressForModules = (modules: LearningCourseModule[]) => {
 };
 
 export const LearnView: React.FC = () => {
-  const { currentUser, setAuthModalOpen, navigate } = useQuizare();
+  const { currentUser, authReady, setAuthModalOpen } = useQuizare();
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
   const [courseResponse, setCourseResponse] = useState<CourseResponse | null>(null);
   const [screen, setScreen] = useState<Screen>("library");
@@ -232,6 +232,36 @@ export const LearnView: React.FC = () => {
     const next = lessons.find((lesson) => lesson.progress !== "completed") ?? lessons[0];
     if (next) void openLesson(next);
   };
+
+  // Firebase restores the persisted session asynchronously. Do not interpret
+  // the initial null user as a signed-out visitor until authReady is true.
+  if (!authReady) {
+    return (
+      <main
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+        className="mx-auto w-full max-w-[1180px] px-4 pb-12 pt-8 sm:px-6 sm:pt-10"
+      >
+        <header className="max-w-3xl">
+          <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · LEARN</p>
+          <div className="mt-3 h-8 w-3/4 max-w-[360px] animate-pulse rounded-lg bg-neutral-200 dark:bg-white/10" />
+          <div className="mt-3 h-4 w-full max-w-[520px] animate-pulse rounded bg-neutral-100 dark:bg-white/5" />
+          <div className="mt-2 h-4 w-2/3 max-w-[360px] animate-pulse rounded bg-neutral-100 dark:bg-white/5" />
+        </header>
+        <section className="mt-8 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6">
+          <div className="h-1.5 animate-pulse rounded-full bg-neutral-100 dark:bg-white/10" />
+          <div className="mt-5 h-5 w-28 animate-pulse rounded-full bg-neutral-100 dark:bg-white/10" />
+          <div className="mt-5 h-6 w-4/5 animate-pulse rounded bg-neutral-100 dark:bg-white/10" />
+          <div className="mt-3 h-4 w-full animate-pulse rounded bg-neutral-100 dark:bg-white/5" />
+          <div className="mt-2 h-4 w-3/4 animate-pulse rounded bg-neutral-100 dark:bg-white/5" />
+          <div className="mt-8 h-2 animate-pulse rounded-full bg-neutral-100 dark:bg-white/10" />
+          <div className="mt-5 h-11 animate-pulse rounded-xl bg-neutral-100 dark:bg-white/10" />
+        </section>
+        <span className="sr-only">Restoring your session and preparing your learning library…</span>
+      </main>
+    );
+  }
 
   if (!currentUser) {
     return (
