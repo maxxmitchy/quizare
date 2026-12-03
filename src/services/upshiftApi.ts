@@ -223,3 +223,43 @@ export async function fetchAdvancementPlans(goalId: string): Promise<Advancement
     `/v1/advancement/goals/${encodeURIComponent(goalId)}/plans`,
   )).plans;
 }
+
+
+export type LearningProgressStatus = "not_started" | "in_progress" | "completed";
+
+export interface LearningLesson {
+  id: string;
+  title: string;
+  summary: string;
+  estimatedMinutes: number;
+  objective: string;
+  sections: Array<{ heading: string; body: string; takeaways: string[] }>;
+  exercise: { prompt: string; deliverable: string };
+  progress: LearningProgressStatus;
+  startedAtMs: number | null;
+  completedAtMs: number | null;
+}
+
+export interface LearningPath {
+  pathVersion: number;
+  lessons: LearningLesson[];
+  summary: { total: number; completed: number; inProgress: number };
+}
+
+export async function fetchLearningPath(): Promise<LearningPath> {
+  return request<LearningPath>("/v1/learn/path");
+}
+
+export async function startLearningLesson(lessonId: string): Promise<LearningLesson> {
+  return (await request<{ lesson: LearningLesson }>(
+    `/v1/learn/lessons/${encodeURIComponent(lessonId)}/start`,
+    { method: "POST", body: "{}" },
+  )).lesson;
+}
+
+export async function completeLearningLesson(lessonId: string): Promise<LearningLesson> {
+  return (await request<{ lesson: LearningLesson }>(
+    `/v1/learn/lessons/${encodeURIComponent(lessonId)}/complete`,
+    { method: "POST", body: "{}" },
+  )).lesson;
+}
