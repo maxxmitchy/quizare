@@ -3235,3 +3235,8 @@ The path is authored and fixed, not personalised by AI. Completion is self-repor
 ### 32.18 PR #15 browser-test correction — 3 December 2026
 
 The first full CI run for persisted Learn passed the TypeScript, unit, security and build job (and the separate Quality Gate), but the Playwright job reported three failures in the new authenticated Learn journey. All three failures had the same cause: `e2e/upshift-learning.spec.ts` called `randomUUID()` without importing it from `node:crypto`. The remaining 55 browser tests passed (2 skipped). The test file now imports `randomUUID` explicitly. This was a test-fixture runtime error; it did not demonstrate a failure in the persisted Learn application flow. Full CI and Quality Gate must be rerun against the corrected head before merge.
+
+
+### 32.19 Canonical-question browser fixture cleanup
+
+The role-acceptance browser test creates a canonical master question and supporting taxonomy records to exercise governance review. Its teardown now captures the created question ID and content fingerprint, deletes the question's version, answer-key and review subcollections, removes associated review audit records and fingerprint index, and deletes the test-created taxonomy records. This is a narrowly scoped port of the unique cleanup improvement from historical PR #3. It intentionally does not import that PR's stale Advancement selectors, workflow changes or unrelated application edits. Verification is required on the resulting branch before integration.
