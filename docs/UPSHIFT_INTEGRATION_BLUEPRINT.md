@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.28  
+**Version:** 1.8.29  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3526,3 +3526,18 @@ The lesson reader now has a cleaner entry sequence and less duplicated course-le
 4. **Resume behavior is preserved.** Reopening an in-progress lesson shows the introduction modal again, then resumes at the saved slide after Start lesson. The intro is not shown when moving between slides. Existing lesson start, slide save, completion and owner-scoped persistence flows remain unchanged.
 
 Browser coverage now checks the intro dialog and objective, Start lesson transition, absence of the course progress bar within the reader, and intro → resume at the persisted slide. Course/library progress display must remain present in their own views.
+
+
+### 32.33 Browser-suite failures triage and mobile navigation fixture correction — 3 December 2026
+
+**Status:** Test corrections committed to `main`; fresh CI verification pending.
+
+The Full CI run associated with the Learn reader changes completed core checks successfully: infrastructure validation, frontend lint/unit tests, Firestore rules lint/tests, authorization tests, recovery drill, frontend/backend typecheck and both production builds passed. The full Playwright suite reported 55 passed and 6 failed across Chromium desktop/tablet/mobile projects.
+
+Log inspection showed the six failures were two mobile-navigation journeys repeated across the three browser projects:
+- The Learn reader journey's shared sign-in helper assumed the mobile menu button always retained the accessible name “Open navigation menu”. The navigation can already be open after the sign-in transition, so that exact-name lookup timed out before the lesson journey ran.
+- The mobile breadcrumb journey attempted to click Learn directly while the mobile navigation drawer was closed. The destination exists inside the drawer and must be selected after opening it.
+
+The browser fixtures now locate the menu toggle using its stable navigation-menu accessible name, inspect whether the mobile navigation is already visible before toggling it, and select Learn from the visible mobile navigation. The lesson duration assertion is data-driven (`N min lesson`) rather than hardcoding the current seed duration. No production navigation behavior or user-facing application code was changed in this test correction.
+
+Next verification must rerun Quality Gate and Full CI against the latest `main` head, confirm the lesson intro modal/resume assertions actually execute, and inspect any remaining Playwright failures rather than treating the prior 55-pass run as a pass.
