@@ -62,6 +62,10 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
     { id: "notification-1", data: { userId: "user-1", title: "Competition updated", body: "New questions are available.", read: false } },
     { id: "notification-foreign", data: { userId: "user-2", title: "Not yours" } },
   ]);
+  reader.collections.set("upshift_learning_progress", [
+    { id: "user-1_find-a-real-problem", data: { uid: "user-1", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed" } },
+    { id: "user-2_find-a-real-problem", data: { uid: "user-2", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed" } },
+  ]);
 
   const store = new AccountDataExportStore(reader, { pageSize: 2, maxPagesPerCollection: 3 });
   const source = await store.load("user-1", { uid: "user-1", email: "member@example.test" });
@@ -73,7 +77,9 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   assert.equal(source.answers?.[0]?.id, "answer-1");
   assert.equal(source.disputes?.[0]?.id, "dispute-1");
   assert.equal(source.notifications?.[0]?.id, "notification-1");
-  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 13);
+  assert.equal(source.learningProgress?.length, 1);
+  assert.equal(source.learningProgress?.[0]?.id, "user-1_find-a-real-problem");
+  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 14);
   assert.deepEqual(reader.calls.find((call) => call.collection === "quiz_answers"), {
     collection: "quiz_answers", ownerField: "userId", uid: "user-1",
   });
@@ -82,6 +88,9 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   });
   assert.deepEqual(reader.calls.find((call) => call.collection === "notifications"), {
     collection: "notifications", ownerField: "userId", uid: "user-1",
+  });
+  assert.deepEqual(reader.calls.find((call) => call.collection === "upshift_learning_progress"), {
+    collection: "upshift_learning_progress", ownerField: "uid", uid: "user-1",
   });
   assert.equal(reader.calls.some((call) => ["fairplay_cases", "quiz_preview_answers", "transactions"].includes(call.collection)), false);
 });
