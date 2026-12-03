@@ -96,7 +96,7 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
     await navigateTo(page, "Build");
     await expect(page.getByRole("heading", { name: "A little about your experience" })).toBeVisible();
 
-    await page.getByLabel("Profession").fill("Operations consultant");
+    await page.getByRole("textbox", { name: "Profession", exact: true }).fill("Operations consultant");
     await page.getByLabel("Industry").fill("Professional services");
     await page.getByLabel("Skills you choose to identify").fill("process analysis, research, facilitation");
     await page.getByLabel("Interests").fill("operations improvement, small business");
@@ -111,7 +111,7 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
 
     await expect(page.getByRole("button", { name: "Edit professional context" })).toBeVisible({ timeout: 20_000 });
     await page.getByRole("button", { name: "Edit professional context" }).click();
-    await page.getByLabel("Profession").fill("Operations strategist");
+    await page.getByRole("textbox", { name: "Profession", exact: true }).fill("Operations strategist");
     await page.getByRole("button", { name: "Save professional context" }).click();
     await expect(page.getByText("Your professional context has been updated.")).toBeVisible();
     await page.getByRole("button", { name: "Edit goal details" }).click();
