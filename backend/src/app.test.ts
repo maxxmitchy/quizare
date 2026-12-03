@@ -85,6 +85,8 @@ describe("QUIZARE API foundation", () => {
     const responses = await Promise.all([
       request(app).get("/v1/advancement/profile"),
       request(app).put("/v1/advancement/profile").send({}),
+      request(app).get("/v1/advancement/profile/sharing"),
+      request(app).put("/v1/advancement/profile/sharing").send({ visibility: "public", fields: {} }),
       request(app).get("/v1/advancement/goals"),
       request(app).post("/v1/advancement/goals").send({}),
       request(app).get("/v1/advancement/goals/goal_test"),
