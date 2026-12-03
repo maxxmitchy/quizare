@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { PassThrough, Readable, Writable } from "node:stream";
+import { Readable, Writable } from "node:stream";
 import { test } from "node:test";
 import {
   FirebasePrivateObjectStorage,
@@ -21,7 +21,7 @@ function fakeBucket(options: { mismatch?: boolean; missing?: boolean } = {}) {
     getMetadata: async () => {
       if (options.missing || deleted) throw Object.assign(new Error("not found"), { code: 404 });
       return [{
-        size: options.mismatch ? "99" : "14",
+        size: options.mismatch ? "99" : "13",
         contentType: "application/pdf",
         etag: "etag-1",
         generation: "generation-1",
@@ -38,7 +38,7 @@ test("Firebase adapter stores only owner-scoped private keys and verifies persis
   const fake = fakeBucket();
   const storage = new FirebasePrivateObjectStorage(fake.bucket);
   const result = await storage.putObject({
-    key, body: Readable.from(["private bytes"]), contentLength: 14,
+    key, body: Readable.from(["private bytes"]), contentLength: 13,
     contentType: "application/pdf", checksumSha256: checksum, metadata: { ownerUid: "owner_1" },
   });
   assert.equal(result.contentLength, 14);
