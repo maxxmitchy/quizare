@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, ClipboardList, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
 import { OpportunityWorkspace } from "./OpportunityWorkspace";
+import { ProfessionalProfileSharing } from "./ProfessionalProfileSharing";
 import {
   activateAdvancementGoal,
   approveAdvancementPlan,
@@ -333,6 +334,8 @@ export const BuildView: React.FC = () => {
       </section>
 
       
+      <ProfessionalProfileSharing />
+
       <OpportunityWorkspace />
 
       {error && <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200">{error}</div>}
