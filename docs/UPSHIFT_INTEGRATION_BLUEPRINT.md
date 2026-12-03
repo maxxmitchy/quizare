@@ -3079,3 +3079,34 @@ Tests now verify:
 **Verification:** the notification increment is included in exact-head CI and Quality Gate runs [46981998711](https://github.com/maxxmitchy/quizare/actions/runs/46981998711) and [46981998627](https://github.com/maxxmitchy/quizare/actions/runs/46981998627), both successful on `0cc01dc43f27bdc9067a22f212a5231b40a11a56`. It does not add an export endpoint, archive storage, download delivery or expiry worker. FairPlay cases, quiz-preview records, role/security collections, private payout data, provider payloads and shared/platform-wide records remain excluded pending separate decisions. The export is still not complete or user-accessible.
 
 **Next steps:** finish the notification/private-profile and remaining ownership inventory, then add the remaining emulator failure-path cases. Only after those inventories and privacy/retention decisions are resolved should durable export/deletion operation persistence and access blocking be designed.
+
+### 32.7 Increment D — Persisted Learn path foundation
+
+**Branch:** `feat/upshift-persisted-learning-mainline`  
+**Base:** `main` (kept independent of the open Opportunity/Offer PR)  
+**Status:** implementation assembled; exact-head CI and review remain outstanding.
+
+The first persisted Learn slice replaces the empty authenticated Learn placeholder with a small, practical, versioned learning path:
+
+- Five authored lessons cover problem discovery, buyer research, offer design, sample proof and responsible market testing. Each lesson has a measurable objective, short teaching sections, practical takeaways and a concrete exercise/deliverable.
+- `backend/src/domain/learning.ts` defines the versioned curriculum, stable lesson IDs, progress contract and deterministic path projection.
+- `backend/src/repositories/learning-store.ts` persists progress in `upshift_learning_progress`, keyed by authenticated UID and lesson ID. Reads verify owner, document identity, path version and lifecycle fields. Writes use Firestore transactions.
+- `backend/src/routes/learning.ts` exposes authenticated path, start and complete endpoints under `/v1/learn`. The API accepts no client-supplied owner or status fields.
+- Completion requires a prior start. Starting and completing are idempotent; completed lessons cannot be silently downgraded. Unknown lessons and inconsistent persisted records fail closed.
+- The Learn screen now renders the curriculum, lesson content, practical exercises, account-specific progress and a completion summary. It includes loading, retry and signed-out states and links the learner back to Build.
+- `backend/src/domain/learning.test.ts` covers stable curriculum IDs, practical lesson structure, version-scoped projection and unknown lesson rejection.
+- `backend/src/learning.emulator.test.ts` covers authentication, unknown lessons, invalid transitions, persistence across reload, repeated completion and cross-account isolation. It is included in `npm run test:authz`.
+
+**Product boundary:** this increment provides a fixed, authored foundation path. It is not yet dynamically personalised to a user's goal, opportunity, skill gaps or evidence. It does not claim assessment or independently verified competence. Completion is a user progress signal, not proof of mastery. No AI-generated lesson or Coach interaction is introduced.
+
+**Verification gate:** the implementation has been committed to the feature branch, but no exact-head CI result is recorded yet. Do not describe the increment as verified until backend typecheck/tests/build, Auth/Firestore emulator coverage, frontend lint/build and the relevant browser journeys pass on the final PR head.
+
+**Next sequence:**
+1. Run exact-head CI and fix any type, lint, emulator or browser failures.
+2. Add a focused browser journey for Learn: signed-out state, load path, select lesson, start, complete, reload and verify persistence on desktop/mobile.
+3. Connect lesson relevance to the active Advancement goal and approved plan only after the base persisted path is stable; keep the current fixed path available when no goal exists.
+4. Add explicit learner reflection/evidence capture as a separate, user-owned record before treating lesson completion as evidence of applied capability.
+5. Build contextual Coach only after it can consume the real goal, plan, lesson progress and evidence records with explicit user approval for consequential changes.
+
+The product must never look complete before its underlying state and journey actually work.
+
