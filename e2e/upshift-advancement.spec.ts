@@ -65,6 +65,12 @@ async function navigateTo(page: Page, destination: "Build" | "Today"): Promise<v
   }
 }
 
+test("public professional profile links open without requiring an account", async ({ page }) => {
+  await page.goto("/p/profile_that_does_not_exist");
+  await expect(page.getByRole("heading", { name: "This profile is not available" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Explore UPSHIFT/ })).toBeVisible();
+});
+
 test("signed-out visitors can open sign-in from the public home page", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /Where professionals come together/ })).toBeVisible();
