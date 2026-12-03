@@ -410,7 +410,7 @@ export async function fetchLearningCatalog(): Promise<LearningCatalog> {
 }
 
 export async function fetchLearningCourse(courseId: string): Promise<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }> {
-  return request(`/v1/learn/courses/${encodeURIComponent(courseId)}`);
+  return request<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }>(`/v1/learn/courses/${encodeURIComponent(courseId)}`);
 }
 
 export async function startLearningLesson(lessonId: string): Promise<LearningLesson> {
