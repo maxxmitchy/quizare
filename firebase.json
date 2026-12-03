@@ -77,5 +77,8 @@
         "supportEmail": "chinedumaduemezia6@gmail.com"
       }
     }
+  },
+  "storage": {
+    "rules": "storage.rules"
   }
 }
