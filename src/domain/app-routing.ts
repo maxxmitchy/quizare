@@ -24,6 +24,9 @@ const STATIC_ROUTES: Record<string, AppView> = {
 export function resolveRoute(pathname: string): RouteLocation {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
   const segments = path.split("/").filter(Boolean);
+  if (segments[0] === "p" && segments.length === 2 && /^[a-z0-9_]{2,40}$/i.test(segments[1] ?? "")) {
+    return { view: "public-profile", quizId: segments[1]!.toLowerCase() };
+  }
   if (segments[0] === "quizzes" && segments.length >= 2 && segments.length <= 3) {
     let quizId: string;
     try { quizId = decodeURIComponent(segments[1]); } catch { return { view: "home", quizId: "" }; }
@@ -39,6 +42,7 @@ export function resolveRoute(pathname: string): RouteLocation {
 export function buildRoute(view: AppView, quizId = ""): string {
   switch (view) {
     case "home": return "/";
+    case "public-profile": return quizId ? `/p/${encodeURIComponent(quizId)}` : "/";
     case "learn": return "/learn";
     case "build": return "/build";
     case "coach": return "/coach";
