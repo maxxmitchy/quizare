@@ -477,7 +477,7 @@ export const OpportunityWorkspace: React.FC = () => {
                       <h4 className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">Invite an independent reviewer</h4>
                       <p className="mt-1 text-[10px] leading-4 text-neutral-500">The reviewer receives access to this artifact snapshot only. Your research, offer history and other workspace records remain private.</p>
                       <form onSubmit={lookupPeerReviewer} className="mt-3 flex flex-wrap gap-2">
-                        <input aria-label="QUIZARE reviewer handle" value={reviewerHandle} onChange={(e) => setReviewerHandle(e.target.value)} className={fieldClass + " mt-0 min-w-0 flex-1"} placeholder="Enter QUIZARE handle" />
+                        <input aria-label="QUIZARE reviewer handle" value={reviewerHandle} onChange={(e) => { setReviewerHandle(e.target.value); setReviewerLookup(null); }} className={fieldClass + " mt-0 min-w-0 flex-1"} placeholder="Enter QUIZARE handle" />
                         <button type="submit" disabled={reviewerLookupBusy || saving || !reviewerHandle.trim()} className={secondaryClass}>{reviewerLookupBusy ? "Searching…" : "Find reviewer"}</button>
                       </form>
                       {reviewerLookup && (
