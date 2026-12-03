@@ -172,6 +172,7 @@ test("exports only allowlisted records owned by the authenticated account", () =
   assert.deepEqual(result.data.learning.progress, [{
     id: "learn-own", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed",
     startedAtMs: 100, completedAtMs: 200, updatedAtMs: 200,
+    feedback: { rating: 5, usefulness: "very_useful", confidenceChange: "more_confident", nextNeed: "more_examples", comment: "Helpful", createdAtMs: 210, updatedAtMs: 220 },
   }]);
   assert.equal("internalNote" in result.data.learning.progress[0]!, false);
   assert.equal("admin" in (result.profile ?? {}), false);
