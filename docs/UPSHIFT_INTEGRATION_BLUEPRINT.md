@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.25  
+**Version:** 1.8.26  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3487,3 +3487,19 @@ Verification added:
 - Mobile Playwright coverage for library → course → lesson → slides, reload/resume at slide two, final practice slide and completion persistence.
 
 The implementation deliberately does not claim lesson completion proves mastery. Existing course/module/lesson identifiers and the five authored lessons remain unchanged. The next Learn increment should focus on visual QA at 320–430px and desktop, followed by content authoring/versioning and additional published courses; do not introduce an editorial CMS or speculative recommendations as part of this reader slice.
+
+
+### 32.30 Learn auth-restoration flash on refresh — 3 December 2026
+
+**Status:** Fix committed to `main`; CI verification pending.
+
+A mobile refresh exposed a brief signed-out state on the Learn page before Firebase had restored the persisted session. `LearnView` previously treated the initial `currentUser === null` value as a definitive signed-out state and rendered the sign-in card immediately. When Firebase subsequently restored the authenticated user, the library replaced that card, producing a visible flash and layout shift.
+
+The view now consumes the shared `authReady` signal from `QuizareContext`:
+- While authentication is unresolved, render a neutral, layout-shaped skeleton with an accessible busy/status announcement.
+- Only render the sign-in card after Firebase has completed restoration and the visitor is confirmed signed out.
+- Once a user is restored, keep the existing catalogue loading state until the authenticated course catalogue arrives.
+
+This is a presentation-state correction only. It does not change authentication, session persistence, authorization, catalogue APIs or learner progress. It prevents a transient null user from being mistaken for a signed-out session.
+
+**Acceptance:** On a refresh with a valid persisted Firebase session, the sign-in card must never render; the loading placeholder may appear briefly before the authenticated course library. On a genuinely signed-out visit, the sign-in card should appear after auth restoration completes.
