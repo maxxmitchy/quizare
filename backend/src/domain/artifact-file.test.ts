@@ -6,6 +6,7 @@ import {
   canTransitionArtifactFile,
   sanitizeArtifactFileName,
   validateArtifactFileUploadInput,
+  validateArtifactFileContent,
 } from "./artifact-file.js";
 
 describe("private artifact file policy", () => {
@@ -73,4 +74,15 @@ describe("private artifact file policy", () => {
     );
     assert.throws(() => buildArtifactFileObjectPath("../user", "opportunity_1", "artifact_1", "file_1"));
   });
+});
+
+test("file signature validation rejects mismatched binary MIME types and malformed text", () => {
+  assert.equal(validateArtifactFileContent("application/pdf", Buffer.from("%PDF-1.7")).ok, true);
+  assert.equal(validateArtifactFileContent("image/png", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])).ok, true);
+  assert.equal(validateArtifactFileContent("image/jpeg", Buffer.from([0xff, 0xd8, 0xff, 0xdb])).ok, true);
+  assert.equal(validateArtifactFileContent("image/webp", Buffer.from("RIFF0000WEBP")).ok, true);
+  assert.equal(validateArtifactFileContent("application/pdf", Buffer.from("not a pdf")).ok, false);
+  assert.equal(validateArtifactFileContent("image/png", Buffer.from("not a png")).ok, false);
+  assert.equal(validateArtifactFileContent("text/plain", Buffer.from([0xff, 0xfe])).ok, false);
+  assert.equal(validateArtifactFileContent("text/csv", Buffer.from("row\u0000value")).ok, false);
 });
