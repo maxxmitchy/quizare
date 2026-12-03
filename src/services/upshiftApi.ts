@@ -412,6 +412,64 @@ export async function addOpportunityMarketFeedback(id: string, marketTestId: str
 }
 
 
+export type PeerReviewStatus = "invited" | "accepted" | "declined" | "submitted" | "revoked" | "expired";
+export interface PeerReviewAssignment {
+  id: string; opportunityId: string; artifactId: string; ownerUid: string; reviewerUid: string;
+  expiresAtMs: number; consentToLimitedArtifactAccess: true; status: PeerReviewStatus;
+  createdAtMs: number; updatedAtMs: number;
+}
+export interface PeerReviewReviewer { uid: string; handle: string; displayName: string; }
+export interface PeerReviewArtifact {
+  title: string; kind: string; summary: string; content: string;
+  offerVersionId: string; versionCreatedAtMs: number;
+}
+export interface PeerReviewSubmission {
+  id: string; assignmentId: string; artifactId: string; ownerUid: string; reviewerUid: string;
+  decision: "accepted" | "changes_requested"; summary: string;
+  criteria: Array<{ name: string; result: "pass" | "needs_work" | "not_applicable"; notes: string }>;
+  unsupportedClaims: string[]; submittedAtMs: number; provenance: "independent_reviewer";
+}
+export async function findPeerReviewer(handle: string): Promise<PeerReviewReviewer> {
+  return (await request<{ reviewer: PeerReviewReviewer }>(`/v1/peer-reviews/reviewers?handle=${encodeURIComponent(handle)}`)).reviewer;
+}
+export async function createPeerReviewAssignment(opportunityId: string, input: {
+  artifactId: string; reviewerUid: string; expiresAtMs: number; consentToLimitedArtifactAccess: true;
+}): Promise<PeerReviewAssignment> {
+  return (await request<{ assignment: PeerReviewAssignment }>("/v1/peer-reviews/assignments", {
+    method: "POST", body: JSON.stringify({ opportunityId, ...input }),
+  })).assignment;
+}
+export async function fetchPeerReviewAssignments(opportunityId: string): Promise<PeerReviewAssignment[]> {
+  return (await request<{ assignments: PeerReviewAssignment[] }>(`/v1/peer-reviews/opportunities/${encodeURIComponent(opportunityId)}/assignments`)).assignments;
+}
+export async function fetchPeerReviewSubmissions(opportunityId: string): Promise<PeerReviewSubmission[]> {
+  return (await request<{ submissions: PeerReviewSubmission[] }>(`/v1/peer-reviews/opportunities/${encodeURIComponent(opportunityId)}/submissions`)).submissions;
+}
+export async function fetchPeerReviewInvitations(): Promise<PeerReviewAssignment[]> {
+  return (await request<{ invitations: PeerReviewAssignment[] }>("/v1/peer-reviews/invitations")).invitations;
+}
+export async function fetchPeerReviewArtifact(assignmentId: string): Promise<{ assignment: PeerReviewAssignment; artifact: PeerReviewArtifact }> {
+  return request<{ assignment: PeerReviewAssignment; artifact: PeerReviewArtifact }>(`/v1/peer-reviews/${encodeURIComponent(assignmentId)}/artifact`);
+}
+export async function acceptPeerReviewInvitation(assignmentId: string): Promise<PeerReviewAssignment> {
+  return (await request<{ assignment: PeerReviewAssignment }>(`/v1/peer-reviews/${encodeURIComponent(assignmentId)}/accept`, { method: "POST", body: "{}" })).assignment;
+}
+export async function declinePeerReviewInvitation(assignmentId: string): Promise<PeerReviewAssignment> {
+  return (await request<{ assignment: PeerReviewAssignment }>(`/v1/peer-reviews/${encodeURIComponent(assignmentId)}/decline`, { method: "POST", body: "{}" })).assignment;
+}
+export async function revokePeerReviewAssignment(assignmentId: string): Promise<PeerReviewAssignment> {
+  return (await request<{ assignment: PeerReviewAssignment }>(`/v1/peer-reviews/${encodeURIComponent(assignmentId)}/revoke`, { method: "POST", body: "{}" })).assignment;
+}
+export async function submitPeerReview(assignmentId: string, input: {
+  decision: "accepted" | "changes_requested"; summary: string;
+  criteria: Array<{ name: string; result: "pass" | "needs_work" | "not_applicable"; notes: string }>;
+  unsupportedClaims: string[];
+}): Promise<PeerReviewSubmission> {
+  return (await request<{ submission: PeerReviewSubmission }>(`/v1/peer-reviews/${encodeURIComponent(assignmentId)}/submission`, {
+    method: "POST", body: JSON.stringify(input),
+  })).submission;
+}
+
 export type LearningProgressStatus = "not_started" | "in_progress" | "completed";
 
 export interface LearningLesson {
