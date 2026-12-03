@@ -50,7 +50,8 @@ export class PeerReviewStore {
   async create(ownerUid: string, opportunityId: string, input: unknown): Promise<PeerReviewAssignment> {
     assertId(ownerUid, "owner");
     assertId(opportunityId, "opportunity");
-    const validated = validatePeerReviewAssignment(input, ownerUid, this.now());
+    const now = this.now();
+    const validated = validatePeerReviewAssignment(input, ownerUid, now);
     if (!validated.ok) throw new PeerReviewStoreError(validated.message, "INVALID_PEER_REVIEW_ASSIGNMENT", 400);
 
     const assignmentId = randomUUID().replace(/-/g, "");
@@ -58,7 +59,6 @@ export class PeerReviewStore {
     const artifactRef = this.db.collection("upshift_sample_artifacts").doc(validated.value.artifactId);
     const reviewerRef = this.db.collection("users").doc(validated.value.reviewerUid);
     const assignmentRef = this.db.collection(COLLECTION).doc(assignmentId);
-    const now = this.now();
 
     return this.db.runTransaction(async (tx) => {
       const [opportunity, artifact, reviewer] = await Promise.all([
