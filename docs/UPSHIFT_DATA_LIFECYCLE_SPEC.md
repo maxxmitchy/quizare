@@ -514,3 +514,12 @@ The authenticated API supports:
 Browser Firestore read/write access to `upshift_artifact_files` is denied; all metadata and object operations are API-mediated. Account export schema version 4 includes allowlisted file metadata (not provider object paths or credentials). Deletion preflight counts records by authoritative `ownerUid`. Actual account deletion remains disabled and must later reconcile both Firestore metadata and provider objects, including backup and orphan-object behaviour.
 
 No attachment access is implicitly granted to peer reviewers. The current upload endpoint uses a bounded in-memory body; do not increase the request ceiling without a streaming/resumable design and matching resource controls. Malware scanning, operational orphan reconciliation, production bucket/IAM checks, UI journeys and live provider verification remain release gates.
+
+
+### 11.16 Interrupted artifact upload and deletion reconciliation
+
+The backend provides a dry-run-first operator command (`npm run reconcile:artifact-files`). It scans a bounded oldest-first window of up to 5,000 metadata records and processes only records older than a validated age threshold in `upload_pending`, `rejected` or `deleting` states. The default is dry-run; mutation requires the explicit `--apply` flag. Each invocation is bounded to at most 500 candidates.
+
+A pending object is recoverable only when provider HEAD metadata matches the stored byte count and content type, contains a canonical base64 SHA-256 digest representing 32 bytes, and carries exact custom metadata for owner UID, opportunity ID, artifact ID and file ID. Only then may the metadata record transition to `available`. Missing or mismatched objects are moved to `deleting`, removed idempotently, and finalized as `deleted`. Rejected and interrupted deleting records use the same retry path. Available and deleted records are never selected for cleanup.
+
+The inventory scan is intentionally bounded and may require repeated invocations for large collections. It does not imply complete object-store enumeration, orphan discovery for objects with no Firestore record, automated scheduling, alerting or a malware scanner. Signature validation is not antivirus scanning. Account deletion remains disabled; this reconciler is limited to the artifact-file lifecycle.
