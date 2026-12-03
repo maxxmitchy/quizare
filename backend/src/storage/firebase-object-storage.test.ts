@@ -7,7 +7,7 @@ import {
 } from "./firebase-object-storage.js";
 
 const key = "upshift/private/owner_1/opp_1/artifact_1/file_1";
-const checksum = Buffer.from("verified-checksum").toString("base64");
+const checksum = Buffer.alloc(32, 7).toString("base64");
 
 function fakeBucket(options: { mismatch?: boolean; missing?: boolean } = {}) {
   let deleted = false;
@@ -40,7 +40,7 @@ test("Firebase adapter stores only owner-scoped private keys and verifies persis
     key, body: Readable.from(["private bytes"]), contentLength: 13,
     contentType: "application/pdf", checksumSha256: checksum, metadata: { ownerUid: "owner_1" },
   });
-  assert.equal(result.contentLength, 14);
+  assert.equal(result.contentLength, 13);
   assert.equal(result.contentType, "application/pdf");
   assert.equal(result.checksumSha256, checksum);
   assert.equal(result.generation, "generation-1");
