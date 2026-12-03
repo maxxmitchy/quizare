@@ -305,11 +305,11 @@ export const BuildView: React.FC = () => {
         {portfolioError && <p role="alert" className="mt-3 text-xs text-red-700 dark:text-red-300">{portfolioError} <button type="button" onClick={() => void loadPortfolio()} className="font-semibold underline">Retry</button></p>}
         {portfolioLoading && <p role="status" className="mt-4 text-xs text-neutral-500">Assembling your saved work…</p>}
         {portfolio && <>
-          <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             {[
               ["Completed actions", portfolio.summary.completedActions], ["Lessons", portfolio.summary.completedLessons],
-              ["Verified results", portfolio.summary.verifiedCompetitionResults], ["Opportunities", portfolio.summary.opportunities],
-              ["Evidence items", portfolio.summary.totalEvidence],
+              ["Verified results", portfolio.summary.verifiedCompetitionResults], ["Independent reviews", portfolio.summary.independentReviews],
+              ["Opportunities", portfolio.summary.opportunities], ["Evidence items", portfolio.summary.totalEvidence],
             ].map(([label, value]) => <div key={label} className="rounded-xl bg-[#F7F8F6] p-3 dark:bg-white/[0.04]"><strong className="block text-xl font-semibold tabular-nums text-[#172D29] dark:text-white">{value}</strong><span className="mt-1 block text-[10px] text-neutral-500 dark:text-neutral-400">{label}</span></div>)}
           </div>
           <div className="mt-5"><h3 className="text-xs font-semibold text-[#172D29] dark:text-white">Recent evidence</h3>
@@ -317,6 +317,17 @@ export const BuildView: React.FC = () => {
               {portfolio.evidence.slice(0, 8).map((item) => <li key={item.sourceSystem + item.resourceType + item.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5"><div className="min-w-0"><p className="truncate text-xs font-medium text-neutral-800 dark:text-neutral-200">{item.label}</p><p className="mt-0.5 text-[10px] text-neutral-500">{item.sourceSystem} · {item.resourceType.replaceAll("_", " ")}</p></div><span className="shrink-0 rounded-full bg-neutral-100 px-2 py-1 text-[9px] text-neutral-600 dark:bg-white/10 dark:text-neutral-300">{item.provenance.replaceAll("_", " ")}</span></li>)}
             </ul> : <p className="mt-2 text-xs text-neutral-500">Complete lessons, challenges and project work to build your evidence record.</p>}
           </div>
+          {portfolio.peerReviews.length > 0 && <div className="mt-5 border-t border-neutral-100 pt-4 dark:border-white/10">
+            <h3 className="text-xs font-semibold text-[#172D29] dark:text-white">Independent artifact reviews</h3>
+            <div className="mt-2 space-y-2">
+              {portfolio.peerReviews.slice(0, 5).map((item) => <article key={item.id} className="rounded-lg border border-[#D9C5A8] p-3 dark:border-[#7A5B37]/50">
+                <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold capitalize text-neutral-800 dark:text-neutral-100">{item.decision.replaceAll("_", " ")}</p><span className="text-[10px] font-medium text-[#8A592A] dark:text-[#F3B76B]">Independent reviewer</span></div>
+                <p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-400">{item.summary}</p>
+                <p className="mt-1 text-[10px] text-neutral-500">{new Date(item.submittedAtMs).toLocaleDateString()} · Assessment evidence, not a professional qualification</p>
+                {item.unsupportedClaims.length > 0 && <p className="mt-2 text-[10px] text-neutral-500">Claims flagged: {item.unsupportedClaims.join(" · ")}</p>}
+              </article>)}
+            </div>
+          </div>}
           <p className="mt-3 text-[10px] leading-4 text-neutral-500">{portfolio.sharing.reason}</p>
         </>}
       </section>
