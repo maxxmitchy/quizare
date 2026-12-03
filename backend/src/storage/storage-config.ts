@@ -42,7 +42,7 @@ export function resolvePrivateStorageConfig(
   if (rawProvider === "firebase") {
     const bucket = env.FIREBASE_STORAGE_BUCKET?.trim() || env.VITE_FIREBASE_STORAGE_BUCKET?.trim()
       || (projectId === "quizare-prod" ? "quizare-prod.firebasestorage.app" : "");
-    if (!bucket || /^(https?:|gs:\/\/)/i.test(bucket) || /[\s/]/.test(bucket)) {
+    if (bucket && ( /^(https?:|gs:\/\/)/i.test(bucket) || /[\s/]/.test(bucket)) {
       throw new StorageConfigError("FIREBASE_STORAGE_BUCKET must be a bucket name, not a URL.");
     }
     return { provider: "firebase", ...(bucket ? { bucket } : {}) };
