@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
-import { LEARNING_PATH_VERSION } from "../domain/learning.js";
+import { LEARNING_PATH_VERSION, type LearningLessonWithProgress } from "../domain/learning.js";
+import { getPreviousLessonId } from "../domain/curriculum.js";
 import { CURRICULUM_SCHEMA_VERSION, getPublishedCourse, projectLearningCatalog, projectLearningCourse } from "../domain/curriculum.js";
 import { LearningStore } from "../repositories/learning-store.js";
 
@@ -9,6 +10,19 @@ export const learningRouter = Router();
 learningRouter.use(requireAuth);
 
 const store = new LearningStore(adminDb);
+
+function projectLessonAccess(lesson: LearningLessonWithProgress, progress: readonly LearningLessonWithProgress[]) {
+  const previousLessonId = getPreviousLessonId(lesson.id);
+  const locked = Boolean(previousLessonId && progress.find((item) => item.id === previousLessonId)?.progress !== "completed");
+  if (!locked) return { ...lesson, locked: false };
+  return {
+    ...lesson,
+    locked: true,
+    objective: "",
+    sections: [],
+    exercise: { prompt: "", deliverable: "" },
+  };
+}
 
 learningRouter.get("/catalog", async (req, res, next) => {
   try {
@@ -40,7 +54,10 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
       course: projectLearningCourse(course, lessons),
       modules: course.modules.map((module) => ({
         ...module,
-        lessons: module.lessonIds.map((lessonId) => lessons.find((lesson) => lesson.id === lessonId)).filter(Boolean)
+        lessons: module.lessonIds
+          .map((lessonId) => lessons.find((lesson) => lesson.id === lessonId))
+          .filter((lesson): lesson is LearningLessonWithProgress => Boolean(lesson))
+          .map((lesson) => projectLessonAccess(lesson, lessons))
       }))
     });
   } catch (error) {
@@ -53,7 +70,7 @@ learningRouter.get("/path", async (req, res, next) => {
     const lessons = await store.getPath(req.firebaseUser!.uid);
     return res.status(200).json({
       pathVersion: LEARNING_PATH_VERSION,
-      lessons,
+      lessons: lessons.map((lesson) => projectLessonAccess(lesson, lessons)),
       summary: {
         total: lessons.length,
         completed: lessons.filter((lesson) => lesson.progress === "completed").length,
