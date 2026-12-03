@@ -3666,3 +3666,10 @@ The baseline `954b41a863749668e5c9778781fb4049f308e429` had both Quality Gate an
 ### 32.39.5 Competition evidence in Today
 
 The Today action card now exposes the trusted result-linking journey for an in-progress `challenge` action. It loads only the authenticated participant's existing `/v1/results/mine/verified` records, lets the participant select one, and calls the Advancement endpoint. The API independently rechecks ownership and finalization; the frontend list is not treated as an authorization boundary. Learning actions retain their existing separate lesson-completion link.
+
+
+## 32.40 — Private unified professional portfolio projection
+
+Added authenticated `GET /v1/advancement/portfolio`, a read-only owner-scoped projection across Advancement goals/actions, completed Learn lessons, Build opportunities/evidence and verified/finalized QUIZARE competition results. The endpoint exposes summary counts and a provenance-aware evidence timeline; it does not expose sample artifact bodies, private research notes, third-party information or uploaded files.
+
+The Build workspace renders this private portfolio summary and recent evidence. Public/share links remain disabled until granular visibility controls, export/deletion lifecycle and independent peer review are complete. The endpoint re-queries every source using the authenticated uid; the client cannot submit another uid or arbitrary source IDs.

@@ -10,11 +10,15 @@ import {
 } from "../domain/advancement.js";
 import { adminDb } from "../firebase.js";
 import { AdvancementStore } from "../repositories/advancement-store.js";
+import { OpportunityStore } from "../repositories/opportunity-store.js";
+import { LearningStore } from "../repositories/learning-store.js";
 
 export const advancementRouter = Router();
 advancementRouter.use(requireAuth);
 
 const store = new AdvancementStore(adminDb);
+const opportunityStore = new OpportunityStore(adminDb);
+const learningStore = new LearningStore(adminDb);
 type Actor = NonNullable<Express.Request["firebaseUser"]>;
 
 const fail = (res: import("express").Response, status: number, code: string, message: string) =>
@@ -280,6 +284,82 @@ advancementRouter.post("/actions/:actionId/skip", async (req, res, next) => {
   try {
     const action = await store.transitionAction(actorUid(req.firebaseUser!), req.params.actionId, "skipped");
     return res.status(200).json({ action });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+advancementRouter.get("/portfolio", async (req, res, next) => {
+  try {
+    const uid = actorUid(req.firebaseUser!);
+    const [profile, goals, actions, opportunities, lessons, resultsSnapshot] = await Promise.all([
+      store.getProfile(uid),
+      store.listGoals(uid),
+      store.listActions(uid),
+      opportunityStore.list(uid),
+      learningStore.getPath(uid),
+      adminDb.collection("quiz_results")
+        .where("userId", "==", uid)
+        .where("completionStatus", "==", "VERIFIED")
+        .where("finalized", "==", true)
+        .limit(100)
+        .get(),
+    ]);
+    const workspaces = await Promise.all(opportunities.map((item) => opportunityStore.workspace(uid, item.id)));
+    const projectEvidence = workspaces.flatMap((workspace) => workspace.evidence.map((item) => ({
+      id: item.resourceId, sourceSystem: item.sourceSystem, resourceType: item.resourceType,
+      label: item.label, provenance: item.provenance, verification: item.verification,
+      opportunityId: workspace.opportunity.id, opportunityTitle: workspace.opportunity.title,
+    })));
+    const completedLessons = lessons.filter((lesson) => lesson.progress === "completed").map((lesson) => ({
+      id: lesson.id, sourceSystem: "upshift", resourceType: "completed_lesson", label: lesson.title,
+      provenance: "system_recorded", verification: "not_independently_verified",
+      completedAtMs: lesson.completedAtMs,
+    }));
+    const competitionResults = resultsSnapshot.docs.map((doc) => {
+      const value = doc.data();
+      return {
+        id: doc.id, sourceSystem: "quizare", resourceType: "finalized_competition_result",
+        label: typeof value.quizTitle === "string" ? value.quizTitle : "Finalized QUIZARE competition",
+        provenance: "system_recorded", verification: "moderator_finalized",
+        score: Number.isFinite(value.score) ? value.score : null,
+        rank: Number.isSafeInteger(value.rank) ? value.rank : null,
+        completedAtMs: Number.isSafeInteger(value.completedAtMs) ? value.completedAtMs : null,
+      };
+    });
+    const completedActions = actions.filter((item) => item.status === "completed");
+    const evidence = [...projectEvidence, ...completedLessons, ...competitionResults]
+      .sort((a, b) => (b.completedAtMs ?? 0) - (a.completedAtMs ?? 0));
+    return res.status(200).json({
+      schemaVersion: 1,
+      visibility: "private",
+      profile,
+      goals: goals.map((goal) => ({
+        id: goal.id, title: goal.title, category: goal.category, desiredOutcome: goal.desiredOutcome,
+        status: goal.status, isPrimary: goal.isPrimary, updatedAtMs: goal.updatedAtMs,
+      })),
+      summary: {
+        completedActions: completedActions.length, completedLessons: completedLessons.length,
+        verifiedCompetitionResults: competitionResults.length, opportunities: opportunities.length,
+        projectEvidence: projectEvidence.length, totalEvidence: evidence.length,
+      },
+      learning: {
+        completedLessons,
+        inProgressLessons: lessons.filter((lesson) => lesson.progress === "in_progress").map((lesson) => ({
+          id: lesson.id, title: lesson.title, currentSlideIndex: lesson.currentSlideIndex,
+        })),
+      },
+      opportunities: opportunities.map((item) => ({
+        id: item.id, title: item.title, audience: item.audience, desiredOutcome: item.desiredOutcome,
+        status: item.status, updatedAtMs: item.updatedAtMs,
+      })),
+      completedActions: completedActions.map((item) => ({
+        id: item.id, title: item.title, actionType: item.actionType, completedAtMs: item.completedAtMs,
+        evidence: item.completionEvidenceRefs,
+      })),
+      competitionResults, evidence,
+      sharing: { enabled: false, reason: "Portfolio sharing remains disabled until granular visibility controls and independent-review workflows are complete." },
+    });
   } catch (error) {
     return next(error);
   }

@@ -121,6 +121,26 @@ export interface AdvancementToday {
   recommendation: { title: string; reason: string } | null;
 }
 
+export interface ProfessionalPortfolioEvidence {
+  id: string; sourceSystem: string; resourceType: string; label: string;
+  provenance: string; verification: string; completedAtMs?: number | null;
+  opportunityId?: string; opportunityTitle?: string; score?: number | null; rank?: number | null;
+}
+export interface ProfessionalPortfolio {
+  schemaVersion: number; visibility: "private"; profile: AdvancementProfile | null;
+  goals: Array<{ id: string; title: string; category: string; desiredOutcome: string; status: string; isPrimary: boolean; updatedAtMs: number }>;
+  summary: { completedActions: number; completedLessons: number; verifiedCompetitionResults: number; opportunities: number; projectEvidence: number; totalEvidence: number };
+  learning: { completedLessons: ProfessionalPortfolioEvidence[]; inProgressLessons: Array<{ id: string; title: string; currentSlideIndex: number }> };
+  opportunities: Array<{ id: string; title: string; audience: string; desiredOutcome: string; status: string; updatedAtMs: number }>;
+  completedActions: Array<{ id: string; title: string; actionType: string; completedAtMs: number | null; evidence: AdvancementAction["completionEvidenceRefs"] }>;
+  competitionResults: ProfessionalPortfolioEvidence[];
+  evidence: ProfessionalPortfolioEvidence[];
+  sharing: { enabled: false; reason: string };
+}
+export async function fetchProfessionalPortfolio(): Promise<ProfessionalPortfolio> {
+  return request<ProfessionalPortfolio>("/v1/advancement/portfolio");
+}
+
 export async function fetchAdvancementToday(): Promise<AdvancementToday> {
   return (await request<{ today: AdvancementToday }>("/v1/advancement/today")).today;
 }
