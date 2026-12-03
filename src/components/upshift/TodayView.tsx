@@ -6,10 +6,13 @@ import {
   fetchAdvancementToday,
   fetchLearningPath,
   linkCompletedLearningLesson,
+  linkFinalizedCompetitionResult,
+  fetchMyVerifiedCompetitionResults,
   transitionAdvancementAction,
   type AdvancementMilestone,
   type AdvancementToday,
   type LearningLesson,
+  type VerifiedCompetitionResult,
 } from "../../services/upshiftApi";
 
 const statusLabel: Record<string, string> = {
@@ -32,6 +35,8 @@ export const TodayView: React.FC = () => {
   const [evidenceReference, setEvidenceReference] = useState("");
   const [completedLessons, setCompletedLessons] = useState<LearningLesson[]>([]);
   const [selectedLessonId, setSelectedLessonId] = useState("");
+  const [verifiedResults, setVerifiedResults] = useState<VerifiedCompetitionResult[]>([]);
+  const [selectedCompetitionId, setSelectedCompetitionId] = useState("");
   const firstName = currentUser?.displayName.trim().split(/\s+/)[0] || "there";
 
   const load = useCallback(async (quiet = false) => {
@@ -48,6 +53,14 @@ export const TodayView: React.FC = () => {
       } else {
         setCompletedLessons([]);
         setSelectedLessonId("");
+      }
+      if (result.nextAction?.actionType === "challenge" && result.nextAction.status === "in_progress") {
+        const verified = await fetchMyVerifiedCompetitionResults();
+        setVerifiedResults(verified);
+        setSelectedCompetitionId((current) => verified.some((item) => item.quizId === current) ? current : verified[0]?.quizId ?? "");
+      } else {
+        setVerifiedResults([]);
+        setSelectedCompetitionId("");
       }
       if (result.primaryGoal && result.approvedPlan) {
         const rows = await fetchAdvancementMilestones(result.primaryGoal.id);
@@ -109,6 +122,21 @@ export const TodayView: React.FC = () => {
       await load(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The completed lesson could not be linked.");
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const linkCompetitionEvidence = async () => {
+    const action = today?.nextAction;
+    if (!action || action.actionType !== "challenge" || !selectedCompetitionId) return;
+    setActionBusy(true);
+    setError("");
+    try {
+      await linkFinalizedCompetitionResult(action.id, selectedCompetitionId);
+      await load(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The finalized competition result could not be linked.");
     } finally {
       setActionBusy(false);
     }
@@ -213,7 +241,20 @@ export const TodayView: React.FC = () => {
                   <p className="mt-3 text-xs leading-5 text-neutral-500 dark:text-neutral-400">{action.reason}</p>
                   {action.status === "suggested" && <button type="button" disabled={actionBusy} onClick={() => void runAction("accept")} className="mt-5 min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{actionBusy ? "Saving…" : "Accept this action"}</button>}
                   {action.status === "accepted" && <button type="button" disabled={actionBusy} onClick={() => void runAction("start")} className="mt-5 min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{actionBusy ? "Saving…" : "Start working"}</button>}
-                  {action.status === "in_progress" && action.actionType === "learn" ? (
+                  {action.status === "in_progress" && action.actionType === "challenge" ? (
+                    <div className="mt-5 space-y-3">
+                      <div>
+                        <label htmlFor="verified-competition-result" className="mb-1 block text-xs font-medium text-neutral-700 dark:text-neutral-300">Your finalized competition result</label>
+                        <select id="verified-competition-result" value={selectedCompetitionId} onChange={(event) => setSelectedCompetitionId(event.target.value)} className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-[#9A672F] dark:border-white/15 dark:bg-[#0B100D] dark:text-white">
+                          <option value="">Choose a verified result</option>
+                          {verifiedResults.map((result) => <option key={result.quizId} value={result.quizId}>{result.quizTitle || result.quizId} · Score {result.score}</option>)}
+                        </select>
+                      </div>
+                      <p className="text-[11px] leading-5 text-neutral-500">Only your own moderator-finalized results appear here. Reward Challenges use a separate verification process and are not linked through this flow.</p>
+                      <button type="button" disabled={actionBusy || !selectedCompetitionId} onClick={() => void linkCompetitionEvidence()} className="min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{actionBusy ? "Linking…" : "Link finalized result"}</button>
+                      {verifiedResults.length === 0 && <p className="text-xs text-neutral-500">A finalized verified result will appear here after moderator review and publication.</p>}
+                    </div>
+                  ) : action.status === "in_progress" && action.actionType === "learn" ? (
                     <div className="mt-5 space-y-3">
                       <div>
                         <label htmlFor="completed-learning-lesson" className="mb-1 block text-xs font-medium text-neutral-700 dark:text-neutral-300">Completed UPSHIFT lesson</label>

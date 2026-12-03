@@ -209,6 +209,19 @@ export async function linkCompletedLearningLesson(actionId: string, lessonId: st
   )).action;
 }
 
+export interface VerifiedCompetitionResult {
+  attemptId: string;
+  quizId: string;
+  quizTitle?: string;
+  score: number;
+  rank?: number;
+  completedAtMs: number;
+}
+
+export async function fetchMyVerifiedCompetitionResults(): Promise<VerifiedCompetitionResult[]> {
+  return (await request<{ results: VerifiedCompetitionResult[] }>("/v1/results/mine/verified")).results;
+}
+
 export async function linkFinalizedCompetitionResult(actionId: string, quizId: string): Promise<AdvancementAction> {
   return (await request<{ action: AdvancementAction }>(
     `/v1/advancement/actions/${encodeURIComponent(actionId)}/complete-competition/${encodeURIComponent(quizId)}`,

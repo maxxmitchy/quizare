@@ -3661,3 +3661,8 @@ API: `POST /v1/advancement/actions/:actionId/complete-competition/:quizId`.
 ### 32.39.4 Verification record
 
 The baseline `954b41a863749668e5c9778781fb4049f308e429` had both Quality Gate and Full CI green. The new endpoint and emulator coverage require a fresh run; no green status is claimed until the new commit's workflows complete successfully.
+
+
+### 32.39.5 Competition evidence in Today
+
+The Today action card now exposes the trusted result-linking journey for an in-progress `challenge` action. It loads only the authenticated participant's existing `/v1/results/mine/verified` records, lets the participant select one, and calls the Advancement endpoint. The API independently rechecks ownership and finalization; the frontend list is not treated as an authorization boundary. Learning actions retain their existing separate lesson-completion link.
