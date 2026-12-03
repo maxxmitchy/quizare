@@ -3558,8 +3558,8 @@ This increment addresses four coordinated UX requirements while retaining the ex
 
 Verification added/updated:
 - Curriculum unit coverage for immediate predecessor resolution.
-- Authenticated Firestore emulator checks that a later lesson cannot be started, advanced or completed before its prerequisite; the next lesson becomes startable immediately after prior completion.
-- Mobile Playwright coverage for locked lesson presentation, completing lesson one, automatic appearance of lesson two's introduction, explicit start, persisted course progress and resume.
+- Authenticated Firestore emulator checks that a later lesson cannot be started, advanced or completed before its prerequisite; locked lesson slide content is withheld from both course-detail and path responses; the next lesson's content becomes available and startable immediately after prior completion.
+- Mobile Playwright coverage for locked lesson presentation, completing lesson one, automatic appearance of lesson two's introduction, explicit start, persisted course progress and resume. Course overview, introduction modal and reader layouts are also checked for horizontal overflow at 320px, 390px, 430px, 768px and 1440px.
 - Existing Today, library and course progress displays remain in their original scopes.
 
 Responsive review targets remain 320px, 390px, 430px, tablet and desktop. CI must pass before the PR is considered ready for merge.
