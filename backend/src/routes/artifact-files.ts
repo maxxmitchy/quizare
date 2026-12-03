@@ -3,7 +3,7 @@ import express, { Router } from "express";
 import { Readable } from "node:stream";
 import rateLimit from "express-rate-limit";
 import { requireAuth } from "../middleware/require-auth.js";
-import { ARTIFACT_FILE_MAX_BYTES, validateArtifactFileUploadInput } from "../domain/artifact-file.js";
+import { ARTIFACT_FILE_MAX_BYTES, validateArtifactFileContent, validateArtifactFileUploadInput } from "../domain/artifact-file.js";
 import { adminDb } from "../firebase.js";
 import { config } from "../config.js";
 import { ArtifactFileStore, ArtifactFileStoreError } from "../repositories/artifact-file-store.js";
@@ -63,6 +63,8 @@ artifactFilesRouter.post(
         sizeBytes: req.body.byteLength,
       });
       if (!validation.ok) return fail(res, 400, validation.code, validation.message);
+      const contentValidation = validateArtifactFileContent(validation.value.contentType, req.body);
+      if (!contentValidation.ok) return fail(res, 400, contentValidation.code, contentValidation.message);
       const storage = privateStorage();
       pending = await store.createPending(uid(req.firebaseUser!), validation.value);
       const checksum = createHash("sha256").update(req.body).digest("base64");
