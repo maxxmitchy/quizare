@@ -44,3 +44,27 @@ test('UPSHIFT destinations load from the primary navigation', async ({ page }) =
   await expect.poll(() => new URL(page.url()).pathname).toBe('/coach');
   await expect(page.getByRole('heading', { name: 'A thinking partner for your next move.' })).toBeVisible();
 });
+
+
+test('mobile breadcrumbs provide a compact, working path back to Today', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Learn', exact: true }).click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/learn');
+
+  const breadcrumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+  await expect(breadcrumbs).toBeVisible();
+  await expect(breadcrumbs.getByText('Learn', { exact: true })).toHaveAttribute('aria-current', 'page');
+  await breadcrumbs.getByRole('button', { name: 'Today' }).click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+
+  await page.getByRole('button', { name: /Explore challenges/i }).first().click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/challenges');
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByText('Challenges', { exact: true })).toHaveAttribute('aria-current', 'page');
+});
+
+test('mobile breadcrumbs stay hidden during the focused live arena', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+});

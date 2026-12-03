@@ -4,6 +4,7 @@ import { BRAND_CONFIG } from './config/brand';
 import { QuizareProvider, useQuizare } from './services/QuizareContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
+import { MobileBreadcrumbs } from './components/MobileBreadcrumbs';
 import { AuthModal } from './components/AuthModal';
 import { canAccessProtectedView } from './domain/view-access';
 const HomeView = React.lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
@@ -48,6 +49,7 @@ const QuizareShell: React.FC = () => {
   return (
     <div className="min-h-screen flex w-full min-w-0 flex-col overflow-x-clip bg-[#FAFAFB] text-[#0F1115] dark:bg-[#090A0D] dark:text-[#F4F5F7]">
       <Navbar />
+      <MobileBreadcrumbs activeView={activeView} selectedQuizId={selectedQuizId} quizzes={quizzes} navigate={navigate} />
 
       <Suspense fallback={<div className="flex min-h-[55vh] flex-1 items-center justify-center text-sm text-neutral-500 dark:text-neutral-400"><span className="inline-flex items-center gap-3"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Loading QUIZARE…</span></div>}>
         <div className="min-w-0 w-full flex-1">

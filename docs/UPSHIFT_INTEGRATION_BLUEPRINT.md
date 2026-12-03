@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.22  
+**Version:** 1.8.23  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3457,3 +3457,8 @@ The authenticated Advancement browser journey now explicitly checks that a brand
 ### 32.27 Build header divider removal — 3 December 2026
 
 Follow-up visual review clarified that the horizontal divider above “Turn an idea into evidence.” has no semantic or visual purpose. The prior spacing-only adjustment retained it; that was not the requested outcome. The divider is now removed entirely, along with its associated top padding and margin. The Build section begins directly within its parent layout spacing. No content or workspace behavior changes.
+
+
+### 32.28 Mobile breadcrumbs and contextual back-navigation — 3 December 2026
+
+Added a compact, mobile-only breadcrumb trail immediately below the global navigation. It is rendered centrally by the application shell, so the same navigation aid is available across the major application views and specialist workspaces without each screen implementing its own variant. The trail starts at Today and identifies the current destination; challenge detail and results views preserve the Challenges → selected challenge → Results hierarchy. Ancestors are real buttons routed through the existing access-controlled navigation function, not browser-history guesses. The current page is a non-interactive `aria-current="page"` item. Long challenge names truncate within the available width, and the trail can scroll horizontally rather than widening the page. It is hidden at desktop breakpoints to avoid duplicating the primary navigation, and omitted during the immersive Live Arena. Automated mobile coverage verifies the Today return path and current-page semantics. 
