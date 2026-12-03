@@ -588,6 +588,18 @@ export interface LearningCourseModule {
   lessons: LearningLesson[];
 }
 
+export interface LearningFeedback {
+  rating: 1 | 2 | 3 | 4 | 5;
+  usefulness: "very_useful" | "somewhat_useful" | "not_useful";
+  confidenceChange: "more_confident" | "unchanged" | "less_confident";
+  nextNeed: "more_examples" | "deeper_detail" | "different_topic" | "no_follow_up";
+  comment: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export type LearningFeedbackInput = Omit<LearningFeedback, "createdAtMs" | "updatedAtMs">;
+
 export async function fetchLearningCatalog(): Promise<LearningCatalog> {
   return request<LearningCatalog>("/v1/learn/catalog");
 }
@@ -608,6 +620,19 @@ export async function saveLearningLessonSlide(lessonId: string, currentSlideInde
     `/v1/learn/lessons/${encodeURIComponent(lessonId)}/slide`,
     { method: "POST", body: JSON.stringify({ currentSlideIndex }) }, true,
   )).lesson;
+}
+
+export async function fetchLearningLessonFeedback(lessonId: string): Promise<LearningFeedback | null> {
+  return (await request<{ feedback: LearningFeedback | null }>(
+    `/v1/learn/lessons/${encodeURIComponent(lessonId)}/feedback`,
+  )).feedback;
+}
+
+export async function submitLearningLessonFeedback(lessonId: string, feedback: LearningFeedbackInput): Promise<LearningFeedback> {
+  return (await request<{ feedback: LearningFeedback }>(
+    `/v1/learn/lessons/${encodeURIComponent(lessonId)}/feedback`,
+    { method: "POST", body: JSON.stringify(feedback) }, true,
+  )).feedback;
 }
 
 export async function completeLearningLesson(lessonId: string): Promise<LearningLesson> {
