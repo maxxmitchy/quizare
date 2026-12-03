@@ -1,0 +1,16 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // All UPSHIFT artifact files are private and API-mediated. Firebase Admin
+    // bypasses these rules; browser SDK reads and writes are intentionally denied.
+    match /upshift/private/{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Default deny for every other object path until an explicit product policy exists.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
