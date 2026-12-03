@@ -102,11 +102,12 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
     await navigateTo(page, "Build");
     await expect(page.getByRole("heading", { name: "A little about your experience" })).toBeVisible();
 
-    await page.getByRole("textbox", { name: "Profession", exact: true }).fill("Operations consultant");
-    await page.getByLabel("Industry").fill("Professional services");
-    await page.getByLabel("Skills you choose to identify").fill("process analysis, research, facilitation");
-    await page.getByLabel("Interests").fill("operations improvement, small business");
-    await page.getByLabel("What would you like to achieve?").fill("Develop a useful advisory service, test it with buyers");
+    const experienceForm = page.locator("form").filter({ hasText: "A little about your experience" });
+    await experienceForm.getByRole("textbox", { name: "Profession", exact: true }).fill("Operations consultant");
+    await experienceForm.getByLabel("Industry").fill("Professional services");
+    await experienceForm.getByLabel("Skills you choose to identify").fill("process analysis, research, facilitation");
+    await experienceForm.getByLabel("Interests").fill("operations improvement, small business");
+    await experienceForm.getByLabel("What would you like to achieve?").fill("Develop a useful advisory service, test it with buyers");
     await page.getByRole("button", { name: "Continue to your goal" }).click();
     await expect(page.getByRole("heading", { name: "Choose one meaningful goal" })).toBeVisible();
     await page.getByLabel("Goal title").fill("Develop and test an operations advisory offer");
