@@ -48,7 +48,7 @@ export type AccountDataExportSource = {
 };
 
 export type AccountDataExport = {
-  schemaVersion: 2;
+  schemaVersion: 3;
   generatedAtMs: number;
   identity: { uid: string; email: string | null; emailVerified: boolean };
   profile: Record<string, unknown> | null;
