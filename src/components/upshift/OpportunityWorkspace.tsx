@@ -283,9 +283,9 @@ export const OpportunityWorkspace: React.FC = () => {
     <section className="mt-7 border-t border-neutral-200 pt-6 dark:border-white/10" aria-labelledby="opportunity-workspace-title">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-3xl">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A592A] dark:text-[#F3B76B]">FROM PROBLEM TO PROOF</p>
-          <h2 id="opportunity-workspace-title" className="mt-2 text-xl font-semibold tracking-tight text-[#172D29] dark:text-white">Turn a real problem into work you can stand behind.</h2>
-          <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Research the problem, define a bounded offer, create sample work, review it and test the idea with real people. Nothing is published or sent automatically.</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A592A] dark:text-[#F3B76B]">UPSHIFT · BUILD</p>
+          <h2 id="opportunity-workspace-title" className="mt-2 text-xl font-semibold tracking-tight text-[#172D29] dark:text-white">Your opportunities</h2>
+          <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Research a problem, shape an offer, test it with real people and keep the evidence together.</p>
         </div>
       </header>
 
