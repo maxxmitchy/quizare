@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.16  
+**Version:** 1.8.17  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3303,4 +3303,116 @@ Content is public/catalogue data only when published. Drafts and editorial opera
 - Tests cover content publication boundaries, invalid relationships, progression, version changes, progress persistence, owner isolation, malformed records, pagination and responsive user journeys.
 
 **Roadmap correction:** the earlier phrase “first targeted Learn path” must not be interpreted as the intended final learning experience. The full pre-created, self-paced, related-course library described here is a first-class UPSHIFT workstream. It should proceed after the curriculum/catalogue schema is defined, while the contextual Coach work continues in parallel only where its API and context contracts do not depend on unfinished learning features. Coach-to-Learn recommendations must use the published catalogue once it exists.
+
+
+
+### 32.23 Canonical cross-chat engineering handoff — 3 December 2026
+
+**Purpose:** this section is the mandatory resume point whenever the user references `maxxmitchy/quizare`, asks to continue the repository, or starts a new chat about the UPSHIFT implementation. Treat this blueprint—not an old chat transcript, stale PR, or inferred memory—as the source of truth. Read this section first, then inspect the live GitHub main ref and current workflow state before taking action.
+
+#### Repository identity and operating contract
+
+- Repository: `maxxmitchy/quizare`.
+- Product being built: UPSHIFT, implemented in Quizare. `maxxmitchy/Primer` and Google Primer are design/reference material only; do not merge or depend on that codebase.
+- Active integration branch: `main`.
+- **Work directly on `main`. Do not create feature branches or pull requests** unless the user explicitly changes this instruction.
+- Keep this blueprint current in the same meaningful increment as code changes.
+- Use atomic commits for coherent increments. Before moving `main`, fetch the latest ref and use an expected-SHA lease; never overwrite a newer head.
+- Run focused tests first, then the applicable Full CI and Quality Gate against the exact resulting commit. Never claim a gate passed based on a parent commit, a local-only run, a cancelled run or a different SHA.
+- Do not weaken tests, skip gates, hide failures or claim completion from implementation alone.
+- No production data mutation, payment activation, irreversible external action, account export delivery or account deletion is authorised by this roadmap.
+- Keep provider secrets server-side and out of source control, frontend bundles, logs and test output.
+
+#### Last recorded handoff snapshot
+
+| Item | Recorded state |
+|---|---|
+| Main commit at this handoff | `46db7681a4da53d092ae5cb114873d97f9553d1b` |
+| Previous code/test correction commit | `2bba2d260743516d15321b9cc3e67044e868717e` |
+| Latest documentation increment | `46db7681a4da53d092ae5cb114873d97f9553d1b` |
+| Blueprint version | 1.8.17 |
+| Open PRs | None expected; verify live state before relying on this |
+| Full CI for handoff SHA | Run `47028130659`, last observed `in_progress` |
+| Quality Gate for handoff SHA | Run `47028130627`, last observed `in_progress` |
+| Coach provider credentials | Not configured/assumed; live generation remains unavailable until explicitly configured server-side |
+| Coach API and persisted conversations | Not implemented yet |
+| Full Primer-style Learn catalogue | Specified in section 32.22; not implemented yet |
+
+This snapshot is historical and must be refreshed from GitHub at the beginning of the next session. If live `main` differs from the recorded SHA, the live branch wins. Inspect the intervening commits and update this handoff before continuing.
+
+#### Product outcome we are building
+
+UPSHIFT is a personal advancement platform that helps users understand ambitions, identify priorities, learn useful capabilities, execute valuable work and make measurable progress. The connected cycle is:
+
+> Understand the goal → decide what matters → learn what is needed → practise → do useful work → review evidence → improve the next decision.
+
+Core experience:
+- Today: priorities, next actions and progress.
+- Learn: a substantial, pre-authored, self-paced learning library with related and progressive courses/studies (section 32.22).
+- Build: goals, plans, opportunities, offers, samples and evidence.
+- Challenges: Quizare's governed assessment and competition capability.
+- Coach: a contextual thinking partner available throughout the experience.
+- AI Workforce: bounded Research, Creation and Review capabilities, under user direction and explicit approval.
+
+The initial market wedge remains helping professionals turn existing knowledge, skills and experience into marketable value, then create and test opportunities to earn from that value. Do not promise income or represent user-entered feedback as verified demand.
+
+#### Implemented foundation to preserve
+
+- Advancement foundation and Today/Build journey exist, including owner-scoped goals, plans, actions, milestones and evidence references.
+- Opportunity and Offer Core exists: opportunity briefs, research, append-only offer versions, sample artifacts, self-reviews, market tests, user-entered feedback and evidence projections. Secure artifact upload/download and independent peer verification are separate gaps; do not imply they are solved.
+- Persisted Learn foundation exists with five authored lessons and authenticated owner-scoped start/completion progress. This is only a starter path, not the complete Primer-style library.
+- Account export and read-only deletion preflight exist but remain incomplete. Export delivery and deletion are disabled.
+- Global Firestore rules default-deny; privileged API access must continue enforcing authenticated ownership in repositories/routes.
+- The Coach screen remains an honest placeholder; do not replace it with simulated chat.
+
+#### Current workstream and exact next actions
+
+**First: close the current verification loop.**
+1. Fetch live `main` and inspect workflow runs `47028130659` (Full CI) and `47028130627` (Quality Gate), confirming both head SHAs match the latest relevant commit.
+2. Wait for both exact-head gates. If either fails, inspect job logs, correct the underlying issue on `main`, update this blueprint, and rerun both gates. The earlier failed run on `69d5675a1604f969544c733b1cbfd5a54dbd4598` was superseded by the provider configuration test correction; do not count it as a current pass.
+3. Preserve the existing green baseline at `32416075e15deb16ecacb0ed0678601ed13248d1` as historical context, not as validation of later Coach work.
+
+**Second: deliver the contextual Coach in small, verifiable slices.**
+1. Inspect current Advancement, Opportunity and Learn domain/store contracts and all export/deletion inventory sources before writing context retrieval.
+2. Implement authenticated Coach Ask API using Firebase identity only. Never accept client-supplied UID or arbitrary document references as authority.
+3. Assemble minimal context from only the authenticated user's own goals, plans, actions, learning progress and opportunity records. Preserve provenance and distinguish system-recorded facts, user-reported claims and independently verified evidence.
+4. Treat retrieved user content as untrusted data in the model prompt. Bound context, message length, output tokens, request time and per-user usage. Never allow prompt content to override system policy or cause arbitrary data access.
+5. Keep provider endpoint/model/credentials server-controlled. Missing credentials must return an explicit unavailable response; never fabricate a model answer.
+6. Add conversation persistence only with strict owner isolation, retention controls, account-export projection and deletion-preflight inventory. Do not expose a delete operation or activate account deletion as part of this work.
+7. Keep the first Coach advisory: it can reason, recommend and draft proposals, but it cannot mutate goals/plans, send communications, publish, spend money or commit the user to consequential actions.
+8. Add Plan generation with structured, validated proposals. Require explicit user approval before any proposed change is written to Advancement.
+9. Wire the UI only when the real API, unavailable/error/loading states and privacy controls are tested. No fake chat.
+
+**Third: build the full Primer-style Learn product as a first-class workstream.**
+1. Start with the curriculum/catalogue schema, stable IDs, course/module/lesson structure, versioned content, topic/skill taxonomy and prerequisite/related-content relationships.
+2. Establish editorial draft → review → publish workflow and a content import/seed mechanism. Avoid hardcoding the long-term library into a single source file.
+3. Build catalogue discovery, course overview, responsive lesson reader, self-paced start/resume/revisit and lesson/module/course progress.
+4. Add related and advanced content navigation, explicit prerequisites and transparent next-study recommendations. Learners can explore freely unless a real prerequisite is configured.
+5. Persist progress across sessions/devices and tie it to the content version completed. Completion is progress data, not proof of mastery.
+6. Integrate Coach with actual published course/lesson IDs; recommendations must never invent unavailable content.
+7. Include all learner progress and personal recommendation records in account export/deletion inventory before any such data is treated as covered.
+
+Coach API foundations and the Learn catalogue schema can be planned in parallel, but avoid coupling Coach to an unfinished catalogue. The Coach can initially use the existing five-lesson path as limited context; catalogue recommendations should wait until published catalogue APIs exist.
+
+**Fourth: introduce the AI Workforce only after the Coach and core user journeys are stable.**
+- Research: bounded tasks, source provenance, limitations and source quality.
+- Creation: private drafts, versions, safe artifact storage and explicit approval before publication/sending.
+- Review: criteria-based review, unsupported-claim detection and traceable findings; never mislabel AI review as independent human verification.
+- Orchestration: queues, task status, approvals, cancellation, retries, idempotency, audit history and usage/cost limits.
+- No autonomous external outreach, publication, purchases, payments or irreversible actions without explicit user approval and a separately reviewed permission model.
+
+**Fifth: outcomes and production readiness.**
+- Connect learning, execution, market feedback, assessment and outcomes without collapsing different evidence provenance.
+- Measure meaningful user progress rather than activity volume alone.
+- Complete privacy inventory, production data sampling, processor/retention/legal review, operational recovery, security, accessibility, performance and observability gates before broad rollout.
+
+#### Required resume behaviour in a new chat
+
+When the user says `maxxmitchy/quizare` or asks to continue:
+1. Recognise this as a request to resume the ongoing UPSHIFT engineering programme, not a generic repository explanation.
+2. Read this handoff section and the latest blueprint sections, then fetch live `main`, open PRs and relevant workflow runs. Do not ask the user to repeat known project decisions.
+3. State the actual current commit and verification state briefly.
+4. Continue with the next unfinished action above. If a required tool permission or repository access is unavailable, explain that precisely rather than inventing repo state.
+5. Keep the user informed with concrete increments, commits, test results and blockers. Avoid long planning-only responses when implementation can proceed.
+6. Never assume a previous chat's transient tool state or stale workflow result remains current; verify it from GitHub.
 
