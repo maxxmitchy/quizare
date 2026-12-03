@@ -111,6 +111,9 @@ export class ArtifactFileStore {
   }
 
   async beginDelete(uid: string, opportunityId: string, artifactId: string, fileId: string): Promise<ArtifactFileRecord> {
+    assertIdentity(uid, opportunityId, "opportunity");
+    assertIdentity(uid, artifactId, "artifact");
+    assertIdentity(uid, fileId, "file");
     const ref = this.db.collection(COLLECTION).doc(fileId);
     return this.db.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
@@ -130,6 +133,7 @@ export class ArtifactFileStore {
   }
 
   async finishDelete(uid: string, fileId: string): Promise<void> {
+    assertIdentity(uid, fileId, "file");
     const ref = this.db.collection(COLLECTION).doc(fileId);
     await this.db.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
