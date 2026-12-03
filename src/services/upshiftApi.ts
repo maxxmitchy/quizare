@@ -141,7 +141,7 @@ export interface ProfessionalPortfolioEvidence {
   opportunityId?: string; opportunityTitle?: string; score?: number | null; rank?: number | null;
 }
 export interface ProfessionalPortfolio {
-  schemaVersion: number; visibility: "private"; profile: AdvancementProfile | null;
+  schemaVersion: number; visibility: "private" | "public"; profile: AdvancementProfile | null;
   goals: Array<{ id: string; title: string; category: string; desiredOutcome: string; status: string; isPrimary: boolean; updatedAtMs: number }>;
   summary: { completedActions: number; completedLessons: number; verifiedCompetitionResults: number; opportunities: number; projectEvidence: number; independentReviews: number; totalEvidence: number };
   learning: { completedLessons: ProfessionalPortfolioEvidence[]; inProgressLessons: Array<{ id: string; title: string; currentSlideIndex: number }> };
@@ -150,7 +150,7 @@ export interface ProfessionalPortfolio {
   competitionResults: ProfessionalPortfolioEvidence[];
   peerReviews: Array<{ id: string; opportunityId: string | null; decision: "accepted" | "changes_requested"; summary: string; unsupportedClaims: string[]; submittedAtMs: number; provenance: "independent_reviewer" }>;
   evidence: ProfessionalPortfolioEvidence[];
-  sharing: { enabled: false; reason: string };
+  sharing: { enabled: boolean; visibility: "private" | "public"; fields: ProfessionalProfileSharing["fields"]; reason: string };
 }
 export async function fetchProfessionalProfileSharing(): Promise<ProfessionalProfileSharing> {
   return (await request<{ sharing: ProfessionalProfileSharing }>("/v1/advancement/profile/sharing")).sharing;
