@@ -45,11 +45,12 @@ describe("QUIZARE API foundation", () => {
       .set("Origin", "http://quizare.test")
       .set("Host", "quizare.test")
       .set("Access-Control-Request-Method", "PUT")
-      .set("Access-Control-Request-Headers", "authorization,content-type");
+      .set("Access-Control-Request-Headers", "authorization,content-type,x-file-name");
 
     assert.equal(response.status, 204);
     assert.match(response.headers["access-control-allow-methods"] ?? "", /\bPUT\b/);
     assert.equal(response.headers["access-control-allow-origin"], "http://quizare.test");
+    assert.match(response.headers["access-control-allow-headers"] ?? "", /\bx-file-name\b/i);
   });
 
   it("rejects an unauthenticated identity request", async () => {
