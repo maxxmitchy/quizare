@@ -4,9 +4,12 @@ import { useQuizare } from "../../services/QuizareContext";
 import {
   fetchAdvancementMilestones,
   fetchAdvancementToday,
+  fetchLearningPath,
+  linkCompletedLearningLesson,
   transitionAdvancementAction,
   type AdvancementMilestone,
   type AdvancementToday,
+  type LearningLesson,
 } from "../../services/upshiftApi";
 
 const statusLabel: Record<string, string> = {
@@ -27,6 +30,8 @@ export const TodayView: React.FC = () => {
   const [actionBusy, setActionBusy] = useState(false);
   const [evidenceLabel, setEvidenceLabel] = useState("");
   const [evidenceReference, setEvidenceReference] = useState("");
+  const [completedLessons, setCompletedLessons] = useState<LearningLesson[]>([]);
+  const [selectedLessonId, setSelectedLessonId] = useState("");
   const firstName = currentUser?.displayName.trim().split(/\s+/)[0] || "there";
 
   const load = useCallback(async (quiet = false) => {
@@ -35,6 +40,15 @@ export const TodayView: React.FC = () => {
     try {
       const result = await fetchAdvancementToday();
       setToday(result);
+      if (result.nextAction?.actionType === "learn" && result.nextAction.status === "in_progress") {
+        const path = await fetchLearningPath();
+        const completed = path.lessons.filter((lesson) => lesson.progress === "completed");
+        setCompletedLessons(completed);
+        setSelectedLessonId((current) => completed.some((lesson) => lesson.id === current) ? current : completed[0]?.id ?? "");
+      } else {
+        setCompletedLessons([]);
+        setSelectedLessonId("");
+      }
       if (result.primaryGoal && result.approvedPlan) {
         const rows = await fetchAdvancementMilestones(result.primaryGoal.id);
         setMilestones(rows.filter((item) => item.planId === result.approvedPlan?.id && item.status !== "superseded"));
@@ -80,6 +94,21 @@ export const TodayView: React.FC = () => {
       await load(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "That action could not be updated.");
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const linkLessonEvidence = async () => {
+    const action = today?.nextAction;
+    if (!action || action.actionType !== "learn" || !selectedLessonId) return;
+    setActionBusy(true);
+    setError("");
+    try {
+      await linkCompletedLearningLesson(action.id, selectedLessonId);
+      await load(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The completed lesson could not be linked.");
     } finally {
       setActionBusy(false);
     }
@@ -184,7 +213,20 @@ export const TodayView: React.FC = () => {
                   <p className="mt-3 text-xs leading-5 text-neutral-500 dark:text-neutral-400">{action.reason}</p>
                   {action.status === "suggested" && <button type="button" disabled={actionBusy} onClick={() => void runAction("accept")} className="mt-5 min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{actionBusy ? "Saving…" : "Accept this action"}</button>}
                   {action.status === "accepted" && <button type="button" disabled={actionBusy} onClick={() => void runAction("start")} className="mt-5 min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{actionBusy ? "Saving…" : "Start working"}</button>}
-                  {action.status === "in_progress" && (
+                  {action.status === "in_progress" && action.actionType === "learn" ? (
+                    <div className="mt-5 space-y-3">
+                      <div>
+                        <label htmlFor="completed-learning-lesson" className="mb-1 block text-xs font-medium text-neutral-700 dark:text-neutral-300">Completed UPSHIFT lesson</label>
+                        <select id="completed-learning-lesson" value={selectedLessonId} onChange={(event) => setSelectedLessonId(event.target.value)} className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-[#9A672F] dark:border-white/15 dark:bg-[#0B100D] dark:text-white">
+                          <option value="">Choose a completed lesson</option>
+                          {completedLessons.map((lesson) => <option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}
+                        </select>
+                      </div>
+                      <p className="text-[11px] leading-5 text-neutral-500">Only lessons completed in your account appear here. UPSHIFT verifies the saved completion record before linking it as system-recorded evidence.</p>
+                      <button type="button" disabled={actionBusy || !selectedLessonId} onClick={() => void linkLessonEvidence()} className="min-h-10 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{actionBusy ? "Linking…" : "Link completed lesson"}</button>
+                      {completedLessons.length === 0 && <p className="text-xs text-neutral-500">Complete a lesson in Learn first, then return here to link it.</p>}
+                    </div>
+                  ) : action.status === "in_progress" && (
                     <div className="mt-5 space-y-3">
                       <div><label htmlFor="evidence-label" className="mb-1 block text-xs font-medium text-neutral-700 dark:text-neutral-300">What did you complete?</label><input id="evidence-label" value={evidenceLabel} onChange={(event) => setEvidenceLabel(event.target.value)} maxLength={120} placeholder="e.g. Interview notes from two pharmacy owners" className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-[#9A672F] dark:border-white/15 dark:bg-[#0B100D] dark:text-white" /></div>
                       <div><label htmlFor="evidence-reference" className="mb-1 block text-xs font-medium text-neutral-700 dark:text-neutral-300">Evidence reference</label><input id="evidence-reference" value={evidenceReference} onChange={(event) => setEvidenceReference(event.target.value)} maxLength={160} placeholder="A document ID, URL or your own reference" className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2.5 text-sm text-neutral-900 outline-none focus:border-[#9A672F] dark:border-white/15 dark:bg-[#0B100D] dark:text-white" /></div>
