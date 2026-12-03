@@ -442,7 +442,8 @@ export async function fetchLearningPath(): Promise<LearningPath> {
 export interface LearningCourseSummary {
   id: string; title: string; summary: string; audience: string; outcomes: string[];
   level: "introductory" | "intermediate" | "advanced"; estimatedMinutes: number;
-  topicIds: string[]; skillIds: string[]; version: number; moduleCount: number; lessonCount: number;
+  topicIds: string[]; skillIds: string[]; prerequisiteCourseIds: string[]; relatedCourseIds: string[];
+  version: number; moduleCount: number; lessonCount: number;
   progress: { totalLessons: number; completedLessons: number; inProgressLessons: number; percentComplete: number; nextLessonId: string | null };
 }
 
