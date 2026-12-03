@@ -35,7 +35,7 @@ async function createActor(
 async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.goto("/");
   if ((page.viewportSize()?.width ?? 1440) < 1280) {
-    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await page.getByRole("button", { name: /navigation menu/i }).click();
     await page.getByRole("navigation", { name: "Mobile navigation" })
       .getByRole("button", { name: "Sign in / Register" }).click();
   } else {
@@ -45,10 +45,11 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.getByLabel("Password").fill(actor.password);
   await page.getByRole("button", { name: "Sign in with Email" }).click();
   if ((page.viewportSize()?.width ?? 1440) < 1280) {
-    await page.getByRole("button", { name: "Open navigation menu" }).click();
-    await expect(page.getByRole("navigation", { name: "Mobile navigation" })
-      .getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 20_000 });
-    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    const menuToggle = page.getByRole("button", { name: /navigation menu/i });
+    const mobileNavigation = page.getByRole("navigation", { name: "Mobile navigation" });
+    if (!(await mobileNavigation.isVisible())) await menuToggle.click();
+    await expect(mobileNavigation.getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 20_000 });
+    if (await mobileNavigation.isVisible()) await menuToggle.click();
   } else {
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 20_000 });
   }
@@ -56,9 +57,11 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
 
 async function navigateToLearn(page: Page): Promise<void> {
   if ((page.viewportSize()?.width ?? 1440) < 1280) {
-    const menu = page.getByRole("button", { name: "Open navigation menu" });
-    if (await menu.isVisible()) await menu.click();
-    await page.getByRole("navigation", { name: "Mobile navigation" })
+    const mobileNavigation = page.getByRole("navigation", { name: "Mobile navigation" });
+    if (!(await mobileNavigation.isVisible())) {
+      await page.getByRole("button", { name: /navigation menu/i }).click();
+    }
+    await mobileNavigation
       .getByRole("button", { name: "Learn", exact: true }).click();
   } else {
     await page.getByRole("navigation", { name: "Primary navigation" })
