@@ -34,6 +34,10 @@ export type AccountDataExportSource = {
   disputes?: readonly ExportRecord[];
   notifications?: readonly ExportRecord[];
   learningProgress?: readonly ExportRecord[];
+  editorialWorkflows?: readonly ExportRecord[];
+  editorialVersionsAuthored?: readonly ExportRecord[];
+  editorialVersionsReviewed?: readonly ExportRecord[];
+  editorialEvents?: readonly ExportRecord[];
   opportunities?: readonly ExportRecord[];
   opportunityResearch?: readonly ExportRecord[];
   opportunityOffers?: readonly ExportRecord[];
@@ -49,7 +53,7 @@ export type AccountDataExportSource = {
 };
 
 export type AccountDataExport = {
-  schemaVersion: 6;
+  schemaVersion: 7;
   generatedAtMs: number;
   identity: { uid: string; email: string | null; emailVerified: boolean };
   profile: Record<string, unknown> | null;
@@ -76,7 +80,13 @@ export type AccountDataExport = {
     accountActivity: { entries: Record<string, unknown>[] };
     disputes: { submissions: Record<string, unknown>[] };
     notifications: { items: Record<string, unknown>[] };
-    learning: { progress: Record<string, unknown>[] };
+    learning: {
+      progress: Record<string, unknown>[];
+      editorialWorkflows: Record<string, unknown>[];
+      editorialVersionsAuthored: Record<string, unknown>[];
+      editorialVersionsReviewed: Record<string, unknown>[];
+      editorialEvents: Record<string, unknown>[];
+    };
     opportunities: {
       briefs: Record<string, unknown>[];
       research: Record<string, unknown>[];
@@ -207,6 +217,47 @@ const progressionAccountProjection = (uid: string, record: ExportRecord | null):
   ]) }];
 };
 
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const projectEditorialCourse = (value: unknown): Record<string, unknown> | null => {
+  if (!isPlainRecord(value)) return null;
+  const result: Record<string, unknown> = pick(value, [
+    "id", "title", "summary", "audience", "outcomes", "level", "estimatedMinutes",
+    "topicIds", "skillIds", "prerequisiteCourseIds", "relatedCourseIds",
+  ]);
+  result.modules = Array.isArray(value.modules) ? value.modules.flatMap((module) =>
+    isPlainRecord(module) ? [pick(module, ["id", "title", "purpose", "lessonIds"])] : []) : [];
+  result.lessons = Array.isArray(value.lessons) ? value.lessons.flatMap((lesson) => {
+    if (!isPlainRecord(lesson)) return [];
+    const projected: Record<string, unknown> = pick(lesson, ["id", "title", "summary", "estimatedMinutes", "objective"]);
+    projected.sections = Array.isArray(lesson.sections) ? lesson.sections.flatMap((section) =>
+      isPlainRecord(section) ? [pick(section, ["heading", "body", "takeaways"])] : []) : [];
+    projected.exercise = isPlainRecord(lesson.exercise) ? pick(lesson.exercise, ["prompt", "deliverable"]) : {};
+    projected.sources = Array.isArray(lesson.sources) ? lesson.sources.flatMap((source) =>
+      isPlainRecord(source) ? [pick(source, ["title", "publisher", "url", "publishedAt", "accessedAt"])] : []) : [];
+    return [projected];
+  }) : [];
+  return result;
+};
+
+const projectEditorialRecords = (
+  uid: string,
+  records: readonly ExportRecord[] | undefined,
+  ownerField: string,
+  fields: readonly string[],
+  includeContent = false,
+): Record<string, unknown>[] => (records ?? [])
+  .filter((record) => record.data[ownerField] === uid)
+  .map((record) => ({
+    id: record.id,
+    ...pick(record.data, fields),
+    ...(includeContent ? { content: projectEditorialCourse(record.data.content) } : {}),
+    ...(includeContent && record.data.currentDraft !== undefined
+      ? { currentDraft: projectEditorialCourse(record.data.currentDraft) } : {}),
+  }));
+
 export function buildAccountDataExport(
   source: AccountDataExportSource,
   generatedAtMs: number,
@@ -218,7 +269,7 @@ export function buildAccountDataExport(
   }
 
   return {
-    schemaVersion: 6,
+    schemaVersion: 7,
     generatedAtMs,
     identity: {
       uid,
@@ -306,6 +357,25 @@ export function buildAccountDataExport(
         progress: project(uid, source.learningProgress, "uid", [
           "lessonId", "pathVersion", "status", "startedAtMs", "completedAtMs", "updatedAtMs",
         ], { feedback: ["rating", "usefulness", "confidenceChange", "nextNeed", "comment", "createdAtMs", "updatedAtMs"] }),
+        editorialWorkflows: projectEditorialRecords(uid, source.editorialWorkflows, "editorUid", [
+          "courseId", "status", "editorUid", "currentVersion", "submittedVersionId",
+          "approvedVersionId", "publishedVersionId", "reviewerUid", "reviewNote",
+          "createdAtMs", "updatedAtMs", "publishedAtMs",
+        ], false).map((record, index) => ({
+          ...record,
+          currentDraft: projectEditorialCourse(source.editorialWorkflows?.filter((item) => item.data.editorUid === uid)[index]?.data.currentDraft),
+        })),
+        editorialVersionsAuthored: projectEditorialRecords(uid, source.editorialVersionsAuthored, "authorUid", [
+          "courseId", "version", "contentHash", "authorUid", "createdAtMs", "status",
+          "reviewerUid", "reviewedAtMs", "reviewNote", "publishedAtMs", "publishedBy",
+        ], true),
+        editorialVersionsReviewed: projectEditorialRecords(uid, source.editorialVersionsReviewed, "reviewerUid", [
+          "courseId", "version", "contentHash", "authorUid", "createdAtMs", "status",
+          "reviewerUid", "reviewedAtMs", "reviewNote", "publishedAtMs", "publishedBy",
+        ], true),
+        editorialEvents: project(uid, source.editorialEvents, "actorUid", [
+          "courseId", "action", "summary", "createdAtMs",
+        ]),
       },
       opportunities: {
         briefs: project(uid, source.opportunities, "uid", [
