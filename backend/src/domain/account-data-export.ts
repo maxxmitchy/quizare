@@ -41,6 +41,7 @@ export type AccountDataExportSource = {
   opportunityReviews?: readonly ExportRecord[];
   opportunityMarketTests?: readonly ExportRecord[];
   opportunityFeedback?: readonly ExportRecord[];
+  opportunityFiles?: readonly ExportRecord[];
   peerReviewAssignmentsOwned?: readonly ExportRecord[];
   peerReviewAssignmentsReceived?: readonly ExportRecord[];
   peerReviewSubmissionsOwned?: readonly ExportRecord[];
@@ -84,6 +85,7 @@ export type AccountDataExport = {
       reviews: Record<string, unknown>[];
       marketTests: Record<string, unknown>[];
       feedback: Record<string, unknown>[];
+      files: Record<string, unknown>[];
       peerReviewAssignmentsOwned: Record<string, unknown>[];
       peerReviewAssignmentsReceived: Record<string, unknown>[];
       peerReviewSubmissionsOwned: Record<string, unknown>[];
@@ -325,6 +327,10 @@ export function buildAccountDataExport(
         feedback: project(uid, source.opportunityFeedback, "uid", [
           "opportunityId", "marketTestId", "feedbackType", "summary", "collectedAtMs",
           "evidenceReferences", "createdAtMs",
+        ]),
+        files: project(uid, source.opportunityFiles, "ownerUid", [
+          "opportunityId", "artifactId", "fileName", "contentType", "sizeBytes", "status",
+          "createdAtMs", "updatedAtMs", "uploadedAtMs", "sha256",
         ]),
         peerReviewAssignmentsOwned: project(uid, source.peerReviewAssignmentsOwned, "ownerUid", [
           "opportunityId", "artifactId", "reviewerUid", "expiresAtMs", "consentToLimitedArtifactAccess",
