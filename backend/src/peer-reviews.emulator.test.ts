@@ -157,6 +157,14 @@ test("independent artifact review enforces consent, limited access, reviewer ide
   assert.equal(ownerSubmissions.status, 200);
   assert.equal(ownerSubmissions.body.submissions.length, 1);
   assert.equal(ownerSubmissions.body.submissions[0].provenance, "independent_reviewer");
+  const portfolio = await request(app).get("/v1/advancement/portfolio").set(auth(owner));
+  assert.equal(portfolio.status, 200);
+  assert.equal(portfolio.body.summary.independentReviews, 1);
+  assert.equal(portfolio.body.peerReviews[0].provenance, "independent_reviewer");
+  const portfolioEvidence = portfolio.body.evidence.find((item: { resourceType: string }) =>
+    item.resourceType === "independent_artifact_review");
+  assert.equal(portfolioEvidence.verification, "independently_reviewed");
+  assert.equal(portfolioEvidence.opportunityId, opportunity.id);
 
   const foreignOwnerList = await request(app).get(`/v1/peer-reviews/opportunities/${opportunity.id}/assignments`).set(auth(stranger));
   assert.equal(foreignOwnerList.status, 404);
