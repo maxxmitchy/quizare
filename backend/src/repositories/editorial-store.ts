@@ -71,6 +71,11 @@ export class EditorialStore {
     return snapshot.docs.map((doc) => doc.data() as EditorialWorkflow).sort((a, b) => a.updatedAtMs - b.updatedAtMs);
   }
 
+  async listPublishQueue(): Promise<EditorialWorkflow[]> {
+    const snapshot = await this.db.collection(WORKFLOWS).where("status", "==", "approved").limit(100).get();
+    return snapshot.docs.map((doc) => doc.data() as EditorialWorkflow).sort((a, b) => a.updatedAtMs - b.updatedAtMs);
+  }
+
   async listVersions(courseId: string): Promise<EditorialVersion[]> {
     const snapshot = await this.db.collection(VERSIONS).where("courseId", "==", courseId).limit(100).get();
     return snapshot.docs.map((doc) => doc.data() as EditorialVersion).sort((a, b) => b.version - a.version);

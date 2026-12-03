@@ -45,6 +45,11 @@ learningEditorialRouter.get("/workflows", async (req, res, next) => {
       const queue = await store.listReviewQueue();
       return res.json({ workflows: queue.map(reviewerProjection) });
     }
+    if (req.query.queue === "publish") {
+      if (!isPublisher(actor)) return fail(res, 403, "EDITORIAL_PUBLISHER_REQUIRED", "Administrator publishing access is required.");
+      const queue = await store.listPublishQueue();
+      return res.json({ workflows: queue.map(reviewerProjection) });
+    }
     const workflows = await store.listMine(actor.uid);
     return res.json({ workflows });
   } catch (error) {
@@ -72,7 +77,9 @@ learningEditorialRouter.get("/workflows/:courseId", async (req, res, next) => {
       const versions = await store.listVersions(workflow.courseId);
       return res.json({ workflow, versions });
     }
-    if (!isReviewer(actor) || workflow.status !== "in_review") {
+    const mayReview = isReviewer(actor) && workflow.status === "in_review";
+    const mayPublish = isPublisher(actor) && workflow.status === "approved";
+    if (!mayReview && !mayPublish) {
       return fail(res, 404, "EDITORIAL_NOT_FOUND", "The editorial workflow was not found.");
     }
     if (!workflow.submittedVersionId) return fail(res, 503, "EDITORIAL_VERSION_MISSING", "The submitted content snapshot is unavailable.");
