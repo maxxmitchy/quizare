@@ -32,10 +32,11 @@ export type AccountDataExportSource = {
   activity?: readonly ExportRecord[];
   disputes?: readonly ExportRecord[];
   notifications?: readonly ExportRecord[];
+  learningProgress?: readonly ExportRecord[];
 };
 
 export type AccountDataExport = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   generatedAtMs: number;
   identity: { uid: string; email: string | null; emailVerified: boolean };
   profile: Record<string, unknown> | null;
@@ -61,6 +62,7 @@ export type AccountDataExport = {
     accountActivity: { entries: Record<string, unknown>[] };
     disputes: { submissions: Record<string, unknown>[] };
     notifications: { items: Record<string, unknown>[] };
+    learning: { progress: Record<string, unknown>[] };
   };
 };
 
@@ -257,6 +259,11 @@ export function buildAccountDataExport(
       notifications: {
         items: project(uid, source.notifications, "userId", [
           "title", "body", "read", "createdAt",
+        ]),
+      },
+      learning: {
+        progress: project(uid, source.learningProgress, "uid", [
+          "lessonId", "pathVersion", "status", "startedAtMs", "completedAtMs", "updatedAtMs",
         ]),
       },
     },
