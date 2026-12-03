@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Firestore } from "firebase-admin/firestore";
+import type { Firestore, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import {
   buildArtifactFileObjectPath,
   type ArtifactFileRecord,
@@ -154,7 +154,7 @@ export class ArtifactFileStore {
       throw new ArtifactFileStoreError("The reconciliation bounds are invalid.", "INVALID_RECONCILIATION_BOUNDS", 400);
     }
     const candidates: ArtifactFileRecord[] = [];
-    let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+    let cursor: QueryDocumentSnapshot | undefined;
     let scanned = 0;
     // Scan a bounded oldest-first window without requiring a composite Firestore index.
     while (candidates.length < limit && scanned < 5000) {
