@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { resolveFirebaseProjectId } from "./firebase-project.js";
+import { resolvePrivateStorageConfig } from "./storage/storage-config.js";
 
 const parseOrigins = (value: string | undefined): string[] =>
   (value ?? "").split(",").map((origin) => origin.trim().replace(/\/$/, "")).filter(Boolean);
@@ -24,6 +25,7 @@ if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65_535) {
 const e2eMode = process.env.QUIZARE_E2E === "true";
 const projectId = resolveFirebaseProjectId(process.env, nodeEnv, e2eMode);
 const firestoreDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || "(default)";
+const privateStorage = resolvePrivateStorageConfig(process.env, projectId);
 const coachMaxOutputTokensRaw = Number.parseInt(process.env.COACH_MODEL_MAX_OUTPUT_TOKENS ?? "900", 10);
 const coachMaxOutputTokens = Number.isInteger(coachMaxOutputTokensRaw)
   ? Math.min(1600, Math.max(128, coachMaxOutputTokensRaw))
@@ -64,6 +66,7 @@ export const config = Object.freeze({
   port: parsedPort,
   projectId,
   firestoreDatabaseId,
+  privateStorage,
   allowedOrigins,
   sameOriginMode,
   // The 200-question maximum can exceed 32 KB for bulk create/import operations.
