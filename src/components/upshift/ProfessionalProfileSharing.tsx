@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { ExternalLink, LoaderCircle, ShieldCheck } from "lucide-react";
-import { quizareApiBaseUrl } from "../../services/firebase";
 import {
   fetchAccountPublicIdentity,
   fetchProfessionalProfileSharing,
@@ -75,7 +74,7 @@ export const ProfessionalProfileSharing: React.FC = () => {
     }
   };
 
-  const profileUrl = handle ? `${quizareApiBaseUrl}/v1/public/profiles/${encodeURIComponent(handle)}` : "";
+  const profileUrl = handle ? `/p/${encodeURIComponent(handle)}` : "";
 
   return (
     <section className="mt-5 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6" aria-labelledby="profile-sharing-title">
