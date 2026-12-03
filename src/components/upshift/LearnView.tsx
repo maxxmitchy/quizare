@@ -16,12 +16,14 @@ import { useQuizare } from "../../services/QuizareContext";
 import {
   completeLearningLesson,
   fetchLearningLessonFeedback,
+  fetchLearningRecommendations,
   fetchLearningCatalog,
   fetchLearningCourse,
   saveLearningLessonSlide,
   startLearningLesson,
   submitLearningLessonFeedback,
   type LearningFeedbackInput,
+  type LearningRecommendation,
   type LearningCatalog,
   type LearningCourseDetail,
   type LearningCourseModule,
@@ -60,6 +62,7 @@ const progressForModules = (modules: LearningCourseModule[]) => {
 export const LearnView: React.FC = () => {
   const { currentUser, authReady, setAuthModalOpen } = useQuizare();
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
+  const [recommendations, setRecommendations] = useState<LearningRecommendation[]>([]);
   const [courseResponse, setCourseResponse] = useState<CourseResponse | null>(null);
   const [screen, setScreen] = useState<Screen>("library");
   const [activeCourseId, setActiveCourseId] = useState("");
@@ -83,7 +86,9 @@ export const LearnView: React.FC = () => {
     setLoading(true);
     setError("");
     try {
-      setCatalog(await fetchLearningCatalog());
+      const [nextCatalog, nextRecommendations] = await Promise.all([fetchLearningCatalog(), fetchLearningRecommendations()]);
+      setCatalog(nextCatalog);
+      setRecommendations(nextRecommendations);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Your learning library could not be loaded.");
     } finally {
