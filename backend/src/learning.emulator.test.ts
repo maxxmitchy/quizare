@@ -230,3 +230,64 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(inconsistentPath.status, 503);
   assert.equal(inconsistentPath.body.error.code, "LEARNING_PROGRESS_INCONSISTENT");
 });
+
+
+test("editorial feedback reporting requires reviewer claims and suppresses small cohorts", async () => {
+  const reviewer = await createActor("learn_editorial_reviewer");
+  await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ["REVIEWER"], admin: false });
+  reviewer.token = await signIn(reviewer.email, reviewer.password);
+
+  const learners: Actor[] = [];
+  for (let index = 0; index < 12; index += 1) {
+    learners.push(await createActor("learn_feedback_" + index));
+  }
+  for (let index = 0; index < learners.length; index += 1) {
+    const learner = learners[index]!;
+    const lessonId = index < 10 ? "find-a-real-problem" : "research-buyer-demand";
+    const feedbackId = learner.uid + "_" + lessonId;
+    await adminDb.collection(progressCollection).doc(feedbackId).set({
+      id: feedbackId,
+      uid: learner.uid,
+      lessonId,
+      pathVersion: 1,
+      status: "completed",
+      startedAtMs: 100,
+      completedAtMs: 200,
+      updatedAtMs: 220,
+      feedback: {
+        rating: index === 0 ? 1 : 5,
+        usefulness: "very_useful",
+        confidenceChange: "more_confident",
+        nextNeed: "more_examples",
+        comment: "Private learner comment must never appear in editorial reports.",
+        createdAtMs: 210,
+        updatedAtMs: 220,
+      },
+    });
+  }
+
+  assert.equal((await request(app).get("/v1/learn/editorial/feedback-report")).status, 401);
+  const owner = learners[0]!;
+  assert.equal((await request(app).get("/v1/learn/editorial/feedback-report").set(auth(owner))).status, 403);
+
+  const report = await request(app).get("/v1/learn/editorial/feedback-report").set(auth(reviewer));
+  assert.equal(report.status, 200);
+  assert.equal(report.body.minimumCohort, 10);
+  const large = report.body.aggregates.find((item: { lessonId: string }) => item.lessonId === "find-a-real-problem");
+  const small = report.body.aggregates.find((item: { lessonId: string }) => item.lessonId === "research-buyer-demand");
+  assert.deepEqual(large, {
+    lessonId: "find-a-real-problem",
+    suppressed: false,
+    responses: 10,
+    averageRating: 4.6,
+    usefulnessRate: 100,
+    confidenceImprovedRate: 100,
+  });
+  assert.deepEqual(small, {
+    lessonId: "research-buyer-demand",
+    suppressed: true,
+    responsesLabel: "Fewer than 10",
+  });
+  assert.equal(JSON.stringify(report.body).includes("Private learner comment"), false);
+  assert.equal(JSON.stringify(report.body).includes(owner.uid), false);
+});
