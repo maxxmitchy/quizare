@@ -395,15 +395,21 @@ export interface LearningCatalog {
   summary: { publishedCourses: number; totalLessons: number; completedLessons: number };
 }
 
-export interface LearningCourseDetail extends Omit<LearningCourseSummary, "moduleCount" | "lessonCount"> {
-  modules: Array<{ id: string; title: string; purpose: string; lessonIds: string[]; lessons: LearningLesson[] }>;
+export interface LearningCourseDetail extends Omit<LearningCourseSummary, "moduleCount" | "lessonCount"> {}
+
+export interface LearningCourseModule {
+  id: string;
+  title: string;
+  purpose: string;
+  lessonIds: string[];
+  lessons: LearningLesson[];
 }
 
 export async function fetchLearningCatalog(): Promise<LearningCatalog> {
   return request<LearningCatalog>("/v1/learn/catalog");
 }
 
-export async function fetchLearningCourse(courseId: string): Promise<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseDetail["modules"] }> {
+export async function fetchLearningCourse(courseId: string): Promise<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }> {
   return request(`/v1/learn/courses/${encodeURIComponent(courseId)}`);
 }
 
