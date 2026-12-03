@@ -67,6 +67,10 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(initial.body.summary.completed, 0);
   assert.equal(initial.body.lessons[0].progress, "not_started");
 
+  const nullPayload = await request(app).post("/v1/learn/lessons/find-a-real-problem/start")
+    .set(auth(owner)).send(null);
+  assert.equal(nullPayload.status, 400);
+
   const unknownLesson = await request(app).post("/v1/learn/lessons/not-a-real-lesson/start").set(auth(owner)).send({});
   assert.equal(unknownLesson.status, 404);
   assert.equal(unknownLesson.body.error.code, "LESSON_NOT_FOUND");
@@ -106,4 +110,17 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(stored.data()?.uid, owner.uid);
   assert.equal(stored.data()?.lessonId, "find-a-real-problem");
   assert.equal(stored.data()?.status, "completed");
+
+  await adminDb.collection(progressCollection).doc("malformed_progress").set({
+    uid: owner.uid,
+    lessonId: "research-buyer-demand",
+    pathVersion: 1,
+    status: "completed",
+    startedAtMs: 10,
+    completedAtMs: 20,
+    updatedAtMs: 20,
+  });
+  const inconsistentPath = await request(app).get("/v1/learn/path").set(auth(owner));
+  assert.equal(inconsistentPath.status, 503);
+  assert.equal(inconsistentPath.body.error.code, "LEARNING_PROGRESS_INCONSISTENT");
 });
