@@ -13,6 +13,7 @@ const clearEvidence = (): AccountDeletionPreflightEvidence => ({
     externalProcessorsReviewed: true,
     rewardFundingIdempotencyRecordCount: 0,
     payoutBeneficiaryRecordCount: 0,
+    learningProgressRecordCount: 0,
     legalHoldStatus: "CLEAR",
   },
   roles: { isLastAdministrator: false, assignedGovernanceRoleCount: 0 },
