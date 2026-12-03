@@ -280,7 +280,7 @@ export const OpportunityWorkspace: React.FC = () => {
   }
 
   return (
-    <section className="mt-3 border-t border-neutral-200 pt-4 dark:border-white/10 sm:mt-4 sm:pt-5" aria-labelledby="opportunity-workspace-title" aria-label="Your opportunities" role="region">
+    <section className="mt-0" aria-labelledby="opportunity-workspace-title" aria-label="Your opportunities" role="region">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-3xl">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A592A] dark:text-[#F3B76B]">UPSHIFT · BUILD</p>

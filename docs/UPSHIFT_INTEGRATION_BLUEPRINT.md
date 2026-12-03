@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.21  
+**Version:** 1.8.22  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3452,3 +3452,8 @@ Acceptance checks: mobile widths 320–430px, desktop hierarchy unchanged, keybo
 
 
 The authenticated Advancement browser journey now explicitly checks that a brand-new account sees all three useful Today destinations before profile or goal setup. This guards the intended pre-setup experience and verifies that the starting actions are present in the real application journey rather than only in a static design review.
+
+
+### 32.27 Build header divider removal — 3 December 2026
+
+Follow-up visual review clarified that the horizontal divider above “Turn an idea into evidence.” has no semantic or visual purpose. The prior spacing-only adjustment retained it; that was not the requested outcome. The divider is now removed entirely, along with its associated top padding and margin. The Build section begins directly within its parent layout spacing. No content or workspace behavior changes.
