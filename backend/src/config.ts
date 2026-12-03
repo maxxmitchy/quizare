@@ -24,6 +24,10 @@ if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65_535) {
 const e2eMode = process.env.QUIZARE_E2E === "true";
 const projectId = resolveFirebaseProjectId(process.env, nodeEnv, e2eMode);
 const firestoreDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || "(default)";
+const coachMaxOutputTokensRaw = Number.parseInt(process.env.COACH_MODEL_MAX_OUTPUT_TOKENS ?? "900", 10);
+const coachMaxOutputTokens = Number.isInteger(coachMaxOutputTokensRaw)
+  ? Math.min(1600, Math.max(128, coachMaxOutputTokensRaw))
+  : 900;
 
 if (e2eMode && (nodeEnv === "production" || projectId !== "demo-quizare")) {
   throw new Error('E2E mode requires non-production NODE_ENV and FIREBASE_PROJECT_ID="demo-quizare".');
@@ -67,4 +71,11 @@ export const config = Object.freeze({
   jsonLimit: "2mb",
   rateLimitWindowMs: 60_000,
   rateLimitMax: 120,
+  // Coach provider credentials remain server-only. An unset key/model disables generation.
+  coachModel: {
+    apiKey: process.env.COACH_MODEL_API_KEY?.trim() || undefined,
+    baseUrl: process.env.COACH_MODEL_BASE_URL?.trim() || "https://api.openai.com/v1",
+    model: process.env.COACH_MODEL_NAME?.trim() || undefined,
+    maxOutputTokens: coachMaxOutputTokens,
+  },
 });
