@@ -87,7 +87,7 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
     actor = await createActor(adminAuth, db, suffix);
     await signIn(page, actor);
     await navigateTo(page, "Build");
-    await expect(page.getByRole("heading", { name: "Turn a real problem into work you can stand behind." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Choose one meaningful goal" })).toBeVisible();
 
     await page.getByLabel("Profession").fill("Operations consultant");
     await page.getByLabel("Industry").fill("Professional services");
@@ -123,7 +123,8 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
 
     // A saved draft must survive a full browser reload before the user approves it.
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Build your advancement plan." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Active primary goal" })).toBeVisible();
+    await expect(page.getByText("Interview prospective buyers, identify one repeated operational problem, then define a small and deliverable service.", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: /Plan draft · version 1/ })).toBeVisible();
 
     await page.getByRole("button", { name: "Approve this plan" }).click();
@@ -215,8 +216,8 @@ test("an authenticated user can take an opportunity through research, offer, sam
 
     await signIn(page, actor);
     await navigateTo(page, "Build");
-    const workspace = page.getByRole("region", { name: "Turn a real problem into work you can stand behind." });
-    await expect(workspace.getByRole("heading", { name: "Turn a real problem into work you can stand behind." })).toBeVisible();
+    const workspace = page.getByRole("region", { name: "Your opportunities" });
+    await expect(workspace.getByRole("heading", { name: "Your opportunities" })).toBeVisible();
 
     await workspace.getByLabel("Opportunity title").fill("Pharmacy stock reliability sprint");
     await workspace.getByLabel("Who has this problem?").fill("Independent community pharmacy owners");
