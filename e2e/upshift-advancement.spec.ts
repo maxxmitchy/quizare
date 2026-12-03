@@ -87,7 +87,7 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
     actor = await createActor(adminAuth, db, suffix);
     await signIn(page, actor);
     await navigateTo(page, "Build");
-    await expect(page.getByRole("heading", { name: "Choose one meaningful goal" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "A little about your experience" })).toBeVisible();
 
     await page.getByLabel("Profession").fill("Operations consultant");
     await page.getByLabel("Industry").fill("Professional services");
@@ -217,7 +217,7 @@ test("an authenticated user can take an opportunity through research, offer, sam
     await signIn(page, actor);
     await navigateTo(page, "Build");
     const workspace = page.getByRole("region", { name: "Your opportunities" });
-    await expect(workspace.getByRole("heading", { name: "Your opportunities" })).toBeVisible();
+    await expect(workspace.getByRole("heading", { name: "Turn an idea into evidence." })).toBeVisible();
 
     await workspace.getByLabel("Opportunity title").fill("Pharmacy stock reliability sprint");
     await workspace.getByLabel("Who has this problem?").fill("Independent community pharmacy owners");
