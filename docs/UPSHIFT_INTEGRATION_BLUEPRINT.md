@@ -3596,3 +3596,20 @@ The Learn client now handles uncertain network outcomes more carefully without r
 - If a slide-save response remains uncertain, the reader reloads the authoritative course state and reconciles the visible slide position before reporting failure. If the server committed the requested slide but the response was lost, the learner is not incorrectly told that progress was lost.
 
 No retry loop is unbounded; there is at most one automatic retry. The server remains authoritative, and the existing per-user Firestore transaction and lesson-lock enforcement remain unchanged.
+
+### 32.38 Trusted learning completion linked to Advancement actions — 3 December 2026
+
+**Status:** Implemented directly on `main`; full CI verification pending.
+
+UPSHIFT now has a server-authoritative path for connecting completed learning to an active professional action.
+
+- An Advancement action of type `learn` must already be accepted and in progress, and it must still belong to the user's active goal and current approved plan.
+- The learner can select a completed lesson from their own persisted learning path in Today. The client sends only the action ID and stable lesson ID; it does not submit a completion claim, timestamp or provenance.
+- The backend reads the authenticated user's `upshift_learning_progress` record inside the same Firestore transaction used to update the Advancement action. It checks the owner, document identity, lesson ID, current learning-path version, completed status and completion timestamp.
+- A valid link completes the learning action and appends a reference with source `upshift`, type `completed_lesson`, and provenance `system_recorded`. This means the platform confirmed that its own lesson record is complete; it does not claim independent verification of practical mastery or capability.
+- Incomplete lessons, unknown lesson IDs, other users' actions/progress, non-learning actions, and superseded goal/plan actions are rejected. Repeating the same successful link is idempotent and does not duplicate the evidence reference.
+- Existing free-form action completion remains available for other action types and continues to mark client-submitted evidence as `user_reported`.
+
+The Today workspace now presents an account-owned completed-lesson selector for in-progress learning actions. It explains the evidence boundary and provides an explicit link action. No lesson progress is created or changed by linking, and no client-supplied evidence can upgrade its own provenance.
+
+Emulator coverage exercises incomplete lesson rejection, cross-user action isolation, successful trusted linking, provenance, and duplicate-link idempotency. Full Quality Gate and Playwright/Full CI verification must pass on the latest `main` SHA before this increment is considered complete.
