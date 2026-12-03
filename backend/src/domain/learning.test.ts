@@ -56,12 +56,15 @@ test("learning progress projection is owner-independent, version-scoped and defa
   ];
   const path = projectLearningPath(records);
   assert.equal(path.length, UPSHIFT_LESSONS.length);
-  assert.equal(path[0].progress, "in_progress");
-  assert.equal(path[0].startedAtMs, 100);
-  assert.equal(path[1].progress, "completed");
-  assert.equal(path[1].completedAtMs, 300);
-  assert.equal(path[2].progress, "not_started");
-  assert.equal(path[2].completedAtMs, null);
+  const first = path[0]!;
+  const second = path[1]!;
+  const third = path[2]!;
+  assert.equal(first.progress, "in_progress");
+  assert.equal(first.startedAtMs, 100);
+  assert.equal(second.progress, "completed");
+  assert.equal(second.completedAtMs, 300);
+  assert.equal(third.progress, "not_started");
+  assert.equal(third.completedAtMs, null);
 });
 
 test("lesson lookup rejects unknown identifiers", () => {
