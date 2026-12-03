@@ -308,7 +308,7 @@ advancementRouter.get("/portfolio", async (req, res, next) => {
     const workspaces = await Promise.all(opportunities.map((item) => opportunityStore.workspace(uid, item.id)));
     const projectEvidence = workspaces.flatMap((workspace) => workspace.evidence.map((item) => ({
       id: item.resourceId, sourceSystem: item.sourceSystem, resourceType: item.resourceType,
-      label: item.label, provenance: item.provenance, verification: item.verification,
+      label: item.label, provenance: item.provenance, verification: item.verification, completedAtMs: null,
       opportunityId: workspace.opportunity.id, opportunityTitle: workspace.opportunity.title,
     })));
     const completedLessons = lessons.filter((lesson) => lesson.progress === "completed").map((lesson) => ({
