@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.34  
+**Version:** 1.8.35  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3786,3 +3786,21 @@ Implemented:
 This is an adapter-level foundation, not yet the complete attachment feature. Authenticated upload intent, streaming request limits and hashing, metadata persistence, finalize/scan policy, owner-authorised download, deletion tombstones/reconciliation, UI and end-to-end journeys remain outstanding. The adapter expects the API layer to compute and verify the SHA-256 digest before passing the stream and checksum. Peer reviewers do not receive attachment access through this work.
 
 Cloudflare R2 remains configured as a first-class provider in the provider-neutral configuration model, but its signed S3-compatible adapter is not yet implemented. Do not switch production to R2 until the adapter, provider contract tests, private-bucket controls and operational reconciliation are complete.
+
+
+### 32.46 Cloudflare R2 private object storage adapter and provider selection
+
+**Status: Firebase and Cloudflare R2 adapters implemented at the storage-contract layer; authenticated artifact lifecycle remains in progress.**
+
+The provider factory now selects Firebase or Cloudflare R2 from the validated server-side configuration. Firebase fails closed when no bucket is configured. The R2 adapter uses the account-scoped S3-compatible endpoint and AWS Signature Version 4 with the configured `auto` region; it uses server-only credentials and does not generate public URLs.
+
+Implemented for both providers:
+- Private owner-scoped key validation on every object operation.
+- Streaming upload and download interfaces.
+- Metadata lookup and idempotent deletion.
+- Persisted content length, content type and checksum metadata checks after upload.
+- No public object URLs or browser credentials.
+
+The R2 adapter includes deterministic signing, signed content metadata, checksum validation and contract tests using an injected HTTP transport. Tests do not require live Cloudflare credentials or network access.
+
+Important boundary: these are storage-provider adapters, not yet the complete user-facing attachment lifecycle. The authenticated API must compute SHA-256 from the actual incoming bytes, enforce size and MIME policy, persist server-authoritative file records, verify object metadata on finalization, authorise owner-only downloads, and reconcile deletion/tombstones. Do not trust a client-declared checksum. The production R2 bucket must remain private and use narrowly scoped bucket credentials. No production provider switch or object migration is authorised by this work.
