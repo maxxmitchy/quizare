@@ -3709,3 +3709,14 @@ This increment expands published content and navigation; it does not yet provide
 ### Coordinated programme status
 
 The six accepted workstreams remain in their original sequence. Competition-to-Advancement evidence and the private portfolio projection are implemented with CI-verified ownership boundaries. Build still requires secure object upload/download, lifecycle controls and independent review identity. Unified profile still requires granular sharing controls and export/deletion. Contextual Coach still requires real owner-authorized context, provenance, evaluation, consent/retention and approval-before-mutation. Community still requires discussions, moderation, reporting, peer feedback and collaboration workflows. No workstream is marked complete solely because its initial foundation exists.
+
+
+### 32.41 — Independent artifact review domain foundation
+
+A dedicated pure domain module now defines the independent-review contract separately from owner-authored self-review.
+
+The model distinguishes invitation, acceptance, decline, submission, revocation and expiry. Assignment validation requires a different reviewer identity, explicit consent to limited artifact access, and an expiry no more than 30 days after creation. Reviewer submissions cannot set owner, reviewer, artifact or provenance system fields. The transition function restricts invitation responses and submissions to the assigned reviewer, while allowing the artifact owner to revoke an outstanding invitation.
+
+This is a domain foundation only; it does **not** yet enable peer review in the application. The trusted API must still persist assignments, derive actor identity from authentication, enforce owner/reviewer authorization on every read and write, expose only the consented artifact version, prevent self-review from being upgraded to independent verification, and integrate assignment/review records into export and deletion. No public artifact access is introduced.
+
+Focused domain tests cover consent, reviewer separation, bounded expiry, system-field rejection, actor authorization, revocation and late actions. The change is on `feat/upshift-independent-artifact-review` pending CI and review; it is not merged to `main`.
