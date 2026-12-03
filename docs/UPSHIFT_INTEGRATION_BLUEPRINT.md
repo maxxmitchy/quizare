@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.40  
+**Version:** 1.8.41  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3644,7 +3644,7 @@ API: `POST /v1/advancement/actions/:actionId/complete-competition/:quizId`.
 | Competition → Advancement | Governed results, moderator verification, finalized standard leaderboards, separate Reward Challenge winner confirmation | Trusted finalized-result link, emulator coverage and CI verified on `85cc250dbf8411ae968d43560e910378600fc4f5`. |
 | Build and portfolio | Owner-scoped opportunities, research, append-only offer versions, private sample metadata, self-review, market tests and user-reported feedback | Private file API/UI, provider-neutral Firebase/R2 adapters, reconciliation, peer-review consent/identity controls and fail-closed ClamAV upload gate implemented. Remaining release gates: deploy/health-monitor ClamAV, live EICAR verification, live provider/IAM parity and dedicated attachment upload/download/delete browser journeys. |
 | Unified professional profile | Advancement profile, goals, plans, actions, milestones and provenance-aware evidence references | Private-by-default field-level sharing, public profile projection/page, provenance filtering and export schema v5 implemented and verified by CI, emulator and desktop/tablet/mobile browser journeys on `85cc250dbf8411ae968d43560e910378600fc4f5`. Broader verified-capability review and profile editing/curation remain. |
-| Learning Library | Typed course/module/lesson catalogue, persisted progress, reader and prerequisites | Current published catalogue remains a starter library. Content authoring/versioning, more reviewed courses, cross-course navigation and explainable recommendations remain outstanding. |
+| Learning Library | Typed course/module/lesson catalogue, persisted progress, reader and prerequisites | Private structured lesson feedback and explainable progress/profile-aware recommendations implemented and verified in tests; account export schema v6 includes feedback. Editorial authoring/versioning, reviewed content workflow, more courses and aggregate editor feedback reporting remain. |
 | Contextual Coach | Coach shell and model-provider boundary | No simulated chat. Context assembly, owner isolation, provenance, evaluation, consent, retention and approval-before-mutation are required before enabling a live coach. |
 | Community and collaboration | Existing QUIZARE challenge participation and governance | Discussions, visibility controls, moderation, reporting, peer review and collaboration workflows remain to be implemented. |
 
@@ -3860,3 +3860,16 @@ Public profiles are served at `/p/:handle` in the frontend and `/v1/public/profi
 Sharing controls are integrated into Build's professional portfolio. The owner can revoke public visibility at any time. Account export is now schema version 5 and includes the explicit visibility and section-selection settings through an allowlisted nested projection. These settings are part of the existing advancement profile document, so no additional account-deletion collection inventory is required.
 
 The current increment is a profile-sharing foundation, not a complete career dossier. It does not yet provide custom profile URLs, unlisted links, profile analytics, endorsement workflows, credential verification by external institutions or a formal review/appeal process for capability claims. Do not imply a licence, qualification, regulated standing or accredited CPD credit from displayed evidence. Emulator tests cover anonymous public reads, field-level omission, evidence provenance, reviewer privacy and immediate revocation. Quality Gate #2062 and Full CI #1590 both passed on `85cc250dbf8411ae968d43560e910378600fc4f5`; the public-profile browser journey passed on desktop, tablet and mobile.
+
+
+### 32.51 Learner feedback and explainable learning recommendations — 3 December 2026
+
+**Status: authenticated feedback lifecycle, privacy-preserving export and deterministic recommendations implemented; CI verification pending.**
+
+Learners can submit or revise structured feedback only after completing a lesson. The record captures a 1–5 rating, usefulness, confidence change, preferred next support and an optional comment capped at 1,200 characters. Strict validation rejects unknown fields and client-supplied ownership/timestamps. Feedback is stored inside the learner's existing owner-scoped progress record, remains absent from the public learning path and does not create a new deletion-inventory collection. The API exposes owner-authenticated GET/POST feedback endpoints.
+
+Account export is schema version 6 and includes an allowlisted nested feedback projection, excluding UID and arbitrary fields. Existing progress deletion inventory already covers the embedded feedback. The UI exposes feedback only on completed lessons and permits revision.
+
+The recommendation endpoint returns up to three published courses with a reason and machine-readable signals. Ranking considers in-progress learning, completed prerequisites, profile interests/ambitions and the learner's most recent follow-up preference. The library treats recommendations as suggestions; it continues to display all courses and does not lock access based on recommendation score. This is deterministic and explainable, not an AI decision or guarantee of learning outcomes.
+
+Still outstanding for Workstream 4: editorial authoring and immutable content versions, editor/reviewer separation, source/citation requirements, content approval/publishing lifecycle, more reviewed course content, and aggregate feedback reporting with appropriate access and anonymisation. Feedback is currently private to the learner; no editor analytics/reporting view is enabled.
