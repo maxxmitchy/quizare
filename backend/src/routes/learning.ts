@@ -27,7 +27,7 @@ learningRouter.get("/path", async (req, res, next) => {
 
 learningRouter.post("/lessons/:lessonId/start", async (req, res, next) => {
   try {
-    if (req.body !== undefined && (typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length > 0)) {
+    if (req.body !== undefined && (req.body === null || typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length > 0)) {
       return res.status(400).json({ error: { code: "INVALID_LESSON_START", message: "Lesson start does not accept request fields." } });
     }
     const lesson = await store.startLesson(req.firebaseUser!.uid, req.params.lessonId);
