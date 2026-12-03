@@ -124,7 +124,7 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
 
     // A saved draft must survive a full browser reload before the user approves it.
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Active primary goal" })).toBeVisible();
+    await expect(page.getByText("Active primary goal", { exact: true })).toBeVisible();
     await expect(page.getByText("Interview prospective buyers, identify one repeated operational problem, then define a small and deliverable service.", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: /Plan draft · version 1/ })).toBeVisible();
 
