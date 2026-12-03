@@ -12,6 +12,7 @@ import { peerReviewsRouter } from "./routes/peer-reviews.js";
 import { artifactFilesRouter } from "./routes/artifact-files.js";
 import { publicProfilesRouter } from "./routes/public-profiles.js";
 import { learningRouter } from "./routes/learning.js";
+import { learningEditorialRouter } from "./routes/learning-editorial.js";
 import { quizzesRouter } from "./routes/quizzes.js";
 import { usersRouter } from "./routes/users.js";
 import { registrationsRouter } from "./routes/registrations.js";
@@ -160,6 +161,7 @@ export function mountQuizareApi(
   app.use("/v1/peer-reviews", peerReviewsRouter);
   app.use("/v1/upshift/files", artifactFilesRouter);
   app.use("/v1/learn", learningRouter);
+  app.use("/v1/learn/editorial", learningEditorialRouter);
   app.use("/v1/quizzes", quizzesRouter);
   app.use("/v1/users", usersRouter);
   app.use("/v1/registrations", registrationsRouter);
