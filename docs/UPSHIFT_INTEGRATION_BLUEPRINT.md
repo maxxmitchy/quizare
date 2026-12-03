@@ -3749,3 +3749,20 @@ Firebase Storage rules are registered through firebase.json. Both the UPSHIFT pr
 This commit is a security foundation, not a completed attachment feature. It does not yet issue upload authorisations, verify uploaded object size/type/checksum, persist attachment metadata, issue owner-only download access, delete objects, or provide a Build UI. Do not expose file controls or claim production upload/download readiness until those server-side lifecycle operations, emulator coverage, browser tests, IAM requirements and deployment checks are complete.
 
 Independent peer-review invitations continue to share only their existing text artifact snapshot. Attachment objects are not implicitly included in reviewer access. A future attachment-sharing workflow requires a separate explicit owner-consent and reviewer-access decision.
+
+
+## 32.44 Provider-neutral private object storage and Cloudflare R2 readiness
+
+**Status: provider contract and configuration validation committed; concrete provider adapters and the authenticated attachment lifecycle remain in progress.**
+
+UPSHIFT attachment storage is being designed around a provider-neutral server-side contract in backend/src/storage/object-storage.ts. The application-facing interface is limited to private object put, get, head and delete operations. It does not expose provider credentials, public object URLs or direct browser bucket access.
+
+The selected provider is controlled by server-only UPSHIFT_STORAGE_PROVIDER configuration:
+- firebase (default): uses the documented QUIZARE Firebase Storage bucket; production default resolves to quizare-prod.firebasestorage.app.
+- cloudflare_r2: uses the account-scoped S3-compatible endpoint https://{account-id}.r2.cloudflarestorage.com, region auto, a private bucket and server-only R2 access key credentials.
+
+R2 configuration is validated at startup. The account identifier, bucket name, endpoint and credentials are checked; incomplete or unknown provider configurations fail closed. The example environment contains placeholders only. R2 credentials must be created with the narrowest practical bucket-scoped permissions and stored in the hosting secret manager, never in client VITE variables or committed environment files.
+
+Both providers must preserve the same security contract: private bucket, owner-scoped immutable object key, API-mediated streaming, post-upload metadata and checksum verification, owner-only download, idempotent deletion, orphan reconciliation and no implicit peer-review attachment sharing. Provider switching is an infrastructure decision and must not alter attachment ownership or lifecycle records. Migration between providers requires a verified copy/checksum/reconciliation operation; changing the provider setting alone does not move existing objects.
+
+This increment adds the interface and validated provider selection only. It does not claim that either provider adapter, upload/download endpoints, R2 credentials, bucket policy, lifecycle, emulator tests or production deployment are operational yet.
