@@ -90,7 +90,7 @@ These records may be required to reconcile payments, refunds, chargebacks, tax/a
 
 ### 2.6 Storage and external processors
 
-Current `firebase.json` configures Firestore and Auth emulators but no Firebase Storage rules or bucket. The reward dispute API explicitly accepts opaque evidence references rather than file URLs or bytes. The backend Firebase module initialises Auth and Firestore only. Therefore, no first-party user file store is verified in this repository at this baseline.
+The repository now configures Firebase Storage rules with a default-deny browser boundary and implements a provider-neutral private object storage layer with Firebase Admin and Cloudflare R2 adapters. Authenticated UPSHIFT attachment routes persist `upshift_artifact_files` metadata and proxy bounded upload/download/delete operations through the trusted API. This is a first-party file store foundation; production provider credentials, private-bucket/IAM verification, malware-scanning policy, orphan reconciliation and full live-provider validation remain release gates.
 
 Before adding uploads or AI/connected processors, record:
 - provider and region;
