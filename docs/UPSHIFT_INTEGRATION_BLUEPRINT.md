@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.37  
+**Version:** 1.8.38  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3836,3 +3836,14 @@ The command uses an indexed, bounded oldest-first query per lifecycle state and 
 The indexed queries cover each selected lifecycle state without scanning unrelated available/deleted records; each invocation remains bounded by the configured candidate limit. Operational scheduling and alerting remain deployment responsibilities. The command emits a dry-run/apply summary and exits non-zero when any candidate fails. It does not delete objects associated with available records, does not grant access to reviewers, and does not make account deletion executable.
 
 This increment does not provide malware scanning. Signature/MIME validation is not antivirus inspection. Malware scanning, quarantine/approval before availability, production bucket/IAM verification, real Firebase/R2 integration checks and browser upload/download/delete coverage remain release gates.
+
+
+### 32.49 Fail-closed malware scanning for private artifact uploads — 3 December 2026
+
+**Status: ClamAV INSTREAM integration and unit tests implemented; deployment and live scanner verification pending.**
+
+Private artifact uploads now require a configured, reachable ClamAV `clamd` service. The API sends the validated file bytes using the bounded INSTREAM protocol before creating an upload-pending record or writing to object storage. A clean response permits the existing storage lifecycle to continue. A detected threat is rejected with a generic client-safe response; scanner errors, timeouts, unknown responses and missing configuration fail closed with HTTP 503. Scanner signatures and internal endpoint details are not exposed to clients.
+
+Configuration is server-side only: `UPSHIFT_MALWARE_SCANNER_HOST`, optional `UPSHIFT_MALWARE_SCANNER_PORT` (default 3310) and `UPSHIFT_MALWARE_SCANNER_TIMEOUT_MS` (default 10000; bounded 500–30000 ms). The scanner must be deployed on a private network with network policy allowing only the trusted API to connect. Do not expose the ClamAV TCP service publicly. The scan runs before persistence, so infected or unscannable files never become available and do not create object-store records.
+
+Unit tests cover INSTREAM framing, clean/infected/unavailable responses, timeout bounds and configuration validation. This is not production verification: the deployment still needs a pinned and maintained ClamAV image, signature database update/health monitoring, private network policy, resource limits, a live EICAR test in a non-production environment and operational alerting. Until the scanner is configured and reachable, file uploads remain unavailable by design. Existing stored files are not retroactively scanned by this upload gate.
