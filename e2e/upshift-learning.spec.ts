@@ -65,8 +65,9 @@ async function navigateToLearn(page: Page): Promise<void> {
   }
 }
 
-test("an authenticated learner can start, complete and reload a persisted lesson", async ({ page }) => {
-  test.setTimeout(90_000);
+test("a mobile learner can navigate course lessons as slides and resume the saved slide", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
   process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
   process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
 
@@ -81,24 +82,39 @@ test("an authenticated learner can start, complete and reload a persisted lesson
     await signIn(page, actor);
     await navigateToLearn(page);
 
-    await expect(page.getByRole("heading", { name: "Learn what moves your work forward." })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Learning lessons" })).toBeVisible();
-    await expect(page.getByText("0 of 5 lessons completed")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your learning library." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Turn your expertise into a marketable offer" })).toBeVisible();
+    await page.getByRole("button", { name: "Explore course" }).click();
+
+    await expect(page.getByRole("heading", { name: "Course lessons" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Discover and validate" })).toBeVisible();
+    await page.getByRole("button", { name: /Find a problem worth solving/ }).click();
+
     await expect(page.getByRole("heading", { name: "Find a problem worth solving" })).toBeVisible();
+    await expect(page.getByText("Slide 1 of 3")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Next slide" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Start lesson" }).click();
-    await expect(page.getByRole("button", { name: "Mark as complete" })).toBeVisible();
+    await page.getByRole("button", { name: "Next slide" }).click();
+    await expect(page.getByText("Slide 2 of 3")).toBeVisible();
 
-    // The in-progress state must survive a reload before completion.
+    // Slide position is saved to the authenticated learner record, not just component state.
     await page.reload();
-    await expect(page.getByRole("button", { name: "Mark as complete" })).toBeVisible();
+    await navigateToLearn(page);
+    await page.getByRole("button", { name: "Continue course" }).click();
+    await page.getByRole("button", { name: /Find a problem worth solving/ }).click();
+    await expect(page.getByText("Slide 2 of 3")).toBeVisible();
 
-    await page.getByRole("button", { name: "Mark as complete" }).click();
-    await expect(page.getByText("1 of 5 lessons completed")).toBeVisible();
-    await expect(page.getByText("You have completed this lesson.")).toBeVisible();
+    await page.getByRole("button", { name: "Next slide" }).click();
+    await expect(page.getByText("Slide 3 of 3")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Put it into practice" })).toBeVisible();
+    await page.getByRole("button", { name: "Complete lesson" }).click();
+
+    await expect(page.getByRole("heading", { name: "Course lessons" })).toBeVisible();
+    await expect(page.getByText("1/5 complete")).toBeVisible();
 
     await page.reload();
-    await expect(page.getByText("1 of 5 lessons completed")).toBeVisible();
+    await navigateToLearn(page);
+    await page.getByRole("button", { name: "Continue course" }).click();
     await expect(page.getByText("Completed · 8 min")).toBeVisible();
 
     const progress = await db.collection("upshift_learning_progress")
@@ -106,6 +122,7 @@ test("an authenticated learner can start, complete and reload a persisted lesson
     expect(progress.exists).toBe(true);
     expect(progress.data()?.uid).toBe(actor.uid);
     expect(progress.data()?.status).toBe("completed");
+    expect(progress.data()?.currentSlideIndex).toBe(2);
   } finally {
     if (actor) {
       const records = await db.collection("upshift_learning_progress").where("uid", "==", actor.uid).get();
@@ -115,4 +132,4 @@ test("an authenticated learner can start, complete and reload a persisted lesson
     }
     await deleteApp(adminApp);
   }
-});
+});;
