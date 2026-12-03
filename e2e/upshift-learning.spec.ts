@@ -132,4 +132,4 @@ test("a mobile learner can navigate course lessons as slides and resume the save
     }
     await deleteApp(adminApp);
   }
-});;
+});
