@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.38  
+**Version:** 1.8.39  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3643,7 +3643,7 @@ API: `POST /v1/advancement/actions/:actionId/complete-competition/:quizId`.
 |---|---|---|
 | Competition → Advancement | Governed results, moderator verification, finalized standard leaderboards, separate Reward Challenge winner confirmation | Trusted finalized-result link added; emulator coverage and CI must pass on the release SHA. |
 | Build and portfolio | Owner-scoped opportunities, research, append-only offer versions, private sample metadata, self-review, market tests and user-reported feedback | Existing workflow is usable; secure object upload/download, malware/content handling, artifact lifecycle and independent peer-review identity remain blockers before claiming a complete portfolio. |
-| Unified professional profile | Advancement profile, goals, plans, actions, milestones and provenance-aware evidence references | Complete shareable profile, visibility controls, export and verified-capability review remain outstanding. |
+| Unified professional profile | Advancement profile, goals, plans, actions, milestones and provenance-aware evidence references | Private-by-default field-level sharing, a public profile projection/page, provenance filtering and export of sharing settings implemented; CI/emulator verification pending. Broader verified-capability review and profile editing/curation remain. |
 | Learning Library | Typed course/module/lesson catalogue, persisted progress, reader and prerequisites | Current published catalogue remains a starter library. Content authoring/versioning, more reviewed courses, cross-course navigation and explainable recommendations remain outstanding. |
 | Contextual Coach | Coach shell and model-provider boundary | No simulated chat. Context assembly, owner isolation, provenance, evaluation, consent, retention and approval-before-mutation are required before enabling a live coach. |
 | Community and collaboration | Existing QUIZARE challenge participation and governance | Discussions, visibility controls, moderation, reporting, peer review and collaboration workflows remain to be implemented. |
@@ -3818,7 +3818,7 @@ The Build workstream now exposes authenticated API-mediated file operations at `
 - Download only available files after owner/opportunity/artifact checks and a fresh provider metadata comparison. Responses are forced to attachment disposition, private/no-store and nosniff.
 - Delete through a durable `deleting` tombstone followed by idempotent object deletion and a `deleted` state. If provider deletion fails, the tombstone remains retryable by repeating the authenticated delete request.
 
-The new `upshift_artifact_files` collection is browser Firestore-denied and included in account export (schema version 4) and deletion-preflight inventory. Exports include only allowlisted metadata and exclude provider object paths. The deletion preflight counts both owner records and does not imply that deletion execution is enabled.
+The new `upshift_artifact_files` collection is browser Firestore-denied and included in account export (schema version 5) and deletion-preflight inventory. Exports include only allowlisted metadata and exclude provider object paths. The deletion preflight counts both owner records and does not imply that deletion execution is enabled.
 
 Peer-review assignments continue to expose only the explicit text snapshot. No attachment object is made available to a reviewer. The upload API uses a bounded in-memory request buffer capped at 20 MiB; a future resumable/multipart strategy must preserve the same integrity and ownership checks.
 
@@ -3847,3 +3847,16 @@ Private artifact uploads now require a configured, reachable ClamAV `clamd` serv
 Configuration is server-side only: `UPSHIFT_MALWARE_SCANNER_HOST`, optional `UPSHIFT_MALWARE_SCANNER_PORT` (default 3310) and `UPSHIFT_MALWARE_SCANNER_TIMEOUT_MS` (default 10000; bounded 500–30000 ms). The scanner must be deployed on a private network with network policy allowing only the trusted API to connect. Do not expose the ClamAV TCP service publicly. The scan runs before persistence, so infected or unscannable files never become available and do not create object-store records.
 
 Unit tests cover INSTREAM framing, clean/infected/unavailable responses, timeout bounds and configuration validation. This is not production verification: the deployment still needs a pinned and maintained ClamAV image, signature database update/health monitoring, private network policy, resource limits, a live EICAR test in a non-production environment and operational alerting. Until the scanner is configured and reachable, file uploads remain unavailable by design. Existing stored files are not retroactively scanned by this upload gate.
+
+
+### 32.50 Unified professional profile — granular sharing foundation — 3 December 2026
+
+**Status: owner-controlled sharing settings, public API projection, public profile route and export support implemented; latest CI/emulator verification pending.**
+
+The Advancement profile now carries a private-by-default sharing policy. Owners can select public or private visibility and independently choose whether to expose professional identity, self-reported skills, interests, ambitions, completed work, verified capabilities and independent reviews. Unselected sections are omitted from the public response. Private planning fields (availability, constraints, communication preferences, goals, plans), email, phone number, account UID, reviewer identity and raw evidence resource IDs are not exposed by the public projection.
+
+Public profiles are served at `/p/:handle` in the frontend and `/v1/public/profiles/:handle` in the API. The API resolves the handle through the server-managed handle registry, checks account suspension and current visibility on every request, and returns a non-enumerating 404 for private, suspended or unavailable profiles. Responses use `Cache-Control: private, no-store`; revoking visibility therefore takes effect on the next request. Completed work is restricted to completed actions. Public evidence labels retain `system_recorded` or `independently_verified` provenance; self-reported claims are not promoted to verified capabilities. Independent review summaries omit reviewer account identifiers.
+
+Sharing controls are integrated into Build's professional portfolio. The owner can revoke public visibility at any time. Account export is now schema version 5 and includes the explicit visibility and section-selection settings through an allowlisted nested projection. These settings are part of the existing advancement profile document, so no additional account-deletion collection inventory is required.
+
+The current increment is a profile-sharing foundation, not a complete career dossier. It does not yet provide custom profile URLs, unlisted links, profile analytics, endorsement workflows, credential verification by external institutions or a formal review/appeal process for capability claims. Do not imply a licence, qualification, regulated standing or accredited CPD credit from displayed evidence. Emulator tests cover anonymous public reads, field-level omission, evidence provenance, reviewer privacy and immediate revocation; release status depends on CI passing on the latest `main` SHA.
