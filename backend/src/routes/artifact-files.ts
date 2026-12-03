@@ -63,9 +63,9 @@ artifactFilesRouter.post(
         sizeBytes: req.body.byteLength,
       });
       if (!validation.ok) return fail(res, 400, validation.code, validation.message);
+      const storage = privateStorage();
       pending = await store.createPending(uid(req.firebaseUser!), validation.value);
       const checksum = createHash("sha256").update(req.body).digest("base64");
-      const storage = privateStorage();
       await storage.putObject({
         key: pending.objectPath,
         body: Readable.from(req.body),
