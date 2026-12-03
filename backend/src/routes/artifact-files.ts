@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import express, { Router } from "express";
+import { Readable } from "node:stream";
 import rateLimit from "express-rate-limit";
 import { requireAuth } from "../middleware/require-auth.js";
 import { ARTIFACT_FILE_MAX_BYTES, validateArtifactFileUploadInput } from "../domain/artifact-file.js";
@@ -67,7 +68,7 @@ artifactFilesRouter.post(
       const storage = privateStorage();
       await storage.putObject({
         key: pending.objectPath,
-        body: (await import("node:stream")).Readable.from(req.body),
+        body: Readable.from(req.body),
         contentLength: req.body.byteLength,
         contentType: validation.value.contentType,
         checksumSha256: checksum,
@@ -78,7 +79,7 @@ artifactFilesRouter.post(
     } catch (error) {
       if (pending) {
         try {
-          await privateStorage().then((storage) => storage.deleteObject(pending!.objectPath));
+          await privateStorage().deleteObject(pending.objectPath);
         } catch { /* Keep the rejected/pending record for reconciliation if provider cleanup is unavailable. */ }
         await store.markRejected(uid(req.firebaseUser!), pending.id).catch(() => undefined);
       }
