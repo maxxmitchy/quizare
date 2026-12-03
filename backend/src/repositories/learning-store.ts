@@ -1,5 +1,5 @@
 import type { Firestore, Transaction } from "firebase-admin/firestore";
-import { getPreviousLessonId } from "../domain/curriculum.js";
+import { getCoursePrerequisiteLessonIds, getPreviousLessonId } from "../domain/curriculum.js";
 import {
   getLearningLesson,
   LEARNING_PATH_VERSION,
@@ -36,15 +36,22 @@ export class LearningStore {
     tx: Transaction,
   ): Promise<void> {
     const previousLessonId = getPreviousLessonId(lessonId);
-    if (!previousLessonId) return;
-    const previousRef = this.db.collection(PROGRESS_COLLECTION).doc(progressId(uid, previousLessonId));
-    const previousSnapshot = await tx.get(previousRef);
-    if (!previousSnapshot.exists || previousSnapshot.data()?.status !== "completed") {
-      throw new LearningStoreError(
-        "Complete the previous lesson before opening this one.",
-        "LESSON_LOCKED",
-        409,
-      );
+    const requiredLessonIds = [
+      ...(previousLessonId ? [previousLessonId] : []),
+      ...getCoursePrerequisiteLessonIds(lessonId),
+    ];
+    for (const requiredLessonId of [...new Set(requiredLessonIds)]) {
+      const requiredRef = this.db.collection(PROGRESS_COLLECTION).doc(progressId(uid, requiredLessonId));
+      const requiredSnapshot = await tx.get(requiredRef);
+      if (!requiredSnapshot.exists || requiredSnapshot.data()?.status !== "completed") {
+        throw new LearningStoreError(
+          previousLessonId === requiredLessonId
+            ? "Complete the previous lesson before opening this one."
+            : "Complete the prerequisite course before opening this course.",
+          "LESSON_LOCKED",
+          409,
+        );
+      }
     }
   }
 
