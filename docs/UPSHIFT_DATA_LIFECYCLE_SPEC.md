@@ -466,3 +466,16 @@ Firebase Storage rules are registered in firebase.json and deny all browser SDK 
 The policy module and its unit tests are committed, but the attachment lifecycle is not yet operational. The following remain mandatory before any upload/download UI is enabled: server-side upload authorisation; immutable owner and artifact binding; post-upload verification of object path, byte size, declared and detected content type, and checksum; durable metadata persistence; owner-authorised short-lived download access; idempotent deletion and reconciliation of orphaned objects; rate and quota limits; Storage emulator tests; authenticated API tests; browser tests; production service-account IAM verification; and deployment of the default-deny Storage rules.
 
 Attachments remain private to their owner. The independent peer-review snapshot does not include file attachments. Sharing an attachment with a reviewer requires a separate explicit consent and narrowly scoped access design. Account export and deletion preflight must inventory attachment metadata and object retention before account deletion can be considered.
+
+
+## 11.12 Provider-neutral private object storage and Cloudflare R2
+
+The attachment storage boundary is provider-neutral. The trusted backend uses the contract in backend/src/storage/object-storage.ts for private object write, read, metadata lookup and deletion. Domain records retain provider-neutral object identity and owner-scoped object paths; provider credentials and bucket URLs are not part of client-visible records.
+
+Provider selection is server-side through UPSHIFT_STORAGE_PROVIDER. Firebase Storage remains the default for the existing QUIZARE project. Cloudflare R2 is an explicitly supported target configuration using its account-scoped S3-compatible endpoint, region auto and a private bucket. Startup validation requires an account ID, bucket, access key ID and secret access key, and rejects endpoint overrides that do not match the account-scoped R2 endpoint.
+
+R2 credentials must be bucket-scoped and stored only in server-side secrets. The bucket must not be public; no public custom domain is used for private artifact delivery. API-mediated uploads/downloads preserve the same authentication, owner checks, file policy, checksum verification, metadata persistence, deletion and reconciliation regardless of provider.
+
+Changing UPSHIFT_STORAGE_PROVIDER does not migrate existing objects. Any future provider migration must copy objects, verify byte size and SHA-256, update provider metadata transactionally, retain rollback/reconciliation capability, and only then retire the source object. Account export and deletion inventory must include both object metadata and provider-side objects/retention state.
+
+This increment defines the provider contract and validates configuration; provider adapters, object lifecycle routes, integration tests, bucket policies, IAM/credential verification and production rollout remain outstanding. Account deletion remains disabled.
