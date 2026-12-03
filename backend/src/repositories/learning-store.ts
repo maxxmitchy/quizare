@@ -43,6 +43,9 @@ export class LearningStore {
           doc.id !== progressId(uid, data.lessonId) || !getLearningLesson(data.lessonId) ||
           data.pathVersion !== LEARNING_PATH_VERSION || !validStatus ||
           !Number.isSafeInteger(data.startedAtMs) || !validCompletionTime ||
+          (data.currentSlideIndex !== undefined && (!Number.isSafeInteger(data.currentSlideIndex) ||
+            (data.currentSlideIndex as number) < 0 ||
+            (data.currentSlideIndex as number) >= getLearningLesson(data.lessonId)!.sections.length + 1)) ||
           !Number.isSafeInteger(data.updatedAtMs)) {
         throw new LearningStoreError("Learning progress contains an invalid or mismatched record.", "LEARNING_PROGRESS_INCONSISTENT", 503);
       }
@@ -86,15 +89,44 @@ export class LearningStore {
         status: "in_progress",
         startedAtMs: now,
         completedAtMs: null,
+        currentSlideIndex: 0,
         updatedAtMs: now,
       };
       tx.create(ref, created);
       return created;
     });
     const lesson = getLearningLesson(lessonId)!;
-    return { ...lesson, progress: record.status, startedAtMs: record.startedAtMs, completedAtMs: record.completedAtMs };
+    return { ...lesson, progress: record.status, startedAtMs: record.startedAtMs, completedAtMs: record.completedAtMs, currentSlideIndex: record.currentSlideIndex ?? 0 };
   }
 
+  async updateSlide(uid: string, lessonId: string, currentSlideIndex: number): Promise<LearningLessonWithProgress> {
+    assertUid(uid);
+    const lesson = getLearningLesson(lessonId);
+    if (!lesson) throw new LearningStoreError("The requested lesson does not exist.", "LESSON_NOT_FOUND", 404);
+    const slideCount = lesson.sections.length + 1;
+    if (!Number.isSafeInteger(currentSlideIndex) || currentSlideIndex < 0 || currentSlideIndex >= slideCount) {
+      throw new LearningStoreError("Choose a valid slide in this lesson.", "INVALID_LEARNING_SLIDE", 400);
+    }
+    const ref = this.db.collection(PROGRESS_COLLECTION).doc(progressId(uid, lessonId));
+    const now = this.now();
+    const record = await this.db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists) throw new LearningStoreError("Start this lesson before saving slide progress.", "LESSON_NOT_STARTED", 409);
+      const existing = snapshot.data() as Partial<LearningProgressRecord>;
+      if (existing.id !== ref.id || existing.uid !== uid || existing.lessonId !== lessonId || existing.pathVersion !== LEARNING_PATH_VERSION || (existing.status !== "in_progress" && existing.status !== "completed")) {
+        throw new LearningStoreError("Learning progress ownership or version is inconsistent.", "LEARNING_PROGRESS_INCONSISTENT", 503);
+      }
+      const updated: LearningProgressRecord = {
+        id: ref.id, uid, lessonId, pathVersion: LEARNING_PATH_VERSION,
+        status: existing.status, startedAtMs: existing.startedAtMs as number,
+        completedAtMs: existing.status === "completed" ? existing.completedAtMs as number : null,
+        currentSlideIndex, updatedAtMs: now,
+      };
+      tx.set(ref, updated);
+      return updated;
+    });
+    return { ...lesson, progress: record.status, startedAtMs: record.startedAtMs, completedAtMs: record.completedAtMs, currentSlideIndex: record.currentSlideIndex ?? 0 };
+  }
   async completeLesson(uid: string, lessonId: string): Promise<LearningLessonWithProgress> {
     assertUid(uid);
     if (!getLearningLesson(lessonId)) {
@@ -128,6 +160,7 @@ export class LearningStore {
         status: "completed",
         startedAtMs: existing.startedAtMs as number,
         completedAtMs: now,
+        currentSlideIndex: Number.isSafeInteger(existing.currentSlideIndex) ? existing.currentSlideIndex as number : 0,
         updatedAtMs: now,
       };
       tx.set(ref, completed);
