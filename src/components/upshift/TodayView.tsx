@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, Circle, Compass, LoaderCircle, ShieldCheck } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Circle, Compass, LoaderCircle, Trophy } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
 import {
   fetchAdvancementMilestones,
@@ -129,24 +129,33 @@ export const TodayView: React.FC = () => {
           <button type="button" onClick={() => void load()} className="mt-4 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Retry</button>
         </section>
       ) : !goal ? (
-        <section className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)]">
-          <div className="rounded-2xl border border-[#172D29]/10 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-[#111713] sm:p-8">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#8A592A] dark:text-[#F3B76B]"><Compass className="h-4 w-4" /> YOUR NEXT MOVE</div>
-            <h2 className="mt-4 text-xl font-semibold leading-snug text-[#172D29] dark:text-white sm:text-2xl">
-              {today.recommendation?.title || "Start with the experience you already have."}
-            </h2>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">
-              {today.recommendation?.reason || "Add a little professional context, choose one outcome that matters and build a plan you are comfortable approving."}
-            </p>
-            <button type="button" onClick={() => navigate("build")} className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#172D29] px-4 py-3 text-sm font-semibold text-white hover:bg-[#294A41] dark:bg-[#F3B76B] dark:text-[#172D29]">
-              Set up your first goal <ArrowRight className="h-4 w-4" />
+        <section className="mt-7 rounded-2xl border border-[#172D29]/10 bg-white p-4 dark:border-white/10 dark:bg-[#111713] sm:p-5" aria-labelledby="today-start-title">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A592A] dark:text-[#F3B76B]"><Compass className="h-3.5 w-3.5" /> A useful place to begin</p>
+              <h2 id="today-start-title" className="mt-2 text-lg font-semibold leading-snug text-[#172D29] dark:text-white">You don't need a complete plan to make a start.</h2>
+              <p className="mt-1.5 max-w-2xl text-xs leading-5 text-neutral-600 dark:text-neutral-400">Choose one small step. Your progress will become more personal as you tell UPSHIFT what you're working towards.</p>
+            </div>
+            {today.profile && <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[10px] font-medium text-neutral-500 dark:bg-white/5 dark:text-neutral-400">Context {today.profile.profileCompleteness}% complete</span>}
+          </div>
+          <div className="mt-4 grid gap-2 sm:grid-cols-3">
+            <button type="button" onClick={() => navigate("build")} className="group flex min-h-[88px] items-center gap-3 rounded-xl bg-[#F3B76B] px-3.5 py-3 text-left text-[#172D29] transition hover:bg-[#F8C987]">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#172D29]/[0.08]"><Compass className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1"><span className="block text-xs font-bold">Set a direction</span><span className="mt-0.5 block text-[11px] leading-4 text-[#172D29]/75">Choose a goal worth working on</span></span>
+              <ArrowRight className="h-4 w-4 shrink-0 transition group-hover:translate-x-0.5" />
+            </button>
+            <button type="button" onClick={() => navigate("learn")} className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-neutral-200 px-3.5 py-3 text-left transition hover:border-[#B7834B]/50 hover:bg-[#FAF8F4] dark:border-white/10 dark:hover:bg-white/[0.04]">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#9A672F]/10 text-[#9A672F] dark:text-[#F3B76B]"><BookOpen className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1"><span className="block text-xs font-bold text-[#172D29] dark:text-white">Learn something useful</span><span className="mt-0.5 block text-[11px] leading-4 text-neutral-500 dark:text-neutral-400">Build knowledge at your own pace</span></span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-neutral-400 transition group-hover:translate-x-0.5" />
+            </button>
+            <button type="button" onClick={() => navigate("discover")} className="group flex min-h-[88px] items-center gap-3 rounded-xl border border-neutral-200 px-3.5 py-3 text-left transition hover:border-[#B7834B]/50 hover:bg-[#FAF8F4] dark:border-white/10 dark:hover:bg-white/[0.04]">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#9A672F]/10 text-[#9A672F] dark:text-[#F3B76B]"><Trophy className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1"><span className="block text-xs font-bold text-[#172D29] dark:text-white">Test your knowledge</span><span className="mt-0.5 block text-[11px] leading-4 text-neutral-500 dark:text-neutral-400">Explore an available challenge</span></span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-neutral-400 transition group-hover:translate-x-0.5" />
             </button>
           </div>
-          <aside className="rounded-2xl border border-neutral-200 bg-[#F7F8F6] p-6 dark:border-white/10 dark:bg-[#101411]">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#172D29] dark:text-white"><ShieldCheck className="h-4 w-4 text-[#9A672F] dark:text-[#F3B76B]" /> Your work stays yours</div>
-            <p className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Only details you choose to provide are saved. Suggestions remain suggestions until you review and approve them.</p>
-            {today.profile && <p className="mt-4 border-t border-neutral-200 pt-4 text-xs text-neutral-500 dark:border-white/10 dark:text-neutral-400">Profile context saved · {today.profile.profileCompleteness}% complete</p>}
-          </aside>
+          <p className="mt-3 text-[10px] leading-4 text-neutral-500 dark:text-neutral-400">Your work stays yours. Nothing is saved or activated until you choose to provide or approve it.</p>
         </section>
       ) : (
         <>

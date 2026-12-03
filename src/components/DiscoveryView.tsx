@@ -101,7 +101,7 @@ const FilterChip: React.FC<{ active: boolean; children: React.ReactNode; onClick
 );
 
 export const DiscoveryView: React.FC = () => {
-  const { quizzes, categories, registrations, currentUser, navigate } = useQuizare();
+  const { quizzes, categories, registrations, currentUser, navigate, quizDiscoveryStatus } = useQuizare();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(() => new URLSearchParams(window.location.search).get('category') || 'ALL');
   const [difficulty, setDifficulty] = useState<'ALL' | DifficultyLevel>('ALL');
@@ -192,14 +192,28 @@ export const DiscoveryView: React.FC = () => {
           <button type="button" onClick={() => navigate('create')} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-bold text-white shadow-lg shadow-[#172D29]/10 transition hover:bg-[#29483F] dark:bg-[#F3B76B] dark:text-[#172D29]"><Sparkles className="h-4 w-4" />Create challenge</button>
         </header>
 
-        {featured ? (
+        {quizDiscoveryStatus === "loading" ? (
+          <section role="status" aria-label="Loading available challenges" className="min-h-[230px] animate-pulse rounded-[23px] border border-white/5 bg-[#172D29]/90 p-5 dark:bg-[#17342B] sm:min-h-[250px] sm:p-7">
+            <div className="h-3 w-36 rounded bg-white/15" />
+            <div className="mt-5 h-7 max-w-md rounded bg-white/15" />
+            <div className="mt-3 h-3 max-w-lg rounded bg-white/10" />
+            <div className="mt-8 h-10 w-36 rounded-xl bg-white/15" />
+          </section>
+        ) : quizDiscoveryStatus === "error" ? (
+          <section role="alert" className="rounded-[23px] border border-amber-300/20 bg-[#172D29] p-5 text-white dark:bg-[#17342B] sm:p-7">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F3B76B]">Challenge listings unavailable</p>
+            <h2 className="mt-2 font-display text-lg font-semibold">We couldn't load the challenges.</h2>
+            <p className="mt-1 text-xs leading-5 text-white/65">This isn't an empty lobby. Please refresh to try loading the live listings again.</p>
+            <button type="button" onClick={() => window.location.reload()} className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-[#F3B76B] px-4 py-2 text-xs font-bold text-[#172D29]">Refresh listings <ArrowRight className="ml-2 h-3.5 w-3.5" /></button>
+          </section>
+        ) : featured ? (
           <section className="relative isolate overflow-hidden rounded-[23px] bg-[#172D29] p-5 text-white shadow-xl shadow-[#172D29]/10 dark:bg-[#17342B] sm:p-7 lg:p-8">
             <div className="absolute inset-0 -z-20 opacity-35"><QuizArtwork quiz={featured} /></div>
             <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#10211C] via-[#10211C]/95 to-[#10211C]/45" />
             <div className="absolute -right-20 -top-36 -z-10 h-[390px] w-[390px] rounded-full border border-white/10 shadow-[0_0_0_35px_rgba(255,255,255,0.025),0_0_0_70px_rgba(255,255,255,0.02)]" />
             <div className="grid items-center gap-6 lg:grid-cols-[1fr_230px]">
               <div className="max-w-3xl">
-                <p className="type-eyebrow text-[#F3B76B]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p>
+                <p className="text-[9.5px] leading-[1.4] font-semibold uppercase tracking-[0.12em] text-[#F3B76B] sm:text-[10px] sm:tracking-[0.14em]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/50">
                   <span>{featured.status === 'LIVE' ? 'Live now' : 'Registration open'}</span>
                   {featured.reviewerApproved && featured.moderatorApproved && <span className="border-l border-white/20 pl-3">Reviewed</span>}

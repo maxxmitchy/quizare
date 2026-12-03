@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.19  
+**Version:** 1.8.20  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3437,3 +3437,15 @@ Domain validation checks course/module identifiers, duplicate modules, editorial
 ### 32.25 Curriculum reference validation and test organisation — 3 December 2026
 
 The catalogue slice received a follow-up integrity pass before broadening the feature. Curriculum validation now rejects lesson IDs that do not resolve to an authored lesson, in addition to duplicate placements and invalid course relationships. Catalogue and course-detail responses report the exported curriculum schema version rather than repeating a literal. Curriculum-specific tests are kept in their dedicated test module instead of being duplicated in the legacy learning-path test. This is a maintainability and data-integrity correction; it does not change the existing five lesson IDs or progress records.
+
+
+### 32.26 Mobile UX refinement — Today starting actions, Build spacing, and discovery loading state — 3 December 2026
+
+The mobile review identified four issues and the following changes were made directly on `main`:
+
+1. **Today before setup:** The oversized two-card empty-goal layout has been replaced with one compact starting panel. It offers three immediately actionable destinations: set a direction (Build), learn at your own pace (Learn), and test knowledge (Discover). The panel does not invent or persist goals/actions; it makes real existing product journeys discoverable before a user configures a profile. Privacy assurance is retained as a quiet inline note rather than a second large card. Once a goal exists, the evidence-backed next-action and plan-progress experience remains unchanged.
+2. **Build header spacing:** The Opportunity Workspace divider and top spacing have been reduced from `mt-7/pt-6` to `mt-3/pt-4` on mobile, with a modest `sm:mt-4/sm:pt-5` at larger breakpoints. The section boundary remains visible; only the dead space is reduced.
+3. **Featured challenge metadata:** The category/difficulty line has been separated from the global eyebrow style. It now uses a deliberately restrained 9.5px mobile size, 1.4 line-height and 0.12em tracking, rising to 10px on larger screens. This is metadata, so it should be legible but clearly subordinate to the challenge title and participation state. The adjustment is local to this featured-card line; other eyebrow typography is untouched.
+4. **Discovery loading flash:** Discovery now reads the provider's explicit `quizDiscoveryStatus`. While the public Firestore snapshot is loading, it shows a neutral skeleton in the featured-card footprint instead of rendering the empty-lobby message. On an actual listing error it shows an honest unavailable state, not an empty state. Only a successfully loaded empty result may show the empty-lobby content. This removes the misleading first-render flash without hiding genuine empty/error states.
+
+Acceptance checks: mobile widths 320–430px, desktop hierarchy unchanged, keyboard/touch access to all three Today actions, no goal/action writes triggered by browsing, no false empty-lobby state while listings are loading or unavailable, and no change to featured quiz title/status prominence.
