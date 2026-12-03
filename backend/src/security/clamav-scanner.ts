@@ -27,13 +27,16 @@ export async function scanWithClamAv(
   return new Promise((resolve) => {
     let response = Buffer.alloc(0);
     let settled = false;
+    let deadline: NodeJS.Timeout | undefined;
     const finish = (result: MalwareScanResult) => {
       if (settled) return;
       settled = true;
+      if (deadline) clearTimeout(deadline);
       socket.destroy();
       resolve(result);
     };
     const socket = createConnection({ host: config.host, port: config.port });
+    deadline = setTimeout(() => finish({ status: "unavailable" }), config.timeoutMs);
     socket.setTimeout(config.timeoutMs);
     socket.once("connect", () => {
       socket.write(Buffer.from("zINSTREAM\0", "ascii"));
