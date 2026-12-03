@@ -77,6 +77,19 @@ learningRouter.post("/lessons/:lessonId/start", async (req, res, next) => {
   }
 });
 
+learningRouter.post("/lessons/:lessonId/slide", async (req, res, next) => {
+  try {
+    if (req.body === null || typeof req.body !== "object" || Array.isArray(req.body) ||
+        Object.keys(req.body).length !== 1 || !Number.isSafeInteger(req.body.currentSlideIndex)) {
+      return res.status(400).json({ error: { code: "INVALID_LEARNING_SLIDE", message: "Provide one valid currentSlideIndex." } });
+    }
+    const lesson = await store.updateSlide(req.firebaseUser!.uid, req.params.lessonId, req.body.currentSlideIndex as number);
+    return res.status(200).json({ lesson });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 learningRouter.post("/lessons/:lessonId/complete", async (req, res, next) => {
   try {
     if (req.body !== undefined && (typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length > 0)) {
