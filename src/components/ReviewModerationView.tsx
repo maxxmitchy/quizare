@@ -426,16 +426,6 @@ export const ReviewModerationView: React.FC = () => {
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <button type="button" onClick={async () => {
-                          try {
-                            const refreshed = await fetchResultReviewWorkspace(quiz.id);
-                            setRewardWorkspaces((previous) => ({ ...previous, [quiz.id]: refreshed }));
-                          } catch (error) {
-                            showToast(error instanceof Error ? error.message : 'Unable to refresh winner review.', 'error');
-                          }
-                        }} className="rounded-md border border-amber-300 px-2.5 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40">
-                          Refresh
-                        </button>
                         <span className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
                           {claim ? claim.status.replace(/_/g, ' ') : 'No qualifying claim'}
                         </span>
