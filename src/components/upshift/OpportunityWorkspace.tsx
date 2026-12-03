@@ -6,12 +6,13 @@ import {
   addOpportunityMarketFeedback, addOpportunityResearch, createOpportunity, createOpportunityArtifact,
   createOpportunityMarketTest, createOpportunityOfferVersion, fetchOpportunities,
   fetchOpportunityWorkspace, fetchAdvancementToday, createAdvancementAction,
+  fetchArtifactFiles, uploadArtifactFile, downloadArtifactFile, deleteArtifactFile,
   reviewOpportunityArtifact, transitionAdvancementAction, transitionOpportunity,
   transitionOpportunityMarketTest, findPeerReviewer, createPeerReviewAssignment,
   fetchPeerReviewAssignments, fetchPeerReviewSubmissions, revokePeerReviewAssignment,
   type PeerReviewReviewer, type PeerReviewAssignment, type PeerReviewSubmission,
   type ArtifactKind, type MarketFeedbackType,
-  type MarketTestStatus, type OpportunityBrief, type OpportunityEvidence,
+  type MarketTestStatus, type OpportunityBrief, type OpportunityEvidence, type ArtifactFile,
   type OpportunityWorkspace as OpportunityWorkspaceData,
 } from "../../services/upshiftApi";
 
@@ -45,6 +46,7 @@ export const OpportunityWorkspace: React.FC = () => {
   const [reviewerLookup, setReviewerLookup] = useState<PeerReviewReviewer | null>(null);
   const [reviewerAssignments, setReviewerAssignments] = useState<PeerReviewAssignment[]>([]);
   const [peerReviewSubmissions, setPeerReviewSubmissions] = useState<PeerReviewSubmission[]>([]);
+  const [artifactFiles, setArtifactFiles] = useState<Record<string, ArtifactFile[]>>({});
   const [reviewerLookupBusy, setReviewerLookupBusy] = useState(false);
   const [peerReviewConsent, setPeerReviewConsent] = useState(false);
 
@@ -119,6 +121,10 @@ export const OpportunityWorkspace: React.FC = () => {
         fetchPeerReviewAssignments(id),
         fetchPeerReviewSubmissions(id),
       ]);
+      const fileEntries = await Promise.all(value.artifacts.map(async (artifact) => [
+        artifact.id, await fetchArtifactFiles(id, artifact.id),
+      ] as const));
+      setArtifactFiles(Object.fromEntries(fileEntries));
       setWorkspace(value);
       setReviewerAssignments(assignments);
       setPeerReviewSubmissions(submissions);
@@ -153,6 +159,41 @@ export const OpportunityWorkspace: React.FC = () => {
   const refreshSelected = async () => {
     if (selectedId) await loadWorkspace(selectedId);
     await loadList();
+  };
+
+  const uploadAttachment = (artifactId: string, file: File) => {
+    if (!selectedId) return;
+    void runSave(async () => {
+      if (file.size > 20 * 1024 * 1024) throw new Error("Files must be 20 MB or smaller.");
+      await uploadArtifactFile(selectedId, artifactId, file);
+      await refreshSelected();
+      setNotice("Private attachment uploaded and verified.");
+    });
+  };
+
+  const downloadAttachment = (artifactId: string, file: ArtifactFile) => {
+    if (!selectedId) return;
+    void runSave(async () => {
+      const blob = await downloadArtifactFile(selectedId, artifactId, file.id);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = file.fileName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setNotice("Private attachment download started.");
+    });
+  };
+
+  const removeAttachment = (artifactId: string, file: ArtifactFile) => {
+    if (!selectedId || !window.confirm(`Delete "${file.fileName}" from this artifact?`)) return;
+    void runSave(async () => {
+      await deleteArtifactFile(selectedId, artifactId, file.id);
+      await refreshSelected();
+      setNotice("Attachment deleted from private storage.");
+    });
   };
 
   const submitBrief = (event: React.FormEvent) => {
@@ -471,7 +512,7 @@ export const OpportunityWorkspace: React.FC = () => {
                   </div>
                   <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713]">
                     <h3 className="text-sm font-semibold text-[#172D29] dark:text-white">Sample work and review history</h3>
-                    <div className="mt-3 space-y-3">{workspace.artifacts.length === 0 ? <p className="text-xs text-neutral-500">No sample work yet.</p> : workspace.artifacts.map((item) => <article key={item.id} className="rounded-lg border border-neutral-200 p-3 dark:border-white/10"><div className="flex flex-wrap justify-between gap-2"><p className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">{item.title}</p><span className="text-[10px] capitalize text-neutral-500">{item.reviewStatus.replace("_", " ")}</span></div><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">{item.summary}</p><details className="mt-2"><summary className="cursor-pointer text-[10px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">Read sample content</summary><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-neutral-50 p-3 text-[11px] leading-5 text-neutral-700 dark:bg-black/20 dark:text-neutral-300">{item.content}</pre></details></article>)}</div>
+                    <div className="mt-3 space-y-3">{workspace.artifacts.length === 0 ? <p className="text-xs text-neutral-500">No sample work yet.</p> : workspace.artifacts.map((item) => <article key={item.id} className="rounded-lg border border-neutral-200 p-3 dark:border-white/10"><div className="flex flex-wrap justify-between gap-2"><p className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">{item.title}</p><span className="text-[10px] capitalize text-neutral-500">{item.reviewStatus.replace("_", " ")}</span></div><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">{item.summary}</p><details className="mt-2"><summary className="cursor-pointer text-[10px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">Read sample content</summary><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-neutral-50 p-3 text-[11px] leading-5 text-neutral-700 dark:bg-black/20 dark:text-neutral-300">{item.content}</pre></details><div className="mt-3 border-t border-neutral-200 pt-3 dark:border-white/10"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-[10px] font-semibold text-neutral-700 dark:text-neutral-200">Private attachments</p><label className={secondaryClass + " cursor-pointer"}>Attach file<input type="file" className="sr-only" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,.csv,.docx,.xlsx" disabled={saving} onChange={(event) => { const file = event.target.files?.[0]; if (file) uploadAttachment(item.id, file); event.currentTarget.value = ""; }} /></label></div><div className="mt-2 space-y-2">{(artifactFiles[item.id] ?? []).filter((file) => file.status !== "deleted").length === 0 ? <p className="text-[10px] text-neutral-500">No supporting files attached.</p> : (artifactFiles[item.id] ?? []).filter((file) => file.status !== "deleted").map((file) => <div key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-neutral-50 px-2.5 py-2 dark:bg-white/5"><div className="min-w-0"><p className="truncate text-[10px] font-medium text-neutral-700 dark:text-neutral-200">{file.fileName}</p><p className="text-[9px] text-neutral-500">{(file.sizeBytes / 1024).toFixed(0)} KB · {file.status.replace("_", " ")}</p></div>{file.status === "available" && <div className="flex gap-1.5"><button type="button" disabled={saving} onClick={() => downloadAttachment(item.id, file)} className={secondaryClass}>Download</button><button type="button" disabled={saving} onClick={() => removeAttachment(item.id, file)} className={secondaryClass}>Delete</button></div>}</div>)}</div><p className="mt-2 text-[9px] leading-4 text-neutral-500">Private to your account. PDF, images, text, CSV, DOCX and XLSX · 20 MB maximum. Files are downloaded as attachments and are not shared with peer reviewers.</p></div></article>)}</div>
                     <h4 className="mt-5 text-xs font-semibold text-neutral-700 dark:text-neutral-200">Reviews</h4>
                     <div className="mt-2 space-y-2">{workspace.reviews.length === 0 ? <p className="text-[10px] text-neutral-500">No reviews recorded yet.</p> : workspace.reviews.map((item) => <div key={item.id} className="border-l-2 border-[#9A672F] pl-3"><p className="text-[11px] font-semibold text-neutral-800 dark:text-neutral-100">{item.decision.replace("_", " ")}</p><p className="mt-1 text-[10px] text-neutral-500">{item.summary}</p></div>)}</div>
                     <div className="mt-5 border-t border-neutral-200 pt-4 dark:border-white/10">
