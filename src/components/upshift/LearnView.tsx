@@ -333,6 +333,7 @@ export const LearnView: React.FC = () => {
                 </div>
                 <h1 className="mt-3 max-w-2xl text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{courseResponse.course.title}</h1>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">{courseResponse.course.summary}</p>
+                <p className="mt-2 text-xs leading-5 text-white/55">Designed for {courseResponse.course.audience}</p>
                 <div className="mt-5 flex flex-wrap gap-4 text-xs text-white/70">
                   <span>{courseResponse.course.progress.totalLessons} lessons</span>
                   <span>{courseResponse.modules.length} modules</span>
