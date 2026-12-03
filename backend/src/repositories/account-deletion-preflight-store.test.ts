@@ -127,7 +127,6 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
   assert.equal(evidence.inventory.artifactFileRecordCount, 1);
   assert.equal(evidence.inventory.peerReviewAssignmentRecordCount, 0);
   assert.equal(evidence.inventory.peerReviewSubmissionRecordCount, 0);
-  assert.equal(evidence.inventory.artifactFileRecordCount, 0);
   assert.equal(evidence.inventory.learningProgressRecordCount, 0);
   assert.equal(evidence.finance.chargebackCount, null);
 });
