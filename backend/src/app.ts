@@ -10,6 +10,7 @@ import { advancementRouter } from "./routes/advancement.js";
 import { opportunitiesRouter } from "./routes/opportunities.js";
 import { peerReviewsRouter } from "./routes/peer-reviews.js";
 import { artifactFilesRouter } from "./routes/artifact-files.js";
+import { publicProfilesRouter } from "./routes/public-profiles.js";
 import { learningRouter } from "./routes/learning.js";
 import { quizzesRouter } from "./routes/quizzes.js";
 import { usersRouter } from "./routes/users.js";
@@ -152,6 +153,7 @@ export function mountQuizareApi(
     legacyHeaders: false,
     message: { error: { code: "RATE_LIMITED", message: "Too many requests. Please try again shortly." } },
   }));
+  app.use("/v1/public/profiles", publicProfilesRouter);
   app.use("/v1/me", meRouter);
   app.use("/v1/advancement", advancementRouter);
   app.use("/v1/opportunities", opportunitiesRouter);
