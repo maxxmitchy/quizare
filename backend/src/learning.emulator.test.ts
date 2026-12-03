@@ -97,6 +97,20 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(typeof started.body.lesson.startedAtMs, "number");
   assert.equal(started.body.lesson.currentSlideIndex, 0);
 
+  const lockedStart = await request(app).post("/v1/learn/lessons/research-buyer-demand/start").set(auth(owner)).send({});
+  assert.equal(lockedStart.status, 409);
+  assert.equal(lockedStart.body.error.code, "LESSON_LOCKED");
+
+  const lockedSlide = await request(app).post("/v1/learn/lessons/research-buyer-demand/slide")
+    .set(auth(owner)).send({ currentSlideIndex: 0 });
+  assert.equal(lockedSlide.status, 409);
+  assert.equal(lockedSlide.body.error.code, "LESSON_LOCKED");
+
+  const lockedCompletion = await request(app).post("/v1/learn/lessons/research-buyer-demand/complete")
+    .set(auth(owner)).send({});
+  assert.equal(lockedCompletion.status, 409);
+  assert.equal(lockedCompletion.body.error.code, "LESSON_LOCKED");
+
   const invalidSlide = await request(app).post("/v1/learn/lessons/find-a-real-problem/slide")
     .set(auth(owner)).send({ currentSlideIndex: 3 });
   assert.equal(invalidSlide.status, 400);
@@ -118,6 +132,11 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(completed.status, 200);
   assert.equal(completed.body.lesson.progress, "completed");
   assert.equal(typeof completed.body.lesson.completedAtMs, "number");
+
+  const unlockedNext = await request(app).post("/v1/learn/lessons/research-buyer-demand/start")
+    .set(auth(owner)).send({});
+  assert.equal(unlockedNext.status, 200);
+  assert.equal(unlockedNext.body.lesson.progress, "in_progress");
 
   const repeatedCompletion = await request(app).post("/v1/learn/lessons/find-a-real-problem/complete")
     .set(auth(owner)).send({});
