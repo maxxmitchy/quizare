@@ -3219,3 +3219,8 @@ The latest full responsive Playwright run completed with 51 passed, three failed
 The test now asserts the exact visible text rather than incorrectly requiring a heading role. The actual goal title, persisted plan draft, approval, action creation and evidence completion assertions remain intact. The separate auth-refresh test also remains under observation: it passed on retry but was initially flaky, so it is not considered resolved solely by the retry.
 
 Next verification must run the full responsive Playwright suite on the updated main head and inspect any remaining authentication state failures. No test is skipped or weakened by this change.
+
+
+### 32.19 Canonical-question browser fixture cleanup
+
+The role-acceptance browser test creates a canonical master question and supporting taxonomy records to exercise governance review. Its teardown now captures the created question ID and content fingerprint, deletes the question's version, answer-key and review subcollections, removes associated review audit records and fingerprint index, and deletes the test-created taxonomy records. This is a narrowly scoped port of the unique cleanup improvement from historical PR #3. It intentionally does not import that PR's stale Advancement selectors, workflow changes or unrelated application edits. Verification is required on the resulting branch before integration.
