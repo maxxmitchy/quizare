@@ -240,18 +240,27 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       try {
         const persisted = await fetchMyProfile();
         if (!active) return;
-        setUsers([{ ...fallbackProfile, ...persisted, email: persisted.email || fbUser.email || '',
-          // Firebase Authentication is authoritative for email verification.
-          // The persisted application profile may contain an older/stale value.
-          emailVerified: fbUser.emailVerified,
-          phoneNumber: persisted.phoneNumber ?? undefined,
-          roles: [...new Set<UserRole>([
-            ...roles,
-            ...(Array.isArray(persisted.roles) ? persisted.roles.filter((role): role is UserRole =>
-              ['PARTICIPANT', 'CREATOR', 'REVIEWER', 'MODERATOR', 'ADMIN'].includes(String(role))
-            ) : []),
-          ])],
-          totalEarningsMinor: persisted.totalEarningsMinor ?? 0 }]);
+        setUsers((previous) => {
+          const existing = previous.find((item) => item.uid === fbUser.uid);
+          return [{
+            ...fallbackProfile,
+            ...persisted,
+            email: persisted.email || fbUser.email || '',
+            // Firebase Authentication is authoritative for email verification.
+            // The persisted application profile may contain an older/stale value.
+            emailVerified: fbUser.emailVerified,
+            // An in-flight first profile read must not erase a newer profile
+            // already saved by registration or the profile editor.
+            phoneNumber: persisted.phoneNumber ?? existing?.phoneNumber,
+            roles: [...new Set<UserRole>([
+              ...roles,
+              ...(Array.isArray(persisted.roles) ? persisted.roles.filter((role): role is UserRole =>
+                ['PARTICIPANT', 'CREATOR', 'REVIEWER', 'MODERATOR', 'ADMIN'].includes(String(role))
+              ) : []),
+            ])],
+            totalEarningsMinor: persisted.totalEarningsMinor ?? 0,
+          }];
+        });
       } catch (error) {
         console.warn('Trusted member profile could not be loaded:', error);
         if (!active) return;
@@ -486,11 +495,33 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       await updateProfile(cred.user, { displayName: name.trim().slice(0, 80) });
       const profile = await fetchMyProfile();
-      await updateMyProfile({
+      const savedProfile = await updateMyProfile({
         displayName: name.trim().slice(0, 80),
         handle: profile.handle,
         bio: profile.bio,
         phoneNumber,
+      });
+      // Registration and the auth-state hydration callback can overlap. Keep
+      // the server-confirmed profile in context immediately so a stale first
+      // GET cannot route a just-registered member back to phone completion.
+      setUsers((previous) => {
+        const existing = previous.find((item) => item.uid === cred.user.uid);
+        const registeredProfile: UserProfile = {
+          uid: cred.user.uid,
+          displayName: savedProfile.displayName,
+          handle: savedProfile.handle,
+          email: savedProfile.email || cred.user.email || email,
+          phoneNumber: savedProfile.phoneNumber ?? phoneNumber,
+          bio: savedProfile.bio,
+          roles: savedProfile.roles,
+          quizzesPlayed: savedProfile.quizzesPlayed,
+          quizzesWon: savedProfile.quizzesWon,
+          totalEarningsMinor: savedProfile.totalEarningsMinor ?? 0,
+          emailVerified: cred.user.emailVerified,
+          suspended: savedProfile.suspended,
+        };
+        return [existing ? { ...registeredProfile, ...existing, phoneNumber: registeredProfile.phoneNumber } : registeredProfile,
+          ...previous.filter((item) => item.uid !== cred.user.uid)];
       });
       await sendEmailVerification(cred.user);
       setAuthModalOpen(false);
