@@ -92,6 +92,9 @@ test("a mobile learner can navigate course lessons as slides and resume the save
 
     await expect(page.getByRole("heading", { name: "Course lessons" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Discover and validate" })).toBeVisible();
+    const secondLessonRow = page.getByRole("button", { name: /Research the buyer before building, locked/ });
+    await expect(secondLessonRow).toBeDisabled();
+    await expect(secondLessonRow).toContainText("Locked");
     await page.getByRole("button", { name: /Find a problem worth solving/ }).click();
 
     const lessonIntro = page.getByRole("dialog", { name: "Find a problem worth solving" });
@@ -123,13 +126,26 @@ test("a mobile learner can navigate course lessons as slides and resume the save
     await expect(page.getByRole("heading", { name: "Put it into practice" })).toBeVisible();
     await page.getByRole("button", { name: "Complete lesson" }).click();
 
+    const nextLessonIntro = page.getByRole("dialog", { name: "Research the buyer before building" });
+    await expect(nextLessonIntro).toBeVisible();
+    await expect(nextLessonIntro.getByText("10 min lesson")).toBeVisible();
+    await nextLessonIntro.getByRole("button", { name: "Start lesson" }).click();
+    await expect(page.getByText("Slide 1 of 3")).toBeVisible();
+
+    await page.getByRole("button", { name: "Course overview" }).click();
     await expect(page.getByRole("heading", { name: "Course lessons" })).toBeVisible();
     await expect(page.getByText("1/5 complete")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Research the buyer before building/ })).toContainText("In progress");
+    await expect(page.getByRole("button", { name: /Turn the problem into a clear offer, locked/ })).toBeDisabled();
 
     await page.reload();
     await navigateToLearn(page);
     await page.getByRole("button", { name: "Continue course" }).click();
-    await expect(page.getByText("Completed · 8 min")).toBeVisible();
+    await page.getByRole("button", { name: /Research the buyer before building/ }).click();
+    const resumedNextIntro = page.getByRole("dialog", { name: "Research the buyer before building" });
+    await expect(resumedNextIntro).toBeVisible();
+    await resumedNextIntro.getByRole("button", { name: "Start lesson" }).click();
+    await expect(page.getByText("Slide 1 of 3")).toBeVisible();
 
     const progress = await db.collection("upshift_learning_progress")
       .doc(`${actor.uid}_find-a-real-problem`).get();
@@ -137,6 +153,10 @@ test("a mobile learner can navigate course lessons as slides and resume the save
     expect(progress.data()?.uid).toBe(actor.uid);
     expect(progress.data()?.status).toBe("completed");
     expect(progress.data()?.currentSlideIndex).toBe(2);
+    const nextProgress = await db.collection("upshift_learning_progress")
+      .doc(`${actor.uid}_research-buyer-demand`).get();
+    expect(nextProgress.exists).toBe(true);
+    expect(nextProgress.data()?.status).toBe("in_progress");
   } finally {
     if (actor) {
       const records = await db.collection("upshift_learning_progress").where("uid", "==", actor.uid).get();
