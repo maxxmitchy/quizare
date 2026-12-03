@@ -233,7 +233,7 @@ export const OpportunityWorkspace: React.FC = () => {
 
   const lookupPeerReviewer = async (event: React.FormEvent) => {
     event.preventDefault();
-    setReviewerLookupBusy(true); setError(""); setNotice(""); setReviewerLookup(null);
+    setReviewerLookupBusy(true); setError(""); setNotice(""); setReviewerLookup(null); setPeerReviewConsent(false);
     try {
       const reviewer = await findPeerReviewer(reviewerHandle.trim());
       setReviewerLookup(reviewer);
@@ -460,7 +460,7 @@ export const OpportunityWorkspace: React.FC = () => {
                     </form>
                     <form onSubmit={submitReview} className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713]">
                       <h3 className="text-sm font-semibold text-[#172D29] dark:text-white">Review your sample</h3>
-                      <label className={labelClass + " mt-3"}>Sample<select required value={reviewArtifactId} onChange={(e) => { setReviewArtifactId(e.target.value); setReviewVersionId(workspace.artifacts.find((item) => item.id === e.target.value)?.offerVersionId || ""); }} className={fieldClass}><option value="">Choose sample</option>{workspace.artifacts.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+                      <label className={labelClass + " mt-3"}>Sample<select required value={reviewArtifactId} onChange={(e) => { setReviewArtifactId(e.target.value); setReviewVersionId(workspace.artifacts.find((item) => item.id === e.target.value)?.offerVersionId || ""); setPeerReviewConsent(false); }} className={fieldClass}><option value="">Choose sample</option>{workspace.artifacts.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
                       <label className={labelClass + " mt-3"}>Decision<select value={reviewDecision} onChange={(e) => setReviewDecision(e.target.value as typeof reviewDecision)} className={fieldClass}><option value="changes_requested">Needs changes</option><option value="accepted">Accept this version</option></select></label>
                       <label className={labelClass + " mt-3"}>Review summary<textarea required minLength={5} value={reviewSummary} onChange={(e) => setReviewSummary(e.target.value)} className={fieldClass} rows={2} /></label>
                       <div className="mt-3 grid gap-3 sm:grid-cols-2"><label className={labelClass}>Criterion<input required value={reviewCriterion} onChange={(e) => setReviewCriterion(e.target.value)} className={fieldClass} /></label><label className={labelClass}>Result<select value={reviewResult} onChange={(e) => setReviewResult(e.target.value as typeof reviewResult)} className={fieldClass}><option value="needs_work">Needs work</option><option value="pass">Pass</option><option value="not_applicable">Not applicable</option></select></label></div>
@@ -478,7 +478,7 @@ export const OpportunityWorkspace: React.FC = () => {
                       <h4 className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">Invite an independent reviewer</h4>
                       <p className="mt-1 text-[10px] leading-4 text-neutral-500">The reviewer receives access to this artifact snapshot only. Your research, offer history and other workspace records remain private.</p>
                       <form onSubmit={lookupPeerReviewer} className="mt-3 flex flex-wrap gap-2">
-                        <input aria-label="QUIZARE reviewer handle" value={reviewerHandle} onChange={(e) => { setReviewerHandle(e.target.value); setReviewerLookup(null); }} className={fieldClass + " mt-0 min-w-0 flex-1"} placeholder="Enter QUIZARE handle" />
+                        <input aria-label="QUIZARE reviewer handle" value={reviewerHandle} onChange={(e) => { setReviewerHandle(e.target.value); setReviewerLookup(null); setPeerReviewConsent(false); }} className={fieldClass + " mt-0 min-w-0 flex-1"} placeholder="Enter QUIZARE handle" />
                         <button type="submit" disabled={reviewerLookupBusy || saving || !reviewerHandle.trim()} className={secondaryClass}>{reviewerLookupBusy ? "Searching…" : "Find reviewer"}</button>
                       </form>
                       {reviewerLookup && (
