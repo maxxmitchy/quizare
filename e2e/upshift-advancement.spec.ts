@@ -87,12 +87,15 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
     actor = await createActor(adminAuth, db, suffix);
     await signIn(page, actor);
     await navigateTo(page, "Build");
+    await expect(page.getByRole("heading", { name: "Turn a real problem into work you can stand behind." })).toBeVisible();
 
     await page.getByLabel("Profession").fill("Operations consultant");
     await page.getByLabel("Industry").fill("Professional services");
     await page.getByLabel("Skills you choose to identify").fill("process analysis, research, facilitation");
     await page.getByLabel("Interests").fill("operations improvement, small business");
     await page.getByLabel("What would you like to achieve?").fill("Develop a useful advisory service, test it with buyers");
+    await page.getByRole("button", { name: "Continue to your goal" }).click();
+    await expect(page.getByRole("heading", { name: "Choose one meaningful goal" })).toBeVisible();
     await page.getByLabel("Goal title").fill("Develop and test an operations advisory offer");
     await page.getByLabel("What is this goal about?").fill("Package existing operational experience into a scoped service and test buyer interest.");
     await page.getByLabel("Desired outcome").first().fill("A clearly scoped service and documented feedback from prospective buyers.");

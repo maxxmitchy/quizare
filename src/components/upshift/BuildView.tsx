@@ -31,6 +31,7 @@ export const BuildView: React.FC = () => {
   const [draftPlan, setDraftPlan] = useState<AdvancementPlan | null>(null);
   const [profileEditing, setProfileEditing] = useState(false);
   const [goalEditing, setGoalEditing] = useState(false);
+  const [setupStep, setSetupStep] = useState<1 | 2>(1);
 
   const [profession, setProfession] = useState("");
   const [role, setRole] = useState("");
@@ -282,9 +283,11 @@ export const BuildView: React.FC = () => {
     <main className="mx-auto w-full max-w-[1040px] px-4 py-7 sm:px-6 sm:py-9">
       <header className="max-w-3xl">
         <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · BUILD</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#172D29] dark:text-white sm:text-[28px]">Build your advancement plan.</h1>
-        <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Start with the experience you choose to share. Define one outcome, shape a plan and approve it before any action becomes active work.</p>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#172D29] dark:text-white sm:text-[28px]">Build from what you know.</h1>
+        <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Find a real problem, shape useful work and build a track record you can stand behind.</p>
       </header>
+
+      <OpportunityWorkspace />
 
       {error && <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200">{error}</div>}
       {notice && <div role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">{notice}</div>}
@@ -292,7 +295,19 @@ export const BuildView: React.FC = () => {
       {loading ? (
         <div role="status" className="mt-10 flex min-h-48 items-center justify-center gap-3 text-sm text-neutral-500"><LoaderCircle className="h-4 w-4 animate-spin" /> Loading your saved work…</div>
       ) : !today?.primaryGoal ? (
-        <form onSubmit={(event) => void saveProfileAndGoal(event)} className="mt-7 space-y-6">
+        <div className="mt-8 space-y-5">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713] sm:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div><p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A592A] dark:text-[#F3B76B]">Your starting point</p><p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Two short steps. You can come back and edit these details later.</p></div>
+              <span className="shrink-0 text-xs font-semibold tabular-nums text-neutral-500">0{setupStep} / 02</span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2" aria-label="Setup progress">
+              <div className={"h-1.5 rounded-full " + (setupStep >= 1 ? "bg-[#D69B52]" : "bg-neutral-200 dark:bg-white/10")} />
+              <div className={"h-1.5 rounded-full " + (setupStep >= 2 ? "bg-[#D69B52]" : "bg-neutral-200 dark:bg-white/10")} />
+            </div>
+            <div className="mt-3 flex items-center gap-2 text-xs font-medium text-neutral-600 dark:text-neutral-300"><span className={"flex h-6 w-6 items-center justify-center rounded-full text-[11px] " + (setupStep === 1 ? "bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]" : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200")}>{setupStep === 1 ? "1" : "✓"}</span><span className={setupStep === 1 ? "text-[#172D29] dark:text-white" : ""}>Your experience</span><span className="mx-1 text-neutral-300">›</span><span className={"flex h-6 w-6 items-center justify-center rounded-full text-[11px] " + (setupStep === 2 ? "bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]" : "bg-neutral-100 text-neutral-500 dark:bg-white/10")}>2</span><span className={setupStep === 2 ? "text-[#172D29] dark:text-white" : ""}>Your goal</span></div>
+          </section>
+          {setupStep === 1 && <form onSubmit={(event) => { event.preventDefault(); setSetupStep(2); }} className="space-y-5">
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-7">
             <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F3B76B]/20 text-xs font-bold text-[#8A592A]">1</span><h2 className="text-base font-semibold text-[#172D29] dark:text-white">A little about your experience</h2></div>
             <p className="mt-2 text-xs leading-5 text-neutral-500 dark:text-neutral-400">Only share what you want UPSHIFT to use. Skills and experience are self-reported; they are not independently verified.</p>
@@ -309,7 +324,10 @@ export const BuildView: React.FC = () => {
               <label className={`${labelClass} sm:col-span-2`}>Constraints or limited resources (optional)<input value={constraints} onChange={(e) => setConstraints(e.target.value)} placeholder="Separate with commas" className={fieldClass} /></label>
             </div>
           </section>
+          <div className="flex justify-end"><button type="submit" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Continue to your goal <ArrowRight className="h-4 w-4" /></button></div>
+          </form>}
 
+          {setupStep === 2 && <form onSubmit={(event) => void saveProfileAndGoal(event)} className="space-y-5">
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-7">
             <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#F3B76B]/20 text-xs font-bold text-[#8A592A]">2</span><h2 className="text-base font-semibold text-[#172D29] dark:text-white">Choose one meaningful goal</h2></div>
             <p className="mt-2 text-xs leading-5 text-neutral-500 dark:text-neutral-400">Be specific about the outcome. You can refine these details later; no market demand or income is assumed.</p>
@@ -326,10 +344,11 @@ export const BuildView: React.FC = () => {
           </section>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="flex items-center gap-2 text-xs text-neutral-500"><ShieldCheck className="h-4 w-4" /> Private to your account · You can edit this later</p>
-            <button type="submit" disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save and activate goal"} <ArrowRight className="h-4 w-4" /></button>
+            <button type="button" onClick={() => setSetupStep(1)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-neutral-300 px-4 py-3 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/5"><ArrowRight className="h-4 w-4 rotate-180" /> Back</button>
+            <div className="flex flex-col items-end gap-2"><p className="flex items-center gap-2 text-[11px] text-neutral-500"><ShieldCheck className="h-3.5 w-3.5" /> Private to your account</p><button type="submit" disabled={saving} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#172D29] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save and activate goal"} <ArrowRight className="h-4 w-4" /></button></div>
           </div>
-        </form>
+        </form>}
+        </div>
       ) : (
         <div className="mt-7 space-y-5">
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6">
@@ -434,7 +453,6 @@ export const BuildView: React.FC = () => {
           </div>
         </div>
       )}
-      <OpportunityWorkspace />
     </main>
   );
 };
