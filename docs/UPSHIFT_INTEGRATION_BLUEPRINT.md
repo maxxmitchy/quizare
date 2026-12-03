@@ -3563,3 +3563,10 @@ Verification added/updated:
 - Existing Today, library and course progress displays remain in their original scopes.
 
 Responsive review targets remain 320px, 390px, 430px, tablet and desktop. CI must pass before the PR is considered ready for merge.
+
+
+### 32.35 Sequential lesson browser assertion aligned with authored lesson content — 3 December 2026
+
+**Status:** Corrected directly on `main`; full CI verification pending.
+
+The first-lesson reader test opened **Find a problem worth solving** but asserted the objective belonging to the *second* lesson, **Research the buyer before building**. The curriculum correctly supplies different objectives for these two lessons; the mismatch was in the browser test, not the lesson API or introduction modal. The first lesson assertion now checks its authored buyer/problem objective. The second-lesson introduction assertion, immediately after automatic progression, now explicitly checks the evidence-log objective. This keeps both assertions tied to the correct lesson and strengthens coverage of the automatic progression experience without weakening any checks.
