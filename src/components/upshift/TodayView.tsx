@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, Circle, Compass, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, Circle, Compass, LoaderCircle, ShieldCheck } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
 import {
   fetchAdvancementMilestones,
@@ -23,7 +23,6 @@ export const TodayView: React.FC = () => {
   const [today, setToday] = useState<AdvancementToday | null>(null);
   const [milestones, setMilestones] = useState<AdvancementMilestone[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
   const [evidenceLabel, setEvidenceLabel] = useState("");
@@ -31,8 +30,7 @@ export const TodayView: React.FC = () => {
   const firstName = currentUser?.displayName.trim().split(/\s+/)[0] || "there";
 
   const load = useCallback(async (quiet = false) => {
-    if (quiet) setRefreshing(true);
-    else setLoading(true);
+    if (!quiet) setLoading(true);
     setError("");
     try {
       const result = await fetchAdvancementToday();
@@ -47,7 +45,6 @@ export const TodayView: React.FC = () => {
       setError(err instanceof Error ? err.message : "Your advancement workspace could not be loaded.");
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
@@ -105,10 +102,6 @@ export const TodayView: React.FC = () => {
             One useful next step, grounded in the goal and work you have actually recorded.
           </p>
         </div>
-        <button type="button" onClick={() => void load(true)} disabled={loading || refreshing}
-          className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/5">
-          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} /> Refresh
-        </button>
       </header>
 
       {error && (
