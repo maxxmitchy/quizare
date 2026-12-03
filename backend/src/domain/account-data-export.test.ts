@@ -73,6 +73,26 @@ test("exports only allowlisted records owned by the authenticated account", () =
     opportunityReviews: [{ id: "review-own", data: { uid: "user-1", opportunityId: "opportunity-own", decision: "accepted", criteria: [{ name: "Evidence", result: "pass", notes: "Good", secret: "never" }], unsupportedClaims: [], privateField: "never" } }],
     opportunityMarketTests: [{ id: "test-own", data: { uid: "user-1", opportunityId: "opportunity-own", hypothesis: "Test", status: "planned", successSignal: "Response", privateField: "never" } }],
     opportunityFeedback: [{ id: "feedback-own", data: { uid: "user-1", opportunityId: "opportunity-own", marketTestId: "test-own", feedbackType: "positive", summary: "User reported", privateField: "never" } }],
+    peerReviewAssignmentsOwned: [{ id: "peer-assignment-own", data: {
+      ownerUid: "user-1", reviewerUid: "reviewer-1", opportunityId: "opportunity-own", artifactId: "artifact-own",
+      status: "submitted", expiresAtMs: 500, consentToLimitedArtifactAccess: true,
+      artifactSnapshot: { title: "Sample", content: "Snapshot content", privateToken: "never" }, privateField: "never",
+    } }],
+    peerReviewAssignmentsReceived: [{ id: "peer-assignment-received", data: {
+      ownerUid: "owner-1", reviewerUid: "user-1", opportunityId: "opportunity-other", artifactId: "artifact-shared",
+      status: "accepted", expiresAtMs: 500, consentToLimitedArtifactAccess: true,
+      artifactSnapshot: { title: "Shared sample", content: "Consented snapshot", privateToken: "never" },
+    } }],
+    peerReviewSubmissionsOwned: [{ id: "peer-submission-owned", data: {
+      ownerUid: "user-1", reviewerUid: "reviewer-1", assignmentId: "peer-assignment-own", artifactId: "artifact-own",
+      decision: "accepted", summary: "Independent review", criteria: [{ name: "Evidence", result: "pass", notes: "Clear" }],
+      unsupportedClaims: [], submittedAtMs: 400, provenance: "independent_reviewer", privateField: "never",
+    } }],
+    peerReviewSubmissionsAuthored: [{ id: "peer-submission-authored", data: {
+      ownerUid: "owner-1", reviewerUid: "user-1", assignmentId: "peer-assignment-received", artifactId: "artifact-shared",
+      decision: "changes_requested", summary: "Needs work", criteria: [{ name: "Scope", result: "needs_work", notes: "Narrow it" }],
+      unsupportedClaims: [], submittedAtMs: 450, provenance: "independent_reviewer",
+    } }],
     transactions: [
       { id: "tx-own", data: { userId: "user-1", quizId: "quiz-1", provider: "PAYSTACK", amountMinor: 50000, currency: "NGN", status: "VERIFIED", idempotencyKey: "secret", providerPayload: { secret: "never" }, createdAt: 100, updatedAt: 200 } },
       { id: "tx-other", data: { userId: "user-2", quizId: "quiz-2", amountMinor: 99000, currency: "NGN" } },
@@ -87,7 +107,7 @@ test("exports only allowlisted records owned by the authenticated account", () =
     ],
   }, 1234);
 
-  assert.equal(result.schemaVersion, 2);
+  assert.equal(result.schemaVersion, 3);
   assert.deepEqual(result.profile, {
     id: "user-1", displayName: "Member", handle: "member", bio: "Hello", phoneNumber: "+2348000000000",
   });
@@ -113,6 +133,15 @@ test("exports only allowlisted records owned by the authenticated account", () =
   assert.equal("privateField" in result.data.opportunities.reviews[0]!, false);
   assert.equal(result.data.opportunities.marketTests.length, 1);
   assert.equal(result.data.opportunities.feedback.length, 1);
+  assert.equal(result.data.opportunities.peerReviewAssignmentsOwned.length, 1);
+  assert.equal(result.data.opportunities.peerReviewAssignmentsReceived.length, 1);
+  assert.deepEqual(result.data.opportunities.peerReviewAssignmentsOwned[0]!.artifactSnapshot, {
+    title: "Sample", content: "Snapshot content",
+  });
+  assert.equal("privateField" in result.data.opportunities.peerReviewAssignmentsOwned[0]!, false);
+  assert.equal(result.data.opportunities.peerReviewSubmissionsOwned.length, 1);
+  assert.equal(result.data.opportunities.peerReviewSubmissionsAuthored.length, 1);
+  assert.equal(result.data.opportunities.peerReviewSubmissionsAuthored[0]!.provenance, "independent_reviewer");
   assert.deepEqual(result.data.payments.transactions, [{
     id: "tx-own", quizId: "quiz-1", provider: "PAYSTACK", amountMinor: 50000,
     currency: "NGN", status: "VERIFIED", createdAt: 100, updatedAt: 200,
