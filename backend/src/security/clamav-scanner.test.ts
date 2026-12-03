@@ -7,7 +7,7 @@ async function withScanner(reply: string | null, run: (port: number, received: (
   let received = Buffer.alloc(0);
   const server = createServer((socket) => {
     socket.on("data", (chunk) => { received = Buffer.concat([received, chunk]); });
-    socket.on("end", () => socket.end(Buffer.from(reply + "\0")));
+    socket.on("end", () => { if (reply !== null) socket.end(Buffer.from(reply + "\0")); });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -47,7 +47,14 @@ describe("ClamAV INSTREAM scanner", () => {
     });
   });
 
-  it("enforces a hard deadline when the scanner accepts but never responds", async () => {\n    await withScanner(null, async (port) => {\n      const started = Date.now();\n      const result = await scanWithClamAv(Buffer.from("file"), { host: "127.0.0.1", port, timeoutMs: 500 });\n      assert.deepEqual(result, { status: "unavailable" });\n      assert.ok(Date.now() - started < 2_000);\n    });\n  });\n\n  it("rejects invalid scanner bounds", async () => {
+  it("enforces a hard deadline when the scanner accepts but never responds", async () => {
+    await withScanner(null, async (port) => {
+      const started = Date.now();
+      const result = await scanWithClamAv(Buffer.from("file"), { host: "127.0.0.1", port, timeoutMs: 500 });
+      assert.deepEqual(result, { status: "unavailable" });
+      assert.ok(Date.now() - started < 2_000);
+    });
+  });\n\n  it("rejects invalid scanner bounds", async () => {
     const result = await scanWithClamAv(Buffer.from("file"), { host: "", port: 0, timeoutMs: 1 });
     assert.deepEqual(result, { status: "unavailable" });
   });
