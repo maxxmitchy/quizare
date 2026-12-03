@@ -253,7 +253,22 @@ export const LearnView: React.FC = () => {
       applyLessonUpdate(updated);
       setSlideIndex(updated.currentSlideIndex);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Your slide progress could not be saved.");
+      // A response can be lost after the server has committed the slide. Re-read
+      // the authoritative course state before telling the learner it failed.
+      try {
+        const refreshed = await fetchLearningCourse(activeCourseId);
+        setCourseResponse(refreshed);
+        const serverLesson = refreshed.modules.flatMap((module) => module.lessons)
+          .find((lesson) => lesson.id === activeLesson.id);
+        if (serverLesson && serverLesson.currentSlideIndex === nextIndex) {
+          setSlideIndex(serverLesson.currentSlideIndex);
+          setError("Your progress was saved. The confirmation was delayed, so we refreshed your lesson.");
+        } else {
+          setError(err instanceof Error ? err.message : "Your slide progress could not be saved. Your previous position is still available.");
+        }
+      } catch {
+        setError(err instanceof Error ? err.message : "Your slide progress could not be confirmed. Your last confirmed position is still available.");
+      }
     } finally {
       setSaving(false);
     }
