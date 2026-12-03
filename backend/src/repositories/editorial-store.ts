@@ -1,4 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
+import { UPSHIFT_COURSES } from "../domain/curriculum.js";
+import { UPSHIFT_LESSONS } from "../domain/learning.js";
 import {
   createEditorialVersion,
   createEditorialWorkflow,
@@ -6,6 +8,7 @@ import {
   publishEditorialVersion,
   reviewEditorialVersion,
   submitEditorialVersion,
+  startEditorialRevision,
   updateEditorialDraft,
   type EditorialDecision,
   type EditorialVersion,
@@ -79,6 +82,21 @@ export class EditorialStore {
   async listVersions(courseId: string): Promise<EditorialVersion[]> {
     const snapshot = await this.db.collection(VERSIONS).where("courseId", "==", courseId).limit(100).get();
     return snapshot.docs.map((doc) => doc.data() as EditorialVersion).sort((a, b) => b.version - a.version);
+  }
+
+  async startRevision(editorUid: string, courseId: string): Promise<EditorialWorkflow> {
+    assertActor(editorUid);
+    const ref = this.db.collection(WORKFLOWS).doc(courseId);
+    const now = this.now();
+    const event = this.event(editorUid, courseId, "REVISION_STARTED", "Started a new draft revision from the last published course.");
+    return this.db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists) throw new EditorialStoreError("The editorial workflow was not found.", "EDITORIAL_NOT_FOUND", 404);
+      const updated = startEditorialRevision(snapshot.data() as EditorialWorkflow, editorUid, now);
+      tx.set(ref, updated);
+      tx.create(event.ref, event.data);
+      return updated;
+    });
   }
 
   async saveDraft(editorUid: string, courseId: string, input: unknown): Promise<EditorialWorkflow> {
@@ -161,6 +179,31 @@ export class EditorialStore {
       if (!versionSnapshot.exists) throw new EditorialStoreError("The approved content snapshot is missing.", "EDITORIAL_VERSION_MISSING", 503);
       const version = versionSnapshot.data() as EditorialVersion;
       const updated = publishEditorialVersion(current, version, publisherUid, now);
+      if (UPSHIFT_COURSES.some((course) => course.id === courseId)) {
+        throw new EditorialStoreError("Editorial course IDs must not collide with the built-in learning library.", "EDITORIAL_COURSE_ID_RESERVED", 409);
+      }
+      const publishedSnapshot = await tx.get(this.db.collection(PUBLISHED));
+      const existingPublished = publishedSnapshot.docs.find((doc) => doc.id === courseId)?.data();
+      const staticLessonIds = new Set(UPSHIFT_LESSONS.map((lesson) => lesson.id));
+      const otherPublished = publishedSnapshot.docs.filter((doc) => doc.id !== courseId);
+      for (const doc of otherPublished) {
+        const lessons = Array.isArray(doc.data().content?.lessons) ? doc.data().content.lessons : [];
+        for (const lesson of lessons) if (typeof lesson?.id === "string") staticLessonIds.add(lesson.id);
+      }
+      const newLessonIds = version.content.lessons.map((lesson) => lesson.id);
+      if (new Set(newLessonIds).size !== newLessonIds.length || newLessonIds.some((id) => staticLessonIds.has(id))) {
+        throw new EditorialStoreError("Lesson IDs must be unique across the published learning library.", "EDITORIAL_LESSON_ID_COLLISION", 409);
+      }
+      const priorLessonIds = Array.isArray(existingPublished?.content?.lessons)
+        ? existingPublished.content.lessons.map((lesson: { id?: unknown }) => lesson.id).filter((id: unknown): id is string => typeof id === "string")
+        : [];
+      if (priorLessonIds.some((id: string) => !newLessonIds.includes(id))) {
+        throw new EditorialStoreError("A published revision must retain existing lesson IDs so learner progress and history remain addressable.", "EDITORIAL_LESSON_REMOVAL_BLOCKED", 409);
+      }
+      const availableCourseIds = new Set([...UPSHIFT_COURSES.map((course) => course.id), ...publishedSnapshot.docs.map((doc) => doc.id)]);
+      if ([...version.content.prerequisiteCourseIds, ...version.content.relatedCourseIds].some((id) => !availableCourseIds.has(id))) {
+        throw new EditorialStoreError("Prerequisite and related course references must point to published courses.", "EDITORIAL_COURSE_REFERENCE_NOT_PUBLISHED", 409);
+      }
       tx.set(this.db.collection(PUBLISHED).doc(courseId), {
         courseId, versionId: version.id, version: version.version,
         contentHash: version.contentHash, content: version.content,
