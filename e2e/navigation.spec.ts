@@ -49,7 +49,9 @@ test('UPSHIFT destinations load from the primary navigation', async ({ page }) =
 test('mobile breadcrumbs provide a compact, working path back to Today', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Learn', exact: true }).click();
+  await page.getByRole('button', { name: /navigation menu/i }).click();
+  await page.getByRole('navigation', { name: 'Mobile navigation' })
+    .getByRole('button', { name: 'Learn', exact: true }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe('/learn');
 
   const breadcrumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
