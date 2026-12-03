@@ -284,7 +284,7 @@ export const OpportunityWorkspace: React.FC = () => {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-3xl">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A592A] dark:text-[#F3B76B]">UPSHIFT · BUILD</p>
-          <h2 id="opportunity-workspace-title" className="mt-2 text-xl font-semibold tracking-tight text-[#172D29] dark:text-white">Your opportunities</h2>
+          <h2 id="opportunity-workspace-title" className="mt-2 text-xl font-semibold tracking-tight text-[#172D29] dark:text-white">Turn an idea into evidence.</h2>
           <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Research a problem, shape an offer, test it with real people and keep the evidence together.</p>
         </div>
       </header>
