@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.17  
+**Version:** 1.8.18  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3416,3 +3416,19 @@ When the user says `maxxmitchy/quizare` or asks to continue:
 5. Keep the user informed with concrete increments, commits, test results and blockers. Avoid long planning-only responses when implementation can proceed.
 6. Never assume a previous chat's transient tool state or stale workflow result remains current; verify it from GitHub.
 
+
+
+### 32.24 Learn catalogue vertical slice — published course hierarchy and learner-aware discovery API — 3 December 2026
+
+**Status:** Implemented foundation; editorial authoring and a broad course library remain pending.
+
+The first catalogue slice moves Learn beyond a flat five-lesson path. It introduces a typed course/module/lesson hierarchy, a published-course catalogue contract, stable course and module IDs, topic and skill metadata, version/duration/outcome metadata, prerequisite and related-course references, validation, and learner-aware progress projection. The initial published study groups the existing five authored lessons into two modules: “Discover and validate” and “Shape and test your offer”. No lesson content was duplicated; the existing lesson IDs and owner-scoped progress records remain canonical.
+
+Authenticated API additions under `/v1/learn`:
+- `GET /catalog`: returns published courses with per-account lesson counts, completion percentage and next lesson ID.
+- `GET /courses/:courseId`: returns one published course, ordered modules and its lesson content with the authenticated learner's progress.
+- Unknown or unpublished course IDs return a stable 404. Both routes derive identity from verified Firebase authentication and reuse the existing owner-scoped LearningStore; no client UID or progress write is accepted.
+
+Domain validation checks course/module identifiers, duplicate modules, editorial metadata, duration/version values, duplicate lesson placement, self-relations and unknown course relationships. The current catalogue is source-controlled seed content, not yet a dynamic editorial CMS. Publication workflow, content version history, search/filtering, multi-course breadth, related-content recommendation logic and frontend catalogue/reader remain future slices. The route tests and emulator authorization suite must verify authentication, course visibility, owner-specific progress, stable ordering and 404 behavior.
+
+**Next large Learn increment:** add emulator coverage for catalogue and course detail, then build a responsive discovery/course/lesson experience using these API contracts. In parallel, continue Coach API work only against existing authenticated data contracts and do not fabricate learning recommendations before the published catalogue supports them.

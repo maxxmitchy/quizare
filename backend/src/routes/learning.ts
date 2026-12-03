@@ -2,12 +2,51 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { LEARNING_PATH_VERSION } from "../domain/learning.js";
+import { getPublishedCourse, projectLearningCatalog, projectLearningCourse } from "../domain/curriculum.js";
 import { LearningStore } from "../repositories/learning-store.js";
 
 export const learningRouter = Router();
 learningRouter.use(requireAuth);
 
 const store = new LearningStore(adminDb);
+
+learningRouter.get("/catalog", async (req, res, next) => {
+  try {
+    const lessons = await store.getPath(req.firebaseUser!.uid);
+    const courses = projectLearningCatalog(lessons);
+    return res.status(200).json({
+      schemaVersion: 1,
+      courses,
+      summary: {
+        publishedCourses: courses.length,
+        totalLessons: courses.reduce((total, course) => total + course.progress.totalLessons, 0),
+        completedLessons: courses.reduce((total, course) => total + course.progress.completedLessons, 0)
+      }
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+learningRouter.get("/courses/:courseId", async (req, res, next) => {
+  try {
+    const course = getPublishedCourse(req.params.courseId);
+    if (!course) {
+      return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
+    }
+    const lessons = await store.getPath(req.firebaseUser!.uid);
+    return res.status(200).json({
+      schemaVersion: 1,
+      course: projectLearningCourse(course, lessons),
+      modules: course.modules.map((module) => ({
+        ...module,
+        lessons: module.lessonIds.map((lessonId) => lessons.find((lesson) => lesson.id === lessonId)).filter(Boolean)
+      }))
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
 
 learningRouter.get("/path", async (req, res, next) => {
   try {
