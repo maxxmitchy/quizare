@@ -455,3 +455,14 @@ The trusted API derives the acting UID from Firebase Authentication. Reviewers c
 Account export schema version 3 now includes assignments and submissions for both participant roles, with field-level allowlists. The artifact snapshot is included only in the participant's own export projection. Deletion preflight counts assignment and submission records where the account is the owner or reviewer and deduplicates record IDs across those roles. Unknown counts prevent deletion readiness.
 
 This extension does not enable account deletion. The current deletion preflight remains review-required because full private-data enumeration, external processor reconciliation, legal-hold resolution and an executable deletion workflow remain incomplete. The new records are inventoried, but their actual deletion, audit retention and backup-retention handling must be implemented and tested before account deletion can be enabled.
+
+
+## 11.11 Private artifact attachment policy and storage boundary
+
+The initial private attachment policy is defined in backend/src/domain/artifact-file.ts. It permits only PDF, JPEG, PNG, WebP, plain text, CSV, DOCX and XLSX; enforces a 20 MiB maximum; sanitises display filenames; rejects client-supplied system fields; and defines upload_pending, available, deleting, deleted and rejected states. Object paths are namespaced beneath upshift/private/{ownerUid}/{opportunityId}/{artifactId}/{fileId}.
+
+Firebase Storage rules are registered in firebase.json and deny all browser SDK reads and writes, including every object under the UPSHIFT private prefix. Access must be mediated by the authenticated trusted API. No public object URLs or browser write permissions are part of this design.
+
+The policy module and its unit tests are committed, but the attachment lifecycle is not yet operational. The following remain mandatory before any upload/download UI is enabled: server-side upload authorisation; immutable owner and artifact binding; post-upload verification of object path, byte size, declared and detected content type, and checksum; durable metadata persistence; owner-authorised short-lived download access; idempotent deletion and reconciliation of orphaned objects; rate and quota limits; Storage emulator tests; authenticated API tests; browser tests; production service-account IAM verification; and deployment of the default-deny Storage rules.
+
+Attachments remain private to their owner. The independent peer-review snapshot does not include file attachments. Sharing an attachment with a reviewer requires a separate explicit consent and narrowly scoped access design. Account export and deletion preflight must inventory attachment metadata and object retention before account deletion can be considered.
