@@ -198,6 +198,7 @@ export class AccountDeletionPreflightStore {
           externalProcessorsReviewed: false,
           rewardFundingIdempotencyRecordCount: null,
           payoutBeneficiaryRecordCount: null,
+          learningProgressRecordCount: null,
           privateProfileRecordCount: null,
           fairPlayCaseRecordCount: null,
           creatorInvitationRecordCount: null,
@@ -229,7 +230,7 @@ export class AccountDeletionPreflightStore {
       provisionalWinnerClaims, fundingIdempotencyRecords, payoutBeneficiaries, privateProfileRecords,
       fairPlayCases, creatorInvitations, opportunityBriefs, opportunityResearch, opportunityOffers,
       opportunityArtifacts, opportunityReviews, opportunityMarketTests, opportunityFeedback,
-      roleAssignment, authInventory,
+      learningProgress, roleAssignment, authInventory,
     ] = await Promise.all([
       this.readAllOwned("quizzes", "creatorId", uid),
       this.readAllOwned("quiz_attempts", "userId", uid),
@@ -251,6 +252,7 @@ export class AccountDeletionPreflightStore {
       this.readAllOwned("upshift_artifact_reviews", "uid", uid),
       this.readAllOwned("upshift_market_tests", "uid", uid),
       this.readAllOwned("upshift_market_feedback", "uid", uid),
+      this.readAllOwned("upshift_learning_progress", "uid", uid),
       this.reader.getDocument("role_assignments", uid),
       this.readAuthUsers(uid),
     ]);
@@ -677,6 +679,7 @@ export class AccountDeletionPreflightStore {
         opportunityReviewRecordCount: opportunityReviews.length,
         opportunityMarketTestRecordCount: opportunityMarketTests.length,
         opportunityFeedbackRecordCount: opportunityFeedback.length,
+        learningProgressRecordCount: learningProgress.length,
         legalHoldStatus: "UNKNOWN",
       },
       roles: { isLastAdministrator, assignedGovernanceRoleCount },

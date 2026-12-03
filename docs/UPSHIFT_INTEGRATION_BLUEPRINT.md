@@ -3174,7 +3174,7 @@ The browser test uses exact accessible-role/name targeting for the sample select
 5. Build the persisted Learn path around the opportunity workflow, then contextual Coach using actual goals, plans, learning progress and opportunity evidence.
 6. Introduce AI Workforce only after those workflows are stable, with bounded tasks, explicit approval, provenance, cancellation, retries and usage controls.
 
-No merge is authorised by this verification entry. PR #13 and PR #11 remain separate review units.
+PR #13 and PR #11 are merged. Export delivery and account deletion remain disabled pending the outstanding lifecycle controls.
 
 ### 32.12 Account export — legacy transaction history and remaining privacy boundaries
 
@@ -3189,3 +3189,34 @@ The Build screen now places the Opportunity workspace immediately after the page
 The responsive layout keeps the opportunity brief and its evidence workflow as the primary Build entry point. This is a presentation and navigation change only; it does not alter API contracts, ownership, approval boundaries, or the rule that user-reported feedback is not independently verified demand.
 
 Acceptance checks: the opportunity heading is visible immediately on entering Build; first-time users can progress from experience to goal, return to experience without losing inputs, and save/activate the goal; the full Advancement journey and opportunity evidence journey continue to pass on mobile and desktop.
+
+### 32.14 Increment D — Persisted Learn path and lifecycle integration
+
+**Branch:** `feat/upshift-persisted-learning-mainline`  
+**Base:** mainline after PR #13 and PR #11  
+**Status:** implementation reconciled onto current mainline; exact-head verification pending.
+
+The persisted Learn slice replaces the empty authenticated Learn placeholder with a practical, versioned foundation path:
+
+- Five authored lessons cover problem discovery, buyer research, offer design, sample proof and responsible market testing. Each lesson has a measurable objective, short teaching sections, practical takeaways and a concrete exercise/deliverable.
+- `backend/src/domain/learning.ts` defines the curriculum, stable lesson IDs, progress contract and deterministic path projection.
+- `backend/src/repositories/learning-store.ts` persists progress in `upshift_learning_progress`, keyed by authenticated UID and lesson ID. Reads verify owner, document identity, path version and lifecycle fields. Writes use Firestore transactions.
+- `backend/src/routes/learning.ts` exposes authenticated path, start and complete endpoints under `/v1/learn`. The API accepts no client-supplied owner or status fields.
+- Completion requires a prior start. Starting and completing are idempotent; completed lessons cannot be silently downgraded. Unknown lessons and inconsistent persisted records fail closed.
+- The Learn screen renders lesson content, exercises, account-specific progress and a completion summary. It includes loading, retry and signed-out states, clears prior learner state when the account changes, and links back to Build.
+- A responsive Playwright journey covers sign-in, loading, starting, reloading, completing and verifying persisted lesson progress on desktop, tablet and mobile.
+- Account export schema v2 includes an allowlisted `learning.progress` projection, owner-scoped by `uid`, alongside the Opportunity and legacy transaction projections. Unknown fields and foreign-owner records are excluded.
+- Account deletion preflight counts owner-scoped Learn progress. The wider inventory remains explicitly incomplete; deletion and user-facing export delivery remain disabled.
+- Domain tests, account-export tests, preflight tests and Auth/Firestore emulator tests cover stable lesson IDs, valid transitions, persistence, malformed records, allowlisting and cross-account isolation.
+
+**Product boundary:** this is a fixed, authored foundation path. It is not yet dynamically personalised to a user's goal, opportunity or skill gaps. Completion is a self-reported progress signal, not proof of mastery or independently verified competence. No AI-generated lesson, Coach interaction, external outreach or automated consequential action is introduced.
+
+**Verification:** earlier code-head checks passed portions of the quality workflows, but none is accepted as verification of this reconciled tree. Fresh exact-head Main CI and Quality Gate runs must pass, including the full Playwright suite and the Learn browser journey, before the PR is considered ready.
+
+**Next sequence:**
+1. Run and verify exact-head CI, including backend typecheck/tests/build, Auth/Firestore emulator tests, frontend lint/build, and the full responsive browser suite.
+2. Personalise lesson relevance from the active Advancement goal and approved plan while keeping the foundation path available when no goal exists.
+3. Add explicit learner reflection/evidence capture as a separate, user-owned record before treating learning as evidence of applied capability.
+4. Build contextual Coach only after it can consume real goals, plans, lesson progress and evidence, with explicit user approval for consequential changes.
+
+The product must never look complete before its underlying state and journey actually work.

@@ -33,6 +33,7 @@ export type AccountDataExportSource = {
   activity?: readonly ExportRecord[];
   disputes?: readonly ExportRecord[];
   notifications?: readonly ExportRecord[];
+  learningProgress?: readonly ExportRecord[];
   opportunities?: readonly ExportRecord[];
   opportunityResearch?: readonly ExportRecord[];
   opportunityOffers?: readonly ExportRecord[];
@@ -70,6 +71,7 @@ export type AccountDataExport = {
     accountActivity: { entries: Record<string, unknown>[] };
     disputes: { submissions: Record<string, unknown>[] };
     notifications: { items: Record<string, unknown>[] };
+    learning: { progress: Record<string, unknown>[] };
     opportunities: {
       briefs: Record<string, unknown>[];
       research: Record<string, unknown>[];
@@ -280,6 +282,11 @@ export function buildAccountDataExport(
       notifications: {
         items: project(uid, source.notifications, "userId", [
           "title", "body", "read", "createdAt",
+        ]),
+      },
+      learning: {
+        progress: project(uid, source.learningProgress, "uid", [
+          "lessonId", "pathVersion", "status", "startedAtMs", "completedAtMs", "updatedAtMs",
         ]),
       },
       opportunities: {
