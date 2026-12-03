@@ -54,4 +54,13 @@ test("artifact file metadata lifecycle enforces artifact ownership and owner-onl
   assert.equal((await store.getOwned(owner.uid, opportunityId, artifactId, pending.id)).status, "deleted");
   await assert.rejects(() => store.beginDelete(other.uid, opportunityId, artifactId, pending.id),
     (error: unknown) => error instanceof ArtifactFileStoreError && error.code === "ARTIFACT_FILE_NOT_FOUND");
+
+  const interrupted = await store.createPending(owner.uid, input);
+  refs.push(adminDb.collection("upshift_artifact_files").doc(interrupted.id));
+  const stale = await store.listReconciliationCandidates(1_800_000_000_000, 10);
+  assert.ok(stale.some((item) => item.id === interrupted.id));
+  const tombstone = await store.beginReconciliationDelete(owner.uid, interrupted.id);
+  assert.equal(tombstone.status, "deleting");
+  await store.finishDelete(owner.uid, interrupted.id);
+  assert.equal((await store.getOwned(owner.uid, opportunityId, artifactId, interrupted.id)).status, "deleted");
 });
