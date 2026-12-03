@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.20  
+**Version:** 1.8.21  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3449,3 +3449,6 @@ The mobile review identified four issues and the following changes were made dir
 4. **Discovery loading flash:** Discovery now reads the provider's explicit `quizDiscoveryStatus`. While the public Firestore snapshot is loading, it shows a neutral skeleton in the featured-card footprint instead of rendering the empty-lobby message. On an actual listing error it shows an honest unavailable state, not an empty state. Only a successfully loaded empty result may show the empty-lobby content. This removes the misleading first-render flash without hiding genuine empty/error states.
 
 Acceptance checks: mobile widths 320–430px, desktop hierarchy unchanged, keyboard/touch access to all three Today actions, no goal/action writes triggered by browsing, no false empty-lobby state while listings are loading or unavailable, and no change to featured quiz title/status prominence.
+
+
+The authenticated Advancement browser journey now explicitly checks that a brand-new account sees all three useful Today destinations before profile or goal setup. This guards the intended pre-setup experience and verifies that the starting actions are present in the real application journey rather than only in a static design review.

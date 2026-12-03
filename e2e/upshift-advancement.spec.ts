@@ -86,6 +86,13 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
   try {
     actor = await createActor(adminAuth, db, suffix);
     await signIn(page, actor);
+
+    // A new member should have useful next steps before completing profile/goal setup.
+    await expect(page.getByRole("heading", { name: "You don't need a complete plan to make a start." })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: /Set a direction/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Learn something useful/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Test your knowledge/ })).toBeVisible();
+
     await navigateTo(page, "Build");
     await expect(page.getByRole("heading", { name: "A little about your experience" })).toBeVisible();
 
