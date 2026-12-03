@@ -88,9 +88,14 @@ export const LearnView: React.FC = () => {
     else setLoading(false);
   }, [currentUser, loadCatalog]);
 
+  const courseLessons = useMemo(
+    () => courseResponse?.modules.flatMap((module) => module.lessons) ?? [],
+    [courseResponse],
+  );
+
   const activeLesson = useMemo(
-    () => courseResponse?.modules.flatMap((module) => module.lessons).find((lesson) => lesson.id === activeLessonId) ?? null,
-    [courseResponse, activeLessonId],
+    () => courseLessons.find((lesson) => lesson.id === activeLessonId) ?? null,
+    [courseLessons, activeLessonId],
   );
 
   const slides = useMemo<LessonSlide[]>(() => {
@@ -112,9 +117,7 @@ export const LearnView: React.FC = () => {
   }, [activeLesson]);
 
   const activeSlide = slides[slideIndex];
-  const activeLessonNumber = courseResponse
-    ? courseResponse.modules.flatMap((module) => module.lessons).findIndex((lesson) => lesson.id === activeLessonId) + 1
-    : 1;
+  const activeLessonNumber = Math.max(1, courseLessons.findIndex((lesson) => lesson.id === activeLessonId) + 1);
 
   const applyLessonUpdate = (updated: LearningLesson) => {
     setCourseResponse((previous) => {
@@ -217,10 +220,36 @@ export const LearnView: React.FC = () => {
     try {
       const updated = await completeLearningLesson(activeLesson.id);
       applyLessonUpdate(updated);
-      setLessonIntroOpen(false);
-      setScreen("course");
-      window.scrollTo({ top: 0, behavior: "instant" });
-      void loadCatalog();
+
+      const currentIndex = courseLessons.findIndex((lesson) => lesson.id === activeLesson.id);
+      const nextLesson = currentIndex >= 0 ? courseLessons[currentIndex + 1] : undefined;
+
+      if (nextLesson) {
+        try {
+          // The backend independently checks the prerequisite completion before allowing this start.
+          // Always ask the server for the next lesson after the prerequisite completes.
+          // This also restores full lesson content for legacy in-progress records that were previously visible.
+          const readyNextLesson = await startLearningLesson(nextLesson.id);
+          applyLessonUpdate(readyNextLesson);
+          setActiveLessonId(readyNextLesson.id);
+          setSlideIndex(readyNextLesson.currentSlideIndex ?? 0);
+          setLessonIntroOpen(true);
+          setScreen("reader");
+          window.scrollTo({ top: 0, behavior: "instant" });
+          void loadCatalog();
+        } catch {
+          setLessonIntroOpen(false);
+          setScreen("course");
+          setError("Your lesson is complete, but the next lesson could not be opened. You can continue from the course overview.");
+          void fetchLearningCourse(activeCourseId).then(setCourseResponse).catch(() => {});
+          void loadCatalog();
+        }
+      } else {
+        setLessonIntroOpen(false);
+        setScreen("course");
+        window.scrollTo({ top: 0, behavior: "instant" });
+        void loadCatalog();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Your lesson could not be completed.");
     } finally {
@@ -313,11 +342,10 @@ export const LearnView: React.FC = () => {
               <div className="grid gap-4 sm:grid-cols-2">
                 {catalog.courses.map((course) => (
                   <article key={course.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#111713]">
-                    <div className="h-1.5 bg-gradient-to-r from-[#B77A3E] via-[#E2B77E] to-[#355A4A]" />
                     <div className="p-5 sm:p-6">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="rounded-full bg-[#F5F0E8] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">{course.level}</span>
-                        <span className="text-xs text-neutral-500 dark:text-neutral-400">{course.estimatedMinutes} min</span>
+                        <span className="rounded-full bg-[#F5F0E8] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">{course.level}</span>
+                        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{course.estimatedMinutes} min</span>
                       </div>
                       <h2 className="mt-4 text-lg font-semibold leading-6 tracking-tight text-[#172D29] dark:text-white">{course.title}</h2>
                       <p className="mt-2 line-clamp-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{course.summary}</p>
@@ -398,20 +426,37 @@ export const LearnView: React.FC = () => {
                         </div>
                       </div>
                       <ol className="space-y-1">
-                        {module.lessons.map((lesson, lessonIndex) => (
-                          <li key={lesson.id}>
-                            <button type="button" disabled={saving} onClick={() => void openLesson(lesson)} className="flex min-h-[66px] w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition hover:border-neutral-200 hover:bg-neutral-50 disabled:opacity-60 dark:hover:border-white/10 dark:hover:bg-white/5">
-                              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-neutral-200 text-[11px] font-semibold text-neutral-500 dark:border-white/15 dark:text-neutral-400">
-                                {lesson.progress === "completed" ? <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> : String(lessonIndex + 1).padStart(2, "0")}
-                              </span>
-                              <span className="min-w-0 flex-1">
-                                <span className="block text-sm font-semibold leading-5 text-[#172D29] dark:text-white">{lesson.title}</span>
-                                <span className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">{statusLabel(lesson.progress)} · {lesson.estimatedMinutes} min</span>
-                              </span>
-                              <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />
-                            </button>
-                          </li>
-                        ))}
+                        {module.lessons.map((lesson, lessonIndex) => {
+                          const orderedIndex = courseLessons.findIndex((item) => item.id === lesson.id);
+                          const previousLesson = orderedIndex > 0 ? courseLessons[orderedIndex - 1] : null;
+                          const isLocked = lesson.locked ?? Boolean(previousLesson && previousLesson.progress !== "completed");
+                          return (
+                            <li key={lesson.id}>
+                              <button
+                                type="button"
+                                disabled={saving || isLocked}
+                                aria-label={isLocked ? lesson.title + ", locked. Complete the previous lesson first" : undefined}
+                                onClick={() => void openLesson(lesson)}
+                                className="flex min-h-[66px] w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition enabled:hover:border-neutral-200 enabled:hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-55 dark:enabled:hover:border-white/10 dark:enabled:hover:bg-white/5"
+                              >
+                                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-neutral-200 text-[11px] font-semibold text-neutral-500 dark:border-white/15 dark:text-neutral-400">
+                                  {isLocked
+                                    ? <LockKeyhole className="h-3.5 w-3.5" />
+                                    : lesson.progress === "completed"
+                                      ? <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                      : String(lessonIndex + 1).padStart(2, "0")}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block text-sm font-semibold leading-5 text-[#172D29] dark:text-white">{lesson.title}</span>
+                                  <span className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">
+                                    {isLocked ? "Locked · Complete the previous lesson first" : statusLabel(lesson.progress) + " · " + lesson.estimatedMinutes + " min"}
+                                  </span>
+                                </span>
+                                {isLocked ? <LockKeyhole className="h-4 w-4 shrink-0 text-neutral-400" /> : <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />}
+                              </button>
+                            </li>
+                          );
+                        })}
                       </ol>
                     </section>
                   ))}
