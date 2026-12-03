@@ -322,3 +322,27 @@ export function updateEditorialDraft(
     updatedAtMs: nowMs,
   };
 }
+
+
+export function startEditorialRevision(
+  workflow: EditorialWorkflow,
+  editorUid: string,
+  nowMs: number,
+): EditorialWorkflow {
+  if (workflow.status !== "published" || !workflow.publishedVersionId) {
+    return fail("Only a published course can start a new revision.", "EDITORIAL_REVISION_NOT_AVAILABLE", 409);
+  }
+  if (!editorUid || editorUid !== workflow.editorUid) {
+    return fail("Only the assigned editor may revise this course.", "EDITORIAL_EDITOR_REQUIRED", 403);
+  }
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) return fail("A valid server timestamp is required.", "INVALID_EDITORIAL_TIMESTAMP");
+  return {
+    ...workflow,
+    status: "draft",
+    submittedVersionId: null,
+    approvedVersionId: null,
+    reviewerUid: null,
+    reviewNote: null,
+    updatedAtMs: nowMs,
+  };
+}
