@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.12  
+**Version:** 1.8.13  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3201,3 +3201,13 @@ The full responsive Playwright run on main commit `3415707ca176597f8c2a3b569ff13
 The test corrections are applied to `e2e/upshift-advancement.spec.ts` on `main`. Re-run the full responsive suite and verify the two end-to-end journeys across all three viewport projects. Do not remove assertions, bypass native validation, weaken persistence checks, or reduce device coverage. The pending PRs remain separate and unmerged until exact-head full CI and Quality Gate checks pass.
 
 No production data, payment, export-delivery or deletion behavior is changed by this test-maintenance increment.
+
+### 32.15 Registration profile hydration race — 3 December 2026
+
+The PR #3 responsive browser artifact exposed an account-state defect in the registration journey. Registration successfully created the Firebase account and the trusted API accepted the phone-number profile update, but the signed-in UI could still render the mandatory phone-completion state. The authentication-state listener and registration flow both read the member profile during first sign-in; a slower initial profile read could overwrite the newer registration result in client context.
+
+The correction on `main` commits the trusted API's returned profile into the signed-in user context immediately after registration succeeds. The auth hydration callback now preserves a phone number already present in the current user state when its own earlier profile read returns without one. The test remains strict: registration must complete, the modal must close, the authenticated session must be established and the required phone number must be present in the resulting profile state.
+
+This is a client-side state reconciliation fix; server-side profile validation and persistence remain authoritative. Verify it with the complete authentication acceptance journey, including registration, verification gate, sign-in and password recovery, then the full responsive Playwright suite. Do not weaken the phone requirement or change the test to accept the incomplete-profile screen.
+
+No payment, reward, export-delivery or account-deletion behavior is changed by this increment.
