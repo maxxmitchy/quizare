@@ -102,6 +102,25 @@ export class PeerReviewStore {
     });
   }
 
+  async findReviewerByHandle(ownerUid: string, handleInput: string): Promise<{ uid: string; handle: string; displayName: string }> {
+    assertId(ownerUid, "owner");
+    const handle = typeof handleInput === "string" ? handleInput.trim().replace(/^@/, "").toLowerCase() : "";
+    if (!/^[a-zA-Z0-9_]{2,40}$/.test(handle)) {
+      throw new PeerReviewStoreError("Enter a valid public handle.", "INVALID_REVIEWER_HANDLE", 400);
+    }
+    const matches = await this.db.collection("users").where("handle", "==", handle).limit(2).get();
+    const profile = matches.docs[0]?.data();
+    if (matches.size !== 1 || !profile || profile.uid === ownerUid || profile.suspended === true
+      || typeof profile.uid !== "string") {
+      throw new PeerReviewStoreError("No eligible reviewer was found for that handle.", "REVIEWER_NOT_AVAILABLE", 404);
+    }
+    return {
+      uid: profile.uid,
+      handle: String(profile.handle ?? handle),
+      displayName: String(profile.displayName ?? "QUIZARE member"),
+    };
+  }
+
   async listForOwner(ownerUid: string, opportunityId: string): Promise<PeerReviewAssignment[]> {
     assertId(ownerUid, "owner");
     assertId(opportunityId, "opportunity");
