@@ -1,11 +1,10 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   BookOpenCheck,
   CheckCircle2,
   Circle,
   Clock3,
-  Compass,
   LoaderCircle,
   LockKeyhole,
   RefreshCw,
@@ -38,7 +37,7 @@ export const LearnView: React.FC = () => {
     [path, selectedId],
   );
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -52,7 +51,7 @@ export const LearnView: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (currentUser) void load();
@@ -60,7 +59,7 @@ export const LearnView: React.FC = () => {
       setPath(null);
       setLoading(false);
     }
-  }, [currentUser]);
+  }, [currentUser, load]);
 
   const updateLesson = async (action: "start" | "complete") => {
     if (!selectedLesson) return;
