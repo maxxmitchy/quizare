@@ -73,6 +73,10 @@ test("exports only allowlisted records owned by the authenticated account", () =
     opportunityReviews: [{ id: "review-own", data: { uid: "user-1", opportunityId: "opportunity-own", decision: "accepted", criteria: [{ name: "Evidence", result: "pass", notes: "Good", secret: "never" }], unsupportedClaims: [], privateField: "never" } }],
     opportunityMarketTests: [{ id: "test-own", data: { uid: "user-1", opportunityId: "opportunity-own", hypothesis: "Test", status: "planned", successSignal: "Response", privateField: "never" } }],
     opportunityFeedback: [{ id: "feedback-own", data: { uid: "user-1", opportunityId: "opportunity-own", marketTestId: "test-own", feedbackType: "positive", summary: "User reported", privateField: "never" } }],
+    opportunityFiles: [
+      { id: "file-own", data: { ownerUid: "user-1", opportunityId: "opportunity-own", artifactId: "artifact-own", fileName: "evidence.pdf", contentType: "application/pdf", sizeBytes: 128, status: "available", createdAtMs: 100, uploadedAtMs: 200, sha256: "digest", objectPath: "private-secret" } },
+      { id: "file-other", data: { ownerUid: "user-2", fileName: "foreign.pdf" } },
+    ],
     peerReviewAssignmentsOwned: [{ id: "peer-assignment-own", data: {
       ownerUid: "user-1", reviewerUid: "reviewer-1", opportunityId: "opportunity-own", artifactId: "artifact-own",
       status: "submitted", expiresAtMs: 500, consentToLimitedArtifactAccess: true,
@@ -107,7 +111,7 @@ test("exports only allowlisted records owned by the authenticated account", () =
     ],
   }, 1234);
 
-  assert.equal(result.schemaVersion, 3);
+  assert.equal(result.schemaVersion, 4);
   assert.deepEqual(result.profile, {
     id: "user-1", displayName: "Member", handle: "member", bio: "Hello", phoneNumber: "+2348000000000",
   });
@@ -133,6 +137,9 @@ test("exports only allowlisted records owned by the authenticated account", () =
   assert.equal("privateField" in result.data.opportunities.reviews[0]!, false);
   assert.equal(result.data.opportunities.marketTests.length, 1);
   assert.equal(result.data.opportunities.feedback.length, 1);
+  assert.equal(result.data.opportunities.files.length, 1);
+  assert.equal(result.data.opportunities.files[0]!.fileName, "evidence.pdf");
+  assert.equal("objectPath" in result.data.opportunities.files[0]!, false);
   assert.equal(result.data.opportunities.peerReviewAssignmentsOwned.length, 1);
   assert.equal(result.data.opportunities.peerReviewAssignmentsReceived.length, 1);
   assert.deepEqual(result.data.opportunities.peerReviewAssignmentsOwned[0]!.artifactSnapshot, {
