@@ -174,25 +174,27 @@ test("a persisted authenticated session never flashes the public homepage during
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expectSignedIn(page);
 
-  // Observe every DOM insertion after the reload, not just the final screen:
-  // a public-home flash that is quickly replaced must still fail this test.
+  // Observe each document mutation after reload. A persisted account may
+  // hydrate before the first browser assertion, so do not require a visible
+  // intermediate spinner; assert the actual contract: public Home never renders.
   await page.addInitScript(() => {
     (window as Window & { __publicHomeRendered?: boolean }).__publicHomeRendered = false;
-    const observer = new MutationObserver(() => {
+    const inspect = () => {
       const headings = Array.from(document.querySelectorAll("h1"));
       if (headings.some((heading) => heading.textContent?.includes("Where professionals come together"))) {
         (window as Window & { __publicHomeRendered?: boolean }).__publicHomeRendered = true;
       }
-    });
-    observer.observe(document, { childList: true, subtree: true });
+    };
+    const observer = new MutationObserver(inspect);
+    observer.observe(document, { childList: true, subtree: true, characterData: true });
+    document.addEventListener("DOMContentLoaded", inspect, { once: true });
   });
 
   await page.reload();
   await expect(page.getByRole("heading", { name: /Good to have you here,/ })).toBeVisible({ timeout: 30_000 });
-  const publicHomeWasRendered = await page.evaluate(() =>
-    (window as Window & { __publicHomeRendered?: boolean }).__publicHomeRendered === true
-  );
-  expect(publicHomeWasRendered, "The public homepage must not render while restoring an authenticated session.").toBe(false);
+  await expect.poll(() => page.evaluate(() =>
+    (window as Window & { __publicHomeRendered?: boolean }).__publicHomeRendered === false
+  ), { timeout: 5_000, message: "The public homepage must never render for a persisted authenticated session." }).toBe(true);
 });
 
 
