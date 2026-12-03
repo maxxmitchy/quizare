@@ -1,3 +1,5 @@
+import type { ProfessionalProfileSharing } from "./professional-profile-sharing.js";
+
 /**
  * UPSHIFT Advancement domain contract.
  *
@@ -43,6 +45,7 @@ export interface AdvancementProfile extends AdvancementProfileInput {
   uid: string;
   schemaVersion: number;
   verifiedCapabilities: EvidenceReference[];
+  sharing?: ProfessionalProfileSharing;
   currentPrimaryGoalId: string | null;
   profileCompleteness: number;
   lastReviewedAtMs: number | null;
