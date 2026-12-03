@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.10  
+**Version:** 1.8.12  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3174,7 +3174,7 @@ The browser test uses exact accessible-role/name targeting for the sample select
 5. Build the persisted Learn path around the opportunity workflow, then contextual Coach using actual goals, plans, learning progress and opportunity evidence.
 6. Introduce AI Workforce only after those workflows are stable, with bounded tasks, explicit approval, provenance, cancellation, retries and usage controls.
 
-PR #13 and PR #11 are merged. Export delivery and account deletion remain disabled pending the outstanding lifecycle controls.
+No merge is authorised by this verification entry. PR #13 and PR #11 remain separate review units.
 
 ### 32.12 Account export — legacy transaction history and remaining privacy boundaries
 
@@ -3190,7 +3190,21 @@ The responsive layout keeps the opportunity brief and its evidence workflow as t
 
 Acceptance checks: the opportunity heading is visible immediately on entering Build; first-time users can progress from experience to goal, return to experience without losing inputs, and save/activate the goal; the full Advancement journey and opportunity evidence journey continue to pass on mobile and desktop.
 
-### 32.14 Increment D — Persisted Learn path and lifecycle integration
+
+### 32.14 Responsive browser-suite reconciliation — 3 December 2026
+
+The current mainline browser run exposed two stale acceptance assertions in `e2e/upshift-advancement.spec.ts`, each repeated across desktop, tablet and mobile:
+
+- The first-time Build journey expected the second-step heading `Choose one meaningful goal` before the user had completed step one. The current two-step setup begins with `A little about your experience`; the goal heading is only rendered after `Continue to your goal`.
+- The opportunity journey expected the old workspace heading `Your opportunities`. The current workspace heading is `Turn an idea into evidence.`; the region retains the accessible name `Your opportunities` for navigation and landmark targeting.
+
+The failures are acceptance-test drift, not evidence of a broken persistence/API journey. Correct the assertions to match the current user-visible steps and heading while preserving the full end-to-end flow and all three viewport projects. Do not remove the tests, relax their persistence assertions, or reduce device coverage.
+
+The mainline run on `b159dfedd20937a90f1d6dc37e077526f5218b7e` recorded 49 passing tests and six failures (the two assertions above across three viewport projects). The mainline subsequently received the accessible workspace region/name updates at `e766f00f02f3efa4755345b2361ba1e266381deb` and `7540ccbec3a957097b5a2b980d7da362e302acdb`. The correction is being applied directly to `main`, consistent with the current delivery instruction; the pending PRs remain separate and unmerged until their exact-head full CI and Quality Gate checks are green.
+
+No production data, payment, export-delivery or deletion behavior is changed by this test-maintenance increment.
+
+### 32.15 Increment D — Persisted Learn path and lifecycle integration
 
 **Branch:** `feat/upshift-persisted-learning-mainline`  
 **Base:** mainline after PR #13 and PR #11  
