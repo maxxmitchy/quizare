@@ -102,6 +102,10 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
     { id: "dispute-1", data: { submittedBy: "member-1", status: "OPEN" } },
     { id: "dispute-2", data: { submittedBy: "member-1", status: "DECIDED" } },
   ]);
+  reader.collections.set("upshift_learning_progress", [
+    { id: "member-1_find-a-real-problem", data: { uid: "member-1", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed" } },
+    { id: "member-2_find-a-real-problem", data: { uid: "member-2", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed" } },
+  ]);
   const evidence = await new AccountDeletionPreflightStore(reader, { pageSize: 1 }).load("member-1", {
     authenticatedOwner: true, recentlyReauthenticated: true,
   });
@@ -109,9 +113,10 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
   assert.deepEqual(evidence.participation, { activeAttemptCount: 1, openDisputeCount: 1 });
   assert.deepEqual(
     [...new Set(reader.calls.map((call) => call.collection))].sort(),
-    ["quiz_attempts", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds"],
+    ["quiz_attempts", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "upshift_learning_progress"],
   );
-  assert.equal(reader.calls.length, 16);
+  assert.equal(reader.calls.length, 17);
+  assert.equal(evidence.inventory.learningProgressRecordCount, 1);
   assert.equal(evidence.inventory.complete, false);
   assert.equal(evidence.finance.chargebackCount, null);
 });
