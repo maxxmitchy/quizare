@@ -62,6 +62,10 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
     { id: "tx-foreign", data: { userId: "user-2", quizId: "quiz-2", status: "VERIFIED" } },
   ]);
   reader.collections.set("reward_disputes", [{ id: "dispute-1", data: { submittedBy: "user-1", reason: "My dispute" } }]);
+  reader.collections.set("upshift_learning_progress", [
+    { id: "learn-1", data: { uid: "user-1", lessonId: "find-a-real-problem" } },
+    { id: "learn-foreign", data: { uid: "user-2", lessonId: "find-a-real-problem" } },
+  ]);
   reader.collections.set("notifications", [
     { id: "notification-1", data: { userId: "user-1", title: "Competition updated", body: "New questions are available.", read: false } },
     { id: "notification-foreign", data: { userId: "user-2", title: "Not yours" } },
@@ -78,7 +82,7 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   assert.deepEqual(source.transactions?.map((record) => record.id), ["tx-own"]);
   assert.equal(source.disputes?.[0]?.id, "dispute-1");
   assert.equal(source.notifications?.[0]?.id, "notification-1");
-  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 21);
+  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 22);
   assert.deepEqual(reader.calls.find((call) => call.collection === "transactions"), {
     collection: "transactions", ownerField: "userId", uid: "user-1",
   });
@@ -87,6 +91,10 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   });
   assert.deepEqual(reader.calls.find((call) => call.collection === "reward_disputes"), {
     collection: "reward_disputes", ownerField: "submittedBy", uid: "user-1",
+  });
+  assert.equal(source.learningProgress?.[0]?.id, "learn-1");
+  assert.deepEqual(reader.calls.find((call) => call.collection === "upshift_learning_progress"), {
+    collection: "upshift_learning_progress", ownerField: "uid", uid: "user-1",
   });
   assert.deepEqual(reader.calls.find((call) => call.collection === "notifications"), {
     collection: "notifications", ownerField: "userId", uid: "user-1",

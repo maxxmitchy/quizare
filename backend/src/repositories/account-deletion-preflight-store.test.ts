@@ -109,7 +109,7 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
   assert.deepEqual(evidence.participation, { activeAttemptCount: 1, openDisputeCount: 1 });
   assert.deepEqual(
     [...new Set(reader.calls.map((call) => call.collection))].sort(),
-    ["fairplay_cases", "quiz_attempts", "quiz_invitations", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "upshift_artifact_reviews", "upshift_market_feedback", "upshift_market_tests", "upshift_offer_versions", "upshift_opportunities", "upshift_research_evidence", "upshift_sample_artifacts"],
+    ["fairplay_cases", "quiz_attempts", "quiz_invitations", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "upshift_artifact_reviews", "upshift_learning_progress", "upshift_market_feedback", "upshift_market_tests", "upshift_offer_versions", "upshift_opportunities", "upshift_research_evidence", "upshift_sample_artifacts"],
   );
   assert.ok(reader.calls.length >= 18);
   assert.equal(evidence.inventory.complete, false);
@@ -120,6 +120,7 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
   assert.equal(evidence.inventory.opportunityReviewRecordCount, 0);
   assert.equal(evidence.inventory.opportunityMarketTestRecordCount, 0);
   assert.equal(evidence.inventory.opportunityFeedbackRecordCount, 0);
+  assert.equal(evidence.inventory.learningProgressRecordCount, 0);
   assert.equal(evidence.finance.chargebackCount, null);
 });
 

@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.14  
+**Version:** 1.8.15  
 **Prepared:** 2 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3219,3 +3219,14 @@ The latest full responsive Playwright run completed with 51 passed, three failed
 The test now asserts the exact visible text rather than incorrectly requiring a heading role. The actual goal title, persisted plan draft, approval, action creation and evidence completion assertions remain intact. The separate auth-refresh test also remains under observation: it passed on retry but was initially flaky, so it is not considered resolved solely by the retry.
 
 Next verification must run the full responsive Playwright suite on the updated main head and inspect any remaining authentication state failures. No test is skipped or weakened by this change.
+
+
+### 32.17 Persisted Learn foundation — mainline reconciliation
+
+The Learn foundation is being integrated as a focused increment on the current mainline rather than merging the historical PR branch wholesale. The five authored lessons have stable identifiers, objectives, teaching sections and practical exercises. Progress is stored per authenticated UID and lesson in `upshift_learning_progress`; the API supports path retrieval, lesson start and lesson completion. Transitions are transactional and idempotent: a lesson must be started before completion, and a completed lesson cannot be downgraded. The UI supports signed-out, loading, retry, in-progress and completed states and reloads progress from the trusted API.
+
+Account export adds an allowlisted Learn progress projection. The read-only account-deletion preflight enumerates owner-scoped Learn progress and requires a known count; this does not activate export delivery or account deletion. Emulator and unit tests cover authentication, owner isolation, malformed records, invalid transitions and the privacy inventory.
+
+The path is authored and fixed, not personalised by AI. Completion is self-reported and is not proof of mastery or independently verified capability. No Coach, external outreach, publishing, payment or other consequential action is introduced. The responsive browser journey verifies start, reload, completion, reload and persisted owner-scoped progress.
+
+**Verification boundary:** run exact-head full CI and Quality Gate after the focused PR is opened. Do not treat the previous green mainline run as validation of this increment. Keep historical PR #3 and PR #14 unmerged until their unique changes are either superseded or separately reconciled.

@@ -1,0 +1,117 @@
+import { expect, test, type Page } from "@playwright/test";
+import { deleteApp, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
+
+
+
+type Actor = { uid: string; email: string; password: string };
+
+async function createActor(
+  adminAuth: ReturnType<typeof getAuth>,
+  db: ReturnType<typeof getFirestore>,
+  suffix: string,
+): Promise<Actor> {
+  const email = `upshift-learn-${suffix}@quizare.test`;
+  const password = `${randomUUID()}aA9!`;
+  const user = await adminAuth.createUser({
+    email, password, emailVerified: true, displayName: "UPSHIFT Learn Test User",
+  });
+  await adminAuth.setCustomUserClaims(user.uid, { roles: [], admin: false });
+  await db.collection("users").doc(user.uid).set({
+    uid: user.uid,
+    displayName: "UPSHIFT Learn Test User",
+    handle: `upshift_learn_${suffix}`,
+    bio: "",
+    phoneNumber: "+2348012345678",
+    quizzesPlayed: 0,
+    quizzesWon: 0,
+    suspended: false,
+  });
+  return { uid: user.uid, email, password };
+}
+
+async function signIn(page: Page, actor: Actor): Promise<void> {
+  await page.goto("/");
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await page.getByRole("navigation", { name: "Mobile navigation" })
+      .getByRole("button", { name: "Sign in / Register" }).click();
+  } else {
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  }
+  await page.getByLabel("Email Address").fill(actor.email);
+  await page.getByLabel("Password").fill(actor.password);
+  await page.getByRole("button", { name: "Sign in with Email" }).click();
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+    await page.getByRole("button", { name: "Open navigation menu" }).click();
+    await expect(page.getByRole("navigation", { name: "Mobile navigation" })
+      .getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 20_000 });
+  } else {
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 20_000 });
+  }
+}
+
+async function navigateToLearn(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+    const menu = page.getByRole("button", { name: "Open navigation menu" });
+    if (await menu.isVisible()) await menu.click();
+    await page.getByRole("navigation", { name: "Mobile navigation" })
+      .getByRole("button", { name: "Learn", exact: true }).click();
+  } else {
+    await page.getByRole("navigation", { name: "Primary navigation" })
+      .getByRole("button", { name: "Learn", exact: true }).click();
+  }
+}
+
+test("an authenticated learner can start, complete and reload a persisted lesson", async ({ page }) => {
+  test.setTimeout(90_000);
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
+  process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const adminApp = initializeApp({ projectId: "demo-quizare" }, `upshift-learning-${suffix}`);
+  const adminAuth = getAuth(adminApp);
+  const db = getFirestore(adminApp);
+  let actor: Actor | null = null;
+
+  try {
+    actor = await createActor(adminAuth, db, suffix);
+    await signIn(page, actor);
+    await navigateToLearn(page);
+
+    await expect(page.getByRole("heading", { name: "Learn what moves your work forward." })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Learning lessons" })).toBeVisible();
+    await expect(page.getByText("0 of 5 lessons completed")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Find a problem worth solving" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Start lesson" }).click();
+    await expect(page.getByRole("button", { name: "Mark as complete" })).toBeVisible();
+
+    // The in-progress state must survive a reload before completion.
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Mark as complete" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Mark as complete" }).click();
+    await expect(page.getByText("1 of 5 lessons completed")).toBeVisible();
+    await expect(page.getByText("You have completed this lesson.")).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText("1 of 5 lessons completed")).toBeVisible();
+    await expect(page.getByText("Completed · 8 min")).toBeVisible();
+
+    const progress = await db.collection("upshift_learning_progress")
+      .doc(`${actor.uid}_find-a-real-problem`).get();
+    expect(progress.exists).toBe(true);
+    expect(progress.data()?.uid).toBe(actor.uid);
+    expect(progress.data()?.status).toBe("completed");
+  } finally {
+    if (actor) {
+      const records = await db.collection("upshift_learning_progress").where("uid", "==", actor.uid).get();
+      for (const record of records.docs) await record.ref.delete();
+      await db.collection("users").doc(actor.uid).delete().catch(() => {});
+      await adminAuth.deleteUser(actor.uid).catch(() => {});
+    }
+    await deleteApp(adminApp);
+  }
+});
