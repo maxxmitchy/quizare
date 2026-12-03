@@ -268,3 +268,57 @@ export function publishEditorialVersion(
   if (!Number.isSafeInteger(nowMs) || nowMs < 0) return fail("A valid server timestamp is required.", "INVALID_EDITORIAL_TIMESTAMP");
   return { ...workflow, status: "published", publishedVersionId: version.id, publishedAtMs: nowMs, updatedAtMs: nowMs };
 }
+
+
+export function createEditorialWorkflow(
+  input: unknown,
+  editorUid: string,
+  nowMs: number,
+): EditorialWorkflow {
+  if (!editorUid) return fail("An authenticated editor is required.", "EDITORIAL_EDITOR_REQUIRED", 403);
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) return fail("A valid server timestamp is required.", "INVALID_EDITORIAL_TIMESTAMP");
+  const currentDraft = validateEditorialCourse(input);
+  return {
+    courseId: currentDraft.id,
+    status: "draft",
+    editorUid,
+    currentDraft,
+    currentVersion: 0,
+    submittedVersionId: null,
+    approvedVersionId: null,
+    publishedVersionId: null,
+    reviewerUid: null,
+    reviewNote: null,
+    createdAtMs: nowMs,
+    updatedAtMs: nowMs,
+    publishedAtMs: null,
+  };
+}
+
+export function updateEditorialDraft(
+  workflow: EditorialWorkflow,
+  editorUid: string,
+  input: unknown,
+  nowMs: number,
+): EditorialWorkflow {
+  if (workflow.status !== "draft" && workflow.status !== "changes_requested") {
+    return fail("Only a draft returned for changes can be edited.", "EDITORIAL_DRAFT_NOT_EDITABLE", 409);
+  }
+  if (!editorUid || editorUid !== workflow.editorUid) {
+    return fail("Only the assigned editor may update this draft.", "EDITORIAL_EDITOR_REQUIRED", 403);
+  }
+  if (!Number.isSafeInteger(nowMs) || nowMs < 0) return fail("A valid server timestamp is required.", "INVALID_EDITORIAL_TIMESTAMP");
+  const currentDraft = validateEditorialCourse(input);
+  if (currentDraft.id !== workflow.courseId) return fail("A draft cannot change its course ID.", "EDITORIAL_COURSE_ID_IMMUTABLE", 409);
+  return {
+    ...workflow,
+    currentDraft,
+    status: "draft",
+    submittedVersionId: null,
+    approvedVersionId: null,
+    reviewerUid: null,
+    reviewNote: null,
+    publishedAtMs: null,
+    updatedAtMs: nowMs,
+  };
+}
