@@ -53,6 +53,12 @@ describe("QUIZARE API foundation", () => {
     assert.match(response.headers["access-control-allow-headers"] ?? "", /\bx-file-name\b/i);
   });
 
+  it("keeps public professional profile lookup anonymous while returning no private-by-default profile", async () => {
+    const response = await request(app).get("/v1/public/profiles/x");
+    assert.equal(response.status, 404);
+    assert.equal(response.body.error.code, "PUBLIC_PROFILE_NOT_FOUND");
+  });
+
   it("rejects an unauthenticated identity request", async () => {
     const response = await request(app).get("/v1/me");
     assert.equal(response.status, 401);
