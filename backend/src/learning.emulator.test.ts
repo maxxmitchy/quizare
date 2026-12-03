@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, test } from "node:test";
+import request from "supertest";
+import { adminAuth, adminDb } from "./firebase.js";
+import { createApp } from "./app.js";
+
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+if (!authHost || !process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error("Auth and Firestore emulators are required. Run through npm run test:authz.");
+}
+
+const app = createApp();
+const suffix = randomUUID().replace(/-/g, "").slice(0, 12);
+const createdUids: string[] = [];
+const progressCollection = "upshift_learning_progress";
+
+type Actor = { uid: string; email: string; password: string; token: string };
+
+async function signIn(email: string, password: string): Promise<string> {
+  const response = await fetch(
+    `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
+    },
+  );
+  const body = await response.json() as { idToken?: string; error?: { message?: string } };
+  if (!response.ok || !body.idToken) {
+    throw new Error(`Auth emulator sign-in failed: ${body.error?.message ?? response.status}`);
+  }
+  return body.idToken;
+}
+
+async function createActor(label: string): Promise<Actor> {
+  const email = `${label}-${suffix}@example.test`;
+  const password = `Quizare-Learn-${suffix}-2026!`;
+  const user = await adminAuth.createUser({ email, password, emailVerified: true, displayName: label });
+  createdUids.push(user.uid);
+  await adminAuth.setCustomUserClaims(user.uid, { roles: [], admin: false });
+  return { uid: user.uid, email, password, token: await signIn(email, password) };
+}
+
+const auth = (actor: Actor) => ({ Authorization: `Bearer ${actor.token}` });
+
+async function cleanup(): Promise<void> {
+  for (const uid of createdUids) {
+    const records = await adminDb.collection(progressCollection).where("uid", "==", uid).get();
+    for (const record of records.docs) await record.ref.delete();
+    await adminAuth.deleteUser(uid).catch(() => {});
+  }
+}
+
+after(async () => { await cleanup(); });
+
+test("UPSHIFT Learn persists private lesson progress and enforces valid transitions", async () => {
+  const owner = await createActor("learn_owner");
+  const other = await createActor("learn_other");
+
+  assert.equal((await request(app).get("/v1/learn/path")).status, 401);
+
+  const initial = await request(app).get("/v1/learn/path").set(auth(owner));
+  assert.equal(initial.status, 200);
+  assert.equal(initial.body.pathVersion, 1);
+  assert.equal(initial.body.summary.total, 5);
+  assert.equal(initial.body.summary.completed, 0);
+  assert.equal(initial.body.lessons[0].progress, "not_started");
+
+  const unknownLesson = await request(app).post("/v1/learn/lessons/not-a-real-lesson/start").set(auth(owner)).send({});
+  assert.equal(unknownLesson.status, 404);
+  assert.equal(unknownLesson.body.error.code, "LESSON_NOT_FOUND");
+
+  const prematureCompletion = await request(app).post("/v1/learn/lessons/find-a-real-problem/complete")
+    .set(auth(owner)).send({});
+  assert.equal(prematureCompletion.status, 409);
+  assert.equal(prematureCompletion.body.error.code, "LESSON_NOT_STARTED");
+
+  const started = await request(app).post("/v1/learn/lessons/find-a-real-problem/start").set(auth(owner)).send({});
+  assert.equal(started.status, 200);
+  assert.equal(started.body.lesson.progress, "in_progress");
+  assert.equal(typeof started.body.lesson.startedAtMs, "number");
+
+  const otherPath = await request(app).get("/v1/learn/path").set(auth(other));
+  assert.equal(otherPath.status, 200);
+  assert.equal(otherPath.body.lessons[0].progress, "not_started");
+  assert.equal(otherPath.body.summary.inProgress, 0);
+
+  const completed = await request(app).post("/v1/learn/lessons/find-a-real-problem/complete")
+    .set(auth(owner)).send({});
+  assert.equal(completed.status, 200);
+  assert.equal(completed.body.lesson.progress, "completed");
+  assert.equal(typeof completed.body.lesson.completedAtMs, "number");
+
+  const repeatedCompletion = await request(app).post("/v1/learn/lessons/find-a-real-problem/complete")
+    .set(auth(owner)).send({});
+  assert.equal(repeatedCompletion.status, 200);
+  assert.equal(repeatedCompletion.body.lesson.progress, "completed");
+
+  const reloaded = await request(app).get("/v1/learn/path").set(auth(owner));
+  assert.equal(reloaded.body.summary.completed, 1);
+  assert.equal(reloaded.body.lessons[0].progress, "completed");
+  assert.equal(reloaded.body.lessons[1].progress, "not_started");
+
+  const stored = await adminDb.collection(progressCollection).doc(`${owner.uid}_find-a-real-problem`).get();
+  assert.equal(stored.data()?.uid, owner.uid);
+  assert.equal(stored.data()?.lessonId, "find-a-real-problem");
+  assert.equal(stored.data()?.status, "completed");
+});
