@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { PeerReviewInbox } from "./PeerReviewInbox";
 import { BriefcaseBusiness, LoaderCircle, Plus, ShieldCheck } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
 import {
@@ -6,7 +7,10 @@ import {
   createOpportunityMarketTest, createOpportunityOfferVersion, fetchOpportunities,
   fetchOpportunityWorkspace, fetchAdvancementToday, createAdvancementAction,
   reviewOpportunityArtifact, transitionAdvancementAction, transitionOpportunity,
-  transitionOpportunityMarketTest, type ArtifactKind, type MarketFeedbackType,
+  transitionOpportunityMarketTest, findPeerReviewer, createPeerReviewAssignment,
+  fetchPeerReviewAssignments, fetchPeerReviewSubmissions, revokePeerReviewAssignment,
+  type PeerReviewReviewer, type PeerReviewAssignment, type PeerReviewSubmission,
+  type ArtifactKind, type MarketFeedbackType,
   type MarketTestStatus, type OpportunityBrief, type OpportunityEvidence,
   type OpportunityWorkspace as OpportunityWorkspaceData,
 } from "../../services/upshiftApi";
@@ -37,6 +41,11 @@ export const OpportunityWorkspace: React.FC = () => {
   const [notice, setNotice] = useState("");
   const [recordingId, setRecordingId] = useState("");
   const [recordedEvidenceIds, setRecordedEvidenceIds] = useState<string[]>([]);
+  const [reviewerHandle, setReviewerHandle] = useState("");
+  const [reviewerLookup, setReviewerLookup] = useState<PeerReviewReviewer | null>(null);
+  const [reviewerAssignments, setReviewerAssignments] = useState<PeerReviewAssignment[]>([]);
+  const [peerReviewSubmissions, setPeerReviewSubmissions] = useState<PeerReviewSubmission[]>([]);
+  const [reviewerLookupBusy, setReviewerLookupBusy] = useState(false);
 
   const [briefTitle, setBriefTitle] = useState("");
   const [briefAudience, setBriefAudience] = useState("Independent community pharmacy owners");
@@ -104,8 +113,14 @@ export const OpportunityWorkspace: React.FC = () => {
     if (!id) { setWorkspace(null); return; }
     setLoading(true);
     try {
-      const value = await fetchOpportunityWorkspace(id);
+      const [value, assignments, submissions] = await Promise.all([
+        fetchOpportunityWorkspace(id),
+        fetchPeerReviewAssignments(id),
+        fetchPeerReviewSubmissions(id),
+      ]);
       setWorkspace(value);
+      setReviewerAssignments(assignments);
+      setPeerReviewSubmissions(submissions);
       setArtifactVersionId((current) => current || value.offerVersions.at(-1)?.id || "");
       setReviewArtifactId((current) => current || value.artifacts[0]?.id || "");
       setReviewVersionId((current) => current || value.artifacts[0]?.offerVersionId || "");
@@ -215,6 +230,40 @@ export const OpportunityWorkspace: React.FC = () => {
     });
   };
 
+  const lookupPeerReviewer = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setReviewerLookupBusy(true); setError(""); setNotice(""); setReviewerLookup(null);
+    try {
+      const reviewer = await findPeerReviewer(reviewerHandle.trim());
+      setReviewerLookup(reviewer);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "That reviewer could not be found.");
+    } finally { setReviewerLookupBusy(false); }
+  };
+
+  const invitePeerReviewer = () => {
+    if (!selectedId || !reviewArtifactId || !reviewerLookup) return;
+    void runSave(async () => {
+      await createPeerReviewAssignment(selectedId, {
+        artifactId: reviewArtifactId,
+        reviewerUid: reviewerLookup.uid,
+        expiresAtMs: Date.now() + 7 * 24 * 60 * 60 * 1000,
+        consentToLimitedArtifactAccess: true,
+      });
+      setReviewerLookup(null); setReviewerHandle("");
+      await refreshSelected();
+      setNotice("A seven-day invitation was sent. The reviewer will see only this artifact version after accepting.");
+    });
+  };
+
+  const revokePeerReviewer = (assignmentId: string) => {
+    void runSave(async () => {
+      await revokePeerReviewAssignment(assignmentId);
+      await refreshSelected();
+      setNotice("Peer review access revoked.");
+    });
+  };
+
   const submitMarketTest = (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedId) return;
@@ -281,6 +330,7 @@ export const OpportunityWorkspace: React.FC = () => {
 
   return (
     <section className="mt-0" aria-labelledby="opportunity-workspace-title" aria-label="Your opportunities" role="region">
+      <PeerReviewInbox />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-3xl">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A592A] dark:text-[#F3B76B]">UPSHIFT · BUILD</p>
@@ -423,6 +473,38 @@ export const OpportunityWorkspace: React.FC = () => {
                     <div className="mt-3 space-y-3">{workspace.artifacts.length === 0 ? <p className="text-xs text-neutral-500">No sample work yet.</p> : workspace.artifacts.map((item) => <article key={item.id} className="rounded-lg border border-neutral-200 p-3 dark:border-white/10"><div className="flex flex-wrap justify-between gap-2"><p className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">{item.title}</p><span className="text-[10px] capitalize text-neutral-500">{item.reviewStatus.replace("_", " ")}</span></div><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">{item.summary}</p><details className="mt-2"><summary className="cursor-pointer text-[10px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">Read sample content</summary><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-neutral-50 p-3 text-[11px] leading-5 text-neutral-700 dark:bg-black/20 dark:text-neutral-300">{item.content}</pre></details></article>)}</div>
                     <h4 className="mt-5 text-xs font-semibold text-neutral-700 dark:text-neutral-200">Reviews</h4>
                     <div className="mt-2 space-y-2">{workspace.reviews.length === 0 ? <p className="text-[10px] text-neutral-500">No reviews recorded yet.</p> : workspace.reviews.map((item) => <div key={item.id} className="border-l-2 border-[#9A672F] pl-3"><p className="text-[11px] font-semibold text-neutral-800 dark:text-neutral-100">{item.decision.replace("_", " ")}</p><p className="mt-1 text-[10px] text-neutral-500">{item.summary}</p></div>)}</div>
+                    <div className="mt-5 border-t border-neutral-200 pt-4 dark:border-white/10">
+                      <h4 className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">Invite an independent reviewer</h4>
+                      <p className="mt-1 text-[10px] leading-4 text-neutral-500">The reviewer receives access to this artifact snapshot only. Your research, offer history and other workspace records remain private.</p>
+                      <form onSubmit={lookupPeerReviewer} className="mt-3 flex flex-wrap gap-2">
+                        <input aria-label="QUIZARE reviewer handle" value={reviewerHandle} onChange={(e) => setReviewerHandle(e.target.value)} className={fieldClass + " mt-0 min-w-0 flex-1"} placeholder="Enter QUIZARE handle" />
+                        <button type="submit" disabled={reviewerLookupBusy || saving || !reviewerHandle.trim()} className={secondaryClass}>{reviewerLookupBusy ? "Searching…" : "Find reviewer"}</button>
+                      </form>
+                      {reviewerLookup && (
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-neutral-50 p-3 dark:bg-white/5">
+                          <div><p className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">{reviewerLookup.displayName}</p><p className="text-[10px] text-neutral-500">@{reviewerLookup.handle}</p></div>
+                          <button type="button" onClick={invitePeerReviewer} disabled={saving || !reviewArtifactId} className={buttonClass}>Invite for 7 days</button>
+                        </div>
+                      )}
+                      <div className="mt-3 space-y-2">
+                        {reviewerAssignments.length === 0 ? <p className="text-[10px] text-neutral-500">No independent review invitations yet.</p> : reviewerAssignments.map((item) => (
+                          <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-200 px-3 py-2 dark:border-white/10">
+                            <div><p className="text-[10px] font-medium text-neutral-700 dark:text-neutral-200">Artifact {item.artifactId.slice(0, 8)} · {item.status.replace("_", " ")}</p><p className="text-[10px] text-neutral-500">Expires {new Date(item.expiresAtMs).toLocaleDateString()}</p></div>
+                            {(item.status === "invited" || item.status === "accepted") && <button type="button" onClick={() => revokePeerReviewer(item.id)} disabled={saving} className={secondaryClass}>Revoke access</button>}
+                          </div>
+                        ))}
+                      </div>
+                      <h4 className="mt-4 text-xs font-semibold text-neutral-800 dark:text-neutral-100">Independent feedback received</h4>
+                      <div className="mt-2 space-y-2">
+                        {peerReviewSubmissions.length === 0 ? <p className="text-[10px] text-neutral-500">No independent submissions yet.</p> : peerReviewSubmissions.map((item) => (
+                          <article key={item.id} className="rounded-lg border border-[#D9C5A8] p-3 dark:border-[#7A5B37]/50">
+                            <div className="flex flex-wrap justify-between gap-2"><p className="text-[11px] font-semibold text-neutral-800 dark:text-neutral-100">{item.decision.replace("_", " ")}</p><span className="text-[10px] text-[#8A592A] dark:text-[#F3B76B]">Independent reviewer</span></div>
+                            <p className="mt-1 text-[10px] leading-4 text-neutral-600 dark:text-neutral-400">{item.summary}</p>
+                            {item.unsupportedClaims.length > 0 && <p className="mt-2 text-[10px] text-neutral-500">Claims to review: {item.unsupportedClaims.join(", ")}</p>}
+                          </article>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
