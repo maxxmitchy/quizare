@@ -140,7 +140,7 @@ export class PeerReviewStore {
     const rows = await this.db.collection(COLLECTION).where("reviewerUid", "==", reviewerUid).limit(101).get();
     if (rows.size > 100) throw new PeerReviewStoreError("Too many invitations to load.", "PEER_REVIEW_LIMIT_EXCEEDED", 409);
     return rows.docs.map((doc) => publicAssignment(doc.data() as StoredAssignment))
-      .filter((item) => item.status === "invited" || item.status === "accepted")
+      .filter((item) => (item.status === "invited" || item.status === "accepted") && item.expiresAtMs > this.now())
       .sort((a, b) => a.expiresAtMs - b.expiresAtMs);
   }
 
