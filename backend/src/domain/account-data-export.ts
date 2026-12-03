@@ -182,7 +182,7 @@ export function buildAccountDataExport(
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     generatedAtMs,
     identity: {
       uid,
