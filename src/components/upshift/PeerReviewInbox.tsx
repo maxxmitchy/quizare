@@ -29,10 +29,7 @@ export const PeerReviewInbox: React.FC = () => {
     if (!currentUser) { setInvitations([]); return; }
     const rows = await fetchPeerReviewInvitations();
     setInvitations(rows);
-    if (activeId && !rows.some((item) => item.id === activeId)) {
-      setActiveId(""); setArtifact(null);
-    }
-  }, [currentUser, activeId]);
+  }, [currentUser]);
 
   useEffect(() => {
     let active = true;
