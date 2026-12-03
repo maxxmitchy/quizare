@@ -37,6 +37,7 @@ export type AccountDeletionPreflightEvidence = {
     externalProcessorsReviewed: boolean;
     rewardFundingIdempotencyRecordCount: number | null;
     payoutBeneficiaryRecordCount: number | null;
+    learningProgressRecordCount: number | null;
     legalHoldStatus: "CLEAR" | "HELD" | "UNKNOWN";
   };
   roles: {
@@ -150,7 +151,8 @@ export function evaluateAccountDeletionPreflight(
 
   if (!evidence.inventory.complete || !evidence.inventory.privateDataEnumerationComplete
     || !isKnownCount(evidence.inventory.rewardFundingIdempotencyRecordCount)
-    || !isKnownCount(evidence.inventory.payoutBeneficiaryRecordCount)) {
+    || !isKnownCount(evidence.inventory.payoutBeneficiaryRecordCount)
+    || !isKnownCount(evidence.inventory.learningProgressRecordCount)) {
     issues.push({ code: "PRIVATE_DATA_INVENTORY_INCOMPLETE", disposition: "REVIEW" });
   }
   if (!evidence.inventory.externalProcessorsReviewed) {
