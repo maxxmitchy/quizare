@@ -143,7 +143,7 @@ export const UPSHIFT_COURSES: readonly LearningCourse[] = [
 
 export type LearningCatalogCourseSummary = Pick<
   LearningCourse,
-  "id" | "title" | "summary" | "audience" | "level" | "estimatedMinutes" | "topicIds" | "skillIds" | "outcomes" | "version"
+  "id" | "title" | "summary" | "audience" | "level" | "estimatedMinutes" | "topicIds" | "skillIds" | "outcomes" | "version" | "prerequisiteCourseIds" | "relatedCourseIds"
 > & {
   moduleCount: number;
   lessonCount: number;
