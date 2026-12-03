@@ -98,7 +98,8 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
     await expect(page.getByRole("heading", { name: "Choose one meaningful goal" })).toBeVisible();
     await page.getByLabel("Goal title").fill("Develop and test an operations advisory offer");
     await page.getByLabel("What is this goal about?").fill("Package existing operational experience into a scoped service and test buyer interest.");
-    await page.getByLabel("Desired outcome").first().fill("A clearly scoped service and documented feedback from prospective buyers.");
+    const goalForm = page.locator("form").filter({ hasText: "Choose one meaningful goal" });
+    await goalForm.getByLabel("Desired outcome").fill("A clearly scoped service and documented feedback from prospective buyers.");
     await page.getByRole("button", { name: "Save and activate goal" }).click();
 
     await expect(page.getByRole("button", { name: "Edit professional context" })).toBeVisible({ timeout: 20_000 });
@@ -216,7 +217,7 @@ test("an authenticated user can take an opportunity through research, offer, sam
 
     await signIn(page, actor);
     await navigateTo(page, "Build");
-    const workspace = page.getByRole("region", { name: "Your opportunities" });
+    const workspace = page.getByRole("region", { name: "Turn an idea into evidence." });
     await expect(workspace.getByRole("heading", { name: "Turn an idea into evidence." })).toBeVisible();
 
     await workspace.getByLabel("Opportunity title").fill("Pharmacy stock reliability sprint");
