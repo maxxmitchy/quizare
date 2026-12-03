@@ -107,6 +107,12 @@ test("independent artifact review enforces consent, limited access, reviewer ide
   assignmentIds.push(assignmentId);
   assert.equal(created.body.assignment.status, "invited");
   assert.equal("artifactSnapshot" in created.body.assignment, false);
+  const duplicateInvitation = await request(app).post("/v1/peer-reviews/assignments").set(auth(owner)).send({
+    opportunityId: opportunity.id, artifactId: artifact.id, reviewerUid: reviewer.uid,
+    expiresAtMs: now + 86_400_000, consentToLimitedArtifactAccess: true,
+  });
+  assert.equal(duplicateInvitation.status, 409);
+  assert.equal(duplicateInvitation.body.error.code, "PEER_REVIEW_INVITATION_EXISTS");
 
   const reviewerInvitations = await request(app).get("/v1/peer-reviews/invitations").set(auth(reviewer));
   assert.equal(reviewerInvitations.status, 200);
