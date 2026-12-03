@@ -1,4 +1,5 @@
 import type { Firestore, Transaction } from "firebase-admin/firestore";
+import { validateLearningFeedback, type LearningFeedbackInput } from "../domain/learning-feedback.js";
 import { getCoursePrerequisiteLessonIds, getPreviousLessonId } from "../domain/curriculum.js";
 import {
   getLearningLesson,
@@ -155,6 +156,56 @@ export class LearningStore {
     });
     return { ...lesson, progress: record.status, startedAtMs: record.startedAtMs, completedAtMs: record.completedAtMs, currentSlideIndex: record.currentSlideIndex ?? 0 };
   }
+  async getFeedback(uid: string, lessonId: string) {
+    assertUid(uid);
+    if (!getLearningLesson(lessonId)) {
+      throw new LearningStoreError("The requested lesson does not exist.", "LESSON_NOT_FOUND", 404);
+    }
+    const snapshot = await this.db.collection(PROGRESS_COLLECTION).doc(progressId(uid, lessonId)).get();
+    if (!snapshot.exists) return null;
+    const data = snapshot.data() as Partial<LearningProgressRecord>;
+    if (data.uid !== uid || data.lessonId !== lessonId || data.id !== progressId(uid, lessonId) ||
+        data.pathVersion !== LEARNING_PATH_VERSION) {
+      throw new LearningStoreError("Learning progress ownership or version is inconsistent.", "LEARNING_PROGRESS_INCONSISTENT", 503);
+    }
+    return data.feedback ?? null;
+  }
+
+  async submitFeedback(uid: string, lessonId: string, input: LearningFeedbackInput) {
+    assertUid(uid);
+    if (!getLearningLesson(lessonId)) {
+      throw new LearningStoreError("The requested lesson does not exist.", "LESSON_NOT_FOUND", 404);
+    }
+    const ref = this.db.collection(PROGRESS_COLLECTION).doc(progressId(uid, lessonId));
+    const now = this.now();
+    return this.db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      if (!snapshot.exists) {
+        throw new LearningStoreError("Complete the lesson before leaving feedback.", "LESSON_NOT_COMPLETED", 409);
+      }
+      const current = snapshot.data() as Partial<LearningProgressRecord>;
+      if (current.uid !== uid || current.lessonId !== lessonId || current.id !== ref.id ||
+          current.pathVersion !== LEARNING_PATH_VERSION) {
+        throw new LearningStoreError("Learning progress ownership or version is inconsistent.", "LEARNING_PROGRESS_INCONSISTENT", 503);
+      }
+      if (current.status !== "completed" || !Number.isSafeInteger(current.completedAtMs)) {
+        throw new LearningStoreError("Complete the lesson before leaving feedback.", "LESSON_NOT_COMPLETED", 409);
+      }
+      const validated = validateLearningFeedback(input);
+      if (!validated.ok) {
+        throw new LearningStoreError(validated.message, "INVALID_LEARNING_FEEDBACK", 400);
+      }
+      const previous = current.feedback;
+      const feedback = {
+        ...validated.value,
+        createdAtMs: previous?.createdAtMs ?? now,
+        updatedAtMs: now,
+      };
+      tx.update(ref, { feedback, updatedAtMs: now });
+      return feedback;
+    });
+  }
+
   async completeLesson(uid: string, lessonId: string): Promise<LearningLessonWithProgress> {
     assertUid(uid);
     if (!getLearningLesson(lessonId)) {
