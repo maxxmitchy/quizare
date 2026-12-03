@@ -15,10 +15,13 @@ import {
 import { useQuizare } from "../../services/QuizareContext";
 import {
   completeLearningLesson,
+  fetchLearningLessonFeedback,
   fetchLearningCatalog,
   fetchLearningCourse,
   saveLearningLessonSlide,
   startLearningLesson,
+  submitLearningLessonFeedback,
+  type LearningFeedbackInput,
   type LearningCatalog,
   type LearningCourseDetail,
   type LearningCourseModule,
@@ -63,6 +66,14 @@ export const LearnView: React.FC = () => {
   const [activeLessonId, setActiveLessonId] = useState("");
   const [slideIndex, setSlideIndex] = useState(0);
   const [lessonIntroOpen, setLessonIntroOpen] = useState(false);
+  const [feedbackLessonId, setFeedbackLessonId] = useState("");
+  const [feedbackRating, setFeedbackRating] = useState<1 | 2 | 3 | 4 | 5>(5);
+  const [feedbackUsefulness, setFeedbackUsefulness] = useState<LearningFeedbackInput["usefulness"]>("very_useful");
+  const [feedbackConfidence, setFeedbackConfidence] = useState<LearningFeedbackInput["confidenceChange"]>("more_confident");
+  const [feedbackNextNeed, setFeedbackNextNeed] = useState<LearningFeedbackInput["nextNeed"]>("no_follow_up");
+  const [feedbackComment, setFeedbackComment] = useState("");
+  const [feedbackSaving, setFeedbackSaving] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [courseLoading, setCourseLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -315,6 +326,54 @@ export const LearnView: React.FC = () => {
       setError(err instanceof Error ? err.message : "Your lesson could not be completed.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openLessonFeedback = async (lessonId: string) => {
+    setFeedbackLessonId(lessonId);
+    setFeedbackMessage("");
+    setFeedbackSaving(true);
+    try {
+      const existing = await fetchLearningLessonFeedback(lessonId);
+      if (existing) {
+        setFeedbackRating(existing.rating);
+        setFeedbackUsefulness(existing.usefulness);
+        setFeedbackConfidence(existing.confidenceChange);
+        setFeedbackNextNeed(existing.nextNeed);
+        setFeedbackComment(existing.comment);
+      } else {
+        setFeedbackRating(5);
+        setFeedbackUsefulness("very_useful");
+        setFeedbackConfidence("more_confident");
+        setFeedbackNextNeed("no_follow_up");
+        setFeedbackComment("");
+      }
+    } catch (err) {
+      setFeedbackMessage(err instanceof Error ? err.message : "Feedback could not be loaded.");
+    } finally {
+      setFeedbackSaving(false);
+    }
+  };
+
+  const saveLessonFeedback = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!feedbackLessonId || feedbackSaving) return;
+    setFeedbackSaving(true);
+    setFeedbackMessage("");
+    try {
+      await submitLearningLessonFeedback(feedbackLessonId, {
+        rating: feedbackRating,
+        usefulness: feedbackUsefulness,
+        confidenceChange: feedbackConfidence,
+        nextNeed: feedbackNextNeed,
+        comment: feedbackComment,
+      });
+      setFeedbackMessage("Thank you. Your feedback is saved privately and will help improve this lesson.");
+      setFeedbackLessonId("");
+    } catch (err) {
+      setFeedbackMessage(err instanceof Error ? err.message : "Your feedback could not be saved.");
+    } finally {
+      setFeedbackSaving(false);
     }
   };
 
