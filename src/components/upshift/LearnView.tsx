@@ -401,7 +401,15 @@ export const LearnView: React.FC = () => {
                 <span className="text-xs text-neutral-500 dark:text-neutral-400">{catalog.summary.publishedCourses} published</span>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
-                {catalog.courses.map((course) => (
+                {catalog.courses.map((course) => {
+                  const prerequisites = course.prerequisiteCourseIds
+                    .map((id) => catalog.courses.find((item) => item.id === id))
+                    .filter((item): item is NonNullable<typeof item> => Boolean(item));
+                  const prerequisitesComplete = prerequisites.every((item) =>
+                    item.progress.completedLessons === item.progress.totalLessons && item.progress.totalLessons > 0
+                  );
+                  const prerequisiteLocked = prerequisites.length > 0 && !prerequisitesComplete;
+                  return (
                   <article key={course.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#111713]">
                     <div className="p-5 sm:p-6">
                       <div className="flex items-center justify-between gap-3">
@@ -423,12 +431,20 @@ export const LearnView: React.FC = () => {
                           <div className="h-full rounded-full bg-[#B77A3E]" style={{ width: course.progress.percentComplete + "%" }} />
                         </div>
                       </div>
-                      <button type="button" onClick={() => void openCourse(course.id)} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#25433B] dark:bg-[#F3B76B] dark:text-[#172D29] dark:hover:bg-[#F6C98F]">
-                        {course.progress.completedLessons || course.progress.inProgressLessons ? "Continue course" : "Explore course"} <ArrowRight className="h-4 w-4" />
+                      {prerequisites.length > 0 && (
+                        <p className="mt-4 rounded-lg bg-[#F7F8F6] px-3 py-2 text-xs leading-5 text-neutral-600 dark:bg-white/5 dark:text-neutral-300">
+                          {prerequisiteLocked
+                            ? "Complete first: " + prerequisites.filter((item) => item.progress.completedLessons !== item.progress.totalLessons).map((item) => item.title).join(", ")
+                            : "Prerequisite course completed"}
+                        </p>
+                      )}
+                      <button type="button" disabled={prerequisiteLocked} onClick={() => void openCourse(course.id)} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#25433B] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29] dark:hover:bg-[#F6C98F]">
+                        {prerequisiteLocked ? "Prerequisite required" : course.progress.completedLessons || course.progress.inProgressLessons ? "Continue course" : "Explore course"} <ArrowRight className="h-4 w-4" />
                       </button>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             </section>
           ) : (
