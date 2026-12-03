@@ -115,6 +115,7 @@ export const OpportunityWorkspace: React.FC = () => {
   const loadWorkspace = useCallback(async (id: string) => {
     if (!id) { setWorkspace(null); return; }
     setLoading(true);
+    setArtifactFiles({});
     try {
       const [value, assignments, submissions] = await Promise.all([
         fetchOpportunityWorkspace(id),
@@ -140,7 +141,7 @@ export const OpportunityWorkspace: React.FC = () => {
 
   useEffect(() => {
     if (!currentUser) {
-      setOpportunities([]); setSelectedId(""); setWorkspace(null); setLoading(false); return;
+      setOpportunities([]); setSelectedId(""); setWorkspace(null); setArtifactFiles({}); setLoading(false); return;
     }
     setLoading(true); setError("");
     void loadList().catch((err) => setError(err instanceof Error ? err.message : "Your opportunities could not be loaded."))
@@ -182,7 +183,7 @@ export const OpportunityWorkspace: React.FC = () => {
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setNotice("Private attachment download started.");
     });
   };
