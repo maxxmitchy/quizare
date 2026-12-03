@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
+import { LEARNING_PATH_VERSION } from "../domain/learning.js";
 import { LearningStore } from "../repositories/learning-store.js";
 
 export const learningRouter = Router();
@@ -12,7 +13,7 @@ learningRouter.get("/path", async (req, res, next) => {
   try {
     const lessons = await store.getPath(req.firebaseUser!.uid);
     return res.status(200).json({
-      pathVersion: 1,
+      pathVersion: LEARNING_PATH_VERSION,
       lessons,
       summary: {
         total: lessons.length,
