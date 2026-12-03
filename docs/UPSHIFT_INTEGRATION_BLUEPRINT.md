@@ -3570,3 +3570,16 @@ Responsive review targets remain 320px, 390px, 430px, tablet and desktop. CI mus
 **Status:** Corrected directly on `main`; full CI verification pending.
 
 The first-lesson reader test opened **Find a problem worth solving** but asserted the objective belonging to the *second* lesson, **Research the buyer before building**. The curriculum correctly supplies different objectives for these two lessons; the mismatch was in the browser test, not the lesson API or introduction modal. The first lesson assertion now checks its authored buyer/problem objective. The second-lesson introduction assertion, immediately after automatic progression, now explicitly checks the evidence-log objective. This keeps both assertions tied to the correct lesson and strengthens coverage of the automatic progression experience without weakening any checks.
+
+
+### 32.36 Lesson introduction keyboard modality and focus containment — 3 December 2026
+
+**Status:** Implemented directly on `main`; CI verification pending.
+
+The lesson introduction is a required start gate, not a dismissible notice. It now behaves as a modal for keyboard users as well as visually:
+- Locks background document scrolling while the introduction is open and restores the previous body overflow value on close/unmount.
+- Traps Tab and Shift+Tab within the dialog so focus cannot move into the hidden course page.
+- Keeps Escape from dismissing the required start confirmation; the learner must explicitly choose **Start lesson**.
+- Preserves the existing autofocus on the primary action and does not alter lesson start, slide persistence, progression or completion APIs.
+
+Browser coverage verifies initial focus, Escape non-dismissal, and forward/reverse Tab containment at the lesson introduction. This is an interaction/accessibility correction with no curriculum or progress-data migration.
