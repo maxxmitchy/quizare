@@ -444,4 +444,20 @@ test("UPSHIFT Advancement API enforces ownership, goal concurrency, plan approva
     .post(`/v1/advancement/actions/${challengeActionRef.id}/complete-competition/${quizId}`)
     .set(auth(other)).send({});
   assert.equal(crossUserCompetitionLink.status, 404);
+
+  const ownerPortfolio = await request(app)
+    .get("/v1/advancement/portfolio")
+    .set(auth(owner));
+  assert.equal(ownerPortfolio.status, 200);
+  assert.equal(ownerPortfolio.body.visibility, "private");
+  assert.equal(ownerPortfolio.body.summary.verifiedCompetitionResults, 1);
+  assert.equal(ownerPortfolio.body.competitionResults[0].verification, "moderator_finalized");
+  assert.equal(ownerPortfolio.body.sharing.enabled, false);
+
+  const otherPortfolio = await request(app)
+    .get("/v1/advancement/portfolio")
+    .set(auth(other));
+  assert.equal(otherPortfolio.status, 200);
+  assert.equal(otherPortfolio.body.summary.verifiedCompetitionResults, 0);
+  assert.equal(otherPortfolio.body.competitionResults.length, 0);
 });
