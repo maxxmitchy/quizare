@@ -199,12 +199,12 @@ export const DiscoveryView: React.FC = () => {
             <div className="absolute -right-20 -top-36 -z-10 h-[390px] w-[390px] rounded-full border border-white/10 shadow-[0_0_0_35px_rgba(255,255,255,0.025),0_0_0_70px_rgba(255,255,255,0.02)]" />
             <div className="grid items-center gap-6 lg:grid-cols-[1fr_230px]">
               <div className="max-w-3xl">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={'rounded-full px-3 py-1.5 type-eyebrow ' + (featured.status === 'LIVE' ? 'bg-[#FCE5E2] text-[#A9433B]' : 'bg-[#F3B76B] text-[#172D29]')}>{featured.status === 'LIVE' ? '● Live now' : 'Registration open'}</span>
-                  {featured.reviewerApproved && featured.moderatorApproved && <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white/85">Reviewed challenge</span>}
-                  <span className="text-[11px] font-semibold text-white/55">Featured knowledge challenge</span>
+                <p className="type-eyebrow text-[#F3B76B]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/50">
+                  <span>{featured.status === 'LIVE' ? 'Live now' : 'Registration open'}</span>
+                  {featured.reviewerApproved && featured.moderatorApproved && <span className="border-l border-white/20 pl-3">Reviewed</span>}
+                  <span className="border-l border-white/20 pl-3">Featured challenge</span>
                 </div>
-                <p className="mt-5 type-eyebrow text-[#F3B76B]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p>
                 <h2 className="mt-2 max-w-2xl font-display text-[21px] font-semibold leading-[1.2] tracking-tight text-white sm:text-2xl">{featured.title}</h2>
                 {featured.description && <p className="mt-3 line-clamp-2 max-w-2xl text-xs leading-5 text-white/70 sm:text-sm">{featured.description}</p>}
                 <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3">
