@@ -448,10 +448,10 @@ export const LearnView: React.FC = () => {
             {activeSlide?.kind === "content" ? (
               <>
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A672F] dark:text-[#F3B76B]">KEY IDEA · {String(slideIndex + 1).padStart(2, "0")}</p>
-                <h2 className="mt-3 text-lg font-semibold leading-6 text-[#172D29] dark:text-white sm:text-xl">{(activeSlide as Extract<LessonSlide, { kind: "content" }>).heading}</h2>
-                <p className="mt-3 text-sm leading-7 text-neutral-700 dark:text-neutral-200">{(activeSlide as Extract<LessonSlide, { kind: "content" }>).body}</p>
+                <h2 className="mt-3 text-lg font-semibold leading-6 text-[#172D29] dark:text-white sm:text-xl">{activeSlide.heading}</h2>
+                <p className="mt-3 text-sm leading-7 text-neutral-700 dark:text-neutral-200">{activeSlide.body}</p>
                 <ul className="mt-5 space-y-3 border-t border-neutral-100 pt-4 dark:border-white/10">
-                  {(activeSlide as Extract<LessonSlide, { kind: "content" }>).takeaways.map((takeaway) => (
+                  {activeSlide.takeaways.map((takeaway) => (
                     <li key={takeaway} className="flex gap-2.5 text-sm leading-6 text-neutral-600 dark:text-neutral-300">
                       <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[#9A672F] dark:text-[#F3B76B]" /> {takeaway}
                     </li>
@@ -462,10 +462,10 @@ export const LearnView: React.FC = () => {
               <>
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A672F] dark:text-[#F3B76B]">YOUR TURN · FINAL SLIDE</p>
                 <h2 className="mt-3 text-lg font-semibold leading-6 text-[#172D29] dark:text-white sm:text-xl">Put it into practice</h2>
-                <p className="mt-3 text-sm leading-7 text-neutral-700 dark:text-neutral-200">{(activeSlide as Extract<LessonSlide, { kind: "content" }>).body}</p>
+                <p className="mt-3 text-sm leading-7 text-neutral-700 dark:text-neutral-200">{activeSlide.body}</p>
                 <div className="mt-6 rounded-xl bg-[#F7F8F6] p-4 dark:bg-[#0C120F]">
                   <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8A592A] dark:text-[#F3B76B]">Your deliverable</p>
-                  <p className="mt-2 text-sm leading-6 text-neutral-700 dark:text-neutral-200">{(activeSlide as Extract<LessonSlide, { kind: "practice" }>).deliverable}</p>
+                  <p className="mt-2 text-sm leading-6 text-neutral-700 dark:text-neutral-200">{activeSlide.deliverable}</p>
                 </div>
                 <p className="mt-5 text-xs leading-5 text-neutral-500 dark:text-neutral-400">You can return to this lesson at any time. Completing it records learning progress, not proof of mastery.</p>
               </>
