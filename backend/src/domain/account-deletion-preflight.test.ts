@@ -35,6 +35,15 @@ const clearEvidence = (): AccountDeletionPreflightEvidence => ({
 });
 
 describe("account deletion preflight", () => {
+  it("requires complete peer review inventories before deletion can proceed", () => {
+    const evidence = clearEvidence();
+    evidence.inventory.peerReviewAssignmentRecordCount = null;
+    const result = evaluateAccountDeletionPreflight(evidence);
+    assert.equal(result.status, "REVIEW_REQUIRED");
+    assert.equal(result.canBeginDeletion, false);
+    assert.ok(result.issues.some((issue) => issue.code === "PRIVATE_DATA_INVENTORY_INCOMPLETE"));
+  });
+
   it("returns READY only when every dependency inventory is complete and clear", () => {
     const result = evaluateAccountDeletionPreflight(clearEvidence());
     assert.equal(result.status, "READY");
