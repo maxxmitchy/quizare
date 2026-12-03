@@ -75,14 +75,8 @@ export class CloudflareR2PrivateObjectStorage implements PrivateObjectStorage {
       ["host", url.host] as const,
       ...canonicalHeaders,
     ].sort(([a], [b]) => a.localeCompare(b)).map(([name, value]) => `${name}:${value}\n`).join("");
-    const canonicalRequest = [
-      method,
-      url.pathname,
-      url.searchParams.toString(),
-      canonicalHeaderBlock,
-      signedHeaders,
-      payloadHash,
-    ].join("\n");
+    const canonicalRequest = [method, url.pathname, url.searchParams.toString()].join("\n")
+      + "\n" + canonicalHeaderBlock + signedHeaders + "\n" + payloadHash;
     const scope = `${dateStamp}/auto/s3/aws4_request`;
     const stringToSign = [
       "AWS4-HMAC-SHA256",
