@@ -113,6 +113,15 @@ test("a mobile learner can navigate course lessons as slides and resume the save
     await expect(lessonIntro).toBeVisible();
     await expect(lessonIntro.getByText(/^\d+ min lesson$/)).toBeVisible();
     await expect(lessonIntro.getByText(/Describe one buyer, one recurring problem and the cost of leaving it unresolved/)).toBeVisible();
+    // The intro is a required start gate: focus stays inside it and Escape cannot dismiss it.
+    const startLessonButton = lessonIntro.getByRole("button", { name: "Start lesson" });
+    await expect(startLessonButton).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(lessonIntro).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(startLessonButton).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(startLessonButton).toBeFocused();
     for (const width of [320, 390, 430, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const bounds = await lessonIntro.boundingBox();
