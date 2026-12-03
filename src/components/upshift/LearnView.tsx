@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { EditorialWorkspace } from "./EditorialWorkspace";
 import {
   ArrowLeft,
   ArrowRight,
@@ -35,7 +36,7 @@ type CourseResponse = {
   course: LearningCourseDetail;
   modules: LearningCourseModule[];
 };
-type Screen = "library" | "course" | "reader";
+type Screen = "library" | "course" | "reader" | "editorial";
 type LessonSlide =
   | { kind: "content"; heading: string; body: string; takeaways: string[] }
   | { kind: "practice"; heading: string; body: string; deliverable: string };
@@ -439,6 +440,10 @@ export const LearnView: React.FC = () => {
     );
   }
 
+  if (screen === "editorial") {
+    return <EditorialWorkspace onBack={() => { setScreen("library"); void loadCatalog(); }} />;
+  }
+
   return (
     <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-6 sm:px-6 sm:pb-12 sm:pt-10">
       {error && (
@@ -454,6 +459,11 @@ export const LearnView: React.FC = () => {
             <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · LEARN</p>
             <h1 className="mt-2 type-page-title text-[#172D29] dark:text-white">Your learning library.</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">Practical courses to help you build capability and move meaningful work forward.</p>
+            {currentUser && (
+              <button type="button" onClick={() => setScreen("editorial")} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#172D29] transition hover:bg-neutral-50 dark:border-white/10 dark:bg-[#111713] dark:text-white dark:hover:bg-white/5">
+                <BookOpen className="h-4 w-4" /> Editorial workspace
+              </button>
+            )}
           </header>
 
           {loading ? (

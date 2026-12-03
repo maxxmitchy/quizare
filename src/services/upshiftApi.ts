@@ -707,7 +707,7 @@ export type EditorialFeedbackAggregate =
   | { lessonId: string; suppressed: true; responsesLabel: "Fewer than 10" }
   | { lessonId: string; suppressed: false; responses: number; averageRating: number; usefulnessRate: number; confidenceImprovedRate: number };
 
-export async function fetchEditorialWorkflows(queue: "mine" | "review" = "mine"): Promise<EditorialWorkflowSummary[]> {
+export async function fetchEditorialWorkflows(queue: "mine" | "review" | "publish" = "mine"): Promise<EditorialWorkflowSummary[]> {
   const suffix = queue === "review" ? "?queue=review" : "";
   return (await request<{ workflows: EditorialWorkflowSummary[] }>("/v1/learn/editorial/workflows" + suffix)).workflows;
 }
