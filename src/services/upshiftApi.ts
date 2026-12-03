@@ -9,23 +9,31 @@ export class UpshiftApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, retryTransient = false): Promise<T> {
   const user = auth.currentUser;
   if (!user) throw new Error("Sign in to access your private UPSHIFT workspace.");
   const token = await user.getIdToken();
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        ...(init.headers ?? {}),
-      },
-    });
-  } catch {
-    throw new Error("UPSHIFT could not reach the trusted API. Check your connection and try again.");
+  const method = (init.method ?? "GET").toUpperCase();
+  // Retry only safe reads or explicitly opted-in idempotent lesson transitions.
+  const canRetry = method === "GET" || retryTransient;
+  let response: Response | undefined;
+  for (let attempt = 0; attempt < (canRetry ? 2 : 1); attempt += 1) {
+    try {
+      response = await fetch(`${API_BASE}${path}`, {
+        ...init,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          ...(init.headers ?? {}),
+        },
+      });
+    } catch {
+      if (attempt + 1 < (canRetry ? 2 : 1)) continue;
+      throw new Error("UPSHIFT could not reach the trusted API. Check your connection and try again.");
+    }
+    if (![502, 503, 504].includes(response.status) || attempt + 1 >= (canRetry ? 2 : 1)) break;
   }
+  if (!response) throw new Error("UPSHIFT could not reach the trusted API. Check your connection and try again.");
   const payload = await response.json().catch(() => ({})) as {
     error?: { message?: string; code?: string };
     [key: string]: unknown;
@@ -417,20 +425,20 @@ export async function fetchLearningCourse(courseId: string): Promise<{ schemaVer
 export async function startLearningLesson(lessonId: string): Promise<LearningLesson> {
   return (await request<{ lesson: LearningLesson }>(
     `/v1/learn/lessons/${encodeURIComponent(lessonId)}/start`,
-    { method: "POST", body: "{}" },
+    { method: "POST", body: "{}" }, true,
   )).lesson;
 }
 
 export async function saveLearningLessonSlide(lessonId: string, currentSlideIndex: number): Promise<LearningLesson> {
   return (await request<{ lesson: LearningLesson }>(
     `/v1/learn/lessons/${encodeURIComponent(lessonId)}/slide`,
-    { method: "POST", body: JSON.stringify({ currentSlideIndex }) },
+    { method: "POST", body: JSON.stringify({ currentSlideIndex }) }, true,
   )).lesson;
 }
 
 export async function completeLearningLesson(lessonId: string): Promise<LearningLesson> {
   return (await request<{ lesson: LearningLesson }>(
     `/v1/learn/lessons/${encodeURIComponent(lessonId)}/complete`,
-    { method: "POST", body: "{}" },
+    { method: "POST", body: "{}" }, true,
   )).lesson;
 }
