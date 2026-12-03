@@ -1,4 +1,5 @@
-import type { Firestore } from "firebase-admin/firestore";
+import type { Firestore, Transaction } from "firebase-admin/firestore";
+import { getPreviousLessonId } from "../domain/curriculum.js";
 import {
   getLearningLesson,
   LEARNING_PATH_VERSION,
@@ -28,6 +29,24 @@ function progressId(uid: string, lessonId: string): string {
 
 export class LearningStore {
   constructor(private readonly db: Firestore, private readonly now: () => number = Date.now) {}
+
+  private async assertLessonUnlocked(
+    uid: string,
+    lessonId: string,
+    tx: Transaction,
+  ): Promise<void> {
+    const previousLessonId = getPreviousLessonId(lessonId);
+    if (!previousLessonId) return;
+    const previousRef = this.db.collection(PROGRESS_COLLECTION).doc(progressId(uid, previousLessonId));
+    const previousSnapshot = await tx.get(previousRef);
+    if (!previousSnapshot.exists || previousSnapshot.data()?.status !== "completed") {
+      throw new LearningStoreError(
+        "Complete the previous lesson before opening this one.",
+        "LESSON_LOCKED",
+        409,
+      );
+    }
+  }
 
   async getPath(uid: string): Promise<LearningLessonWithProgress[]> {
     assertUid(uid);
@@ -62,6 +81,7 @@ export class LearningStore {
     const ref = this.db.collection(PROGRESS_COLLECTION).doc(progressId(uid, lessonId));
     const now = this.now();
     const record = await this.db.runTransaction(async (tx) => {
+      await this.assertLessonUnlocked(uid, lessonId, tx);
       const snapshot = await tx.get(ref);
       if (snapshot.exists) {
         const existing = snapshot.data() as Partial<LearningProgressRecord>;
@@ -110,6 +130,7 @@ export class LearningStore {
     const ref = this.db.collection(PROGRESS_COLLECTION).doc(progressId(uid, lessonId));
     const now = this.now();
     const record = await this.db.runTransaction(async (tx) => {
+      await this.assertLessonUnlocked(uid, lessonId, tx);
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) throw new LearningStoreError("Start this lesson before saving slide progress.", "LESSON_NOT_STARTED", 409);
       const existing = snapshot.data() as Partial<LearningProgressRecord>;
@@ -135,6 +156,7 @@ export class LearningStore {
     const ref = this.db.collection(PROGRESS_COLLECTION).doc(progressId(uid, lessonId));
     const now = this.now();
     const record = await this.db.runTransaction(async (tx) => {
+      await this.assertLessonUnlocked(uid, lessonId, tx);
       const snapshot = await tx.get(ref);
       if (!snapshot.exists) {
         throw new LearningStoreError("Start this lesson before marking it complete.", "LESSON_NOT_STARTED", 409);
