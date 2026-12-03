@@ -391,6 +391,47 @@ export async function createOpportunityArtifact(id: string, input: SampleArtifac
     method: "POST", body: JSON.stringify(input),
   })).artifact;
 }
+export interface ArtifactFile {
+  id: string; opportunityId: string; artifactId: string; fileName: string;
+  contentType: string; sizeBytes: number;
+  status: "upload_pending" | "available" | "deleting" | "deleted" | "rejected";
+  createdAtMs: number; uploadedAtMs: number | null;
+}
+const artifactFilesPath = (opportunityId: string, artifactId: string) =>
+  `/v1/upshift/files/opportunities/${encodeURIComponent(opportunityId)}/artifacts/${encodeURIComponent(artifactId)}/files`;
+export async function fetchArtifactFiles(opportunityId: string, artifactId: string): Promise<ArtifactFile[]> {
+  return (await request<{ files: ArtifactFile[] }>(artifactFilesPath(opportunityId, artifactId))).files;
+}
+export async function uploadArtifactFile(opportunityId: string, artifactId: string, file: File): Promise<ArtifactFile> {
+  return (await request<{ file: ArtifactFile }>(artifactFilesPath(opportunityId, artifactId), {
+    method: "POST",
+    body: file,
+    headers: { "Content-Type": file.type, "X-File-Name": encodeURIComponent(file.name) },
+  })).file;
+}
+export async function deleteArtifactFile(opportunityId: string, artifactId: string, fileId: string): Promise<ArtifactFile> {
+  return (await request<{ file: ArtifactFile }>(`${artifactFilesPath(opportunityId, artifactId)}/${encodeURIComponent(fileId)}`, {
+    method: "DELETE",
+  })).file;
+}
+export async function downloadArtifactFile(opportunityId: string, artifactId: string, fileId: string): Promise<Blob> {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sign in to access your private UPSHIFT workspace.");
+  const token = await user.getIdToken();
+  const response = await fetch(`${API_BASE}${artifactFilesPath(opportunityId, artifactId)}/${encodeURIComponent(fileId)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    let message = "The private file could not be downloaded.";
+    try {
+      const payload = await response.json() as { error?: { message?: string } };
+      if (payload.error?.message) message = payload.error.message;
+    } catch { /* Use the safe fallback message. */ }
+    throw new UpshiftApiError(message, response.status);
+  }
+  return response.blob();
+}
+
 export async function reviewOpportunityArtifact(id: string, input: ArtifactReviewInput): Promise<ArtifactReview> {
   return (await request<{ review: ArtifactReview }>("/v1/opportunities/" + encodeURIComponent(id) + "/reviews", {
     method: "POST", body: JSON.stringify(input),
