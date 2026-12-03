@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, ClipboardList, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
 import { OpportunityWorkspace } from "./OpportunityWorkspace";
-import { ProfessionalProfileSharing } from "./ProfessionalProfileSharing";
+import { ProfessionalProfileSharingPanel } from "./ProfessionalProfileSharing";
 import {
   activateAdvancementGoal,
   approveAdvancementPlan,
@@ -334,7 +334,7 @@ export const BuildView: React.FC = () => {
       </section>
 
       
-      <ProfessionalProfileSharing />
+      <ProfessionalProfileSharingPanel />
 
       <OpportunityWorkspace />
 
