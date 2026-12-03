@@ -11,6 +11,7 @@ import {
 import { adminDb } from "../firebase.js";
 import { AdvancementStore } from "../repositories/advancement-store.js";
 import { OpportunityStore } from "../repositories/opportunity-store.js";
+import { PeerReviewStore } from "../repositories/peer-review-store.js";
 import { LearningStore } from "../repositories/learning-store.js";
 
 export const advancementRouter = Router();
@@ -18,6 +19,7 @@ advancementRouter.use(requireAuth);
 
 const store = new AdvancementStore(adminDb);
 const opportunityStore = new OpportunityStore(adminDb);
+const peerReviewStore = new PeerReviewStore(adminDb);
 const learningStore = new LearningStore(adminDb);
 type Actor = NonNullable<Express.Request["firebaseUser"]>;
 
@@ -305,12 +307,35 @@ advancementRouter.get("/portfolio", async (req, res, next) => {
         .limit(100)
         .get(),
     ]);
-    const workspaces = await Promise.all(opportunities.map((item) => opportunityStore.workspace(uid, item.id)));
+    const [workspaces, peerReviewGroups] = await Promise.all([
+      Promise.all(opportunities.map((item) => opportunityStore.workspace(uid, item.id))),
+      Promise.all(opportunities.map((item) => peerReviewStore.listSubmissionsForOwner(uid, item.id))),
+    ]);
     const projectEvidence = workspaces.flatMap((workspace) => workspace.evidence.map((item) => ({
       id: item.resourceId, sourceSystem: item.sourceSystem, resourceType: item.resourceType,
       label: item.label, provenance: item.provenance, verification: item.verification, completedAtMs: null,
       opportunityId: workspace.opportunity.id, opportunityTitle: workspace.opportunity.title,
     })));
+    const peerReviews = peerReviewGroups.flatMap((items) => items.map((item) => ({
+      id: item.id,
+      opportunityId: opportunities.find((opportunity) => opportunity.id ===
+        workspaces.find((workspace) => workspace.evidence.some((evidenceItem) => evidenceItem.resourceId === item.artifactId))?.opportunity.id)?.id,
+      decision: item.decision,
+      summary: item.summary,
+      unsupportedClaims: item.unsupportedClaims,
+      submittedAtMs: item.submittedAtMs,
+      provenance: "independent_reviewer" as const,
+    })));
+    const peerReviewEvidence = peerReviewGroups.flatMap((items) => items.map((item) => {
+      const opportunity = opportunities.find((entry) => workspaces.some((workspace) =>
+        workspace.opportunity.id === entry.id && workspace.artifacts.some((artifact) => artifact.id === item.artifactId)));
+      return {
+        id: item.id, sourceSystem: "upshift", resourceType: "independent_artifact_review",
+        label: "Independent artifact review: " + item.decision.replace("_", " "),
+        provenance: "independent_reviewer", verification: "independently_reviewed",
+        completedAtMs: item.submittedAtMs, opportunityId: opportunity?.id, opportunityTitle: opportunity?.title,
+      };
+    }));
     const completedLessons = lessons.filter((lesson) => lesson.progress === "completed").map((lesson) => ({
       id: lesson.id, sourceSystem: "upshift", resourceType: "completed_lesson", label: lesson.title,
       provenance: "system_recorded", verification: "not_independently_verified",
@@ -328,7 +353,7 @@ advancementRouter.get("/portfolio", async (req, res, next) => {
       };
     });
     const completedActions = actions.filter((item) => item.status === "completed");
-    const evidence = [...projectEvidence, ...completedLessons, ...competitionResults]
+    const evidence = [...projectEvidence, ...peerReviewEvidence, ...completedLessons, ...competitionResults]
       .sort((a, b) => (b.completedAtMs ?? 0) - (a.completedAtMs ?? 0));
     return res.status(200).json({
       schemaVersion: 1,
@@ -341,7 +366,7 @@ advancementRouter.get("/portfolio", async (req, res, next) => {
       summary: {
         completedActions: completedActions.length, completedLessons: completedLessons.length,
         verifiedCompetitionResults: competitionResults.length, opportunities: opportunities.length,
-        projectEvidence: projectEvidence.length, totalEvidence: evidence.length,
+        projectEvidence: projectEvidence.length, independentReviews: peerReviews.length, totalEvidence: evidence.length,
       },
       learning: {
         completedLessons,
@@ -357,8 +382,8 @@ advancementRouter.get("/portfolio", async (req, res, next) => {
         id: item.id, title: item.title, actionType: item.actionType, completedAtMs: item.completedAtMs,
         evidence: item.completionEvidenceRefs,
       })),
-      competitionResults, evidence,
-      sharing: { enabled: false, reason: "Portfolio sharing remains disabled until granular visibility controls and independent-review workflows are complete." },
+      competitionResults, peerReviews, evidence,
+      sharing: { enabled: false, reason: "Portfolio sharing remains disabled until granular visibility controls and owner-managed consent settings are complete." },
     });
   } catch (error) {
     return next(error);
