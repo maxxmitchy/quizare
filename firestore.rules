@@ -506,6 +506,16 @@ service cloud.firestore {
       }
     }
 
+    // Independent artifact review records are private and API-mediated.
+    // Reviewer access is granted only by the authenticated trusted API after consent.
+    match /upshift_peer_review_assignments/{assignmentId} {
+      allow read, write: if false;
+    }
+
+    match /upshift_peer_review_submissions/{submissionId} {
+      allow read, write: if false;
+    }
+
     match /audit_logs/{logId} {
       allow get: if isValidId(logId) && isAdmin();
       allow list: if isAdmin();
