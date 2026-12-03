@@ -90,6 +90,13 @@ const ownedCollections: readonly OwnedCollection[] = [
   { sourceKey: "activity", collection: "audit_logs", ownerField: "actorId" },
   { sourceKey: "disputes", collection: "reward_disputes", ownerField: "submittedBy" },
   { sourceKey: "notifications", collection: "notifications", ownerField: "userId" },
+  { sourceKey: "opportunities", collection: "upshift_opportunities", ownerField: "uid" },
+  { sourceKey: "opportunityResearch", collection: "upshift_research_evidence", ownerField: "uid" },
+  { sourceKey: "opportunityOffers", collection: "upshift_offer_versions", ownerField: "uid" },
+  { sourceKey: "opportunityArtifacts", collection: "upshift_sample_artifacts", ownerField: "uid" },
+  { sourceKey: "opportunityReviews", collection: "upshift_artifact_reviews", ownerField: "uid" },
+  { sourceKey: "opportunityMarketTests", collection: "upshift_market_tests", ownerField: "uid" },
+  { sourceKey: "opportunityFeedback", collection: "upshift_market_feedback", ownerField: "uid" },
 ];
 
 export class AccountDataExportStore {

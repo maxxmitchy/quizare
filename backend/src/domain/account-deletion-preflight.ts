@@ -37,6 +37,16 @@ export type AccountDeletionPreflightEvidence = {
     externalProcessorsReviewed: boolean;
     rewardFundingIdempotencyRecordCount: number | null;
     payoutBeneficiaryRecordCount: number | null;
+    privateProfileRecordCount: number | null;
+    fairPlayCaseRecordCount: number | null;
+    creatorInvitationRecordCount: number | null;
+    opportunityBriefRecordCount: number | null;
+    opportunityResearchRecordCount: number | null;
+    opportunityOfferVersionRecordCount: number | null;
+    opportunityArtifactRecordCount: number | null;
+    opportunityReviewRecordCount: number | null;
+    opportunityMarketTestRecordCount: number | null;
+    opportunityFeedbackRecordCount: number | null;
     legalHoldStatus: "CLEAR" | "HELD" | "UNKNOWN";
   };
   roles: {

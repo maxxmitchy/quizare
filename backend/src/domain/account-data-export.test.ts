@@ -66,13 +66,20 @@ test("exports only allowlisted records owned by the authenticated account", () =
         status: "OPEN", evidenceReferences: ["private-storage-ref"], decision: { note: "internal reviewer note" },
       },
     }],
+    opportunities: [{ id: "opportunity-own", data: { uid: "user-1", title: "My offer", audience: "Pharmacy owners", problem: "Problem", desiredOutcome: "Outcome", status: "researching", privateFlag: "never" } }, { id: "opportunity-other", data: { uid: "user-2", title: "Other user" } }],
+    opportunityResearch: [{ id: "research-own", data: { uid: "user-1", opportunityId: "opportunity-own", sourceType: "customer_interview", title: "Interview", summary: "A sourced note", findings: ["Finding"], limitations: ["One interview"], privateField: "never" } }],
+    opportunityOffers: [{ id: "offer-own", data: { uid: "user-1", opportunityId: "opportunity-own", version: 1, buyer: "Buyer", outcome: "Outcome", pricingHypothesis: { basis: "Test", assumptions: ["Assumption"], secret: "never" }, privateField: "never" } }],
+    opportunityArtifacts: [{ id: "artifact-own", data: { uid: "user-1", opportunityId: "opportunity-own", title: "Sample", content: "Sample content", reviewStatus: "not_reviewed", privateField: "never" } }],
+    opportunityReviews: [{ id: "review-own", data: { uid: "user-1", opportunityId: "opportunity-own", decision: "accepted", criteria: [{ name: "Evidence", result: "pass", notes: "Good", secret: "never" }], unsupportedClaims: [], privateField: "never" } }],
+    opportunityMarketTests: [{ id: "test-own", data: { uid: "user-1", opportunityId: "opportunity-own", hypothesis: "Test", status: "planned", successSignal: "Response", privateField: "never" } }],
+    opportunityFeedback: [{ id: "feedback-own", data: { uid: "user-1", opportunityId: "opportunity-own", marketTestId: "test-own", feedbackType: "positive", summary: "User reported", privateField: "never" } }],
     notifications: [
       { id: "notification-own", data: { userId: "user-1", title: "Competition updated", body: "Your competition has new questions.", read: false, createdAt: 100, internalToken: "never" } },
       { id: "notification-other", data: { userId: "user-2", title: "Other account notification" } },
     ],
   }, 1234);
 
-  assert.equal(result.schemaVersion, 1);
+  assert.equal(result.schemaVersion, 2);
   assert.deepEqual(result.profile, {
     id: "user-1", displayName: "Member", handle: "member", bio: "Hello", phoneNumber: "+2348000000000",
   });
@@ -87,6 +94,17 @@ test("exports only allowlisted records owned by the authenticated account", () =
   assert.deepEqual(result.data.advancement.actions[0]!.completionEvidenceRefs, [{
     sourceSystem: "quizare", resourceType: "project", resourceId: "project-1", provenance: "user_reported",
   }]);
+  assert.equal(result.data.opportunities.briefs.length, 1);
+  assert.equal(result.data.opportunities.briefs[0]!.id, "opportunity-own");
+  assert.equal("uid" in result.data.opportunities.briefs[0]!, false);
+  assert.equal("privateFlag" in result.data.opportunities.briefs[0]!, false);
+  assert.equal(result.data.opportunities.research.length, 1);
+  assert.equal(result.data.opportunities.offerVersions.length, 1);
+  assert.deepEqual(result.data.opportunities.offerVersions[0]!.pricingHypothesis, { basis: "Test", assumptions: ["Assumption"] });
+  assert.equal(result.data.opportunities.sampleArtifacts[0]!.content, "Sample content");
+  assert.equal("privateField" in result.data.opportunities.reviews[0]!, false);
+  assert.equal(result.data.opportunities.marketTests.length, 1);
+  assert.equal(result.data.opportunities.feedback.length, 1);
   assert.equal(result.data.quizParticipation.registrations.length, 1);
   assert.equal("transactionId" in result.data.quizParticipation.registrations[0]!, false);
   assert.equal("focusLossCount" in result.data.quizParticipation.attempts[0]!, false);

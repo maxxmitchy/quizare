@@ -73,7 +73,7 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   assert.equal(source.answers?.[0]?.id, "answer-1");
   assert.equal(source.disputes?.[0]?.id, "dispute-1");
   assert.equal(source.notifications?.[0]?.id, "notification-1");
-  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 13);
+  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 20);
   assert.deepEqual(reader.calls.find((call) => call.collection === "quiz_answers"), {
     collection: "quiz_answers", ownerField: "userId", uid: "user-1",
   });
@@ -82,6 +82,9 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   });
   assert.deepEqual(reader.calls.find((call) => call.collection === "notifications"), {
     collection: "notifications", ownerField: "userId", uid: "user-1",
+  });
+  assert.deepEqual(reader.calls.find((call) => call.collection === "upshift_opportunities"), {
+    collection: "upshift_opportunities", ownerField: "uid", uid: "user-1",
   });
   assert.equal(reader.calls.some((call) => ["fairplay_cases", "quiz_preview_answers", "transactions"].includes(call.collection)), false);
 });

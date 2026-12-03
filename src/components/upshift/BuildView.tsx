@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, ClipboardList, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
+import { OpportunityWorkspace } from "./OpportunityWorkspace";
 import {
   activateAdvancementGoal,
   approveAdvancementPlan,
@@ -433,6 +434,7 @@ export const BuildView: React.FC = () => {
           </div>
         </div>
       )}
+      <OpportunityWorkspace />
     </main>
   );
 };

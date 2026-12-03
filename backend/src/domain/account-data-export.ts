@@ -32,10 +32,17 @@ export type AccountDataExportSource = {
   activity?: readonly ExportRecord[];
   disputes?: readonly ExportRecord[];
   notifications?: readonly ExportRecord[];
+  opportunities?: readonly ExportRecord[];
+  opportunityResearch?: readonly ExportRecord[];
+  opportunityOffers?: readonly ExportRecord[];
+  opportunityArtifacts?: readonly ExportRecord[];
+  opportunityReviews?: readonly ExportRecord[];
+  opportunityMarketTests?: readonly ExportRecord[];
+  opportunityFeedback?: readonly ExportRecord[];
 };
 
 export type AccountDataExport = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   generatedAtMs: number;
   identity: { uid: string; email: string | null; emailVerified: boolean };
   profile: Record<string, unknown> | null;
@@ -61,6 +68,15 @@ export type AccountDataExport = {
     accountActivity: { entries: Record<string, unknown>[] };
     disputes: { submissions: Record<string, unknown>[] };
     notifications: { items: Record<string, unknown>[] };
+    opportunities: {
+      briefs: Record<string, unknown>[];
+      research: Record<string, unknown>[];
+      offerVersions: Record<string, unknown>[];
+      sampleArtifacts: Record<string, unknown>[];
+      reviews: Record<string, unknown>[];
+      marketTests: Record<string, unknown>[];
+      feedback: Record<string, unknown>[];
+    };
   };
 };
 
@@ -180,7 +196,7 @@ export function buildAccountDataExport(
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     generatedAtMs,
     identity: {
       uid,
@@ -257,6 +273,36 @@ export function buildAccountDataExport(
       notifications: {
         items: project(uid, source.notifications, "userId", [
           "title", "body", "read", "createdAt",
+        ]),
+      },
+      opportunities: {
+        briefs: project(uid, source.opportunities, "uid", [
+          "title", "audience", "problem", "desiredOutcome", "context", "linkedGoalId",
+          "status", "createdAtMs", "updatedAtMs",
+        ]),
+        research: project(uid, source.opportunityResearch, "uid", [
+          "opportunityId", "sourceType", "title", "sourceUrl", "publisher", "capturedAtMs",
+          "summary", "findings", "limitations", "createdAtMs",
+        ]),
+        offerVersions: project(uid, source.opportunityOffers, "uid", [
+          "opportunityId", "version", "buyer", "problem", "outcome", "scope", "exclusions",
+          "deliverables", "method", "timeframe", "capacity", "proofReferences", "createdAtMs",
+        ], { pricingHypothesis: ["amountMinor", "currency", "basis", "assumptions"] }),
+        sampleArtifacts: project(uid, source.opportunityArtifacts, "uid", [
+          "opportunityId", "offerVersionId", "title", "kind", "summary", "content",
+          "evidenceReferences", "reviewStatus", "createdAtMs", "updatedAtMs",
+        ]),
+        reviews: project(uid, source.opportunityReviews, "uid", [
+          "opportunityId", "artifactId", "offerVersionId", "reviewerMode", "decision",
+          "summary", "unsupportedClaims", "createdAtMs",
+        ], { criteria: ["name", "result", "notes"] }),
+        marketTests: project(uid, source.opportunityMarketTests, "uid", [
+          "opportunityId", "offerVersionId", "hypothesis", "audience", "channel",
+          "plannedStartAtMs", "plannedEndAtMs", "successSignal", "status", "createdAtMs", "updatedAtMs",
+        ]),
+        feedback: project(uid, source.opportunityFeedback, "uid", [
+          "opportunityId", "marketTestId", "feedbackType", "summary", "collectedAtMs",
+          "evidenceReferences", "createdAtMs",
         ]),
       },
     },

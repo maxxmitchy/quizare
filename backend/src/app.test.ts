@@ -104,6 +104,24 @@ describe("QUIZARE API foundation", () => {
     assert.ok(responses.every((response) => response.status === 401));
   });
 
+  it("protects every opportunity, research, offer, artifact, review and market-test route with Firebase authentication", async () => {
+    const responses = await Promise.all([
+      request(app).get("/v1/opportunities"),
+      request(app).post("/v1/opportunities").send({}),
+      request(app).get("/v1/opportunities/opportunity_test"),
+      request(app).put("/v1/opportunities/opportunity_test").send({}),
+      request(app).patch("/v1/opportunities/opportunity_test/status").send({ status: "researching" }),
+      request(app).post("/v1/opportunities/opportunity_test/research").send({}),
+      request(app).post("/v1/opportunities/opportunity_test/offers").send({}),
+      request(app).post("/v1/opportunities/opportunity_test/artifacts").send({}),
+      request(app).post("/v1/opportunities/opportunity_test/reviews").send({}),
+      request(app).post("/v1/opportunities/opportunity_test/market-tests").send({}),
+      request(app).patch("/v1/opportunities/opportunity_test/market-tests/test_id/status").send({ status: "in_progress" }),
+      request(app).post("/v1/opportunities/opportunity_test/market-tests/test_id/feedback").send({}),
+    ]);
+    assert.ok(responses.every((response) => response.status === 401));
+  });
+
   it("protects question repository reads, contributions, imports and review decisions with verified authentication", async () => {
     const list = await request(app).get("/v1/question-bank");
     const submit = await request(app).post("/v1/question-bank").send({});
