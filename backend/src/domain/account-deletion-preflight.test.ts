@@ -14,6 +14,9 @@ const clearEvidence = (): AccountDeletionPreflightEvidence => ({
     rewardFundingIdempotencyRecordCount: 0,
     payoutBeneficiaryRecordCount: 0,
     learningProgressRecordCount: 0,
+    editorialWorkflowRecordCount: 0,
+    editorialVersionRecordCount: 0,
+    editorialEventRecordCount: 0,
     privateProfileRecordCount: 0,
     fairPlayCaseRecordCount: 0,
     creatorInvitationRecordCount: 0,
@@ -190,4 +193,15 @@ describe("account deletion preflight", () => {
     assert.equal(result.status, "REVIEW_REQUIRED");
     assert.ok(result.issues.some((issue) => issue.code === "PRIVATE_DATA_INVENTORY_INCOMPLETE"));
   });
+});
+
+
+it("requires editorial drafts, reviewed versions and audit events to be inventoried and transferred", () => {
+  const evidence = clearEvidence();
+  evidence.inventory.editorialWorkflowRecordCount = 1;
+  evidence.inventory.editorialVersionRecordCount = 2;
+  evidence.inventory.editorialEventRecordCount = 3;
+  const result = evaluateAccountDeletionPreflight(evidence);
+  assert.equal(result.canBeginDeletion, false);
+  assert.ok(result.issues.some((issue) => issue.code === "CREATOR_CONTENT_REVIEW_REQUIRED" && issue.count === 6));
 });

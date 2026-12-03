@@ -38,6 +38,9 @@ export type AccountDeletionPreflightEvidence = {
     rewardFundingIdempotencyRecordCount: number | null;
     payoutBeneficiaryRecordCount: number | null;
     learningProgressRecordCount: number | null;
+    editorialWorkflowRecordCount: number | null;
+    editorialVersionRecordCount: number | null;
+    editorialEventRecordCount: number | null;
     privateProfileRecordCount: number | null;
     fairPlayCaseRecordCount: number | null;
     creatorInvitationRecordCount: number | null;
@@ -162,10 +165,20 @@ export function evaluateAccountDeletionPreflight(
     issues.push({ code: "FINANCIAL_INVENTORY_UNKNOWN", disposition: "REVIEW" });
   }
 
+  addUnknownCount(issues, "CREATOR_CONTENT_INVENTORY_UNKNOWN", evidence.inventory.editorialWorkflowRecordCount);
+  addUnknownCount(issues, "CREATOR_CONTENT_INVENTORY_UNKNOWN", evidence.inventory.editorialVersionRecordCount);
+  addUnknownCount(issues, "CREATOR_CONTENT_INVENTORY_UNKNOWN", evidence.inventory.editorialEventRecordCount);
+  const editorialRecords = [evidence.inventory.editorialWorkflowRecordCount, evidence.inventory.editorialVersionRecordCount, evidence.inventory.editorialEventRecordCount];
+  const editorialTotal = editorialRecords.reduce<number>((sum, value) => sum + (isKnownCount(value) ? value : 0), 0);
+  addCountIssue(issues, "CREATOR_CONTENT_REVIEW_REQUIRED", editorialTotal, "REVIEW");
+
   if (!evidence.inventory.complete || !evidence.inventory.privateDataEnumerationComplete
     || !isKnownCount(evidence.inventory.rewardFundingIdempotencyRecordCount)
     || !isKnownCount(evidence.inventory.payoutBeneficiaryRecordCount)
     || !isKnownCount(evidence.inventory.learningProgressRecordCount)
+    || !isKnownCount(evidence.inventory.editorialWorkflowRecordCount)
+    || !isKnownCount(evidence.inventory.editorialVersionRecordCount)
+    || !isKnownCount(evidence.inventory.editorialEventRecordCount)
     || !isKnownCount(evidence.inventory.peerReviewAssignmentRecordCount)
     || !isKnownCount(evidence.inventory.peerReviewSubmissionRecordCount)
     || !isKnownCount(evidence.inventory.artifactFileRecordCount)) {

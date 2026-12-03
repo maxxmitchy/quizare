@@ -111,7 +111,7 @@ test("exports only allowlisted records owned by the authenticated account", () =
     ],
   }, 1234);
 
-  assert.equal(result.schemaVersion, 6);
+  assert.equal(result.schemaVersion, 7);
   assert.deepEqual(result.profile, {
     id: "user-1", displayName: "Member", handle: "member", bio: "Hello", phoneNumber: "+2348000000000",
   });
@@ -238,4 +238,56 @@ test("requires an authenticated owner and does not export a mismatched profile",
     profile: { id: "user-2", data: { displayName: "Other" } },
   }, 1);
   assert.equal(result.profile, null);
+});
+
+
+test("exports owned editorial drafts, immutable snapshots and review events through explicit content allowlists", () => {
+  const course = {
+    id: "course-one", title: "Course one", summary: "Summary", audience: "Professionals",
+    outcomes: ["Apply a safe method"], level: "introductory", estimatedMinutes: 12,
+    topicIds: ["practice"], skillIds: ["analysis"], prerequisiteCourseIds: [], relatedCourseIds: [],
+    modules: [{ id: "module-one", title: "Module one", purpose: "Purpose", lessonIds: ["lesson-one"], secret: "never" }],
+    lessons: [{
+      id: "lesson-one", title: "Lesson one", summary: "Summary", estimatedMinutes: 12, objective: "Objective",
+      sections: [{ heading: "Heading", body: "Body", takeaways: ["Takeaway"], hidden: "never" }],
+      exercise: { prompt: "Prompt", deliverable: "Deliverable", privateAnswer: "never" },
+      sources: [{ title: "Source", publisher: "Publisher", url: "https://example.org/source", accessedAt: "2026-12-04", secret: "never" }],
+      privateNote: "never",
+    }],
+    privateToken: "never",
+  };
+  const result = buildAccountDataExport({
+    identity: { uid: "editor-1" },
+    editorialWorkflows: [{ id: "course-one", data: {
+      editorUid: "editor-1", courseId: "course-one", status: "draft", currentVersion: 0,
+      currentDraft: course, privateToken: "never",
+    } }],
+    editorialVersionsAuthored: [{ id: "course-one_v1", data: {
+      authorUid: "editor-1", courseId: "course-one", version: 1, contentHash: "hash",
+      content: course, secret: "never",
+    } }],
+    editorialVersionsReviewed: [{ id: "course-two_v1", data: {
+      reviewerUid: "editor-1", courseId: "course-two", version: 1, contentHash: "hash",
+      content: course, secret: "never",
+    } }],
+    editorialEvents: [{ id: "event-1", data: {
+      actorUid: "editor-1", courseId: "course-one", action: "DRAFT_CREATED",
+      summary: "Created a draft", createdAtMs: 10, privateToken: "never",
+    } }],
+  }, 20);
+  assert.equal(result.schemaVersion, 7);
+  assert.equal(result.data.learning.editorialWorkflows.length, 1);
+  assert.equal(result.data.learning.editorialVersionsAuthored.length, 1);
+  assert.equal(result.data.learning.editorialVersionsReviewed.length, 1);
+  assert.deepEqual(result.data.learning.editorialEvents, [{
+    id: "event-1", courseId: "course-one", action: "DRAFT_CREATED", summary: "Created a draft", createdAtMs: 10,
+  }]);
+  const exportedDraft = result.data.learning.editorialWorkflows[0]!.currentDraft as Record<string, unknown>;
+  assert.equal(exportedDraft.privateToken, undefined);
+  const lessons = exportedDraft.lessons as Array<Record<string, unknown>>;
+  assert.equal(lessons[0]!.privateNote, undefined);
+  assert.equal((lessons[0]!.sections as Array<Record<string, unknown>>)[0]!.hidden, undefined);
+  assert.equal((lessons[0]!.exercise as Record<string, unknown>).privateAnswer, undefined);
+  const exportedVersion = result.data.learning.editorialVersionsAuthored[0]!.content as Record<string, unknown>;
+  assert.equal(exportedVersion.privateToken, undefined);
 });
