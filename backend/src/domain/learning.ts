@@ -125,8 +125,7 @@ export const UPSHIFT_LESSONS: readonly LearningLesson[] = [
       prompt: "Write a market-test card with hypothesis, audience, channel, dates, sample size, success signal, stop condition and how you will record negative responses.",
       deliverable: "A bounded test plan with an explicit stop condition."
     }
-  }
-
+  },
   {
     id: "define-a-bounded-engagement",
     title: "Define a bounded professional engagement",
