@@ -67,7 +67,75 @@ export const UPSHIFT_COURSES: readonly LearningCourse[] = [
       }
     ],
     prerequisiteCourseIds: [],
-    relatedCourseIds: [],
+    relatedCourseIds: ["deliver-a-reliable-advisory-sprint", "communicate-professional-value"],
+    status: "published",
+    version: 1
+  },
+  {
+    id: "deliver-a-reliable-advisory-sprint",
+    title: "Deliver a reliable professional advisory sprint",
+    summary: "Scope client work, handle information responsibly, analyse operational evidence and turn findings into practical priorities.",
+    audience: "Professionals preparing to deliver a bounded diagnostic, advisory engagement or project for a client.",
+    outcomes: [
+      "Define a bounded engagement and explicit acceptance criteria.",
+      "Request and handle only the data needed for the agreed purpose.",
+      "Assess data quality and document limitations before analysis.",
+      "Produce traceable operational findings and proportionate recommendations."
+    ],
+    level: "intermediate",
+    estimatedMinutes: 52,
+    topicIds: ["service-delivery", "data-responsibility", "operational-analysis"],
+    skillIds: ["scoping", "data-governance", "data-quality", "analysis", "prioritisation"],
+    modules: [
+      {
+        id: "scope-and-protect",
+        title: "Scope the work and protect information",
+        purpose: "Agree the engagement boundary and create safe, proportionate access to the information required.",
+        lessonIds: ["define-a-bounded-engagement", "request-data-responsibly", "check-data-quality-before-analysis"]
+      },
+      {
+        id: "analyse-and-prioritise",
+        title: "Analyse and prioritise",
+        purpose: "Turn reliable source records into findings and actions without overstating certainty.",
+        lessonIds: ["analyse-operational-signals", "turn-analysis-into-priorities"]
+      }
+    ],
+    prerequisiteCourseIds: ["turn-expertise-into-an-offer"],
+    relatedCourseIds: ["communicate-professional-value"],
+    status: "published",
+    version: 1
+  },
+  {
+    id: "communicate-professional-value",
+    title: "Communicate and grow professional value",
+    summary: "Present evidence clearly, manage client feedback, measure delivery, improve your service and work within professional boundaries.",
+    audience: "Professionals who want to communicate their work clearly and build a responsible, repeatable service practice.",
+    outcomes: [
+      "Present findings and limitations in a decision-focused briefing.",
+      "Manage review feedback and scope changes transparently.",
+      "Measure delivery separately from downstream client outcomes.",
+      "Improve a repeatable workflow while maintaining professional boundaries."
+    ],
+    level: "intermediate",
+    estimatedMinutes: 46,
+    topicIds: ["professional-communication", "client-management", "service-improvement", "professional-ethics"],
+    skillIds: ["business-writing", "stakeholder-management", "delivery-measurement", "process-improvement", "professional-judgement"],
+    modules: [
+      {
+        id: "communicate-and-review",
+        title: "Communicate and review",
+        purpose: "Make work understandable, gather useful feedback and control changes.",
+        lessonIds: ["present-findings-clearly", "manage-client-feedback"]
+      },
+      {
+        id: "measure-and-improve",
+        title: "Measure and improve",
+        purpose: "Review delivery, improve the method and protect professional trust.",
+        lessonIds: ["measure-delivery-and-follow-through", "build-a-repeatable-service", "work-within-professional-boundaries"]
+      }
+    ],
+    prerequisiteCourseIds: ["deliver-a-reliable-advisory-sprint"],
+    relatedCourseIds: ["turn-expertise-into-an-offer"],
     status: "published",
     version: 1
   }
@@ -168,4 +236,15 @@ export function projectLearningCatalog(
   return UPSHIFT_COURSES
     .filter((course) => course.status === "published")
     .map((course) => projectLearningCourse(course, lessonProgress));
+}
+
+
+/** Returns every lesson that must be completed before a course can begin. */
+export function getCoursePrerequisiteLessonIds(lessonId: string): string[] {
+  const course = UPSHIFT_COURSES.find((item) => item.status === "published" && item.modules.some((module) => module.lessonIds.includes(lessonId)));
+  if (!course) return [];
+  return course.prerequisiteCourseIds.flatMap((courseId) => {
+    const prerequisite = UPSHIFT_COURSES.find((item) => item.id === courseId && item.status === "published");
+    return prerequisite?.modules.flatMap((module) => module.lessonIds) ?? [];
+  });
 }
