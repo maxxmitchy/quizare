@@ -1,4 +1,5 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { getLearningLesson, LEARNING_PATH_VERSION } from "../domain/learning.js";
 import {
   ADVANCEMENT_SCHEMA_VERSION,
   calculateProfileCompleteness,
@@ -574,6 +575,62 @@ export class AdvancementStore {
         changes.completionEvidenceRefs = evidenceRefs;
       }
       tx.update(actionRef, changes);
+    });
+
+    const snapshot = await actionRef.get();
+    return snapshot.data() as AdvancementAction;
+  }
+
+  async linkCompletedLearningLesson(uid: string, actionId: string, lessonId: string): Promise<AdvancementAction> {
+    assertUid(uid);
+    assertDocumentId(actionId, "action");
+    const lesson = getLearningLesson(lessonId);
+    if (!lesson) throw new AdvancementStoreError("The requested lesson does not exist.", "LESSON_NOT_FOUND", 404);
+    const actionRef = this.actionRef(actionId);
+    const progressRef = this.db.collection("upshift_learning_progress").doc(`${uid}_${lessonId}`);
+    const now = this.now();
+
+    await this.db.runTransaction(async (tx) => {
+      const [actionSnapshot, progressSnapshot] = await Promise.all([tx.get(actionRef), tx.get(progressRef)]);
+      if (!actionSnapshot.exists || actionSnapshot.data()?.uid !== uid) {
+        throw new AdvancementStoreError("Action not found.", "ACTION_NOT_FOUND", 404);
+      }
+      const action = actionSnapshot.data() as AdvancementAction;
+      const evidence: EvidenceReference = {
+        sourceSystem: "upshift",
+        resourceType: "completed_lesson",
+        resourceId: lessonId,
+        label: lesson.title,
+        provenance: "system_recorded",
+      };
+      const alreadyLinked = action.completionEvidenceRefs.some((item) =>
+        item.sourceSystem === evidence.sourceSystem && item.resourceType === evidence.resourceType &&
+        item.resourceId === evidence.resourceId && item.provenance === "system_recorded",
+      );
+      if (action.status === "completed" && alreadyLinked) return;
+      if (action.actionType !== "learn" || action.status !== "in_progress") {
+        throw new AdvancementStoreError("Only an in-progress learning action can be completed with a lesson record.", "LEARNING_ACTION_REQUIRED", 409);
+      }
+      const goalSnapshot = await tx.get(this.goalRef(action.goalId));
+      if (!goalSnapshot.exists || goalSnapshot.data()?.uid !== uid) {
+        throw new AdvancementStoreError("Goal not found.", "GOAL_NOT_FOUND", 404);
+      }
+      const goal = goalSnapshot.data() as AdvancementGoal;
+      if (goal.status !== "active" || goal.approvedPlanId !== action.planId) {
+        throw new AdvancementStoreError("This action belongs to a goal or plan that is no longer active.", "ACTION_PLAN_SUPERSEDED", 409);
+      }
+      const progress = progressSnapshot.data() as Record<string, unknown> | undefined;
+      if (!progressSnapshot.exists || progress?.uid !== uid || progress?.id !== progressRef.id ||
+          progress?.lessonId !== lessonId || progress?.pathVersion !== LEARNING_PATH_VERSION ||
+          progress?.status !== "completed" || !Number.isSafeInteger(progress.completedAtMs)) {
+        throw new AdvancementStoreError("Complete this lesson in your own learning workspace before linking it.", "LEARNING_COMPLETION_REQUIRED", 409);
+      }
+      tx.update(actionRef, {
+        status: "completed",
+        completedAtMs: now,
+        completionEvidenceRefs: [...action.completionEvidenceRefs, evidence],
+        updatedAtMs: now,
+      });
     });
 
     const snapshot = await actionRef.get();
