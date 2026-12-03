@@ -395,7 +395,7 @@ export interface LearningCatalog {
   summary: { publishedCourses: number; totalLessons: number; completedLessons: number };
 }
 
-export interface LearningCourseDetail extends Omit<LearningCourseSummary, "moduleCount" | "lessonCount"> {}
+export type LearningCourseDetail = Omit<LearningCourseSummary, "moduleCount" | "lessonCount">;
 
 export interface LearningCourseModule {
   id: string;
