@@ -58,11 +58,13 @@ export class PeerReviewStore {
     const opportunityRef = this.db.collection("upshift_opportunities").doc(opportunityId);
     const artifactRef = this.db.collection("upshift_sample_artifacts").doc(validated.value.artifactId);
     const reviewerRef = this.db.collection("users").doc(validated.value.reviewerUid);
-    const assignmentRef = this.db.collection(COLLECTION).doc(assignmentId);
+    const assignmentCollection = this.db.collection(COLLECTION);
+    const assignmentRef = assignmentCollection.doc(assignmentId);
 
     return this.db.runTransaction(async (tx) => {
-      const [opportunity, artifact, reviewer] = await Promise.all([
+      const [opportunity, artifact, reviewer, existingAssignments] = await Promise.all([
         tx.get(opportunityRef), tx.get(artifactRef), tx.get(reviewerRef),
+        tx.get(assignmentCollection.where("ownerUid", "==", ownerUid).limit(201)),
       ]);
       const opportunityData = opportunity.data();
       const artifactData = artifact.data();
@@ -75,6 +77,18 @@ export class PeerReviewStore {
       }
       if (!reviewer.exists || reviewerData?.suspended === true || reviewerData?.uid !== validated.value.reviewerUid) {
         throw new PeerReviewStoreError("The invited reviewer account is unavailable.", "REVIEWER_NOT_AVAILABLE", 404);
+      }
+      if (existingAssignments.size > 200) {
+        throw new PeerReviewStoreError("This opportunity has reached its peer review assignment limit.", "PEER_REVIEW_LIMIT_EXCEEDED", 409);
+      }
+      const activeForArtifact = existingAssignments.docs.map((doc) => doc.data() as StoredAssignment)
+        .filter((item) => item.opportunityId === opportunityId && item.artifactId === validated.value.artifactId
+          && (item.status === "invited" || item.status === "accepted") && item.expiresAtMs > now);
+      if (activeForArtifact.some((item) => item.reviewerUid === validated.value.reviewerUid)) {
+        throw new PeerReviewStoreError("This reviewer already has an active invitation for the artifact.", "PEER_REVIEW_INVITATION_EXISTS", 409);
+      }
+      if (activeForArtifact.length >= 5) {
+        throw new PeerReviewStoreError("An artifact can have no more than five active independent reviewers.", "PEER_REVIEW_LIMIT_REACHED", 409);
       }
       if (artifactData.content !== undefined &&
           (typeof artifactData.content !== "string" || artifactData.content.length > 20000)) {
