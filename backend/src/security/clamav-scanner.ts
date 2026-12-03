@@ -63,7 +63,7 @@ export async function scanWithClamAv(
       if (/^stream:\s*OK$/i.test(message)) finish({ status: "clean" });
       else {
         const infected = message.match(/^stream:\s*(.+?)\s+FOUND$/i);
-        if (infected) finish({ status: "infected", signature: infected[1] });
+        if (infected) finish({ status: "infected", signature: infected[1] ?? "unknown" });
         else finish({ status: "unavailable" });
       }
     });
