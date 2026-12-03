@@ -54,7 +54,9 @@ describe("ClamAV INSTREAM scanner", () => {
       assert.deepEqual(result, { status: "unavailable" });
       assert.ok(Date.now() - started < 2_000);
     });
-  });\n\n  it("rejects invalid scanner bounds", async () => {
+  });
+
+  it("rejects invalid scanner bounds", async () => {
     const result = await scanWithClamAv(Buffer.from("file"), { host: "", port: 0, timeoutMs: 1 });
     assert.deepEqual(result, { status: "unavailable" });
   });
