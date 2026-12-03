@@ -102,6 +102,20 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(typeof started.body.lesson.startedAtMs, "number");
   assert.equal(started.body.lesson.currentSlideIndex, 0);
 
+  // Simulate an older account that already has an in-progress later lesson from before sequential locks.
+  const legacyNextId = owner.uid + "_research-buyer-demand";
+  await adminDb.collection(progressCollection).doc(legacyNextId).set({
+    id: legacyNextId,
+    uid: owner.uid,
+    lessonId: "research-buyer-demand",
+    pathVersion: 1,
+    status: "in_progress",
+    startedAtMs: 150,
+    completedAtMs: null,
+    currentSlideIndex: 1,
+    updatedAtMs: 150,
+  });
+
   const lockedStart = await request(app).post("/v1/learn/lessons/research-buyer-demand/start").set(auth(owner)).send({});
   assert.equal(lockedStart.status, 409);
   assert.equal(lockedStart.body.error.code, "LESSON_LOCKED");
@@ -142,6 +156,8 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
     .set(auth(owner)).send({});
   assert.equal(unlockedNext.status, 200);
   assert.equal(unlockedNext.body.lesson.progress, "in_progress");
+  assert.equal(unlockedNext.body.lesson.currentSlideIndex, 1);
+  assert.equal(unlockedNext.body.lesson.sections.length, 2);
 
   const refreshedCourse = await request(app).get("/v1/learn/courses/turn-expertise-into-an-offer").set(auth(owner));
   assert.equal(refreshedCourse.status, 200);
