@@ -92,17 +92,50 @@ test("a mobile learner can navigate course lessons as slides and resume the save
 
     await expect(page.getByRole("heading", { name: "Course lessons" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Discover and validate" })).toBeVisible();
+    const secondLessonRow = page.getByRole("button", { name: /Research the buyer before building, locked/ });
+    await expect(secondLessonRow).toBeDisabled();
+    await expect(secondLessonRow).toContainText("Locked");
+
+    for (const width of [320, 390, 430, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        content: document.documentElement.scrollWidth,
+      }));
+      expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+      await expect(page.getByRole("heading", { name: "Course lessons" })).toBeVisible();
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: /Find a problem worth solving/ }).click();
 
     const lessonIntro = page.getByRole("dialog", { name: "Find a problem worth solving" });
     await expect(lessonIntro).toBeVisible();
     await expect(lessonIntro.getByText(/^\d+ min lesson$/)).toBeVisible();
     await expect(lessonIntro.getByText(/Create a small, honest evidence log/)).toBeVisible();
+    for (const width of [320, 390, 430, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const bounds = await lessonIntro.boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width + 1);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
     await lessonIntro.getByRole("button", { name: "Start lesson" }).click();
     await expect(lessonIntro).toHaveCount(0);
     await expect(page.getByText("Course progress")).toHaveCount(0);
     await expect(page.getByText("Slide 1 of 3")).toBeVisible();
     await expect(page.getByRole("button", { name: "Next slide" })).toBeVisible();
+    for (const width of [320, 390, 430, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        content: document.documentElement.scrollWidth,
+      }));
+      expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+      await expect(page.getByRole("button", { name: "Next slide" })).toBeVisible();
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
 
     await page.getByRole("button", { name: "Next slide" }).click();
     await expect(page.getByText("Slide 2 of 3")).toBeVisible();
@@ -123,13 +156,26 @@ test("a mobile learner can navigate course lessons as slides and resume the save
     await expect(page.getByRole("heading", { name: "Put it into practice" })).toBeVisible();
     await page.getByRole("button", { name: "Complete lesson" }).click();
 
+    const nextLessonIntro = page.getByRole("dialog", { name: "Research the buyer before building" });
+    await expect(nextLessonIntro).toBeVisible();
+    await expect(nextLessonIntro.getByText("10 min lesson")).toBeVisible();
+    await nextLessonIntro.getByRole("button", { name: "Start lesson" }).click();
+    await expect(page.getByText("Slide 1 of 3")).toBeVisible();
+
+    await page.getByRole("button", { name: "Course overview" }).click();
     await expect(page.getByRole("heading", { name: "Course lessons" })).toBeVisible();
     await expect(page.getByText("1/5 complete")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Research the buyer before building/ })).toContainText("In progress");
+    await expect(page.getByRole("button", { name: /Turn the problem into a clear offer, locked/ })).toBeDisabled();
 
     await page.reload();
     await navigateToLearn(page);
     await page.getByRole("button", { name: "Continue course" }).click();
-    await expect(page.getByText("Completed · 8 min")).toBeVisible();
+    await page.getByRole("button", { name: /Research the buyer before building/ }).click();
+    const resumedNextIntro = page.getByRole("dialog", { name: "Research the buyer before building" });
+    await expect(resumedNextIntro).toBeVisible();
+    await resumedNextIntro.getByRole("button", { name: "Start lesson" }).click();
+    await expect(page.getByText("Slide 1 of 3")).toBeVisible();
 
     const progress = await db.collection("upshift_learning_progress")
       .doc(`${actor.uid}_find-a-real-problem`).get();
@@ -137,6 +183,10 @@ test("a mobile learner can navigate course lessons as slides and resume the save
     expect(progress.data()?.uid).toBe(actor.uid);
     expect(progress.data()?.status).toBe("completed");
     expect(progress.data()?.currentSlideIndex).toBe(2);
+    const nextProgress = await db.collection("upshift_learning_progress")
+      .doc(`${actor.uid}_research-buyer-demand`).get();
+    expect(nextProgress.exists).toBe(true);
+    expect(nextProgress.data()?.status).toBe("in_progress");
   } finally {
     if (actor) {
       const records = await db.collection("upshift_learning_progress").where("uid", "==", actor.uid).get();
