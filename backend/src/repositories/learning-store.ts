@@ -167,6 +167,6 @@ export class LearningStore {
       return completed;
     });
     const lesson = getLearningLesson(lessonId)!;
-    return { ...lesson, progress: record.status, startedAtMs: record.startedAtMs, completedAtMs: record.completedAtMs };
+    return { ...lesson, progress: record.status, startedAtMs: record.startedAtMs, completedAtMs: record.completedAtMs, currentSlideIndex: record.currentSlideIndex ?? 0 };
   }
 }
