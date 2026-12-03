@@ -316,26 +316,26 @@ advancementRouter.get("/portfolio", async (req, res, next) => {
       label: item.label, provenance: item.provenance, verification: item.verification, completedAtMs: null,
       opportunityId: workspace.opportunity.id, opportunityTitle: workspace.opportunity.title,
     })));
-    const peerReviews = peerReviewGroups.flatMap((items) => items.map((item) => ({
+    const peerReviews = peerReviewGroups.flatMap((items, index) => items.map((item) => ({
       id: item.id,
-      opportunityId: opportunities.find((opportunity) => opportunity.id ===
-        workspaces.find((workspace) => workspace.evidence.some((evidenceItem) => evidenceItem.resourceId === item.artifactId))?.opportunity.id)?.id,
+      opportunityId: opportunities[index]?.id ?? null,
       decision: item.decision,
       summary: item.summary,
       unsupportedClaims: item.unsupportedClaims,
       submittedAtMs: item.submittedAtMs,
       provenance: "independent_reviewer" as const,
     })));
-    const peerReviewEvidence = peerReviewGroups.flatMap((items) => items.map((item) => {
-      const opportunity = opportunities.find((entry) => workspaces.some((workspace) =>
-        workspace.opportunity.id === entry.id && workspace.artifacts.some((artifact) => artifact.id === item.artifactId)));
-      return {
-        id: item.id, sourceSystem: "upshift", resourceType: "independent_artifact_review",
-        label: "Independent artifact review: " + item.decision.replace("_", " "),
-        provenance: "independent_reviewer", verification: "independently_reviewed",
-        completedAtMs: item.submittedAtMs, opportunityId: opportunity?.id, opportunityTitle: opportunity?.title,
-      };
-    }));
+    const peerReviewEvidence = peerReviewGroups.flatMap((items, index) => items.map((item) => ({
+      id: item.id,
+      sourceSystem: "upshift",
+      resourceType: "independent_artifact_review",
+      label: "Independent artifact review: " + item.decision.replace("_", " "),
+      provenance: "independent_reviewer",
+      verification: "independently_reviewed",
+      completedAtMs: item.submittedAtMs,
+      opportunityId: opportunities[index]?.id,
+      opportunityTitle: opportunities[index]?.title,
+    })));
     const completedLessons = lessons.filter((lesson) => lesson.progress === "completed").map((lesson) => ({
       id: lesson.id, sourceSystem: "upshift", resourceType: "completed_lesson", label: lesson.title,
       provenance: "system_recorded", verification: "not_independently_verified",
