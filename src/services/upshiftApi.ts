@@ -129,11 +129,12 @@ export interface ProfessionalPortfolioEvidence {
 export interface ProfessionalPortfolio {
   schemaVersion: number; visibility: "private"; profile: AdvancementProfile | null;
   goals: Array<{ id: string; title: string; category: string; desiredOutcome: string; status: string; isPrimary: boolean; updatedAtMs: number }>;
-  summary: { completedActions: number; completedLessons: number; verifiedCompetitionResults: number; opportunities: number; projectEvidence: number; totalEvidence: number };
+  summary: { completedActions: number; completedLessons: number; verifiedCompetitionResults: number; opportunities: number; projectEvidence: number; independentReviews: number; totalEvidence: number };
   learning: { completedLessons: ProfessionalPortfolioEvidence[]; inProgressLessons: Array<{ id: string; title: string; currentSlideIndex: number }> };
   opportunities: Array<{ id: string; title: string; audience: string; desiredOutcome: string; status: string; updatedAtMs: number }>;
   completedActions: Array<{ id: string; title: string; actionType: string; completedAtMs: number | null; evidence: AdvancementAction["completionEvidenceRefs"] }>;
   competitionResults: ProfessionalPortfolioEvidence[];
+  peerReviews: Array<{ id: string; opportunityId: string | null; decision: "accepted" | "changes_requested"; summary: string; unsupportedClaims: string[]; submittedAtMs: number; provenance: "independent_reviewer" }>;
   evidence: ProfessionalPortfolioEvidence[];
   sharing: { enabled: false; reason: string };
 }
