@@ -1,4 +1,4 @@
-import type { LearningLessonWithProgress } from "./learning.js";
+import { getLearningLesson, type LearningLessonWithProgress } from "./learning.js";
 
 export const CURRICULUM_SCHEMA_VERSION = 1;
 
@@ -108,6 +108,7 @@ export function validateCurriculum(courses: readonly LearningCourse[]): string[]
       }
       for (const lessonId of module.lessonIds) {
         if (lessonIds.has(lessonId)) errors.push(`Lesson ${lessonId} appears more than once in course ${course.id}.`);
+        if (!getLearningLesson(lessonId)) errors.push(`Course ${course.id} references unknown lesson ${lessonId}.`);
         lessonIds.add(lessonId);
       }
     }

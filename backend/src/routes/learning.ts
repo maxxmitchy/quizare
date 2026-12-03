@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { LEARNING_PATH_VERSION } from "../domain/learning.js";
-import { getPublishedCourse, projectLearningCatalog, projectLearningCourse } from "../domain/curriculum.js";
+import { CURRICULUM_SCHEMA_VERSION, getPublishedCourse, projectLearningCatalog, projectLearningCourse } from "../domain/curriculum.js";
 import { LearningStore } from "../repositories/learning-store.js";
 
 export const learningRouter = Router();
@@ -15,7 +15,7 @@ learningRouter.get("/catalog", async (req, res, next) => {
     const lessons = await store.getPath(req.firebaseUser!.uid);
     const courses = projectLearningCatalog(lessons);
     return res.status(200).json({
-      schemaVersion: 1,
+      schemaVersion: CURRICULUM_SCHEMA_VERSION,
       courses,
       summary: {
         publishedCourses: courses.length,
@@ -36,7 +36,7 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
     }
     const lessons = await store.getPath(req.firebaseUser!.uid);
     return res.status(200).json({
-      schemaVersion: 1,
+      schemaVersion: CURRICULUM_SCHEMA_VERSION,
       course: projectLearningCourse(course, lessons),
       modules: course.modules.map((module) => ({
         ...module,

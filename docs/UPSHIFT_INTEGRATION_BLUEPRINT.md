@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.18  
+**Version:** 1.8.19  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3432,3 +3432,8 @@ Authenticated API additions under `/v1/learn`:
 Domain validation checks course/module identifiers, duplicate modules, editorial metadata, duration/version values, duplicate lesson placement, self-relations and unknown course relationships. The current catalogue is source-controlled seed content, not yet a dynamic editorial CMS. Publication workflow, content version history, search/filtering, multi-course breadth, related-content recommendation logic and frontend catalogue/reader remain future slices. The route tests and emulator authorization suite must verify authentication, course visibility, owner-specific progress, stable ordering and 404 behavior.
 
 **Next large Learn increment:** add emulator coverage for catalogue and course detail, then build a responsive discovery/course/lesson experience using these API contracts. In parallel, continue Coach API work only against existing authenticated data contracts and do not fabricate learning recommendations before the published catalogue supports them.
+
+
+### 32.25 Curriculum reference validation and test organisation — 3 December 2026
+
+The catalogue slice received a follow-up integrity pass before broadening the feature. Curriculum validation now rejects lesson IDs that do not resolve to an authored lesson, in addition to duplicate placements and invalid course relationships. Catalogue and course-detail responses report the exported curriculum schema version rather than repeating a literal. Curriculum-specific tests are kept in their dedicated test module instead of being duplicated in the legacy learning-path test. This is a maintainability and data-integrity correction; it does not change the existing five lesson IDs or progress records.
