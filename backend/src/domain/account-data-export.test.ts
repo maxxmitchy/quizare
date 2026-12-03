@@ -106,12 +106,12 @@ test("exports only allowlisted records owned by the authenticated account", () =
       { id: "notification-other", data: { userId: "user-2", title: "Other account notification" } },
     ],
     learningProgress: [
-      { id: "learn-own", data: { uid: "user-1", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed", startedAtMs: 100, completedAtMs: 200, updatedAtMs: 200, internalNote: "never" } },
+      { id: "learn-own", data: { uid: "user-1", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed", startedAtMs: 100, completedAtMs: 200, updatedAtMs: 200, internalNote: "never", feedback: { rating: 5, usefulness: "very_useful", confidenceChange: "more_confident", nextNeed: "more_examples", comment: "Helpful", createdAtMs: 210, updatedAtMs: 220, uid: "never" } } },
       { id: "learn-other", data: { uid: "user-2", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed" } },
     ],
   }, 1234);
 
-  assert.equal(result.schemaVersion, 5);
+  assert.equal(result.schemaVersion, 6);
   assert.deepEqual(result.profile, {
     id: "user-1", displayName: "Member", handle: "member", bio: "Hello", phoneNumber: "+2348000000000",
   });
@@ -168,6 +168,7 @@ test("exports only allowlisted records owned by the authenticated account", () =
     body: "Your competition has new questions.", read: false, createdAt: 100,
   }]);
   assert.equal("internalToken" in result.data.notifications.items[0]!, false);
+  assert.deepEqual(result.data.learning.progress[0]!.feedback, { rating: 5, usefulness: "very_useful", confidenceChange: "more_confident", nextNeed: "more_examples", comment: "Helpful", createdAtMs: 210, updatedAtMs: 220 });
   assert.deepEqual(result.data.learning.progress, [{
     id: "learn-own", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed",
     startedAtMs: 100, completedAtMs: 200, updatedAtMs: 200,
