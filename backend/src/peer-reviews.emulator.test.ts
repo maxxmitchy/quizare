@@ -16,7 +16,7 @@ const createdUids: string[] = [];
 const assignmentIds: string[] = [];
 const submissionIds: string[] = [];
 
-type Actor = { uid: string; email: string; password: string; token: string };
+type Actor = { uid: string; email: string; password: string; token: string; handle: string };
 async function signIn(email: string, password: string): Promise<string> {
   const response = await fetch(
     `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key`,
@@ -33,11 +33,12 @@ async function createActor(label: string): Promise<Actor> {
   const user = await adminAuth.createUser({ email, password, emailVerified: true, displayName: label });
   createdUids.push(user.uid);
   await adminAuth.setCustomUserClaims(user.uid, { roles: [], admin: false });
+  const handle = `${label}_${suffix}`;
   await adminDb.collection("users").doc(user.uid).set({
-    uid: user.uid, displayName: label, handle: `${label}_${suffix}`,
+    uid: user.uid, displayName: label, handle,
     quizzesPlayed: 0, quizzesWon: 0, suspended: false,
   });
-  return { uid: user.uid, email, password, token: await signIn(email, password) };
+  return { uid: user.uid, email, password, token: await signIn(email, password), handle };
 }
 const auth = (actor: Actor) => ({ Authorization: `Bearer ${actor.token}` });
 async function cleanup() {
@@ -59,6 +60,11 @@ test("independent artifact review enforces consent, limited access, reviewer ide
   const reviewer = await createActor("reviewer");
   const stranger = await createActor("stranger");
   const now = Date.now();
+  const reviewerLookup = await request(app).get(`/v1/peer-reviews/reviewers?handle=${reviewer.handle}`).set(auth(owner));
+  assert.equal(reviewerLookup.status, 200);
+  assert.equal(reviewerLookup.body.reviewer.uid, reviewer.uid);
+  const selfLookup = await request(app).get(`/v1/peer-reviews/reviewers?handle=${owner.handle}`).set(auth(owner));
+  assert.equal(selfLookup.status, 404);
   const opportunities = new OpportunityStore(adminDb);
   const opportunity = await opportunities.create(owner.uid, {
     title: "Peer review security test", audience: "Test reviewers",
