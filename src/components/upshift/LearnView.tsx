@@ -227,9 +227,9 @@ export const LearnView: React.FC = () => {
       if (nextLesson) {
         try {
           // The backend independently checks the prerequisite completion before allowing this start.
-          const readyNextLesson = nextLesson.progress === "not_started"
-            ? await startLearningLesson(nextLesson.id)
-            : nextLesson;
+          // Always ask the server for the next lesson after the prerequisite completes.
+          // This also restores full lesson content for legacy in-progress records that were previously visible.
+          const readyNextLesson = await startLearningLesson(nextLesson.id);
           applyLessonUpdate(readyNextLesson);
           setActiveLessonId(readyNextLesson.id);
           setSlideIndex(readyNextLesson.currentSlideIndex ?? 0);
