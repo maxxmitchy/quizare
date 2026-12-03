@@ -107,9 +107,12 @@ export function validateEditorialCourse(input: unknown): EditorialCourse {
     return fail("The course contains unsupported fields.", "UNKNOWN_EDITORIAL_FIELD");
   }
   if (!nonEmpty(input.id, 100) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.id)) return fail("Use a lowercase, URL-safe course ID.", "INVALID_COURSE_ID");
-  for (const field of ["title", "summary", "audience"] as const) {
-    if (!nonEmpty(input[field], field === "title" ? 160 : 1200)) return fail("Course " + field + " is required.", "INVALID_COURSE_METADATA");
-  }
+  const title = input.title;
+  const summary = input.summary;
+  const audience = input.audience;
+  if (!nonEmpty(title, 160)) return fail("Course title is required.", "INVALID_COURSE_METADATA");
+  if (!nonEmpty(summary, 1200)) return fail("Course summary is required.", "INVALID_COURSE_METADATA");
+  if (!nonEmpty(audience, 1200)) return fail("Course audience is required.", "INVALID_COURSE_METADATA");
   if (!["introductory", "intermediate", "advanced"].includes(String(input.level))) return fail("Choose a valid course level.", "INVALID_COURSE_LEVEL");
   if (!Number.isSafeInteger(input.estimatedMinutes) || (input.estimatedMinutes as number) < 1 || (input.estimatedMinutes as number) > 10000) return fail("Course duration must be a positive whole number.", "INVALID_COURSE_DURATION");
 
@@ -192,7 +195,7 @@ export function validateEditorialCourse(input: unknown): EditorialCourse {
   if (assignedLessons.size !== lessonIds.size) return fail("Every lesson must belong to exactly one module.", "UNASSIGNED_EDITORIAL_LESSON");
   if (prerequisiteCourseIds.includes(input.id) || relatedCourseIds.includes(input.id)) return fail("A course cannot reference itself.", "SELF_REFERENCING_COURSE");
   return {
-    id: input.id.trim(), title: input.title.trim(), summary: input.summary.trim(), audience: input.audience.trim(),
+    id: input.id.trim(), title: title.trim(), summary: summary.trim(), audience: audience.trim(),
     outcomes, level: input.level as EditorialCourse["level"], estimatedMinutes: input.estimatedMinutes as number,
     topicIds, skillIds, prerequisiteCourseIds, relatedCourseIds, modules, lessons,
   };
