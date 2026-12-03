@@ -3708,7 +3708,7 @@ This increment expands published content and navigation; it does not yet provide
 
 ### Coordinated programme status
 
-The six accepted workstreams remain in their original sequence. Competition-to-Advancement evidence and the private portfolio projection are implemented with CI-verified ownership boundaries. Build still requires secure object upload/download, lifecycle controls and independent review identity. Unified profile still requires granular sharing controls and export/deletion. Contextual Coach still requires real owner-authorized context, provenance, evaluation, consent/retention and approval-before-mutation. Community still requires discussions, moderation, reporting, peer feedback and collaboration workflows. No workstream is marked complete solely because its initial foundation exists.
+The six accepted workstreams remain in their original sequence. Competition-to-Advancement evidence and the private portfolio projection are implemented with CI-verified ownership boundaries. Build now has an authenticated, persisted independent-review workflow with consent-scoped artifact snapshots; secure object upload/download, lifecycle controls and complete review-to-profile integration remain. Unified profile still requires granular sharing controls and export/deletion. Contextual Coach still requires real owner-authorized context, provenance, evaluation, consent/retention and approval-before-mutation. Community still requires discussions, moderation, reporting, peer feedback and collaboration workflows. No workstream is marked complete solely because its initial foundation exists.
 
 
 ### 32.41 — Independent artifact review domain foundation
@@ -3719,4 +3719,21 @@ The model distinguishes invitation, acceptance, decline, submission, revocation 
 
 This is a domain foundation only; it does **not** yet enable peer review in the application. The trusted API must still persist assignments, derive actor identity from authentication, enforce owner/reviewer authorization on every read and write, expose only the consented artifact version, prevent self-review from being upgraded to independent verification, and integrate assignment/review records into export and deletion. No public artifact access is introduced.
 
-Focused domain tests cover consent, reviewer separation, bounded expiry, system-field rejection, actor authorization, revocation and late actions. The focused test file is now registered in the backend npm test script. The domain foundation and its documentation are committed directly to main; this remains an incomplete Build capability, not a completed peer-review feature.
+Focused domain tests cover consent, reviewer separation, bounded expiry, system-field rejection, actor authorization, revocation and late actions. The domain foundation is committed directly to main.
+
+
+### 32.42 — Persisted, consent-scoped independent artifact review
+
+The independent-review foundation is now connected to authenticated API routes and Firestore persistence.
+
+- An artifact owner can create an invitation only for a different, existing, non-suspended QUIZARE account, and only after explicitly consenting to limited artifact access.
+- The assignment stores a snapshot of the exact artifact version at invitation time. The reviewer cannot browse the owner's opportunity, research, offer history, evidence references or other artifacts through this workflow.
+- Review invitations are visible only to the assigned reviewer. The reviewer must accept before the API returns the artifact snapshot. Other accounts receive a not-found response.
+- The assigned reviewer alone can accept, decline or submit. The owner can revoke an outstanding or accepted assignment. Assignment transitions are committed transactionally.
+- Reviewer submissions are immutable records with server-derived owner/reviewer/artifact identities and `independent_reviewer` provenance. They do not overwrite the owner's separate self-review status or promote self-review to independent verification.
+- The owner can list assignments and submitted reviews for their own opportunity. The reviewer can list their own active invitations.
+- The new records are included in account export for both participants, with allowlisted field projections. Deletion preflight now inventories assignments and submissions where the account is either owner or reviewer. Firestore's default-deny policy continues to keep these collections inaccessible to browser clients; all access is through authenticated API routes.
+
+The API/emulator test covers missing consent, self-review rejection, unauthenticated requests, invitation visibility, premature and cross-account artifact access, reviewer-only acceptance/submission, bounded artifact projection, forged system-field rejection, owner retrieval and independent-review provenance.
+
+This is a functioning persisted API workflow, but the Build workstream is not complete. Remaining acceptance gates include production UI integration, private object storage and upload/download lifecycle, artifact version replacement/retention semantics, notification delivery, full account-deletion execution for these records and independent-review evidence integration into the unified profile.
