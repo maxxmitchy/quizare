@@ -161,35 +161,40 @@ test("a persisted authenticated session never flashes the public homepage during
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
   const email = `auth-refresh-${suffix}@quizare.test`;
   const password = "Quizare-Refresh-2026!";
-  const signUp = await page.request.post(
-    `${authEmulator}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`,
-    { data: { email, password, returnSecureToken: true } },
-  );
-  const credentials = await signUp.json() as { idToken?: string; localId?: string };
-  expect(signUp.ok(), JSON.stringify(credentials)).toBeTruthy();
-  expect(credentials.idToken).toBeTruthy();
-  expect(credentials.localId).toBeTruthy();
 
-  await page.goto("/");
-  await page.evaluate(({ token, uid, actorEmail }) => {
-    const key = "firebase:authUser:demo-api-key:[DEFAULT]";
-    const user = {
-      uid, email: actorEmail, emailVerified: true, isAnonymous: false,
-      providerData: [{ providerId: "password", uid: actorEmail, displayName: null, email: actorEmail, phoneNumber: null, photoURL: null }],
-      stsTokenManager: { refreshToken: "emulator-refresh-token", accessToken: token, expirationTime: Date.now() + 3_600_000 },
-      createdAt: String(Date.now()), lastLoginAt: String(Date.now()),
-      apiKey: "demo-api-key", appName: "[DEFAULT]",
-    };
-    localStorage.setItem(key, JSON.stringify(user));
-  }, { token: credentials.idToken!, uid: credentials.localId!, actorEmail: email });
+  // Register through the real UI so the emulator account and required member
+  // profile (including its phone number) are both persisted as in production.
+  await openAuth(page);
+  await page.getByRole("button", { name: "Register", exact: true }).click();
+  await page.getByLabel("Full Name").fill("Auth Refresh Acceptance");
+  await page.getByLabel("Phone Number").fill("08012345678");
+  await page.getByLabel("Email Address").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Create Account" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expectSignedIn(page);
 
-  const publicHero = page.getByRole("heading", { name: /Where professionals come together/ });
+  // Observe every DOM insertion after the reload, not just the final screen:
+  // a public-home flash that is quickly replaced must still fail this test.
+  await page.addInitScript(() => {
+    (window as Window & { __publicHomeRendered?: boolean }).__publicHomeRendered = false;
+    const observer = new MutationObserver(() => {
+      const headings = Array.from(document.querySelectorAll("h1"));
+      if (headings.some((heading) => heading.textContent?.includes("Where professionals come together"))) {
+        (window as Window & { __publicHomeRendered?: boolean }).__publicHomeRendered = true;
+      }
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  });
+
   await page.reload();
-  await expect(page.getByRole("status").filter({ hasText: "Restoring your session" })).toBeVisible();
-  await expect(publicHero).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Good to have you here," })).toBeVisible({ timeout: 30_000 });
-  await expect(publicHero).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /Good to have you here,/ })).toBeVisible({ timeout: 30_000 });
+  const publicHomeWasRendered = await page.evaluate(() =>
+    (window as Window & { __publicHomeRendered?: boolean }).__publicHomeRendered === true
+  );
+  expect(publicHomeWasRendered, "The public homepage must not render while restoring an authenticated session.").toBe(false);
 });
+
 
 test("Google sign-in completes through the Firebase Auth emulator mock OAuth provider", async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 1440) < 1280, "Google OAuth popup acceptance runs in the desktop browser project.");
