@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.31  
+**Version:** 1.8.32  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3737,3 +3737,15 @@ The independent-review foundation is now connected to authenticated API routes a
 The API/emulator test covers missing consent, self-review rejection, unauthenticated requests, invitation visibility, premature and cross-account artifact access, reviewer-only acceptance/submission, bounded artifact projection, forged system-field rejection, owner retrieval and independent-review provenance.
 
 This is a functioning persisted workflow with owner-side invitation controls, a reviewer inbox and review submission UI in the Build workspace. Submitted independent reviews now appear in the private professional portfolio as independently reviewed evidence; they are not represented as verified skills or qualifications. Account export includes assignments and submissions for both participants, while deletion preflight inventories both sides. Build is not complete: remaining acceptance gates include private object storage and upload/download lifecycle, artifact version replacement/retention semantics, notification delivery, full account-deletion execution for these records, and final end-to-end UI/browser coverage.
+
+## 32.43 Private artifact attachment foundation
+
+**Status: policy and default-deny Storage boundary committed; authenticated upload/download lifecycle remains in progress.**
+
+The Build workstream now has a dedicated server-side artifact-file policy module (backend/src/domain/artifact-file.ts) with a 20 MiB per-file ceiling, a conservative MIME allowlist (PDF, JPEG, PNG, WebP, plain text, CSV, DOCX and XLSX), filename sanitisation, strict input-field allowlisting, owner-scoped object-path construction and explicit file lifecycle states. Its unit tests are included in the backend test script.
+
+Firebase Storage rules are registered through firebase.json. Both the UPSHIFT private object prefix and all other object paths are default-deny for browser SDK reads and writes. The trusted Firebase Admin API is expected to mediate all object access.
+
+This commit is a security foundation, not a completed attachment feature. It does not yet issue upload authorisations, verify uploaded object size/type/checksum, persist attachment metadata, issue owner-only download access, delete objects, or provide a Build UI. Do not expose file controls or claim production upload/download readiness until those server-side lifecycle operations, emulator coverage, browser tests, IAM requirements and deployment checks are complete.
+
+Independent peer-review invitations continue to share only their existing text artifact snapshot. Attachment objects are not implicitly included in reviewer access. A future attachment-sharing workflow requires a separate explicit owner-consent and reviewer-access decision.
