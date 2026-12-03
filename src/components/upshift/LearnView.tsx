@@ -54,11 +54,10 @@ export const LearnView: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    setPath(null);
+    setSelectedId("");
     if (currentUser) void load();
-    else {
-      setPath(null);
-      setLoading(false);
-    }
+    else setLoading(false);
   }, [currentUser, load]);
 
   const updateLesson = async (action: "start" | "complete") => {
