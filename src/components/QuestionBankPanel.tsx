@@ -174,7 +174,7 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
         <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={field}><option value="">All disciplines</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
         <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)} className={field}><option value="">All levels</option>{difficulties.map((item) => <option key={item} value={item}>{item.replace("_", " ")}</option>)}</select>
       </div>
-      <div className="flex items-center justify-between text-[11px] text-neutral-400"><span>{questions.length} questions loaded · all search terms must match</span><button type="button" onClick={() => void load()} className="font-semibold text-[#8A592A] dark:text-[#F3B76B]">Refresh library</button></div>
+      <p className="text-[11px] text-neutral-400">{questions.length} questions loaded · all search terms must match</p>
       {scope === "PENDING_REVIEW" && isModerator && selectedIds.length > 0 && <div className="sticky top-2 z-10 space-y-2 rounded-xl border border-[#B7834B]/30 bg-[#FBF7EF] p-3 shadow-sm dark:bg-[#171A14]">
         <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-semibold">{selectedIds.length} selected for review</span><button type="button" onClick={() => setSelectedIds([])} className="text-[11px] text-neutral-500">Clear selection</button></div>
         <textarea rows={2} value={reviewNotes.__bulk ?? ""} onChange={(e) => setReviewNotes((old) => ({ ...old, __bulk: e.target.value }))} placeholder="Shared review note (minimum 8 characters)" className={field} />
