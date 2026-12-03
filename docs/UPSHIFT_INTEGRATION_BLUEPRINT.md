@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.29  
+**Version:** 1.8.30  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3541,3 +3541,25 @@ Log inspection showed the six failures were two mobile-navigation journeys repea
 The browser fixtures now locate the menu toggle using its stable navigation-menu accessible name, inspect whether the mobile navigation is already visible before toggling it, and select Learn from the visible mobile navigation. The lesson duration assertion is data-driven (`N min lesson`) rather than hardcoding the current seed duration. No production navigation behavior or user-facing application code was changed in this test correction.
 
 Next verification must rerun Quality Gate and Full CI against the latest `main` head, confirm the lesson intro modal/resume assertions actually execute, and inspect any remaining Playwright failures rather than treating the prior 55-pass run as a pass.
+
+
+### 32.34 Mobile action density, sequential lesson locks and automatic progression — 3 December 2026
+
+**Status:** Implemented on feature branch `feat/upshift-sequential-learning-mobile-polish`; verification pending.
+
+This increment addresses four coordinated UX requirements while retaining the existing course, lesson and account-progress model.
+
+1. **Today starting actions:** The three pre-goal action cards now use a 72px minimum height and tighter vertical padding (previously 88px), retaining their icon size, copy, spacing and full-width mobile touch target. Desktop remains a three-column layout at the existing breakpoint.
+2. **Learning library course card:** Removed the coloured gradient strip at the top of each course card. Reduced the level badge typography to 9px and duration metadata to 11px. The course title, description, progress and primary action remain unchanged.
+3. **Sequential lesson access:** The published curriculum order is the source of truth for each lesson's immediate prerequisite. The course overview disables later lessons until the immediately preceding lesson is completed and identifies them with a lock icon and explicit helper text. Completed lessons remain available for review; an in-progress lesson remains available only after its prerequisite is complete.
+4. **Server-side enforcement:** `LearningStore` checks the previous lesson's account-owned progress record inside the same Firestore transaction for lesson start, slide updates and completion. A missing or incomplete prerequisite returns `409 LESSON_LOCKED`. This prevents bypassing the UI with direct API calls and uses the authenticated UID already supplied by the route middleware. Transactional reads make concurrent prerequisite completion/start attempts retry safely.
+5. **Automatic progression — Option A:** Completing a lesson saves its completion first, then starts the next ordered lesson and opens its existing introduction dialog automatically. The learner explicitly taps **Start lesson** to enter the next lesson's first or previously saved slide. The reader does not return to the course overview between lessons. Completing the final course lesson returns to the course overview. If next-lesson startup fails after completion, the completed state is retained and the learner receives a clear fallback to the course overview.
+6. **Progress integrity:** Existing lesson IDs, course order, slide positions, completion timestamps and owner-scoped progress documents are preserved. No progress migration or reset is required.
+
+Verification added/updated:
+- Curriculum unit coverage for immediate predecessor resolution.
+- Authenticated Firestore emulator checks that a later lesson cannot be started, advanced or completed before its prerequisite; the next lesson becomes startable immediately after prior completion.
+- Mobile Playwright coverage for locked lesson presentation, completing lesson one, automatic appearance of lesson two's introduction, explicit start, persisted course progress and resume.
+- Existing Today, library and course progress displays remain in their original scopes.
+
+Responsive review targets remain 320px, 390px, 430px, tablet and desktop. CI must pass before the PR is considered ready for merge.
