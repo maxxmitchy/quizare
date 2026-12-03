@@ -202,6 +202,13 @@ export async function transitionAdvancementAction(
   )).action;
 }
 
+export async function linkCompletedLearningLesson(actionId: string, lessonId: string): Promise<AdvancementAction> {
+  return (await request<{ action: AdvancementAction }>(
+    `/v1/advancement/actions/${encodeURIComponent(actionId)}/complete-learning/${encodeURIComponent(lessonId)}`,
+    { method: "POST", body: "{}" },
+  )).action;
+}
+
 export async function fetchAdvancementGoals(): Promise<AdvancementGoal[]> {
   return (await request<{ goals: AdvancementGoal[] }>("/v1/advancement/goals")).goals;
 }
