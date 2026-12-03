@@ -91,7 +91,13 @@ test("a mobile learner can navigate course lessons as slides and resume the save
     await expect(page.getByRole("heading", { name: "Discover and validate" })).toBeVisible();
     await page.getByRole("button", { name: /Find a problem worth solving/ }).click();
 
-    await expect(page.getByRole("heading", { name: "Find a problem worth solving" })).toBeVisible();
+    const lessonIntro = page.getByRole("dialog", { name: "Find a problem worth solving" });
+    await expect(lessonIntro).toBeVisible();
+    await expect(lessonIntro.getByText("10 min lesson")).toBeVisible();
+    await expect(lessonIntro.getByText(/Create a small, honest evidence log/)).toBeVisible();
+    await lessonIntro.getByRole("button", { name: "Start lesson" }).click();
+    await expect(lessonIntro).toHaveCount(0);
+    await expect(page.getByText("Course progress")).toHaveCount(0);
     await expect(page.getByText("Slide 1 of 3")).toBeVisible();
     await expect(page.getByRole("button", { name: "Next slide" })).toBeVisible();
 
@@ -103,6 +109,10 @@ test("a mobile learner can navigate course lessons as slides and resume the save
     await navigateToLearn(page);
     await page.getByRole("button", { name: "Continue course" }).click();
     await page.getByRole("button", { name: /Find a problem worth solving/ }).click();
+    const resumedIntro = page.getByRole("dialog", { name: "Find a problem worth solving" });
+    await expect(resumedIntro).toBeVisible();
+    await resumedIntro.getByRole("button", { name: "Start lesson" }).click();
+    await expect(page.getByText("Course progress")).toHaveCount(0);
     await expect(page.getByText("Slide 2 of 3")).toBeVisible();
 
     await page.getByRole("button", { name: "Next slide" }).click();
