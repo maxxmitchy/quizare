@@ -7,7 +7,7 @@
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
 **Product references:** Original Google Primer product; maxxmitchy/Primer (read-only conceptual/reference prototype)  
-**Implementation branch:** main (with active delivery branches recorded in section 22.7)
+**Implementation branch:** main (all implementation and verification changes are committed directly to main; no delivery branches or pull requests)
 
 | Baseline | Commit / result |
 |---|---|
