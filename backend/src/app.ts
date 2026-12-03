@@ -116,7 +116,7 @@ export function mountQuizareApi(
       cors({
         origin: true,
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
+        allowedHeaders: ["Authorization", "Content-Type", "Idempotency-Key", "X-File-Name"],
         maxAge: 600,
       })(req, res, next);
       return;
