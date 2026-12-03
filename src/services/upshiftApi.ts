@@ -588,6 +588,15 @@ export interface LearningCourseModule {
   lessons: LearningLesson[];
 }
 
+export interface LearningRecommendation {
+  courseId: string;
+  title: string;
+  summary: string;
+  reason: string;
+  signals: string[];
+  score: number;
+}
+
 export interface LearningFeedback {
   rating: 1 | 2 | 3 | 4 | 5;
   usefulness: "very_useful" | "somewhat_useful" | "not_useful";
@@ -599,6 +608,10 @@ export interface LearningFeedback {
 }
 
 export type LearningFeedbackInput = Omit<LearningFeedback, "createdAtMs" | "updatedAtMs">;
+
+export async function fetchLearningRecommendations(): Promise<LearningRecommendation[]> {
+  return (await request<{ recommendations: LearningRecommendation[] }>("/v1/learn/recommendations")).recommendations;
+}
 
 export async function fetchLearningCatalog(): Promise<LearningCatalog> {
   return request<LearningCatalog>("/v1/learn/catalog");
