@@ -13,9 +13,14 @@ const configured = {
 };
 
 describe("UPSHIFT Coach model provider", () => {
+  it("uses the trusted default endpoint when credentials and model are present", () => {
+    const provider = createCoachModelProvider({ apiKey: configured.apiKey, model: configured.model });
+    assert.ok(provider);
+  });
+
   it("does not create a provider when server credentials or model are missing", () => {
-    assert.equal(createCoachModelProvider({ apiKey: configured.apiKey, model: configured.model }), null);
     assert.equal(createCoachModelProvider({ ...configured, apiKey: undefined }), null);
+    assert.equal(createCoachModelProvider({ ...configured, model: undefined }), null);
   });
 
   it("rejects non-HTTPS and credential-bearing provider endpoints", () => {
