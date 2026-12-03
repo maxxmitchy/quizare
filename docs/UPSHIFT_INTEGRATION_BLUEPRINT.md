@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.33  
+**Version:** 1.8.34  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3766,3 +3766,23 @@ R2 configuration is validated at startup. The account identifier, bucket name, e
 Both providers must preserve the same security contract: private bucket, owner-scoped immutable object key, API-mediated streaming, post-upload metadata and checksum verification, owner-only download, idempotent deletion, orphan reconciliation and no implicit peer-review attachment sharing. Provider switching is an infrastructure decision and must not alter attachment ownership or lifecycle records. Migration between providers requires a verified copy/checksum/reconciliation operation; changing the provider setting alone does not move existing objects.
 
 This increment adds the interface and validated provider selection only. It does not claim that either provider adapter, upload/download endpoints, R2 credentials, bucket policy, lifecycle, emulator tests or production deployment are operational yet.
+
+
+### 32.45 Firebase private object storage adapter
+
+**Status: Firebase adapter implemented; provider-independent lifecycle and Cloudflare R2 adapter remain in progress.**
+
+The trusted backend now has a Firebase Admin-backed implementation of the provider-neutral private object storage contract.
+
+Implemented:
+- Writes use Firebase Admin's server-side bucket API; browser Storage access remains denied by `storage.rules`.
+- Every operation validates the exact owner-scoped `upshift/private/{uid}/{opportunityId}/{artifactId}/{fileId}` key shape.
+- Uploads are streamed into a non-resumable object write with server-provided content type and custom metadata.
+- The adapter reads persisted metadata after upload and rejects/removes an object when stored byte length, content type or recorded SHA-256 metadata does not match the verified upload input.
+- Reads expose a Node stream and metadata to the trusted API; no public URL or client-side storage credential is returned.
+- Missing-object reads return `null`; deletion is idempotent.
+- Adapter tests cover private key enforcement, metadata verification, mismatch cleanup and missing-object deletion behavior.
+
+This is an adapter-level foundation, not yet the complete attachment feature. Authenticated upload intent, streaming request limits and hashing, metadata persistence, finalize/scan policy, owner-authorised download, deletion tombstones/reconciliation, UI and end-to-end journeys remain outstanding. The adapter expects the API layer to compute and verify the SHA-256 digest before passing the stream and checksum. Peer reviewers do not receive attachment access through this work.
+
+Cloudflare R2 remains configured as a first-class provider in the provider-neutral configuration model, but its signed S3-compatible adapter is not yet implemented. Do not switch production to R2 until the adapter, provider contract tests, private-bucket controls and operational reconciliation are complete.
