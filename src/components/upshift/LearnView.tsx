@@ -445,7 +445,7 @@ export const LearnView: React.FC = () => {
             ))}
           </div>
 
-          <article className="mt-4 min-h-[42vh] rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:min-h-[360px] sm:p-7" aria-live="polite">
+          <article className="mt-4 min-h-[50vh] rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:min-h-[360px] sm:p-7" aria-live="polite">
             {activeSlide?.kind === "content" ? (
               <>
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A672F] dark:text-[#F3B76B]">KEY IDEA · {String(slideIndex + 1).padStart(2, "0")}</p>
