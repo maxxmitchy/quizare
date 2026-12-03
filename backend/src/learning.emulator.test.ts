@@ -63,7 +63,7 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   const initial = await request(app).get("/v1/learn/path").set(auth(owner));
   assert.equal(initial.status, 200);
   assert.equal(initial.body.pathVersion, 1);
-  assert.equal(initial.body.summary.total, 5);
+  assert.equal(initial.body.summary.total, 15);
   assert.equal(initial.body.summary.completed, 0);
   assert.equal(initial.body.lessons[0].progress, "not_started");
   assert.equal(initial.body.lessons[0].currentSlideIndex, 0);
@@ -73,7 +73,7 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
 
   const catalog = await request(app).get("/v1/learn/catalog").set(auth(owner));
   assert.equal(catalog.status, 200);
-  assert.equal(catalog.body.courses.length, 1);
+  assert.equal(catalog.body.courses.length, 3);
   assert.equal(catalog.body.courses[0].id, "turn-expertise-into-an-offer");
 
   const course = await request(app).get("/v1/learn/courses/turn-expertise-into-an-offer").set(auth(owner));
@@ -82,6 +82,15 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(course.body.modules[0].lessons[0].id, "find-a-real-problem");
   assert.equal(course.body.modules[0].lessons[1].locked, true);
   assert.equal(course.body.modules[0].lessons[1].sections.length, 0);
+
+  const advancedCourse = await request(app).get("/v1/learn/courses/deliver-a-reliable-advisory-sprint").set(auth(owner));
+  assert.equal(advancedCourse.status, 200);
+  assert.equal(advancedCourse.body.modules[0].lessons[0].locked, true);
+  assert.equal(advancedCourse.body.modules[0].lessons[0].sections.length, 0);
+  const prematureAdvancedStart = await request(app)
+    .post("/v1/learn/lessons/define-a-bounded-engagement/start").set(auth(owner)).send({});
+  assert.equal(prematureAdvancedStart.status, 409);
+  assert.equal(prematureAdvancedStart.body.error.code, "LESSON_LOCKED");
 
   const nullPayload = await request(app).post("/v1/learn/lessons/find-a-real-problem/start")
     .set(auth(owner)).set("Content-Type", "application/json").send("null");
