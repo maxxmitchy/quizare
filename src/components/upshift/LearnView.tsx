@@ -1,22 +1,42 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ArrowLeft,
   ArrowRight,
+  BookOpen,
   BookOpenCheck,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Circle,
   Clock3,
+  GraduationCap,
   LoaderCircle,
   LockKeyhole,
   RefreshCw,
+  Sparkles,
 } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
 import {
   completeLearningLesson,
-  fetchLearningPath,
+  fetchLearningCatalog,
+  fetchLearningCourse,
+  saveLearningLessonSlide,
   startLearningLesson,
+  type LearningCatalog,
+  type LearningCourseDetail,
+  type LearningCourseModule,
   type LearningLesson,
-  type LearningPath,
 } from "../../services/upshiftApi";
+
+type CourseResponse = {
+  schemaVersion: number;
+  course: LearningCourseDetail;
+  modules: LearningCourseModule[];
+};
+type Screen = "library" | "course" | "reader";
+type LessonSlide =
+  | { kind: "content"; heading: string; body: string; takeaways: string[] }
+  | { kind: "practice"; heading: string; body: string; deliverable: string };
 
 const statusLabel = (status: LearningLesson["progress"]) => {
   if (status === "completed") return "Completed";
@@ -24,68 +44,189 @@ const statusLabel = (status: LearningLesson["progress"]) => {
   return "Not started";
 };
 
+const progressForModules = (modules: LearningCourseModule[]) => {
+  const lessons = modules.flatMap((module) => module.lessons);
+  const completedLessons = lessons.filter((lesson) => lesson.progress === "completed").length;
+  const inProgressLessons = lessons.filter((lesson) => lesson.progress === "in_progress").length;
+  return {
+    totalLessons: lessons.length,
+    completedLessons,
+    inProgressLessons,
+    percentComplete: lessons.length ? Math.round((completedLessons / lessons.length) * 100) : 0,
+    nextLessonId: lessons.find((lesson) => lesson.progress !== "completed")?.id ?? null,
+  };
+};
+
 export const LearnView: React.FC = () => {
   const { currentUser, setAuthModalOpen, navigate } = useQuizare();
-  const [path, setPath] = useState<LearningPath | null>(null);
-  const [selectedId, setSelectedId] = useState("");
+  const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
+  const [courseResponse, setCourseResponse] = useState<CourseResponse | null>(null);
+  const [screen, setScreen] = useState<Screen>("library");
+  const [activeCourseId, setActiveCourseId] = useState("");
+  const [activeLessonId, setActiveLessonId] = useState("");
+  const [slideIndex, setSlideIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [courseLoading, setCourseLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const selectedLesson = useMemo(
-    () => path?.lessons.find((lesson) => lesson.id === selectedId) ?? path?.lessons[0] ?? null,
-    [path, selectedId],
-  );
-
-  const load = useCallback(async () => {
+  const loadCatalog = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const result = await fetchLearningPath();
-      setPath(result);
-      setSelectedId((current) => current && result.lessons.some((lesson) => lesson.id === current)
-        ? current
-        : result.lessons.find((lesson) => lesson.progress !== "completed")?.id ?? result.lessons[0]?.id ?? "");
+      setCatalog(await fetchLearningCatalog());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Your learning path could not be loaded.");
+      setError(err instanceof Error ? err.message : "Your learning library could not be loaded.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    setPath(null);
-    setSelectedId("");
-    if (currentUser) void load();
+    setCatalog(null);
+    setCourseResponse(null);
+    setScreen("library");
+    if (currentUser) void loadCatalog();
     else setLoading(false);
-  }, [currentUser, load]);
+  }, [currentUser, loadCatalog]);
 
-  const updateLesson = async (action: "start" | "complete") => {
-    if (!selectedLesson) return;
+  const activeLesson = useMemo(
+    () => courseResponse?.modules.flatMap((module) => module.lessons).find((lesson) => lesson.id === activeLessonId) ?? null,
+    [courseResponse, activeLessonId],
+  );
+
+  const slides = useMemo<LessonSlide[]>(() => {
+    if (!activeLesson) return [];
+    return [
+      ...activeLesson.sections.map((section) => ({
+        kind: "content" as const,
+        heading: section.heading,
+        body: section.body,
+        takeaways: section.takeaways,
+      })),
+      {
+        kind: "practice" as const,
+        heading: "Put it into practice",
+        body: activeLesson.exercise.prompt,
+        deliverable: activeLesson.exercise.deliverable,
+      },
+    ];
+  }, [activeLesson]);
+
+  const applyLessonUpdate = (updated: LearningLesson) => {
+    setCourseResponse((previous) => {
+      if (!previous) return previous;
+      const modules = previous.modules.map((module) => ({
+        ...module,
+        lessons: module.lessons.map((lesson) => lesson.id === updated.id ? updated : lesson),
+      }));
+      return {
+        ...previous,
+        modules,
+        course: { ...previous.course, progress: progressForModules(modules) },
+      };
+    });
+    setCatalog((previous) => {
+      if (!previous) return previous;
+      const allLessons = courseResponse?.modules.flatMap((module) => module.lessons) ?? [];
+      const lessons = allLessons.map((lesson) => lesson.id === updated.id ? updated : lesson);
+      const completedLessons = lessons.filter((lesson) => lesson.progress === "completed").length;
+      const inProgressLessons = lessons.filter((lesson) => lesson.progress === "in_progress").length;
+      const totalLessons = lessons.length;
+      return {
+        ...previous,
+        courses: previous.courses.map((course) => course.id !== activeCourseId ? course : ({
+          ...course,
+          progress: {
+            totalLessons,
+            completedLessons,
+            inProgressLessons,
+            percentComplete: totalLessons ? Math.round((completedLessons / totalLessons) * 100) : 0,
+            nextLessonId: lessons.find((lesson) => lesson.progress !== "completed")?.id ?? null,
+          },
+        })),
+        summary: {
+          ...previous.summary,
+          completedLessons: previous.courses.reduce((count, course) => count + (
+            course.id === activeCourseId ? completedLessons : course.progress.completedLessons
+          ), 0),
+        },
+      };
+    });
+  };
+
+  const openCourse = async (courseId: string) => {
+    setActiveCourseId(courseId);
+    setCourseLoading(true);
+    setError("");
+    setScreen("course");
+    window.scrollTo({ top: 0, behavior: "instant" });
+    try {
+      setCourseResponse(await fetchLearningCourse(courseId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "This course could not be opened.");
+      setScreen("library");
+    } finally {
+      setCourseLoading(false);
+    }
+  };
+
+  const openLesson = async (lesson: LearningLesson) => {
     setSaving(true);
     setError("");
     try {
-      const updated = action === "start"
-        ? await startLearningLesson(selectedLesson.id)
-        : await completeLearningLesson(selectedLesson.id);
-      setPath((previous) => {
-        if (!previous) return previous;
-        const lessons = previous.lessons.map((lesson) => lesson.id === updated.id ? updated : lesson);
-        return {
-          ...previous,
-          lessons,
-          summary: {
-            total: lessons.length,
-            completed: lessons.filter((lesson) => lesson.progress === "completed").length,
-            inProgress: lessons.filter((lesson) => lesson.progress === "in_progress").length,
-          },
-        };
-      });
+      const readyLesson = lesson.progress === "not_started"
+        ? await startLearningLesson(lesson.id)
+        : lesson;
+      if (readyLesson !== lesson) applyLessonUpdate(readyLesson);
+      setActiveLessonId(lesson.id);
+      setSlideIndex(readyLesson.currentSlideIndex ?? 0);
+      setScreen("reader");
+      window.scrollTo({ top: 0, behavior: "instant" });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Your lesson progress could not be saved.");
+      setError(err instanceof Error ? err.message : "The lesson could not be opened.");
     } finally {
       setSaving(false);
     }
+  };
+
+  const changeSlide = async (nextIndex: number) => {
+    if (!activeLesson || saving || nextIndex < 0 || nextIndex >= slides.length || nextIndex === slideIndex) return;
+    setSaving(true);
+    setError("");
+    try {
+      const updated = await saveLearningLessonSlide(activeLesson.id, nextIndex);
+      applyLessonUpdate(updated);
+      setSlideIndex(updated.currentSlideIndex);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Your slide progress could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const completeCurrentLesson = async () => {
+    if (!activeLesson || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const updated = await completeLearningLesson(activeLesson.id);
+      applyLessonUpdate(updated);
+      setScreen("course");
+      window.scrollTo({ top: 0, behavior: "instant" });
+      void loadCatalog();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Your lesson could not be completed.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const continueCourse = () => {
+    if (!courseResponse) return;
+    const lessons = courseResponse.modules.flatMap((module) => module.lessons);
+    const next = lessons.find((lesson) => lesson.progress !== "completed") ?? lessons[0];
+    if (next) void openLesson(next);
   };
 
   if (!currentUser) {
@@ -94,12 +235,12 @@ export const LearnView: React.FC = () => {
         <header className="max-w-3xl">
           <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · LEARN</p>
           <h1 className="mt-3 type-page-title text-[#172D29] dark:text-white">Learn what moves your work forward.</h1>
-          <p className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">A practical learning path connected to real professional work.</p>
+          <p className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Short, practical courses connected to real professional work.</p>
         </header>
         <section className="mt-8 rounded-2xl border border-neutral-200 bg-white p-6 dark:border-white/10 dark:bg-[#111713]">
           <LockKeyhole className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" aria-hidden="true" />
           <h2 className="mt-3 text-base font-semibold text-[#172D29] dark:text-white">Sign in to save your learning progress</h2>
-          <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Your lesson progress is private to your account and will be there when you return.</p>
+          <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Your course and slide progress is private to your account and will be there when you return.</p>
           <button type="button" onClick={() => setAuthModalOpen(true)} className="mt-5 min-h-11 rounded-xl bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in</button>
         </section>
       </main>
@@ -107,133 +248,255 @@ export const LearnView: React.FC = () => {
   }
 
   return (
-    <main className="mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 sm:py-10">
-      <header className="max-w-3xl">
-        <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · LEARN</p>
-        <h1 className="mt-3 type-page-title text-[#172D29] dark:text-white">Learn what moves your work forward.</h1>
-        <p className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">
-          Five short, practical lessons take you from identifying a real problem to testing an offer responsibly.
-          Your progress is saved to your account.
-        </p>
-      </header>
-
+    <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-6 sm:px-6 sm:pb-12 sm:pt-10">
       {error && (
-        <div role="alert" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300/70 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-950/20 dark:text-rose-200">
+        <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300/70 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-950/20 dark:text-rose-200">
           <span>{error}</span>
-          <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 font-semibold"><RefreshCw className="h-3.5 w-3.5" /> Retry</button>
+          <button type="button" onClick={() => screen === "library" ? void loadCatalog() : activeCourseId ? void openCourse(activeCourseId) : void loadCatalog()} className="inline-flex items-center gap-1.5 font-semibold"><RefreshCw className="h-3.5 w-3.5" /> Retry</button>
         </div>
       )}
 
-      {loading ? (
-        <div className="mt-8 flex min-h-48 items-center justify-center gap-2 text-sm text-neutral-500">
-          <LoaderCircle className="h-4 w-4 animate-spin" /> Loading your learning path…
-        </div>
-      ) : path ? (
+      {screen === "library" && (
         <>
-          <section className="mt-7 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold tracking-wide text-[#8A592A] dark:text-[#F3B76B]">YOUR LEARNING PATH</p>
-                <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{path.summary.completed} of {path.summary.total} lessons completed</p>
-              </div>
-              <p className="text-sm font-semibold tabular-nums text-[#172D29] dark:text-white">{Math.round((path.summary.completed / Math.max(path.summary.total, 1)) * 100)}%</p>
-            </div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10">
-              <div className="h-full rounded-full bg-[#B77A3E] transition-all" style={{ width: `${(path.summary.completed / Math.max(path.summary.total, 1)) * 100}%` }} />
-            </div>
-          </section>
+          <header className="max-w-3xl">
+            <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · LEARN</p>
+            <h1 className="mt-2 type-page-title text-[#172D29] dark:text-white">Your learning library.</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">Practical courses to help you build capability and move meaningful work forward.</p>
+          </header>
 
-          <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(280px,0.72fr)_minmax(0,1.55fr)]">
-            <nav aria-label="Learning lessons" className="rounded-2xl border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-[#111713]">
-              <div className="px-3 pb-2 pt-1 text-xs font-semibold text-neutral-500 dark:text-neutral-400">COURSE CONTENT</div>
-              <ol className="space-y-1">
-                {path.lessons.map((lesson, index) => {
-                  const active = selectedLesson?.id === lesson.id;
-                  return (
-                    <li key={lesson.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(lesson.id)}
-                        aria-current={active ? "step" : undefined}
-                        className={`flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition ${active ? "bg-[#F5F0E8] dark:bg-[#F3B76B]/10" : "hover:bg-neutral-50 dark:hover:bg-white/5"}`}
-                      >
-                        <span className="mt-0.5 shrink-0 text-neutral-500 dark:text-neutral-400">
-                          {lesson.progress === "completed" ? <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> : <Circle className={`h-4 w-4 ${active ? "text-[#9A672F]" : ""}`} />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-xs font-medium text-neutral-500 dark:text-neutral-400">LESSON {index + 1}</span>
-                          <span className={`mt-0.5 block text-sm font-semibold leading-5 ${active ? "text-[#172D29] dark:text-white" : "text-neutral-700 dark:text-neutral-200"}`}>{lesson.title}</span>
-                          <span className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">{statusLabel(lesson.progress)} · {lesson.estimatedMinutes} min</span>
-                        </span>
+          {loading ? (
+            <div className="mt-8 flex min-h-48 items-center justify-center gap-2 text-sm text-neutral-500">
+              <LoaderCircle className="h-4 w-4 animate-spin" /> Loading your learning library…
+            </div>
+          ) : catalog?.courses.length ? (
+            <section className="mt-7">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Courses to explore</h2>
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">{catalog.summary.publishedCourses} published</span>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {catalog.courses.map((course) => (
+                  <article key={course.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#111713]">
+                    <div className="h-1.5 bg-gradient-to-r from-[#B77A3E] via-[#E2B77E] to-[#355A4A]" />
+                    <div className="p-5 sm:p-6">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="rounded-full bg-[#F5F0E8] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">{course.level}</span>
+                        <span className="text-xs text-neutral-500 dark:text-neutral-400">{course.estimatedMinutes} min</span>
+                      </div>
+                      <h2 className="mt-4 text-lg font-semibold leading-6 tracking-tight text-[#172D29] dark:text-white">{course.title}</h2>
+                      <p className="mt-2 line-clamp-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{course.summary}</p>
+                      <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-xs text-neutral-500 dark:text-neutral-400">
+                        <span className="inline-flex items-center gap-1.5"><BookOpen className="h-3.5 w-3.5" /> {course.lessonCount} lessons</span>
+                        <span className="inline-flex items-center gap-1.5"><GraduationCap className="h-3.5 w-3.5" /> {course.moduleCount} modules</span>
+                      </div>
+                      <div className="mt-5">
+                        <div className="mb-2 flex justify-between text-xs">
+                          <span className="text-neutral-500 dark:text-neutral-400">{course.progress.completedLessons} of {course.progress.totalLessons} completed</span>
+                          <span className="font-semibold tabular-nums text-[#172D29] dark:text-white">{course.progress.percentComplete}%</span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10">
+                          <div className="h-full rounded-full bg-[#B77A3E]" style={{ width: course.progress.percentComplete + "%" }} />
+                        </div>
+                      </div>
+                      <button type="button" onClick={() => void openCourse(course.id)} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#25433B] dark:bg-[#F3B76B] dark:text-[#172D29] dark:hover:bg-[#F6C98F]">
+                        {course.progress.completedLessons ? "Continue course" : "Explore course"} <ArrowRight className="h-4 w-4" />
                       </button>
-                    </li>
-                  );
-                })}
-              </ol>
-              <div className="mt-3 border-t border-neutral-100 px-3 pt-3 dark:border-white/10">
-                <button type="button" onClick={() => navigate("build")} className="inline-flex items-center gap-2 text-xs font-semibold text-[#8A592A] hover:underline dark:text-[#F3B76B]">
-                  Connect learning to your Build workspace <ArrowRight className="h-3.5 w-3.5" />
-                </button>
+                    </div>
+                  </article>
+                ))}
               </div>
-            </nav>
+            </section>
+          ) : (
+            <div className="mt-8 rounded-2xl border border-dashed border-neutral-300 p-8 text-center dark:border-white/15">
+              <BookOpen className="mx-auto h-6 w-6 text-neutral-400" />
+              <h2 className="mt-3 text-base font-semibold text-[#172D29] dark:text-white">Your library is being prepared</h2>
+              <p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Published courses will appear here as they become available.</p>
+            </div>
+          )}
+        </>
+      )}
 
-            {selectedLesson && (
-              <article className="min-w-0 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-7">
-                <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-500 dark:text-neutral-400">
-                  <span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" /> {selectedLesson.estimatedMinutes} min</span>
-                  <span>·</span>
-                  <span>{statusLabel(selectedLesson.progress)}</span>
+      {screen === "course" && (
+        <div className="mx-auto max-w-[920px]">
+          <button type="button" onClick={() => { setScreen("library"); window.scrollTo({ top: 0, behavior: "instant" }); }} className="mb-5 inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 transition hover:text-[#172D29] dark:text-neutral-400 dark:hover:text-white">
+            <ArrowLeft className="h-4 w-4" /> Learning library
+          </button>
+          {courseLoading || !courseResponse ? (
+            <div className="flex min-h-56 items-center justify-center gap-2 text-sm text-neutral-500"><LoaderCircle className="h-4 w-4 animate-spin" /> Loading course overview…</div>
+          ) : (
+            <>
+              <section className="overflow-hidden rounded-2xl border border-[#2B3A30] bg-gradient-to-br from-[#17251D] to-[#101713] p-5 text-white sm:p-7">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#F3B76B]">Course overview · {courseResponse.course.level}</span>
+                  <span className="inline-flex items-center gap-1.5 text-xs text-white/65"><Clock3 className="h-3.5 w-3.5" /> {courseResponse.course.estimatedMinutes} min</span>
                 </div>
-                <h2 className="mt-3 text-xl font-semibold leading-7 text-[#172D29] dark:text-white">{selectedLesson.title}</h2>
-                <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{selectedLesson.summary}</p>
-                <div className="mt-5 rounded-xl bg-[#F7F8F6] p-4 dark:bg-[#0C120F]">
-                  <p className="text-xs font-semibold text-[#8A592A] dark:text-[#F3B76B]">WHAT YOU WILL BE ABLE TO DO</p>
-                  <p className="mt-1.5 text-sm leading-6 text-neutral-700 dark:text-neutral-200">{selectedLesson.objective}</p>
+                <h1 className="mt-3 max-w-2xl text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{courseResponse.course.title}</h1>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">{courseResponse.course.summary}</p>
+                <div className="mt-5 flex flex-wrap gap-4 text-xs text-white/70">
+                  <span>{courseResponse.course.progress.totalLessons} lessons</span>
+                  <span>{courseResponse.modules.length} modules</span>
+                  <span>{courseResponse.course.progress.completedLessons} completed</span>
                 </div>
+                <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/15">
+                  <div className="h-full rounded-full bg-[#F3B76B]" style={{ width: courseResponse.course.progress.percentComplete + "%" }} />
+                </div>
+              </section>
 
-                <div className="mt-6 space-y-6">
-                  {selectedLesson.sections.map((section) => (
-                    <section key={section.heading}>
-                      <h3 className="text-sm font-semibold text-[#172D29] dark:text-white">{section.heading}</h3>
-                      <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-300">{section.body}</p>
-                      <ul className="mt-3 space-y-2">
-                        {section.takeaways.map((takeaway) => (
-                          <li key={takeaway} className="flex gap-2 text-sm leading-5 text-neutral-600 dark:text-neutral-300">
-                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#9A672F] dark:text-[#F3B76B]" /> {takeaway}
+              <section className="mt-5 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#A66C32] dark:text-[#F3B76B]" />
+                  <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">What you will be able to do</h2>
+                </div>
+                <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {courseResponse.course.outcomes.map((outcome) => (
+                    <li key={outcome} className="flex gap-2 text-sm leading-5 text-neutral-600 dark:text-neutral-300">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#9A672F] dark:text-[#F3B76B]" /> {outcome}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <section className="mt-7">
+                <div className="mb-3 flex items-end justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A672F] dark:text-[#F3B76B]">Your study plan</p>
+                    <h2 className="mt-1 text-lg font-semibold text-[#172D29] dark:text-white">Course lessons</h2>
+                  </div>
+                  <span className="text-xs text-neutral-500 dark:text-neutral-400">{courseResponse.course.progress.completedLessons}/{courseResponse.course.progress.totalLessons} complete</span>
+                </div>
+                <div className="space-y-4">
+                  {courseResponse.modules.map((module, moduleIndex) => (
+                    <section key={module.id} className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713] sm:p-5">
+                      <div className="mb-3 flex items-start gap-3">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#F5F0E8] text-xs font-bold text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">{String(moduleIndex + 1).padStart(2, "0")}</span>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-semibold text-[#172D29] dark:text-white">{module.title}</h3>
+                          <p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">{module.purpose}</p>
+                        </div>
+                      </div>
+                      <ol className="space-y-1">
+                        {module.lessons.map((lesson, lessonIndex) => (
+                          <li key={lesson.id}>
+                            <button type="button" disabled={saving} onClick={() => void openLesson(lesson)} className="flex min-h-[66px] w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition hover:border-neutral-200 hover:bg-neutral-50 disabled:opacity-60 dark:hover:border-white/10 dark:hover:bg-white/5">
+                              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-neutral-200 text-[11px] font-semibold text-neutral-500 dark:border-white/15 dark:text-neutral-400">
+                                {lesson.progress === "completed" ? <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> : String(lessonIndex + 1).padStart(2, "0")}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-semibold leading-5 text-[#172D29] dark:text-white">{lesson.title}</span>
+                                <span className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">{statusLabel(lesson.progress)} · {lesson.estimatedMinutes} min</span>
+                              </span>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />
+                            </button>
                           </li>
                         ))}
-                      </ul>
+                      </ol>
                     </section>
                   ))}
                 </div>
+              </section>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7F8F6] p-4 dark:bg-[#111713]">
+                <p className="text-xs leading-5 text-neutral-600 dark:text-neutral-400">Pick up where you left off. Your lesson and slide progress follows your account.</p>
+                <button type="button" onClick={continueCourse} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">
+                  {courseResponse.course.progress.completedLessons === courseResponse.course.progress.totalLessons ? "Review lessons" : "Continue learning"} <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
-                <section className="mt-7 rounded-xl border border-[#D9C8B2] p-4 dark:border-[#F3B76B]/20">
-                  <p className="text-xs font-semibold text-[#8A592A] dark:text-[#F3B76B]">PUT IT INTO PRACTICE</p>
-                  <p className="mt-2 text-sm leading-6 text-neutral-700 dark:text-neutral-200">{selectedLesson.exercise.prompt}</p>
-                  <p className="mt-3 text-xs text-neutral-500 dark:text-neutral-400">Your deliverable: {selectedLesson.exercise.deliverable}</p>
-                </section>
+      {screen === "reader" && activeLesson && (
+        <div className="mx-auto max-w-[780px]">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <button type="button" onClick={() => { setScreen("course"); window.scrollTo({ top: 0, behavior: "instant" }); }} className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#172D29] dark:border-white/10 dark:bg-[#111713] dark:text-white">
+              <ArrowLeft className="h-3.5 w-3.5" /> Course overview
+            </button>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400">Lesson {courseResponse?.modules.flatMap((module) => module.lessons).findIndex((lesson) => lesson.id === activeLesson.id) + 1} of {courseResponse?.course.progress.totalLessons}</span>
+          </div>
 
-                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-5 dark:border-white/10">
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                    {selectedLesson.progress === "completed" ? "You have completed this lesson." : "Progress is saved as you work through the path."}
-                  </p>
-                  {selectedLesson.progress === "not_started" ? (
-                    <button type="button" disabled={saving} onClick={() => void updateLesson("start")} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 dark:bg-[#F3B76B] dark:text-[#172D29]">
-                      {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <BookOpenCheck className="h-4 w-4" />} Start lesson
-                    </button>
-                  ) : selectedLesson.progress === "in_progress" ? (
-                    <button type="button" disabled={saving} onClick={() => void updateLesson("complete")} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 dark:bg-[#F3B76B] dark:text-[#172D29]">
-                      {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Mark as complete
-                    </button>
-                  ) : (
-                    <span className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" /> Completed</span>
-                  )}
+          <div className="mb-5">
+            <div className="mb-2 flex items-center justify-between text-xs text-neutral-500 dark:text-neutral-400">
+              <span>Course progress</span>
+              <span className="font-semibold tabular-nums text-[#172D29] dark:text-white">{courseResponse?.course.progress.percentComplete ?? 0}%</span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10">
+              <div className="h-full rounded-full bg-[#B77A3E]" style={{ width: (courseResponse?.course.progress.percentComplete ?? 0) + "%" }} />
+            </div>
+          </div>
+
+          <header className="rounded-2xl border border-neutral-200 bg-white px-5 py-4 dark:border-white/10 dark:bg-[#111713] sm:px-6">
+            <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#9A672F] dark:text-[#F3B76B]">
+              <span>{activeLesson.estimatedMinutes} min lesson</span><span aria-hidden="true">·</span><span>{statusLabel(activeLesson.progress)}</span>
+            </div>
+            <h1 className="mt-2 text-xl font-semibold leading-tight tracking-tight text-[#172D29] dark:text-white sm:text-2xl">{activeLesson.title}</h1>
+            <p className="mt-1.5 text-sm leading-5 text-neutral-600 dark:text-neutral-400">{activeLesson.summary}</p>
+            <p className="mt-2 border-l-2 border-[#B77A3E] pl-3 text-xs leading-5 text-neutral-600 dark:text-neutral-300"><span className="font-semibold text-[#172D29] dark:text-white">By the end:</span> {activeLesson.objective}</p>
+          </header>
+
+          <div className="mt-4 flex items-center justify-between gap-3">
+            <p className="text-xs font-semibold text-[#172D29] dark:text-white">Lesson slides</p>
+            <span className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">Slide {slideIndex + 1} of {slides.length}</span>
+          </div>
+          <div className="mt-2 flex gap-1.5" aria-label="Slide progress">
+            {slides.map((slide, index) => (
+              <span key={slide.heading} className={'h-1 flex-1 rounded-full ' + (index <= slideIndex ? 'bg-[#B77A3E]' : 'bg-neutral-200 dark:bg-white/10')} />
+            ))}
+          </div>
+
+          <article className="mt-4 min-h-[42vh] rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:min-h-[360px] sm:p-7" aria-live="polite">
+            {slides[slideIndex]?.kind === "content" ? (
+              <>
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A672F] dark:text-[#F3B76B]">KEY IDEA · {String(slideIndex + 1).padStart(2, "0")}</p>
+                <h2 className="mt-3 text-lg font-semibold leading-6 text-[#172D29] dark:text-white sm:text-xl">{slides[slideIndex].heading}</h2>
+                <p className="mt-3 text-sm leading-7 text-neutral-700 dark:text-neutral-200">{slides[slideIndex].body}</p>
+                <ul className="mt-5 space-y-3 border-t border-neutral-100 pt-4 dark:border-white/10">
+                  {slides[slideIndex].takeaways.map((takeaway) => (
+                    <li key={takeaway} className="flex gap-2.5 text-sm leading-6 text-neutral-600 dark:text-neutral-300">
+                      <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[#9A672F] dark:text-[#F3B76B]" /> {takeaway}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : slides[slideIndex]?.kind === "practice" ? (
+              <>
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A672F] dark:text-[#F3B76B]">YOUR TURN · FINAL SLIDE</p>
+                <h2 className="mt-3 text-lg font-semibold leading-6 text-[#172D29] dark:text-white sm:text-xl">Put it into practice</h2>
+                <p className="mt-3 text-sm leading-7 text-neutral-700 dark:text-neutral-200">{slides[slideIndex].body}</p>
+                <div className="mt-6 rounded-xl bg-[#F7F8F6] p-4 dark:bg-[#0C120F]">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8A592A] dark:text-[#F3B76B]">Your deliverable</p>
+                  <p className="mt-2 text-sm leading-6 text-neutral-700 dark:text-neutral-200">{slides[slideIndex].deliverable}</p>
                 </div>
-              </article>
+                <p className="mt-5 text-xs leading-5 text-neutral-500 dark:text-neutral-400">You can return to this lesson at any time. Completing it records learning progress, not proof of mastery.</p>
+              </>
+            ) : (
+              <div className="flex min-h-[30vh] items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-neutral-400" /></div>
+            )}
+          </article>
+        </div>
+      )}
+
+      {screen === "reader" && activeLesson && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur-xl dark:border-white/10 dark:bg-[#090A0D]/95 sm:static sm:mx-auto sm:mt-5 sm:max-w-[780px] sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+          <div className="mx-auto flex max-w-[780px] items-center gap-2">
+            <button type="button" disabled={saving || slideIndex === 0} onClick={() => void changeSlide(slideIndex - 1)} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-neutral-200 px-3 text-xs font-semibold text-[#172D29] disabled:opacity-40 dark:border-white/10 dark:text-white">
+              <ChevronLeft className="h-4 w-4" /><span className="hidden xs:inline">Previous</span>
+            </button>
+            {slideIndex < slides.length - 1 ? (
+              <button type="button" disabled={saving} onClick={() => void changeSlide(slideIndex + 1)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-sm font-semibold text-white disabled:opacity-60 dark:bg-[#F3B76B] dark:text-[#172D29]">
+                {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null} Next slide <ChevronRight className="h-4 w-4" />
+              </button>
+            ) : activeLesson.progress === "completed" ? (
+              <button type="button" onClick={() => setScreen("course")} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">
+                Back to course <ArrowRight className="h-4 w-4" />
+              </button>
+            ) : (
+              <button type="button" disabled={saving} onClick={() => void completeCurrentLesson()} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-sm font-semibold text-white disabled:opacity-60 dark:bg-[#F3B76B] dark:text-[#172D29]">
+                {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Complete lesson
+              </button>
             )}
           </div>
-        </>
-      ) : null}
+        </div>
+      )}
     </main>
   );
 };
