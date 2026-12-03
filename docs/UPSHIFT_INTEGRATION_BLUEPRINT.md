@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.27  
+**Version:** 1.8.28  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3512,3 +3512,17 @@ This is a presentation-state correction only. It does not change authentication,
 Removed the entire `What you will be able to do` outcomes panel from the Learn course overview. The section consumed substantial vertical space on mobile and pushed the actual study plan and lesson list farther down the page. It is removed rather than collapsed, shortened or moved elsewhere. Course title, summary, audience, duration, progress and module/lesson navigation remain intact. The now-unused Sparkles icon import was removed; CheckCircle2 remains because it is still used for lesson completion states.
 
 **Acceptance:** Course overview proceeds from the compact course header directly into the study plan and lesson list, with no outcomes panel rendered at any viewport size.
+
+
+### 32.32 Lesson reader introduction modal and scoped progress display — 3 December 2026
+
+**Status:** Implemented on `main`; CI verification pending.
+
+The lesson reader now has a cleaner entry sequence and less duplicated course-level chrome.
+
+1. **Course progress is scoped to the course surfaces.** Removed the course progress percentage/range bar from the lesson reader only. The course overview and learning library retain their existing progress indicators and calculations. This is a presentation-only change; persisted completion and slide progress are untouched.
+2. **Lesson details are an introductory modal.** Opening a lesson presents a dark, gold-accented, mobile-first modal containing the lesson duration, current status, title, concise summary and learning objective. The learner explicitly chooses **Start lesson** before entering the slides. The modal is an accessible dialog with a labelled title/description and focused primary action.
+3. **The reader is focused on learning content.** After Start lesson, the modal closes and the reader shows the slide counter, slide progress track, slide content and existing navigation controls. The former inline lesson details header is removed from the reader, so it no longer consumes reading space.
+4. **Resume behavior is preserved.** Reopening an in-progress lesson shows the introduction modal again, then resumes at the saved slide after Start lesson. The intro is not shown when moving between slides. Existing lesson start, slide save, completion and owner-scoped persistence flows remain unchanged.
+
+Browser coverage now checks the intro dialog and objective, Start lesson transition, absence of the course progress bar within the reader, and intro → resume at the persisted slide. Course/library progress display must remain present in their own views.
