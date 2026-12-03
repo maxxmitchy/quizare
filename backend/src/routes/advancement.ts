@@ -404,7 +404,15 @@ advancementRouter.get("/portfolio", async (req, res, next) => {
         evidence: item.completionEvidenceRefs,
       })),
       competitionResults, peerReviews, evidence,
-      sharing: { enabled: false, reason: "Portfolio sharing remains disabled until granular visibility controls and owner-managed consent settings are complete." },
+      visibility: profile?.sharing?.visibility ?? "private",
+      sharing: {
+        enabled: (profile?.sharing?.visibility ?? "private") === "public",
+        visibility: profile?.sharing?.visibility ?? "private",
+        fields: profile?.sharing?.fields ?? DEFAULT_PROFESSIONAL_PROFILE_SHARING.fields,
+        reason: (profile?.sharing?.visibility ?? "private") === "public"
+          ? "Your professional profile is public. Only the sections you selected are exposed."
+          : "Your professional profile is private. Choose the sections you want to share, then make it public when you are ready.",
+      },
     });
   } catch (error) {
     return next(error);
