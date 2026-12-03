@@ -3230,3 +3230,8 @@ Account export adds an allowlisted Learn progress projection. The read-only acco
 The path is authored and fixed, not personalised by AI. Completion is self-reported and is not proof of mastery or independently verified capability. No Coach, external outreach, publishing, payment or other consequential action is introduced. The responsive browser journey verifies start, reload, completion, reload and persisted owner-scoped progress.
 
 **Verification boundary:** run exact-head full CI and Quality Gate after the focused PR is opened. Do not treat the previous green mainline run as validation of this increment. Keep historical PR #3 and PR #14 unmerged until their unique changes are either superseded or separately reconciled.
+
+
+### 32.18 PR #15 browser-test correction — 3 December 2026
+
+The first full CI run for persisted Learn passed the TypeScript, unit, security and build job (and the separate Quality Gate), but the Playwright job reported three failures in the new authenticated Learn journey. All three failures had the same cause: `e2e/upshift-learning.spec.ts` called `randomUUID()` without importing it from `node:crypto`. The remaining 55 browser tests passed (2 skipped). The test file now imports `randomUUID` explicitly. This was a test-fixture runtime error; it did not demonstrate a failure in the persisted Learn application flow. Full CI and Quality Gate must be rerun against the corrected head before merge.
