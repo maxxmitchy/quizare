@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, BadgeCheck, BriefcaseBusiness, ExternalLink, MessageSquareText } from "lucide-react";
+import { ArrowLeft, BadgeCheck, BriefcaseBusiness, ExternalLink } from "lucide-react";
 import { quizareApiBaseUrl } from "../../services/firebase";
 
 type PublicProfile = {
