@@ -74,6 +74,8 @@ async function cleanup(): Promise<void> {
       await deleteOwnedRecords(collectionName, uid).catch(() => {});
     }
     await adminDb.collection("advancement_profiles").doc(uid).delete().catch(() => {});
+    const resultDocs = await adminDb.collection("quiz_results").where("userId", "==", uid).get();
+    for (const resultDoc of resultDocs.docs) await resultDoc.ref.delete().catch(() => {});
     await adminDb.collection("users").doc(uid).delete().catch(() => {});
     await adminAuth.deleteUser(uid).catch(() => {});
   }
@@ -424,6 +426,12 @@ test("UPSHIFT Advancement API enforces ownership, goal concurrency, plan approva
   await adminDb.collection("leaderboards").doc(quizId).set({
     id: quizId, quizId, status: "FINALIZED",
     entries: [{ userId: owner.uid, completionStatus: "VERIFIED", rank: 4 }],
+  });
+  // Portfolio projection reads the canonical finalized participant result record,
+  // not the leaderboard aggregate used by the trusted linking transaction.
+  await adminDb.collection("quiz_results").doc(`${quizId}_${owner.uid}`).set({
+    quizId, userId: owner.uid, completionStatus: "VERIFIED", finalized: true,
+    quizTitle: "Verified portfolio competition", score: 86, rank: 4, completedAtMs: Date.now(),
   });
   const linkedCompetition = await request(app)
     .post(`/v1/advancement/actions/${challengeActionRef.id}/complete-competition/${quizId}`)
