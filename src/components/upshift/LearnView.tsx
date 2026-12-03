@@ -590,6 +590,11 @@ export const LearnView: React.FC = () => {
                                 </span>
                                 {isLocked ? <LockKeyhole className="h-4 w-4 shrink-0 text-neutral-400" /> : <ChevronRight className="h-4 w-4 shrink-0 text-neutral-400" />}
                               </button>
+                              {lesson.progress === "completed" && !isLocked && (
+                                <div className="mb-2 ml-11">
+                                  <button type="button" onClick={() => void openLessonFeedback(lesson.id)} className="text-[10px] font-semibold text-[#8A592A] hover:underline dark:text-[#F3B76B]">Share lesson feedback</button>
+                                </div>
+                              )}
                             </li>
                           );
                         })}
@@ -597,6 +602,47 @@ export const LearnView: React.FC = () => {
                     </section>
                   ))}
                 </div>
+                {feedbackLessonId && (
+                  <form onSubmit={(event) => void saveLessonFeedback(event)} className="mt-4 rounded-2xl border border-[#D69B52]/30 bg-[#FBF8F3] p-4 dark:border-[#F3B76B]/20 dark:bg-[#1A211C]">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-semibold text-[#172D29] dark:text-white">How useful was this lesson?</h3>
+                        <p className="mt-1 text-[11px] text-neutral-500">{courseLessons.find((lesson) => lesson.id === feedbackLessonId)?.title}</p>
+                      </div>
+                      <button type="button" onClick={() => setFeedbackLessonId("")} className="text-[11px] font-medium text-neutral-500 hover:text-neutral-800 dark:hover:text-white">Close</button>
+                    </div>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <label className="text-[11px] font-medium text-neutral-700 dark:text-neutral-200">Rating
+                        <select value={feedbackRating} onChange={(event) => setFeedbackRating(Number(event.target.value) as 1 | 2 | 3 | 4 | 5)} className="mt-1 block min-h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs dark:border-white/15 dark:bg-[#0B100D]">
+                          <option value={5}>5 · Excellent</option><option value={4}>4 · Good</option><option value={3}>3 · Fair</option><option value={2}>2 · Limited</option><option value={1}>1 · Not useful</option>
+                        </select>
+                      </label>
+                      <label className="text-[11px] font-medium text-neutral-700 dark:text-neutral-200">How useful was it?
+                        <select value={feedbackUsefulness} onChange={(event) => setFeedbackUsefulness(event.target.value as LearningFeedbackInput["usefulness"])} className="mt-1 block min-h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs dark:border-white/15 dark:bg-[#0B100D]">
+                          <option value="very_useful">Very useful</option><option value="somewhat_useful">Somewhat useful</option><option value="not_useful">Not useful</option>
+                        </select>
+                      </label>
+                      <label className="text-[11px] font-medium text-neutral-700 dark:text-neutral-200">Confidence after this lesson
+                        <select value={feedbackConfidence} onChange={(event) => setFeedbackConfidence(event.target.value as LearningFeedbackInput["confidenceChange"])} className="mt-1 block min-h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs dark:border-white/15 dark:bg-[#0B100D]">
+                          <option value="more_confident">More confident</option><option value="unchanged">About the same</option><option value="less_confident">Less confident</option>
+                        </select>
+                      </label>
+                      <label className="text-[11px] font-medium text-neutral-700 dark:text-neutral-200">What would help next?
+                        <select value={feedbackNextNeed} onChange={(event) => setFeedbackNextNeed(event.target.value as LearningFeedbackInput["nextNeed"])} className="mt-1 block min-h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs dark:border-white/15 dark:bg-[#0B100D]">
+                          <option value="no_follow_up">Nothing else</option><option value="more_examples">More practical examples</option><option value="deeper_detail">More depth</option><option value="different_topic">A different topic</option>
+                        </select>
+                      </label>
+                    </div>
+                    <label className="mt-3 block text-[11px] font-medium text-neutral-700 dark:text-neutral-200">Anything else? (optional)
+                      <textarea value={feedbackComment} onChange={(event) => setFeedbackComment(event.target.value)} maxLength={1200} rows={3} className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-xs dark:border-white/15 dark:bg-[#0B100D]" placeholder="What worked, what was unclear, or what would improve this lesson?" />
+                    </label>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-[10px] text-neutral-500">Your feedback is private to your account. It may be used in aggregated content-improvement reporting.</p>
+                      <button type="submit" disabled={feedbackSaving} className="min-h-9 rounded-lg bg-[#172D29] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{feedbackSaving ? "Saving…" : "Save feedback"}</button>
+                    </div>
+                  </form>
+                )}
+                {feedbackMessage && <p role="status" className="mt-3 text-xs text-neutral-600 dark:text-neutral-300">{feedbackMessage}</p>}
               </section>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7F8F6] p-4 dark:bg-[#111713]">
                 <p className="text-xs leading-5 text-neutral-600 dark:text-neutral-400">Pick up where you left off. Your lesson and slide progress follows your account.</p>
