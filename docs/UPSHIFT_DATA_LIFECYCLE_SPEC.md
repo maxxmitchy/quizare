@@ -479,3 +479,12 @@ R2 credentials must be bucket-scoped and stored only in server-side secrets. The
 Changing UPSHIFT_STORAGE_PROVIDER does not migrate existing objects. Any future provider migration must copy objects, verify byte size and SHA-256, update provider metadata transactionally, retain rollback/reconciliation capability, and only then retire the source object. Account export and deletion inventory must include both object metadata and provider-side objects/retention state.
 
 This increment defines the provider contract and validates configuration; provider adapters, object lifecycle routes, integration tests, bucket policies, IAM/credential verification and production rollout remain outstanding. Account deletion remains disabled.
+
+
+### 11.13 Firebase Admin private object storage adapter
+
+The backend Firebase adapter implements the provider-neutral private object interface using server-side Firebase Admin bucket operations. It validates the owner-scoped object key on every read, write, metadata lookup and delete; streams writes and reads; stores content type and server-supplied metadata; checks persisted byte length, content type and checksum metadata after write; removes an object when persisted metadata does not match; and treats missing-object deletion as idempotent.
+
+The API remains responsible for computing the content SHA-256 digest while enforcing the upload byte limit, persisting file lifecycle metadata, authorising the owner, and exposing only authenticated streaming endpoints. A checksum value supplied by a client must never be trusted as proof of content integrity. No browser upload/download grant or public object URL is created by this adapter.
+
+Cloudflare R2 remains a configured provider option only; its adapter and parity tests are not complete. No production provider switch or object migration is authorised by this implementation.
