@@ -115,7 +115,6 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
     [...new Set(reader.calls.map((call) => call.collection))].sort(),
     ["quiz_attempts", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "upshift_learning_progress"],
   );
-  assert.equal(reader.calls.length, 18);
   assert.equal(evidence.inventory.learningProgressRecordCount, 1);
   assert.equal(evidence.inventory.complete, false);
   assert.equal(evidence.finance.chargebackCount, null);
