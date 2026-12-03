@@ -543,3 +543,14 @@ The anonymous public projection is generated server-side from the handle registr
 Public visibility is checked on every request; private or suspended accounts return the same not-found response. Responses are non-cacheable (`private, no-store`) so a visibility revocation applies on the next request. The profile settings are included in account export schema version 5 through an explicit nested field allowlist. No new collection is introduced, so the deletion-preflight inventory does not gain a separate collection count. Account deletion execution remains disabled.
 
 The public profile is a presentation of selected owner-provided and platform-recorded information, not a professional licence, qualification, regulated standing, external credential verification or accredited CPD record. Custom/unlisted links, external credential checks, endorsements and capability appeals remain outside this increment. CI #1590 and Quality Gate #2062 passed on `85cc250dbf8411ae968d43560e910378600fc4f5`, including emulator privacy/revocation tests and the public-profile browser journey across desktop, tablet and mobile.
+
+
+### 11.19 Learner feedback lifecycle and account export schema 6
+
+Lesson feedback is stored as a nested field on the authenticated owner's existing `upshift_learning_progress/{uid}_{lessonId}` record. It is accepted only after the same owner has completed that exact lesson. The API validates rating (1–5), usefulness, confidence change, next-support preference and optional comment (maximum 1,200 characters). Unknown fields and client-supplied identity/timestamps are rejected. The learner may revise their feedback; the server preserves `createdAtMs` and updates `updatedAtMs`.
+
+Feedback is not included in the public learning path or other learner-facing progress projections. GET/POST endpoints require Firebase authentication and the record is addressed only through the authenticated UID and exact lesson ID. Because feedback is embedded in the existing progress document, current progress deletion inventory also covers it; no new collection or composite index is introduced.
+
+Account export schema version 6 includes an explicit nested allowlist for rating, usefulness, confidence change, next-support preference, comment and timestamps. UID and arbitrary fields are excluded. Account deletion remains disabled pending the wider deletion execution and retention controls.
+
+Recommendations are computed from the owner's published-course progress, profile interests/ambitions and latest lesson follow-up preference. They return a small list of published course IDs, authored reasons and signals. They do not alter course access, progress, profile data or user plans. Editorial feedback aggregation is not enabled; lesson feedback remains private to the learner until a separately governed editor reporting capability is implemented.
