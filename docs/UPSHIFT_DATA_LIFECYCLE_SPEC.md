@@ -497,3 +497,20 @@ The private object storage factory selects either the Firebase Admin adapter or 
 The storage adapter accepts a SHA-256 digest computed by the trusted API. The API must compute the digest from the actual stream, not trust a client-provided digest, and must compare persisted object size, content type and checksum metadata before marking a file available. R2 tests use an injected transport and test credentials only; no real bucket is accessed in CI.
 
 The adapters do not yet provide authenticated upload intent/finalize/download/delete routes or persisted artifact-file lifecycle records. Those remain required before attachment functionality is exposed. The R2 bucket must be private with least-privilege bucket-scoped credentials. No provider switch or object migration is implied.
+
+
+### 11.15 Authenticated private artifact file lifecycle
+
+The `upshift_artifact_files` collection stores server-authoritative attachment metadata, keyed by an opaque file ID and owned by `ownerUid`. Each record binds one file to one owner-owned opportunity and one owner-owned sample artifact. The provider object key is derived by the backend and remains private; it is excluded from account export projections.
+
+The authenticated API supports:
+- Listing the owner's attachment metadata for an exact opportunity/artifact pair.
+- Uploading raw bytes with a 20 MiB request ceiling, MIME allowlist, filename sanitisation, binary signature or UTF-8 text validation, and server-computed SHA-256.
+- Creating an `upload_pending` record before storage write, then marking it `available` only after persisted provider metadata matches actual byte length, declared content type and server-computed checksum.
+- Marking failed uploads rejected and attempting cleanup. If cleanup cannot be confirmed, retain the rejected record for reconciliation rather than pretending the object was removed.
+- Owner-only downloads with a fresh provider metadata check and attachment-only response disposition, `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
+- Deletion through a `deleting` tombstone, idempotent provider deletion and final `deleted` state. A failed provider deletion leaves the tombstone available for retry.
+
+Browser Firestore read/write access to `upshift_artifact_files` is denied; all metadata and object operations are API-mediated. Account export schema version 4 includes allowlisted file metadata (not provider object paths or credentials). Deletion preflight counts records by authoritative `ownerUid`. Actual account deletion remains disabled and must later reconcile both Firestore metadata and provider objects, including backup and orphan-object behaviour.
+
+No attachment access is implicitly granted to peer reviewers. The current upload endpoint uses a bounded in-memory body; do not increase the request ceiling without a streaming/resumable design and matching resource controls. Malware scanning, operational orphan reconciliation, production bucket/IAM checks, UI journeys and live provider verification remain release gates.
