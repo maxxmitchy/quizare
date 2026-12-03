@@ -10,7 +10,6 @@ const key = "upshift/private/owner_1/opp_1/artifact_1/file_1";
 const checksum = Buffer.from("verified-checksum").toString("base64");
 
 function fakeBucket(options: { mismatch?: boolean; missing?: boolean } = {}) {
-  let metadata: Record<string, unknown> | undefined;
   let deleted = false;
   const file = {
     createWriteStream: (_options: unknown) => new Writable({
@@ -25,13 +24,13 @@ function fakeBucket(options: { mismatch?: boolean; missing?: boolean } = {}) {
         contentType: "application/pdf",
         etag: "etag-1",
         generation: "generation-1",
-        metadata: metadata ?? { checksumSha256: checksum, ownerUid: "owner_1" },
-      }];
+        metadata: { checksumSha256: checksum, ownerUid: "owner_1" },
+      }] as [{ size: string; contentType: string; etag: string; generation: string; metadata: Record<string, string> }];
     },
     delete: async () => { deleted = true; },
   };
   const bucket: FirebaseStorageBucket = { file: () => file };
-  return { bucket, setMetadata: (value: Record<string, unknown>) => { metadata = value as Record<string, unknown>; }, isDeleted: () => deleted };
+  return { bucket, isDeleted: () => deleted };
 }
 
 test("Firebase adapter stores only owner-scoped private keys and verifies persisted metadata", async () => {
