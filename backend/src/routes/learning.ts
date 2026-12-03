@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { LEARNING_PATH_VERSION, type LearningLessonWithProgress } from "../domain/learning.js";
-import { CURRICULUM_SCHEMA_VERSION, getPreviousLessonId, getPublishedCourse, projectLearningCatalog, projectLearningCourse } from "../domain/curriculum.js";
+import { CURRICULUM_SCHEMA_VERSION, getCoursePrerequisiteLessonIds, getPreviousLessonId, getPublishedCourse, projectLearningCatalog, projectLearningCourse } from "../domain/curriculum.js";
 import { LearningStore } from "../repositories/learning-store.js";
 
 export const learningRouter = Router();
@@ -12,7 +12,12 @@ const store = new LearningStore(adminDb);
 
 function projectLessonAccess(lesson: LearningLessonWithProgress, progress: readonly LearningLessonWithProgress[]) {
   const previousLessonId = getPreviousLessonId(lesson.id);
-  const locked = Boolean(previousLessonId && progress.find((item) => item.id === previousLessonId)?.progress !== "completed");
+  const coursePrerequisites = getCoursePrerequisiteLessonIds(lesson.id);
+  const missingPrevious = Boolean(previousLessonId && progress.find((item) => item.id === previousLessonId)?.progress !== "completed");
+  const missingCoursePrerequisite = coursePrerequisites.some((requiredId) =>
+    progress.find((item) => item.id === requiredId)?.progress !== "completed"
+  );
+  const locked = missingPrevious || missingCoursePrerequisite;
   if (!locked) return { ...lesson, locked: false };
   return {
     ...lesson,
