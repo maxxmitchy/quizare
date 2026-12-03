@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.35  
+**Version:** 1.8.36  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3804,3 +3804,22 @@ Implemented for both providers:
 The R2 adapter includes deterministic signing, signed content metadata, checksum validation and contract tests using an injected HTTP transport. Tests do not require live Cloudflare credentials or network access.
 
 Important boundary: these are storage-provider adapters, not yet the complete user-facing attachment lifecycle. The authenticated API must compute SHA-256 from the actual incoming bytes, enforce size and MIME policy, persist server-authoritative file records, verify object metadata on finalization, authorise owner-only downloads, and reconcile deletion/tombstones. Do not trust a client-declared checksum. The production R2 bucket must remain private and use narrowly scoped bucket credentials. No production provider switch or object migration is authorised by this work.
+
+
+### 32.47 Authenticated private artifact attachment lifecycle
+
+**Status: backend upload, download, deletion and metadata lifecycle implemented; emulator and full browser verification in progress.**
+
+The Build workstream now exposes authenticated API-mediated file operations at `/v1/upshift/files`:
+- List attachment metadata for an owner-owned opportunity and sample artifact.
+- Upload a bounded request body (maximum 20 MiB) with a strict MIME allowlist, sanitized filename, binary signature/text encoding checks, and a SHA-256 digest computed from the actual received bytes.
+- Persist an `upload_pending` server-authoritative Firestore record before writing the object; mark it `available` only after the provider confirms byte length, content type and checksum metadata.
+- Reject failed uploads and attempt object cleanup; preserve rejected metadata if cleanup cannot be confirmed so it can be reconciled.
+- Download only available files after owner/opportunity/artifact checks and a fresh provider metadata comparison. Responses are forced to attachment disposition, private/no-store and nosniff.
+- Delete through a durable `deleting` tombstone followed by idempotent object deletion and a `deleted` state. If provider deletion fails, the tombstone remains retryable by repeating the authenticated delete request.
+
+The new `upshift_artifact_files` collection is browser Firestore-denied and included in account export (schema version 4) and deletion-preflight inventory. Exports include only allowlisted metadata and exclude provider object paths. The deletion preflight counts both owner records and does not imply that deletion execution is enabled.
+
+Peer-review assignments continue to expose only the explicit text snapshot. No attachment object is made available to a reviewer. The upload API uses a bounded in-memory request buffer capped at 20 MiB; a future resumable/multipart strategy must preserve the same integrity and ownership checks.
+
+Outstanding before production release: provider-specific live integration checks, malware-scanning/handling policy, storage IAM and bucket privacy verification, orphan-object reconciliation worker, attachment UI integration, full browser upload/download/delete journeys and deployment configuration. Do not enable R2 in production or claim full Build completion until those gates pass.
