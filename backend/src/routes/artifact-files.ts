@@ -55,10 +55,12 @@ artifactFilesRouter.post(
     try {
       if (!Buffer.isBuffer(req.body)) return fail(res, 400, "FILE_BODY_REQUIRED", "Send the file bytes as the request body.");
       const contentType = (req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
+      let fileName = req.header("x-file-name");
+      if (fileName) { try { fileName = decodeURIComponent(fileName); } catch { return fail(res, 400, "INVALID_FILE_UPLOAD", "The filename encoding is invalid."); } }
       const validation = validateArtifactFileUploadInput({
         opportunityId: req.params.opportunityId,
         artifactId: req.params.artifactId,
-        fileName: req.header("x-file-name"),
+        fileName,
         contentType,
         sizeBytes: req.body.byteLength,
       });
