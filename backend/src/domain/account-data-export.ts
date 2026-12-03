@@ -41,6 +41,10 @@ export type AccountDataExportSource = {
   opportunityReviews?: readonly ExportRecord[];
   opportunityMarketTests?: readonly ExportRecord[];
   opportunityFeedback?: readonly ExportRecord[];
+  peerReviewAssignmentsOwned?: readonly ExportRecord[];
+  peerReviewAssignmentsReceived?: readonly ExportRecord[];
+  peerReviewSubmissionsOwned?: readonly ExportRecord[];
+  peerReviewSubmissionsAuthored?: readonly ExportRecord[];
 };
 
 export type AccountDataExport = {
@@ -80,6 +84,10 @@ export type AccountDataExport = {
       reviews: Record<string, unknown>[];
       marketTests: Record<string, unknown>[];
       feedback: Record<string, unknown>[];
+      peerReviewAssignmentsOwned: Record<string, unknown>[];
+      peerReviewAssignmentsReceived: Record<string, unknown>[];
+      peerReviewSubmissionsOwned: Record<string, unknown>[];
+      peerReviewSubmissionsAuthored: Record<string, unknown>[];
     };
   };
 };
@@ -200,7 +208,7 @@ export function buildAccountDataExport(
   }
 
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     generatedAtMs,
     identity: {
       uid,
@@ -318,6 +326,22 @@ export function buildAccountDataExport(
           "opportunityId", "marketTestId", "feedbackType", "summary", "collectedAtMs",
           "evidenceReferences", "createdAtMs",
         ]),
+        peerReviewAssignmentsOwned: project(uid, source.peerReviewAssignmentsOwned, "ownerUid", [
+          "opportunityId", "artifactId", "reviewerUid", "expiresAtMs", "consentToLimitedArtifactAccess",
+          "status", "createdAtMs", "updatedAtMs",
+        ], { artifactSnapshot: ["title", "kind", "summary", "content", "offerVersionId", "versionCreatedAtMs"] }),
+        peerReviewAssignmentsReceived: project(uid, source.peerReviewAssignmentsReceived, "reviewerUid", [
+          "opportunityId", "artifactId", "ownerUid", "expiresAtMs", "consentToLimitedArtifactAccess",
+          "status", "createdAtMs", "updatedAtMs",
+        ], { artifactSnapshot: ["title", "kind", "summary", "content", "offerVersionId", "versionCreatedAtMs"] }),
+        peerReviewSubmissionsOwned: project(uid, source.peerReviewSubmissionsOwned, "ownerUid", [
+          "assignmentId", "artifactId", "reviewerUid", "decision", "summary", "criteria",
+          "unsupportedClaims", "submittedAtMs", "provenance",
+        ], { criteria: ["name", "result", "notes"] }),
+        peerReviewSubmissionsAuthored: project(uid, source.peerReviewSubmissionsAuthored, "reviewerUid", [
+          "assignmentId", "artifactId", "ownerUid", "decision", "summary", "criteria",
+          "unsupportedClaims", "submittedAtMs", "provenance",
+        ], { criteria: ["name", "result", "notes"] }),
       },
     },
   };
