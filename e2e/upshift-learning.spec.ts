@@ -112,7 +112,7 @@ test("a mobile learner can navigate course lessons as slides and resume the save
     const lessonIntro = page.getByRole("dialog", { name: "Find a problem worth solving" });
     await expect(lessonIntro).toBeVisible();
     await expect(lessonIntro.getByText(/^\d+ min lesson$/)).toBeVisible();
-    await expect(lessonIntro.getByText(/Create a small, honest evidence log/)).toBeVisible();
+    await expect(lessonIntro.getByText(/Describe one buyer, one recurring problem and the cost of leaving it unresolved/)).toBeVisible();
     for (const width of [320, 390, 430, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const bounds = await lessonIntro.boundingBox();
@@ -159,6 +159,7 @@ test("a mobile learner can navigate course lessons as slides and resume the save
     const nextLessonIntro = page.getByRole("dialog", { name: "Research the buyer before building" });
     await expect(nextLessonIntro).toBeVisible();
     await expect(nextLessonIntro.getByText("10 min lesson")).toBeVisible();
+    await expect(nextLessonIntro.getByText(/Create a small, honest evidence log/)).toBeVisible();
     await nextLessonIntro.getByRole("button", { name: "Start lesson" }).click();
     await expect(page.getByText("Slide 1 of 3")).toBeVisible();
 
