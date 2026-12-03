@@ -49,7 +49,7 @@ export type AccountDataExportSource = {
 };
 
 export type AccountDataExport = {
-  schemaVersion: 4;
+  schemaVersion: 5;
   generatedAtMs: number;
   identity: { uid: string; email: string | null; emailVerified: boolean };
   profile: Record<string, unknown> | null;
@@ -182,6 +182,14 @@ const advancementProfile = (uid: string, record: ExportRecord | null): Record<st
       return projected ? [projected] : [];
     });
   }
+  const sharing = pickNested(data.sharing, ["visibility"]);
+  const sharingFields = typeof data.sharing === "object" && data.sharing !== null && !Array.isArray(data.sharing)
+    ? pickNested((data.sharing as Record<string, unknown>).fields, [
+      "professionalIdentity", "selfReportedSkills", "interests", "ambitions",
+      "completedWork", "verifiedCapabilities", "independentReviews",
+    ])
+    : undefined;
+  if (sharing && sharingFields) result.sharing = { ...sharing, fields: sharingFields };
   return result;
 };
 
@@ -210,7 +218,7 @@ export function buildAccountDataExport(
   }
 
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     generatedAtMs,
     identity: {
       uid,
