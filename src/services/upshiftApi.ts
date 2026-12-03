@@ -654,3 +654,113 @@ export async function completeLearningLesson(lessonId: string): Promise<Learning
     { method: "POST", body: "{}" }, true,
   )).lesson;
 }
+
+
+export type EditorialSourceInput = {
+  title: string;
+  publisher: string;
+  url: string;
+  publishedAt?: string;
+  accessedAt: string;
+};
+
+export type EditorialLessonInput = {
+  id: string;
+  title: string;
+  summary: string;
+  estimatedMinutes: number;
+  objective: string;
+  sections: Array<{ heading: string; body: string; takeaways: string[] }>;
+  exercise: { prompt: string; deliverable: string };
+  sources: EditorialSourceInput[];
+};
+
+export type EditorialCourseInput = {
+  id: string;
+  title: string;
+  summary: string;
+  audience: string;
+  outcomes: string[];
+  level: "introductory" | "intermediate" | "advanced";
+  estimatedMinutes: number;
+  topicIds: string[];
+  skillIds: string[];
+  prerequisiteCourseIds: string[];
+  relatedCourseIds: string[];
+  modules: Array<{ id: string; title: string; purpose: string; lessonIds: string[] }>;
+  lessons: EditorialLessonInput[];
+};
+
+export type EditorialWorkflowSummary = {
+  courseId: string;
+  status: "draft" | "in_review" | "changes_requested" | "approved" | "published" | "archived";
+  currentVersion: number;
+  submittedVersionId: string | null;
+  approvedVersionId: string | null;
+  publishedVersionId: string | null;
+  reviewNote: string | null;
+  updatedAtMs: number;
+  currentDraft?: EditorialCourseInput;
+};
+
+export type EditorialFeedbackAggregate =
+  | { lessonId: string; suppressed: true; responsesLabel: "Fewer than 10" }
+  | { lessonId: string; suppressed: false; responses: number; averageRating: number; usefulnessRate: number; confidenceImprovedRate: number };
+
+export async function fetchEditorialWorkflows(queue: "mine" | "review" = "mine"): Promise<EditorialWorkflowSummary[]> {
+  const suffix = queue === "review" ? "?queue=review" : "";
+  return (await request<{ workflows: EditorialWorkflowSummary[] }>("/v1/learn/editorial/workflows" + suffix)).workflows;
+}
+
+export async function createEditorialDraft(course: EditorialCourseInput): Promise<EditorialWorkflowSummary> {
+  return (await request<{ workflow: EditorialWorkflowSummary }>(
+    "/v1/learn/editorial/courses",
+    { method: "POST", body: JSON.stringify(course) },
+  )).workflow;
+}
+
+export async function fetchEditorialWorkflow(courseId: string): Promise<{
+  workflow: EditorialWorkflowSummary;
+  version?: { id: string; courseId: string; version: number; content: EditorialCourseInput; contentHash: string; createdAtMs: number };
+}> {
+  return request("/v1/learn/editorial/workflows/" + encodeURIComponent(courseId));
+}
+
+export async function saveEditorialDraft(courseId: string, course: EditorialCourseInput): Promise<EditorialWorkflowSummary> {
+  return (await request<{ workflow: EditorialWorkflowSummary }>(
+    "/v1/learn/editorial/workflows/" + encodeURIComponent(courseId) + "/draft",
+    { method: "PUT", body: JSON.stringify(course) },
+  )).workflow;
+}
+
+export async function submitEditorialDraft(courseId: string): Promise<{
+  workflow: EditorialWorkflowSummary;
+  version: { id: string; version: number; contentHash: string };
+}> {
+  return request("/v1/learn/editorial/workflows/" + encodeURIComponent(courseId) + "/submit", { method: "POST", body: "{}" });
+}
+
+export async function reviewEditorialDraft(
+  courseId: string,
+  decision: "approve" | "request_changes",
+  note: string,
+): Promise<EditorialWorkflowSummary> {
+  return (await request<{ workflow: EditorialWorkflowSummary }>(
+    "/v1/learn/editorial/workflows/" + encodeURIComponent(courseId) + "/review",
+    { method: "POST", body: JSON.stringify({ decision, note }) },
+  )).workflow;
+}
+
+export async function publishEditorialDraft(courseId: string): Promise<EditorialWorkflowSummary> {
+  return (await request<{ workflow: EditorialWorkflowSummary }>(
+    "/v1/learn/editorial/workflows/" + encodeURIComponent(courseId) + "/publish",
+    { method: "POST", body: "{}" },
+  )).workflow;
+}
+
+export async function fetchEditorialFeedbackReport(): Promise<{
+  minimumCohort: number;
+  aggregates: EditorialFeedbackAggregate[];
+}> {
+  return request("/v1/learn/editorial/feedback-report");
+}
