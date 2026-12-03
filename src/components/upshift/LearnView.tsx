@@ -112,6 +112,9 @@ export const LearnView: React.FC = () => {
   }, [activeLesson]);
 
   const activeSlide = slides[slideIndex];
+  const activeLessonNumber = courseResponse
+    ? courseResponse.modules.flatMap((module) => module.lessons).findIndex((lesson) => lesson.id === activeLessonId) + 1
+    : 1;
 
   const applyLessonUpdate = (updated: LearningLesson) => {
     setCourseResponse((previous) => {
@@ -413,7 +416,7 @@ export const LearnView: React.FC = () => {
             <button type="button" onClick={() => { setScreen("course"); window.scrollTo({ top: 0, behavior: "instant" }); }} className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#172D29] dark:border-white/10 dark:bg-[#111713] dark:text-white">
               <ArrowLeft className="h-3.5 w-3.5" /> Course overview
             </button>
-            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400">Lesson {courseResponse?.modules.flatMap((module) => module.lessons).findIndex((lesson) => lesson.id === activeLesson.id) + 1} of {courseResponse?.course.progress.totalLessons}</span>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400">Lesson {activeLessonNumber} of {courseResponse?.course.progress.totalLessons}</span>
           </div>
 
           <div className="mb-5">
