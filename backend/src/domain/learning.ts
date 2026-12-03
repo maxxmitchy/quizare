@@ -10,6 +10,7 @@ export type LearningLesson = {
   objective: string;
   sections: Array<{ heading: string; body: string; takeaways: string[] }>;
   exercise: { prompt: string; deliverable: string };
+  sources?: Array<{ title: string; publisher: string; url: string; publishedAt?: string; accessedAt: string }>;
 };
 
 export const UPSHIFT_LESSONS: readonly LearningLesson[] = [
@@ -264,6 +265,9 @@ export type LearningProgressRecord = {
   currentSlideIndex?: number;
   updatedAtMs: number;
   feedback?: LearningFeedback;
+  courseId?: string;
+  contentVersion?: number;
+  contentHash?: string;
 };
 
 export type LearningLessonWithProgress = LearningLesson & {

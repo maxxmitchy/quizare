@@ -3,9 +3,7 @@ import { validateLearningFeedback, type LearningFeedbackInput } from "../domain/
 import {
   UPSHIFT_COURSES,
   type LearningCourse,
-  type LearningCourseWithProgress,
   type LearningModule,
-  projectLearningCourse,
 } from "../domain/curriculum.js";
 import {
   UPSHIFT_LESSONS,
@@ -154,9 +152,11 @@ export class LearningStore {
           const course = await this.getVersionCourse(data.courseId, data.contentVersion as number,
             typeof data.contentHash === "string" ? data.contentHash : undefined);
           const lesson = course.modules.some((module) => module.lessonIds.includes(lessonId))
-            ? course && await this.getLessonFromCourse(course, lessonId) : null;
+            ? await this.getLessonFromCourseVersion(course, lessonId) : null;
           if (!lesson) throw new LearningStoreError("The lesson is missing from its pinned content version.", "LEARNING_CONTENT_VERSION_INVALID", 503);
-          return this.contextFor(course, lesson, true, typeof data.contentHash === "string" ? data.contentHash : null);
+          const context = this.contextFor(course, lesson, true, typeof data.contentHash === "string" ? data.contentHash : null);
+          const courses = await this.getPublishedCourses();
+          return { ...context, prerequisiteLessonIds: await this.getPrerequisiteLessonIds(course, courses) };
         }
       }
     }
@@ -171,7 +171,9 @@ export class LearningStore {
       const published = await this.db.collection(PUBLISHED_COLLECTION).doc(course.id).get();
       contentHash = typeof published.data()?.contentHash === "string" ? published.data()!.contentHash as string : null;
     }
-    return this.contextFor(course, lesson, editorial, contentHash);
+    const context = this.contextFor(course, lesson, editorial, contentHash);
+    const courses = await this.getPublishedCourses();
+    return { ...context, prerequisiteLessonIds: await this.getPrerequisiteLessonIds(course, courses) };
   }
 
   private async getLessonFromCourse(course: LearningCourse, lessonId: string): Promise<LearningLesson | null> {
@@ -203,10 +205,9 @@ export class LearningStore {
   }
 
   private async assertLessonUnlocked(uid: string, context: LessonContext, tx: Transaction): Promise<void> {
-    const courses = await this.getPublishedCourses();
     const required = [
       ...(context.previousLessonId ? [context.previousLessonId] : []),
-      ...(await this.getPrerequisiteLessonIds(context.course, courses)),
+      ...context.prerequisiteLessonIds,
     ];
     for (const requiredLessonId of [...new Set(required)]) {
       const ref = this.db.collection(PROGRESS_COLLECTION).doc(progressId(uid, requiredLessonId));
