@@ -420,7 +420,6 @@ export const AdminConsoleView: React.FC = () => {
       {tab === 'reward-operations' && isAdmin && <section className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Reward Challenge operations</h2><p className="mt-1 text-xs text-neutral-500">A consolidated view of the loaded payout and refund queues. This is an operational triage surface, not a live payment settlement authority.</p></div>
-          <button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">{busy ? 'Refreshing…' : 'Refresh operations'}</button>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">Confirmed winner queue</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardPayouts.length}</p></div>
@@ -455,7 +454,6 @@ export const AdminConsoleView: React.FC = () => {
       {tab === 'reward-reconciliation' && isAdmin && <section className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Reward financial reconciliation</h2><p className="mt-1 text-xs text-neutral-500">Server-side comparison of each Reward Challenge against its funding, claim, refund and payout records. This report is read-only and never repairs or changes money records.</p></div>
-          <button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">{busy ? 'Checking…' : 'Run reconciliation'}</button>
         </div>
         {rewardReconciliation && <>
           <div className="grid grid-cols-3 gap-3">
@@ -489,7 +487,6 @@ export const AdminConsoleView: React.FC = () => {
       {tab === 'campaign-oversight' && isAdmin && <section className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Campaign oversight & integrity signals</h2><p className="mt-1 text-xs text-neutral-500">Explainable governance and reward-state checks to help administrators decide what needs human review. A signal is not a finding of misconduct.</p></div>
-          <button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">{busy ? 'Scanning…' : 'Refresh oversight'}</button>
         </div>
         {campaignOversight && <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -526,7 +523,7 @@ export const AdminConsoleView: React.FC = () => {
         </div>
         {payoutMessage && <p role="status" className="rounded-lg bg-neutral-100 px-4 py-3 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">{payoutMessage}</p>}
         <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
-          <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3 dark:border-neutral-800"><div><h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Confirmed reward obligations</h2><p className="mt-0.5 text-[11px] text-neutral-500">Showing up to 100 Reward Challenges with a confirmed winner.</p></div><button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-neutral-200 px-3 py-2 text-[11px] font-semibold dark:border-neutral-700">{busy ? 'Refreshing…' : 'Refresh'}</button></div>
+          <div className="border-b border-neutral-200 px-4 py-3 dark:border-neutral-800"><h2 className="text-sm font-semibold text-neutral-950 dark:text-white">Confirmed reward obligations</h2><p className="mt-0.5 text-[11px] text-neutral-500">Showing up to 100 Reward Challenges with a confirmed winner.</p></div>
           {rewardPayouts.map((item) => {
             const status = item.payout?.status ?? (item.beneficiary?.verified ? 'AWAITING_ADMIN_RELEASE' : 'AWAITING_BENEFICIARY');
             const canRelease = !item.payout && item.beneficiary?.verified && item.fundingStatus === 'VERIFIED' && item.rewardStatus === 'AWARDED';
@@ -557,7 +554,7 @@ export const AdminConsoleView: React.FC = () => {
         <div className="rounded-xl border border-[#D7B477]/50 bg-[#F3B76B]/10 p-4 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/5">
           <p className="text-xs font-semibold text-[#172D29] dark:text-[#F3B76B]">Refund controls · sandbox only</p>
           <p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">Expired challenges are refundable only after every accepted submission has finished scoring and no winner claim exists. A TransactPay refund acknowledgement is not proof of settlement. Final confirmation requires provider evidence and a second administrator.</p>
-          <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={refundBusyQuizId === 'expiry-sweep'} onClick={() => void sweepRewardExpiry()} className="rounded-lg bg-[#172D29] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{refundBusyQuizId === 'expiry-sweep' ? 'Scanning…' : 'Run expiry sweep'}</button><button type="button" disabled={busy} onClick={() => void refresh()} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">Refresh queue</button></div>
+          <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={refundBusyQuizId === 'expiry-sweep'} onClick={() => void sweepRewardExpiry()} className="rounded-lg bg-[#172D29] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{refundBusyQuizId === 'expiry-sweep' ? 'Scanning…' : 'Run expiry sweep'}</button></div>
         </div>
         {refundMessage && <p role="status" className="rounded-lg bg-neutral-100 px-4 py-3 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">{refundMessage}</p>}
         <div className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
