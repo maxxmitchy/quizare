@@ -35,12 +35,14 @@ export class LearningStore {
     const records: LearningProgressRecord[] = [];
     for (const doc of snapshot.docs) {
       const data = doc.data() as Partial<LearningProgressRecord>;
-      if (data.uid !== uid || typeof data.lessonId !== "string" ||
+      const validStatus = data.status === "in_progress" || data.status === "completed";
+      const validCompletionTime = data.status === "in_progress"
+        ? data.completedAtMs === null
+        : Number.isSafeInteger(data.completedAtMs);
+      if (data.id !== doc.id || data.uid !== uid || typeof data.lessonId !== "string" ||
           doc.id !== progressId(uid, data.lessonId) || !getLearningLesson(data.lessonId) ||
-          data.pathVersion !== LEARNING_PATH_VERSION ||
-          !["in_progress", "completed"].includes(String(data.status)) ||
-          !Number.isSafeInteger(data.startedAtMs) ||
-          (data.completedAtMs !== null && !Number.isSafeInteger(data.completedAtMs)) ||
+          data.pathVersion !== LEARNING_PATH_VERSION || !validStatus ||
+          !Number.isSafeInteger(data.startedAtMs) || !validCompletionTime ||
           !Number.isSafeInteger(data.updatedAtMs)) {
         throw new LearningStoreError("Learning progress contains an invalid or mismatched record.", "LEARNING_PROGRESS_INCONSISTENT", 503);
       }
@@ -60,11 +62,16 @@ export class LearningStore {
       const snapshot = await tx.get(ref);
       if (snapshot.exists) {
         const existing = snapshot.data() as Partial<LearningProgressRecord>;
-        if (existing.uid !== uid || existing.lessonId !== lessonId || existing.pathVersion !== LEARNING_PATH_VERSION) {
+        if (existing.id !== ref.id || existing.uid !== uid || existing.lessonId !== lessonId ||
+            existing.pathVersion !== LEARNING_PATH_VERSION) {
           throw new LearningStoreError("Learning progress ownership or version is inconsistent.", "LEARNING_PROGRESS_INCONSISTENT", 503);
         }
-        if (existing.status === "completed") return existing as LearningProgressRecord;
-        if (existing.status !== "in_progress" || !Number.isSafeInteger(existing.startedAtMs)) {
+        if (existing.status === "completed" && Number.isSafeInteger(existing.startedAtMs) &&
+            Number.isSafeInteger(existing.completedAtMs) && Number.isSafeInteger(existing.updatedAtMs)) {
+          return existing as LearningProgressRecord;
+        }
+        if (existing.status !== "in_progress" || existing.completedAtMs !== null ||
+            !Number.isSafeInteger(existing.startedAtMs) || !Number.isSafeInteger(existing.updatedAtMs)) {
           throw new LearningStoreError("Learning progress has an invalid state.", "LEARNING_PROGRESS_INCONSISTENT", 503);
         }
         const updated = { ...existing, updatedAtMs: now } as LearningProgressRecord;
@@ -101,12 +108,16 @@ export class LearningStore {
         throw new LearningStoreError("Start this lesson before marking it complete.", "LESSON_NOT_STARTED", 409);
       }
       const existing = snapshot.data() as Partial<LearningProgressRecord>;
-      if (existing.uid !== uid || existing.lessonId !== lessonId || existing.pathVersion !== LEARNING_PATH_VERSION) {
+      if (existing.id !== ref.id || existing.uid !== uid || existing.lessonId !== lessonId ||
+          existing.pathVersion !== LEARNING_PATH_VERSION) {
         throw new LearningStoreError("Learning progress ownership or version is inconsistent.", "LEARNING_PROGRESS_INCONSISTENT", 503);
       }
       if (existing.status === "completed" && Number.isSafeInteger(existing.startedAtMs) &&
-          Number.isSafeInteger(existing.completedAtMs)) return existing as LearningProgressRecord;
-      if (existing.status !== "in_progress" || !Number.isSafeInteger(existing.startedAtMs)) {
+          Number.isSafeInteger(existing.completedAtMs) && Number.isSafeInteger(existing.updatedAtMs)) {
+        return existing as LearningProgressRecord;
+      }
+      if (existing.status !== "in_progress" || existing.completedAtMs !== null ||
+          !Number.isSafeInteger(existing.startedAtMs) || !Number.isSafeInteger(existing.updatedAtMs)) {
         throw new LearningStoreError("Learning progress has an invalid state.", "LEARNING_PROGRESS_INCONSISTENT", 503);
       }
       const completed: LearningProgressRecord = {
