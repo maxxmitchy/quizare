@@ -76,6 +76,11 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(catalog.body.courses.length, 3);
   assert.equal(catalog.body.courses[0].id, "turn-expertise-into-an-offer");
 
+  const recommendations = await request(app).get("/v1/learn/recommendations").set(auth(owner));
+  assert.equal(recommendations.status, 200);
+  assert.equal(recommendations.body.recommendations[0].courseId, "turn-expertise-into-an-offer");
+  assert.ok(Array.isArray(recommendations.body.recommendations[0].signals));
+
   const course = await request(app).get("/v1/learn/courses/turn-expertise-into-an-offer").set(auth(owner));
   assert.equal(course.status, 200);
   assert.equal(course.body.modules.length, 2);
