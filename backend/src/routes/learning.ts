@@ -4,11 +4,14 @@ import { adminDb } from "../firebase.js";
 import { LEARNING_PATH_VERSION, type LearningLessonWithProgress } from "../domain/learning.js";
 import { CURRICULUM_SCHEMA_VERSION, getCoursePrerequisiteLessonIds, getPreviousLessonId, getPublishedCourse, projectLearningCatalog, projectLearningCourse } from "../domain/curriculum.js";
 import { LearningStore } from "../repositories/learning-store.js";
+import { AdvancementStore } from "../repositories/advancement-store.js";
+import { buildLearningRecommendations } from "../domain/learning-recommendations.js";
 
 export const learningRouter = Router();
 learningRouter.use(requireAuth);
 
 const store = new LearningStore(adminDb);
+const advancementStore = new AdvancementStore(adminDb);
 
 function projectLessonAccess(lesson: LearningLessonWithProgress, progress: readonly LearningLessonWithProgress[]) {
   const previousLessonId = getPreviousLessonId(lesson.id);
@@ -41,6 +44,27 @@ learningRouter.get("/catalog", async (req, res, next) => {
         completedLessons: courses.reduce((total, course) => total + course.progress.completedLessons, 0)
       }
     });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+learningRouter.get("/recommendations", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const lessons = await store.getPath(uid);
+    const [profile, feedback] = await Promise.all([
+      advancementStore.getProfile(uid),
+      Promise.all(lessons.filter((lesson) => lesson.progress === "completed")
+        .map((lesson) => store.getFeedback(uid, lesson.id))),
+    ]);
+    const recommendations = buildLearningRecommendations(
+      projectLearningCatalog(lessons),
+      profile?.interests ?? [],
+      profile?.ambitions ?? [],
+      feedback.filter((item): item is NonNullable<typeof item> => item !== null),
+    );
+    return res.status(200).json({ recommendations });
   } catch (error) {
     return next(error);
   }
