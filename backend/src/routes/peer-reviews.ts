@@ -20,6 +20,13 @@ peerReviewsRouter.post("/assignments", async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+peerReviewsRouter.get("/reviewers", async (req, res, next) => {
+  try {
+    const handle = typeof req.query.handle === "string" ? req.query.handle : "";
+    return res.status(200).json({ reviewer: await store.findReviewerByHandle(uid(req), handle) });
+  } catch (error) { return next(error); }
+});
+
 peerReviewsRouter.get("/invitations", async (req, res, next) => {
   try { return res.status(200).json({ invitations: await store.listForReviewer(uid(req)) }); }
   catch (error) { return next(error); }
