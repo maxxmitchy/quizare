@@ -66,6 +66,17 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(initial.body.summary.total, 5);
   assert.equal(initial.body.summary.completed, 0);
   assert.equal(initial.body.lessons[0].progress, "not_started");
+  assert.equal(initial.body.lessons[0].currentSlideIndex, 0);
+
+  const catalog = await request(app).get("/v1/learn/catalog").set(auth(owner));
+  assert.equal(catalog.status, 200);
+  assert.equal(catalog.body.courses.length, 1);
+  assert.equal(catalog.body.courses[0].id, "turn-expertise-into-an-offer");
+
+  const course = await request(app).get("/v1/learn/courses/turn-expertise-into-an-offer").set(auth(owner));
+  assert.equal(course.status, 200);
+  assert.equal(course.body.modules.length, 2);
+  assert.equal(course.body.modules[0].lessons[0].id, "find-a-real-problem");
 
   const nullPayload = await request(app).post("/v1/learn/lessons/find-a-real-problem/start")
     .set(auth(owner)).set("Content-Type", "application/json").send("null");
@@ -84,10 +95,22 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(started.status, 200);
   assert.equal(started.body.lesson.progress, "in_progress");
   assert.equal(typeof started.body.lesson.startedAtMs, "number");
+  assert.equal(started.body.lesson.currentSlideIndex, 0);
+
+  const invalidSlide = await request(app).post("/v1/learn/lessons/find-a-real-problem/slide")
+    .set(auth(owner)).send({ currentSlideIndex: 3 });
+  assert.equal(invalidSlide.status, 400);
+  assert.equal(invalidSlide.body.error.code, "INVALID_LEARNING_SLIDE");
+
+  const savedSlide = await request(app).post("/v1/learn/lessons/find-a-real-problem/slide")
+    .set(auth(owner)).send({ currentSlideIndex: 1 });
+  assert.equal(savedSlide.status, 200);
+  assert.equal(savedSlide.body.lesson.currentSlideIndex, 1);
 
   const otherPath = await request(app).get("/v1/learn/path").set(auth(other));
   assert.equal(otherPath.status, 200);
   assert.equal(otherPath.body.lessons[0].progress, "not_started");
+  assert.equal(otherPath.body.lessons[0].currentSlideIndex, 0);
   assert.equal(otherPath.body.summary.inProgress, 0);
 
   const completed = await request(app).post("/v1/learn/lessons/find-a-real-problem/complete")
@@ -104,12 +127,14 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   const reloaded = await request(app).get("/v1/learn/path").set(auth(owner));
   assert.equal(reloaded.body.summary.completed, 1);
   assert.equal(reloaded.body.lessons[0].progress, "completed");
+  assert.equal(reloaded.body.lessons[0].currentSlideIndex, 1);
   assert.equal(reloaded.body.lessons[1].progress, "not_started");
 
   const stored = await adminDb.collection(progressCollection).doc(`${owner.uid}_find-a-real-problem`).get();
   assert.equal(stored.data()?.uid, owner.uid);
   assert.equal(stored.data()?.lessonId, "find-a-real-problem");
   assert.equal(stored.data()?.status, "completed");
+  assert.equal(stored.data()?.currentSlideIndex, 1);
 
   await adminDb.collection(progressCollection).doc("malformed_progress").set({
     uid: owner.uid,
