@@ -532,3 +532,14 @@ New private artifact uploads are scanned by the trusted API using ClamAV `clamd`
 The scanner endpoint is configured only through server-side `UPSHIFT_MALWARE_SCANNER_HOST`, `UPSHIFT_MALWARE_SCANNER_PORT` (default 3310) and `UPSHIFT_MALWARE_SCANNER_TIMEOUT_MS` (default 10000, bounded 500–30000). The endpoint must be private and reachable only from the trusted API. The ClamAV service must not be exposed to the public internet.
 
 Unit tests validate INSTREAM framing and clean, infected and unavailable responses. Production release remains blocked on deployment of a pinned, maintained ClamAV service, signature updates, health monitoring, private network controls, resource limits, live non-production EICAR verification and alerting. Previously stored objects are not retroactively scanned by this new-upload gate. Account deletion remains disabled.
+
+
+### 11.18 Unified professional profile sharing and export schema 5
+
+Professional profile sharing preferences are stored within the authenticated owner's `advancement_profiles/{uid}` document. The default policy is `visibility: private` and every field toggle is false. Owners may choose `public` visibility and independently allow professional identity, self-reported skills, interests, ambitions, completed work, verified capabilities and independent reviews. The API strictly validates the setting allowlist; unknown fields, account identifiers and private profile properties cannot be supplied as sharing options.
+
+The anonymous public projection is generated server-side from the handle registry and authoritative owner records. It includes only selected sections. It excludes email, phone, UID, available time, constraints, communication preferences, goals, plans, private files, reviewer identity and raw evidence resource IDs. Completed work includes only completed actions. Public verified-capability evidence is filtered to `system_recorded` or `independently_verified`; `user_reported` claims are never represented as verified capabilities. Independent review projections omit reviewer account identifiers and private reviewer notes.
+
+Public visibility is checked on every request; private or suspended accounts return the same not-found response. Responses are non-cacheable (`private, no-store`) so a visibility revocation applies on the next request. The profile settings are included in account export schema version 5 through an explicit nested field allowlist. No new collection is introduced, so the deletion-preflight inventory does not gain a separate collection count. Account deletion execution remains disabled.
+
+The public profile is a presentation of selected owner-provided and platform-recorded information, not a professional licence, qualification, regulated standing, external credential verification or accredited CPD record. Custom/unlisted links, external credential checks, endorsements and capability appeals remain outside this increment.
