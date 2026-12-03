@@ -164,7 +164,9 @@ export function evaluateAccountDeletionPreflight(
   if (!evidence.inventory.complete || !evidence.inventory.privateDataEnumerationComplete
     || !isKnownCount(evidence.inventory.rewardFundingIdempotencyRecordCount)
     || !isKnownCount(evidence.inventory.payoutBeneficiaryRecordCount)
-    || !isKnownCount(evidence.inventory.learningProgressRecordCount)) {
+    || !isKnownCount(evidence.inventory.learningProgressRecordCount)
+    || !isKnownCount(evidence.inventory.peerReviewAssignmentRecordCount)
+    || !isKnownCount(evidence.inventory.peerReviewSubmissionRecordCount)) {
     issues.push({ code: "PRIVATE_DATA_INVENTORY_INCOMPLETE", disposition: "REVIEW" });
   }
   if (!evidence.inventory.externalProcessorsReviewed) {
