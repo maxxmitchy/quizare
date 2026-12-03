@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.24  
+**Version:** 1.8.25  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3465,3 +3465,25 @@ Added a compact, mobile-only breadcrumb trail immediately below the global navig
 
 
 The navigation acceptance test was kept scoped to behavior it actually exercises: mobile navigation to Learn and Challenges, current-page breadcrumb semantics, and returning to Today. Live Arena remains explicitly excluded by the component implementation; its authenticated route-specific immersive behavior is covered by the existing live-arena suites rather than a misleading breadcrumb test that never enters the arena.
+
+
+### 32.29 Learn mobile course overview and persisted slide reader — 3 December 2026
+
+**Status:** Implemented on `main`; verification running against the full application.
+
+The Learn UI now uses the published catalogue and course-detail API rather than rendering a selected lesson underneath a persistent lesson list. The mobile journey is explicitly separated into three screens:
+
+1. **Learning library:** discover published courses and see concise metadata, duration, module/lesson counts and account-specific progress.
+2. **Course overview:** inspect the audience, course outcomes, estimated duration, progress and ordered modules. Each lesson is a compact selectable row; lesson body content is not expanded inline.
+3. **Lesson reader:** open one lesson in a focused workspace with a short title/summary/objective header, one slide at a time, a clear slide counter/progress track and persistent Previous/Next controls.
+
+Each existing authored lesson is presented as a sequence of slides without changing stable lesson IDs or duplicating the source content: each authored section becomes one content slide, followed by a final practice slide containing the existing exercise prompt and deliverable. The slide panel has a minimum height of half the viewport on mobile so the learner sees a substantial learning surface, while the lesson introduction remains deliberately compact. The reader's bottom action bar stays available on mobile and does not force the learner to scroll to find navigation controls.
+
+Slide position is account-persisted in the existing `upshift_learning_progress` record as `currentSlideIndex`. The authenticated endpoint `POST /v1/learn/lessons/:lessonId/slide` accepts only a valid slide index, derives the owner from verified Firebase authentication, and rejects missing lesson starts, unknown lessons and out-of-range slide positions. Existing progress documents without the new field remain valid and project to slide zero; no lesson IDs, path version or existing completion records are reset. The new field is stored alongside the existing status/timestamps, so lesson completion and slide resumption remain one coherent record.
+
+Verification added:
+- Domain coverage for default slide zero and resuming a persisted slide index.
+- Authenticated emulator coverage for catalogue/course ordering, invalid slide rejection, owner isolation, slide save/reload and completion preserving the final slide.
+- Mobile Playwright coverage for library → course → lesson → slides, reload/resume at slide two, final practice slide and completion persistence.
+
+The implementation deliberately does not claim lesson completion proves mastery. Existing course/module/lesson identifiers and the five authored lessons remain unchanged. The next Learn increment should focus on visual QA at 320–430px and desktop, followed by content authoring/versioning and additional published courses; do not introduce an editorial CMS or speculative recommendations as part of this reader slice.
