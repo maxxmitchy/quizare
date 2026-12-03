@@ -62,9 +62,3 @@ test('mobile breadcrumbs provide a compact, working path back to Today', async (
   await expect.poll(() => new URL(page.url()).pathname).toBe('/challenges');
   await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByText('Challenges', { exact: true })).toHaveAttribute('aria-current', 'page');
 });
-
-test('mobile breadcrumbs stay hidden during the focused live arena', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
-});

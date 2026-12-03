@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.23  
+**Version:** 1.8.24  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3462,3 +3462,6 @@ Follow-up visual review clarified that the horizontal divider above “Turn an i
 ### 32.28 Mobile breadcrumbs and contextual back-navigation — 3 December 2026
 
 Added a compact, mobile-only breadcrumb trail immediately below the global navigation. It is rendered centrally by the application shell, so the same navigation aid is available across the major application views and specialist workspaces without each screen implementing its own variant. The trail starts at Today and identifies the current destination; challenge detail and results views preserve the Challenges → selected challenge → Results hierarchy. Ancestors are real buttons routed through the existing access-controlled navigation function, not browser-history guesses. The current page is a non-interactive `aria-current="page"` item. Long challenge names truncate within the available width, and the trail can scroll horizontally rather than widening the page. It is hidden at desktop breakpoints to avoid duplicating the primary navigation, and omitted during the immersive Live Arena. Automated mobile coverage verifies the Today return path and current-page semantics. 
+
+
+The navigation acceptance test was kept scoped to behavior it actually exercises: mobile navigation to Learn and Challenges, current-page breadcrumb semantics, and returning to Today. Live Arena remains explicitly excluded by the component implementation; its authenticated route-specific immersive behavior is covered by the existing live-arena suites rather than a misleading breadcrumb test that never enters the arena.
