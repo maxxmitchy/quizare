@@ -148,4 +148,52 @@ export class ArtifactFileStore {
       tx.update(ref, { status: "deleted", updatedAtMs: this.now() });
     });
   }
+  /** Returns a bounded, oldest-first inventory of stale non-terminal file records. */
+  async listReconciliationCandidates(cutoffMs: number, limit = 100): Promise<ArtifactFileRecord[]> {
+    if (!Number.isSafeInteger(cutoffMs) || cutoffMs < 0 || !Number.isInteger(limit) || limit < 1 || limit > 500) {
+      throw new ArtifactFileStoreError("The reconciliation bounds are invalid.", "INVALID_RECONCILIATION_BOUNDS", 400);
+    }
+    const candidates: ArtifactFileRecord[] = [];
+    let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+    let scanned = 0;
+    // Scan a bounded oldest-first window without requiring a composite Firestore index.
+    while (candidates.length < limit && scanned < 5000) {
+      let query = this.db.collection(COLLECTION).orderBy("updatedAtMs", "asc").limit(500);
+      if (cursor) query = query.startAfter(cursor);
+      const page = await query.get();
+      if (page.empty) break;
+      scanned += page.size;
+      cursor = page.docs[page.docs.length - 1];
+      for (const doc of page.docs) {
+        const item = doc.data() as ArtifactFileRecord;
+        if (item.updatedAtMs > cutoffMs) break;
+        if (item.status === "upload_pending" || item.status === "rejected" || item.status === "deleting") {
+          candidates.push(item);
+          if (candidates.length >= limit) break;
+        }
+      }
+      if (page.size < 500) break;
+    }
+    return candidates.sort((a, b) => a.updatedAtMs - b.updatedAtMs).slice(0, limit);
+  }
+
+  /** Moves an interrupted upload or rejected record into a durable deletion tombstone. */
+  async beginReconciliationDelete(uid: string, fileId: string): Promise<ArtifactFileRecord> {
+    assertIdentity(uid, fileId, "file");
+    const ref = this.db.collection(COLLECTION).doc(fileId);
+    return this.db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      const current = snapshot.data() as ArtifactFileRecord | undefined;
+      if (!current || current.ownerUid !== uid) {
+        throw new ArtifactFileStoreError("Artifact file not found.", "ARTIFACT_FILE_NOT_FOUND", 404);
+      }
+      if (current.status === "deleted" || current.status === "deleting") return current;
+      if (current.status !== "upload_pending" && current.status !== "rejected") {
+        throw new ArtifactFileStoreError("The artifact file is not eligible for reconciliation deletion.", "INVALID_FILE_STATE", 409);
+      }
+      const updatedAtMs = this.now();
+      tx.update(ref, { status: "deleting", updatedAtMs });
+      return { ...current, status: "deleting", updatedAtMs };
+    });
+  }
 }
