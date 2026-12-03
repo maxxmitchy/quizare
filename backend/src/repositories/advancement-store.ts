@@ -1,4 +1,5 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { DEFAULT_PROFESSIONAL_PROFILE_SHARING, type ProfessionalProfileSharing } from "../domain/professional-profile-sharing.js";
 import { getLearningLesson, LEARNING_PATH_VERSION } from "../domain/learning.js";
 import {
   ADVANCEMENT_SCHEMA_VERSION,
@@ -105,7 +106,25 @@ export class AdvancementStore {
   async getProfile(uid: string): Promise<AdvancementProfile | null> {
     assertUid(uid);
     const snapshot = await this.profileRef(uid).get();
-    return snapshot.exists ? snapshot.data() as AdvancementProfile : null;
+    if (!snapshot.exists) return null;
+    const profile = snapshot.data() as AdvancementProfile;
+    return { ...profile, sharing: profile.sharing ?? DEFAULT_PROFESSIONAL_PROFILE_SHARING };
+  }
+
+  async putProfileSharing(uid: string, sharing: ProfessionalProfileSharing): Promise<ProfessionalProfileSharing> {
+    assertUid(uid);
+    const ref = this.profileRef(uid);
+    const now = this.now();
+    await this.db.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      const previous = snapshot.exists ? snapshot.data() as AdvancementProfile : defaultProfile(uid, now);
+      tx.set(ref, {
+        ...previous,
+        sharing,
+        updatedAtMs: now,
+      });
+    });
+    return sharing;
   }
 
   async putProfile(uid: string, input: AdvancementProfileInput): Promise<AdvancementProfile> {
@@ -120,6 +139,7 @@ export class AdvancementStore {
         schemaVersion: ADVANCEMENT_SCHEMA_VERSION,
         ...input,
         verifiedCapabilities: previous?.verifiedCapabilities ?? [],
+        sharing: previous?.sharing ?? DEFAULT_PROFESSIONAL_PROFILE_SHARING,
         currentPrimaryGoalId: previous?.currentPrimaryGoalId ?? null,
         profileCompleteness: calculateProfileCompleteness(input),
         lastReviewedAtMs: now,
