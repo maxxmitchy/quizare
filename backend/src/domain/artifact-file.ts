@@ -55,9 +55,9 @@ export function sanitizeArtifactFileName(value: unknown): string | null {
   const leaf = value.trim().replace(/\\/g, "/").split("/").pop() ?? "";
   const safe = leaf
     .normalize("NFKC")
-    .replace(/[\\u0000-\\u001f\\u007f]/g, "")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
     .replace(/[^A-Za-z0-9._() -]/g, "_")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .replace(/^\\.+/, "")
     .slice(0, 120)
     .trim();
