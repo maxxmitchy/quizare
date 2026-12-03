@@ -302,7 +302,6 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
         </>
       )}
 
-      <div className="flex justify-center"><button type="button" onClick={() => void refresh()} disabled={loading || busy} className="rounded-lg border border-neutral-200 px-4 py-2 text-xs font-medium text-neutral-600 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-900">Refresh results</button></div>
     </main>
   );
 };
