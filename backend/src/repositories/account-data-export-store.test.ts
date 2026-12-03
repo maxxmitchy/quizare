@@ -82,7 +82,7 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   assert.deepEqual(source.transactions?.map((record) => record.id), ["tx-own"]);
   assert.equal(source.disputes?.[0]?.id, "dispute-1");
   assert.equal(source.notifications?.[0]?.id, "notification-1");
-  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 22);
+  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 24);
   assert.deepEqual(reader.calls.find((call) => call.collection === "transactions"), {
     collection: "transactions", ownerField: "userId", uid: "user-1",
   });
