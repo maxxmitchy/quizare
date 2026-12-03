@@ -10,6 +10,10 @@ describe("private storage provider configuration", () => {
     });
   });
 
+  it("allows development and emulator configurations to defer bucket selection to the provider adapter", () => {
+    assert.deepEqual(resolvePrivateStorageConfig({}, "demo-quizare"), { provider: "firebase" });
+  });
+
   it("accepts an explicit Firebase bucket without accepting a URL", () => {
     assert.deepEqual(resolvePrivateStorageConfig({ FIREBASE_STORAGE_BUCKET: "private-bucket.example" }, "demo"), {
       provider: "firebase", bucket: "private-bucket.example",
