@@ -75,6 +75,8 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
   const foreignAttempt = trackedDocument("quiz_attempts", `foreign_attempt_${suffix}`);
   const ownerDispute = trackedDocument("reward_disputes", `owner_dispute_${suffix}`);
   const foreignDispute = trackedDocument("reward_disputes", `foreign_dispute_${suffix}`);
+  const learningProgress = trackedDocument("upshift_learning_progress", `${ownerId}_find-a-real-problem`);
+  const foreignLearningProgress = trackedDocument("upshift_learning_progress", `${otherId}_find-a-real-problem`);
 
   await Promise.all([
     fundingQuiz.set({
@@ -146,6 +148,8 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
     foreignAttempt.set({ userId: otherId, quizId: fundingQuizId, status: "IN_PROGRESS", isAdminPreview: false }),
     ownerDispute.set({ submittedBy: ownerId, quizId: refundQuizId, status: "OPEN" }),
     foreignDispute.set({ submittedBy: otherId, quizId: refundQuizId, status: "OPEN" }),
+    learningProgress.set({ uid: ownerId, lessonId: "find-a-real-problem", pathVersion: 1, status: "completed" }),
+    foreignLearningProgress.set({ uid: otherId, lessonId: "find-a-real-problem", pathVersion: 1, status: "completed" }),
   ]);
   await funding.collection("attempts").doc(fundingAttemptId).set({
     id: fundingAttemptId, quizId: fundingQuizId, creatorId: ownerId, status: "AWAITING_PAYMENT",
@@ -168,6 +172,7 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
   assert.equal(evidence.finance.unresolvedWinnerClaimCount, 1);
   assert.equal(evidence.inventory.rewardFundingIdempotencyRecordCount, 1);
   assert.equal(evidence.inventory.payoutBeneficiaryRecordCount, 1);
+  assert.equal(evidence.inventory.learningProgressRecordCount, 1);
   assert.equal(evidence.inventory.complete, false);
   assert.equal(evidence.inventory.privateDataEnumerationComplete, false);
 
