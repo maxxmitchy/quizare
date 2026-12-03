@@ -459,6 +459,25 @@ export const LearnView: React.FC = () => {
               <LoaderCircle className="h-4 w-4 animate-spin" /> Loading your learning library…
             </div>
           ) : catalog?.courses.length ? (
+            <>
+            {recommendations.length > 0 && (
+              <section className="mt-7 rounded-2xl border border-[#D69B52]/25 bg-[#FBF8F3] p-4 dark:border-[#F3B76B]/15 dark:bg-[#111713] sm:p-5">
+                <div className="mb-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8A592A] dark:text-[#F3B76B]">Suggested next steps</p>
+                  <h2 className="mt-1 text-sm font-semibold text-[#172D29] dark:text-white">Learning that fits your progress</h2>
+                  <p className="mt-1 text-[11px] leading-5 text-neutral-500 dark:text-neutral-400">Suggestions are based on your saved progress, stated interests and lesson feedback. You can choose any available course.</p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {recommendations.map((item) => (
+                    <article key={item.courseId} className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-[#0B100D]">
+                      <h3 className="text-xs font-semibold text-[#172D29] dark:text-white">{item.title}</h3>
+                      <p className="mt-1 text-[11px] leading-5 text-neutral-600 dark:text-neutral-400">{item.reason}</p>
+                      <button type="button" onClick={() => void openCourse(item.courseId)} className="mt-3 min-h-9 rounded-lg bg-[#172D29] px-3 py-2 text-[11px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Open course</button>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
             <section className="mt-7">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Courses to explore</h2>
@@ -511,6 +530,7 @@ export const LearnView: React.FC = () => {
                 })}
               </div>
             </section>
+            </>
           ) : (
             <div className="mt-8 rounded-2xl border border-dashed border-neutral-300 p-8 text-center dark:border-white/15">
               <BookOpen className="mx-auto h-6 w-6 text-neutral-400" />
