@@ -506,7 +506,7 @@ service cloud.firestore {
       }
     }
 
-    // Independent artifact review records are private and API-mediated.
+    // Artifact file metadata is private and API-mediated; object bytes are stored in a private bucket.\n    match /upshift_artifact_files/{fileId} {\n      allow read, write: if false;\n    }\n\n    // Independent artifact review records are private and API-mediated.
     // Reviewer access is granted only by the authenticated trusted API after consent.
     match /upshift_peer_review_assignments/{assignmentId} {
       allow read, write: if false;
