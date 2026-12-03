@@ -86,7 +86,8 @@ export const LearnView: React.FC = () => {
     setLoading(true);
     setError("");
     try {
-      const [nextCatalog, nextRecommendations] = await Promise.all([fetchLearningCatalog(), fetchLearningRecommendations()]);
+      const nextCatalog = await fetchLearningCatalog();
+      const nextRecommendations = await fetchLearningRecommendations().catch(() => []);
       setCatalog(nextCatalog);
       setRecommendations(nextRecommendations);
     } catch (err) {
@@ -98,6 +99,7 @@ export const LearnView: React.FC = () => {
 
   useEffect(() => {
     setCatalog(null);
+    setRecommendations([]);
     setCourseResponse(null);
     setScreen("library");
     if (currentUser) void loadCatalog();
