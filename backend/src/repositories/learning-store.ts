@@ -1,4 +1,4 @@
-import type { Firestore } from "firebase-admin/firestore";
+import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { getPreviousLessonId } from "../domain/curriculum.js";
 import {
   getLearningLesson,
@@ -33,7 +33,7 @@ export class LearningStore {
   private async assertLessonUnlocked(
     uid: string,
     lessonId: string,
-    tx: FirebaseFirestore.Transaction,
+    tx: Transaction,
   ): Promise<void> {
     const previousLessonId = getPreviousLessonId(lessonId);
     if (!previousLessonId) return;
