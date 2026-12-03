@@ -24,6 +24,8 @@ const clearEvidence = (): AccountDeletionPreflightEvidence => ({
     opportunityReviewRecordCount: 0,
     opportunityMarketTestRecordCount: 0,
     opportunityFeedbackRecordCount: 0,
+    peerReviewAssignmentRecordCount: 0,
+    peerReviewSubmissionRecordCount: 0,
     legalHoldStatus: "CLEAR",
   },
   roles: { isLastAdministrator: false, assignedGovernanceRoleCount: 0 },
