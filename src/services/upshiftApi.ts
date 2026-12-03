@@ -371,6 +371,7 @@ export interface LearningLesson {
   startedAtMs: number | null;
   completedAtMs: number | null;
   currentSlideIndex: number;
+  locked?: boolean;
 }
 
 export interface LearningPath {
