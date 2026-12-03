@@ -8,6 +8,7 @@ import { MobileBreadcrumbs } from './components/MobileBreadcrumbs';
 import { AuthModal } from './components/AuthModal';
 import { canAccessProtectedView } from './domain/view-access';
 const HomeView = React.lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
+const PublicProfessionalProfileView = React.lazy(() => import('./components/upshift/PublicProfessionalProfileView').then((module) => ({ default: module.PublicProfessionalProfileView })));
 const TodayView = React.lazy(() => import('./components/upshift/TodayView').then((module) => ({ default: module.TodayView })));
 const LearnView = React.lazy(() => import('./components/upshift/LearnView').then((module) => ({ default: module.LearnView })));
 const BuildView = React.lazy(() => import('./components/upshift/BuildView').then((module) => ({ default: module.BuildView })));
@@ -27,7 +28,7 @@ const QuizareShell: React.FC = () => {
 
   const protectedViews = ['create', 'review', 'dashboard', 'profile', 'admin', 'live-arena'] as const;
   const isProtectedView = (protectedViews as readonly string[]).includes(activeView);
-  const phoneCompletionRequired = authReady && isFirebaseAuthenticated && Boolean(currentUser) && !currentUser?.phoneNumber;
+  const phoneCompletionRequired = activeView !== 'public-profile' && authReady && isFirebaseAuthenticated && Boolean(currentUser) && !currentUser?.phoneNumber;
   const access = isProtectedView && authReady
     ? canAccessProtectedView(activeView as (typeof protectedViews)[number], {
         authenticated: isFirebaseAuthenticated,
@@ -105,7 +106,8 @@ const QuizareShell: React.FC = () => {
             ? <main role="status" aria-live="polite" className="mx-auto flex min-h-[55vh] w-full max-w-[720px] items-center justify-center px-5 py-10"><span className="inline-flex items-center gap-3 text-sm text-neutral-500 dark:text-neutral-400"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" />Restoring your session…</span></main>
             : currentUser ? <TodayView /> : <HomeView />
           )}
-          {activeView === 'learn' && <LearnView />}
+          {activeView === 'public-profile' && <PublicProfessionalProfileView handle={selectedQuizId} />}
+          {activeView === 'learn' && <LearnView />
           {activeView === 'build' && <BuildView />}
           {activeView === 'coach' && <CoachView />}
           {activeView === 'discover' && <DiscoveryView />}
