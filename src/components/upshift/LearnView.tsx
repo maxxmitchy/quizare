@@ -300,7 +300,7 @@ export const LearnView: React.FC = () => {
                         </div>
                       </div>
                       <button type="button" onClick={() => void openCourse(course.id)} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#25433B] dark:bg-[#F3B76B] dark:text-[#172D29] dark:hover:bg-[#F6C98F]">
-                        {course.progress.completedLessons ? "Continue course" : "Explore course"} <ArrowRight className="h-4 w-4" />
+                        {course.progress.completedLessons || course.progress.inProgressLessons ? "Continue course" : "Explore course"} <ArrowRight className="h-4 w-4" />
                       </button>
                     </div>
                   </article>
