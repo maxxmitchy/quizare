@@ -3583,3 +3583,16 @@ The lesson introduction is a required start gate, not a dismissible notice. It n
 - Preserves the existing autofocus on the primary action and does not alter lesson start, slide persistence, progression or completion APIs.
 
 Browser coverage verifies initial focus, Escape non-dismissal, and forward/reverse Tab containment at the lesson introduction. This is an interaction/accessibility correction with no curriculum or progress-data migration.
+
+
+### 32.37 Resilient lesson progress under transient API failures — 3 December 2026
+
+**Status:** Implemented directly on `main`; CI verification pending.
+
+The Learn client now handles uncertain network outcomes more carefully without replaying arbitrary writes:
+- Safe GET requests receive one bounded retry after a network failure or transient gateway/service response (502, 503 or 504).
+- Lesson start, slide-save and lesson-completion transitions explicitly opt into the same single retry. These operations are safe to repeat because the backend implements them as idempotent state transitions: start preserves an existing progress record, slide save writes the requested index, and completion returns an already-completed record unchanged.
+- Other UPSHIFT POST/PATCH/PUT operations are not automatically retried, avoiding accidental duplicate creation or state changes.
+- If a slide-save response remains uncertain, the reader reloads the authoritative course state and reconciles the visible slide position before reporting failure. If the server committed the requested slide but the response was lost, the learner is not incorrectly told that progress was lost.
+
+No retry loop is unbounded; there is at most one automatic retry. The server remains authoritative, and the existing per-user Firestore transaction and lesson-lock enforcement remain unchanged.
