@@ -99,7 +99,10 @@ const QuizareShell: React.FC = () => {
             )
           ) : (
             <>
-          {activeView === 'home' && (currentUser ? <TodayView /> : <HomeView />)}
+          {activeView === 'home' && (!authReady
+            ? <main role="status" aria-live="polite" className="mx-auto flex min-h-[55vh] w-full max-w-[720px] items-center justify-center px-5 py-10"><span className="inline-flex items-center gap-3 text-sm text-neutral-500 dark:text-neutral-400"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" />Restoring your session…</span></main>
+            : currentUser ? <TodayView /> : <HomeView />
+          )}
           {activeView === 'learn' && <LearnView />}
           {activeView === 'build' && <BuildView />}
           {activeView === 'coach' && <CoachView />}

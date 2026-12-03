@@ -153,6 +153,44 @@ test("email registration, verification gate, login and password recovery complet
   });
 });
 
+test("a persisted authenticated session never flashes the public homepage during refresh", async ({ page }) => {
+  test.setTimeout(60_000);
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
+  process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const email = `auth-refresh-${suffix}@quizare.test`;
+  const password = "Quizare-Refresh-2026!";
+  const signUp = await page.request.post(
+    `${authEmulator}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`,
+    { data: { email, password, returnSecureToken: true } },
+  );
+  const credentials = await signUp.json() as { idToken?: string; localId?: string };
+  expect(signUp.ok(), JSON.stringify(credentials)).toBeTruthy();
+  expect(credentials.idToken).toBeTruthy();
+  expect(credentials.localId).toBeTruthy();
+
+  await page.goto("/");
+  await page.evaluate(({ token, uid, actorEmail }) => {
+    const key = "firebase:authUser:demo-api-key:[DEFAULT]";
+    const user = {
+      uid, email: actorEmail, emailVerified: true, isAnonymous: false,
+      providerData: [{ providerId: "password", uid: actorEmail, displayName: null, email: actorEmail, phoneNumber: null, photoURL: null }],
+      stsTokenManager: { refreshToken: "emulator-refresh-token", accessToken: token, expirationTime: Date.now() + 3_600_000 },
+      createdAt: String(Date.now()), lastLoginAt: String(Date.now()),
+      apiKey: "demo-api-key", appName: "[DEFAULT]",
+    };
+    localStorage.setItem(key, JSON.stringify(user));
+  }, { token: credentials.idToken!, uid: credentials.localId!, actorEmail: email });
+
+  const publicHero = page.getByRole("heading", { name: /Where professionals come together/ });
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: "Restoring your session" })).toBeVisible();
+  await expect(publicHero).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Good to have you here," })).toBeVisible({ timeout: 30_000 });
+  await expect(publicHero).toHaveCount(0);
+});
+
 test("Google sign-in completes through the Firebase Auth emulator mock OAuth provider", async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 1440) < 1280, "Google OAuth popup acceptance runs in the desktop browser project.");
   test.setTimeout(60_000);
