@@ -49,7 +49,7 @@ export type AccountDataExportSource = {
 };
 
 export type AccountDataExport = {
-  schemaVersion: 5;
+  schemaVersion: 6;
   generatedAtMs: number;
   identity: { uid: string; email: string | null; emailVerified: boolean };
   profile: Record<string, unknown> | null;
@@ -218,7 +218,7 @@ export function buildAccountDataExport(
   }
 
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     generatedAtMs,
     identity: {
       uid,
@@ -305,7 +305,7 @@ export function buildAccountDataExport(
       learning: {
         progress: project(uid, source.learningProgress, "uid", [
           "lessonId", "pathVersion", "status", "startedAtMs", "completedAtMs", "updatedAtMs",
-        ]),
+        ], { feedback: ["rating", "usefulness", "confidenceChange", "nextNeed", "comment", "createdAtMs", "updatedAtMs"] }),
       },
       opportunities: {
         briefs: project(uid, source.opportunities, "uid", [
