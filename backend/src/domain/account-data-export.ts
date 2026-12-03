@@ -23,6 +23,7 @@ export type AccountDataExportSource = {
   advancementActions?: readonly ExportRecord[];
   advancementMilestones?: readonly ExportRecord[];
   registrations?: readonly ExportRecord[];
+  transactions?: readonly ExportRecord[];
   attempts?: readonly ExportRecord[];
   answers?: readonly ExportRecord[];
   results?: readonly ExportRecord[];
@@ -60,6 +61,7 @@ export type AccountDataExport = {
       answers: Record<string, unknown>[];
       results: Record<string, unknown>[];
     };
+    payments: { transactions: Record<string, unknown>[] };
     progression: {
       accounts: Record<string, unknown>[];
       ledger: Record<string, unknown>[];
@@ -248,6 +250,11 @@ export function buildAccountDataExport(
         results: project(uid, source.results, "userId", [
           "quizId", "score", "correctCount", "incorrectCount", "unansweredCount",
           "totalQuestions", "totalResponseMs", "completedAtMs", "completionStatus", "finalized",
+        ]),
+      },
+      payments: {
+        transactions: project(uid, source.transactions, "userId", [
+          "quizId", "provider", "amountMinor", "currency", "status", "createdAt", "updatedAt",
         ]),
       },
       progression: {
