@@ -48,6 +48,8 @@ export type AccountDeletionPreflightEvidence = {
     opportunityReviewRecordCount: number | null;
     opportunityMarketTestRecordCount: number | null;
     opportunityFeedbackRecordCount: number | null;
+    peerReviewAssignmentRecordCount: number | null;
+    peerReviewSubmissionRecordCount: number | null;
     legalHoldStatus: "CLEAR" | "HELD" | "UNKNOWN";
   };
   roles: {
