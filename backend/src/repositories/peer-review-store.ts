@@ -109,10 +109,11 @@ export class PeerReviewStore {
     if (!opportunity.exists || opportunity.data()?.uid !== ownerUid) {
       throw new PeerReviewStoreError("Opportunity not found.", "OPPORTUNITY_NOT_FOUND", 404);
     }
-    const rows = await this.db.collection(COLLECTION)
-      .where("ownerUid", "==", ownerUid).where("opportunityId", "==", opportunityId).limit(101).get();
-    if (rows.size > 100) throw new PeerReviewStoreError("Too many peer reviews to load.", "PEER_REVIEW_LIMIT_EXCEEDED", 409);
-    return rows.docs.map((doc) => publicAssignment(doc.data() as StoredAssignment));
+    const rows = await this.db.collection(COLLECTION).where("ownerUid", "==", ownerUid).limit(201).get();
+    if (rows.size > 200) throw new PeerReviewStoreError("Too many peer reviews to load.", "PEER_REVIEW_LIMIT_EXCEEDED", 409);
+    return rows.docs.map((doc) => doc.data() as StoredAssignment)
+      .filter((item) => item.opportunityId === opportunityId)
+      .map(publicAssignment);
   }
 
   async listForReviewer(reviewerUid: string): Promise<PeerReviewAssignment[]> {
@@ -191,9 +192,10 @@ export class PeerReviewStore {
     if (!opportunity.exists || opportunity.data()?.uid !== ownerUid) {
       throw new PeerReviewStoreError("Opportunity not found.", "OPPORTUNITY_NOT_FOUND", 404);
     }
-    const assignments = await this.db.collection(COLLECTION)
-      .where("ownerUid", "==", ownerUid).where("opportunityId", "==", opportunityId).limit(100).get();
-    const assignmentIds = assignments.docs.map((doc) => doc.id);
+    const assignments = await this.db.collection(COLLECTION).where("ownerUid", "==", ownerUid).limit(201).get();
+    if (assignments.size > 200) throw new PeerReviewStoreError("Too many peer reviews to load.", "PEER_REVIEW_LIMIT_EXCEEDED", 409);
+    const assignmentIds = assignments.docs.map((doc) => doc.data() as StoredAssignment)
+      .filter((item) => item.opportunityId === opportunityId).map((item) => item.id);
     if (assignmentIds.length === 0) return [];
     const submissions = await this.db.collection(SUBMISSIONS)
       .where("ownerUid", "==", ownerUid).limit(200).get();
