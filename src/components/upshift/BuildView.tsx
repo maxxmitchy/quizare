@@ -281,12 +281,6 @@ export const BuildView: React.FC = () => {
 
   return (
     <main className="mx-auto w-full max-w-[1040px] px-4 py-7 sm:px-6 sm:py-9">
-      <header className="max-w-3xl">
-        <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · BUILD</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#172D29] dark:text-white sm:text-[28px]">Build from what you know.</h1>
-        <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Find a real problem, shape useful work and build a track record you can stand behind.</p>
-      </header>
-
       <OpportunityWorkspace />
 
       {error && <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200">{error}</div>}
