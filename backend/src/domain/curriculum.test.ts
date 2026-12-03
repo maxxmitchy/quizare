@@ -3,6 +3,7 @@ import test from "node:test";
 import { LEARNING_PATH_VERSION, projectLearningPath } from "./learning.js";
 import {
   getPublishedCourse,
+  getPreviousLessonId,
   projectLearningCatalog,
   projectLearningCourse,
   UPSHIFT_COURSES,
@@ -59,4 +60,12 @@ test("course detail projection keeps lesson order and progress scoped to supplie
   const detail = projectLearningCourse(course, projectLearningPath([]));
   assert.equal(detail.progress.percentComplete, 0);
   assert.equal(detail.progress.nextLessonId, "find-a-real-problem");
+});
+
+
+test("published lesson order exposes only the immediately preceding prerequisite", () => {
+  assert.equal(getPreviousLessonId("find-a-real-problem"), null);
+  assert.equal(getPreviousLessonId("research-buyer-demand"), "find-a-real-problem");
+  assert.equal(getPreviousLessonId("scope-a-clear-offer"), "research-buyer-demand");
+  assert.equal(getPreviousLessonId("missing-lesson"), null);
 });
