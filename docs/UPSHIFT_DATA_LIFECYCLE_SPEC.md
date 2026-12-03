@@ -488,3 +488,12 @@ The backend Firebase adapter implements the provider-neutral private object inte
 The API remains responsible for computing the content SHA-256 digest while enforcing the upload byte limit, persisting file lifecycle metadata, authorising the owner, and exposing only authenticated streaming endpoints. A checksum value supplied by a client must never be trusted as proof of content integrity. No browser upload/download grant or public object URL is created by this adapter.
 
 Cloudflare R2 remains a configured provider option only; its adapter and parity tests are not complete. No production provider switch or object migration is authorised by this implementation.
+
+
+### 11.14 Cloudflare R2 adapter and provider selection
+
+The private object storage factory selects either the Firebase Admin adapter or Cloudflare R2 adapter from validated server-side configuration. The R2 adapter signs S3-compatible requests with AWS Signature Version 4 using the account-scoped endpoint and region `auto`; R2 credentials remain server-only. Both adapters enforce the same owner-scoped private object key format, expose streaming reads/writes, return object metadata, and make deletion idempotent.
+
+The storage adapter accepts a SHA-256 digest computed by the trusted API. The API must compute the digest from the actual stream, not trust a client-provided digest, and must compare persisted object size, content type and checksum metadata before marking a file available. R2 tests use an injected transport and test credentials only; no real bucket is accessed in CI.
+
+The adapters do not yet provide authenticated upload intent/finalize/download/delete routes or persisted artifact-file lifecycle records. Those remain required before attachment functionality is exposed. The R2 bucket must be private with least-privilege bucket-scoped credentials. No provider switch or object migration is implied.
