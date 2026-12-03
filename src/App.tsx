@@ -107,7 +107,7 @@ const QuizareShell: React.FC = () => {
             : currentUser ? <TodayView /> : <HomeView />
           )}
           {activeView === 'public-profile' && <PublicProfessionalProfileView handle={selectedQuizId} />}
-          {activeView === 'learn' && <LearnView />
+          {activeView === 'learn' && <LearnView />}
           {activeView === 'build' && <BuildView />}
           {activeView === 'coach' && <CoachView />}
           {activeView === 'discover' && <DiscoveryView />}
