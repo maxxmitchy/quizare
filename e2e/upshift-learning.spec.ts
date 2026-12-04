@@ -258,10 +258,10 @@ test("editorial studio supports sourced course authoring and remains responsive 
     await page.getByLabel("HTTPS source URL").fill("https://example.org/mobile-editorial-reference");
 
     await page.getByRole("button", { name: "Save draft" }).click();
-    await expect(page.getByRole("status")).toContainText("Draft saved");
+    await expect(page.getByText("Draft saved. It remains private until independently reviewed and published.", { exact: true })).toBeVisible();
     await expect(page.getByText("Mobile editorial authoring test", { exact: true }).first()).toBeVisible();
     await page.getByRole("button", { name: "Submit for review" }).click();
-    await expect(page.getByRole("status")).toContainText("Version submitted for independent review");
+    await expect(page.getByText("Version submitted for independent review. This snapshot is now locked.", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Immutable version history" })).toBeVisible();
     await expect(page.getByText("Version 1", { exact: true })).toBeVisible();
 
