@@ -15,6 +15,7 @@ import { learningRouter } from "./routes/learning.js";
 import { learningEditorialRouter } from "./routes/learning-editorial.js";
 import { coachRouter } from "./routes/coach.js";
 import { aiWorkforceRouter } from "./routes/ai-workforce.js";
+import { communityRouter } from "./routes/community.js";
 import { quizzesRouter } from "./routes/quizzes.js";
 import { usersRouter } from "./routes/users.js";
 import { registrationsRouter } from "./routes/registrations.js";
@@ -166,6 +167,7 @@ export function mountQuizareApi(
   app.use("/v1/learn/editorial", learningEditorialRouter);
   app.use("/v1/coach", coachRouter);
   app.use("/v1/ai-workforce", aiWorkforceRouter);
+  app.use("/v1/community", communityRouter);
   app.use("/v1/quizzes", quizzesRouter);
   app.use("/v1/users", usersRouter);
   app.use("/v1/registrations", registrationsRouter);
