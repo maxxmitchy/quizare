@@ -50,7 +50,10 @@ export class AIWorkItemStore {
       if (target === "needs_user_approval" && (!patch.output || !patch.model || !patch.usage)) throw new AIWorkItemStoreError("A generated output and model provenance are required before review.", "WORK_ITEM_OUTPUT_REQUIRED", 409);
       if (target === "completed" && (!patch.approval || patch.approval.actorUid !== ownerUid || patch.approval.decision !== "accepted_draft")) throw new AIWorkItemStoreError("Only the owner can accept this draft.", "WORK_ITEM_APPROVAL_REQUIRED", 403);
       if (target === "cancelled" && patch.approval && (patch.approval.actorUid !== ownerUid || patch.approval.decision !== "dismissed")) throw new AIWorkItemStoreError("Only the owner can dismiss this draft.", "WORK_ITEM_APPROVAL_REQUIRED", 403);
-      const updated: AIWorkItem = { ...current, ...patch, status: target, updatedAtMs: now };
+      const updated: AIWorkItem = {
+        ...current, ...patch, status: target, updatedAtMs: now,
+        ...(target === "completed" ? { completedAtMs: now } : {}),
+      };
       tx.set(ref, updated);
       return updated;
     });
