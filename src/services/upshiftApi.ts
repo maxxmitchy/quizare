@@ -723,7 +723,7 @@ export type EditorialFeedbackAggregate =
   | { lessonId: string; suppressed: false; responses: number; averageRating: number; usefulnessRate: number; confidenceImprovedRate: number };
 
 export async function fetchEditorialWorkflows(queue: "mine" | "review" | "publish" = "mine"): Promise<EditorialWorkflowSummary[]> {
-  const suffix = queue === "review" ? "?queue=review" : "";
+  const suffix = queue === "mine" ? "" : "?queue=" + queue;
   return (await request<{ workflows: EditorialWorkflowSummary[] }>("/v1/learn/editorial/workflows" + suffix)).workflows;
 }
 

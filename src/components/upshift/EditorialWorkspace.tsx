@@ -127,6 +127,7 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
     setSelectedId("");
     setWorkflow(null);
     setReviewVersion(null);
+    setVersionHistory([]);
     setDraft(blankCourse());
     setQueue("mine");
     setMessage("");
@@ -154,7 +155,9 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
   }));
 
   const addLesson = () => setDraft((current) => {
-    const id = "lesson-" + (current.lessons.length + 1);
+    let nextNumber = current.lessons.length + 1;
+    while (current.lessons.some((lesson) => lesson.id === "lesson-" + nextNumber)) nextNumber += 1;
+    const id = "lesson-" + nextNumber;
     const lesson = blankLesson(id);
     const modules = current.modules.length ? current.modules.map((module, index) =>
       index === 0 ? { ...module, lessonIds: [...module.lessonIds, id] } : module) :
@@ -163,8 +166,12 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
   });
 
   const addModule = () => setDraft((current) => {
-    const lessonId = "lesson-" + (current.lessons.length + 1);
-    const moduleId = "module-" + (current.modules.length + 1);
+    let lessonNumber = current.lessons.length + 1;
+    while (current.lessons.some((lesson) => lesson.id === "lesson-" + lessonNumber)) lessonNumber += 1;
+    let moduleNumber = current.modules.length + 1;
+    while (current.modules.some((module) => module.id === "module-" + moduleNumber)) moduleNumber += 1;
+    const lessonId = "lesson-" + lessonNumber;
+    const moduleId = "module-" + moduleNumber;
     return {
       ...current,
       lessons: [...current.lessons, blankLesson(lessonId)],
@@ -238,6 +245,7 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
       if (submit) {
         const updated = await fetchEditorialWorkflow(saved.courseId);
         setWorkflow(updated.workflow);
+        setVersionHistory(updated.versions ?? []);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "The editorial draft could not be saved.");
@@ -378,7 +386,7 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
                       {EDITORIAL_COURSE_TEMPLATES.map((template) => (
                         <button key={template.id} type="button" onClick={() => { setDraft(template); setMessage("Template loaded. Review the content and sources, then save and submit it for independent review."); }} className="min-w-0 rounded-xl border border-neutral-200 bg-white p-3 text-left transition hover:border-[#B77A3E] dark:border-white/10 dark:bg-[#111713]">
                           <span className="block break-words text-xs font-semibold text-[#172D29] dark:text-white">{template.title}</span>
-                          <span className="mt-1 block text-[11px] leading-5 text-neutral-500">{template.lessons.length} lessons · {template.estimatedMinutes} min · {template.sources?.length ?? template.lessons.reduce((sum, lesson) => sum + lesson.sources.length, 0)} sources</span>
+                          <span className="mt-1 block text-[11px] leading-5 text-neutral-500">{template.lessons.length} lessons · {template.estimatedMinutes} min · {template.lessons.reduce((sum, lesson) => sum + lesson.sources.length, 0)} sources</span>
                           <span className="mt-2 block text-[10px] font-bold uppercase tracking-wide text-[#9A672F] dark:text-[#F3B76B]">Use template</span>
                         </button>
                       ))}
@@ -517,7 +525,11 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
                 {busy || !workflow || !reviewVersion ? <p className="text-sm text-neutral-500">Select a course to inspect its submitted version.</p> : (
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#9A672F] dark:text-[#F3B76B]">Immutable version · v{workflow.currentVersion}</p><h2 className="mt-1 text-xl font-semibold text-[#172D29] dark:text-white">{reviewVersion.title}</h2><p className="mt-2 text-sm leading-6 text-neutral-500">{reviewVersion.summary}</p></div><span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[10px] font-semibold uppercase text-neutral-600 dark:bg-white/5 dark:text-neutral-300">{workflow.status.replace(/_/g, " ")}</span></div>
-                    <p className="mt-4 text-xs leading-5 text-neutral-600 dark:text-neutral-300">Audience: {reviewVersion.audience}</p>
+                    <p className="mt-4 text-xs leading-5 text-neutral-600 dark:text-neutral-300">Audience: {reviewVersion.audience} · {reviewVersion.level} · {reviewVersion.estimatedMinutes} minutes</p>
+                    <section className="mt-4 rounded-xl bg-[#F7F8F6] p-4 dark:bg-white/5">
+                      <h3 className="text-xs font-semibold text-[#172D29] dark:text-white">Learning outcomes</h3>
+                      <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-5 text-neutral-600 dark:text-neutral-300">{reviewVersion.outcomes.map((outcome) => <li key={outcome}>{outcome}</li>)}</ul>
+                    </section>
                     <div className="mt-5 space-y-3">
                       {reviewVersion.lessons.map((lesson) => (
                         <article key={lesson.id} className="rounded-xl border border-neutral-200 p-4 dark:border-white/10">
@@ -529,6 +541,15 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
                         </article>
                       ))}
                     </div>
+                    <section className="mt-5 border-t border-neutral-200 pt-5 dark:border-white/10">
+                      <h3 className="text-xs font-semibold text-[#172D29] dark:text-white">Module structure</h3>
+                      <div className="mt-2 space-y-2">{reviewVersion.modules.map((module) => (
+                        <div key={module.id} className="rounded-lg border border-neutral-100 p-3 dark:border-white/10">
+                          <p className="text-xs font-semibold">{module.title}</p>
+                          <p className="mt-1 text-[11px] leading-5 text-neutral-500">{module.purpose}</p>
+                        </div>
+                      ))}</div>
+                    </section>
                     {queue === "review" && (
                       <div className="mt-5 border-t border-neutral-200 pt-5 dark:border-white/10">
                         <label className={labelClass}>Reviewer assessment<textarea rows={4} className={fieldClass} value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} placeholder="Assess accuracy, source quality, learning outcomes, clarity and professional safety." /></label>
