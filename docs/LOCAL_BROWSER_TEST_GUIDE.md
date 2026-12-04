@@ -1,0 +1,132 @@
+# QUIZARE local browser test guide
+
+This guide starts the application against a disposable Firebase Auth and Firestore emulator project. It is intended for hands-on review of the current UPSHIFT learning, editorial and portfolio experiences.
+
+**The launcher and role helper are pinned to the local `demo-quizare` emulators. They clear service-account credentials and do not connect to `quizare-prod`. Do not replace the demo project values with production settings.**
+
+## 1. Start the browser environment
+
+Prerequisites:
+- Node.js 22 or newer
+- Java 21 or newer (required by the Firebase emulators)
+- npm dependencies installed
+
+From the repository root:
+
+```bash
+npm ci
+npm run dev:emulator
+```
+
+Wait for the emulator and server startup messages, then open:
+
+**http://127.0.0.1:3000**
+
+Keep this terminal running while testing. The command starts Auth on port 9099, Firestore on port 8080 and the full-stack app on port 3000. Press Ctrl+C to stop all three.
+
+The emulator is intentionally disposable. Unless you explicitly configure Firebase emulator import/export, its accounts and data are cleared when the emulator process exits.
+
+## 2. Create isolated test identities
+
+Use the browser's sign-up flow to create four accounts with email/password:
+- one author
+- one independent reviewer
+- one separate publisher
+- one learner
+
+Use test-only email addresses. After creating each account, open a second terminal at the repository root and assign its local role:
+
+```bash
+npm run role:bootstrap:emulator -- author@example.test AUTHOR
+npm run role:bootstrap:emulator -- reviewer@example.test REVIEWER
+npm run role:bootstrap:emulator -- publisher@example.test ADMIN
+npm run role:bootstrap:emulator -- learner@example.test AUTHOR
+```
+
+Replace the example addresses with the exact addresses you registered. The helper:
+- connects only to `127.0.0.1:9099` and `127.0.0.1:8080`
+- marks the local account's email as verified
+- assigns only the requested local role and keeps author, reviewer and publisher identities separate
+- removes any service-account or ADC credential variables before initializing the Admin SDK
+
+After assigning each role, sign out and sign back in in the browser so Firebase refreshes the account's custom claims. The learner can use the AUTHOR role helper because that role grants no reviewer or publisher permissions.
+
+## 3. Walk through Learning
+
+Sign in as the learner and open **Learn**:
+1. Browse the Learning Library and inspect course summaries, outcomes, modules and lesson order.
+2. Open a course and check locked/prerequisite lesson states.
+3. Start a lesson, use the slide/lesson navigation, leave and return, and confirm the saved position resumes.
+4. Complete a lesson and inspect the feedback controls. Submit a rating and useful next-step feedback.
+5. Inspect the course recommendations and confirm they are suggestions rather than access restrictions.
+
+## 4. Exercise the editorial lifecycle
+
+Use the three separate editorial identities. The pharmacy operations template is a **draft starter**, not pre-approved production content.
+
+**Author**
+1. Sign in as the author and open Learn → Editorial workspace → My courses.
+2. Start a new course from **Run a safe and reliable community pharmacy**.
+3. Give it a unique course ID for this emulator session.
+4. Inspect and edit the metadata, outcomes, modules, lessons, exercises and sources.
+5. Save the draft, refresh the page and confirm it remains in My courses.
+6. Submit for review. Confirm the submitted version is locked and recorded in immutable version history.
+
+**Reviewer**
+1. Sign out, sign in as the reviewer and open the Review queue.
+2. Open the submitted course and inspect the content snapshot and sources.
+3. Confirm the author's identity is not exposed in the reviewer view.
+4. Test **Request changes** on one run: return to the author, revise and resubmit a new version.
+5. On the approved run, record a substantive assessment and approve the exact submitted version.
+
+**Publisher**
+1. Sign out, sign in as the separate publisher and open the Publish queue.
+2. Open the approved course and confirm the independent approval is visible.
+3. Publish the approved version.
+4. Sign in as the learner and confirm the course is now in the Learning Library.
+
+## 5. Verify immutable revision delivery
+
+After publishing version 1:
+1. As the learner, open the course and start a lesson. This pins that learner's progress to the version they started.
+2. As the author, start a revision from the existing published workflow. Edit the lesson content without changing lesson IDs or order.
+3. Submit the new version, have the reviewer approve it, then publish it as the separate publisher.
+4. Return as the original learner and confirm the lesson content remains pinned to version 1.
+5. Sign in as a new learner and confirm the new learner receives version 2.
+
+Also try the blocked cases:
+- author attempting to approve or publish
+- reviewer attempting to publish
+- an unrelated editor opening another author's draft
+- a revision that reorders or removes existing lesson IDs
+- a course draft attempting to claim a built-in or already-published course ID
+- a published revision referencing a course that is not published
+
+The first three must be rejected by role/ownership boundaries. The latter cases must be rejected without changing the existing published snapshot.
+
+## 6. Check responsive behaviour
+
+Use browser DevTools device emulation and inspect the key Learning and Editorial screens at these widths:
+- 320 px and 390 px — small and typical mobile
+- 768 px — tablet portrait
+- 1024 px — tablet landscape / compact desktop
+- 1440 px — desktop
+
+Check for horizontal overflow, clipped course titles, inaccessible controls, crowded form fields and reviewer/publisher actions falling below the fold. Repeat important screens in light and dark themes.
+
+## 7. Other UPSHIFT surfaces and known local limits
+
+You can also inspect the existing Build workspace, opportunity flows, portfolio sharing controls and public profile projection in the same local app. Use test-only content and accounts.
+
+The local launcher does not start Cloudflare R2, Firebase Storage or ClamAV. Private artifact uploads are designed to fail closed until a malware scanner is configured; do not treat a local upload failure as a browser regression. Real payment and payout flows are not enabled for this manual review.
+
+## 8. Automated regression runs
+
+Stop the manual `dev:emulator` session before running the automated browser suite, because both use the same emulator and app ports.
+
+```bash
+npm run test:e2e
+npm run test:authz
+```
+
+The Playwright suite covers desktop, tablet and mobile Chromium journeys. The authorization suite runs the backend's Auth/Firestore emulator tests. These automated checks complement, but do not replace, your visual review in the browser.

@@ -77,6 +77,10 @@ npm run test:e2e
 
 ---
 
+## Local browser verification
+
+- [Local browser test guide](./docs/LOCAL_BROWSER_TEST_GUIDE.md) — start QUIZARE against isolated Firebase Auth and Firestore emulators, create local author/reviewer/publisher identities, and walk through the current UPSHIFT learning and editorial journeys.
+
 ## UPSHIFT planning and execution
 
 - [UPSHIFT integration blueprint](./docs/UPSHIFT_INTEGRATION_BLUEPRINT.md) — accepted product decisions, architecture, data/API contracts, delivery roadmap and progress record

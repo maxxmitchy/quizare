@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
+    "dev:emulator": "bash scripts/dev-emulator.sh",
+    "role:bootstrap:emulator": "tsx backend/scripts/bootstrap-emulator-role.ts",
     "build": "vite build && tsc -p backend/tsconfig.json",
     "build:staging": "vite build --mode staging && tsc -p backend/tsconfig.json",
     "start": "node server.ts",
