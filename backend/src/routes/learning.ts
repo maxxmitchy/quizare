@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { LEARNING_PATH_VERSION, type LearningLessonWithProgress } from "../domain/learning.js";
-import { CURRICULUM_SCHEMA_VERSION, getCoursePrerequisiteLessonIds, getPreviousLessonId, getPublishedCourse, projectLearningCatalog, projectLearningCourse } from "../domain/curriculum.js";
+import { CURRICULUM_SCHEMA_VERSION, projectLearningCourse, type LearningCourse } from "../domain/curriculum.js";
 import { LearningStore } from "../repositories/learning-store.js";
 import { AdvancementStore } from "../repositories/advancement-store.js";
 import { buildLearningRecommendations } from "../domain/learning-recommendations.js";
@@ -13,11 +13,21 @@ learningRouter.use(requireAuth);
 const store = new LearningStore(adminDb);
 const advancementStore = new AdvancementStore(adminDb);
 
-function projectLessonAccess(lesson: LearningLessonWithProgress, progress: readonly LearningLessonWithProgress[]) {
-  const previousLessonId = getPreviousLessonId(lesson.id);
-  const coursePrerequisites = getCoursePrerequisiteLessonIds(lesson.id);
+function projectLessonAccess(
+  lesson: LearningLessonWithProgress,
+  course: LearningCourse,
+  courses: readonly LearningCourse[],
+  progress: readonly LearningLessonWithProgress[],
+) {
+  const orderedLessonIds = course.modules.flatMap((module) => module.lessonIds);
+  const index = orderedLessonIds.indexOf(lesson.id);
+  const previousLessonId = index > 0 ? orderedLessonIds[index - 1] ?? null : null;
+  const prerequisiteLessonIds = course.prerequisiteCourseIds.flatMap((courseId) => {
+    const prerequisite = courses.find((item) => item.id === courseId);
+    return prerequisite?.modules.flatMap((module) => module.lessonIds) ?? [];
+  });
   const missingPrevious = Boolean(previousLessonId && progress.find((item) => item.id === previousLessonId)?.progress !== "completed");
-  const missingCoursePrerequisite = coursePrerequisites.some((requiredId) =>
+  const missingCoursePrerequisite = prerequisiteLessonIds.some((requiredId) =>
     progress.find((item) => item.id === requiredId)?.progress !== "completed"
   );
   const locked = missingPrevious || missingCoursePrerequisite;
@@ -28,13 +38,17 @@ function projectLessonAccess(lesson: LearningLessonWithProgress, progress: reado
     objective: "",
     sections: [],
     exercise: { prompt: "", deliverable: "" },
+    sources: [],
   };
 }
 
 learningRouter.get("/catalog", async (req, res, next) => {
   try {
-    const lessons = await store.getPath(req.firebaseUser!.uid);
-    const courses = projectLearningCatalog(lessons);
+    const [lessons, publishedCourses] = await Promise.all([
+      store.getPath(req.firebaseUser!.uid),
+      store.getPublishedCourses(),
+    ]);
+    const courses = publishedCourses.map((course) => projectLearningCourse(course, lessons));
     return res.status(200).json({
       schemaVersion: CURRICULUM_SCHEMA_VERSION,
       courses,
@@ -52,14 +66,18 @@ learningRouter.get("/catalog", async (req, res, next) => {
 learningRouter.get("/recommendations", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const lessons = await store.getPath(uid);
+    const [lessons, publishedCourses] = await Promise.all([
+      store.getPath(uid),
+      store.getPublishedCourses(),
+    ]);
+    const courses = publishedCourses.map((course) => projectLearningCourse(course, lessons));
     const [profile, feedback] = await Promise.all([
       advancementStore.getProfile(uid),
       Promise.all(lessons.filter((lesson) => lesson.progress === "completed")
         .map((lesson) => store.getFeedback(uid, lesson.id))),
     ]);
     const recommendations = buildLearningRecommendations(
-      projectLearningCatalog(lessons),
+      courses,
       profile?.interests ?? [],
       profile?.ambitions ?? [],
       feedback.filter((item): item is NonNullable<typeof item> => item !== null),
@@ -72,11 +90,14 @@ learningRouter.get("/recommendations", async (req, res, next) => {
 
 learningRouter.get("/courses/:courseId", async (req, res, next) => {
   try {
-    const course = getPublishedCourse(req.params.courseId);
+    const [course, lessons, publishedCourses] = await Promise.all([
+      store.getPublishedCourse(req.params.courseId),
+      store.getPath(req.firebaseUser!.uid),
+      store.getPublishedCourses(),
+    ]);
     if (!course) {
       return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
     }
-    const lessons = await store.getPath(req.firebaseUser!.uid);
     return res.status(200).json({
       schemaVersion: CURRICULUM_SCHEMA_VERSION,
       course: projectLearningCourse(course, lessons),
@@ -85,7 +106,7 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
         lessons: module.lessonIds
           .map((lessonId) => lessons.find((lesson) => lesson.id === lessonId))
           .filter((lesson): lesson is LearningLessonWithProgress => Boolean(lesson))
-          .map((lesson) => projectLessonAccess(lesson, lessons))
+          .map((lesson) => projectLessonAccess(lesson, course, publishedCourses, lessons))
       }))
     });
   } catch (error) {
@@ -95,10 +116,16 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
 
 learningRouter.get("/path", async (req, res, next) => {
   try {
-    const lessons = await store.getPath(req.firebaseUser!.uid);
+    const [lessons, publishedCourses] = await Promise.all([
+      store.getPath(req.firebaseUser!.uid),
+      store.getPublishedCourses(),
+    ]);
     return res.status(200).json({
       pathVersion: LEARNING_PATH_VERSION,
-      lessons: lessons.map((lesson) => projectLessonAccess(lesson, lessons)),
+      lessons: lessons.map((lesson) => {
+        const course = publishedCourses.find((item) => item.modules.some((module) => module.lessonIds.includes(lesson.id)));
+        return course ? projectLessonAccess(lesson, course, publishedCourses, lessons) : { ...lesson, locked: false };
+      }),
       summary: {
         total: lessons.length,
         completed: lessons.filter((lesson) => lesson.progress === "completed").length,
