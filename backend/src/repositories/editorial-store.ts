@@ -150,6 +150,9 @@ export class EditorialStore {
       const versionSnapshot = await tx.get(versionRef);
       if (!versionSnapshot.exists) throw new EditorialStoreError("The submitted content snapshot is missing.", "EDITORIAL_VERSION_MISSING", 503);
       const version = versionSnapshot.data() as EditorialVersion;
+      if (version.id !== current.submittedVersionId || version.courseId !== courseId || version.authorUid !== current.editorUid || version.version !== current.currentVersion) {
+        throw new EditorialStoreError("The submitted version does not match its editorial workflow.", "EDITORIAL_VERSION_MISMATCH", 409);
+      }
       if (version.contentHash !== hashEditorialContent(version.content)) {
         throw new EditorialStoreError("The submitted content snapshot failed its integrity check.", "EDITORIAL_VERSION_INTEGRITY_FAILED", 409);
       }
@@ -178,6 +181,9 @@ export class EditorialStore {
       const versionSnapshot = await tx.get(versionRef);
       if (!versionSnapshot.exists) throw new EditorialStoreError("The approved content snapshot is missing.", "EDITORIAL_VERSION_MISSING", 503);
       const version = versionSnapshot.data() as EditorialVersion;
+      if (version.id !== current.approvedVersionId || version.courseId !== courseId || version.authorUid !== current.editorUid || version.version !== current.currentVersion) {
+        throw new EditorialStoreError("The approved version does not match its editorial workflow.", "EDITORIAL_VERSION_MISMATCH", 409);
+      }
       const updated = publishEditorialVersion(current, version, publisherUid, now);
       if (UPSHIFT_COURSES.some((course) => course.id === courseId)) {
         throw new EditorialStoreError("Editorial course IDs must not collide with the built-in learning library.", "EDITORIAL_COURSE_ID_RESERVED", 409);

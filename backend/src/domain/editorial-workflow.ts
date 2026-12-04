@@ -255,7 +255,7 @@ export function reviewEditorialVersion(
   if (workflow.status !== "in_review" || !workflow.submittedVersionId) return fail("Only a submitted version can be reviewed.", "EDITORIAL_NOT_IN_REVIEW", 409);
   if (!reviewerUid || reviewerUid === workflow.editorUid) return fail("The author cannot review their own content.", "EDITORIAL_REVIEWER_INDEPENDENCE_REQUIRED", 403);
   if (decision !== "approve" && decision !== "request_changes") return fail("Choose a valid review decision.", "INVALID_EDITORIAL_DECISION");
-  if (!nonEmpty(note, 2000)) return fail("A substantive review note is required.", "EDITORIAL_REVIEW_NOTE_REQUIRED");
+  if (!nonEmpty(note, 2000) || note.trim().length < 10) return fail("A substantive review note of at least 10 characters is required.", "EDITORIAL_REVIEW_NOTE_REQUIRED");
   if (!Number.isSafeInteger(nowMs) || nowMs < 0) return fail("A valid server timestamp is required.", "INVALID_EDITORIAL_TIMESTAMP");
   return {
     ...workflow,
