@@ -318,8 +318,8 @@ test("editorial author, independent reviewer and separate publisher complete a r
   const author = await createActor(adminAuth, db, suffix + "-author");
   const reviewer = await createActor(adminAuth, db, suffix + "-reviewer");
   const publisher = await createActor(adminAuth, db, suffix + "-publisher");
-  const courseId = "research-sprint-governance-" + suffix;
-  const courseTitle = "Run a responsible user research sprint";
+  const courseId = "community-pharmacy-governance-" + suffix;
+  const courseTitle = "Run a safe and reliable community pharmacy";
 
   try {
     await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ["REVIEWER"], admin: false });
