@@ -50,10 +50,11 @@ export type AccountDataExportSource = {
   peerReviewAssignmentsReceived?: readonly ExportRecord[];
   peerReviewSubmissionsOwned?: readonly ExportRecord[];
   peerReviewSubmissionsAuthored?: readonly ExportRecord[];
+  aiWorkItems?: readonly ExportRecord[];
 };
 
 export type AccountDataExport = {
-  schemaVersion: 8;
+  schemaVersion: 9;
   generatedAtMs: number;
   identity: { uid: string; email: string | null; emailVerified: boolean };
   profile: Record<string, unknown> | null;
@@ -101,6 +102,7 @@ export type AccountDataExport = {
       peerReviewSubmissionsOwned: Record<string, unknown>[];
       peerReviewSubmissionsAuthored: Record<string, unknown>[];
     };
+    aiWorkforce: { workItems: Record<string, unknown>[]; };
   };
 };
 
@@ -269,7 +271,7 @@ export function buildAccountDataExport(
   }
 
   return {
-    schemaVersion: 8,
+    schemaVersion: 9,
     generatedAtMs,
     identity: {
       uid,
@@ -426,6 +428,12 @@ export function buildAccountDataExport(
           "assignmentId", "artifactId", "ownerUid", "decision", "summary", "criteria",
           "unsupportedClaims", "submittedAtMs", "provenance",
         ], { criteria: ["name", "result", "notes"] }),
+      },
+      aiWorkforce: {
+        workItems: project(uid, source.aiWorkItems, "ownerUid", [
+          "type", "objective", "sourceMaterial", "context", "status", "approval", "output",
+          "model", "usage", "attemptCount", "errorCode", "createdAtMs", "updatedAtMs", "completedAtMs",
+        ], { context: ["advancement", "learning", "build"], approval: ["decision", "actorUid", "decidedAtMs"], usage: ["inputTokens", "outputTokens"] }),
       },
     },
   };

@@ -237,7 +237,7 @@ export class AccountDeletionPreflightStore {
       fairPlayCases, creatorInvitations, opportunityBriefs, opportunityResearch, opportunityOffers,
       opportunityArtifacts, opportunityReviews, opportunityMarketTests, opportunityFeedback,
       peerReviewAssignmentsOwned, peerReviewAssignmentsReceived, peerReviewSubmissionsOwned, peerReviewSubmissionsAuthored,
-      artifactFiles, learningProgress, editorialWorkflows, editorialVersionsAuthored, editorialVersionsReviewed, editorialVersionsPublished, editorialEvents, roleAssignment, authInventory,
+      artifactFiles, learningProgress, editorialWorkflows, editorialVersionsAuthored, editorialVersionsReviewed, editorialVersionsPublished, editorialEvents, aiWorkItems, roleAssignment, authInventory,
     ] = await Promise.all([
       this.readAllOwned("quizzes", "creatorId", uid),
       this.readAllOwned("quiz_attempts", "userId", uid),
@@ -270,6 +270,7 @@ export class AccountDeletionPreflightStore {
       this.readAllOwned("upshift_editorial_versions", "reviewerUid", uid),
       this.readAllOwned("upshift_editorial_versions", "publishedBy", uid),
       this.readAllOwned("upshift_editorial_events", "actorUid", uid),
+      this.readAllOwned("upshift_ai_work_items", "ownerUid", uid),
       this.reader.getDocument("role_assignments", uid),
       this.readAuthUsers(uid),
     ]);
@@ -699,6 +700,7 @@ export class AccountDeletionPreflightStore {
         peerReviewAssignmentRecordCount: new Set([...peerReviewAssignmentsOwned, ...peerReviewAssignmentsReceived].map((record) => record.id)).size,
         peerReviewSubmissionRecordCount: new Set([...peerReviewSubmissionsOwned, ...peerReviewSubmissionsAuthored].map((record) => record.id)).size,
         artifactFileRecordCount: artifactFiles.length,
+        aiWorkItemRecordCount: aiWorkItems.length,
         learningProgressRecordCount: learningProgress.length,
         editorialWorkflowRecordCount: editorialWorkflows.length,
         editorialVersionRecordCount: new Set([...editorialVersionsAuthored, ...editorialVersionsReviewed, ...editorialVersionsPublished].map((record) => record.id)).size,
