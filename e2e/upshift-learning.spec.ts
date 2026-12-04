@@ -259,7 +259,7 @@ test("editorial studio supports sourced course authoring and remains responsive 
 
     await page.getByRole("button", { name: "Save draft" }).click();
     await expect(page.getByRole("status")).toContainText("Draft saved");
-    await expect(page.getByText("Mobile editorial authoring test", { exact: true })).toBeVisible();
+    await expect(page.getByText("Mobile editorial authoring test", { exact: true }).first()).toBeVisible();
     await page.getByRole("button", { name: "Submit for review" }).click();
     await expect(page.getByRole("status")).toContainText("Version submitted for independent review");
     await expect(page.getByRole("heading", { name: "Immutable version history" })).toBeVisible();

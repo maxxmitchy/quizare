@@ -207,7 +207,7 @@ export class EditorialStore {
         ? [...existingPublished.content.prerequisiteCourseIds].sort()
         : [];
       const nextPrerequisites = [...version.content.prerequisiteCourseIds].sort();
-      if (JSON.stringify(priorPrerequisites) !== JSON.stringify(nextPrerequisites)) {
+      if (existingPublished && JSON.stringify(priorPrerequisites) !== JSON.stringify(nextPrerequisites)) {
         throw new EditorialStoreError("Prerequisite courses cannot be changed in a published revision.", "EDITORIAL_PREREQUISITE_CHANGE_BLOCKED", 409);
       }
       const availableCourseIds = new Set([...UPSHIFT_COURSES.map((course) => course.id), ...publishedSnapshot.docs.map((doc) => doc.id)]);

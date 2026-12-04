@@ -320,7 +320,7 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
 
       <div className="mb-5 flex flex-wrap gap-2 border-b border-neutral-200 pb-3 dark:border-white/10">
         {tabs.map((tab) => (
-          <button key={tab.id} type="button" onClick={() => { setQueue(tab.id); setSelectedId(""); setWorkflow(null); setReviewVersion(null); setError(""); setMessage(""); }} className={"min-h-10 rounded-full px-4 py-2 text-xs font-semibold transition " + (queue === tab.id ? "bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10")}>
+          <button key={tab.id} type="button" onClick={() => { setQueue(tab.id); setSelectedId(""); setWorkflow(null); setReviewVersion(null); setVersionHistory([]); setBusy(false); setError(""); setMessage(""); }} className={"min-h-10 rounded-full px-4 py-2 text-xs font-semibold transition " + (queue === tab.id ? "bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200 dark:bg-white/5 dark:text-neutral-300 dark:hover:bg-white/10")}>
             {tab.label}
           </button>
         ))}
