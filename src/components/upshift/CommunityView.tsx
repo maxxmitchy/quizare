@@ -87,7 +87,7 @@ export const CommunityView: React.FC = () => {
     if (openComments.includes(postId)) { setOpenComments((values) => values.filter((id) => id !== postId)); return; }
     setOpenComments((values) => [...values, postId]);
     if (!comments[postId]) {
-      try { setComments((values) => ({ ...values, [postId]: await fetchCommunityComments(postId) })); }
+      try { const loaded = await fetchCommunityComments(postId); setComments((values) => ({ ...values, [postId]: loaded })); }
       catch (cause) { setError(cause instanceof Error ? cause.message : "Comments could not be loaded."); }
     }
   };
@@ -109,7 +109,7 @@ export const CommunityView: React.FC = () => {
     if (!reportTarget) return;
     setBusy(true); setError("");
     try {
-      await reportCommunityItem({ ...reportTarget, reason: reportReason, details: reportDetails });
+      await reportCommunityItem({ targetType: reportTarget.type, targetId: reportTarget.id, reason: reportReason, details: reportDetails });
       setNotice("Report sent to the moderation team.");
       setReportTarget(null); setReportDetails(""); setReportReason("other");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "The report could not be submitted."); }
