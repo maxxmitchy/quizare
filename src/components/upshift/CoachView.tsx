@@ -30,8 +30,10 @@ export const CoachView: React.FC = () => {
     const id = `${Date.now()}_${conversation.length}`;
     setConversation((items) => [...items, { id, role: "user", content: prompt, mode }]);
     setMessage("");
+    const selectedContext = { ...context };
+    setContext(initialContext);
     try {
-      const result = await sendCoachMessage(mode, prompt, context);
+      const result = await sendCoachMessage(mode, prompt, selectedContext);
       setConversation((items) => [...items, { id: `${id}_reply`, role: "coach", content: result.reply, mode }]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Coach could not complete this response.");

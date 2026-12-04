@@ -7,6 +7,7 @@ export type CoachMode = (typeof COACH_MODES)[number];
 export interface CoachContextConsent { advancement: boolean; learning: boolean; build: boolean; }
 export interface CoachRequest { mode: CoachMode; message: string; context: CoachContextConsent; }
 export type CoachRequestValidation = { ok: true; value: CoachRequest } | { ok: false; message: string };
+const clip = (value: string | undefined, max = 400) => value ? value.slice(0, max) : null;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -53,46 +54,46 @@ export function buildCoachContext(input: {
     const value = input.advancement;
     result.advancement = {
       profile: value.profile ? {
-        profession: value.profile.professionalIdentity.profession ?? null,
-        role: value.profile.professionalIdentity.role ?? null,
-        industry: value.profile.professionalIdentity.industry ?? null,
-        experienceLevel: value.profile.professionalIdentity.experienceLevel ?? null,
-        selfReportedSkills: value.profile.selfReportedSkills.slice(0, 15),
-        interests: value.profile.interests.slice(0, 12),
-        ambitions: value.profile.ambitions.slice(0, 8),
-        availableTime: value.profile.availableTime ?? null,
-        resourceConstraints: value.profile.resourceConstraints.slice(0, 10),
-        preferredWorkingStyle: value.profile.preferredWorkingStyle ?? null,
+        profession: clip(value.profile.professionalIdentity.profession, 120),
+        role: clip(value.profile.professionalIdentity.role, 120),
+        industry: clip(value.profile.professionalIdentity.industry, 120),
+        experienceLevel: clip(value.profile.professionalIdentity.experienceLevel, 120),
+        selfReportedSkills: value.profile.selfReportedSkills.slice(0, 12).map((item) => item.slice(0, 100)),
+        interests: value.profile.interests.slice(0, 10).map((item) => item.slice(0, 100)),
+        ambitions: value.profile.ambitions.slice(0, 6).map((item) => item.slice(0, 160)),
+        availableTime: clip(value.profile.availableTime, 120),
+        resourceConstraints: value.profile.resourceConstraints.slice(0, 8).map((item) => item.slice(0, 160)),
+        preferredWorkingStyle: clip(value.profile.preferredWorkingStyle, 120),
       } : null,
       primaryGoal: value.primaryGoal ? {
-        title: value.primaryGoal.title, description: value.primaryGoal.description,
-        desiredOutcome: value.primaryGoal.desiredOutcome, status: value.primaryGoal.status,
+        title: clip(value.primaryGoal.title, 180), description: clip(value.primaryGoal.description, 400),
+        desiredOutcome: clip(value.primaryGoal.desiredOutcome, 400), status: value.primaryGoal.status,
         priority: value.primaryGoal.priority, targetDate: value.primaryGoal.targetDate ?? null,
       } : null,
       approvedPlan: value.approvedPlan ? {
-        strategySummary: value.approvedPlan.strategySummary,
-        weeklyFocus: value.approvedPlan.weeklyFocus.slice(0, 5),
+        strategySummary: clip(value.approvedPlan.strategySummary, 700),
+        weeklyFocus: value.approvedPlan.weeklyFocus.slice(0, 4).map((item) => item.slice(0, 160)),
         milestones: value.approvedPlan.milestones.slice(0, 8).map((item) => ({
-          title: item.title, successCriteria: item.successCriteria, dueDate: item.dueDate ?? null,
+          title: item.title.slice(0, 160), successCriteria: item.successCriteria.slice(0, 240), dueDate: item.dueDate ?? null,
         })),
       } : null,
       nextAction: value.nextAction ? {
-        title: value.nextAction.title, description: value.nextAction.description,
+        title: clip(value.nextAction.title, 180), description: clip(value.nextAction.description, 400),
         status: value.nextAction.status, scheduledDate: value.nextAction.scheduledDate ?? null,
       } : null,
       recommendation: value.recommendation,
     };
   }
   if (input.consent.learning && input.learning) {
-    result.learning = input.learning.slice(0, 40).map((lesson) => ({
-      title: lesson.title, summary: lesson.summary, objective: lesson.objective,
+    result.learning = input.learning.slice(0, 20).map((lesson) => ({
+      title: lesson.title.slice(0, 160), summary: lesson.summary.slice(0, 300), objective: lesson.objective.slice(0, 240),
       estimatedMinutes: lesson.estimatedMinutes, progress: lesson.progress,
     }));
   }
   if (input.consent.build && input.opportunities) {
-    result.build = input.opportunities.slice(0, 20).map((item) => ({
-      title: item.title, audience: item.audience, problem: item.problem,
-      desiredOutcome: item.desiredOutcome, status: item.status, context: item.context ?? null,
+    result.build = input.opportunities.slice(0, 10).map((item) => ({
+      title: item.title.slice(0, 160), audience: item.audience.slice(0, 200), problem: item.problem.slice(0, 300),
+      desiredOutcome: item.desiredOutcome.slice(0, 300), status: item.status, context: clip(item.context, 300),
     }));
   }
   return result;

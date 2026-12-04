@@ -49,7 +49,7 @@ coachRouter.post("/respond", generationLimit, async (req, res, next) => {
       "Be concise, specific and encouraging without flattery. Prefer a small number of useful next steps.",
     ].join("\n");
     const userContent = JSON.stringify({ question: message, explicitlySharedWorkspaceContext: context });
-    if (userContent.length > 24_000) return res.status(413).json({
+    if (userContent.length > 11_500) return res.status(413).json({
       error: { code: "COACH_CONTEXT_TOO_LARGE", message: "Choose fewer context areas and try again." },
     });
 
