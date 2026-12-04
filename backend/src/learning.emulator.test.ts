@@ -646,3 +646,56 @@ test("published editorial revisions preserve lesson identity and reject unpublis
   }
 });
 
+test("editorial draft creation cannot shadow built-in or orphaned published course IDs", async () => {
+  const author = await createActor("editorial_course_id_guard_author");
+  const reservedCourseId = "turn-expertise-into-an-offer";
+  const orphanedPublishedCourseId = "orphaned-published-course-" + suffix;
+  const makeDraft = (id: string) => ({
+    id,
+    title: "Course identity guard",
+    summary: "A valid course used to test course ID ownership boundaries.",
+    audience: "Verified emulator learners",
+    outcomes: ["Preserve unique ownership of published course identities."],
+    level: "introductory",
+    estimatedMinutes: 10,
+    topicIds: ["editorial-testing"],
+    skillIds: ["content-governance"],
+    prerequisiteCourseIds: [],
+    relatedCourseIds: [],
+    modules: [{ id: "identity-module", title: "Identity", purpose: "Protect course identity and publication ownership.", lessonIds: ["identity-lesson"] }],
+    lessons: [{
+      id: "identity-lesson",
+      title: "Protect course identity",
+      summary: "A lesson for course ID ownership tests.",
+      estimatedMinutes: 10,
+      objective: "Explain why published course IDs must have a single owner.",
+      sections: [{ heading: "Keep identities stable", body: "A published course ID is a stable reference for learner progress, catalogue links and editorial history. A new draft must not claim an identity that already belongs to a built-in or published course.", takeaways: ["Create new courses with unique IDs.", "Use the existing workflow to revise a published course."] }],
+      exercise: { prompt: "Describe how to safely revise a course without changing its identity.", deliverable: "A short revision-control note." },
+      sources: [{ title: "Editorial course identity fixture", publisher: "QUIZARE test fixture", url: "https://example.org/editorial-course-identity", accessedAt: "2026-12-04" }],
+    }],
+  });
+
+  try {
+    const reserved = await request(app).post("/v1/learn/editorial/courses").set(auth(author)).send(makeDraft(reservedCourseId));
+    assert.equal(reserved.status, 409);
+    assert.equal(reserved.body.error.code, "EDITORIAL_COURSE_ID_RESERVED");
+
+    await adminDb.collection("upshift_published_courses").doc(orphanedPublishedCourseId).set({
+      courseId: orphanedPublishedCourseId,
+      version: 1,
+      versionId: orphanedPublishedCourseId + "_v1",
+      contentHash: "fixture-hash",
+      content: {},
+      publishedAtMs: Date.now(),
+      publishedBy: "fixture-publisher",
+      reviewerUid: "fixture-reviewer",
+    });
+    const orphaned = await request(app).post("/v1/learn/editorial/courses").set(auth(author)).send(makeDraft(orphanedPublishedCourseId));
+    assert.equal(orphaned.status, 409);
+    assert.equal(orphaned.body.error.code, "EDITORIAL_COURSE_ALREADY_PUBLISHED");
+    assert.equal((await adminDb.collection("upshift_editorial_workflows").doc(orphanedPublishedCourseId).get()).exists, false);
+  } finally {
+    await adminDb.collection("upshift_published_courses").doc(orphanedPublishedCourseId).delete().catch(() => {});
+  }
+});
+
