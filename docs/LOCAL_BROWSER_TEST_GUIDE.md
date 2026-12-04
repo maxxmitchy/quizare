@@ -40,16 +40,16 @@ Use test-only email addresses. After creating each account, open a second termin
 npm run role:bootstrap:emulator -- author@example.test AUTHOR
 npm run role:bootstrap:emulator -- reviewer@example.test REVIEWER
 npm run role:bootstrap:emulator -- publisher@example.test ADMIN
-npm run role:bootstrap:emulator -- learner@example.test AUTHOR
+npm run role:bootstrap:emulator -- learner@example.test LEARNER
 ```
 
 Replace the example addresses with the exact addresses you registered. The helper:
 - connects only to `127.0.0.1:9099` and `127.0.0.1:8080`
 - marks the local account's email as verified
-- assigns only the requested local role and keeps author, reviewer and publisher identities separate
+- assigns only the requested local role and keeps author, learner, reviewer and publisher identities separate
 - removes any service-account or ADC credential variables before initializing the Admin SDK
 
-After assigning each role, sign out and sign back in in the browser so Firebase refreshes the account's custom claims. The learner can use the AUTHOR role helper because that role grants no reviewer or publisher permissions.
+After assigning each role, sign out and sign back in in the browser so Firebase refreshes the account's custom claims. The learner must use the LEARNER role. It has no authoring, editorial-review or publishing permissions. Keep all four identities separate; do not give the learner the AUTHOR role.
 
 ## 3. Walk through Learning
 
