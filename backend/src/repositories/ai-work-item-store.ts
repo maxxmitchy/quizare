@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Firestore } from "firebase-admin/firestore";
 import { canTransitionAIWorkItem, type AIWorkItem, type AIWorkItemApproval, type AIWorkItemInput, type AIWorkItemStatus } from "../domain/ai-work-item.js";
 
@@ -12,30 +13,50 @@ const assertId = (id: string) => {
   if (typeof id !== "string" || !/^[A-Za-z0-9_-]{10,128}$/.test(id)) throw new AIWorkItemStoreError("The work item identifier is invalid.", "INVALID_WORK_ITEM_ID", 400);
 };
 
+type StoredAIWorkItem = AIWorkItem & { idempotencyHash: string };
+const publicItem = (value: StoredAIWorkItem | AIWorkItem): AIWorkItem => {
+  const { idempotencyHash: _privateHash, ...item } = value as StoredAIWorkItem;
+  return item as AIWorkItem;
+};
+
 export class AIWorkItemStore {
   constructor(private readonly db: Firestore, private readonly now: () => number = Date.now) {}
-  async create(ownerUid: string, input: AIWorkItemInput): Promise<AIWorkItem> {
+  async create(ownerUid: string, input: AIWorkItemInput, idempotencyKey: string): Promise<{ item: AIWorkItem; created: boolean }> {
     assertOwner(ownerUid);
-    const ref = this.db.collection(COLLECTION).doc(), now = this.now();
-    const value: AIWorkItem = {
-      id: ref.id, ownerUid, schemaVersion: 1, ...input, status: "proposed", approval: null,
+    const key = typeof idempotencyKey === "string" ? idempotencyKey.trim() : "";
+    if (!/^[A-Za-z0-9_-]{16,128}$/.test(key)) throw new AIWorkItemStoreError("A valid idempotency key is required.", "INVALID_IDEMPOTENCY_KEY", 400);
+    const id = createHash("sha256").update(`${ownerUid}:${key}`).digest("hex");
+    const idempotencyHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
+    const ref = this.db.collection(COLLECTION).doc(id), now = this.now();
+    const value: StoredAIWorkItem = {
+      id, ownerUid, schemaVersion: 1, ...input, status: "proposed", approval: null,
       output: null, model: null, usage: null, attemptCount: 0, errorCode: null,
-      createdAtMs: now, updatedAtMs: now, completedAtMs: null,
+      createdAtMs: now, updatedAtMs: now, completedAtMs: null, idempotencyHash,
     };
-    await ref.create(value);
-    return value;
+    return this.db.runTransaction(async (tx) => {
+      const existing = await tx.get(ref);
+      if (existing.exists) {
+        const current = existing.data() as StoredAIWorkItem;
+        if (current.ownerUid !== ownerUid || current.idempotencyHash !== idempotencyHash) {
+          throw new AIWorkItemStoreError("This idempotency key was already used for a different task.", "IDEMPOTENCY_KEY_REUSED", 409);
+        }
+        return { item: publicItem(current), created: false };
+      }
+      tx.create(ref, value);
+      return { item: publicItem(value), created: true };
+    });
   }
   async get(ownerUid: string, id: string): Promise<AIWorkItem> {
     assertOwner(ownerUid); assertId(id);
     const snapshot = await this.db.collection(COLLECTION).doc(id).get();
     if (!snapshot.exists || snapshot.data()?.ownerUid !== ownerUid) throw new AIWorkItemStoreError("Work item not found.", "WORK_ITEM_NOT_FOUND", 404);
-    return snapshot.data() as AIWorkItem;
+    return publicItem(snapshot.data() as StoredAIWorkItem);
   }
   async list(ownerUid: string): Promise<AIWorkItem[]> {
     assertOwner(ownerUid);
     const snapshot = await this.db.collection(COLLECTION).where("ownerUid", "==", ownerUid).limit(51).get();
     if (snapshot.size > 50) throw new AIWorkItemStoreError("Your AI work history exceeds its safe live-read limit.", "WORK_ITEM_LIMIT_EXCEEDED", 409);
-    return snapshot.docs.map((doc) => doc.data() as AIWorkItem).sort((a, b) => b.createdAtMs - a.createdAtMs);
+    return snapshot.docs.map((doc) => publicItem(doc.data() as StoredAIWorkItem)).sort((a, b) => b.createdAtMs - a.createdAtMs);
   }
   async transition(ownerUid: string, id: string, target: AIWorkItemStatus,
     patch: Partial<Pick<AIWorkItem, "output" | "model" | "usage" | "attemptCount" | "errorCode" | "completedAtMs" | "approval">> = {},

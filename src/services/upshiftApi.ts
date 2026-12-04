@@ -74,8 +74,10 @@ export async function fetchAIWorkItems(): Promise<AIWorkItem[]> {
 }
 export async function createAIWorkItem(input: {
   type: AIWorkerType; objective: string; sourceMaterial: string; context: CoachContextConsent;
-}): Promise<AIWorkItem> {
-  return (await request<{ workItem: AIWorkItem }>("/v1/ai-workforce/work-items", { method: "POST", body: JSON.stringify(input) })).workItem;
+}, idempotencyKey: string): Promise<AIWorkItem> {
+  return (await request<{ workItem: AIWorkItem }>("/v1/ai-workforce/work-items", {
+    method: "POST", headers: { "Idempotency-Key": idempotencyKey }, body: JSON.stringify(input),
+  })).workItem;
 }
 export async function decideAIWorkItem(id: string, decision: "approve" | "dismiss"): Promise<AIWorkItem> {
   return (await request<{ workItem: AIWorkItem }>(`/v1/ai-workforce/work-items/${encodeURIComponent(id)}/${decision}`, { method: "POST", body: "{}" })).workItem;

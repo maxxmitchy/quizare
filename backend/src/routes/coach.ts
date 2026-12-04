@@ -1,5 +1,5 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { config } from "../config.js";
@@ -17,6 +17,7 @@ const learningStore = new LearningStore(adminDb);
 const opportunityStore = new OpportunityStore(adminDb);
 const generationLimit = rateLimit({
   windowMs: 60_000, limit: 12, standardHeaders: "draft-8", legacyHeaders: false,
+  keyGenerator: (req) => req.firebaseUser?.uid ?? ipKeyGenerator(req.ip ?? ""),
   message: { error: { code: "COACH_RATE_LIMITED", message: "Coach is taking a short pause. Try again in a minute." } },
 });
 

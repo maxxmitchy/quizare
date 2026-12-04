@@ -1,5 +1,5 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { config } from "../config.js";
@@ -20,6 +20,7 @@ const learning = new LearningStore(adminDb);
 const opportunities = new OpportunityStore(adminDb);
 const generationLimit = rateLimit({
   windowMs: 60_000, limit: 5, standardHeaders: "draft-8", legacyHeaders: false,
+  keyGenerator: (req) => req.firebaseUser?.uid ?? ipKeyGenerator(req.ip ?? ""),
   message: { error: { code: "AI_WORKER_RATE_LIMITED", message: "The AI workforce has reached its short-term task limit. Try again in a minute." } },
 });
 
@@ -36,10 +37,15 @@ aiWorkforceRouter.post("/work-items", generationLimit, async (req, res, next) =>
     if (!validation.ok) return res.status(400).json({ error: { code: "INVALID_AI_WORK_ITEM", message: validation.message } });
     if (!provider) return res.status(503).json({ error: { code: "AI_WORKFORCE_NOT_CONFIGURED", message: "AI worker generation is not configured in this environment. No simulated work item was created." } });
     const input = validation.value;
-    let item = await store.create(uid, input);
+    const creation = await store.create(uid, input, req.header("idempotency-key") ?? "");
+    let item = creation.item;
     itemId = item.id;
-    item = await store.transition(uid, item.id, "validated");
-    item = await store.transition(uid, item.id, "running", { attemptCount: 1 });
+    if (!creation.created && item.status !== "proposed" && item.status !== "validated") {
+      return res.status(200).json({ workItem: item, replayed: true, actionsExecuted: false });
+    }
+    if (item.status === "proposed") item = await store.transition(uid, item.id, "validated");
+    if (item.status === "validated") item = await store.transition(uid, item.id, "running", { attemptCount: 1 });
+    else if (item.status === "running") return res.status(409).json({ error: { code: "WORK_ITEM_ALREADY_RUNNING", message: "This task is already running. Check its status before starting another task." } });
     const [today, path, build] = await Promise.all([
       input.context.advancement ? advancement.getToday(uid) : Promise.resolve(undefined),
       input.context.learning ? learning.getPath(uid) : Promise.resolve(undefined),
@@ -67,7 +73,7 @@ aiWorkforceRouter.post("/work-items", generationLimit, async (req, res, next) =>
     item = await store.transition(uid, item.id, "needs_user_approval", {
       output: result.content, model: result.model, usage: result.usage, errorCode: null,
     });
-    return res.status(201).json({ workItem: item, actionsExecuted: false });
+    return res.status(creation.created ? 201 : 200).json({ workItem: item, replayed: !creation.created, actionsExecuted: false });
   } catch (error) {
     if (itemId) await store.transition(uid, itemId, "failed", {
       errorCode: error instanceof CoachModelProviderError ? error.code : "WORK_ITEM_FAILED",

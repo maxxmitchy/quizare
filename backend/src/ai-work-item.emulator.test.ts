@@ -23,7 +23,14 @@ test("AI worker outputs are owner-scoped and cannot be accepted before explicit 
     sourceMaterial: "Synthetic source notes for the emulator test.",
     context: { advancement: false, learning: false, build: false },
   };
-  let item = await store.create(ownerUid, input);
+  const first = await store.create(ownerUid, input, "idem-key-worker-test-0001");
+  assert.equal(first.created, true);
+  const replay = await store.create(ownerUid, input, "idem-key-worker-test-0001");
+  assert.equal(replay.created, false);
+  assert.equal(replay.item.id, first.item.id);
+  await assert.rejects(() => store.create(ownerUid, { ...input, objective: "A different task objective for the same key." }, "idem-key-worker-test-0001"),
+    (error: unknown) => error instanceof AIWorkItemStoreError && error.code === "IDEMPOTENCY_KEY_REUSED");
+  let item = first.item;
   assert.equal(item.status, "proposed");
   item = await store.transition(ownerUid, item.id, "validated");
   item = await store.transition(ownerUid, item.id, "running", { attemptCount: 1 });
@@ -43,7 +50,7 @@ test("AI worker outputs are owner-scoped and cannot be accepted before explicit 
   assert.equal(accepted.approval?.decision, "accepted_draft");
   assert.ok(Number.isSafeInteger(accepted.completedAtMs));
 
-  let dismissed = await store.create(ownerUid, input);
+  let dismissed = (await store.create(ownerUid, input, "idem-key-worker-test-0002")).item;
   dismissed = await store.transition(ownerUid, dismissed.id, "validated");
   dismissed = await store.transition(ownerUid, dismissed.id, "running", { attemptCount: 1 });
   dismissed = await store.transition(ownerUid, dismissed.id, "needs_user_approval", {

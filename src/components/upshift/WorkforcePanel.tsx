@@ -37,7 +37,7 @@ export const WorkforcePanel: React.FC = () => {
     const selectedContext = { ...context };
     setContext(emptyContext);
     try {
-      const item = await createAIWorkItem({ type, objective: objective.trim(), sourceMaterial: sourceMaterial.trim(), context: selectedContext });
+      const item = await createAIWorkItem({ type, objective: objective.trim(), sourceMaterial: sourceMaterial.trim(), context: selectedContext }, crypto.randomUUID());
       setItems((values) => [item, ...values.filter((value) => value.id !== item.id)]);
       setObjective(""); setSourceMaterial("");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "The worker could not complete this task."); }
@@ -75,6 +75,7 @@ export const WorkforcePanel: React.FC = () => {
           {items.map((item) => <article key={item.id} className="rounded-xl border border-neutral-200 p-3 dark:border-white/10">
             <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold capitalize text-neutral-800 dark:text-neutral-100">{item.type} · {item.status.replaceAll("_", " ")}</p><span className="text-[10px] text-neutral-500">{new Date(item.createdAtMs).toLocaleString()}</span></div>
             <p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">{item.objective}</p>
+            {item.model && <p className="mt-1 text-[10px] text-neutral-500">{item.model}{item.usage ? ` · ${item.usage.inputTokens ?? "?"} input / ${item.usage.outputTokens ?? "?"} output tokens` : ""}</p>}
             {item.output && <details className="mt-3" open={item.status === "needs_user_approval"}><summary className="cursor-pointer text-[11px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">Review generated draft</summary><div className="mt-2 whitespace-pre-wrap rounded-lg bg-neutral-50 p-3 text-xs leading-5 text-neutral-700 dark:bg-white/5 dark:text-neutral-200">{item.output}</div></details>}
             {item.status === "needs_user_approval" && <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => void decide(item.id, "approve")} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#172D29] px-3 text-[11px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Check className="h-3.5 w-3.5" /> Accept draft</button><button type="button" disabled={busy} onClick={() => void decide(item.id, "dismiss")} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-neutral-300 px-3 text-[11px] font-semibold text-neutral-600 dark:border-white/15 dark:text-neutral-300"><X className="h-3.5 w-3.5" /> Dismiss</button></div>}
             {item.status === "completed" && <p className="mt-2 text-[10px] text-emerald-700 dark:text-emerald-400">Draft accepted by you. No external action was taken.</p>}
