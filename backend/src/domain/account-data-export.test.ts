@@ -285,7 +285,7 @@ test("exports owned editorial drafts, immutable snapshots and review events thro
       summary: "Created a draft", createdAtMs: 10, privateToken: "never",
     } }],
   }, 20);
-  assert.equal(result.schemaVersion, 8);
+  assert.equal(result.schemaVersion, 9);
   assert.equal(result.data.learning.editorialWorkflows.length, 1);
   assert.equal(result.data.learning.editorialVersionsAuthored.length, 1);
   assert.equal(result.data.learning.editorialVersionsReviewed.length, 1);
