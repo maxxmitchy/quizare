@@ -15,7 +15,9 @@ import {
   type EditorialFeedbackAggregate,
   type EditorialLessonInput,
   type EditorialWorkflowSummary,
+  type EditorialVersionSummary,
 } from "../../services/upshiftApi";
+import { EDITORIAL_COURSE_TEMPLATES } from "./editorial-course-templates";
 
 type Queue = "mine" | "review" | "publish" | "feedback";
 
@@ -54,6 +56,7 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
   const [workflow, setWorkflow] = useState<EditorialWorkflowSummary | null>(null);
   const [draft, setDraft] = useState<EditorialCourseInput>(blankCourse);
   const [reviewVersion, setReviewVersion] = useState<EditorialCourseInput | null>(null);
+  const [versionHistory, setVersionHistory] = useState<EditorialVersionSummary[]>([]);
   const [reviewNote, setReviewNote] = useState("");
   const [report, setReport] = useState<EditorialFeedbackAggregate[]>([]);
   const [busy, setBusy] = useState(false);
@@ -102,9 +105,11 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
     setBusy(true);
     setWorkflow(null);
     setReviewVersion(null);
+    setVersionHistory([]);
     try {
       const result = await fetchEditorialWorkflow(id);
       setWorkflow(result.workflow);
+      setVersionHistory(result.versions ?? []);
       if (selectedQueue === "review" || selectedQueue === "publish") {
         setReviewVersion(result.version?.content ?? null);
         setReviewNote("");
@@ -151,13 +156,38 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
   const addLesson = () => setDraft((current) => {
     const id = "lesson-" + (current.lessons.length + 1);
     const lesson = blankLesson(id);
-    const module = current.modules[0] ?? { id: "module-1", title: "Core learning", purpose: "Build the course outcomes step by step.", lessonIds: [] };
+    const modules = current.modules.length ? current.modules.map((module, index) =>
+      index === 0 ? { ...module, lessonIds: [...module.lessonIds, id] } : module) :
+      [{ id: "module-1", title: "Core learning", purpose: "Build the course outcomes step by step.", lessonIds: [id] }];
+    return { ...current, lessons: [...current.lessons, lesson], modules };
+  });
+
+  const addModule = () => setDraft((current) => {
+    const lessonId = "lesson-" + (current.lessons.length + 1);
+    const moduleId = "module-" + (current.modules.length + 1);
     return {
       ...current,
-      lessons: [...current.lessons, lesson],
-      modules: [{ ...module, lessonIds: [...module.lessonIds, id] }],
+      lessons: [...current.lessons, blankLesson(lessonId)],
+      modules: [...current.modules, { id: moduleId, title: "New module", purpose: "", lessonIds: [lessonId] }],
     };
   });
+
+  const updateModule = (index: number, patch: Partial<EditorialCourseInput["modules"][number]>) => setDraft((current) => ({
+    ...current,
+    modules: current.modules.map((module, moduleIndex) => moduleIndex === index ? { ...module, ...patch } : module),
+  }));
+
+  const moveLesson = (lessonId: string, moduleId: string) => setDraft((current) => ({
+    ...current,
+    modules: current.modules
+      .map((module) => ({
+        ...module,
+        lessonIds: module.id === moduleId
+          ? [...module.lessonIds.filter((id) => id !== lessonId), lessonId]
+          : module.lessonIds.filter((id) => id !== lessonId),
+      }))
+      .filter((module) => module.lessonIds.length > 0),
+  }));
 
   const removeLesson = (index: number) => setDraft((current) => {
     if (current.lessons.length <= 1) return current;
@@ -166,7 +196,7 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
     return {
       ...current,
       lessons,
-      modules: current.modules.map((module) => ({ ...module, lessonIds: module.lessonIds.filter((id) => id !== removedId) })),
+      modules: current.modules.map((module) => ({ ...module, lessonIds: module.lessonIds.filter((id) => id !== removedId) })).filter((module) => module.lessonIds.length > 0),
     };
   });
 
@@ -335,6 +365,26 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
           <section className="min-w-0 space-y-4">
             {queue === "mine" ? (
               <>
+                {!workflow && !draft.title && (
+                  <section className="mb-4 rounded-2xl border border-[#D69B52]/30 bg-[#FBF8F3] p-4 dark:border-[#F3B76B]/20 dark:bg-[#1A211C]">
+                    <div className="flex items-start gap-3">
+                      <BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-[#9A672F] dark:text-[#F3B76B]" />
+                      <div className="min-w-0">
+                        <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Source-backed starter templates</h2>
+                        <p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">These are original draft templates with official reference links. They are not approved courses and must pass independent review before publication.</p>
+                      </div>
+                    </div>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      {EDITORIAL_COURSE_TEMPLATES.map((template) => (
+                        <button key={template.id} type="button" onClick={() => { setDraft(template); setMessage("Template loaded. Review the content and sources, then save and submit it for independent review."); }} className="min-w-0 rounded-xl border border-neutral-200 bg-white p-3 text-left transition hover:border-[#B77A3E] dark:border-white/10 dark:bg-[#111713]">
+                          <span className="block break-words text-xs font-semibold text-[#172D29] dark:text-white">{template.title}</span>
+                          <span className="mt-1 block text-[11px] leading-5 text-neutral-500">{template.lessons.length} lessons · {template.estimatedMinutes} min · {template.sources?.length ?? template.lessons.reduce((sum, lesson) => sum + lesson.sources.length, 0)} sources</span>
+                          <span className="mt-2 block text-[10px] font-bold uppercase tracking-wide text-[#9A672F] dark:text-[#F3B76B]">Use template</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
                 <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713] sm:p-6">
                   <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                     <div><p className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#9A672F] dark:text-[#F3B76B]">Course design</p><h2 className="mt-1 text-base font-semibold text-[#172D29] dark:text-white">{workflow ? "Edit course draft" : "Create a new course"}</h2><p className="mt-1 text-xs leading-5 text-neutral-500">Every lesson needs a practical exercise and at least one dated HTTPS source.</p></div>
@@ -372,11 +422,28 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
                   </fieldset>
                 </div>
 
+                <section className="mb-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713] sm:p-6">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div><h3 className="text-sm font-semibold text-[#172D29] dark:text-white">Course modules</h3><p className="mt-1 text-xs text-neutral-500">Group lessons into a deliberate learning sequence.</p></div>
+                    <button type="button" disabled={busy || !isEditable} onClick={addModule} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-200 px-3 text-xs font-semibold disabled:opacity-50 dark:border-white/10"><Plus className="h-3.5 w-3.5" /> Add module</button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {draft.modules.map((module, moduleIndex) => (
+                      <div key={module.id} className="min-w-0 rounded-xl border border-neutral-200 p-3 dark:border-white/10">
+                        <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-neutral-500">Module {moduleIndex + 1} · {module.lessonIds.length} lessons</p>
+                        <label className={labelClass}>Module title<input className={fieldClass} disabled={busy || !isEditable} value={module.title} onChange={(event) => updateModule(moduleIndex, { title: event.target.value })} /></label>
+                        <label className={labelClass + " mt-3"}>Module purpose<textarea rows={2} className={fieldClass} disabled={busy || !isEditable} value={module.purpose} onChange={(event) => updateModule(moduleIndex, { purpose: event.target.value })} /></label>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
                 {draft.lessons.map((lesson, lessonIndex) => (
                   <article key={lesson.id} className="min-w-0 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713] sm:p-6">
                     <div className="mb-4 flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-wide text-[#9A672F] dark:text-[#F3B76B]">Lesson {lessonIndex + 1}</p><h3 className="mt-1 text-sm font-semibold text-[#172D29] dark:text-white">Lesson content</h3></div>{draft.lessons.length > 1 && isEditable && <button type="button" onClick={() => removeLesson(lessonIndex)} className="rounded-lg p-2 text-neutral-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Remove lesson"><X className="h-4 w-4" /></button>}</div>
                     <fieldset disabled={busy || !isEditable} className="space-y-3 disabled:opacity-70">
                       <div className="grid gap-3 sm:grid-cols-2">
+                        <label className={labelClass}>Module<select className={fieldClass} value={draft.modules.find((module) => module.lessonIds.includes(lesson.id))?.id ?? ""} onChange={(event) => moveLesson(lesson.id, event.target.value)}>{draft.modules.map((module) => <option key={module.id} value={module.id}>{module.title || module.id}</option>)}</select></label>
                         <label className={labelClass}>Lesson ID<input className={fieldClass} value={lesson.id} onChange={(event) => {
                           const nextId = slug(event.target.value);
                           updateLesson(lessonIndex, { id: nextId });
@@ -416,6 +483,25 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
                     </fieldset>
                   </article>
                 ))}
+
+                {versionHistory.length > 0 && (
+                  <section className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713] sm:p-5">
+                    <h3 className="text-sm font-semibold text-[#172D29] dark:text-white">Immutable version history</h3>
+                    <div className="mt-3 space-y-2">
+                      {versionHistory.map((version) => (
+                        <article key={version.id} className="min-w-0 rounded-xl border border-neutral-100 p-3 dark:border-white/10">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs font-semibold">Version {version.version}</p>
+                            <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-neutral-600 dark:bg-white/5 dark:text-neutral-300">{version.status.replace(/_/g, " ")}</span>
+                          </div>
+                          <p className="mt-1 break-all font-mono text-[10px] text-neutral-400">SHA-256 · {version.contentHash}</p>
+                          <p className="mt-1 text-[10px] text-neutral-500">{new Date(version.createdAtMs).toLocaleDateString()}</p>
+                          {version.reviewNote && <p className="mt-2 whitespace-pre-wrap break-words border-l-2 border-[#B77A3E] pl-3 text-xs leading-5 text-neutral-600 dark:text-neutral-300">Reviewer note: {version.reviewNote}</p>}
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <button type="button" disabled={busy || !isEditable} onClick={addLesson} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold text-neutral-700 disabled:opacity-50 dark:border-white/10 dark:text-neutral-200"><Plus className="h-4 w-4" /> Add lesson</button>

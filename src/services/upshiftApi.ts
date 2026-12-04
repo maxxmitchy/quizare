@@ -692,6 +692,20 @@ export type EditorialCourseInput = {
   lessons: EditorialLessonInput[];
 };
 
+export type EditorialVersionSummary = {
+  id: string;
+  courseId: string;
+  version: number;
+  contentHash: string;
+  authorUid: string;
+  createdAtMs: number;
+  status: "submitted" | "changes_requested" | "approved" | "published" | "superseded";
+  reviewerUid?: string;
+  reviewedAtMs?: number;
+  reviewNote?: string;
+  publishedAtMs?: number;
+};
+
 export type EditorialWorkflowSummary = {
   courseId: string;
   status: "draft" | "in_review" | "changes_requested" | "approved" | "published" | "archived";
@@ -723,6 +737,7 @@ export async function createEditorialDraft(course: EditorialCourseInput): Promis
 export async function fetchEditorialWorkflow(courseId: string): Promise<{
   workflow: EditorialWorkflowSummary;
   version?: { id: string; courseId: string; version: number; content: EditorialCourseInput; contentHash: string; createdAtMs: number };
+  versions?: EditorialVersionSummary[];
 }> {
   return request("/v1/learn/editorial/workflows/" + encodeURIComponent(courseId));
 }
