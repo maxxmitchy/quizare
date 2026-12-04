@@ -369,6 +369,14 @@ test("an artifact owner can invite an independent reviewer and receive version-b
     await workspace.getByRole("button", { name: "Save private sample" }).click();
     await expect(workspace.getByText("Sample content saved privately", { exact: false })).toBeVisible();
 
+    // The local emulator has no malware scanner: uploads must fail closed before a file record is created.
+    await workspace.locator('input[type="file"]').setInputFiles({
+      name: "synthetic-proof.txt", mimeType: "text/plain",
+      buffer: Buffer.from("Synthetic attachment used only for the fail-closed browser check."),
+    });
+    await expect(workspace.getByRole("alert").filter({ hasText: "malware scanning is not configured" })).toBeVisible();
+    expect((await db.collection("upshift_artifact_files").where("ownerUid", "==", owner.uid).get()).size).toBe(0);
+
     await workspace.getByLabel("QUIZARE reviewer handle").fill(`upshift_test_${suffix}_reviewer`);
     await workspace.getByRole("button", { name: "Find reviewer" }).click();
     await expect(workspace.getByText("@upshift_test_" + suffix + "_reviewer", { exact: true })).toBeVisible();
@@ -411,8 +419,7 @@ test("an artifact owner can invite an independent reviewer and receive version-b
     const reviewerUid = reviewer?.uid;
     if (ownerUid) {
       for (const collection of ["upshift_peer_review_assignments", "upshift_peer_review_submissions"]) {
-        const field = collection === "upshift_peer_review_assignments" ? "ownerUid" : "ownerUid";
-        const rows = await db.collection(collection).where(field, "==", ownerUid).get();
+        const rows = await db.collection(collection).where("ownerUid", "==", ownerUid).get();
         const batch = db.batch();
         rows.docs.forEach((doc) => batch.delete(doc.ref));
         if (!rows.empty) await batch.commit();
