@@ -439,7 +439,7 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
                           <p className="mt-1 text-xs leading-5 text-neutral-500">{lesson.summary}</p>
                           <p className="mt-3 text-xs leading-5 text-neutral-700 dark:text-neutral-300">{lesson.objective}</p>
                           {lesson.sections.map((section, index) => <div key={index} className="mt-3 border-t border-neutral-100 pt-3 dark:border-white/10"><h4 className="text-xs font-semibold">{section.heading}</h4><p className="mt-1 whitespace-pre-wrap break-words text-xs leading-6 text-neutral-600 dark:text-neutral-300">{section.body}</p></div>)}
-                          <div className="mt-3 text-[11px] text-neutral-500">Sources: {lesson.sources.map((source) => source.title + " · " + source.publisher).join("; ")}</div>
+                          <div className="mt-3 space-y-1.5">{lesson.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="block break-words text-[11px] font-medium text-[#8A592A] underline decoration-[#B77A3E]/40 underline-offset-2 dark:text-[#F3B76B]">{source.title} · {source.publisher}</a>)}</div>
                         </article>
                       ))}
                     </div>

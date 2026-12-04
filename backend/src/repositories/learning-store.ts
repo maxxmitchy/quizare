@@ -1,5 +1,6 @@
 import type { Firestore, Transaction } from "firebase-admin/firestore";
 import { validateLearningFeedback, type LearningFeedbackInput } from "../domain/learning-feedback.js";
+import { hashEditorialContent } from "../domain/editorial-workflow.js";
 import {
   UPSHIFT_COURSES,
   type LearningCourse,
@@ -107,7 +108,7 @@ export class LearningStore {
     const dynamic = snapshot.docs.map((doc) => {
       const data = doc.data();
       if (data.courseId !== doc.id || !Number.isSafeInteger(data.version) || typeof data.contentHash !== "string" ||
-          !isRecord(data.content) || data.content.id !== doc.id) {
+          !isRecord(data.content) || data.content.id !== doc.id || hashEditorialContent(data.content as never) !== data.contentHash) {
         throw new LearningStoreError("A published course record is inconsistent.", "LEARNING_CONTENT_INVALID", 503);
       }
       return editorialCourseToLearningCourse(data.content, data.version as number);
@@ -126,7 +127,7 @@ export class LearningStore {
     if (!snapshot.exists) return null;
     const data = snapshot.data()!;
     if (data.courseId !== courseId || !Number.isSafeInteger(data.version) || !isRecord(data.content) ||
-        data.content.id !== courseId || typeof data.contentHash !== "string") {
+        data.content.id !== courseId || typeof data.contentHash !== "string" || hashEditorialContent(data.content as never) !== data.contentHash) {
       throw new LearningStoreError("The published course record is inconsistent.", "LEARNING_CONTENT_INVALID", 503);
     }
     return editorialCourseToLearningCourse(data.content, data.version as number);
@@ -137,7 +138,7 @@ export class LearningStore {
     if (!snapshot.exists) throw new LearningStoreError("The lesson's original content version is unavailable.", "LEARNING_CONTENT_VERSION_MISSING", 503);
     const data = snapshot.data()!;
     if (data.courseId !== courseId || data.version !== version || typeof data.contentHash !== "string" ||
-        (expectedHash && data.contentHash !== expectedHash) || !isRecord(data.content)) {
+        (expectedHash && data.contentHash !== expectedHash) || !isRecord(data.content) || hashEditorialContent(data.content as never) !== data.contentHash) {
       throw new LearningStoreError("The lesson's original content version failed its integrity check.", "LEARNING_CONTENT_VERSION_INVALID", 503);
     }
     return editorialCourseToLearningCourse(data.content, version);
@@ -181,7 +182,7 @@ export class LearningStore {
     }
     const snapshot = await this.db.collection(PUBLISHED_COLLECTION).doc(course.id).get();
     const data = snapshot.data();
-    if (!data || !isRecord(data.content) || !Array.isArray(data.content.lessons)) return null;
+    if (!data || !isRecord(data.content) || typeof data.contentHash !== "string" || hashEditorialContent(data.content as never) !== data.contentHash || !Array.isArray(data.content.lessons)) return null;
     const raw = data.content.lessons.find((item: unknown) => isRecord(item) && item.id === lessonId);
     return editorialLessonToLearningLesson(raw);
   }

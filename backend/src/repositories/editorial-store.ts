@@ -194,11 +194,20 @@ export class EditorialStore {
       if (new Set(newLessonIds).size !== newLessonIds.length || newLessonIds.some((id) => staticLessonIds.has(id))) {
         throw new EditorialStoreError("Lesson IDs must be unique across the published learning library.", "EDITORIAL_LESSON_ID_COLLISION", 409);
       }
-      const priorLessonIds = Array.isArray(existingPublished?.content?.lessons)
-        ? existingPublished.content.lessons.map((lesson: { id?: unknown }) => lesson.id).filter((id: unknown): id is string => typeof id === "string")
+      const priorOrderedLessonIds = Array.isArray(existingPublished?.content?.modules)
+        ? existingPublished.content.modules.flatMap((module: { lessonIds?: unknown }) =>
+            Array.isArray(module.lessonIds) ? module.lessonIds.filter((id: unknown): id is string => typeof id === "string") : [])
         : [];
-      if (priorLessonIds.some((id: string) => !newLessonIds.includes(id))) {
-        throw new EditorialStoreError("A published revision must retain existing lesson IDs so learner progress and history remain addressable.", "EDITORIAL_LESSON_REMOVAL_BLOCKED", 409);
+      const newOrderedLessonIds = version.content.modules.flatMap((module) => module.lessonIds);
+      if (priorOrderedLessonIds.some((id: string, index: number) => newOrderedLessonIds[index] !== id)) {
+        throw new EditorialStoreError("A published revision must retain the existing lesson order and IDs so learner progress and prerequisite history remain stable.", "EDITORIAL_LESSON_SEQUENCE_CHANGE_BLOCKED", 409);
+      }
+      const priorPrerequisites = Array.isArray(existingPublished?.content?.prerequisiteCourseIds)
+        ? [...existingPublished.content.prerequisiteCourseIds].sort()
+        : [];
+      const nextPrerequisites = [...version.content.prerequisiteCourseIds].sort();
+      if (JSON.stringify(priorPrerequisites) !== JSON.stringify(nextPrerequisites)) {
+        throw new EditorialStoreError("Prerequisite courses cannot be changed in a published revision.", "EDITORIAL_PREREQUISITE_CHANGE_BLOCKED", 409);
       }
       const availableCourseIds = new Set([...UPSHIFT_COURSES.map((course) => course.id), ...publishedSnapshot.docs.map((doc) => doc.id)]);
       if ([...version.content.prerequisiteCourseIds, ...version.content.relatedCourseIds].some((id) => !availableCourseIds.has(id))) {

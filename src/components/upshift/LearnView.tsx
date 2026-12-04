@@ -756,6 +756,19 @@ export const LearnView: React.FC = () => {
                     </li>
                   ))}
                 </ul>
+                {activeLesson.sources && activeLesson.sources.length > 0 && (
+                  <section className="mt-5 border-t border-neutral-100 pt-4 dark:border-white/10">
+                    <h3 className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8A592A] dark:text-[#F3B76B]">Sources and further reading</h3>
+                    <ul className="mt-2 space-y-2">
+                      {activeLesson.sources.map((source) => (
+                        <li key={source.url} className="min-w-0 text-xs leading-5">
+                          <a href={source.url} target="_blank" rel="noreferrer" className="break-words font-semibold text-[#172D29] underline decoration-[#B77A3E]/40 underline-offset-2 hover:text-[#8A592A] dark:text-white dark:hover:text-[#F3B76B]">{source.title}</a>
+                          <span className="text-neutral-500 dark:text-neutral-400"> · {source.publisher}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
               </>
             ) : activeSlide?.kind === "practice" ? (
               <>
