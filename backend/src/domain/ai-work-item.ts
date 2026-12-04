@@ -21,13 +21,14 @@ export function validateAIWorkItemInput(value: unknown): AIWorkItemValidation {
     return { ok: false, message: "The task objective must contain between 10 and 1,000 characters." };
   }
   if (typeof value.sourceMaterial !== "string" || value.sourceMaterial.length > 8_000) return { ok: false, message: "Source material must be text of no more than 8,000 characters." };
-  if (!isRecord(value.context) || Object.keys(value.context).some((key) => !["advancement", "learning", "build"].includes(key)) ||
-      !["advancement", "learning", "build"].every((key) => typeof value.context[key] === "boolean")) {
+  const context = value.context;
+  if (!isRecord(context) || Object.keys(context).some((key) => !["advancement", "learning", "build"].includes(key)) ||
+      !["advancement", "learning", "build"].every((key) => typeof context[key] === "boolean")) {
     return { ok: false, message: "Context permissions must be explicit true or false choices." };
   }
   return { ok: true, value: {
     type: value.type as AIWorkerType, objective: value.objective.trim(), sourceMaterial: value.sourceMaterial.trim(),
-    context: { advancement: value.context.advancement as boolean, learning: value.context.learning as boolean, build: value.context.build as boolean },
+    context: { advancement: context.advancement as boolean, learning: context.learning as boolean, build: context.build as boolean },
   } };
 }
 
