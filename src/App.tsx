@@ -13,6 +13,7 @@ const TodayView = React.lazy(() => import('./components/upshift/TodayView').then
 const LearnView = React.lazy(() => import('./components/upshift/LearnView').then((module) => ({ default: module.LearnView })));
 const BuildView = React.lazy(() => import('./components/upshift/BuildView').then((module) => ({ default: module.BuildView })));
 const CoachView = React.lazy(() => import('./components/upshift/CoachView').then((module) => ({ default: module.CoachView })));
+const CommunityView = React.lazy(() => import('./components/upshift/CommunityView').then((module) => ({ default: module.CommunityView })));
 const DiscoveryView = React.lazy(() => import('./components/DiscoveryView').then((module) => ({ default: module.DiscoveryView })));
 const QuizDetailsView = React.lazy(() => import('./components/QuizDetailsView').then((module) => ({ default: module.QuizDetailsView })));
 const LiveArenaView = React.lazy(() => import('./components/LiveArenaView').then((module) => ({ default: module.LiveArenaView })));
@@ -110,6 +111,7 @@ const QuizareShell: React.FC = () => {
           {activeView === 'learn' && <LearnView />}
           {activeView === 'build' && <BuildView />}
           {activeView === 'coach' && <CoachView />}
+          {activeView === 'community' && <CommunityView />}
           {activeView === 'discover' && <DiscoveryView />}
           {activeView === 'quiz-details' && <QuizDetailsView />}
           {activeView === 'live-arena' && <LiveArenaView />}

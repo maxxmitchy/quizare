@@ -11,6 +11,7 @@ const STATIC_ROUTES: Record<string, AppView> = {
   "/learn": "learn",
   "/build": "build",
   "/coach": "coach",
+  "/community": "community",
   "/challenges": "discover",
   // Legacy route retained for existing bookmarks and shared links.
   "/discover": "discover",
@@ -46,6 +47,7 @@ export function buildRoute(view: AppView, quizId = ""): string {
     case "learn": return "/learn";
     case "build": return "/build";
     case "coach": return "/coach";
+    case "community": return "/community";
     case "discover": return "/challenges";
     case "create": return "/creator";
     case "review": return "/review";

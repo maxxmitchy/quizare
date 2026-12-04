@@ -83,6 +83,62 @@ export async function decideAIWorkItem(id: string, decision: "approve" | "dismis
   return (await request<{ workItem: AIWorkItem }>(`/v1/ai-workforce/work-items/${encodeURIComponent(id)}/${decision}`, { method: "POST", body: "{}" })).workItem;
 }
 
+
+export type CommunityVisibility = "members" | "private";
+export type CommunityTargetType = "post" | "comment";
+export type CommunityReportReason = "spam" | "harassment" | "misinformation" | "privacy" | "other";
+export interface CommunityPost {
+  id: string; ownerUid?: string; authorHandle: string; authorDisplayName: string;
+  title: string; body: string; visibility: CommunityVisibility; tags: string[];
+  status: "draft" | "pending_review" | "published" | "hidden" | "withdrawn";
+  createdAtMs: number; updatedAtMs: number;
+}
+export interface CommunityComment {
+  id: string; postId: string; ownerUid?: string; authorHandle: string; authorDisplayName: string;
+  body: string; status: "pending_review" | "published" | "hidden" | "withdrawn";
+  createdAtMs: number; updatedAtMs: number;
+}
+export interface CommunityReport {
+  id: string; reporterUid: string; targetType: CommunityTargetType; targetId: string; postId: string;
+  reason: CommunityReportReason; details: string; status: "open" | "resolved";
+  createdAtMs: number; updatedAtMs: number;
+}
+export interface CommunityModerationQueue {
+  posts: Array<CommunityPost & { ownerUid: string }>;
+  comments: Array<CommunityComment & { ownerUid: string }>;
+  reports: CommunityReport[];
+}
+export async function fetchCommunityFeed(): Promise<CommunityPost[]> {
+  return (await request<{ posts: CommunityPost[] }>("/v1/community/feed")).posts;
+}
+export async function fetchMyCommunityPosts(): Promise<CommunityPost[]> {
+  return (await request<{ posts: CommunityPost[] }>("/v1/community/mine")).posts;
+}
+export async function createCommunityPost(input: { title: string; body: string; visibility: CommunityVisibility; tags: string[] }): Promise<CommunityPost> {
+  return (await request<{ post: CommunityPost }>("/v1/community/posts", { method: "POST", body: JSON.stringify(input) })).post;
+}
+export async function fetchCommunityComments(postId: string): Promise<CommunityComment[]> {
+  return (await request<{ comments: CommunityComment[] }>(`/v1/community/posts/${encodeURIComponent(postId)}/comments`)).comments;
+}
+export async function createCommunityComment(postId: string, body: string): Promise<CommunityComment> {
+  return (await request<{ comment: CommunityComment }>(`/v1/community/posts/${encodeURIComponent(postId)}/comments`, { method: "POST", body: JSON.stringify({ body }) })).comment;
+}
+export async function reportCommunityItem(input: { targetType: CommunityTargetType; targetId: string; reason: CommunityReportReason; details: string }): Promise<CommunityReport> {
+  return (await request<{ report: CommunityReport }>("/v1/community/reports", { method: "POST", body: JSON.stringify(input) })).report;
+}
+export async function withdrawCommunityPost(postId: string): Promise<CommunityPost> {
+  return (await request<{ post: CommunityPost }>(`/v1/community/posts/${encodeURIComponent(postId)}/withdraw`, { method: "POST", body: "{}" })).post;
+}
+export async function fetchCommunityModerationQueue(): Promise<CommunityModerationQueue> {
+  return request<CommunityModerationQueue>("/v1/community/moderation/queue");
+}
+export async function moderateCommunityItem(targetType: CommunityTargetType, targetId: string, action: "approve" | "hide" | "restore", reason: string): Promise<void> {
+  await request(`/v1/community/moderation/${targetType}/${encodeURIComponent(targetId)}`, { method: "POST", body: JSON.stringify({ action, reason }) });
+}
+export async function resolveCommunityReport(reportId: string, decision: "dismiss" | "action_taken", note: string): Promise<void> {
+  await request(`/v1/community/moderation/reports/${encodeURIComponent(reportId)}/resolve`, { method: "POST", body: JSON.stringify({ decision, note }) });
+}
+
 export interface AdvancementProfile {
   uid: string;
   professionalIdentity: { profession?: string; role?: string; industry?: string; experienceLevel?: string };

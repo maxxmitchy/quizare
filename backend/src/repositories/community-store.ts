@@ -45,11 +45,12 @@ export class CommunityStore {
     return post;
   }
 
-  async listFeed(): Promise<CommunityPost[]> {
+  async listFeed(): Promise<CommunityPostPublic[]> {
     const rows = await this.db.collection(POSTS).where("status", "==", "published").limit(100).get();
     return rows.docs.map((doc) => doc.data() as CommunityPost)
       .filter((post) => post.visibility === "members")
-      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+      .sort((a, b) => b.createdAtMs - a.createdAtMs)
+      .map(({ ownerUid: _ownerUid, moderation: _moderation, ...post }) => post);
   }
 
   async listMine(uid: string): Promise<CommunityPost[]> {
@@ -76,14 +77,15 @@ export class CommunityStore {
     });
   }
 
-  async listComments(uid: string, postId: string): Promise<CommunityComment[]> {
+  async listComments(uid: string, postId: string): Promise<CommunityCommentPublic[]> {
     assertUid(uid); assertId(postId);
     const post = await this.db.collection(POSTS).doc(postId).get();
     if (!post.exists || post.data()?.status !== "published" || post.data()?.visibility !== "members") throw notFound();
     const rows = await this.db.collection(COMMENTS).where("postId", "==", postId).limit(100).get();
     return rows.docs.map((doc) => doc.data() as CommunityComment)
       .filter((comment) => comment.status === "published" || comment.ownerUid === uid)
-      .sort((a, b) => a.createdAtMs - b.createdAtMs);
+      .sort((a, b) => a.createdAtMs - b.createdAtMs)
+      .map(({ ownerUid: _ownerUid, moderation: _moderation, ...comment }) => comment);
   }
 
   async createReport(uid: string, input: unknown): Promise<CommunityReport> {

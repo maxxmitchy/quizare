@@ -15,11 +15,13 @@ export interface CommunityPost {
   status: CommunityPostStatus; createdAtMs: number; updatedAtMs: number;
   moderation: { actorUid: string; action: CommunityModerationAction; reason: string; decidedAtMs: number } | null;
 }
+export type CommunityPostPublic = Omit<CommunityPost, "ownerUid" | "moderation">;
 export interface CommunityComment {
   id: string; postId: string; ownerUid: string; authorHandle: string; authorDisplayName: string;
   body: string; status: CommunityCommentStatus; createdAtMs: number; updatedAtMs: number;
   moderation: { actorUid: string; action: CommunityModerationAction; reason: string; decidedAtMs: number } | null;
 }
+export type CommunityCommentPublic = Omit<CommunityComment, "ownerUid" | "moderation">;
 export interface CommunityReport {
   id: string; reporterUid: string; targetType: CommunityTargetType; targetId: string; postId: string;
   reason: CommunityReportReason; details: string; status: "open" | "resolved";

@@ -13,6 +13,7 @@ const PRIMARY_NAV_ITEMS: { id: AppView; label: string }[] = [
   { id: 'home', label: 'Today' },
   { id: 'learn', label: 'Learn' },
   { id: 'build', label: 'Build' },
+  { id: 'community', label: 'Community' },
   { id: 'discover', label: 'Challenges' },
 ];
 

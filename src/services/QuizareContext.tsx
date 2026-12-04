@@ -46,6 +46,7 @@ export type AppView =
   | 'learn'
   | 'build'
   | 'coach'
+  | 'community'
   | 'discover'
   | 'quiz-details'
   | 'live-arena'
