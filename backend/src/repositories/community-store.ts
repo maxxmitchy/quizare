@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Firestore } from "firebase-admin/firestore";
 import {
   validateCommunityCommentInput, validateCommunityPostInput, validateCommunityReportInput,
-  type CommunityComment, type CommunityModerationAction, type CommunityPost, type CommunityReport,
+  type CommunityComment, type CommunityCommentPublic, type CommunityModerationAction, type CommunityPost, type CommunityPostPublic, type CommunityReport,
   type CommunityReportDecision, type CommunityTargetType,
 } from "../domain/community.js";
 
