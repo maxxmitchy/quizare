@@ -42,13 +42,21 @@ function projectLessonAccess(
   };
 }
 
+function projectCatalogCourse(course: LearningCourse, lessons: readonly LearningLessonWithProgress[]) {
+  return {
+    ...projectLearningCourse(course, lessons),
+    moduleCount: course.modules.length,
+    lessonCount: course.modules.reduce((total, module) => total + module.lessonIds.length, 0),
+  };
+}
+
 learningRouter.get("/catalog", async (req, res, next) => {
   try {
     const [lessons, publishedCourses] = await Promise.all([
       store.getPath(req.firebaseUser!.uid),
       store.getPublishedCourses(),
     ]);
-    const courses = publishedCourses.map((course) => projectLearningCourse(course, lessons));
+    const courses = publishedCourses.map((course) => projectCatalogCourse(course, lessons));
     return res.status(200).json({
       schemaVersion: CURRICULUM_SCHEMA_VERSION,
       courses,
