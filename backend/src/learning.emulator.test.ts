@@ -403,3 +403,106 @@ test("published editorial versions reach learners while existing progress remain
     }
   }
 });
+
+
+test("editorial changes-requested revisions preserve the rejected snapshot and enforce three-person separation", async () => {
+  const author = await createActor("editorial_revision_author");
+  const reviewer = await createActor("editorial_revision_reviewer");
+  const publisher = await createActor("editorial_revision_publisher");
+  await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ["REVIEWER"], admin: false });
+  reviewer.token = await signIn(reviewer.email, reviewer.password);
+  await adminAuth.setCustomUserClaims(publisher.uid, { roles: ["ADMIN"], admin: false });
+  publisher.token = await signIn(publisher.email, publisher.password);
+
+  const courseId = "emulator-editorial-review-" + suffix;
+  const lessonId = "editorial-review-lesson-" + suffix;
+  const course = {
+    id: courseId,
+    title: "Editorial review lifecycle",
+    summary: "A course used to verify requested changes and immutable review snapshots.",
+    audience: "Verified emulator learners",
+    outcomes: ["Apply a documented review process to a bounded task."],
+    level: "introductory",
+    estimatedMinutes: 10,
+    topicIds: ["editorial-testing"],
+    skillIds: ["review-practice"],
+    prerequisiteCourseIds: [],
+    relatedCourseIds: [],
+    modules: [{ id: "review-module", title: "Review", purpose: "Practice review and revision.", lessonIds: [lessonId] }],
+    lessons: [{
+      id: lessonId,
+      title: "Initial submitted lesson",
+      summary: "The first immutable lesson snapshot.",
+      estimatedMinutes: 10,
+      objective: "Explain the initial review process.",
+      sections: [{ heading: "Initial content", body: "This submitted content must remain unchanged after a revision is requested.", takeaways: ["Submitted snapshots are immutable."] }],
+      exercise: { prompt: "Describe the initial review.", deliverable: "A review note." },
+      sources: [{ title: "Editorial review fixture", publisher: "QUIZARE test fixture", url: "https://example.org/editorial-review", accessedAt: "2026-12-04" }],
+    }],
+  };
+
+  try {
+    const created = await request(app).post("/v1/learn/editorial/courses").set(auth(author)).send(course);
+    assert.equal(created.status, 201);
+    const firstSubmission = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/submit").set(auth(author)).send({});
+    assert.equal(firstSubmission.status, 201);
+    const firstVersion = firstSubmission.body.version as { id: string; contentHash: string; content: { title: string } };
+
+    const requested = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/review")
+      .set(auth(reviewer)).send({ decision: "request_changes", note: "Clarify the worked example and strengthen the lesson objective." });
+    assert.equal(requested.status, 200);
+    assert.equal(requested.body.workflow.status, "changes_requested");
+
+    const rejectedSnapshot = await adminDb.collection("upshift_editorial_versions").doc(firstVersion.id).get();
+    assert.equal(rejectedSnapshot.data()?.status, "changes_requested");
+    assert.equal(rejectedSnapshot.data()?.contentHash, firstVersion.contentHash);
+    assert.equal(rejectedSnapshot.data()?.content.title, firstVersion.content.title);
+
+    const prematurePublish = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/publish")
+      .set(auth(publisher)).send({});
+    assert.equal(prematurePublish.status, 409);
+
+    const saved = await request(app).put("/v1/learn/editorial/workflows/" + courseId + "/draft")
+      .set(auth(author)).send({
+        ...course,
+        title: "Editorial review lifecycle — revised",
+        lessons: [{
+          ...course.lessons[0]!,
+          title: "Revised submitted lesson",
+          objective: "Explain the review process and document a clear worked example.",
+          sections: [{ heading: "Revised content", body: "The revised snapshot adds the requested worked example while preserving the original submitted version.", takeaways: ["Revisions create new immutable snapshots."] }],
+        }],
+      });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.body.workflow.status, "draft");
+
+    const secondSubmission = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/submit").set(auth(author)).send({});
+    assert.equal(secondSubmission.status, 201);
+    assert.equal(secondSubmission.body.version.version, 2);
+    assert.notEqual(secondSubmission.body.version.contentHash, firstVersion.contentHash);
+    const secondReview = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/review")
+      .set(auth(reviewer)).send({ decision: "approve", note: "The revised objective and worked example now meet the review criteria." });
+    assert.equal(secondReview.status, 200);
+    assert.equal(secondReview.body.workflow.status, "approved");
+
+    assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/publish").set(auth(author)).send({})).status, 403);
+    assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/publish").set(auth(reviewer)).send({})).status, 403);
+    const published = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/publish").set(auth(publisher)).send({});
+    assert.equal(published.status, 200);
+    assert.equal(published.body.workflow.status, "published");
+
+    const firstVersionAfterPublish = await adminDb.collection("upshift_editorial_versions").doc(firstVersion.id).get();
+    assert.equal(firstVersionAfterPublish.data()?.status, "changes_requested");
+    assert.equal(firstVersionAfterPublish.data()?.contentHash, firstVersion.contentHash);
+    const publishedCourse = await adminDb.collection("upshift_published_courses").doc(courseId).get();
+    assert.equal(publishedCourse.data()?.version, 2);
+    assert.equal(publishedCourse.data()?.contentHash, secondSubmission.body.version.contentHash);
+  } finally {
+    await adminDb.collection("upshift_editorial_workflows").doc(courseId).delete().catch(() => {});
+    await adminDb.collection("upshift_published_courses").doc(courseId).delete().catch(() => {});
+    for (const collection of ["upshift_editorial_versions", "upshift_editorial_events"]) {
+      const records = await adminDb.collection(collection).where("courseId", "==", courseId).get();
+      for (const record of records.docs) await record.ref.delete();
+    }
+  }
+});
