@@ -207,3 +207,83 @@ test("a mobile learner can navigate course lessons as slides and resume the save
     await deleteApp(adminApp);
   }
 });
+
+
+test("editorial studio supports sourced course authoring and remains responsive across screen sizes", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
+  process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+
+  const suffix = randomUUID().replace(/-/g, "").slice(0, 12);
+  const adminApp = initializeApp({ projectId: "demo-quizare" }, "upshift-editorial-ui-" + suffix);
+  const adminAuth = getAuth(adminApp);
+  const db = getFirestore(adminApp);
+  let actor: Actor | null = null;
+  const courseId = "mobile-editorial-authoring-test-" + suffix;
+
+  try {
+    actor = await createActor(adminAuth, db, suffix);
+    await adminAuth.setCustomUserClaims(actor.uid, { roles: ["ADMIN"], admin: false });
+    await signIn(page, actor);
+    await navigateToLearn(page);
+
+    await page.getByRole("button", { name: /Editorial workspace/ }).click();
+    await expect(page.getByRole("heading", { name: "Learning content studio" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "My courses" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Review queue" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Publish queue" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Feedback insights" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Feedback insights" }).click();
+    await expect(page.getByRole("heading", { name: "Editorial feedback insights" })).toBeVisible();
+    await page.getByRole("button", { name: "My courses" }).click();
+    await page.getByRole("button", { name: "New course" }).click();
+
+    await page.getByLabel("Course ID").fill(courseId);
+    await page.getByLabel("Course title").fill("Mobile editorial authoring test");
+    await page.getByLabel("Course summary").fill("A short course used to verify the editorial authoring journey.");
+    await page.getByLabel("Intended audience").fill("Verified QUIZARE learners");
+    await page.getByLabel("Learning outcomes").fill("Create a sourced lesson with a practical exercise.");
+    await page.getByLabel("Lesson title").fill("Create a well-sourced lesson");
+    await page.getByLabel("Lesson summary").fill("A short lesson summary.");
+    await page.getByLabel("Learning objective").fill("Create a lesson with an explicit learning objective.");
+    await page.getByLabel("Heading").fill("Start with the learner outcome");
+    await page.getByLabel("Teaching content").fill("Write teaching content that explains the idea, distinguishes evidence from assumptions and gives the learner a practical way to apply it.");
+    await page.getByLabel("Key takeaways (one per line)").fill("State the outcome clearly.\nSupport the explanation with a source.");
+    await page.getByLabel("Prompt").fill("Draft a short lesson outline and identify the evidence that supports it.");
+    await page.getByLabel("Expected deliverable").fill("A sourced lesson outline.");
+    await page.getByLabel("Source title").fill("Editorial authoring test reference");
+    await page.getByLabel("Publisher").fill("QUIZARE test fixture");
+    await page.getByLabel("HTTPS source URL").fill("https://example.org/mobile-editorial-reference");
+
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByRole("status")).toContainText("Draft saved");
+    await expect(page.getByText("Mobile editorial authoring test", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Submit for review" }).click();
+    await expect(page.getByRole("status")).toContainText("Version submitted for independent review");
+    await expect(page.getByRole("heading", { name: "Immutable version history" })).toBeVisible();
+    await expect(page.getByText("Version 1", { exact: true })).toBeVisible();
+
+    for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        content: document.documentElement.scrollWidth,
+      }));
+      expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+      await expect(page.getByRole("heading", { name: "Learning content studio" })).toBeVisible();
+    }
+  } finally {
+    await db.collection("upshift_editorial_workflows").doc(courseId).delete().catch(() => {});
+    for (const collection of ["upshift_editorial_versions", "upshift_editorial_events"]) {
+      const records = await db.collection(collection).where("courseId", "==", courseId).get();
+      for (const record of records.docs) await record.ref.delete();
+    }
+    if (actor) {
+      await db.collection("users").doc(actor.uid).delete().catch(() => {});
+      await adminAuth.deleteUser(actor.uid).catch(() => {});
+    }
+    await deleteApp(adminApp);
+  }
+});
