@@ -63,6 +63,9 @@ test("Community discussions require moderation, isolate private drafts, gate com
   await assert.rejects(() => store.resolveReport(moderator, report.id, "dismiss", "This is a duplicate resolution."),
     (error: unknown) => error instanceof CommunityStoreError && error.code === "COMMUNITY_REPORT_RESOLVED");
 
+  const initiallyHidden = await store.moderate(moderator, "post", post.id, "hide", "The content needs temporary review before it returns.");
+  assert.equal(initiallyHidden.status, "hidden");
+  assert.equal((await store.listFeed()).length, 0);
   const restored = await store.moderate(moderator, "post", post.id, "restore", "The temporary review is complete and the post may return.");
   assert.equal(restored.status, "published");
   const actionReport = await store.createReport(member, {
