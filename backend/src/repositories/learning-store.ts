@@ -305,12 +305,12 @@ export class LearningStore {
         id: ref.id, uid, lessonId, pathVersion: LEARNING_PATH_VERSION,
         status: "in_progress", startedAtMs: now, completedAtMs: null,
         currentSlideIndex: 0, updatedAtMs: now,
-        ...(context.editorial ? { courseId: context.course.id, contentVersion: context.course.version, contentHash: context.contentHash } : {}),
+        ...(context.editorial && context.contentHash ? { courseId: context.course.id, contentVersion: context.course.version, contentHash: context.contentHash } : {}),
       };
       tx.create(ref, created);
       return created;
     });
-    const pinned = record.courseId && Number.isSafeInteger(record.contentVersion)
+    const pinned = record.courseId && typeof record.contentVersion === "number" && Number.isSafeInteger(record.contentVersion)
       ? await this.getVersionCourse(record.courseId, record.contentVersion, record.contentHash)
       : context.course;
     const lesson = await this.getLessonFromCourseVersion(pinned, lessonId) ?? context.lesson;
