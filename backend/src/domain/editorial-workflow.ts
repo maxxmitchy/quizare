@@ -203,11 +203,15 @@ export function validateEditorialCourse(input: unknown): EditorialCourse {
   });
   if (assignedLessons.size !== lessonIds.size) return fail("Every lesson must belong to exactly one module.", "UNASSIGNED_EDITORIAL_LESSON");
   if (prerequisiteCourseIds.includes(input.id) || relatedCourseIds.includes(input.id)) return fail("A course cannot reference itself.", "SELF_REFERENCING_COURSE");
-  return {
+  const course: EditorialCourse = {
     id: input.id.trim(), title: title.trim(), summary: summary.trim(), audience: audience.trim(),
     outcomes, level: input.level as EditorialCourse["level"], estimatedMinutes: input.estimatedMinutes as number,
     topicIds, skillIds, prerequisiteCourseIds, relatedCourseIds, modules, lessons,
   };
+  if (Buffer.byteLength(JSON.stringify(course), "utf8") > 700_000) {
+    return fail("The complete course draft is too large for safe version storage. Split it into smaller courses or lessons.", "EDITORIAL_CONTENT_TOO_LARGE");
+  }
+  return course;
 }
 
 export function createEditorialVersion(
