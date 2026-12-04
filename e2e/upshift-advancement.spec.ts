@@ -504,3 +504,125 @@ test("Personal Coach and bounded AI workers expose real unavailable states witho
     await deleteApp(adminApp);
   }
 });
+
+test("Community discussions, replies, reports and moderator decisions complete end to end", async ({ page }) => {
+  test.setTimeout(180_000);
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
+  process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+  const suffix = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const adminApp = initializeApp({ projectId: "demo-quizare" }, `upshift-community-${suffix}`);
+  const adminAuth = getAuth(adminApp);
+  const db = getFirestore(adminApp);
+  let owner: Actor | null = null;
+  let member: Actor | null = null;
+  let moderator: Actor | null = null;
+  const postTitle = "A community workflow lesson " + suffix;
+  const replyBody = "We review short-dated stock together every Monday.";
+  const reportDetails = "This post contains a personal detail that should not be visible to members.";
+
+  const navigateCommunity = async () => {
+    await page.getByRole("navigation", { name: "Primary navigation" })
+      .getByRole("button", { name: "Community", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Learn with other professionals." })).toBeVisible();
+  };
+  const signOut = async () => {
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  };
+
+  try {
+    owner = await createActor(adminAuth, db, suffix + "_owner");
+    member = await createActor(adminAuth, db, suffix + "_member");
+    moderator = await createActor(adminAuth, db, suffix + "_mod");
+    await adminAuth.setCustomUserClaims(moderator.uid, { roles: ["MODERATOR"], admin: false });
+
+    await signIn(page, owner);
+    await navigateCommunity();
+    await page.getByLabel("Title").fill(postTitle);
+    await page.getByLabel("Your discussion").fill("What practical workflow has helped your team reduce avoidable expiry risk?");
+    await page.getByRole("button", { name: "Save discussion" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "submitted for moderator review" })).toBeVisible();
+    await expect(page.getByText("pending review", { exact: true })).toBeVisible();
+
+    await page.getByLabel("Visibility").selectOption("private");
+    await page.getByLabel("Title").fill("Private reflection " + suffix);
+    await page.getByLabel("Your discussion").fill("This private reflection must remain visible only to its author.");
+    await page.getByRole("button", { name: "Save discussion" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Private draft saved" })).toBeVisible();
+    await signOut();
+
+    await signIn(page, member);
+    await navigateCommunity();
+    await expect(page.getByText(postTitle, { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Private reflection " + suffix, { exact: true })).toHaveCount(0);
+    await signOut();
+
+    await signIn(page, moderator);
+    await navigateCommunity();
+    await expect(page.getByRole("heading", { name: "Moderation queue" })).toBeVisible();
+    await expect(page.getByText(postTitle, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(page.getByText(postTitle, { exact: true })).toBeVisible();
+    await signOut();
+
+    await signIn(page, member);
+    await navigateCommunity();
+    await expect(page.getByText(postTitle, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "View replies" }).click();
+    await page.getByPlaceholder("Add a thoughtful reply…").fill(replyBody);
+    await page.getByRole("button", { name: "Reply", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Reply submitted for moderator review" })).toBeVisible();
+    await signOut();
+
+    await signIn(page, owner);
+    await navigateCommunity();
+    await page.getByRole("button", { name: "View replies" }).click();
+    await expect(page.getByText(replyBody, { exact: true })).toHaveCount(0);
+    await signOut();
+
+    await signIn(page, moderator);
+    await navigateCommunity();
+    await expect(page.getByText(replyBody, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Approve reply" }).click();
+    await signOut();
+
+    await signIn(page, member);
+    await navigateCommunity();
+    await page.getByRole("button", { name: "View replies" }).click();
+    await expect(page.getByText(replyBody, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Report", exact: true }).click();
+    await page.getByLabel("Reason").selectOption("privacy");
+    await page.getByPlaceholder("Describe your concern…").fill(reportDetails);
+    await page.getByRole("button", { name: "Send report" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Report sent to the moderation team" })).toBeVisible();
+    await signOut();
+
+    await signIn(page, moderator);
+    await navigateCommunity();
+    await expect(page.getByText(reportDetails, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Mark action taken" }).click();
+    await expect(page.getByText(reportDetails, { exact: true })).toHaveCount(0);
+    await signOut();
+
+    await signIn(page, member);
+    await navigateCommunity();
+    await expect(page.getByText(postTitle, { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Private reflection " + suffix, { exact: true })).toHaveCount(0);
+  } finally {
+    for (const actor of [owner, member, moderator]) {
+      if (!actor) continue;
+      for (const [collection, field] of [
+        ["upshift_community_posts", "ownerUid"],
+        ["upshift_community_comments", "ownerUid"],
+        ["upshift_community_reports", "reporterUid"],
+        ["upshift_community_moderation_events", "actorUid"],
+      ] as const) {
+        const rows = await db.collection(collection).where(field, "==", actor.uid).get();
+        await Promise.all(rows.docs.map((doc) => doc.ref.delete()));
+      }
+      await db.collection("users").doc(actor.uid).delete().catch(() => {});
+      await adminAuth.deleteUser(actor.uid).catch(() => {});
+    }
+    await deleteApp(adminApp);
+  }
+});
