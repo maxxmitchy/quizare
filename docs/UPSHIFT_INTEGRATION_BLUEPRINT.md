@@ -3911,3 +3911,15 @@ This integration still requires emulator tests proving the publish/revision lear
 Added a dedicated emulator journey for the changes-requested path. It verifies that a rejected submission remains an immutable version snapshot, the assigned editor creates and submits version 2, the original version retains its rejected status and original content hash, and the approved revision is the version ultimately published. It also verifies that the author and reviewer cannot publish, and that a distinct ADMIN publisher can.
 
 The earlier full CI run passed on `17078b17b8a035363d7c738114243413796458c5`, including the complete Playwright responsive browser job. That result predates this new test and does not verify this increment. The test is committed on `main` as `8ba6c3cfe3a978870ad1d13816e1c5277f3957f5`; GitHub has not yet reported a workflow run or check runs for this commit. Keep Workstream 4 open until the new emulator test, full CI, and responsive browser suite pass on the updated `main` head.
+
+
+
+### 32.56 Editorial revision lifecycle verification — 4 December 2026
+
+**Status: verified on the current `main` head.**
+
+The changes-requested revision journey and three-party publication boundary are covered by the emulator integration test committed as `8ba6c3cfe3a978870ad1d13816e1c5277f3957f5`. The test proves that a rejected version remains immutable, the author creates version 2, the reviewer independently approves that exact snapshot, and neither author nor reviewer can publish it; a separate ADMIN publisher can.
+
+The follow-on documentation commit `e769cf98097434433289acd44b04b9a401affdcd` triggered both required workflows. Full CI run [47237411567](https://github.com/maxxmitchy/quizare/actions/runs/47237411567) passed both the TypeScript/unit/security/build job and the Playwright responsive browser job. Quality Gate run [47237411769](https://github.com/maxxmitchy/quizare/actions/runs/47237411769) passed both frontend/rules/browser-domain checks and trusted API typecheck/tests/build.
+
+This closes the verification gap for the revision rejection, immutable snapshot and three-party publication boundary. It does not close Workstream 4. Remaining editorial release work includes adding further reviewed course content through the real author/reviewer/publisher workflow, checking any remaining role and ownership edge cases, and retaining full responsive browser coverage as the catalogue and authoring experience expand.
