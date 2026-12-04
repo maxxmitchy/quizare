@@ -548,6 +548,7 @@ export interface LearningLesson {
   objective: string;
   sections: Array<{ heading: string; body: string; takeaways: string[] }>;
   exercise: { prompt: string; deliverable: string };
+  sources?: Array<{ title: string; publisher: string; url: string; publishedAt?: string; accessedAt: string }>;
   progress: LearningProgressStatus;
   startedAtMs: number | null;
   completedAtMs: number | null;

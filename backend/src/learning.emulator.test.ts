@@ -366,7 +366,7 @@ test("published editorial versions reach learners while existing progress remain
       title: "Editorial version two",
       summary: "A revised summary for new learners.",
       lessons: [{
-        ...course.lessons[0],
+        ...course.lessons[0]!,
         title: "Revised lesson title",
         summary: "Revised lesson summary.",
         objective: "Complete the revised objective.",
