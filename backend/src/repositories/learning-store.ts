@@ -144,6 +144,7 @@ export class LearningStore {
   private async loadVersionContent(courseId: string, version: number, expectedHash?: string): Promise<{
     course: LearningCourse;
     lessonsById: Map<string, LearningLesson>;
+    contentHash: string;
   }> {
     const snapshot = await this.db.collection(VERSION_COLLECTION).doc(versionId(courseId, version)).get();
     if (!snapshot.exists) throw new LearningStoreError("The lesson's original content version is unavailable.", "LEARNING_CONTENT_VERSION_MISSING", 503);
@@ -160,7 +161,7 @@ export class LearningStore {
       if (!lesson || lessonsById.has(lesson.id)) throw new LearningStoreError("The immutable course version contains invalid or duplicate lessons.", "LEARNING_CONTENT_VERSION_INVALID", 503);
       lessonsById.set(lesson.id, lesson);
     }
-    return { course, lessonsById };
+    return { course, lessonsById, contentHash: data.contentHash };
   }
 
   private async loadPublishedContent(course: LearningCourse): Promise<{
@@ -284,7 +285,7 @@ export class LearningStore {
         }
       }
     }
-    const pinnedVersions = new Map<string, Map<string, LearningLesson>>();
+    const pinnedVersions = new Map<string, { lessonsById: Map<string, LearningLesson>; contentHash: string }>();
     for (const doc of snapshot.docs) {
       const data = doc.data() as Partial<LearningProgressRecord>;
       const validStatus = data.status === "in_progress" || data.status === "completed";
@@ -301,13 +302,13 @@ export class LearningStore {
           throw new LearningStoreError("Learning progress has incomplete editorial version provenance.", "LEARNING_PROGRESS_INCONSISTENT", 503);
         }
         const key = versionId(data.courseId, data.contentVersion);
-        let versionLessons = pinnedVersions.get(key);
-        if (!versionLessons) {
-          const pinned = await this.loadVersionContent(data.courseId, data.contentVersion, data.contentHash);
-          versionLessons = pinned.lessonsById;
-          pinnedVersions.set(key, versionLessons);
+        let pinned = pinnedVersions.get(key);
+        if (!pinned) {
+          pinned = await this.loadVersionContent(data.courseId, data.contentVersion, data.contentHash);
+          pinnedVersions.set(key, pinned);
         }
-        const pinnedLesson = versionLessons.get(data.lessonId);
+        if (pinned.contentHash !== data.contentHash) throw new LearningStoreError("Learner progress points to a conflicting content hash.", "LEARNING_PROGRESS_INCONSISTENT", 503);
+        const pinnedLesson = pinned.lessonsById.get(data.lessonId);
         if (!pinnedLesson) throw new LearningStoreError("A learner's pinned lesson is missing from its original version.", "LEARNING_CONTENT_VERSION_INVALID", 503);
         lessonsById.set(data.lessonId, pinnedLesson);
       }
