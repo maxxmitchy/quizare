@@ -167,9 +167,32 @@ export class CommunityStore {
       const snapshot = await tx.get(ref), current = snapshot.data() as CommunityReport | undefined;
       if (!snapshot.exists || !current) throw notFound();
       if (current.status !== "open") throw new CommunityStoreError("This report has already been resolved.", "COMMUNITY_REPORT_RESOLVED", 409);
+      let targetEvent: Record<string, unknown> | undefined;
+      if (decision === "action_taken") {
+        const targetCollection = current.targetType === "post" ? POSTS : COMMENTS;
+        const targetRef = this.db.collection(targetCollection).doc(current.targetId);
+        const targetSnapshot = await tx.get(targetRef);
+        if (!targetSnapshot.exists) throw notFound();
+        const target = targetSnapshot.data() as CommunityPost | CommunityComment;
+        if (target.status === "published" || target.status === "pending_review") {
+          const hidden = {
+            ...target, status: "hidden", updatedAtMs: now,
+            moderation: { actorUid: uid, action: "hide" as const, reason: note.trim(), decidedAtMs: now },
+          };
+          tx.set(targetRef, hidden);
+          targetEvent = {
+            id: eventId(), actorUid: uid, targetType: current.targetType,
+            targetId: current.targetId, postId: current.postId,
+            action: "hide", reason: note.trim(), createdAtMs: now,
+          };
+        } else if (target.status !== "hidden") {
+          throw new CommunityStoreError("The reported content is no longer eligible for a moderation action.", "COMMUNITY_TRANSITION_INVALID", 409);
+        }
+      }
       const updated: CommunityReport = { ...current, status: "resolved", updatedAtMs: now, resolution: { actorUid: uid, decision, note: note.trim(), decidedAtMs: now } };
       tx.set(ref, updated);
       tx.create(eventRef, { id: eventRef.id, actorUid: uid, targetType: "report", targetId: reportId, postId: current.postId, action: decision, reason: note.trim(), createdAtMs: now });
+      if (targetEvent) tx.create(this.db.collection(EVENTS).doc(String(targetEvent.id)), targetEvent);
       return updated;
     });
   }

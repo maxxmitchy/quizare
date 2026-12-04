@@ -63,9 +63,16 @@ test("Community discussions require moderation, isolate private drafts, gate com
   await assert.rejects(() => store.resolveReport(moderator, report.id, "dismiss", "This is a duplicate resolution."),
     (error: unknown) => error instanceof CommunityStoreError && error.code === "COMMUNITY_REPORT_RESOLVED");
 
-  const hidden = await store.moderate(moderator, "post", post.id, "hide", "A new concern requires temporary review.");
-  assert.equal(hidden.status, "hidden");
+  const restored = await store.moderate(moderator, "post", post.id, "restore", "The temporary review is complete and the post may return.");
+  assert.equal(restored.status, "published");
+  const actionReport = await store.createReport(member, {
+    targetType: "post", targetId: post.id, reason: "privacy", details: "A personal detail needs to be removed from this post.",
+  });
+  const actioned = await store.resolveReport(moderator, actionReport.id, "action_taken", "The reported privacy concern was confirmed and the post was hidden.");
+  assert.equal(actioned.status, "resolved");
   assert.equal((await store.listFeed()).length, 0);
+  const hidden = await adminDb.collection("upshift_community_posts").doc(post.id).get();
+  assert.equal(hidden.data()?.status, "hidden");
   await assert.rejects(() => store.listComments(member, post.id),
     (error: unknown) => error instanceof CommunityStoreError && error.code === "COMMUNITY_ITEM_NOT_FOUND");
   await assert.rejects(() => store.withdrawPost(member, privateDraft.id),
