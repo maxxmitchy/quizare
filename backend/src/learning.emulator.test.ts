@@ -527,3 +527,122 @@ test("editorial changes-requested revisions preserve the rejected snapshot and e
     }
   }
 });
+
+test("published editorial revisions preserve lesson identity and reject unpublished course references", async () => {
+  const author = await createActor("editorial_constraints_author");
+  const reviewer = await createActor("editorial_constraints_reviewer");
+  const publisher = await createActor("editorial_constraints_publisher");
+  await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ["REVIEWER"], admin: false });
+  reviewer.token = await signIn(reviewer.email, reviewer.password);
+  await adminAuth.setCustomUserClaims(publisher.uid, { roles: ["ADMIN"], admin: false });
+  publisher.token = await signIn(publisher.email, publisher.password);
+
+  const sequenceCourseId = "editorial-sequence-constraints-" + suffix;
+  const referenceCourseId = "editorial-reference-constraints-" + suffix;
+  const makeCourse = (courseId: string) => {
+    const firstLessonId = courseId + "-first";
+    const secondLessonId = courseId + "-second";
+    const lesson = (id: string, title: string) => ({
+      id,
+      title,
+      summary: "A lesson used to verify safe editorial publication constraints.",
+      estimatedMinutes: 10,
+      objective: "Explain the practice and produce a documented example.",
+      sections: [{ heading: "Apply the practice", body: "Use a clear sequence, preserve evidence and record the decision so another person can understand the work.", takeaways: ["Keep the published lesson sequence stable."] }],
+      exercise: { prompt: "Describe how the practice applies to a realistic task.", deliverable: "A short documented example." },
+      sources: [{ title: "Editorial publication constraint fixture", publisher: "QUIZARE test fixture", url: "https://example.org/editorial-publication-constraints", accessedAt: "2026-12-04" }],
+    });
+    return {
+      id: courseId,
+      title: "Editorial publication constraints",
+      summary: "A test course for safe revisions of published learning content.",
+      audience: "Verified emulator learners",
+      outcomes: ["Preserve learner progress when revising published content."],
+      level: "introductory",
+      estimatedMinutes: 20,
+      topicIds: ["editorial-testing"],
+      skillIds: ["content-governance"],
+      prerequisiteCourseIds: [] as string[],
+      relatedCourseIds: [] as string[],
+      modules: [{ id: "core-module", title: "Core practice", purpose: "Keep the lesson sequence stable across published revisions.", lessonIds: [firstLessonId, secondLessonId] }],
+      lessons: [lesson(firstLessonId, "First lesson"), lesson(secondLessonId, "Second lesson")],
+    };
+  };
+
+  const createAndPublish = async (course: ReturnType<typeof makeCourse>) => {
+    assert.equal((await request(app).post("/v1/learn/editorial/courses").set(auth(author)).send(course)).status, 201);
+    const submitted = await request(app).post("/v1/learn/editorial/workflows/" + course.id + "/submit").set(auth(author)).send({});
+    assert.equal(submitted.status, 201);
+    const reviewed = await request(app).post("/v1/learn/editorial/workflows/" + course.id + "/review")
+      .set(auth(reviewer)).send({ decision: "approve", note: "The content structure and learning outcomes have been checked." });
+    assert.equal(reviewed.status, 200);
+    const published = await request(app).post("/v1/learn/editorial/workflows/" + course.id + "/publish").set(auth(publisher)).send({});
+    assert.equal(published.status, 200);
+    return published;
+  };
+
+  try {
+    const sequenceCourse = makeCourse(sequenceCourseId);
+    await createAndPublish(sequenceCourse);
+    const originalSequenceSnapshot = await adminDb.collection("upshift_published_courses").doc(sequenceCourseId).get();
+    const originalSequenceHash = originalSequenceSnapshot.data()?.contentHash;
+    assert.equal(originalSequenceSnapshot.data()?.version, 1);
+
+    assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + sequenceCourseId + "/revision")
+      .set(auth(author)).send({})).status, 200);
+    const reordered = {
+      ...sequenceCourse,
+      title: "Editorial publication constraints — reordered",
+      modules: [{ ...sequenceCourse.modules[0]!, lessonIds: [...sequenceCourse.modules[0]!.lessonIds].reverse() }],
+    };
+    assert.equal((await request(app).put("/v1/learn/editorial/workflows/" + sequenceCourseId + "/draft")
+      .set(auth(author)).send(reordered)).status, 200);
+    assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + sequenceCourseId + "/submit")
+      .set(auth(author)).send({})).status, 201);
+    assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + sequenceCourseId + "/review")
+      .set(auth(reviewer)).send({ decision: "approve", note: "The revised lesson content is sound, subject to preserving sequence." })).status, 200);
+    const reorderedPublish = await request(app).post("/v1/learn/editorial/workflows/" + sequenceCourseId + "/publish")
+      .set(auth(publisher)).send({});
+    assert.equal(reorderedPublish.status, 409);
+    assert.equal(reorderedPublish.body.error.code, "EDITORIAL_LESSON_SEQUENCE_CHANGE_BLOCKED");
+    const unchangedSequenceSnapshot = await adminDb.collection("upshift_published_courses").doc(sequenceCourseId).get();
+    assert.equal(unchangedSequenceSnapshot.data()?.version, 1);
+    assert.equal(unchangedSequenceSnapshot.data()?.contentHash, originalSequenceHash);
+
+    const referenceCourse = makeCourse(referenceCourseId);
+    await createAndPublish(referenceCourse);
+    const originalReferenceSnapshot = await adminDb.collection("upshift_published_courses").doc(referenceCourseId).get();
+    const originalReferenceHash = originalReferenceSnapshot.data()?.contentHash;
+
+    assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + referenceCourseId + "/revision")
+      .set(auth(author)).send({})).status, 200);
+    const danglingReference = {
+      ...referenceCourse,
+      title: "Editorial publication constraints — dangling reference",
+      relatedCourseIds: ["unpublished-template-" + suffix],
+    };
+    assert.equal((await request(app).put("/v1/learn/editorial/workflows/" + referenceCourseId + "/draft")
+      .set(auth(author)).send(danglingReference)).status, 200);
+    assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + referenceCourseId + "/submit")
+      .set(auth(author)).send({})).status, 201);
+    assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + referenceCourseId + "/review")
+      .set(auth(reviewer)).send({ decision: "approve", note: "The revised lesson content is sound, but its catalogue references must resolve." })).status, 200);
+    const danglingPublish = await request(app).post("/v1/learn/editorial/workflows/" + referenceCourseId + "/publish")
+      .set(auth(publisher)).send({});
+    assert.equal(danglingPublish.status, 409);
+    assert.equal(danglingPublish.body.error.code, "EDITORIAL_COURSE_REFERENCE_NOT_PUBLISHED");
+    const unchangedReferenceSnapshot = await adminDb.collection("upshift_published_courses").doc(referenceCourseId).get();
+    assert.equal(unchangedReferenceSnapshot.data()?.version, 1);
+    assert.equal(unchangedReferenceSnapshot.data()?.contentHash, originalReferenceHash);
+  } finally {
+    for (const courseId of [sequenceCourseId, referenceCourseId]) {
+      await adminDb.collection("upshift_editorial_workflows").doc(courseId).delete().catch(() => {});
+      await adminDb.collection("upshift_published_courses").doc(courseId).delete().catch(() => {});
+      for (const collection of ["upshift_editorial_versions", "upshift_editorial_events"]) {
+        const records = await adminDb.collection(collection).where("courseId", "==", courseId).get();
+        for (const record of records.docs) await record.ref.delete();
+      }
+    }
+  }
+});
+
