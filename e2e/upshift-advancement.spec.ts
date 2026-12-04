@@ -441,3 +441,66 @@ test("an artifact owner can invite an independent reviewer and receive version-b
     await deleteApp(adminApp);
   }
 });
+
+test("Personal Coach and bounded AI workers expose real unavailable states without simulated output", async ({ page }) => {
+  test.setTimeout(120_000);
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
+  process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+  const suffix = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const adminApp = initializeApp({ projectId: "demo-quizare" }, `upshift-coach-${suffix}`);
+  const adminAuth = getAuth(adminApp);
+  const db = getFirestore(adminApp);
+  let actor: Actor | null = null;
+
+  await page.route("**/v1/coach/respond", (route) => route.fulfill({
+    status: 503, contentType: "application/json",
+    body: JSON.stringify({ error: { code: "COACH_NOT_CONFIGURED", message: "Coach generation is not configured in this environment. No simulated response was created." } }),
+  }));
+  await page.route("**/v1/ai-workforce/work-items", (route) => route.request().method() === "GET"
+    ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ workItems: [] }) })
+    : route.fulfill({
+      status: 503, contentType: "application/json",
+      body: JSON.stringify({ error: { code: "AI_WORKFORCE_NOT_CONFIGURED", message: "AI worker generation is not configured in this environment. No simulated work item was created." } }),
+    }));
+
+  try {
+    actor = await createActor(adminAuth, db, suffix);
+    await signIn(page, actor);
+    if ((page.viewportSize()?.width ?? 1440) < 1280) {
+      const toggle = page.getByRole("button", { name: /navigation menu/ });
+      if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
+      await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("button", { name: "Coach", exact: true }).click();
+    } else {
+      await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Coach", exact: true }).click();
+    }
+
+    await expect(page.getByRole("heading", { name: "A thinking partner for your next move." })).toBeVisible();
+    const modes = page.getByRole("group", { name: "Coach mode" });
+    for (const label of ["Ask", "Plan", "Learn", "Review"]) await expect(modes.getByRole("button", { name: new RegExp(label) })).toBeVisible();
+    await modes.getByRole("button", { name: /Plan/ }).click();
+    await expect(modes.getByRole("button", { name: /Plan/ })).toHaveAttribute("aria-pressed", "true");
+
+    const contextCheckboxes = page.getByRole("checkbox");
+    await expect(contextCheckboxes).toHaveCount(6);
+    await contextCheckboxes.first().check();
+    await page.getByLabel("Your question or task").fill("Help me choose one realistic next step for this week.");
+    await page.getByRole("button", { name: "Send to Coach" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "No simulated response was created" })).toBeVisible();
+    await expect(contextCheckboxes.first()).not.toBeChecked();
+
+    await expect(page.getByRole("heading", { name: "AI Workforce" })).toBeVisible();
+    await expect(page.getByText("No worker tasks yet.")).toBeVisible();
+    await page.getByLabel("Task objective").fill("Draft a short, scoped proposal from the supplied synthetic notes.");
+    await page.getByLabel(/Source material or draft to examine/).fill("Synthetic test notes only.");
+    await page.getByRole("button", { name: "Start research task" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "No simulated work item was created" })).toBeVisible();
+    await expect(page.getByText("No worker tasks yet.")).toBeVisible();
+    await expect(page.getByText("Review generated draft")).toHaveCount(0);
+  } finally {
+    if (actor) {
+      await db.collection("users").doc(actor.uid).delete().catch(() => {});
+      await adminAuth.deleteUser(actor.uid).catch(() => {});
+    }
+    await deleteApp(adminApp);
+  }
+});
