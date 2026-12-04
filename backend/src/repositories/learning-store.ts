@@ -118,6 +118,13 @@ export class LearningStore {
     if (dynamic.some((course) => staticIds.has(course.id))) {
       throw new LearningStoreError("Published editorial content conflicts with the built-in curriculum.", "LEARNING_CONTENT_ID_COLLISION", 503);
     }
+    const lessonIds = new Set(UPSHIFT_LESSONS.map((lesson) => lesson.id));
+    for (const course of dynamic) {
+      for (const lessonId of course.modules.flatMap((module) => module.lessonIds)) {
+        if (lessonIds.has(lessonId)) throw new LearningStoreError("Published editorial lesson IDs are not unique.", "LEARNING_CONTENT_ID_COLLISION", 503);
+        lessonIds.add(lessonId);
+      }
+    }
     return [...UPSHIFT_COURSES, ...dynamic];
   }
 
@@ -261,9 +268,12 @@ export class LearningStore {
           !Number.isSafeInteger(data.updatedAtMs)) {
         throw new LearningStoreError("Learning progress contains an invalid or mismatched record.", "LEARNING_PROGRESS_INCONSISTENT", 503);
       }
-      if (typeof data.courseId === "string" && Number.isSafeInteger(data.contentVersion)) {
-        const pinnedCourse = await this.getVersionCourse(data.courseId, data.contentVersion as number,
-          typeof data.contentHash === "string" ? data.contentHash : undefined);
+      if (data.courseId !== undefined || data.contentVersion !== undefined || data.contentHash !== undefined) {
+        if (typeof data.courseId !== "string" || typeof data.contentVersion !== "number" ||
+            !Number.isSafeInteger(data.contentVersion) || typeof data.contentHash !== "string") {
+          throw new LearningStoreError("Learning progress has incomplete editorial version provenance.", "LEARNING_PROGRESS_INCONSISTENT", 503);
+        }
+        const pinnedCourse = await this.getVersionCourse(data.courseId, data.contentVersion, data.contentHash);
         const pinnedLesson = await this.getLessonFromCourseVersion(pinnedCourse, data.lessonId);
         if (!pinnedLesson) throw new LearningStoreError("A learner's pinned lesson is missing from its original version.", "LEARNING_CONTENT_VERSION_INVALID", 503);
         lessonsById.set(data.lessonId, pinnedLesson);
