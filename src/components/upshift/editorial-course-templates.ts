@@ -192,4 +192,198 @@ export const EDITORIAL_COURSE_TEMPLATES: readonly EditorialCourseInput[] = [
       }
     ]
   }
+  {
+    id: "run-a-safe-and-reliable-community-pharmacy",
+    title: "Run a safe and reliable community pharmacy",
+    summary: "Build dependable daily operations for a Nigerian community pharmacy: premises readiness, supplier checks, receiving, stock control, storage, recalls and continuous improvement.",
+    audience: "Community pharmacists, superintendent pharmacists, pharmacy owners and pharmacy teams working under pharmacist supervision.",
+    outcomes: [
+      "Translate applicable PCN premises requirements into a practical opening and daily-readiness checklist.",
+      "Assess supplier and product legitimacy before accepting pharmaceutical stock.",
+      "Receive, document, store and trace stock using batch, expiry and condition checks.",
+      "Apply FEFO, stock-count and replenishment methods without compromising product quality.",
+      "Quarantine and escalate expired, damaged, temperature-exposed, returned or recalled products.",
+      "Use SOPs, incident records and self-inspection findings to improve operational reliability."
+    ],
+    level: "intermediate",
+    estimatedMinutes: 96,
+    topicIds: ["community-pharmacy", "pharmacy-operations", "inventory-management", "quality-assurance", "regulatory-compliance"],
+    skillIds: ["premises-readiness", "supplier-due-diligence", "stock-receiving", "inventory-control", "cold-chain-awareness", "traceability", "quality-improvement"],
+    prerequisiteCourseIds: [],
+    relatedCourseIds: ["plan-and-deliver-a-bounded-professional-project"],
+    modules: [
+      { id: "premises-and-governance", title: "Set up a compliant operating environment", purpose: "Translate applicable premises standards into clear responsibilities, safe workflow and controlled procedures.", lessonIds: ["prepare-the-premises-and-daily-workflow", "build-operational-sops-and-records"] },
+      { id: "procurement-and-receiving", title: "Buy and receive stock responsibly", purpose: "Use supplier due diligence and a repeatable receiving process to protect product quality and traceability.", lessonIds: ["qualify-suppliers-and-plan-replenishment", "receive-and-record-pharmaceutical-stock"] },
+      { id: "stock-quality-and-control", title: "Protect stock throughout its life", purpose: "Control storage, stock rotation, counts, expiry, returns and recall actions.", lessonIds: ["organise-storage-and-control-inventory", "manage-expiry-returns-and-recalls"] },
+      { id: "assurance-and-improvement", title: "Verify and improve operational performance", purpose: "Use practical measures, self-inspection and corrective action to sustain reliable service.", lessonIds: ["audit-performance-and-close-the-loop"] }
+    ],
+    lessons: [
+      {
+        id: "prepare-the-premises-and-daily-workflow",
+        title: "Prepare the premises and daily workflow",
+        summary: "Design the physical environment and daily opening checks around safe, orderly pharmaceutical service delivery.",
+        estimatedMinutes: 14,
+        objective: "Produce a premises-readiness checklist and a simple workflow map for a community pharmacy.",
+        sections: [
+          {
+            heading: "Start with the applicable regulatory baseline",
+            body: "The Pharmacy Council of Nigeria (PCN) regulates pharmaceutical premises and practice. Its Guidelines for Location, Structure and Inspection of Pharmaceutical Premises, effective 3 January 2025, describe requirements covering location, structure, facilities and inspection. Before applying a checklist, confirm the current version, the premises category and any later regulations or directions that apply to the specific site. A learning template is not a substitute for PCN approval, inspection or professional legal advice. Record the responsible Superintendent Pharmacist, current premises registration and relevant professional licences, and assign an owner to monitor renewal dates and regulatory notices.",
+            takeaways: ["Check the current PCN requirements for the exact premises category.", "Keep premises registration and pharmacist licence status visible and current.", "Assign named owners to readiness checks and regulatory follow-up."]
+          },
+          {
+            heading: "Make the layout support safe service",
+            body: "Map the journey from prescription receipt and clinical assessment through dispensing, counselling, waiting and storage. PCN's 2025 premises guidance calls for demarcated dispensing, counselling and pharmaceutical-care, waiting and storage areas, and a layout that supports efficient service delivery. Check that shelves are orderly, the environment is clean, lighting and ventilation are adequate, and temperature and humidity monitoring equipment is available where required. Identify restricted areas and ensure scheduled prescription medicines are secured as required. Confirm that any refrigerator used for thermolabile preparations is functional and dedicated to that purpose. Do not invent a universal storage temperature: follow each product's approved label and applicable guidance.",
+            takeaways: ["Keep dispensing, counselling, waiting and storage functions clearly arranged.", "Check environmental conditions against product-specific storage requirements.", "Secure restricted products and limit access to authorised personnel."]
+          }
+        ],
+        exercise: { prompt: "Walk through a real or hypothetical community pharmacy. Map the patient and product journeys, then create a daily opening checklist covering premises condition, staff accountability, licences, environmental monitoring, refrigerator checks where applicable, restricted storage and housekeeping.", deliverable: "A one-page workflow map and a daily premises-readiness checklist with an owner and escalation route for each critical check." },
+        sources: [
+          { title: "Guidelines for Location, Structure and Inspection of Pharmaceutical Premises (effective 3 January 2025)", publisher: "Pharmacy Council of Nigeria", url: "https://pcn.gov.ng/wp-content/uploads/2025/05/Guidelines-for-Inspection-of-Pharmaceutical-Premises-January-2025.pdf", accessedAt: "2026-12-04" },
+          { title: "Pharmacy Council of Nigeria Act and regulations", publisher: "Pharmacy Council of Nigeria", url: "https://pcn.gov.ng/about-pharmacy-council-nigeria/pcn-laws/", accessedAt: "2026-12-04" }
+        ]
+      },
+      {
+        id: "build-operational-sops-and-records",
+        title: "Build operational SOPs and reliable records",
+        summary: "Turn recurring pharmacy activities into controlled procedures, clear responsibilities and retrievable records.",
+        estimatedMinutes: 12,
+        objective: "Draft an SOP register and a minimum record set for the pharmacy's critical operating processes.",
+        sections: [
+          {
+            heading: "Use SOPs to make critical work repeatable",
+            body: "Start with activities where an error could affect product quality, patient safety, traceability or regulatory compliance: receiving, storage monitoring, stock rotation, controlled-product handling, returns, recalls, complaints, cleaning, incident escalation and disposal. Each SOP should identify its purpose, scope, responsible role, required materials, ordered steps, records, exception handling and review date. Keep version control, approval and training evidence. When a procedure changes, prevent staff from accidentally using superseded copies. Adapt the procedure to the premises and current national requirements rather than copying a wholesaler's process without review.",
+            takeaways: ["Prioritise procedures by risk and operational importance.", "Give every SOP an owner, approval, version and review date.", "Train affected staff and retire superseded versions."]
+          },
+          {
+            heading: "Make records useful and retrievable",
+            body: "Records should allow the pharmacy to reconstruct what happened: which product, which batch, what quantity, when, from whom, to whom where applicable, and which staff member completed or authorised the action. PCN's premises guidance identifies purchase and sales records and patient medication-profile records where applicable. NAFDAC's 2024 Good Storage and Distribution Practices (GSDP) guidance describes documentation and traceability expectations for distribution activities and pharmacy retailers. Apply the retention period required by the relevant law, regulator and record type; do not assume one retention period applies to every pharmacy record. Restrict access, protect confidentiality and back up electronic records.",
+            takeaways: ["Capture enough detail to trace a product and reconstruct an event.", "Apply the correct retention rule to each record type.", "Protect confidentiality, access and backup integrity."]
+          }
+        ],
+        exercise: { prompt: "Create a controlled SOP register for receiving, temperature monitoring, stock rotation, returns and recalls. For one process, draft the purpose, responsible role, steps, exception route, record produced, approval and review date.", deliverable: "An SOP register and one review-ready operating procedure with a linked record template." },
+        sources: [
+          { title: "NAFDAC Good Storage and Distribution Practices Guidelines for Pharmaceutical Products (effective 26 November 2024)", publisher: "National Agency for Food and Drug Administration and Control", url: "https://www.nafdac.gov.ng/wp-content/uploads/Files/Resources/Guidelines/PMS_Guidelines_2024/NAFDAC-Good-Storage-and-Distribution-Practice-Guidelines-For-Pharmaceutical-Products-1.pdf", accessedAt: "2026-12-04" },
+          { title: "Guidelines for Location, Structure and Inspection of Pharmaceutical Premises (effective 3 January 2025)", publisher: "Pharmacy Council of Nigeria", url: "https://pcn.gov.ng/wp-content/uploads/2025/05/Guidelines-for-Inspection-of-Pharmaceutical-Premises-January-2025.pdf", accessedAt: "2026-12-04" }
+        ]
+      },
+      {
+        id: "qualify-suppliers-and-plan-replenishment",
+        title: "Qualify suppliers and plan replenishment",
+        summary: "Reduce procurement risk by checking supplier legitimacy, product authorisation, demand and purchasing assumptions.",
+        estimatedMinutes: 13,
+        objective: "Build a supplier due-diligence checklist and a replenishment decision sheet for selected stock lines.",
+        sections: [
+          {
+            heading: "Verify who you are buying from",
+            body: "Do not treat a low price, familiar salesperson or urgent offer as evidence of legitimacy. NAFDAC's 2024 GSDP guidance calls for due diligence when entering arrangements with new suppliers, including checks on reputation, reliability, suspiciously large offers and out-of-range prices. Confirm the supplier's identity and relevant authorisation, retain documentary evidence, and verify that products intended for the Nigerian market have valid NAFDAC authorisation. Escalate unclear product status, unusual supply routes, damaged seals or suspected falsification to the responsible pharmacist and appropriate authority. Do not place questionable stock into saleable inventory while checks are unresolved.",
+            takeaways: ["Verify supplier identity and relevant authorisation before purchase.", "Investigate unusually low prices, unusual quantities and inconsistent documentation.", "Check product authorisation and retain evidence of due diligence."]
+          },
+          {
+            heading: "Replenish against demand and risk",
+            body: "Use sales history, current usable stock, supplier lead time, seasonal variation, service criticality and cash constraints to inform orders. Separate stock that is available for sale from quarantined, expired, recalled or otherwise unusable stock. A simple reorder point can begin with expected demand during lead time plus a justified buffer, but the assumptions must be reviewed for volatile demand and unreliable supply. Avoid buying large quantities solely to obtain a discount when expiry exposure, storage capacity or working capital makes the purchase unsafe. For slow-moving products, consider smaller and more frequent orders where feasible.",
+            takeaways: ["Base orders on usable stock and realistic demand during lead time.", "Include expiry risk, supplier reliability, storage capacity and cash flow.", "Document why an exception or unusually large order is justified."]
+          }
+        ],
+        exercise: { prompt: "Select five frequently used stock lines. For each, document the supplier checks, average demand, lead time, usable stock, expiry exposure and proposed reorder point. Add an escalation rule for a suspicious offer or unverified product.", deliverable: "A supplier due-diligence checklist and a five-line replenishment worksheet with explicit assumptions." },
+        sources: [
+          { title: "NAFDAC Good Storage and Distribution Practices Guidelines for Pharmaceutical Products — supplier qualification and operational management", publisher: "National Agency for Food and Drug Administration and Control", url: "https://www.nafdac.gov.ng/wp-content/uploads/Files/Resources/Guidelines/PMS_Guidelines_2024/NAFDAC-Good-Storage-and-Distribution-Practice-Guidelines-For-Pharmaceutical-Products-1.pdf", accessedAt: "2026-12-04" },
+          { title: "Drug Guidelines", publisher: "National Agency for Food and Drug Administration and Control", url: "https://nafdac.gov.ng/drugs/drug-guidelines/", accessedAt: "2026-12-04" }
+        ]
+      },
+      {
+        id: "receive-and-record-pharmaceutical-stock",
+        title: "Receive and record pharmaceutical stock",
+        summary: "Use a consistent receipt check to prevent damaged, unsuitable or untraceable stock entering saleable inventory.",
+        estimatedMinutes: 14,
+        objective: "Create a receiving checklist and demonstrate a traceable receipt record using a sample delivery.",
+        sections: [
+          {
+            heading: "Inspect before accepting into saleable stock",
+            body: "Match the delivery to the purchase order and supplier documentation. Check product name, dosage form, strength, pack size, quantity, batch number, expiry date, NAFDAC registration details where applicable, packaging integrity and evidence of tampering or damage. Confirm that transport and storage conditions were suitable for the product, including temperature-sensitive items. Record discrepancies and photograph or otherwise document damage where appropriate. If authenticity, identity, condition or required temperature history cannot be established, segregate the affected goods and refer the decision to the responsible pharmacist; do not quietly accept them into saleable stock.",
+            takeaways: ["Match the goods received to the order and supplier records.", "Inspect identity, batch, expiry, packaging and transport condition.", "Quarantine unresolved discrepancies instead of making stock available."]
+          },
+          {
+            heading: "Preserve batch-level traceability",
+            body: "Record the date received, product identity and strength, quantity, supplier name and address, batch number, expiry or other date marking, receipt condition and the person who checked the delivery. NAFDAC's GSDP guidance specifies key receipt and dispatch information and expects records that support traceability. Where a system uses barcode scanning, confirm that the scanned data are accurate and that corrections remain auditable. A stock card or digital record should not erase the original transaction history. Reconcile accepted, rejected and quarantined quantities so the physical shelf and inventory record agree.",
+            takeaways: ["Record batch and expiry information at receipt, not later from memory.", "Keep an audit trail for corrections and adjustments.", "Reconcile accepted, rejected and quarantined quantities."]
+          }
+        ],
+        exercise: { prompt: "Use a sample supplier invoice and delivery note. Build a receipt record that captures product, strength, quantity, supplier, batch, expiry, condition, temperature evidence where relevant, discrepancies and disposition. Mark which items would be quarantined pending review.", deliverable: "A completed sample goods-received record and a receiving checklist suitable for staff training." },
+        sources: [
+          { title: "NAFDAC Good Storage and Distribution Practices Guidelines for Pharmaceutical Products — documentation, receipt and dispatch", publisher: "National Agency for Food and Drug Administration and Control", url: "https://www.nafdac.gov.ng/wp-content/uploads/Files/Resources/Guidelines/PMS_Guidelines_2024/NAFDAC-Good-Storage-and-Distribution-Practice-Guidelines-For-Pharmaceutical-Products-1.pdf", accessedAt: "2026-12-04" }
+        ]
+      },
+      {
+        id: "organise-storage-and-control-inventory",
+        title: "Organise storage and control inventory",
+        summary: "Protect product quality through suitable storage, FEFO rotation, routine counts and temperature-excursion response.",
+        estimatedMinutes: 16,
+        objective: "Design a stock-location and FEFO plan with an environmental monitoring and discrepancy-escalation routine.",
+        sections: [
+          {
+            heading: "Store products according to their requirements",
+            body: "Keep storage areas clean, dry, secure and within the limits specified for the products held. NAFDAC's 2024 GSDP guidance calls for orderly storage, products kept off the floor with space for cleaning and inspection, controlled access and clear segregation of quarantined, rejected, returned, recalled and suspected counterfeit products. Use suitable shelving and identify locations so staff can retrieve and inspect stock without mixing statuses. Monitor and document temperature and humidity where relevant, and use a dedicated functional refrigerator for thermolabile preparations in line with applicable PCN premises guidance. Follow product labelling and approved instructions; never improvise a storage range.",
+            takeaways: ["Keep stock clean, secure, organised and protected from environmental hazards.", "Separate saleable stock from every non-saleable or uncertain status.", "Monitor conditions against product-specific requirements and act on excursions."]
+          },
+          {
+            heading: "Rotate and count stock intelligently",
+            body: "Use First-Expired, First-Out (FEFO): make the batch with the earliest expiry the next eligible batch for supply, provided it remains suitable and saleable. FEFO is not permission to supply an expired or compromised product. Place near-expiry items where they can be identified and reviewed without bypassing professional judgement or local policy. Conduct risk-based cycle counts, investigate variances and document adjustments with an authorised reason. Review stock-outs, dead stock, losses, expiry write-offs and supplier lead-time performance. Inventory software helps only when receipts, sales, returns, transfers and adjustments are recorded accurately and access is controlled.",
+            takeaways: ["Use FEFO while checking that each product remains eligible for supply.", "Count high-risk and high-value lines more frequently where justified.", "Investigate variances instead of masking them with unexplained adjustments."]
+          }
+        ],
+        exercise: { prompt: "Create a simple shelf map and FEFO routine for a sample inventory containing multiple batches and expiry dates. Add a weekly count plan, a temperature log review and a decision path for a recorded excursion.", deliverable: "A storage map, FEFO rotation checklist, cycle-count schedule and temperature-excursion escalation flow." },
+        sources: [
+          { title: "NAFDAC Good Storage and Distribution Practices Guidelines for Pharmaceutical Products — premises, warehousing, storage and storage", publisher: "National Agency for Food and Drug Administration and Control", url: "https://www.nafdac.gov.ng/wp-content/uploads/Files/Resources/Guidelines/PMS_Guidelines_2024/NAFDAC-Good-Storage-and-Distribution-Practice-Guidelines-For-Pharmaceutical-Products-1.pdf", accessedAt: "2026-12-04" },
+          { title: "Guidelines for Location, Structure and Inspection of Pharmaceutical Premises (effective 3 January 2025)", publisher: "Pharmacy Council of Nigeria", url: "https://pcn.gov.ng/wp-content/uploads/2025/05/Guidelines-for-Inspection-of-Pharmaceutical-Premises-January-2025.pdf", accessedAt: "2026-12-04" }
+        ]
+      },
+      {
+        id: "manage-expiry-returns-and-recalls",
+        title: "Manage expiry, returns and recalls",
+        summary: "Prevent unsuitable products returning to circulation and respond to recalls with speed, evidence and accountability.",
+        estimatedMinutes: 14,
+        objective: "Prepare a quarantine and recall action record that can identify affected batches and document final disposition.",
+        sections: [
+          {
+            heading: "Control products that cannot be supplied",
+            body: "Expired, damaged, returned, recalled, suspected falsified or temperature-compromised products must not remain mixed with saleable stock. Identify the product and batch, segregate it physically or through a validated access-controlled electronic status, label the reason and date, and restrict access. A returned product should not automatically be returned to saleable stock: assess its history, integrity, storage conditions, security and the applicable policy before any authorised decision. Keep an exception register showing the responsible person, investigation, decision and disposition. Disposal must follow applicable law, regulator guidance and an approved process.",
+            takeaways: ["Quarantine immediately when product suitability is uncertain.", "Do not resell returned stock without an authorised, documented assessment.", "Record the investigation and final disposition for each affected batch."]
+          },
+          {
+            heading: "Make recall response traceable",
+            body: "Maintain a process for receiving and verifying recall notices, identifying affected products and batches, stopping supply, segregating stock, notifying relevant parties and documenting quantities recovered or otherwise accounted for. Use purchase and sales records to trace stock movement as far as the available records allow. Escalate promptly to the Superintendent Pharmacist and follow the instructions of the relevant authority and marketing authorisation holder. After the immediate response, investigate why the product reached the pharmacy, whether similar batches are affected and what corrective action will prevent recurrence. Do not substitute an informal message thread for a controlled recall record.",
+            takeaways: ["Identify affected batches and stop further supply promptly.", "Reconcile stock on hand and stock already supplied using traceable records.", "Document communications, decisions, outcomes and preventive actions."]
+          }
+        ],
+        exercise: { prompt: "Run a tabletop recall exercise using a fictional product and batch. Trace receipts and sales, identify stock on hand, record who must be notified, quarantine affected units and document the final reconciliation and corrective action.", deliverable: "A recall action log, batch reconciliation and corrective/preventive action record." },
+        sources: [
+          { title: "NAFDAC Good Storage and Distribution Practices Guidelines for Pharmaceutical Products — complaints, recalls, returned products and disposal", publisher: "National Agency for Food and Drug Administration and Control", url: "https://www.nafdac.gov.ng/wp-content/uploads/Files/Resources/Guidelines/PMS_Guidelines_2024/NAFDAC-Good-Storage-and-Distribution-Practice-Guidelines-For-Pharmaceutical-Products-1.pdf", accessedAt: "2026-12-04" }
+        ]
+      },
+      {
+        id: "audit-performance-and-close-the-loop",
+        title: "Audit performance and close the improvement loop",
+        summary: "Use practical operating measures, independent checks and corrective action to make pharmacy operations more reliable.",
+        estimatedMinutes: 13,
+        objective: "Create a small pharmacy operations scorecard and a documented self-inspection action plan.",
+        sections: [
+          {
+            heading: "Measure signals that lead to action",
+            body: "Choose a small set of measures that reflect service reliability and product quality: stock-out frequency for priority lines, expiry and write-off value, inventory record accuracy, unresolved receipt discrepancies, temperature-log completion, recall reconciliation time and overdue corrective actions. Define each measure, its data source, review frequency, owner and threshold for escalation. Interpret results in context: a low expiry value is not evidence of good practice if stock-outs or unsafe purchasing are increasing. Use existing transaction and monitoring records where possible so reporting supports the work rather than creating a second administrative burden.",
+            takeaways: ["Use clear definitions, owners and data sources for each measure.", "Balance availability, quality, loss and compliance indicators.", "Turn exceptions into decisions rather than reporting numbers without action."]
+          },
+          {
+            heading: "Inspect, investigate and verify improvement",
+            body: "NAFDAC's GSDP guidance describes self-inspection as a way to check implementation and compliance, record findings and trigger corrective and preventive actions. Use a planned checklist and an appropriately competent person; where independence is needed, avoid asking someone to sign off their own work without a second check. Record the observation, risk, likely cause, immediate containment, corrective action, owner and due date. Verify that the action worked before closing it. Repeated findings may indicate a process, training, staffing or system problem rather than an isolated staff mistake. Escalate significant patient-safety or regulatory concerns through the appropriate professional and regulatory channels.",
+            takeaways: ["Record findings and risk, not just a pass/fail tick.", "Assign corrective actions with owners, dates and effectiveness checks.", "Look for system causes when the same issue recurs."]
+          }
+        ],
+        exercise: { prompt: "Design a monthly scorecard with five operational measures and a short self-inspection checklist. Use three fictional findings to write a corrective-action plan with owners, deadlines and effectiveness checks.", deliverable: "A monthly pharmacy operations scorecard and a self-inspection report with a verified CAPA action plan." },
+        sources: [
+          { title: "NAFDAC Good Storage and Distribution Practices Guidelines for Pharmaceutical Products — self-inspection", publisher: "National Agency for Food and Drug Administration and Control", url: "https://www.nafdac.gov.ng/wp-content/uploads/Files/Resources/Guidelines/PMS_Guidelines_2024/NAFDAC-Good-Storage-and-Distribution-Practice-Guidelines-For-Pharmaceutical-Products-1.pdf", accessedAt: "2026-12-04" },
+          { title: "Inspection, Monitoring and Quality Assurance Department", publisher: "Pharmacy Council of Nigeria", url: "https://pcn.gov.ng/about-pharmacy-council-nigeria/department-units/inspection-monitoring-and-quality-assurance-department/", accessedAt: "2026-12-04" }
+        ]
+      }
+    ]
+  }
 ];
