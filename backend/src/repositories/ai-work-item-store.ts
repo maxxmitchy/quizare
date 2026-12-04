@@ -15,7 +15,8 @@ const assertId = (id: string) => {
 
 type StoredAIWorkItem = AIWorkItem & { idempotencyHash: string };
 const publicItem = (value: StoredAIWorkItem | AIWorkItem): AIWorkItem => {
-  const { idempotencyHash: _privateHash, ...item } = value as StoredAIWorkItem;
+  const { idempotencyHash, ...item } = value as StoredAIWorkItem;
+  void idempotencyHash;
   return item as AIWorkItem;
 };
 
@@ -76,7 +77,7 @@ export class AIWorkItemStore {
         ...(target === "completed" ? { completedAtMs: now } : {}),
       };
       tx.set(ref, updated);
-      return updated;
+      return publicItem(updated as StoredAIWorkItem);
     });
   }
   async approve(ownerUid: string, id: string): Promise<AIWorkItem> {
