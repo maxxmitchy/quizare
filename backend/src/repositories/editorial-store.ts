@@ -182,7 +182,8 @@ export class EditorialStore {
       if (UPSHIFT_COURSES.some((course) => course.id === courseId)) {
         throw new EditorialStoreError("Editorial course IDs must not collide with the built-in learning library.", "EDITORIAL_COURSE_ID_RESERVED", 409);
       }
-      const publishedSnapshot = await tx.get(this.db.collection(PUBLISHED));
+      const publishedSnapshot = await tx.get(this.db.collection(PUBLISHED).limit(501));
+      if (publishedSnapshot.size > 500) throw new EditorialStoreError("The published catalogue exceeds the safe live-publish limit.", "EDITORIAL_PUBLISH_CATALOG_LIMIT", 503);
       const existingPublished = publishedSnapshot.docs.find((doc) => doc.id === courseId)?.data();
       const staticLessonIds = new Set(UPSHIFT_LESSONS.map((lesson) => lesson.id));
       const otherPublished = publishedSnapshot.docs.filter((doc) => doc.id !== courseId);

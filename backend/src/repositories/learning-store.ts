@@ -104,7 +104,8 @@ export class LearningStore {
   constructor(private readonly db: Firestore, private readonly now: () => number = Date.now) {}
 
   async getPublishedCourses(): Promise<LearningCourse[]> {
-    const snapshot = await this.db.collection(PUBLISHED_COLLECTION).limit(100).get();
+    const snapshot = await this.db.collection(PUBLISHED_COLLECTION).limit(101).get();
+    if (snapshot.size > 100) throw new LearningStoreError("The published learning catalogue exceeds its safe live-read limit.", "LEARNING_CATALOG_LIMIT", 503);
     const dynamic = snapshot.docs.map((doc) => {
       const data = doc.data();
       if (data.courseId !== doc.id || !Number.isSafeInteger(data.version) || typeof data.contentHash !== "string" ||
@@ -149,7 +150,10 @@ export class LearningStore {
       const progress = await this.db.collection(PROGRESS_COLLECTION).doc(progressId(uid, lessonId)).get();
       if (progress.exists) {
         const data = progress.data()!;
-        if (typeof data.courseId === "string" && Number.isSafeInteger(data.contentVersion)) {
+        if (data.courseId !== undefined || data.contentVersion !== undefined || data.contentHash !== undefined) {
+          if (typeof data.courseId !== "string" || typeof data.contentVersion !== "number" || !Number.isSafeInteger(data.contentVersion) || typeof data.contentHash !== "string") {
+            throw new LearningStoreError("Learning progress has incomplete editorial version provenance.", "LEARNING_PROGRESS_INCONSISTENT", 503);
+          }
           const course = await this.getVersionCourse(data.courseId, data.contentVersion as number,
             typeof data.contentHash === "string" ? data.contentHash : undefined);
           const lesson = course.modules.some((module) => module.lessonIds.includes(lessonId))
@@ -170,7 +174,10 @@ export class LearningStore {
     let contentHash: string | null = null;
     if (editorial) {
       const published = await this.db.collection(PUBLISHED_COLLECTION).doc(course.id).get();
-      contentHash = typeof published.data()?.contentHash === "string" ? published.data()!.contentHash as string : null;
+      if (published.data()?.version !== course.version || typeof published.data()?.contentHash !== "string" || hashEditorialContent(published.data()!.content as never) !== published.data()!.contentHash) {
+        throw new LearningStoreError("The published course changed while its lesson was being resolved. Retry the request.", "LEARNING_CONTENT_CHANGED", 409);
+      }
+      contentHash = published.data()!.contentHash as string;
     }
     const context = this.contextFor(course, lesson, editorial, contentHash);
     return { ...context, prerequisiteLessonIds: await this.getPrerequisiteLessonIds(course, courses) };
@@ -182,7 +189,9 @@ export class LearningStore {
     }
     const snapshot = await this.db.collection(PUBLISHED_COLLECTION).doc(course.id).get();
     const data = snapshot.data();
-    if (!data || !isRecord(data.content) || typeof data.contentHash !== "string" || hashEditorialContent(data.content as never) !== data.contentHash || !Array.isArray(data.content.lessons)) return null;
+    if (!data || data.version !== course.version || data.courseId !== course.id || !isRecord(data.content) || typeof data.contentHash !== "string" || hashEditorialContent(data.content as never) !== data.contentHash || !Array.isArray(data.content.lessons)) {
+      throw new LearningStoreError("The published course changed while its lesson was being resolved. Retry the request.", "LEARNING_CONTENT_CHANGED", 409);
+    }
     const raw = data.content.lessons.find((item: unknown) => isRecord(item) && item.id === lessonId);
     return editorialLessonToLearningLesson(raw);
   }
@@ -227,9 +236,10 @@ export class LearningStore {
   async getPath(uid: string): Promise<LearningLessonWithProgress[]> {
     assertUid(uid);
     const [snapshot, courses] = await Promise.all([
-      this.db.collection(PROGRESS_COLLECTION).where("uid", "==", uid).limit(200).get(),
+      this.db.collection(PROGRESS_COLLECTION).where("uid", "==", uid).limit(501).get(),
       this.getPublishedCourses(),
     ]);
+    if (snapshot.size > 500) throw new LearningStoreError("Your learning history exceeds its safe live-read limit.", "LEARNING_PROGRESS_LIMIT", 503);
     const records: LearningProgressRecord[] = [];
     const lessonsById = new Map<string, LearningLesson>();
     for (const course of courses) {
@@ -272,7 +282,7 @@ export class LearningStore {
     if (UPSHIFT_COURSES.some((item) => item.id === course.id)) return UPSHIFT_LESSONS.find((lesson) => lesson.id === lessonId) ?? null;
     const snapshot = await this.db.collection(VERSION_COLLECTION).doc(versionId(course.id, course.version)).get();
     const data = snapshot.data();
-    if (!data || !isRecord(data.content) || !Array.isArray(data.content.lessons)) return null;
+    if (!data || data.version !== course.version || data.courseId !== course.id || !isRecord(data.content) || typeof data.contentHash !== "string" || hashEditorialContent(data.content as never) !== data.contentHash || !Array.isArray(data.content.lessons)) return null;
     const raw = data.content.lessons.find((item: unknown) => isRecord(item) && item.id === lessonId);
     return editorialLessonToLearningLesson(raw);
   }
