@@ -330,7 +330,7 @@ test("an artifact owner can invite an independent reviewer and receive version-b
   process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
   process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
 
-  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`.replace(/[^a-zA-Z0-9_]/g, "_");
+  const suffix = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`.replace(/[^a-zA-Z0-9_]/g, "_");
   const adminApp = initializeApp({ projectId: "demo-quizare" }, `upshift-peer-review-${suffix}`);
   const adminAuth = getAuth(adminApp);
   const db = getFirestore(adminApp);
