@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { BrainCircuit, Send, ShieldCheck, Sparkles } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
 import { sendCoachMessage, type CoachContextConsent, type CoachMode } from "../../services/upshiftApi";
+import { WorkforcePanel } from "./WorkforcePanel";
 
 type ConversationMessage = { id: string; role: "user" | "coach"; content: string; mode: CoachMode };
 const MODES: Array<{ id: CoachMode; label: string; description: string }> = [
@@ -103,6 +104,7 @@ export const CoachView: React.FC = () => {
               <ul className="mt-2 space-y-1.5 text-[10px] leading-4 text-neutral-500"><li>• No context is shared unless selected.</li><li>• Context is read from your own authorised records.</li><li>• Coach cannot write to your workspace.</li><li>• Conversations are not persisted in this release.</li></ul>
             </div>
           </aside>
+          <div className="lg:col-span-2"><WorkforcePanel /></div>
         </div>
       )}
     </main>

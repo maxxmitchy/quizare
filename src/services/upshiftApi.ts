@@ -59,6 +59,28 @@ export async function sendCoachMessage(mode: CoachMode, message: string, context
   return request<CoachReply>("/v1/coach/respond", { method: "POST", body: JSON.stringify({ mode, message, context }) });
 }
 
+
+export type AIWorkerType = "research" | "creation" | "review";
+export type AIWorkItemStatus = "proposed" | "validated" | "running" | "needs_user_approval" | "completed" | "failed" | "cancelled";
+export interface AIWorkItem {
+  id: string; type: AIWorkerType; objective: string; sourceMaterial: string;
+  context: CoachContextConsent; status: AIWorkItemStatus; output: string | null;
+  model: string | null; usage: { inputTokens: number | null; outputTokens: number | null } | null;
+  approval: { decision: "accepted_draft" | "dismissed"; actorUid: string; decidedAtMs: number } | null;
+  attemptCount: number; createdAtMs: number; updatedAtMs: number; completedAtMs: number | null;
+}
+export async function fetchAIWorkItems(): Promise<AIWorkItem[]> {
+  return (await request<{ workItems: AIWorkItem[] }>("/v1/ai-workforce/work-items")).workItems;
+}
+export async function createAIWorkItem(input: {
+  type: AIWorkerType; objective: string; sourceMaterial: string; context: CoachContextConsent;
+}): Promise<AIWorkItem> {
+  return (await request<{ workItem: AIWorkItem }>("/v1/ai-workforce/work-items", { method: "POST", body: JSON.stringify(input) })).workItem;
+}
+export async function decideAIWorkItem(id: string, decision: "approve" | "dismiss"): Promise<AIWorkItem> {
+  return (await request<{ workItem: AIWorkItem }>(`/v1/ai-workforce/work-items/${encodeURIComponent(id)}/${decision}`, { method: "POST", body: "{}" })).workItem;
+}
+
 export interface AdvancementProfile {
   uid: string;
   professionalIdentity: { profession?: string; role?: string; industry?: string; experienceLevel?: string };
