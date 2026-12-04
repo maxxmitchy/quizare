@@ -32,6 +32,16 @@ describe("source-backed editorial course templates", () => {
     }
   });
 
+  it("does not link draft templates to other unpublished template courses", () => {
+    const templateIds = new Set(EDITORIAL_COURSE_TEMPLATES.map((course) => course.id));
+
+    for (const course of EDITORIAL_COURSE_TEMPLATES) {
+      for (const reference of [...course.prerequisiteCourseIds, ...course.relatedCourseIds]) {
+        expect(templateIds.has(reference)).toBe(false);
+      }
+    }
+  });
+
   it("provides a Nigerian community-pharmacy operations pathway grounded in PCN and NAFDAC guidance", () => {
     const course = EDITORIAL_COURSE_TEMPLATES.find(
       (candidate) => candidate.id === "run-a-safe-and-reliable-community-pharmacy",
