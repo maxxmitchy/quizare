@@ -291,3 +291,113 @@ test("editorial feedback reporting requires reviewer claims and suppresses small
   assert.equal(JSON.stringify(report.body).includes("Private learner comment"), false);
   assert.equal(JSON.stringify(report.body).includes(owner.uid), false);
 });
+
+
+test("published editorial versions reach learners while existing progress remains pinned to its original snapshot", async () => {
+  const author = await createActor("editorial_author");
+  const reviewer = await createActor("editorial_reviewer");
+  const publisher = await createActor("editorial_publisher");
+  const learner = await createActor("editorial_learner");
+  const newLearner = await createActor("editorial_new_learner");
+  await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ["REVIEWER"], admin: false });
+  reviewer.token = await signIn(reviewer.email, reviewer.password);
+  await adminAuth.setCustomUserClaims(publisher.uid, { roles: ["ADMIN"], admin: false });
+  publisher.token = await signIn(publisher.email, publisher.password);
+
+  const courseId = "emulator-editorial-" + suffix;
+  const lessonId = "editorial-lesson-" + suffix;
+  const course = {
+    id: courseId,
+    title: "Editorial version one",
+    summary: "A course used to verify immutable published learning content.",
+    audience: "Verified emulator learners",
+    outcomes: ["Apply a documented method to a bounded task."],
+    level: "introductory",
+    estimatedMinutes: 12,
+    topicIds: ["editorial-testing"],
+    skillIds: ["evidence-evaluation"],
+    prerequisiteCourseIds: [],
+    relatedCourseIds: [],
+    modules: [{ id: "module-one", title: "Foundations", purpose: "Build the learning outcome.", lessonIds: [lessonId] }],
+    lessons: [{
+      id: lessonId,
+      title: "Original lesson title",
+      summary: "Original lesson summary.",
+      estimatedMinutes: 12,
+      objective: "Complete the original lesson objective.",
+      sections: [{ heading: "Original section", body: "Original teaching content remains available to learners who started this version.", takeaways: ["Keep the original content snapshot."] }],
+      exercise: { prompt: "Describe the original exercise.", deliverable: "An original exercise response." },
+      sources: [{ title: "Editorial test reference", publisher: "QUIZARE test fixture", url: "https://example.org/editorial-reference", accessedAt: "2026-12-04" }],
+    }],
+  };
+
+  try {
+    assert.equal((await request(app).get("/v1/learn/editorial/workflows?queue=review").set(auth(author))).status, 403);
+    const created = await request(app).post("/v1/learn/editorial/courses").set(auth(author)).send(course);
+    assert.equal(created.status, 201);
+    assert.equal(created.body.workflow.status, "draft");
+
+    const submitted = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/submit").set(auth(author)).send({});
+    assert.equal(submitted.status, 201);
+    assert.equal(submitted.body.version.version, 1);
+    assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/review").set(auth(author)).send({ decision: "approve", note: "Self review is not allowed." })).status, 403);
+
+    const approved = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/review")
+      .set(auth(reviewer)).send({ decision: "approve", note: "Sources, objectives and lesson structure reviewed." });
+    assert.equal(approved.status, 200);
+    assert.equal(approved.body.workflow.status, "approved");
+    assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/publish").set(auth(reviewer)).send({})).status, 403);
+
+    const published = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/publish").set(auth(publisher)).send({});
+    assert.equal(published.status, 200);
+    assert.equal(published.body.workflow.status, "published");
+
+    const firstCatalog = await request(app).get("/v1/learn/catalog").set(auth(learner));
+    assert.equal(firstCatalog.status, 200);
+    assert.ok(firstCatalog.body.courses.some((item: { id: string }) => item.id === courseId));
+    const started = await request(app).post("/v1/learn/lessons/" + lessonId + "/start").set(auth(learner)).send({});
+    assert.equal(started.status, 200);
+    assert.equal(started.body.lesson.title, "Original lesson title");
+
+    const revision = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/revision").set(auth(author)).send({});
+    assert.equal(revision.status, 200);
+    const revisedCourse = {
+      ...course,
+      title: "Editorial version two",
+      summary: "A revised summary for new learners.",
+      lessons: [{
+        ...course.lessons[0],
+        title: "Revised lesson title",
+        summary: "Revised lesson summary.",
+        objective: "Complete the revised objective.",
+        sections: [{ heading: "Revised section", body: "New learners receive the revised immutable content.", takeaways: ["New starts use the new version."] }],
+      }],
+    };
+    const savedRevision = await request(app).put("/v1/learn/editorial/workflows/" + courseId + "/draft").set(auth(author)).send(revisedCourse);
+    assert.equal(savedRevision.status, 200);
+    const submittedRevision = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/submit").set(auth(author)).send({});
+    assert.equal(submittedRevision.status, 201);
+    assert.equal(submittedRevision.body.version.version, 2);
+    assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/review").set(auth(reviewer))
+      .send({ decision: "approve", note: "The revised content and sources have been reviewed." })).status, 200);
+    assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/publish").set(auth(publisher)).send({})).status, 200);
+
+    const existingLearnerCourse = await request(app).get("/v1/learn/courses/" + courseId).set(auth(learner));
+    assert.equal(existingLearnerCourse.status, 200);
+    assert.equal(existingLearnerCourse.body.course.title, "Editorial version two");
+    assert.equal(existingLearnerCourse.body.modules[0].lessons[0].title, "Original lesson title");
+    const existingLessonAgain = await request(app).post("/v1/learn/lessons/" + lessonId + "/start").set(auth(learner)).send({});
+    assert.equal(existingLessonAgain.body.lesson.title, "Original lesson title");
+
+    const newLearnerCourse = await request(app).get("/v1/learn/courses/" + courseId).set(auth(newLearner));
+    assert.equal(newLearnerCourse.status, 200);
+    assert.equal(newLearnerCourse.body.modules[0].lessons[0].title, "Revised lesson title");
+  } finally {
+    await adminDb.collection("upshift_editorial_workflows").doc(courseId).delete().catch(() => {});
+    await adminDb.collection("upshift_published_courses").doc(courseId).delete().catch(() => {});
+    for (const collection of ["upshift_editorial_versions", "upshift_editorial_events"]) {
+      const records = await adminDb.collection(collection).where("courseId", "==", courseId).get();
+      for (const record of records.docs) await record.ref.delete();
+    }
+  }
+});
