@@ -70,6 +70,10 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
     { id: "file-own", data: { ownerUid: "user-1", opportunityId: "opportunity-1", artifactId: "artifact-1", fileName: "proof.pdf", status: "available" } },
     { id: "file-foreign", data: { ownerUid: "user-2", fileName: "foreign.pdf" } },
   ]);
+  reader.collections.set("upshift_ai_work_items", [
+    { id: "worker-own", data: { ownerUid: "user-1", type: "research" } },
+    { id: "worker-foreign", data: { ownerUid: "user-2", type: "review" } },
+  ]);
   reader.collections.set("notifications", [
     { id: "notification-1", data: { userId: "user-1", title: "Competition updated", body: "New questions are available.", read: false } },
     { id: "notification-foreign", data: { userId: "user-2", title: "Not yours" } },
@@ -86,11 +90,12 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   assert.deepEqual(source.transactions?.map((record) => record.id), ["tx-own"]);
   assert.equal(source.disputes?.[0]?.id, "dispute-1");
   assert.equal(source.notifications?.[0]?.id, "notification-1");
+  assert.deepEqual(source.aiWorkItems?.map((record) => record.id), ["worker-own"]);
   assert.deepEqual(source.editorialWorkflows, []);
   assert.deepEqual(source.editorialVersionsAuthored, []);
   assert.deepEqual(source.editorialVersionsReviewed, []);
   assert.deepEqual(source.editorialEvents, []);
-  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 28);
+  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 29);
   assert.deepEqual(reader.calls.find((call) => call.collection === "transactions"), {
     collection: "transactions", ownerField: "userId", uid: "user-1",
   });
@@ -107,6 +112,9 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   });
   assert.deepEqual(reader.calls.find((call) => call.collection === "notifications"), {
     collection: "notifications", ownerField: "userId", uid: "user-1",
+  });
+  assert.deepEqual(reader.calls.find((call) => call.collection === "upshift_ai_work_items"), {
+    collection: "upshift_ai_work_items", ownerField: "ownerUid", uid: "user-1",
   });
   assert.deepEqual(reader.calls.find((call) => call.collection === "upshift_opportunities"), {
     collection: "upshift_opportunities", ownerField: "uid", uid: "user-1",

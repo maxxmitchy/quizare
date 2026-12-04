@@ -105,13 +105,17 @@ test("exports only allowlisted records owned by the authenticated account", () =
       { id: "notification-own", data: { userId: "user-1", title: "Competition updated", body: "Your competition has new questions.", read: false, createdAt: 100, internalToken: "never" } },
       { id: "notification-other", data: { userId: "user-2", title: "Other account notification" } },
     ],
+    aiWorkItems: [
+      { id: "worker-own", data: { ownerUid: "user-1", type: "creation", objective: "Draft a scoped service proposal.", sourceMaterial: "User notes", context: { advancement: true, learning: false, build: true, secret: "never" }, status: "completed", approval: { decision: "accepted_draft", actorUid: "user-1", decidedAtMs: 300, secret: "never" }, output: "Private draft", model: "model-test", usage: { inputTokens: 100, outputTokens: 50, secret: "never" }, attemptCount: 1, errorCode: null, createdAtMs: 100, updatedAtMs: 300, completedAtMs: 300, secret: "never" } },
+      { id: "worker-other", data: { ownerUid: "user-2", type: "review", objective: "Foreign" } },
+    ],
     learningProgress: [
       { id: "learn-own", data: { uid: "user-1", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed", startedAtMs: 100, completedAtMs: 200, updatedAtMs: 200, courseId: "editorial-course", contentVersion: 3, contentHash: "sha256-test", internalNote: "never", feedback: { rating: 5, usefulness: "very_useful", confidenceChange: "more_confident", nextNeed: "more_examples", comment: "Helpful", createdAtMs: 210, updatedAtMs: 220, uid: "never" } } },
       { id: "learn-other", data: { uid: "user-2", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed" } },
     ],
   }, 1234);
 
-  assert.equal(result.schemaVersion, 8);
+  assert.equal(result.schemaVersion, 9);
   assert.deepEqual(result.profile, {
     id: "user-1", displayName: "Member", handle: "member", bio: "Hello", phoneNumber: "+2348000000000",
   });
@@ -149,6 +153,11 @@ test("exports only allowlisted records owned by the authenticated account", () =
   assert.equal(result.data.opportunities.peerReviewSubmissionsOwned.length, 1);
   assert.equal(result.data.opportunities.peerReviewSubmissionsAuthored.length, 1);
   assert.equal(result.data.opportunities.peerReviewSubmissionsAuthored[0]!.provenance, "independent_reviewer");
+  assert.equal(result.data.aiWorkforce.workItems.length, 1);
+  assert.equal(result.data.aiWorkforce.workItems[0]!.output, "Private draft");
+  assert.deepEqual(result.data.aiWorkforce.workItems[0]!.context, { advancement: true, learning: false, build: true });
+  assert.deepEqual(result.data.aiWorkforce.workItems[0]!.approval, { decision: "accepted_draft", actorUid: "user-1", decidedAtMs: 300 });
+  assert.equal("secret" in result.data.aiWorkforce.workItems[0]!, false);
   assert.deepEqual(result.data.payments.transactions, [{
     id: "tx-own", quizId: "quiz-1", provider: "PAYSTACK", amountMinor: 50000,
     currency: "NGN", status: "VERIFIED", createdAt: 100, updatedAt: 200,

@@ -30,6 +30,7 @@ const clearEvidence = (): AccountDeletionPreflightEvidence => ({
     peerReviewAssignmentRecordCount: 0,
     peerReviewSubmissionRecordCount: 0,
     artifactFileRecordCount: 0,
+    aiWorkItemRecordCount: 0,
     legalHoldStatus: "CLEAR",
   },
   roles: { isLastAdministrator: false, assignedGovernanceRoleCount: 0 },
