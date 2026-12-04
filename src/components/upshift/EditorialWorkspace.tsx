@@ -278,7 +278,7 @@ export const EditorialWorkspace: React.FC<{ onBack: () => void }> = ({ onBack })
     setError("");
     try {
       await publishEditorialDraft(selectedId);
-      setMessage("Approved version published. Learner delivery will use the published version once the version-aware reader integration is enabled.");
+      setMessage("Approved version published. It is now available in the Learning Library for new learners; learners already in progress remain pinned to their original version.");
       await refreshQueues();
       setSelectedId("");
       setWorkflow(null);
