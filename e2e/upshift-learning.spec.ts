@@ -287,3 +287,120 @@ test("editorial studio supports sourced course authoring and remains responsive 
     await deleteApp(adminApp);
   }
 });
+
+
+
+test("editorial author, independent reviewer and separate publisher complete a responsive publication journey", async ({ page }) => {
+  test.setTimeout(180_000);
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
+  process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+
+  const suffix = randomUUID().replace(/-/g, "").slice(0, 12);
+  const adminApp = initializeApp({ projectId: "demo-quizare" }, "upshift-editorial-governance-" + suffix);
+  const adminAuth = getAuth(adminApp);
+  const db = getFirestore(adminApp);
+  const author = await createActor(adminAuth, db, suffix + "-author");
+  const reviewer = await createActor(adminAuth, db, suffix + "-reviewer");
+  const publisher = await createActor(adminAuth, db, suffix + "-publisher");
+  const courseId = "research-sprint-governance-" + suffix;
+  const courseTitle = "Run a responsible user research sprint";
+
+  try {
+    await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ["REVIEWER"], admin: false });
+    await adminAuth.setCustomUserClaims(publisher.uid, { roles: ["ADMIN"], admin: false });
+
+    // Author: use a source-backed draft template, save it under a unique course ID,
+    // and submit the immutable version without granting the author reviewer rights.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, author);
+    await navigateToLearn(page);
+    await page.getByRole("button", { name: /Editorial workspace/ }).click();
+    await expect(page.getByRole("heading", { name: "Learning content studio" })).toBeVisible();
+    await page.getByRole("button", { name: "My courses" }).click();
+    await page.locator("button").filter({ hasText: courseTitle }).filter({ hasText: "Use template" }).click();
+    await page.getByRole("textbox", { name: "Course ID", exact: true }).fill(courseId);
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText("Draft saved. It remains private until independently reviewed and published.", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Submit for review" }).click();
+    await expect(page.getByText("Version submitted for independent review. This snapshot is now locked.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Version 1", { exact: true })).toBeVisible();
+
+    // Sign out before changing identity: reviewer and publisher are distinct accounts.
+    await page.getByRole("button", { name: /navigation menu/i }).click();
+    await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("button", { name: "Sign out" }).click();
+
+    // Reviewer: inspect the submitted snapshot, record a substantive assessment,
+    // and approve it. The reviewer must not be the author or publisher.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, reviewer);
+    await navigateToLearn(page);
+    await page.getByRole("button", { name: /Editorial workspace/ }).click();
+    await page.getByRole("button", { name: "Review queue" }).click();
+    await page.getByRole("button", { name: courseId }).click();
+    await expect(page.getByText(courseTitle, { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Immutable version history" })).toHaveCount(0);
+    await page.getByLabel("Reviewer assessment").fill("The learning outcomes, ethical safeguards and cited guidance are clear and proportionate. The practical exercise supports the stated objectives.");
+    for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        content: document.documentElement.scrollWidth,
+      }));
+      expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+      await expect(page.getByRole("button", { name: "Approve version" })).toBeVisible();
+    }
+    await page.getByRole("button", { name: "Approve version" }).click();
+    await expect(page.getByText("Version approved. It is awaiting a separate publisher.", { exact: true })).toBeVisible();
+
+    if (await page.getByRole("button", { name: /navigation menu/i }).isVisible()) {
+      await page.getByRole("button", { name: /navigation menu/i }).click();
+      await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("button", { name: "Sign out" }).click();
+    } else {
+      await page.getByRole("button", { name: "Sign out" }).click();
+    }
+
+    // Publisher: a separate ADMIN identity publishes only the approved snapshot.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page, publisher);
+    await navigateToLearn(page);
+    await page.getByRole("button", { name: /Editorial workspace/ }).click();
+    await page.getByRole("button", { name: "Publish queue" }).click();
+    await page.getByRole("button", { name: courseId }).click();
+    await expect(page.getByText(courseTitle, { exact: true })).toBeVisible();
+    await expect(page.getByText(/independent approval/i)).toBeVisible();
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        content: document.documentElement.scrollWidth,
+      }));
+      expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+      await expect(page.getByRole("button", { name: "Publish approved version" })).toBeVisible();
+    }
+    await page.getByRole("button", { name: "Publish approved version" }).click();
+    await expect(page.getByText("Approved version published. It is now available in the Learning Library for new learners; learners already in progress remain pinned to their original version.", { exact: true })).toBeVisible();
+
+    const published = await db.collection("upshift_published_courses").doc(courseId).get();
+    expect(published.exists).toBe(true);
+    expect(published.data()?.content.title).toBe(courseTitle);
+    expect(published.data()?.version).toBe(1);
+    const workflow = await db.collection("upshift_editorial_workflows").doc(courseId).get();
+    expect(workflow.data()?.editorUid).toBe(author.uid);
+    expect(workflow.data()?.reviewerUid).toBe(reviewer.uid);
+    expect(workflow.data()?.publishedVersionId).toBeTruthy();
+    expect(publisher.uid).not.toBe(author.uid);
+    expect(publisher.uid).not.toBe(reviewer.uid);
+  } finally {
+    await db.collection("upshift_editorial_workflows").doc(courseId).delete().catch(() => {});
+    await db.collection("upshift_published_courses").doc(courseId).delete().catch(() => {});
+    for (const collection of ["upshift_editorial_versions", "upshift_editorial_events"]) {
+      const records = await db.collection(collection).where("courseId", "==", courseId).get();
+      for (const record of records.docs) await record.ref.delete();
+    }
+    for (const actor of [author, reviewer, publisher]) {
+      await db.collection("users").doc(actor.uid).delete().catch(() => {});
+      await adminAuth.deleteUser(actor.uid).catch(() => {});
+    }
+    await deleteApp(adminApp);
+  }
+});
