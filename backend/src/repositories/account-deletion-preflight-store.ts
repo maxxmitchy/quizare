@@ -237,7 +237,7 @@ export class AccountDeletionPreflightStore {
       fairPlayCases, creatorInvitations, opportunityBriefs, opportunityResearch, opportunityOffers,
       opportunityArtifacts, opportunityReviews, opportunityMarketTests, opportunityFeedback,
       peerReviewAssignmentsOwned, peerReviewAssignmentsReceived, peerReviewSubmissionsOwned, peerReviewSubmissionsAuthored,
-      artifactFiles, learningProgress, editorialWorkflows, editorialVersionsAuthored, editorialVersionsReviewed, editorialVersionsPublished, editorialEvents, aiWorkItems, roleAssignment, authInventory,
+      artifactFiles, learningProgress, editorialWorkflows, editorialVersionsAuthored, editorialVersionsReviewed, editorialVersionsPublished, editorialEvents, aiWorkItems, communityPosts, communityComments, communityReports, communityModerationEvents, roleAssignment, authInventory,
     ] = await Promise.all([
       this.readAllOwned("quizzes", "creatorId", uid),
       this.readAllOwned("quiz_attempts", "userId", uid),
@@ -271,6 +271,10 @@ export class AccountDeletionPreflightStore {
       this.readAllOwned("upshift_editorial_versions", "publishedBy", uid),
       this.readAllOwned("upshift_editorial_events", "actorUid", uid),
       this.readAllOwned("upshift_ai_work_items", "ownerUid", uid),
+      this.readAllOwned("upshift_community_posts", "ownerUid", uid),
+      this.readAllOwned("upshift_community_comments", "ownerUid", uid),
+      this.readAllOwned("upshift_community_reports", "reporterUid", uid),
+      this.readAllOwned("upshift_community_moderation_events", "actorUid", uid),
       this.reader.getDocument("role_assignments", uid),
       this.readAuthUsers(uid),
     ]);
@@ -380,7 +384,9 @@ export class AccountDeletionPreflightStore {
     }
 
     const publishedQuizCount = quizzes.filter((record) => QUIZ_PUBLISHED_STATUSES.has(String(record.data.status))).length;
-    const unresolvedSharedContentCount = quizzes.length;
+    const unresolvedSharedContentCount = quizzes.length
+      + communityPosts.filter((record) => record.data.status === "published" && record.data.visibility === "members").length
+      + communityComments.filter((record) => record.data.status === "published").length;
 
     let activeAttemptCount: number | null = 0;
     for (const attempt of attempts) {
@@ -701,6 +707,10 @@ export class AccountDeletionPreflightStore {
         peerReviewSubmissionRecordCount: new Set([...peerReviewSubmissionsOwned, ...peerReviewSubmissionsAuthored].map((record) => record.id)).size,
         artifactFileRecordCount: artifactFiles.length,
         aiWorkItemRecordCount: aiWorkItems.length,
+        communityPostRecordCount: communityPosts.length,
+        communityCommentRecordCount: communityComments.length,
+        communityReportRecordCount: communityReports.length,
+        communityModerationEventRecordCount: communityModerationEvents.length,
         learningProgressRecordCount: learningProgress.length,
         editorialWorkflowRecordCount: editorialWorkflows.length,
         editorialVersionRecordCount: new Set([...editorialVersionsAuthored, ...editorialVersionsReviewed, ...editorialVersionsPublished].map((record) => record.id)).size,

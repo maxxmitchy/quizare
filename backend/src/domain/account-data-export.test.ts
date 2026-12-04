@@ -97,6 +97,13 @@ test("exports only allowlisted records owned by the authenticated account", () =
       decision: "changes_requested", summary: "Needs work", criteria: [{ name: "Scope", result: "needs_work", notes: "Narrow it" }],
       unsupportedClaims: [], submittedAtMs: 450, provenance: "independent_reviewer",
     } }],
+    communityPostsOwned: [
+      { id: "community-post-own", data: { ownerUid: "user-1", authorHandle: "member", authorDisplayName: "Member", title: "Discussion", body: "Community body", visibility: "members", tags: ["learning"], status: "published", createdAtMs: 500, updatedAtMs: 510, moderation: { actorUid: "moderator-1", action: "approve", reason: "Reviewed", decidedAtMs: 510 }, privateToken: "never" } },
+      { id: "community-post-foreign", data: { ownerUid: "user-2", title: "Foreign" } },
+    ],
+    communityCommentsAuthored: [{ id: "community-comment-own", data: { ownerUid: "user-1", postId: "community-post-own", body: "A useful reply", status: "published", createdAtMs: 520, updatedAtMs: 520 } }],
+    communityReportsFiled: [{ id: "community-report-own", data: { reporterUid: "user-1", targetType: "post", targetId: "community-post-other", postId: "community-post-other", reason: "privacy", details: "Personal details exposed", status: "resolved", resolution: { actorUid: "moderator-1", decision: "action_taken", note: "Hidden", decidedAtMs: 530 }, privateToken: "never" } }],
+    communityModerationEventsAuthored: [{ id: "community-event-own", data: { actorUid: "user-1", targetType: "post", targetId: "community-post-other", postId: "community-post-other", action: "hide", reason: "Privacy concern", createdAtMs: 540 } }],
     transactions: [
       { id: "tx-own", data: { userId: "user-1", quizId: "quiz-1", provider: "PAYSTACK", amountMinor: 50000, currency: "NGN", status: "VERIFIED", idempotencyKey: "secret", providerPayload: { secret: "never" }, createdAt: 100, updatedAt: 200 } },
       { id: "tx-other", data: { userId: "user-2", quizId: "quiz-2", amountMinor: 99000, currency: "NGN" } },
@@ -115,7 +122,7 @@ test("exports only allowlisted records owned by the authenticated account", () =
     ],
   }, 1234);
 
-  assert.equal(result.schemaVersion, 9);
+  assert.equal(result.schemaVersion, 10);
   assert.deepEqual(result.profile, {
     id: "user-1", displayName: "Member", handle: "member", bio: "Hello", phoneNumber: "+2348000000000",
   });
@@ -158,6 +165,14 @@ test("exports only allowlisted records owned by the authenticated account", () =
   assert.deepEqual(result.data.aiWorkforce.workItems[0]!.context, { advancement: true, learning: false, build: true });
   assert.deepEqual(result.data.aiWorkforce.workItems[0]!.approval, { decision: "accepted_draft", actorUid: "user-1", decidedAtMs: 300 });
   assert.equal("secret" in result.data.aiWorkforce.workItems[0]!, false);
+  assert.equal(result.data.community.postsOwned.length, 1);
+  assert.equal(result.data.community.postsOwned[0]!.body, "Community body");
+  assert.equal("ownerUid" in result.data.community.postsOwned[0]!, false);
+  assert.equal("privateToken" in result.data.community.postsOwned[0]!, false);
+  assert.equal(result.data.community.commentsAuthored.length, 1);
+  assert.equal(result.data.community.reportsFiled.length, 1);
+  assert.deepEqual(result.data.community.reportsFiled[0]!.resolution, { actorUid: "moderator-1", decision: "action_taken", note: "Hidden", decidedAtMs: 530 });
+  assert.equal(result.data.community.moderationEventsAuthored.length, 1);
   assert.deepEqual(result.data.payments.transactions, [{
     id: "tx-own", quizId: "quiz-1", provider: "PAYSTACK", amountMinor: 50000,
     currency: "NGN", status: "VERIFIED", createdAt: 100, updatedAt: 200,
@@ -285,7 +300,7 @@ test("exports owned editorial drafts, immutable snapshots and review events thro
       summary: "Created a draft", createdAtMs: 10, privateToken: "never",
     } }],
   }, 20);
-  assert.equal(result.schemaVersion, 9);
+  assert.equal(result.schemaVersion, 10);
   assert.equal(result.data.learning.editorialWorkflows.length, 1);
   assert.equal(result.data.learning.editorialVersionsAuthored.length, 1);
   assert.equal(result.data.learning.editorialVersionsReviewed.length, 1);

@@ -109,6 +109,10 @@ const ownedCollections: readonly OwnedCollection[] = [
   { sourceKey: "peerReviewSubmissionsOwned", collection: "upshift_peer_review_submissions", ownerField: "ownerUid" },
   { sourceKey: "peerReviewSubmissionsAuthored", collection: "upshift_peer_review_submissions", ownerField: "reviewerUid" },
   { sourceKey: "aiWorkItems", collection: "upshift_ai_work_items", ownerField: "ownerUid" },
+  { sourceKey: "communityPostsOwned", collection: "upshift_community_posts", ownerField: "ownerUid" },
+  { sourceKey: "communityCommentsAuthored", collection: "upshift_community_comments", ownerField: "ownerUid" },
+  { sourceKey: "communityReportsFiled", collection: "upshift_community_reports", ownerField: "reporterUid" },
+  { sourceKey: "communityModerationEventsAuthored", collection: "upshift_community_moderation_events", ownerField: "actorUid" },
 ];
 
 export class AccountDataExportStore {

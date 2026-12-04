@@ -55,6 +55,10 @@ export type AccountDeletionPreflightEvidence = {
     peerReviewSubmissionRecordCount: number | null;
     artifactFileRecordCount: number | null;
     aiWorkItemRecordCount?: number | null;
+    communityPostRecordCount?: number | null;
+    communityCommentRecordCount?: number | null;
+    communityReportRecordCount?: number | null;
+    communityModerationEventRecordCount?: number | null;
     legalHoldStatus: "CLEAR" | "HELD" | "UNKNOWN";
   };
   roles: {
@@ -183,7 +187,11 @@ export function evaluateAccountDeletionPreflight(
     || !isKnownCount(evidence.inventory.peerReviewAssignmentRecordCount)
     || !isKnownCount(evidence.inventory.peerReviewSubmissionRecordCount)
     || !isKnownCount(evidence.inventory.artifactFileRecordCount)
-    || !isKnownCount(evidence.inventory.aiWorkItemRecordCount ?? null)) {
+    || !isKnownCount(evidence.inventory.aiWorkItemRecordCount ?? null)
+    || !isKnownCount(evidence.inventory.communityPostRecordCount ?? null)
+    || !isKnownCount(evidence.inventory.communityCommentRecordCount ?? null)
+    || !isKnownCount(evidence.inventory.communityReportRecordCount ?? null)
+    || !isKnownCount(evidence.inventory.communityModerationEventRecordCount ?? null)) {
     issues.push({ code: "PRIVATE_DATA_INVENTORY_INCOMPLETE", disposition: "REVIEW" });
   }
   if (!evidence.inventory.externalProcessorsReviewed) {

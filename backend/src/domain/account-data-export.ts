@@ -51,10 +51,14 @@ export type AccountDataExportSource = {
   peerReviewSubmissionsOwned?: readonly ExportRecord[];
   peerReviewSubmissionsAuthored?: readonly ExportRecord[];
   aiWorkItems?: readonly ExportRecord[];
+  communityPostsOwned?: readonly ExportRecord[];
+  communityCommentsAuthored?: readonly ExportRecord[];
+  communityReportsFiled?: readonly ExportRecord[];
+  communityModerationEventsAuthored?: readonly ExportRecord[];
 };
 
 export type AccountDataExport = {
-  schemaVersion: 9;
+  schemaVersion: 10;
   generatedAtMs: number;
   identity: { uid: string; email: string | null; emailVerified: boolean };
   profile: Record<string, unknown> | null;
@@ -103,6 +107,12 @@ export type AccountDataExport = {
       peerReviewSubmissionsAuthored: Record<string, unknown>[];
     };
     aiWorkforce: { workItems: Record<string, unknown>[]; };
+    community: {
+      postsOwned: Record<string, unknown>[];
+      commentsAuthored: Record<string, unknown>[];
+      reportsFiled: Record<string, unknown>[];
+      moderationEventsAuthored: Record<string, unknown>[];
+    };
   };
 };
 
@@ -271,7 +281,7 @@ export function buildAccountDataExport(
   }
 
   return {
-    schemaVersion: 9,
+    schemaVersion: 10,
     generatedAtMs,
     identity: {
       uid,
@@ -434,6 +444,20 @@ export function buildAccountDataExport(
           "type", "objective", "sourceMaterial", "context", "status", "approval", "output",
           "model", "usage", "attemptCount", "errorCode", "createdAtMs", "updatedAtMs", "completedAtMs",
         ], { context: ["advancement", "learning", "build"], approval: ["decision", "actorUid", "decidedAtMs"], usage: ["inputTokens", "outputTokens"] }),
+      },
+      community: {
+        postsOwned: project(uid, source.communityPostsOwned, "ownerUid", [
+          "authorHandle", "authorDisplayName", "title", "body", "visibility", "tags", "status", "createdAtMs", "updatedAtMs", "moderation",
+        ], { moderation: ["actorUid", "action", "reason", "decidedAtMs"] }),
+        commentsAuthored: project(uid, source.communityCommentsAuthored, "ownerUid", [
+          "postId", "authorHandle", "authorDisplayName", "body", "status", "createdAtMs", "updatedAtMs", "moderation",
+        ], { moderation: ["actorUid", "action", "reason", "decidedAtMs"] }),
+        reportsFiled: project(uid, source.communityReportsFiled, "reporterUid", [
+          "targetType", "targetId", "postId", "reason", "details", "status", "createdAtMs", "updatedAtMs", "resolution",
+        ], { resolution: ["actorUid", "decision", "note", "decidedAtMs"] }),
+        moderationEventsAuthored: project(uid, source.communityModerationEventsAuthored, "actorUid", [
+          "targetType", "targetId", "postId", "action", "reason", "createdAtMs",
+        ]),
       },
     },
   };

@@ -31,6 +31,10 @@ const clearEvidence = (): AccountDeletionPreflightEvidence => ({
     peerReviewSubmissionRecordCount: 0,
     artifactFileRecordCount: 0,
     aiWorkItemRecordCount: 0,
+    communityPostRecordCount: 0,
+    communityCommentRecordCount: 0,
+    communityReportRecordCount: 0,
+    communityModerationEventRecordCount: 0,
     legalHoldStatus: "CLEAR",
   },
   roles: { isLastAdministrator: false, assignedGovernanceRoleCount: 0 },
@@ -47,6 +51,15 @@ describe("account deletion preflight", () => {
     assert.equal(result.status, "REVIEW_REQUIRED");
     assert.equal(result.canBeginDeletion, false);
     assert.ok(result.issues.some((issue) => issue.code === "PRIVATE_DATA_INVENTORY_INCOMPLETE"));
+  });
+
+  it("requires complete Community inventories and review of published member content", () => {
+    const missing = clearEvidence();
+    missing.inventory.communityReportRecordCount = null;
+    assert.equal(evaluateAccountDeletionPreflight(missing).status, "REVIEW_REQUIRED");
+    const shared = clearEvidence();
+    shared.creatorContent.unresolvedSharedContentCount = 1;
+    assert.equal(evaluateAccountDeletionPreflight(shared).status, "REVIEW_REQUIRED");
   });
 
   it("returns READY only when every dependency inventory is complete and clear", () => {

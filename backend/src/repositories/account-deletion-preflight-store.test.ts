@@ -98,6 +98,18 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
     { id: "attempt-1", data: { userId: "member-1", status: "IN_PROGRESS" } },
     { id: "attempt-2", data: { userId: "member-1", status: "EXPIRED" } },
   ]);
+  reader.collections.set("upshift_community_posts", [
+    { id: "community-post", data: { ownerUid: "member-1", status: "pending_review", visibility: "members" } },
+  ]);
+  reader.collections.set("upshift_community_comments", [
+    { id: "community-comment", data: { ownerUid: "member-1", status: "pending_review" } },
+  ]);
+  reader.collections.set("upshift_community_reports", [
+    { id: "community-report", data: { reporterUid: "member-1", status: "open" } },
+  ]);
+  reader.collections.set("upshift_community_moderation_events", [
+    { id: "community-event", data: { actorUid: "member-1", action: "hide" } },
+  ]);
   reader.collections.set("upshift_ai_work_items", [
     { id: "worker-own", data: { ownerUid: "member-1", status: "needs_user_approval" } },
     { id: "worker-other", data: { ownerUid: "member-2", status: "completed" } },
@@ -117,7 +129,7 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
   assert.deepEqual(evidence.participation, { activeAttemptCount: 1, openDisputeCount: 1 });
   assert.deepEqual(
     [...new Set(reader.calls.map((call) => call.collection))].sort(),
-    ["fairplay_cases", "quiz_attempts", "quiz_invitations", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "upshift_ai_work_items", "upshift_artifact_files", "upshift_artifact_reviews", "upshift_editorial_events", "upshift_editorial_versions", "upshift_editorial_workflows", "upshift_learning_progress", "upshift_market_feedback", "upshift_market_tests", "upshift_offer_versions", "upshift_opportunities", "upshift_peer_review_assignments", "upshift_peer_review_submissions", "upshift_research_evidence", "upshift_sample_artifacts"],
+    ["fairplay_cases", "quiz_attempts", "quiz_invitations", "quizzes", "reward_challenge_claims", "reward_disputes", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "upshift_ai_work_items", "upshift_community_comments", "upshift_community_moderation_events", "upshift_community_posts", "upshift_community_reports", "upshift_artifact_files", "upshift_artifact_reviews", "upshift_editorial_events", "upshift_editorial_versions", "upshift_editorial_workflows", "upshift_learning_progress", "upshift_market_feedback", "upshift_market_tests", "upshift_offer_versions", "upshift_opportunities", "upshift_peer_review_assignments", "upshift_peer_review_submissions", "upshift_research_evidence", "upshift_sample_artifacts"],
   );
   assert.ok(reader.calls.length >= 18);
   assert.equal(evidence.inventory.complete, false);
@@ -130,6 +142,10 @@ test("loads bounded creator, attempt and dispute inventories using verified owne
   assert.equal(evidence.inventory.opportunityFeedbackRecordCount, 0);
   assert.equal(evidence.inventory.artifactFileRecordCount, 1);
   assert.equal(evidence.inventory.aiWorkItemRecordCount, 1);
+  assert.equal(evidence.inventory.communityPostRecordCount, 1);
+  assert.equal(evidence.inventory.communityCommentRecordCount, 1);
+  assert.equal(evidence.inventory.communityReportRecordCount, 1);
+  assert.equal(evidence.inventory.communityModerationEventRecordCount, 1);
   assert.equal(evidence.inventory.peerReviewAssignmentRecordCount, 0);
   assert.equal(evidence.inventory.peerReviewSubmissionRecordCount, 0);
   assert.equal(evidence.inventory.learningProgressRecordCount, 0);
