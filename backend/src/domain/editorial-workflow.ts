@@ -86,6 +86,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const nonEmpty = (value: unknown, max: number): value is string =>
   typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
 
+const isIsoDate = (value: string): boolean => {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + "T00:00:00.000Z");
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+
 const stableStringify = (value: unknown): string => {
   if (Array.isArray(value)) return "[" + value.map(stableStringify).join(",") + "]";
   if (isRecord(value)) {
@@ -151,10 +157,13 @@ export function validateEditorialCourse(input: unknown): EditorialCourse {
       if (!isRecord(source) || Object.keys(source).some((key) => !["title", "publisher", "url", "publishedAt", "accessedAt"].includes(key)) ||
         !nonEmpty(source.title, 240) || !nonEmpty(source.publisher, 160) ||
         !nonEmpty(source.url, 2048) || !nonEmpty(source.accessedAt, 40) ||
-        (source.publishedAt !== undefined && !nonEmpty(source.publishedAt, 40))) return fail("Each source needs a title, publisher, URL and access date.", "INVALID_EDITORIAL_SOURCE");
+        (source.publishedAt !== undefined && !nonEmpty(source.publishedAt, 40))) return fail("Each source needs a title, publisher, HTTPS URL and ISO access date.", "INVALID_EDITORIAL_SOURCE");
+      if (!isIsoDate(source.accessedAt.trim()) || (source.publishedAt !== undefined && !isIsoDate(source.publishedAt.trim()))) {
+        return fail("Source publication and access dates must use YYYY-MM-DD.", "INVALID_EDITORIAL_SOURCE_DATE");
+      }
       let parsed: URL;
       try { parsed = new URL(source.url); } catch { return fail("Source URLs must be valid HTTPS links.", "INVALID_EDITORIAL_SOURCE_URL"); }
-      if (parsed.protocol !== "https:") return fail("Source URLs must use HTTPS.", "INVALID_EDITORIAL_SOURCE_URL");
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.hostname === "localhost") return fail("Source URLs must use a public HTTPS address.", "INVALID_EDITORIAL_SOURCE_URL");
       return {
         title: source.title.trim(), publisher: source.publisher.trim(), url: parsed.toString(),
         ...(source.publishedAt === undefined ? {} : { publishedAt: source.publishedAt.trim() }),

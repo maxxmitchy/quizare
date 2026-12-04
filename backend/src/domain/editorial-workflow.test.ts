@@ -48,6 +48,8 @@ test("editorial validation requires sources, valid hierarchy and one module owne
   assert.throws(() => validateEditorialCourse({ ...course, modules: [] }), /module/i);
   assert.throws(() => validateEditorialCourse({ ...course, modules: [{ ...course.modules[0]!, lessonIds: ["missing"] }] }), /reference/i);
   assert.throws(() => validateEditorialCourse({ ...course, lessons: [{ ...course.lessons[0]!, sources: [{ ...course.lessons[0]!.sources[0]!, url: "http://example.org" }] }] }), /HTTPS/i);
+  assert.throws(() => validateEditorialCourse({ ...course, lessons: [{ ...course.lessons[0]!, sources: [{ ...course.lessons[0]!.sources[0]!, accessedAt: "yesterday" }] }] }), /YYYY-MM-DD/i);
+  assert.throws(() => validateEditorialCourse({ ...course, lessons: [{ ...course.lessons[0]!, sources: [{ ...course.lessons[0]!.sources[0]!, publishedAt: "2026-02-30" }] }] }), /YYYY-MM-DD/i);
 });
 
 test("content hashes are stable across object key order and change when content changes", () => {
