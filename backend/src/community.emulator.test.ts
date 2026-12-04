@@ -48,6 +48,17 @@ test("Community discussions require moderation, isolate private drafts, gate com
   const approvedComment = await store.moderate(moderator, "comment", pendingComment.id, "approve", "The reply is relevant and constructive.");
   assert.equal(approvedComment.status, "published");
   assert.equal((await store.listComments(owner, post.id)).length, 1);
+  assert.equal("ownerUid" in (await store.listFeed())[0]!, false);
+  const commentReport = await store.createReport(owner, {
+    targetType: "comment", targetId: pendingComment.id, reason: "privacy", details: "A personal detail appears in this reply and needs review.",
+  });
+  await store.resolveReport(moderator, commentReport.id, "action_taken", "The reported personal detail was confirmed and the reply was hidden.");
+  assert.equal((await adminDb.collection("upshift_community_comments").doc(pendingComment.id).get()).data()?.status, "hidden");
+  assert.equal((await store.listComments(owner, post.id)).length, 0);
+  const withdrawable = await store.createComment(member, post.id, { body: "This reply will be withdrawn by its author." });
+  const withdrawn = await store.withdrawComment(member, withdrawable.id);
+  assert.equal(withdrawn.status, "withdrawn");
+  assert.equal((await store.listComments(owner, post.id)).length, 0);
 
   const report = await store.createReport(member, {
     targetType: "post", targetId: post.id, reason: "misinformation", details: "Please verify the factual claim in the second paragraph.",

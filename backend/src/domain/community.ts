@@ -21,7 +21,7 @@ export interface CommunityComment {
   body: string; status: CommunityCommentStatus; createdAtMs: number; updatedAtMs: number;
   moderation: { actorUid: string; action: CommunityModerationAction; reason: string; decidedAtMs: number } | null;
 }
-export type CommunityCommentPublic = Omit<CommunityComment, "ownerUid" | "moderation">;
+export type CommunityCommentPublic = Omit<CommunityComment, "ownerUid" | "moderation"> & { isOwn: boolean };
 export interface CommunityReport {
   id: string; reporterUid: string; targetType: CommunityTargetType; targetId: string; postId: string;
   reason: CommunityReportReason; details: string; status: "open" | "resolved";

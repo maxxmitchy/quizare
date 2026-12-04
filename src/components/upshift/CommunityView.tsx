@@ -5,7 +5,7 @@ import { useQuizare } from "../../services/QuizareContext";
 import {
   createCommunityComment, createCommunityPost, fetchCommunityComments, fetchCommunityFeed,
   fetchCommunityModerationQueue, fetchMyCommunityPosts, moderateCommunityItem,
-  reportCommunityItem, resolveCommunityReport, withdrawCommunityPost,
+  reportCommunityItem, resolveCommunityReport, withdrawCommunityComment, withdrawCommunityPost,
   type CommunityComment, type CommunityModerationQueue, type CommunityPost,
   type CommunityReportReason, type CommunityTargetType,
 } from "../../services/upshiftApi";
@@ -98,7 +98,7 @@ export const CommunityView: React.FC = () => {
     setBusy(true); setError("");
     try {
       const comment = await createCommunityComment(postId, text);
-      setComments((values) => ({ ...values, [postId]: [...(values[postId] ?? []), comment] }));
+      setComments((values) => ({ ...values, [postId]: [...(values[postId] ?? []), { ...comment, isOwn: true }] }));
       setCommentDrafts((values) => ({ ...values, [postId]: "" }));
       setNotice("Reply submitted for moderator review.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Your reply could not be submitted."); }
@@ -130,6 +130,14 @@ export const CommunityView: React.FC = () => {
     setBusy(true); setError("");
     try { await resolveCommunityReport(id, decision, decision === "dismiss" ? "Reviewed; no further action required." : "Reviewed; the relevant content action has been taken."); await refreshModeration(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "The report could not be resolved."); }
+    finally { setBusy(false); }
+  };
+  const withdrawComment = async (postId: string, commentId: string) => {
+    setBusy(true); setError("");
+    try {
+      const comment = await withdrawCommunityComment(commentId);
+      setComments((values) => ({ ...values, [postId]: (values[postId] ?? []).map((item) => item.id === commentId ? { ...comment, isOwn: true } : item) }));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "The reply could not be withdrawn."); }
     finally { setBusy(false); }
   };
   const withdraw = async (id: string) => {
@@ -187,7 +195,7 @@ export const CommunityView: React.FC = () => {
                 <div className="mt-2 flex gap-2"><button type="button" disabled={busy} onClick={() => void submitReport()} className="rounded-lg bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Send report</button><button type="button" onClick={() => setReportTarget(null)} className="rounded-lg border border-neutral-300 px-3 py-2 text-[10px]">Cancel</button></div>
               </div>}
               {openComments.includes(post.id) && <div className="mt-4 space-y-3 border-t border-neutral-100 pt-3 dark:border-white/10">
-                {(comments[post.id] ?? []).map((comment) => <div key={comment.id} className="rounded-lg bg-neutral-50 p-3 dark:bg-white/5"><p className="text-[10px] font-semibold text-neutral-700 dark:text-neutral-200">{comment.authorDisplayName} · @{comment.authorHandle} <span className="font-normal text-neutral-500">· {comment.status.replaceAll("_", " ")}</span></p><p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-neutral-600 dark:text-neutral-300">{comment.body}</p></div>)}
+                {(comments[post.id] ?? []).map((comment) => <div key={comment.id} className="rounded-lg bg-neutral-50 p-3 dark:bg-white/5"><p className="text-[10px] font-semibold text-neutral-700 dark:text-neutral-200">{comment.authorDisplayName} · @{comment.authorHandle} <span className="font-normal text-neutral-500">· {comment.status.replaceAll("_", " ")}</span></p><p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-neutral-600 dark:text-neutral-300">{comment.status === "withdrawn" ? "This reply was withdrawn by its author." : comment.body}</p>{comment.isOwn && comment.status !== "withdrawn" && comment.status !== "hidden" && <button type="button" disabled={busy} onClick={() => void withdrawComment(post.id, comment.id)} className="mt-2 text-[9px] font-semibold text-neutral-500 underline">Withdraw reply</button>}</div>)}
                 <div className="flex flex-col gap-2 sm:flex-row"><textarea value={commentDrafts[post.id] ?? ""} onChange={(event) => setCommentDrafts((values) => ({ ...values, [post.id]: event.target.value }))} rows={2} maxLength={2000} placeholder="Add a thoughtful reply…" className="min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white p-2 text-xs dark:border-white/10 dark:bg-[#0C120F]" /><button type="button" disabled={busy || !(commentDrafts[post.id] ?? "").trim()} onClick={() => void submitComment(post.id)} className="min-h-10 rounded-lg bg-[#172D29] px-3 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Reply</button></div>
               </div>}
             </article>
@@ -210,8 +218,8 @@ export const CommunityView: React.FC = () => {
             <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#9A672F]" /><h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Moderation queue</h2></div>
             <p className="mt-1 text-[10px] text-neutral-500">{queue.posts.length} posts · {queue.comments.length} replies · {queue.reports.length} reports</p>
             <div className="mt-3 space-y-3">
-              {queue.posts.map((post) => <div key={post.id} className="rounded-lg border border-neutral-200 p-3 dark:border-white/10"><p className="text-xs font-semibold">{post.title}</p><p className="mt-1 line-clamp-3 text-[10px] text-neutral-500">{post.body}</p><div className="mt-2 flex gap-2"><button type="button" disabled={busy} onClick={() => void moderate("post", post.id, "approve")} className="rounded-md bg-[#172D29] px-2 py-1.5 text-[9px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Approve</button><button type="button" disabled={busy} onClick={() => void moderate("post", post.id, "hide")} className="rounded-md border border-neutral-300 px-2 py-1.5 text-[9px]">Hide</button></div></div>)}
-              {queue.comments.map((comment) => <div key={comment.id} className="rounded-lg border border-neutral-200 p-3 dark:border-white/10"><p className="text-xs">{comment.body}</p><div className="mt-2 flex gap-2"><button type="button" disabled={busy} onClick={() => void moderate("comment", comment.id, "approve")} className="rounded-md bg-[#172D29] px-2 py-1.5 text-[9px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Approve reply</button><button type="button" disabled={busy} onClick={() => void moderate("comment", comment.id, "hide")} className="rounded-md border border-neutral-300 px-2 py-1.5 text-[9px]">Hide</button></div></div>)}
+              {queue.posts.map((post) => <div key={post.id} className="rounded-lg border border-neutral-200 p-3 dark:border-white/10"><p className="text-xs font-semibold">{post.title}</p><p className="mt-1 line-clamp-3 text-[10px] text-neutral-500">{post.body}</p><p className="mt-1 text-[9px] capitalize text-neutral-500">{post.status.replaceAll("_", " ")}</p><div className="mt-2 flex gap-2">{post.status === "hidden" ? <button type="button" disabled={busy} onClick={() => void moderate("post", post.id, "restore")} className="rounded-md border border-neutral-300 px-2 py-1.5 text-[9px]">Restore</button> : <><button type="button" disabled={busy} onClick={() => void moderate("post", post.id, "approve")} className="rounded-md bg-[#172D29] px-2 py-1.5 text-[9px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Approve</button><button type="button" disabled={busy} onClick={() => void moderate("post", post.id, "hide")} className="rounded-md border border-neutral-300 px-2 py-1.5 text-[9px]">Hide</button></>}</div></div>)}
+              {queue.comments.map((comment) => <div key={comment.id} className="rounded-lg border border-neutral-200 p-3 dark:border-white/10"><p className="text-xs">{comment.body}</p><p className="mt-1 text-[9px] capitalize text-neutral-500">{comment.status.replaceAll("_", " ")}</p><div className="mt-2 flex gap-2">{comment.status === "hidden" ? <button type="button" disabled={busy} onClick={() => void moderate("comment", comment.id, "restore")} className="rounded-md border border-neutral-300 px-2 py-1.5 text-[9px]">Restore reply</button> : <><button type="button" disabled={busy} onClick={() => void moderate("comment", comment.id, "approve")} className="rounded-md bg-[#172D29] px-2 py-1.5 text-[9px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Approve reply</button><button type="button" disabled={busy} onClick={() => void moderate("comment", comment.id, "hide")} className="rounded-md border border-neutral-300 px-2 py-1.5 text-[9px]">Hide</button></>}</div></div>)}
               {queue.reports.map((report) => <div key={report.id} className="rounded-lg border border-neutral-200 p-3 dark:border-white/10"><p className="text-[10px] font-semibold capitalize">{report.reason} report · {report.targetType}</p><p className="mt-1 text-[10px] text-neutral-500">{report.details}</p><div className="mt-2 flex gap-2"><button type="button" disabled={busy} onClick={() => void resolveReport(report.id, "dismiss")} className="rounded-md border border-neutral-300 px-2 py-1.5 text-[9px]">Dismiss</button><button type="button" disabled={busy} onClick={() => void resolveReport(report.id, "action_taken")} className="rounded-md bg-[#172D29] px-2 py-1.5 text-[9px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Mark action taken</button></div></div>)}
             </div>
           </section>}

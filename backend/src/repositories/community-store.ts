@@ -85,7 +85,7 @@ export class CommunityStore {
     return rows.docs.map((doc) => doc.data() as CommunityComment)
       .filter((comment) => comment.status === "published" || comment.ownerUid === uid)
       .sort((a, b) => a.createdAtMs - b.createdAtMs)
-      .map(({ ownerUid: _ownerUid, moderation: _moderation, ...comment }) => comment);
+      .map(({ ownerUid, moderation: _moderation, ...comment }) => ({ ...comment, isOwn: ownerUid === uid }));
   }
 
   async createReport(uid: string, input: unknown): Promise<CommunityReport> {
@@ -122,8 +122,8 @@ export class CommunityStore {
 
   async moderationQueue(): Promise<{ posts: CommunityPost[]; comments: CommunityComment[]; reports: CommunityReport[] }> {
     const [posts, comments, reports] = await Promise.all([
-      this.db.collection(POSTS).where("status", "==", "pending_review").limit(51).get(),
-      this.db.collection(COMMENTS).where("status", "==", "pending_review").limit(51).get(),
+      this.db.collection(POSTS).where("status", "in", ["pending_review", "hidden"]).limit(51).get(),
+      this.db.collection(COMMENTS).where("status", "in", ["pending_review", "hidden"]).limit(51).get(),
       this.db.collection(REPORTS).where("status", "==", "open").limit(51).get(),
     ]);
     if (posts.size > 50 || comments.size > 50 || reports.size > 50) throw new CommunityStoreError("The moderation queue exceeds its safe live-read limit.", "COMMUNITY_QUEUE_LIMIT_EXCEEDED", 409);
@@ -193,6 +193,20 @@ export class CommunityStore {
       tx.set(ref, updated);
       tx.create(eventRef, { id: eventRef.id, actorUid: uid, targetType: "report", targetId: reportId, postId: current.postId, action: decision, reason: note.trim(), createdAtMs: now });
       if (targetEvent) tx.create(this.db.collection(EVENTS).doc(String(targetEvent.id)), targetEvent);
+      return updated;
+    });
+  }
+
+  async withdrawComment(uid: string, commentId: string): Promise<CommunityComment> {
+    assertUid(uid); assertId(commentId);
+    const ref = this.db.collection(COMMENTS).doc(commentId), now = this.now();
+    return this.db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref), current = snap.data() as CommunityComment | undefined;
+      if (!snap.exists || !current || current.ownerUid !== uid) throw notFound();
+      if (current.status === "withdrawn") return current;
+      if (current.status === "hidden") throw new CommunityStoreError("Hidden replies must be reviewed before withdrawal.", "COMMUNITY_TRANSITION_INVALID", 409);
+      const updated = { ...current, status: "withdrawn" as const, updatedAtMs: now };
+      tx.set(ref, updated);
       return updated;
     });
   }

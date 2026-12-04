@@ -33,6 +33,9 @@ communityRouter.post("/posts/:postId/comments", async (req, res, next) => {
 communityRouter.get("/posts/:postId/comments", async (req, res, next) => {
   try { return res.status(200).json({ comments: await store.listComments(uid(req), req.params.postId) }); } catch (error) { return next(error); }
 });
+communityRouter.post("/comments/:commentId/withdraw", async (req, res, next) => {
+  try { return res.status(200).json({ comment: await store.withdrawComment(uid(req), req.params.commentId) }); } catch (error) { return next(error); }
+});
 communityRouter.post("/posts/:postId/withdraw", async (req, res, next) => {
   try { return res.status(200).json({ post: await store.withdrawPost(uid(req), req.params.postId) }); } catch (error) { return next(error); }
 });

@@ -95,7 +95,7 @@ export interface CommunityPost {
 }
 export interface CommunityComment {
   id: string; postId: string; ownerUid?: string; authorHandle: string; authorDisplayName: string;
-  body: string; status: "pending_review" | "published" | "hidden" | "withdrawn";
+  body: string; status: "pending_review" | "published" | "hidden" | "withdrawn"; isOwn?: boolean;
   createdAtMs: number; updatedAtMs: number;
 }
 export interface CommunityReport {
@@ -125,6 +125,9 @@ export async function createCommunityComment(postId: string, body: string): Prom
 }
 export async function reportCommunityItem(input: { targetType: CommunityTargetType; targetId: string; reason: CommunityReportReason; details: string }): Promise<CommunityReport> {
   return (await request<{ report: CommunityReport }>("/v1/community/reports", { method: "POST", body: JSON.stringify(input) })).report;
+}
+export async function withdrawCommunityComment(commentId: string): Promise<CommunityComment> {
+  return (await request<{ comment: CommunityComment }>(`/v1/community/comments/${encodeURIComponent(commentId)}/withdraw`, { method: "POST", body: "{}" })).comment;
 }
 export async function withdrawCommunityPost(postId: string): Promise<CommunityPost> {
   return (await request<{ post: CommunityPost }>(`/v1/community/posts/${encodeURIComponent(postId)}/withdraw`, { method: "POST", body: "{}" })).post;
