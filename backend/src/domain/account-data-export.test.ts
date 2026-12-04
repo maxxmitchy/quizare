@@ -111,7 +111,7 @@ test("exports only allowlisted records owned by the authenticated account", () =
     ],
   }, 1234);
 
-  assert.equal(result.schemaVersion, 7);
+  assert.equal(result.schemaVersion, 8);
   assert.deepEqual(result.profile, {
     id: "user-1", displayName: "Member", handle: "member", bio: "Hello", phoneNumber: "+2348000000000",
   });

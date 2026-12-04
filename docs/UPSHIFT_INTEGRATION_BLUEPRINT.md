@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.43  
+**Version:** 1.8.44  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3895,3 +3895,10 @@ Editorial feedback reports are available to reviewers and administrators. They e
 Account export schema 7 includes authored workflows, authored/reviewed immutable versions and editorial audit events through explicit allowlists. Account-deletion preflight inventories these records and flags content transfer/retention review.
 
 Remaining release blockers: version-aware published-course delivery in the learner catalog and reader, progress pinning to the content version a learner started, revision workflows for already-published courses, reviewed additional courses and lessons, complete emulator coverage for every editor/reviewer/publisher boundary, and desktop/tablet/mobile browser verification. Do not call Workstream 4 complete until these pass.
+
+
+### 32.54 Version-aware learner delivery and progress pinning — 4 December 2026
+
+Editorially published courses are now included in the authenticated learning catalog, course detail, learner path and recommendation inputs. The learner store resolves the current published snapshot for new starts and records the exact course version and content hash on editorial lesson progress. Existing in-progress or completed editorial lessons continue to resolve their original immutable version after a later publication. Lesson removal from a published revision is blocked, and lesson IDs must be unique across the built-in and editorial catalogues. Account export schema 8 includes the pinned course/version/hash fields.
+
+This integration still requires emulator tests proving the publish/revision learner journeys and a full desktop/tablet/mobile browser pass before Workstream 4 can be considered verified.
