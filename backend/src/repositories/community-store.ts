@@ -37,7 +37,7 @@ export class CommunityStore {
     if (!valid.ok) throw new CommunityStoreError(valid.message, "INVALID_COMMUNITY_POST", 400);
     const author = await this.author(uid), now = this.now(), id = eventId();
     const post: CommunityPost = {
-      id, ownerUid: uid, ...author, ...valid.value,
+      id, ownerUid: uid, authorHandle: author.handle, authorDisplayName: author.displayName, ...valid.value,
       status: valid.value.visibility === "private" ? "draft" : "pending_review",
       createdAtMs: now, updatedAtMs: now, moderation: null,
     };
@@ -68,7 +68,7 @@ export class CommunityStore {
       const post = await tx.get(postRef), data = post.data() as CommunityPost | undefined;
       if (!post.exists || data?.status !== "published" || data.visibility !== "members") throw notFound();
       const comment: CommunityComment = {
-        id, postId, ownerUid: uid, ...author, ...valid.value,
+        id, postId, ownerUid: uid, authorHandle: author.handle, authorDisplayName: author.displayName, ...valid.value,
         status: "pending_review", createdAtMs: now, updatedAtMs: now, moderation: null,
       };
       tx.create(this.db.collection(COMMENTS).doc(id), comment);
