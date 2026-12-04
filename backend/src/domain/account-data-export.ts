@@ -355,7 +355,7 @@ export function buildAccountDataExport(
       },
       learning: {
         progress: project(uid, source.learningProgress, "uid", [
-          "lessonId", "pathVersion", "status", "startedAtMs", "completedAtMs", "updatedAtMs",
+          "lessonId", "pathVersion", "status", "startedAtMs", "completedAtMs", "updatedAtMs", "courseId", "contentVersion", "contentHash",
         ], { feedback: ["rating", "usefulness", "confidenceChange", "nextNeed", "comment", "createdAtMs", "updatedAtMs"] }),
         editorialWorkflows: projectEditorialRecords(uid, source.editorialWorkflows, "editorUid", [
           "courseId", "status", "editorUid", "currentVersion", "submittedVersionId",

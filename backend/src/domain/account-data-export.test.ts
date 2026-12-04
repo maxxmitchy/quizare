@@ -106,7 +106,7 @@ test("exports only allowlisted records owned by the authenticated account", () =
       { id: "notification-other", data: { userId: "user-2", title: "Other account notification" } },
     ],
     learningProgress: [
-      { id: "learn-own", data: { uid: "user-1", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed", startedAtMs: 100, completedAtMs: 200, updatedAtMs: 200, internalNote: "never", feedback: { rating: 5, usefulness: "very_useful", confidenceChange: "more_confident", nextNeed: "more_examples", comment: "Helpful", createdAtMs: 210, updatedAtMs: 220, uid: "never" } } },
+      { id: "learn-own", data: { uid: "user-1", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed", startedAtMs: 100, completedAtMs: 200, updatedAtMs: 200, courseId: "editorial-course", contentVersion: 3, contentHash: "sha256-test", internalNote: "never", feedback: { rating: 5, usefulness: "very_useful", confidenceChange: "more_confident", nextNeed: "more_examples", comment: "Helpful", createdAtMs: 210, updatedAtMs: 220, uid: "never" } } },
       { id: "learn-other", data: { uid: "user-2", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed" } },
     ],
   }, 1234);
@@ -172,6 +172,7 @@ test("exports only allowlisted records owned by the authenticated account", () =
   assert.deepEqual(result.data.learning.progress, [{
     id: "learn-own", lessonId: "find-a-real-problem", pathVersion: 1, status: "completed",
     startedAtMs: 100, completedAtMs: 200, updatedAtMs: 200,
+    courseId: "editorial-course", contentVersion: 3, contentHash: "sha256-test",
     feedback: { rating: 5, usefulness: "very_useful", confidenceChange: "more_confident", nextNeed: "more_examples", comment: "Helpful", createdAtMs: 210, updatedAtMs: 220 },
   }]);
   assert.equal("internalNote" in result.data.learning.progress[0]!, false);
