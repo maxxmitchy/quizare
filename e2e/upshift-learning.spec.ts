@@ -241,7 +241,7 @@ test("editorial studio supports sourced course authoring and remains responsive 
     await page.getByRole("button", { name: "New course" }).click();
 
     await page.getByLabel("Course title").fill("Mobile editorial authoring test");
-    await page.getByLabel("Course ID").fill(courseId);
+    await page.getByRole("textbox", { name: "Course ID", exact: true }).fill(courseId);
     await page.getByLabel("Course summary").fill("A short course used to verify the editorial authoring journey.");
     await page.getByLabel("Intended audience").fill("Verified QUIZARE learners");
     await page.getByLabel("Learning outcomes").fill("Create a sourced lesson with a practical exercise.");
