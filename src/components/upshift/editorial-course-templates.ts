@@ -113,7 +113,7 @@ export const EDITORIAL_COURSE_TEMPLATES: readonly EditorialCourseInput[] = [
     topicIds: ["project-delivery", "planning", "measurement"],
     skillIds: ["scoping", "prioritisation", "roadmapping", "progress-reporting"],
     prerequisiteCourseIds: [],
-    relatedCourseIds: ["run-a-responsible-user-research-sprint"],
+    relatedCourseIds: [],
     modules: [
       { id: "define-and-plan", title: "Define and plan", purpose: "Set the outcome, boundaries and delivery approach before committing to detailed work.", lessonIds: ["define-project-outcomes-and-scope", "build-a-practical-roadmap"] },
       { id: "deliver-and-adapt", title: "Deliver and adapt", purpose: "Make progress visible, learn from delivery and adjust the plan responsibly.", lessonIds: ["measure-progress-and-adapt"] }
