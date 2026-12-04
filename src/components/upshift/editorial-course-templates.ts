@@ -210,7 +210,7 @@ export const EDITORIAL_COURSE_TEMPLATES: readonly EditorialCourseInput[] = [
     topicIds: ["community-pharmacy", "pharmacy-operations", "inventory-management", "quality-assurance", "regulatory-compliance"],
     skillIds: ["premises-readiness", "supplier-due-diligence", "stock-receiving", "inventory-control", "cold-chain-awareness", "traceability", "quality-improvement"],
     prerequisiteCourseIds: [],
-    relatedCourseIds: ["plan-and-deliver-a-bounded-professional-project"],
+    relatedCourseIds: [],
     modules: [
       { id: "premises-and-governance", title: "Set up a compliant operating environment", purpose: "Translate applicable premises standards into clear responsibilities, safe workflow and controlled procedures.", lessonIds: ["prepare-the-premises-and-daily-workflow", "build-operational-sops-and-records"] },
       { id: "procurement-and-receiving", title: "Buy and receive stock responsibly", purpose: "Use supplier due diligence and a repeatable receiving process to protect product quality and traceability.", lessonIds: ["qualify-suppliers-and-plan-replenishment", "receive-and-record-pharmaceutical-stock"] },
