@@ -172,7 +172,6 @@ export class LearningStore {
       contentHash = typeof published.data()?.contentHash === "string" ? published.data()!.contentHash as string : null;
     }
     const context = this.contextFor(course, lesson, editorial, contentHash);
-    const courses = await this.getPublishedCourses();
     return { ...context, prerequisiteLessonIds: await this.getPrerequisiteLessonIds(course, courses) };
   }
 
