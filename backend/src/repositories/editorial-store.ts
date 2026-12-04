@@ -47,11 +47,16 @@ export class EditorialStore {
   async createDraft(editorUid: string, input: unknown): Promise<EditorialWorkflow> {
     assertActor(editorUid);
     const workflow = createEditorialWorkflow(input, editorUid, this.now());
+    if (UPSHIFT_COURSES.some((course) => course.id === workflow.courseId)) {
+      throw new EditorialStoreError("Editorial course IDs must not collide with the built-in learning library.", "EDITORIAL_COURSE_ID_RESERVED", 409);
+    }
     const ref = this.db.collection(WORKFLOWS).doc(workflow.courseId);
+    const publishedRef = this.db.collection(PUBLISHED).doc(workflow.courseId);
     const event = this.event(editorUid, workflow.courseId, "DRAFT_CREATED", "Created an editorial course draft.");
     await this.db.runTransaction(async (tx) => {
-      const existing = await tx.get(ref);
+      const [existing, published] = await Promise.all([tx.get(ref), tx.get(publishedRef)]);
       if (existing.exists) throw new EditorialStoreError("A workflow already exists for this course ID.", "EDITORIAL_COURSE_EXISTS", 409);
+      if (published.exists) throw new EditorialStoreError("A published course already owns this course ID; start a revision from its existing editorial workflow.", "EDITORIAL_COURSE_ALREADY_PUBLISHED", 409);
       tx.create(ref, workflow);
       tx.create(event.ref, event.data);
     });
