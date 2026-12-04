@@ -451,7 +451,7 @@ export function buildAccountDataExport(
         ], { moderation: ["action", "reason", "decidedAtMs"] }),
         commentsAuthored: project(uid, source.communityCommentsAuthored, "ownerUid", [
           "postId", "authorHandle", "authorDisplayName", "body", "status", "createdAtMs", "updatedAtMs", "moderation",
-        ], { moderation: ["actorUid", "action", "reason", "decidedAtMs"] }),
+        ], { moderation: ["action", "reason", "decidedAtMs"] }),
         reportsFiled: project(uid, source.communityReportsFiled, "reporterUid", [
           "targetType", "targetId", "postId", "reason", "details", "status", "createdAtMs", "updatedAtMs", "resolution",
         ], { resolution: ["decision", "note", "decidedAtMs"] }),

@@ -101,7 +101,7 @@ test("exports only allowlisted records owned by the authenticated account", () =
       { id: "community-post-own", data: { ownerUid: "user-1", authorHandle: "member", authorDisplayName: "Member", title: "Discussion", body: "Community body", visibility: "members", tags: ["learning"], status: "published", createdAtMs: 500, updatedAtMs: 510, moderation: { actorUid: "moderator-1", action: "approve", reason: "Reviewed", decidedAtMs: 510 }, privateToken: "never" } },
       { id: "community-post-foreign", data: { ownerUid: "user-2", title: "Foreign" } },
     ],
-    communityCommentsAuthored: [{ id: "community-comment-own", data: { ownerUid: "user-1", postId: "community-post-own", body: "A useful reply", status: "published", createdAtMs: 520, updatedAtMs: 520 } }],
+    communityCommentsAuthored: [{ id: "community-comment-own", data: { ownerUid: "user-1", postId: "community-post-own", body: "A useful reply", status: "published", createdAtMs: 520, updatedAtMs: 520, moderation: { actorUid: "moderator-1", action: "approve", reason: "Reviewed", decidedAtMs: 520 } } }],
     communityReportsFiled: [{ id: "community-report-own", data: { reporterUid: "user-1", targetType: "post", targetId: "community-post-other", postId: "community-post-other", reason: "privacy", details: "Personal details exposed", status: "resolved", resolution: { actorUid: "moderator-1", decision: "action_taken", note: "Hidden", decidedAtMs: 530 }, privateToken: "never" } }],
     communityModerationEventsAuthored: [{ id: "community-event-own", data: { actorUid: "user-1", targetType: "post", targetId: "community-post-other", postId: "community-post-other", action: "hide", reason: "Privacy concern", createdAtMs: 540 } }],
     transactions: [
@@ -170,6 +170,7 @@ test("exports only allowlisted records owned by the authenticated account", () =
   assert.equal("ownerUid" in result.data.community.postsOwned[0]!, false);
   assert.equal("privateToken" in result.data.community.postsOwned[0]!, false);
   assert.equal(result.data.community.commentsAuthored.length, 1);
+  assert.equal("actorUid" in (result.data.community.commentsAuthored[0]!.moderation as Record<string, unknown>), false);
   assert.equal(result.data.community.reportsFiled.length, 1);
   assert.deepEqual(result.data.community.reportsFiled[0]!.resolution, { decision: "action_taken", note: "Hidden", decidedAtMs: 530 });
   assert.equal("actorUid" in (result.data.community.postsOwned[0]!.moderation as Record<string, unknown>), false);
