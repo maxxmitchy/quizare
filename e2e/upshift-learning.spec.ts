@@ -32,6 +32,22 @@ async function createActor(
   return { uid: user.uid, email, password };
 }
 
+async function signOut(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+    const menuToggle = page.getByRole("button", { name: /navigation menu/i });
+    const mobileNavigation = page.getByRole("navigation", { name: "Mobile navigation" });
+    if (!(await mobileNavigation.isVisible())) await menuToggle.click();
+    await mobileNavigation.getByRole("button", { name: "Sign out" }).click();
+    await expect.poll(async () => {
+      if (!(await mobileNavigation.isVisible())) await menuToggle.click();
+      return mobileNavigation.getByRole("button", { name: "Sign in / Register" }).isVisible().catch(() => false);
+    }, { timeout: 20_000 }).toBe(true);
+  } else {
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible({ timeout: 20_000 });
+  }
+}
+
 async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.goto("/");
   if ((page.viewportSize()?.width ?? 1440) < 1280) {
@@ -326,8 +342,7 @@ test("editorial author, independent reviewer and separate publisher complete a r
     await expect(page.getByText("Version 1", { exact: true })).toBeVisible();
 
     // Sign out before changing identity: reviewer and publisher are distinct accounts.
-    await page.getByRole("button", { name: /navigation menu/i }).click();
-    await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("button", { name: "Sign out" }).click();
+    await signOut(page);
 
     // Reviewer: inspect the submitted snapshot, record a substantive assessment,
     // and approve it. The reviewer must not be the author or publisher.
@@ -352,12 +367,7 @@ test("editorial author, independent reviewer and separate publisher complete a r
     await page.getByRole("button", { name: "Approve version" }).click();
     await expect(page.getByText("Version approved. It is awaiting a separate publisher.", { exact: true })).toBeVisible();
 
-    if (await page.getByRole("button", { name: /navigation menu/i }).isVisible()) {
-      await page.getByRole("button", { name: /navigation menu/i }).click();
-      await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("button", { name: "Sign out" }).click();
-    } else {
-      await page.getByRole("button", { name: "Sign out" }).click();
-    }
+    await signOut(page);
 
     // Publisher: a separate ADMIN identity publishes only the approved snapshot.
     await page.setViewportSize({ width: 1440, height: 900 });
