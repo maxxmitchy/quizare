@@ -238,12 +238,14 @@ test("editorial feedback reporting requires reviewer claims and suppresses small
   reviewer.token = await signIn(reviewer.email, reviewer.password);
 
   const learners: Actor[] = [];
+  const largeLessonId = "editorial-feedback-large-" + suffix;
+  const smallLessonId = "editorial-feedback-small-" + suffix;
   for (let index = 0; index < 12; index += 1) {
     learners.push(await createActor("learn_feedback_" + index));
   }
   for (let index = 0; index < learners.length; index += 1) {
     const learner = learners[index]!;
-    const lessonId = index < 10 ? "find-a-real-problem" : "research-buyer-demand";
+    const lessonId = index < 10 ? largeLessonId : smallLessonId;
     const feedbackId = learner.uid + "_" + lessonId;
     await adminDb.collection(progressCollection).doc(feedbackId).set({
       id: feedbackId,
@@ -273,10 +275,10 @@ test("editorial feedback reporting requires reviewer claims and suppresses small
   const report = await request(app).get("/v1/learn/editorial/feedback-report").set(auth(reviewer));
   assert.equal(report.status, 200);
   assert.equal(report.body.minimumCohort, 10);
-  const large = report.body.aggregates.find((item: { lessonId: string }) => item.lessonId === "find-a-real-problem");
-  const small = report.body.aggregates.find((item: { lessonId: string }) => item.lessonId === "research-buyer-demand");
+  const large = report.body.aggregates.find((item: { lessonId: string }) => item.lessonId === largeLessonId);
+  const small = report.body.aggregates.find((item: { lessonId: string }) => item.lessonId === smallLessonId);
   assert.deepEqual(large, {
-    lessonId: "find-a-real-problem",
+    lessonId: largeLessonId,
     suppressed: false,
     responses: 10,
     averageRating: 4.6,
@@ -284,7 +286,7 @@ test("editorial feedback reporting requires reviewer claims and suppresses small
     confidenceImprovedRate: 100,
   });
   assert.deepEqual(small, {
-    lessonId: "research-buyer-demand",
+    lessonId: smallLessonId,
     suppressed: true,
     responsesLabel: "Fewer than 10",
   });
