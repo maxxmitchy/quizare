@@ -171,7 +171,8 @@ test("exports only allowlisted records owned by the authenticated account", () =
   assert.equal("privateToken" in result.data.community.postsOwned[0]!, false);
   assert.equal(result.data.community.commentsAuthored.length, 1);
   assert.equal(result.data.community.reportsFiled.length, 1);
-  assert.deepEqual(result.data.community.reportsFiled[0]!.resolution, { actorUid: "moderator-1", decision: "action_taken", note: "Hidden", decidedAtMs: 530 });
+  assert.deepEqual(result.data.community.reportsFiled[0]!.resolution, { decision: "action_taken", note: "Hidden", decidedAtMs: 530 });
+  assert.equal("actorUid" in (result.data.community.postsOwned[0]!.moderation as Record<string, unknown>), false);
   assert.equal(result.data.community.moderationEventsAuthored.length, 1);
   assert.deepEqual(result.data.payments.transactions, [{
     id: "tx-own", quizId: "quiz-1", provider: "PAYSTACK", amountMinor: 50000,

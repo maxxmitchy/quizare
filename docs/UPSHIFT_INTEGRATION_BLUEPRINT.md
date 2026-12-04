@@ -3244,7 +3244,7 @@ The role-acceptance browser test creates a canonical master question and support
 
 ### 32.20 Coach model-provider seam — 3 December 2026
 
-The current Coach screen is an intentional non-chat placeholder and the backend previously had no model-provider adapter. The first Coach engineering slice adds a server-only, OpenAI-compatible chat-completions adapter with injected transport for deterministic tests. Provider credentials, endpoint, model name and output-token ceiling are read only from backend environment configuration; the browser cannot choose or override them. The adapter rejects non-HTTPS endpoints, bounds message count/content and output tokens, applies a request timeout, normalises usage metadata and never returns raw provider error bodies. If the API key or model name is absent, provider construction returns unavailable rather than simulating a response. This commit does not yet expose a Coach route, persist conversations or send private user context to a model. Those capabilities must be added with owner-scoped storage, context minimisation, export/deletion inventory, authentication, rate limits and integration tests before the Coach UI becomes interactive.
+The first functional Coach slice now exposes Ask, Plan, Learn and Review through an authenticated /v1/coach/respond route. It uses a server-only OpenAI-compatible provider adapter; endpoint, model and credentials are backend configuration only. The UI offers per-message opt-in to Advancement, Learning and Build context, all disabled by default. The route resolves selected context through authenticated owner-scoped domain stores, minimises the projection, applies a per-user rate limit and returns only bounded answer and usage metadata. Coach has no domain write tools. Missing provider configuration returns an explicit unavailable response and never fabricates an answer. Conversation history is currently session-only and is not persisted; browsing, source citation/retrieval, evaluation pipelines and durable conversation export/retention remain future work.
 
 
 ### 32.21 Coach provider configuration test correction — 3 December 2026
@@ -3646,7 +3646,7 @@ API: `POST /v1/advancement/actions/:actionId/complete-competition/:quizId`.
 | Unified professional profile | Advancement profile, goals, plans, actions, milestones and provenance-aware evidence references | Private-by-default field-level sharing, public profile projection/page, provenance filtering and export schema v5 implemented and verified by CI, emulator and desktop/tablet/mobile browser journeys on `85cc250dbf8411ae968d43560e910378600fc4f5`. Broader verified-capability review and profile editing/curation remain. |
 | Learning Library | Typed course/module/lesson catalogue, persisted progress, reader and prerequisites | Private structured lesson feedback and explainable progress/profile-aware recommendations implemented and verified in tests; account export schema v6 includes feedback. Editorial authoring/versioning, reviewed content workflow, more courses and aggregate editor feedback reporting remain. |
 | Contextual Coach | Coach shell and model-provider boundary | No simulated chat. Context assembly, owner isolation, provenance, evaluation, consent, retention and approval-before-mutation are required before enabling a live coach. |
-| Community and collaboration | Existing QUIZARE challenge participation and governance | Discussions, visibility controls, moderation, reporting, peer review and collaboration workflows remain to be implemented. |
+| Community and collaboration | Existing QUIZARE challenge participation and governance | Initial member-only discussions, private drafts, moderated replies, reporting, hide/restore, owner withdrawal and moderator audit events are implemented. Account export/deletion inventory and a full browser journey are included. Direct messages, notifications, artifact attachments, richer collaboration and independent peer-review integration remain. |
 
 ### 32.39.3 Product and evidence safeguards
 
@@ -3708,7 +3708,7 @@ This increment expands published content and navigation; it does not yet provide
 
 ### Coordinated programme status
 
-The six accepted workstreams remain in their original sequence. Competition-to-Advancement evidence and the private portfolio projection are implemented with CI-verified ownership boundaries. Build now has an authenticated, persisted independent-review workflow with consent-scoped artifact snapshots; secure object upload/download, lifecycle controls and complete review-to-profile integration remain. Unified profile still requires granular sharing controls and export/deletion. Contextual Coach still requires real owner-authorized context, provenance, evaluation, consent/retention and approval-before-mutation. Community still requires discussions, moderation, reporting, peer feedback and collaboration workflows. No workstream is marked complete solely because its initial foundation exists.
+The six accepted workstreams remain in their original sequence. Competition-to-Advancement evidence and private portfolio projections are implemented with ownership boundaries. Build has persisted independent review with consent-scoped snapshots; private attachment storage/lifecycle and complete review-to-profile integration remain. Coach now has four modes, one-message consent-scoped Advancement/Learning/Build context and no-write boundaries; durable conversations, citations, evaluation and provider production configuration remain. The bounded AI Workforce has Research, Creation and Review work items, owner-scoped persistence, idempotency, per-user rate limits, usage provenance and explicit accept/dismiss decisions; it is synchronous and has no autonomous external actions, queue, retry or in-flight cancellation yet. Community has member/private discussions, moderated replies, reports, moderation actions and account lifecycle coverage; notifications, DMs, artifact sharing and richer collaboration remain. No workstream is complete until its consolidated browser acceptance and remaining release gates pass.
 
 
 ### 32.41 — Independent artifact review domain foundation
@@ -3944,3 +3944,44 @@ Verification on the same `main` head:
 - Quality Gate run [47423562423](https://github.com/maxxmitchy/quizare/actions/runs/47423562423) passed both frontend/rules/browser-domain checks and trusted API typecheck/tests/build.
 
 This verifies the access-isolation increment and the combined learner-delivery/editorial regression suite on `fdacd9e`. It does not close Workstream 4: the additional course catalogue still needs real independent review and publication, and responsive browser coverage must be extended to the author/reviewer/publisher workflows before final sign-off.
+
+
+---
+
+## 32.58 Functional Coach and bounded AI Workforce — implementation checkpoint
+
+**Coach**
+- The authenticated route supports Ask, Plan, Learn and Review.
+- Context permissions for Advancement, Learning and Build are opt-in per message and reset after submission.
+- Context is resolved server-side from the authenticated user's domain stores. The browser cannot submit arbitrary UIDs or document references.
+- The provider is backend-only, HTTPS-only, bounded by message/output limits, timeout and per-user rate limits.
+- No write tools are exposed. Coach proposes and explains; it does not mutate Advancement, Learning, Build or official Quizare records.
+- Missing provider credentials/model configuration produces an explicit unavailable state.
+- Conversation history is not persisted in this first slice. No web browsing, retrieval citations or formal answer evaluation is claimed.
+
+**AI Workforce**
+- Research, Creation and Review are task types in one persisted work-item system.
+- Work items are owner-scoped and record input, selected context, provider/model, usage, status, output, errors and owner approval.
+- Requests use an idempotency key; repeated requests cannot silently create duplicate work items.
+- Per-user request limits are enforced. The provider is unavailable unless backend credentials are configured.
+- Generated outputs remain private drafts pending explicit owner acceptance or dismissal. Acceptance does not publish or trigger an external action.
+- Research analyses supplied source material only; it does not browse or invent citations.
+- The current execution is synchronous. Durable queues, in-flight cancellation, automatic retries, cost estimates and background workers remain future work.
+- Account export schema 9 includes allowlisted work-item content and provenance; deletion preflight inventories upshift_ai_work_items.
+
+## 32.59 Community and collaboration — first moderated release slice
+
+- Authenticated members can create private drafts or member-visible discussions.
+- Member-visible posts enter pending_review; replies also require moderation before they appear to other members.
+- The feed and comment projections exclude account UIDs and moderator-private data.
+- Members can report posts or replies. Moderators can approve, hide, restore, dismiss reports or take an action that atomically hides the reported target.
+- Authors can withdraw their own discussions and replies.
+- Moderator actions are recorded in an append-only moderation event collection. Local role bootstrap supports a separate MODERATOR identity.
+- Community comments are informal peer exchange, not independent professional verification. Build's reviewer workflow remains the source of attributable independent artifact assessment.
+- Direct messages, push/email notifications, public anonymous posting, artifact attachments and richer collaboration integrations are not included in this first slice.
+
+Account export schema 10 includes owner-authored discussions/replies, reports filed and moderation events authored using field allowlists. Moderator UIDs are excluded from other members' export projections. Deletion preflight inventories all four Community collections and treats published member content as shared content requiring review. Account export delivery and account deletion execution remain disabled pending the global lifecycle gates.
+
+## 32.60 Current verification checkpoint
+
+Main includes the Coach, AI Workforce, Community backend/UI, account export/deletion inventory and responsive acceptance tests. Quality Gate is required on the latest head; the full Playwright run is the final verification for this increment. Do not mark the six workstreams complete until the latest full CI result and the consolidated manual browser acceptance have both passed.

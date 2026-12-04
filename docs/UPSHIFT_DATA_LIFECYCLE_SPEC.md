@@ -573,3 +573,21 @@ Editorial workflows, authored/reviewed versions and actor audit events are inclu
 ### 11.22 Learner progress pins immutable editorial content versions — account export schema 8
 
 When a learner starts an editorial lesson, the owner-scoped progress record stores the course ID, exact content version and content hash. Subsequent lesson reads, slide updates, completion and feedback resolve the original immutable version rather than silently switching the learner to a newer publication. The published-course pointer may advance only after a new version passes independent review and separate publication. Existing lesson IDs cannot be removed from a published course revision, preserving historical progress addressability. The version-pinning fields are included in account export schema version 8. Static built-in courses retain their existing progress representation.
+
+
+### 11.23 AI Workforce work-item lifecycle — account export schema 9
+
+AI work items are stored in upshift_ai_work_items, scoped by ownerUid. The record contains the bounded task type/objective/source material, explicitly selected context categories, lifecycle status, provider/model metadata, token usage, generated output, error classification and the owner's approval/dismissal decision. Idempotency hashes are internal implementation metadata and are not exported. The account export projection includes only the allowlisted user-owned task fields; no provider credentials or internal idempotency hash is exposed. Deletion preflight enumerates the collection by ownerUid and requires a known count. Work-item acceptance records the user's decision only; it does not authorise an external action. Account deletion execution remains disabled.
+
+### 11.24 Community discussions, moderation and account export schema 10
+
+Community data is stored in four server-only collections:
+
+- upshift_community_posts — authored discussions and private drafts, owned by ownerUid.
+- upshift_community_comments — authored replies, owned by ownerUid.
+- upshift_community_reports — reports filed by reporterUid.
+- upshift_community_moderation_events — moderation actions authored by actorUid.
+
+Member-visible posts and replies require moderation before publication. Private drafts are visible only to their owner. The member feed and comment projections exclude owner UIDs and moderator-private decision fields. Moderators can approve, hide and restore content; resolving a report as action-taken hides the reported target in the same Firestore transaction that resolves the report. Owners can withdraw their own discussions and replies.
+
+Account export schema 10 includes authored posts/replies, reports filed and moderation events authored through explicit field allowlists. Moderator UIDs are not copied into another member's export projection. Deletion preflight enumerates all four collections with the authoritative owner field. Published member-visible posts and replies contribute to the unresolved shared-content review count; reports and moderation events are still inventoried so they cannot be silently omitted. Account deletion execution remains disabled pending retention, legal-hold, processor and full saga gates.

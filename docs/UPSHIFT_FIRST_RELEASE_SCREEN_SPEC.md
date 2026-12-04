@@ -590,3 +590,12 @@ The first release is accepted only when:
 - [ ] Pharmacy examples are configurable content, not hard-coded core architecture.
 - [ ] Data minimisation and deletion/export are included from the start.
 - [ ] Typography, density and responsive behaviour are comfortable on mobile.
+
+
+## 13. First-release implementation boundaries: Coach, AI Workforce and Community
+
+The current first functional Coach release provides Ask, Plan, Learn and Review. Advancement, Learning and Build context are optional per message, off by default and reset after submission. Conversation history is session-only. If the backend provider is not configured, the interface must show an unavailable state; it must never fabricate an answer.
+
+The initial AI Workforce provides Research, Creation and Review as bounded task types. Work items are owner-scoped, idempotent, rate-limited and persisted with usage/model provenance. Generated output remains a private draft until the owner accepts or dismisses it. Acceptance does not publish, send messages, make purchases, change permissions or mutate official assessment records. This first slice is synchronous and does not yet provide background queues, in-flight cancellation or automatic retry. Research uses supplied material only and does not claim web research or citations.
+
+The Community first release supports authenticated member discussions, owner-only private drafts, moderated member posts/replies, member reporting, moderator approve/hide/restore and owner withdrawal. Taking action on a report hides the target atomically. Community posts/replies are informal peer exchange; they are not independent verification or credentials. Build's separate reviewer workflow remains the source of attributable independent artifact assessment. Direct messaging, push/email notifications, artifact attachments and anonymous public posting are out of scope for this slice.

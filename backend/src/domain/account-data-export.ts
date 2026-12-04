@@ -448,13 +448,13 @@ export function buildAccountDataExport(
       community: {
         postsOwned: project(uid, source.communityPostsOwned, "ownerUid", [
           "authorHandle", "authorDisplayName", "title", "body", "visibility", "tags", "status", "createdAtMs", "updatedAtMs", "moderation",
-        ], { moderation: ["actorUid", "action", "reason", "decidedAtMs"] }),
+        ], { moderation: ["action", "reason", "decidedAtMs"] }),
         commentsAuthored: project(uid, source.communityCommentsAuthored, "ownerUid", [
           "postId", "authorHandle", "authorDisplayName", "body", "status", "createdAtMs", "updatedAtMs", "moderation",
         ], { moderation: ["actorUid", "action", "reason", "decidedAtMs"] }),
         reportsFiled: project(uid, source.communityReportsFiled, "reporterUid", [
           "targetType", "targetId", "postId", "reason", "details", "status", "createdAtMs", "updatedAtMs", "resolution",
-        ], { resolution: ["actorUid", "decision", "note", "decidedAtMs"] }),
+        ], { resolution: ["decision", "note", "decidedAtMs"] }),
         moderationEventsAuthored: project(uid, source.communityModerationEventsAuthored, "actorUid", [
           "targetType", "targetId", "postId", "action", "reason", "createdAtMs",
         ]),
