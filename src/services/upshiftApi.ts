@@ -48,6 +48,17 @@ async function request<T>(path: string, init: RequestInit = {}, retryTransient =
   return payload as T;
 }
 
+export type CoachMode = "ask" | "plan" | "learn" | "review";
+export interface CoachContextConsent { advancement: boolean; learning: boolean; build: boolean; }
+export interface CoachReply {
+  reply: string; mode: CoachMode; model: string;
+  usage: { inputTokens: number | null; outputTokens: number | null };
+  contextIncluded: CoachContextConsent; persisted: false; actionsExecuted: false;
+}
+export async function sendCoachMessage(mode: CoachMode, message: string, context: CoachContextConsent): Promise<CoachReply> {
+  return request<CoachReply>("/v1/coach/respond", { method: "POST", body: JSON.stringify({ mode, message, context }) });
+}
+
 export interface AdvancementProfile {
   uid: string;
   professionalIdentity: { profession?: string; role?: string; industry?: string; experienceLevel?: string };
