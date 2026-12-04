@@ -3902,3 +3902,12 @@ Remaining release blockers: version-aware published-course delivery in the learn
 Editorially published courses are now included in the authenticated learning catalog, course detail, learner path and recommendation inputs. The learner store resolves the current published snapshot for new starts and records the exact course version and content hash on editorial lesson progress. Existing in-progress or completed editorial lessons continue to resolve their original immutable version after a later publication. Lesson removal from a published revision is blocked, and lesson IDs must be unique across the built-in and editorial catalogues. Account export schema 8 includes the pinned course/version/hash fields.
 
 This integration still requires emulator tests proving the publish/revision learner journeys and a full desktop/tablet/mobile browser pass before Workstream 4 can be considered verified.
+
+
+### 32.55 Editorial revision rejection and three-party publication boundary — 4 December 2026
+
+**Status: emulator integration coverage added on `main`; verification pending.**
+
+Added a dedicated emulator journey for the changes-requested path. It verifies that a rejected submission remains an immutable version snapshot, the assigned editor creates and submits version 2, the original version retains its rejected status and original content hash, and the approved revision is the version ultimately published. It also verifies that the author and reviewer cannot publish, and that a distinct ADMIN publisher can.
+
+The earlier full CI run passed on `17078b17b8a035363d7c738114243413796458c5`, including the complete Playwright responsive browser job. That result predates this new test and does not verify this increment. The test is committed on `main` as `8ba6c3cfe3a978870ad1d13816e1c5277f3957f5`; GitHub has not yet reported a workflow run or check runs for this commit. Keep Workstream 4 open until the new emulator test, full CI, and responsive browser suite pass on the updated `main` head.
