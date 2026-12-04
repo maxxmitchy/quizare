@@ -191,7 +191,7 @@ export const EDITORIAL_COURSE_TEMPLATES: readonly EditorialCourseInput[] = [
         ]
       }
     ]
-  }
+  },
   {
     id: "run-a-safe-and-reliable-community-pharmacy",
     title: "Run a safe and reliable community pharmacy",
