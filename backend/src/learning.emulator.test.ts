@@ -301,6 +301,7 @@ test("published editorial versions reach learners while existing progress remain
   const publisher = await createActor("editorial_publisher");
   const learner = await createActor("editorial_learner");
   const newLearner = await createActor("editorial_new_learner");
+  const unrelatedEditor = await createActor("editorial_unrelated_editor");
   await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ["REVIEWER"], admin: false });
   reviewer.token = await signIn(reviewer.email, reviewer.password);
   await adminAuth.setCustomUserClaims(publisher.uid, { roles: ["ADMIN"], admin: false });
@@ -339,20 +340,40 @@ test("published editorial versions reach learners while existing progress remain
     assert.equal(created.status, 201);
     assert.equal(created.body.workflow.status, "draft");
 
+    const unrelatedList = await request(app).get("/v1/learn/editorial/workflows").set(auth(unrelatedEditor));
+    assert.equal(unrelatedList.status, 200);
+    assert.equal(unrelatedList.body.workflows.some((item: { courseId: string }) => item.courseId === courseId), false);
+    assert.equal((await request(app).get("/v1/learn/editorial/workflows/" + courseId).set(auth(unrelatedEditor))).status, 404);
+    assert.equal((await request(app).get("/v1/learn/editorial/workflows/" + courseId).set(auth(reviewer))).status, 404);
+
     const submitted = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/submit").set(auth(author)).send({});
     assert.equal(submitted.status, 201);
     assert.equal(submitted.body.version.version, 1);
     assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/review").set(auth(author)).send({ decision: "approve", note: "Self review is not allowed." })).status, 403);
 
+    const reviewAccess = await request(app).get("/v1/learn/editorial/workflows/" + courseId).set(auth(reviewer));
+    assert.equal(reviewAccess.status, 200);
+    assert.equal(reviewAccess.body.workflow.status, "in_review");
+    assert.equal("editorUid" in reviewAccess.body.workflow, false);
+    assert.equal("authorUid" in reviewAccess.body.version, false);
+    assert.equal(JSON.stringify(reviewAccess.body).includes(author.uid), false);
+
     const approved = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/review")
       .set(auth(reviewer)).send({ decision: "approve", note: "Sources, objectives and lesson structure reviewed." });
     assert.equal(approved.status, 200);
     assert.equal(approved.body.workflow.status, "approved");
+    assert.equal((await request(app).get("/v1/learn/editorial/workflows/" + courseId).set(auth(reviewer))).status, 404);
+    const publisherAccess = await request(app).get("/v1/learn/editorial/workflows/" + courseId).set(auth(publisher));
+    assert.equal(publisherAccess.status, 200);
+    assert.equal(publisherAccess.body.workflow.status, "approved");
+    assert.equal(publisherAccess.body.version.content.title, course.title);
     assert.equal((await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/publish").set(auth(reviewer)).send({})).status, 403);
 
     const published = await request(app).post("/v1/learn/editorial/workflows/" + courseId + "/publish").set(auth(publisher)).send({});
     assert.equal(published.status, 200);
     assert.equal(published.body.workflow.status, "published");
+    assert.equal((await request(app).get("/v1/learn/editorial/workflows/" + courseId).set(auth(reviewer))).status, 404);
+    assert.equal((await request(app).get("/v1/learn/editorial/workflows/" + courseId).set(auth(unrelatedEditor))).status, 404);
 
     const firstCatalog = await request(app).get("/v1/learn/catalog").set(auth(learner));
     assert.equal(firstCatalog.status, 200);
