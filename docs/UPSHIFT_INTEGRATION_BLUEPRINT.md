@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.44  
+**Version:** 1.8.45  
 **Prepared:** 3 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -3906,11 +3906,11 @@ This integration still requires emulator tests proving the publish/revision lear
 
 ### 32.55 Editorial revision rejection and three-party publication boundary — 4 December 2026
 
-**Status: emulator integration coverage added on `main`; verification pending.**
+**Status: emulator integration coverage verified on `main`; full CI and Quality Gate passed.**
 
 Added a dedicated emulator journey for the changes-requested path. It verifies that a rejected submission remains an immutable version snapshot, the assigned editor creates and submits version 2, the original version retains its rejected status and original content hash, and the approved revision is the version ultimately published. It also verifies that the author and reviewer cannot publish, and that a distinct ADMIN publisher can.
 
-The earlier full CI run passed on `17078b17b8a035363d7c738114243413796458c5`, including the complete Playwright responsive browser job. That result predates this new test and does not verify this increment. The test is committed on `main` as `8ba6c3cfe3a978870ad1d13816e1c5277f3957f5`; GitHub has not yet reported a workflow run or check runs for this commit. Keep Workstream 4 open until the new emulator test, full CI, and responsive browser suite pass on the updated `main` head.
+The test is committed on `main` as `8ba6c3cfe3a978870ad1d13816e1c5277f3957f5`. Its follow-on verification is recorded in section 32.56.
 
 
 
@@ -3923,3 +3923,24 @@ The changes-requested revision journey and three-party publication boundary are 
 The follow-on documentation commit `e769cf98097434433289acd44b04b9a401affdcd` triggered both required workflows. Full CI run [47237411567](https://github.com/maxxmitchy/quizare/actions/runs/47237411567) passed both the TypeScript/unit/security/build job and the Playwright responsive browser job. Quality Gate run [47237411769](https://github.com/maxxmitchy/quizare/actions/runs/47237411769) passed both frontend/rules/browser-domain checks and trusted API typecheck/tests/build.
 
 This closes the verification gap for the revision rejection, immutable snapshot and three-party publication boundary. It does not close Workstream 4. Remaining editorial release work includes adding further reviewed course content through the real author/reviewer/publisher workflow, checking any remaining role and ownership edge cases, and retaining full responsive browser coverage as the catalogue and authoring experience expand.
+
+
+
+### 32.57 Editorial access isolation and current-head verification — 4 December 2026
+
+**Status: access-boundary emulator coverage and both required CI workflows passed on `fdacd9ea015ed2254e4cb83b20bf2d20c463bc61`.**
+
+The editorial learner-delivery emulator journey now also proves workflow confidentiality and role separation across the full lifecycle:
+
+- An unrelated editor cannot see another author's workflow in their own workflow list and receives a non-enumerating 404 when requesting that draft.
+- A reviewer cannot inspect a draft before submission; after submission, the reviewer can inspect the exact submitted version snapshot.
+- Reviewer-facing data omits editor/author identity fields and does not expose the author's UID.
+- After approval, the reviewer loses access to the workflow detail; the publisher can access the approved snapshot.
+- A reviewer cannot publish (403). After publication, the reviewer and unrelated editor cannot access the workflow detail.
+- The learner delivery assertions continue to verify published-version delivery and preservation of the original version for learners already in progress.
+
+Verification on the same `main` head:
+- Full CI run [47423562348](https://github.com/maxxmitchy/quizare/actions/runs/47423562348) passed both the TypeScript/unit/security/build job and the Playwright responsive browser job.
+- Quality Gate run [47423562423](https://github.com/maxxmitchy/quizare/actions/runs/47423562423) passed both frontend/rules/browser-domain checks and trusted API typecheck/tests/build.
+
+This verifies the access-isolation increment and the combined learner-delivery/editorial regression suite on `fdacd9e`. It does not close Workstream 4: the additional course catalogue still needs real independent review and publication, and responsive browser coverage must be extended to the author/reviewer/publisher workflows before final sign-off.
