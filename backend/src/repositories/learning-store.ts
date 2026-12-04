@@ -141,15 +141,46 @@ export class LearningStore {
     return editorialCourseToLearningCourse(data.content, data.version as number);
   }
 
-  private async getVersionCourse(courseId: string, version: number, expectedHash?: string): Promise<LearningCourse> {
+  private async loadVersionContent(courseId: string, version: number, expectedHash?: string): Promise<{
+    course: LearningCourse;
+    lessonsById: Map<string, LearningLesson>;
+  }> {
     const snapshot = await this.db.collection(VERSION_COLLECTION).doc(versionId(courseId, version)).get();
     if (!snapshot.exists) throw new LearningStoreError("The lesson's original content version is unavailable.", "LEARNING_CONTENT_VERSION_MISSING", 503);
     const data = snapshot.data()!;
     if (data.courseId !== courseId || data.version !== version || typeof data.contentHash !== "string" ||
-        (expectedHash && data.contentHash !== expectedHash) || !isRecord(data.content) || hashEditorialContent(data.content as never) !== data.contentHash) {
+        (expectedHash && data.contentHash !== expectedHash) || !isRecord(data.content) ||
+        hashEditorialContent(data.content as never) !== data.contentHash || !Array.isArray(data.content.lessons)) {
       throw new LearningStoreError("The lesson's original content version failed its integrity check.", "LEARNING_CONTENT_VERSION_INVALID", 503);
     }
-    return editorialCourseToLearningCourse(data.content, version);
+    const course = editorialCourseToLearningCourse(data.content, version);
+    const lessonsById = new Map<string, LearningLesson>();
+    for (const raw of data.content.lessons) {
+      const lesson = editorialLessonToLearningLesson(raw);
+      if (!lesson || lessonsById.has(lesson.id)) throw new LearningStoreError("The immutable course version contains invalid or duplicate lessons.", "LEARNING_CONTENT_VERSION_INVALID", 503);
+      lessonsById.set(lesson.id, lesson);
+    }
+    return { course, lessonsById };
+  }
+
+  private async loadPublishedContent(course: LearningCourse): Promise<{
+    lessonsById: Map<string, LearningLesson>;
+    contentHash: string;
+  }> {
+    const snapshot = await this.db.collection(PUBLISHED_COLLECTION).doc(course.id).get();
+    const data = snapshot.data();
+    if (!snapshot.exists || !data || data.courseId !== course.id || data.version !== course.version ||
+        typeof data.contentHash !== "string" || !isRecord(data.content) ||
+        hashEditorialContent(data.content as never) !== data.contentHash || !Array.isArray(data.content.lessons)) {
+      throw new LearningStoreError("The published course changed while its lessons were being resolved. Retry the request.", "LEARNING_CONTENT_CHANGED", 409);
+    }
+    const lessonsById = new Map<string, LearningLesson>();
+    for (const raw of data.content.lessons) {
+      const lesson = editorialLessonToLearningLesson(raw);
+      if (!lesson || lessonsById.has(lesson.id)) throw new LearningStoreError("The published course contains invalid or duplicate lessons.", "LEARNING_CONTENT_INVALID", 503);
+      lessonsById.set(lesson.id, lesson);
+    }
+    return { lessonsById, contentHash: data.contentHash };
   }
 
   private async getLessonContext(lessonId: string, uid?: string): Promise<LessonContext | null> {
@@ -158,49 +189,37 @@ export class LearningStore {
       if (progress.exists) {
         const data = progress.data()!;
         if (data.courseId !== undefined || data.contentVersion !== undefined || data.contentHash !== undefined) {
-          if (typeof data.courseId !== "string" || typeof data.contentVersion !== "number" || !Number.isSafeInteger(data.contentVersion) || typeof data.contentHash !== "string") {
+          if (typeof data.courseId !== "string" || typeof data.contentVersion !== "number" ||
+              !Number.isSafeInteger(data.contentVersion) || typeof data.contentHash !== "string") {
             throw new LearningStoreError("Learning progress has incomplete editorial version provenance.", "LEARNING_PROGRESS_INCONSISTENT", 503);
           }
-          const course = await this.getVersionCourse(data.courseId, data.contentVersion as number,
-            typeof data.contentHash === "string" ? data.contentHash : undefined);
-          const lesson = course.modules.some((module) => module.lessonIds.includes(lessonId))
-            ? await this.getLessonFromCourseVersion(course, lessonId) : null;
-          if (!lesson) throw new LearningStoreError("The lesson is missing from its pinned content version.", "LEARNING_CONTENT_VERSION_INVALID", 503);
-          const context = this.contextFor(course, lesson, true, typeof data.contentHash === "string" ? data.contentHash : null);
+          const pinned = await this.loadVersionContent(data.courseId, data.contentVersion, data.contentHash);
+          const lesson = pinned.lessonsById.get(lessonId);
+          if (!lesson || !pinned.course.modules.some((module) => module.lessonIds.includes(lessonId))) {
+            throw new LearningStoreError("The lesson is missing from its pinned content version.", "LEARNING_CONTENT_VERSION_INVALID", 503);
+          }
+          const context = this.contextFor(pinned.course, lesson, true, data.contentHash);
           const courses = await this.getPublishedCourses();
-          return { ...context, prerequisiteLessonIds: await this.getPrerequisiteLessonIds(course, courses) };
+          return { ...context, prerequisiteLessonIds: await this.getPrerequisiteLessonIds(pinned.course, courses) };
         }
       }
     }
     const courses = await this.getPublishedCourses();
     const course = courses.find((item) => item.modules.some((module) => module.lessonIds.includes(lessonId)));
     if (!course) return null;
-    const lesson = await this.getLessonFromCourse(course, lessonId);
-    if (!lesson) return null;
     const editorial = !UPSHIFT_COURSES.some((item) => item.id === course.id);
+    let lesson: LearningLesson | null = null;
     let contentHash: string | null = null;
     if (editorial) {
-      const published = await this.db.collection(PUBLISHED_COLLECTION).doc(course.id).get();
-      if (published.data()?.version !== course.version || typeof published.data()?.contentHash !== "string" || hashEditorialContent(published.data()!.content as never) !== published.data()!.contentHash) {
-        throw new LearningStoreError("The published course changed while its lesson was being resolved. Retry the request.", "LEARNING_CONTENT_CHANGED", 409);
-      }
-      contentHash = published.data()!.contentHash as string;
+      const published = await this.loadPublishedContent(course);
+      lesson = published.lessonsById.get(lessonId) ?? null;
+      contentHash = published.contentHash;
+    } else {
+      lesson = UPSHIFT_LESSONS.find((item) => item.id === lessonId) ?? null;
     }
+    if (!lesson) return null;
     const context = this.contextFor(course, lesson, editorial, contentHash);
     return { ...context, prerequisiteLessonIds: await this.getPrerequisiteLessonIds(course, courses) };
-  }
-
-  private async getLessonFromCourse(course: LearningCourse, lessonId: string): Promise<LearningLesson | null> {
-    if (UPSHIFT_COURSES.some((item) => item.id === course.id)) {
-      return UPSHIFT_LESSONS.find((lesson) => lesson.id === lessonId) ?? null;
-    }
-    const snapshot = await this.db.collection(PUBLISHED_COLLECTION).doc(course.id).get();
-    const data = snapshot.data();
-    if (!data || data.version !== course.version || data.courseId !== course.id || !isRecord(data.content) || typeof data.contentHash !== "string" || hashEditorialContent(data.content as never) !== data.contentHash || !Array.isArray(data.content.lessons)) {
-      throw new LearningStoreError("The published course changed while its lesson was being resolved. Retry the request.", "LEARNING_CONTENT_CHANGED", 409);
-    }
-    const raw = data.content.lessons.find((item: unknown) => isRecord(item) && item.id === lessonId);
-    return editorialLessonToLearningLesson(raw);
   }
 
   private contextFor(course: LearningCourse, lesson: LearningLesson, editorial: boolean, contentHash: string | null): LessonContext {
@@ -250,14 +269,22 @@ export class LearningStore {
     const records: LearningProgressRecord[] = [];
     const lessonsById = new Map<string, LearningLesson>();
     for (const course of courses) {
-      for (const module of course.modules) {
-        for (const lessonId of module.lessonIds) {
-          const lesson = await this.getLessonFromCourse(course, lessonId);
+      if (UPSHIFT_COURSES.some((item) => item.id === course.id)) {
+        for (const lessonId of course.modules.flatMap((module) => module.lessonIds)) {
+          const lesson = UPSHIFT_LESSONS.find((item) => item.id === lessonId);
+          if (!lesson) throw new LearningStoreError("A built-in course references missing lesson content.", "LEARNING_CONTENT_INVALID", 503);
+          lessonsById.set(lessonId, lesson);
+        }
+      } else {
+        const published = await this.loadPublishedContent(course);
+        for (const lessonId of course.modules.flatMap((module) => module.lessonIds)) {
+          const lesson = published.lessonsById.get(lessonId);
           if (!lesson) throw new LearningStoreError("A published course references missing lesson content.", "LEARNING_CONTENT_INVALID", 503);
           lessonsById.set(lessonId, lesson);
         }
       }
     }
+    const pinnedVersions = new Map<string, Map<string, LearningLesson>>();
     for (const doc of snapshot.docs) {
       const data = doc.data() as Partial<LearningProgressRecord>;
       const validStatus = data.status === "in_progress" || data.status === "completed";
@@ -273,8 +300,14 @@ export class LearningStore {
             !Number.isSafeInteger(data.contentVersion) || typeof data.contentHash !== "string") {
           throw new LearningStoreError("Learning progress has incomplete editorial version provenance.", "LEARNING_PROGRESS_INCONSISTENT", 503);
         }
-        const pinnedCourse = await this.getVersionCourse(data.courseId, data.contentVersion, data.contentHash);
-        const pinnedLesson = await this.getLessonFromCourseVersion(pinnedCourse, data.lessonId);
+        const key = versionId(data.courseId, data.contentVersion);
+        let versionLessons = pinnedVersions.get(key);
+        if (!versionLessons) {
+          const pinned = await this.loadVersionContent(data.courseId, data.contentVersion, data.contentHash);
+          versionLessons = pinned.lessonsById;
+          pinnedVersions.set(key, versionLessons);
+        }
+        const pinnedLesson = versionLessons.get(data.lessonId);
         if (!pinnedLesson) throw new LearningStoreError("A learner's pinned lesson is missing from its original version.", "LEARNING_CONTENT_VERSION_INVALID", 503);
         lessonsById.set(data.lessonId, pinnedLesson);
       }
@@ -286,15 +319,6 @@ export class LearningStore {
       records.push(data as LearningProgressRecord);
     }
     return progressProjection([...lessonsById.values()], records);
-  }
-
-  private async getLessonFromCourseVersion(course: LearningCourse, lessonId: string): Promise<LearningLesson | null> {
-    if (UPSHIFT_COURSES.some((item) => item.id === course.id)) return UPSHIFT_LESSONS.find((lesson) => lesson.id === lessonId) ?? null;
-    const snapshot = await this.db.collection(VERSION_COLLECTION).doc(versionId(course.id, course.version)).get();
-    const data = snapshot.data();
-    if (!data || data.version !== course.version || data.courseId !== course.id || !isRecord(data.content) || typeof data.contentHash !== "string" || hashEditorialContent(data.content as never) !== data.contentHash || !Array.isArray(data.content.lessons)) return null;
-    const raw = data.content.lessons.find((item: unknown) => isRecord(item) && item.id === lessonId);
-    return editorialLessonToLearningLesson(raw);
   }
 
   async startLesson(uid: string, lessonId: string): Promise<LearningLessonWithProgress> {
@@ -331,10 +355,11 @@ export class LearningStore {
       tx.create(ref, created);
       return created;
     });
-    const pinned = record.courseId && typeof record.contentVersion === "number" && Number.isSafeInteger(record.contentVersion)
-      ? await this.getVersionCourse(record.courseId, record.contentVersion, record.contentHash)
-      : context.course;
-    const lesson = await this.getLessonFromCourseVersion(pinned, lessonId) ?? context.lesson;
+    let lesson = context.lesson;
+    if (record.courseId && typeof record.contentVersion === "number" && Number.isSafeInteger(record.contentVersion) && typeof record.contentHash === "string") {
+      const pinned = await this.loadVersionContent(record.courseId, record.contentVersion, record.contentHash);
+      lesson = pinned.lessonsById.get(lessonId) ?? context.lesson;
+    }
     return { ...lesson, progress: record.status, startedAtMs: record.startedAtMs, completedAtMs: record.completedAtMs, currentSlideIndex: record.currentSlideIndex ?? 0 };
   }
 
