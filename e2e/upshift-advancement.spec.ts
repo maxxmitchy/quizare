@@ -586,6 +586,26 @@ test("Community discussions, replies, reports and moderator decisions complete e
     await page.getByRole("button", { name: "Approve reply" }).click();
     await signOut();
 
+    const commentReportDetails = "A personal detail appears in this reply and should be removed.";
+    await signIn(page, owner);
+    await navigateCommunity();
+    await page.getByRole("button", { name: "View replies" }).click();
+    await expect(page.getByText(replyBody, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Report reply", exact: true }).click();
+    await page.getByLabel("Reason").last().selectOption("privacy");
+    await page.getByPlaceholder("Describe your concern…").last().fill(commentReportDetails);
+    await page.getByRole("button", { name: "Send report" }).last().click();
+    await expect(page.getByRole("status").filter({ hasText: "Report sent to the moderation team" })).toBeVisible();
+    await signOut();
+
+    await signIn(page, moderator);
+    await navigateCommunity();
+    await expect(page.getByText(commentReportDetails, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Mark action taken" }).click();
+    await expect(page.getByText(commentReportDetails, { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Restore reply" }).click();
+    await signOut();
+
     await signIn(page, member);
     await navigateCommunity();
     await page.getByRole("button", { name: "View replies" }).click();
@@ -602,11 +622,12 @@ test("Community discussions, replies, reports and moderator decisions complete e
     await expect(page.getByText(reportDetails, { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Mark action taken" }).click();
     await expect(page.getByText(reportDetails, { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Restore", exact: true }).click();
     await signOut();
 
     await signIn(page, member);
     await navigateCommunity();
-    await expect(page.getByText(postTitle, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(postTitle, { exact: true })).toBeVisible();
     await expect(page.getByText("Private reflection " + suffix, { exact: true })).toHaveCount(0);
   } finally {
     for (const actor of [owner, member, moderator]) {
