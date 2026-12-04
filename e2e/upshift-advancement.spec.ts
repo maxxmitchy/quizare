@@ -324,3 +324,113 @@ test("an authenticated user can take an opportunity through research, offer, sam
     await deleteApp(adminApp);
   }
 });
+
+test("an artifact owner can invite an independent reviewer and receive version-bound feedback", async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
+  process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+
+  const suffix = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`.replace(/[^a-zA-Z0-9_]/g, "_");
+  const adminApp = initializeApp({ projectId: "demo-quizare" }, `upshift-peer-review-${suffix}`);
+  const adminAuth = getAuth(adminApp);
+  const db = getFirestore(adminApp);
+  const reviewerPage = await browser.newPage();
+  let owner: Actor | null = null;
+  let reviewer: Actor | null = null;
+
+  try {
+    owner = await createActor(adminAuth, db, suffix + "_owner");
+    reviewer = await createActor(adminAuth, db, suffix + "_reviewer");
+
+    await signIn(page, owner);
+    await navigateTo(page, "Build");
+    const workspace = page.getByRole("region", { name: "Turn an idea into evidence." });
+    await expect(workspace.getByRole("heading", { name: "Turn an idea into evidence." })).toBeVisible();
+
+    await workspace.getByLabel("Opportunity title").fill("Independent peer review acceptance test");
+    await workspace.getByLabel("Who has this problem?").fill("Professional service buyers");
+    await workspace.getByLabel("Problem", { exact: true }).fill("A sample deliverable needs an independent quality assessment.");
+    await workspace.getByLabel("Desired outcome").fill("Receive version-bound feedback from another member.");
+    await workspace.getByRole("button", { name: "Save opportunity" }).click();
+    await expect(workspace.getByText("Opportunity saved.", { exact: false })).toBeVisible();
+
+    await workspace.getByRole("button", { name: "Offer", exact: true }).click();
+    await workspace.getByLabel("Buyer problem").fill("The buyer needs a clear and reviewable sample deliverable.");
+    await workspace.getByLabel("Outcome", { exact: true }).fill("A documented assessment of one defined sample.");
+    await workspace.getByLabel("Scope").fill("Review one synthetic demonstration artifact.");
+    await workspace.getByLabel("Method").fill("Inspect the sample against evidence quality and clarity criteria.");
+    await workspace.getByRole("button", { name: "Save new offer version" }).click();
+    await expect(workspace.getByText("Offer version 1 saved", { exact: false })).toBeVisible();
+
+    await workspace.getByRole("button", { name: "Samples & review" }).click();
+    await workspace.getByLabel("Artifact title").fill("Peer review demonstration sample");
+    await workspace.getByLabel("Summary", { exact: true }).fill("A synthetic sample created only to verify independent review.");
+    await workspace.getByLabel("Sample content").fill("DEMONSTRATION ONLY\nThis artifact contains synthetic content and no client or patient information.");
+    await workspace.getByRole("button", { name: "Save private sample" }).click();
+    await expect(workspace.getByText("Sample content saved privately", { exact: false })).toBeVisible();
+
+    await workspace.getByLabel("QUIZARE reviewer handle").fill(`upshift_test_${suffix}_reviewer`);
+    await workspace.getByRole("button", { name: "Find reviewer" }).click();
+    await expect(workspace.getByText("@upshift_test_" + suffix + "_reviewer", { exact: true })).toBeVisible();
+    await workspace.getByRole("checkbox").check();
+    await workspace.getByRole("button", { name: "Invite for 7 days" }).click();
+    await expect(workspace.getByRole("status").filter({ hasText: "seven-day invitation is now available" })).toBeVisible();
+
+    await signIn(reviewerPage, reviewer);
+    await navigateTo(reviewerPage, "Build");
+    const inbox = reviewerPage.getByRole("region", { name: "Independent review invitations" });
+    await expect(inbox.getByRole("heading", { name: "Reviews shared with you" })).toBeVisible();
+    await inbox.getByRole("button", { name: "Accept & review" }).click();
+    await expect(inbox.getByRole("heading", { name: "Peer review demonstration sample" })).toBeVisible();
+    await expect(inbox.getByText(/DEMONSTRATION ONLY/)).toBeVisible();
+    await inbox.getByLabel("Decision").selectOption("accepted");
+    await inbox.getByLabel("Summary").fill("The sample is clearly labelled, uses synthetic content and stays within its stated scope.");
+    await inbox.getByLabel("Criterion").fill("Evidence quality and safe presentation");
+    await inbox.getByLabel("Result").selectOption("pass");
+    await inbox.getByLabel("Notes").fill("No client or patient information is present.");
+    await inbox.getByLabel("Unsupported claims (comma-separated)").fill("None identified");
+    await inbox.getByRole("button", { name: "Submit independent review" }).click();
+    await expect(inbox.getByRole("status").filter({ hasText: "Independent review submitted to the artifact owner." })).toBeVisible();
+
+    await page.reload();
+    await navigateTo(page, "Build");
+    const ownerWorkspace = page.getByRole("region", { name: "Turn an idea into evidence." });
+    await expect(ownerWorkspace.getByRole("heading", { name: "Independent feedback received" })).toBeVisible();
+    await expect(ownerWorkspace.getByText("The sample is clearly labelled, uses synthetic content and stays within its stated scope.")).toBeVisible();
+
+    const assignments = await db.collection("upshift_peer_review_assignments").where("ownerUid", "==", owner.uid).get();
+    const submissions = await db.collection("upshift_peer_review_submissions").where("ownerUid", "==", owner.uid).get();
+    expect(assignments.size).toBe(1);
+    expect(assignments.docs[0]?.data().status).toBe("submitted");
+    expect(assignments.docs[0]?.data().reviewerUid).toBe(reviewer.uid);
+    expect(submissions.size).toBe(1);
+    expect(submissions.docs[0]?.data().provenance).toBe("independent_reviewer");
+    expect(submissions.docs[0]?.data().reviewerUid).toBe(reviewer.uid);
+  } finally {
+    const ownerUid = owner?.uid;
+    const reviewerUid = reviewer?.uid;
+    if (ownerUid) {
+      for (const collection of ["upshift_peer_review_assignments", "upshift_peer_review_submissions"]) {
+        const field = collection === "upshift_peer_review_assignments" ? "ownerUid" : "ownerUid";
+        const rows = await db.collection(collection).where(field, "==", ownerUid).get();
+        const batch = db.batch();
+        rows.docs.forEach((doc) => batch.delete(doc.ref));
+        if (!rows.empty) await batch.commit();
+      }
+      for (const collection of ["upshift_opportunities", "upshift_research_evidence", "upshift_offer_versions", "upshift_sample_artifacts", "upshift_artifact_reviews", "upshift_market_tests", "upshift_market_feedback"]) {
+        const rows = await db.collection(collection).where("uid", "==", ownerUid).get();
+        const batch = db.batch();
+        rows.docs.forEach((doc) => batch.delete(doc.ref));
+        if (!rows.empty) await batch.commit();
+      }
+      await db.collection("users").doc(ownerUid).delete().catch(() => {});
+      await adminAuth.deleteUser(ownerUid).catch(() => {});
+    }
+    if (reviewerUid) {
+      await db.collection("users").doc(reviewerUid).delete().catch(() => {});
+      await adminAuth.deleteUser(reviewerUid).catch(() => {});
+    }
+    await reviewerPage.close().catch(() => {});
+    await deleteApp(adminApp);
+  }
+});
