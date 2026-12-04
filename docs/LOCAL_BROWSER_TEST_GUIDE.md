@@ -28,11 +28,12 @@ The emulator is intentionally disposable. Unless you explicitly configure Fireba
 
 ## 2. Create isolated test identities
 
-Use the browser's sign-up flow to create four accounts with email/password:
+Use the browser's sign-up flow to create five accounts with email/password:
 - one author
 - one independent reviewer
 - one separate publisher
 - one learner
+- one community moderator
 
 Use test-only email addresses. After creating each account, open a second terminal at the repository root and assign its local role:
 
@@ -41,15 +42,16 @@ npm run role:bootstrap:emulator -- author@example.test AUTHOR
 npm run role:bootstrap:emulator -- reviewer@example.test REVIEWER
 npm run role:bootstrap:emulator -- publisher@example.test ADMIN
 npm run role:bootstrap:emulator -- learner@example.test LEARNER
+npm run role:bootstrap:emulator -- moderator@example.test MODERATOR
 ```
 
 Replace the example addresses with the exact addresses you registered. The helper:
 - connects only to `127.0.0.1:9099` and `127.0.0.1:8080`
 - marks the local account's email as verified
-- assigns only the requested local role and keeps author, learner, reviewer and publisher identities separate
+- assigns only the requested local role and keeps author, learner, reviewer, moderator and publisher identities separate
 - removes any service-account or ADC credential variables before initializing the Admin SDK
 
-After assigning each role, sign out and sign back in in the browser so Firebase refreshes the account's custom claims. The learner must use the LEARNER role. It has no authoring, editorial-review or publishing permissions. Keep all four identities separate; do not give the learner the AUTHOR role.
+After assigning each role, sign out and sign back in in the browser so Firebase refreshes the account's custom claims. The learner must use the LEARNER role. It has no authoring, editorial-review or publishing permissions. Keep all five identities separate; do not give the learner the AUTHOR role. The moderator identity is for the Community moderation queue and must not be combined with an author or learner account.
 
 ## 3. Walk through Learning
 
@@ -114,13 +116,43 @@ Use browser DevTools device emulation and inspect the key Learning and Editorial
 
 Check for horizontal overflow, clipped course titles, inaccessible controls, crowded form fields and reviewer/publisher actions falling below the fold. Repeat important screens in light and dark themes.
 
-## 7. Other UPSHIFT surfaces and known local limits
+## 7. Coach, AI Workforce, Build and Community walkthrough
+
+**Personal Coach**
+1. Sign in and open Coach. Inspect Ask, Plan, Learn and Review.
+2. Confirm Advancement, Learning and Build context permissions are off by default. Enable one, send a message and confirm the permission resets.
+3. If no backend model key is configured, confirm the UI reports an unavailable provider rather than fabricating a response.
+4. To test live generation, configure the backend-only `COACH_MODEL_API_KEY`, `COACH_MODEL_NAME` and approved HTTPS base URL in your ignored local backend environment, then restart the server. Never use production credentials in the emulator.
+
+**AI Workforce**
+1. Open the AI Workforce panel below Coach. Exercise Research, Creation and Review with synthetic source material.
+2. Inspect the persisted work item, model and token usage. Confirm workspace context is optional and off by default.
+3. Accept one draft and dismiss another. Acceptance records your decision only; it does not publish, send, purchase or update another domain.
+4. Research analyses only the material supplied in this release; it does not browse the web or invent citations.
+
+**Build and independent peer review**
+1. Sign in as the author and create a private sample in Build.
+2. Invite the separate learner account using its member handle and explicitly consent to sharing the selected snapshot.
+3. Sign in as the learner, accept the invitation and submit an assessment.
+4. Return as the owner and confirm the feedback is marked as independent-review provenance. Private attachments and other workspace records remain excluded.
+
+**Community and moderation**
+1. Sign in as a member and create a private draft. Confirm it is visible only to its owner.
+2. Create a member-visible discussion. Confirm it remains pending and is not in the feed.
+3. Sign in as the moderator and approve it. Sign in as another member and confirm it appears.
+4. Submit a reply; confirm it also requires moderation. Approve it as the moderator.
+5. Report the discussion and use the moderator queue to take action. Confirm the content is hidden from the member feed.
+6. Restore hidden content from the moderator queue when the review outcome permits it.
+
+Community discussion and comments are informal peer exchange, not independent professional verification. Use Build's separate reviewer workflow when an artifact needs an attributable independent assessment.
+
+## 8. Other UPSHIFT surfaces and known local limits
 
 You can also inspect the existing Build workspace, opportunity flows, portfolio sharing controls and public profile projection in the same local app. Use test-only content and accounts.
 
 The local launcher does not start Cloudflare R2, Firebase Storage or ClamAV. Private artifact uploads are designed to fail closed until a malware scanner is configured; do not treat a local upload failure as a browser regression. Real payment and payout flows are not enabled for this manual review.
 
-## 8. Automated regression runs
+## 9. Automated regression runs
 
 Stop the manual `dev:emulator` session before running the automated browser suite, because both use the same emulator and app ports.
 

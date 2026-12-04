@@ -1,14 +1,14 @@
 import { initializeQuizareAdmin } from "../src/firebase-init.js";
 
-type LocalRole = "AUTHOR" | "LEARNER" | "REVIEWER" | "ADMIN";
+type LocalRole = "AUTHOR" | "LEARNER" | "REVIEWER" | "MODERATOR" | "ADMIN";
 
 const email = process.argv[2]?.trim().toLowerCase();
 const role = process.argv[3]?.trim().toUpperCase() as LocalRole | undefined;
 
 if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
-    !role || !["AUTHOR", "LEARNER", "REVIEWER", "ADMIN"].includes(role)) {
+    !role || !["AUTHOR", "LEARNER", "REVIEWER", "MODERATOR", "ADMIN"].includes(role)) {
   throw new Error(
-    "Usage: npm run role:bootstrap:emulator -- <existing-local-account-email> <AUTHOR|LEARNER|REVIEWER|ADMIN>",
+    "Usage: npm run role:bootstrap:emulator -- <existing-local-account-email> <AUTHOR|LEARNER|REVIEWER|MODERATOR|ADMIN>",
   );
 }
 
@@ -40,9 +40,9 @@ const existingRoles = Array.isArray(existingClaims.roles)
   ? existingClaims.roles.filter((value): value is string => typeof value === "string")
   : [];
 // Keep local test identities least-privileged and mutually exclusive across
-// author, learner, reviewer and publisher roles.
+// author, learner, reviewer, moderator and publisher roles.
 const unrelatedRoles = existingRoles.filter((value) =>
-  !["AUTHOR", "LEARNER", "REVIEWER", "ADMIN"].includes(value),
+  !["AUTHOR", "LEARNER", "REVIEWER", "MODERATOR", "ADMIN"].includes(value),
 );
 const roles = [...unrelatedRoles, role];
 
