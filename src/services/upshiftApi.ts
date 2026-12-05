@@ -50,14 +50,7 @@ async function request<T>(path: string, init: RequestInit = {}, retryTransient =
 
 export type CoachMode = "ask" | "plan" | "learn" | "review";
 export interface CoachContextConsent { advancement: boolean; learning: boolean; build: boolean; }
-export interface CoachReply {
-  reply: string; mode: CoachMode; model: string;
-  usage: { inputTokens: number | null; outputTokens: number | null };
-  contextIncluded: CoachContextConsent; persisted: false; actionsExecuted: false;
-}
-export async function sendCoachMessage(mode: CoachMode, message: string, context: CoachContextConsent): Promise<CoachReply> {
-  return request<CoachReply>("/v1/coach/respond", { method: "POST", body: JSON.stringify({ mode, message, context }) });
-}
+export interface CoachUsage { inputTokens: number | null; outputTokens: number | null; }
 
 export interface CoachConversationMessage {
   id: string;
@@ -89,7 +82,7 @@ export async function createCoachConversation(title = "New conversation"): Promi
 }
 export async function sendCoachConversationMessage(
   id: string, mode: CoachMode, message: string, context: CoachContextConsent,
-): Promise<{ conversation: CoachConversation; reply: string; mode: CoachMode; model: string; usage: CoachReply["usage"]; contextIncluded: CoachContextConsent; persisted: true; actionsExecuted: false }> {
+): Promise<{ conversation: CoachConversation; reply: string; mode: CoachMode; model: string; usage: CoachUsage; contextIncluded: CoachContextConsent; persisted: true; actionsExecuted: false }> {
   return request<{ conversation: CoachConversation; reply: string; mode: CoachMode; model: string; usage: CoachReply["usage"]; contextIncluded: CoachContextConsent; persisted: true; actionsExecuted: false }>(`/v1/coach/conversations/${encodeURIComponent(id)}/messages`, {
     method: "POST", body: JSON.stringify({ mode, message, context }),
   });
