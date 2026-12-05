@@ -8,7 +8,7 @@ import { LearningStore } from "../repositories/learning-store.js";
 import { OpportunityStore } from "../repositories/opportunity-store.js";
 import { CoachModelProviderError, createCoachModelProvider } from "../coach/model-provider.js";
 import { buildCoachContext, coachModeInstruction, validateCoachRequest } from "../coach/coach-contract.js";
-import { CoachConversationStore } from "../repositories/coach-conversation-store.js";
+import { CoachConversationStore, MAX_COACH_CONVERSATION_MESSAGES } from "../repositories/coach-conversation-store.js";
 
 export const coachRouter = Router();
 coachRouter.use(requireAuth);
@@ -58,7 +58,7 @@ coachRouter.post("/conversations/:conversationId/messages", generationLimit, asy
     const uid = req.firebaseUser!.uid;
     const { mode, message, context: consent } = validation.value;
     const conversation = await conversationStore.get(uid, req.params.conversationId);
-    if (conversation.messages.length + 2 > 40) return res.status(409).json({
+    if (conversation.messages.length + 2 > MAX_COACH_CONVERSATION_MESSAGES) return res.status(409).json({
       error: { code: "COACH_CONVERSATION_FULL", message: "This conversation has reached its message limit. Start a new conversation to continue." },
     });
     const [advancement, learning, opportunities] = await Promise.all([
