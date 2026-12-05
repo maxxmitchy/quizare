@@ -55,7 +55,7 @@ export const WorkforcePanel: React.FC = () => {
 
   return (
     <section className="mt-6 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713] sm:p-5">
-      <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" aria-hidden="true" /><div><p className="text-sm font-semibold text-[#172D29] dark:text-white">AI Workforce</p><p className="text-[10px] text-neutral-500">Bounded tasks · Owner-scoped outputs · Approval before acceptance</p></div></div>
+      <div className="flex items-center gap-2"><Bot className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" aria-hidden="true" /><div><h2 className="text-sm font-semibold text-[#172D29] dark:text-white">AI Workforce</h2><p className="text-[10px] text-neutral-500">Bounded tasks · Owner-scoped outputs · Approval before acceptance</p></div></div>
       <div className="mt-4 grid gap-2 sm:grid-cols-3" role="group" aria-label="AI worker type">
         {TYPES.map((item) => <button key={item.id} type="button" aria-pressed={type === item.id} onClick={() => setType(item.id)} className={`rounded-xl border p-3 text-left ${type === item.id ? "border-[#9A672F] bg-[#F3B76B]/15" : "border-neutral-200 dark:border-white/10"}`}>
           <span className="block text-xs font-semibold text-[#172D29] dark:text-white">{item.label}</span><span className="mt-1 block text-[10px] leading-4 text-neutral-500">{item.description}</span>
