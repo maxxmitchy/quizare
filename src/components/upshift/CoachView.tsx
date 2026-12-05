@@ -31,6 +31,8 @@ export const CoachView: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [loadingConversations, setLoadingConversations] = useState(false);
   const [error, setError] = useState("");
+  const currentUserId = currentUser?.uid;
+  const conversationFull = (conversation?.messages.length ?? 0) >= 40;
 
   useEffect(() => {
     let cancelled = false;
@@ -147,8 +149,6 @@ export const CoachView: React.FC = () => {
       setError(cause instanceof Error ? cause.message : "Coach could not complete this response.");
     } finally { setBusy(false); }
   };
-
-  const conversationFull = (conversation?.messages.length ?? 0) >= 40;
 
   const toggleContext = (key: keyof CoachContextConsent, checked: boolean) =>
     setContext((value) => ({ ...value, [key]: checked }));
