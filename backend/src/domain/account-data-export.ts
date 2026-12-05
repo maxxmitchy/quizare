@@ -450,7 +450,7 @@ export function buildAccountDataExport(
       personalCoach: {
         conversations: project(uid, source.coachConversations, "ownerUid", [
           "title", "messages", "createdAtMs", "updatedAtMs", "lastMode",
-        ]),
+        ], { messages: ["id", "role", "content", "mode", "createdAtMs", "contextAdvancement", "contextLearning", "contextBuild"] }),
       },
       community: {
         postsOwned: project(uid, source.communityPostsOwned, "ownerUid", [
