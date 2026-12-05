@@ -100,6 +100,10 @@ test("an authenticated user can create a profile, activate a goal, approve a pla
     await expect(page.getByRole("button", { name: /Test your knowledge/ })).toBeVisible();
 
     await navigateTo(page, "Build");
+    await expect(page.getByRole("navigation", { name: "Build workspace sections" })).toBeVisible();
+    await page.getByRole("button", { name: "Portfolio", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Professional portfolio" })).toBeVisible();
+    await page.getByRole("button", { name: "My work", exact: true }).click();
     await expect(page.getByRole("heading", { name: "A little about your experience" })).toBeVisible();
 
     const experienceForm = page.locator("form").filter({ hasText: "A little about your experience" });
