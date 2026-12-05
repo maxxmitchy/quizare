@@ -51,6 +51,7 @@ export type AccountDataExportSource = {
   peerReviewSubmissionsOwned?: readonly ExportRecord[];
   peerReviewSubmissionsAuthored?: readonly ExportRecord[];
   aiWorkItems?: readonly ExportRecord[];
+  coachConversations?: readonly ExportRecord[];
   communityPostsOwned?: readonly ExportRecord[];
   communityCommentsAuthored?: readonly ExportRecord[];
   communityReportsFiled?: readonly ExportRecord[];
@@ -58,7 +59,7 @@ export type AccountDataExportSource = {
 };
 
 export type AccountDataExport = {
-  schemaVersion: 10;
+  schemaVersion: 11;
   generatedAtMs: number;
   identity: { uid: string; email: string | null; emailVerified: boolean };
   profile: Record<string, unknown> | null;
@@ -107,6 +108,7 @@ export type AccountDataExport = {
       peerReviewSubmissionsAuthored: Record<string, unknown>[];
     };
     aiWorkforce: { workItems: Record<string, unknown>[]; };
+    personalCoach: { conversations: Record<string, unknown>[] };
     community: {
       postsOwned: Record<string, unknown>[];
       commentsAuthored: Record<string, unknown>[];
@@ -444,6 +446,11 @@ export function buildAccountDataExport(
           "type", "objective", "sourceMaterial", "context", "status", "approval", "output",
           "model", "usage", "attemptCount", "errorCode", "createdAtMs", "updatedAtMs", "completedAtMs",
         ], { context: ["advancement", "learning", "build"], approval: ["decision", "actorUid", "decidedAtMs"], usage: ["inputTokens", "outputTokens"] }),
+      },
+      personalCoach: {
+        conversations: project(uid, source.coachConversations, "ownerUid", [
+          "title", "messages", "createdAtMs", "updatedAtMs", "lastMode",
+        ]),
       },
       community: {
         postsOwned: project(uid, source.communityPostsOwned, "ownerUid", [
