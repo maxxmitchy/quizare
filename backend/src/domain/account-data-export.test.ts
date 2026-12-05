@@ -97,6 +97,7 @@ test("exports only allowlisted records owned by the authenticated account", () =
       decision: "changes_requested", summary: "Needs work", criteria: [{ name: "Scope", result: "needs_work", notes: "Narrow it" }],
       unsupportedClaims: [], submittedAtMs: 450, provenance: "independent_reviewer",
     } }],
+    coachConversations: [{ id: "coach-conversation-own", data: { ownerUid: "user-1", title: "Planning", messages: [{ id: "message-1", role: "user", content: "Help me plan.", mode: "plan", createdAtMs: 600, contextIncluded: { advancement: true, learning: false, build: false }, privateField: "never" }, { id: "message-2", role: "coach", content: "Start small.", mode: "plan", createdAtMs: 601 }], createdAtMs: 590, updatedAtMs: 601, lastMode: "plan", privateField: "never" } }, { id: "coach-conversation-other", data: { ownerUid: "user-2", title: "Foreign" } }],
     communityPostsOwned: [
       { id: "community-post-own", data: { ownerUid: "user-1", authorHandle: "member", authorDisplayName: "Member", title: "Discussion", body: "Community body", visibility: "members", tags: ["learning"], status: "published", createdAtMs: 500, updatedAtMs: 510, moderation: { actorUid: "moderator-1", action: "approve", reason: "Reviewed", decidedAtMs: 510 }, privateToken: "never" } },
       { id: "community-post-foreign", data: { ownerUid: "user-2", title: "Foreign" } },
@@ -122,7 +123,7 @@ test("exports only allowlisted records owned by the authenticated account", () =
     ],
   }, 1234);
 
-  assert.equal(result.schemaVersion, 10);
+  assert.equal(result.schemaVersion, 11);
   assert.deepEqual(result.profile, {
     id: "user-1", displayName: "Member", handle: "member", bio: "Hello", phoneNumber: "+2348000000000",
   });
@@ -165,6 +166,11 @@ test("exports only allowlisted records owned by the authenticated account", () =
   assert.deepEqual(result.data.aiWorkforce.workItems[0]!.context, { advancement: true, learning: false, build: true });
   assert.deepEqual(result.data.aiWorkforce.workItems[0]!.approval, { decision: "accepted_draft", actorUid: "user-1", decidedAtMs: 300 });
   assert.equal("secret" in result.data.aiWorkforce.workItems[0]!, false);
+  assert.equal(result.data.personalCoach.conversations.length, 1);
+  assert.equal(result.data.personalCoach.conversations[0]!.title, "Planning");
+  assert.equal((result.data.personalCoach.conversations[0]!.messages as Record<string, unknown>[]).length, 2);
+  assert.equal("ownerUid" in result.data.personalCoach.conversations[0]!, false);
+  assert.equal("privateField" in result.data.personalCoach.conversations[0]!, false);
   assert.equal(result.data.community.postsOwned.length, 1);
   assert.equal(result.data.community.postsOwned[0]!.body, "Community body");
   assert.equal("ownerUid" in result.data.community.postsOwned[0]!, false);
