@@ -265,6 +265,8 @@ export const LearnView: React.FC = () => {
 
   const changeSlide = async (nextIndex: number) => {
     if (!activeLesson || saving || nextIndex < 0 || nextIndex >= slides.length || nextIndex === slideIndex) return;
+    const previousSlideIndex = slideIndex;
+    setSlideIndex(nextIndex);
     setSaving(true);
     setError("");
     try {
@@ -272,8 +274,8 @@ export const LearnView: React.FC = () => {
       applyLessonUpdate(updated);
       setSlideIndex(updated.currentSlideIndex);
     } catch (err) {
-      // A response can be lost after the server has committed the slide. Re-read
-      // the authoritative course state before telling the learner it failed.
+      // Move the reader immediately, then reconcile the persisted position in
+      // the background. A slow connection should not hold the next slide hostage.
       try {
         const refreshed = await fetchLearningCourse(activeCourseId);
         setCourseResponse(refreshed);
@@ -283,9 +285,11 @@ export const LearnView: React.FC = () => {
           setSlideIndex(serverLesson.currentSlideIndex);
           setError("Your progress was saved. The confirmation was delayed, so we refreshed your lesson.");
         } else {
-          setError(err instanceof Error ? err.message : "Your slide progress could not be saved. Your previous position is still available.");
+          setSlideIndex(serverLesson?.currentSlideIndex ?? previousSlideIndex);
+          setError(err instanceof Error ? err.message : "Your slide progress could not be saved. Your last confirmed position is still available.");
         }
       } catch {
+        setSlideIndex(previousSlideIndex);
         setError(err instanceof Error ? err.message : "Your slide progress could not be confirmed. Your last confirmed position is still available.");
       }
     } finally {
