@@ -38,6 +38,7 @@ export const BuildView: React.FC = () => {
   const [profileEditing, setProfileEditing] = useState(false);
   const [goalEditing, setGoalEditing] = useState(false);
   const [setupStep, setSetupStep] = useState<1 | 2>(1);
+  const [activePanel, setActivePanel] = useState<"work" | "portfolio" | "sharing" | "opportunities">("work");
 
   const [profession, setProfession] = useState("");
   const [role, setRole] = useState("");
@@ -298,6 +299,27 @@ export const BuildView: React.FC = () => {
 
   return (
     <main className="mx-auto w-full max-w-[1040px] px-4 py-7 sm:px-6 sm:py-9">
+      <header className="mb-5">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A592A] dark:text-[#F3B76B]">UPSHIFT · BUILD</p>
+        <h1 className="mt-1 text-xl font-semibold tracking-tight text-[#172D29] dark:text-white">Your professional workspace</h1>
+        <p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">Choose what you want to work on. Your evidence and projects stay connected.</p>
+      </header>
+      <nav aria-label="Build workspace sections" className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {([
+          ["work", "My work"],
+          ["portfolio", "Portfolio"],
+          ["sharing", "Profile sharing"],
+          ["opportunities", "Opportunities"],
+        ] as const).map(([panel, label]) => (
+          <button key={panel} type="button" onClick={() => setActivePanel(panel)} aria-pressed={activePanel === panel}
+            className={"min-h-10 rounded-xl border px-3 py-2 text-xs font-semibold transition " + (activePanel === panel
+              ? "border-[#172D29] bg-[#172D29] text-white dark:border-[#F3B76B] dark:bg-[#F3B76B] dark:text-[#172D29]"
+              : "border-neutral-200 bg-white text-neutral-600 hover:border-[#B7834B]/50 dark:border-white/10 dark:bg-[#111713] dark:text-neutral-300")}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      {activePanel === "portfolio" && (
       <section className="mb-7 rounded-2xl border border-[#172D29]/10 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6" aria-labelledby="private-portfolio-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8A592A] dark:text-[#F3B76B]">Your work, brought together</p><h2 id="private-portfolio-title" className="mt-1.5 text-lg font-semibold text-[#172D29] dark:text-white">Professional portfolio</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-neutral-600 dark:text-neutral-400">A private record of completed learning, governed challenge results and work created in Build. Evidence keeps its original verification status.</p></div>
@@ -332,12 +354,13 @@ export const BuildView: React.FC = () => {
           <p className="mt-3 text-[10px] leading-4 text-neutral-500">{portfolio.sharing.reason}</p>
         </>}
       </section>
+      )}
 
-      
-      <ProfessionalProfileSharingPanel />
+      {activePanel === "sharing" && <ProfessionalProfileSharingPanel />}
+      {activePanel === "opportunities" && <OpportunityWorkspace />}
 
-      <OpportunityWorkspace />
-
+      {activePanel === "work" && (
+      <>
       {error && <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200">{error}</div>}
       {notice && <div role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">{notice}</div>}
 
@@ -501,6 +524,8 @@ export const BuildView: React.FC = () => {
             <button type="button" onClick={() => navigate("home")} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/5">Back to Today <ArrowRight className="h-3.5 w-3.5" /></button>
           </div>
         </div>
+      )}
+      </>
       )}
     </main>
   );
