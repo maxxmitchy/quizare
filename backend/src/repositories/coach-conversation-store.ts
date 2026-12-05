@@ -13,6 +13,9 @@ export type CoachConversationMessage = {
   mode: CoachMode;
   createdAtMs: number;
   contextIncluded?: CoachContextConsent;
+  contextAdvancement?: boolean;
+  contextLearning?: boolean;
+  contextBuild?: boolean;
 };
 
 export type CoachConversation = {
@@ -126,6 +129,9 @@ export class CoachConversationStore {
       const userMessage: CoachConversationMessage = {
         id: randomUUID(), role: "user", content: input.message.trim(), mode: input.mode,
         createdAtMs: now, contextIncluded: { ...input.context },
+        contextAdvancement: input.context.advancement,
+        contextLearning: input.context.learning,
+        contextBuild: input.context.build,
       };
       const coachMessage: CoachConversationMessage = {
         id: randomUUID(), role: "coach", content: input.reply.trim(), mode: input.mode,
