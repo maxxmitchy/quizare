@@ -372,7 +372,7 @@ export const OpportunityWorkspace: React.FC = () => {
   }
 
   return (
-    <section className="mt-0" aria-labelledby="opportunity-workspace-title" aria-label="Your opportunities" role="region">
+    <section className="mt-0" aria-labelledby="opportunity-workspace-title" aria-label="Turn an idea into evidence." role="region">
       <PeerReviewInbox />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-3xl">
