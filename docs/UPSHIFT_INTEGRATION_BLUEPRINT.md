@@ -3971,7 +3971,7 @@ This verifies the access-isolation increment and the combined learner-delivery/e
 - Generated outputs remain private drafts pending explicit owner acceptance or dismissal. Acceptance does not publish or trigger an external action.
 - Research analyses supplied source material only; it does not browse or invent citations.
 - The current execution is synchronous. Durable queues, in-flight cancellation, automatic retries, cost estimates and background workers remain future work.
-- Account export schema 9 includes allowlisted work-item content and provenance; deletion preflight inventories upshift_ai_work_items.
+- Account export schema 9 first introduced allowlisted work-item content and provenance; the current schema 11 retains it. Deletion preflight inventories `upshift_ai_work_items` and `upshift_coach_conversations`.
 
 ## 32.59 Community and collaboration — first moderated release slice
 
