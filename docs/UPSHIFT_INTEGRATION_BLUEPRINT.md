@@ -2,8 +2,8 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.45  
-**Prepared:** 3 December 2026  
+**Version:** 1.8.46  
+**Prepared:** 5 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
 **Product references:** Original Google Primer product; maxxmitchy/Primer (read-only conceptual/reference prototype)  
@@ -3989,3 +3989,38 @@ Account export schema 10 includes owner-authored discussions/replies, reports fi
 ## 32.60 Current verification checkpoint
 
 Main includes the Coach, AI Workforce, Community backend/UI, account export/deletion inventory and responsive acceptance tests. Quality Gate is required on the latest head; the full Playwright run is the final verification for this increment. Do not mark the six workstreams complete until the latest full CI result and the consolidated manual browser acceptance have both passed.
+
+---
+
+## 32.61 Learner and Build experience refinement — 5 December 2026
+
+**Status: implementation committed directly to `main`; CI and Quality Gate are running on the current head.**
+
+The latest user-observed mobile journeys identified seven experience changes. The first UI increment is implemented:
+
+- Challenge listing cards use smaller, less dominant title typography; the featured challenge title is also reduced.
+- Challenge status labels use a more compact visual treatment.
+- Challenge detail navigation is reduced to a back icon with an accessible label. The status badge is smaller and the Share action remains available.
+- The Learn library no longer repeats the same catalogue beneath the suggested-course area. Completed courses remain eligible for recommendations and are labelled Completed with a Review course action.
+- Lesson slide navigation now updates the reader immediately and reconciles persisted progress in the background. If persistence cannot be confirmed, the reader restores the last confirmed position rather than silently claiming success.
+- Build is organised into four focused panels: My work, Portfolio, Profile sharing and Opportunities. This keeps the default work journey focused and avoids rendering every workspace section as one long page.
+- The Advancement browser journeys now select the Opportunities panel explicitly before interacting with its workspace.
+
+Implementation commits on `main`:
+- `280b48c` — challenge card typography and status hierarchy.
+- `7f7b3dd` — challenge detail header and Share treatment.
+- `70af861` / `d8891ea` — completed-course recommendations and regression test.
+- `700322d` — simplified Learn library and retained completed courses.
+- `09c4013` — optimistic lesson slide transition.
+- `475b74a` — focused Build workspace panels.
+- `1d01189` — updated Advancement browser journeys for Build navigation.
+
+**Still open and not to be represented as complete:**
+
+1. Challenge creation and Editorial Workspace paid-plan restrictions. The current repository does not yet expose a verified subscription/entitlement contract, and the application footer still states that payments are disabled. Do not infer paid status from a client flag or role. Implement a server-authoritative entitlement backed by verified subscription state before enforcing or advertising paid-only access.
+2. Lesson reinforcement quizzes. The current lesson model has content slides and a practice deliverable, but no authored quiz/question contract, scoring, answer feedback or persisted attempt. Add these as a governed lesson-content capability rather than generating unsupported questions at runtime.
+3. Next-lesson handoff still starts the next lesson through a server request after completion. The current optimistic change addresses slide-to-slide navigation; immediate lesson-to-lesson preloading is a separate follow-up and must preserve backend prerequisite enforcement.
+4. Build panels require responsive browser acceptance, including all four navigation states, saved state after switching panels and the complete Opportunity workflow.
+5. The latest full CI and Quality Gate runs must pass before this increment is verified.
+
+The next implementation sequence is: establish verified paid entitlements and plan UX; complete the lesson quiz model and reinforcement journey; preload the next lesson without weakening server prerequisite checks; finish Build panel browser acceptance; then perform consolidated mobile, tablet and desktop review. Keep all implementation directly on `main` and update this blueprint after each verified increment.
