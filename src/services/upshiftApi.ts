@@ -90,7 +90,7 @@ export async function createCoachConversation(title = "New conversation"): Promi
 export async function sendCoachConversationMessage(
   id: string, mode: CoachMode, message: string, context: CoachContextConsent,
 ): Promise<{ conversation: CoachConversation; reply: string; mode: CoachMode; model: string; usage: CoachReply["usage"]; contextIncluded: CoachContextConsent; persisted: true; actionsExecuted: false }> {
-  return request(`/v1/coach/conversations/${encodeURIComponent(id)}/messages`, {
+  return request<{ conversation: CoachConversation; reply: string; mode: CoachMode; model: string; usage: CoachReply["usage"]; contextIncluded: CoachContextConsent; persisted: true; actionsExecuted: false }>(`/v1/coach/conversations/${encodeURIComponent(id)}/messages`, {
     method: "POST", body: JSON.stringify({ mode, message, context }),
   });
 }
