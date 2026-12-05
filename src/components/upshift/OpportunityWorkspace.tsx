@@ -129,6 +129,7 @@ export const OpportunityWorkspace: React.FC = () => {
       setWorkspace(value);
       setReviewerAssignments(assignments);
       setPeerReviewSubmissions(submissions);
+      if (submissions.length > 0) setTab("samples");
       setArtifactVersionId((current) => current || value.offerVersions.at(-1)?.id || "");
       setReviewArtifactId((current) => current || value.artifacts[0]?.id || "");
       setReviewVersionId((current) => current || value.artifacts[0]?.offerVersionId || "");
