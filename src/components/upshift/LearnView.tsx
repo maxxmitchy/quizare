@@ -480,68 +480,23 @@ export const LearnView: React.FC = () => {
                   <p className="mt-1 text-[11px] leading-5 text-neutral-500 dark:text-neutral-400">Suggestions are based on your saved progress, stated interests and lesson feedback. You can choose any available course.</p>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {recommendations.map((item) => (
-                    <article key={item.courseId} className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-[#0B100D]">
-                      <h3 className="text-xs font-semibold text-[#172D29] dark:text-white">{item.title}</h3>
-                      <p className="mt-1 text-[11px] leading-5 text-neutral-600 dark:text-neutral-400">{item.reason}</p>
-                      <button type="button" onClick={() => void openCourse(item.courseId)} className="mt-3 min-h-9 rounded-lg bg-[#172D29] px-3 py-2 text-[11px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Open course</button>
-                    </article>
-                  ))}
+                  {recommendations.map((item) => {
+                    const course = catalog?.courses.find((candidate) => candidate.id === item.courseId);
+                    const completed = Boolean(course && course.progress.totalLessons > 0 && course.progress.completedLessons === course.progress.totalLessons);
+                    return (
+                      <article key={item.courseId} className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-[#0B100D]">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="text-xs font-semibold text-[#172D29] dark:text-white">{item.title}</h3>
+                          {completed && <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300">Completed</span>}
+                        </div>
+                        <p className="mt-1 text-[11px] leading-5 text-neutral-600 dark:text-neutral-400">{item.reason}</p>
+                        <button type="button" onClick={() => void openCourse(item.courseId)} className="mt-3 min-h-9 rounded-lg bg-[#172D29] px-3 py-2 text-[11px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">{completed ? "Review course" : course?.progress.inProgressLessons || course?.progress.completedLessons ? "Continue course" : "Open course"}</button>
+                      </article>
+                    );
+                  })}
                 </div>
               </section>
             )}
-            <section className="mt-7">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Courses to explore</h2>
-                <span className="text-xs text-neutral-500 dark:text-neutral-400">{catalog.summary.publishedCourses} published</span>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {catalog.courses.map((course) => {
-                  const prerequisites = course.prerequisiteCourseIds
-                    .map((id) => catalog.courses.find((item) => item.id === id))
-                    .filter((item): item is NonNullable<typeof item> => Boolean(item));
-                  const prerequisitesComplete = prerequisites.every((item) =>
-                    item.progress.completedLessons === item.progress.totalLessons && item.progress.totalLessons > 0
-                  );
-                  const prerequisiteLocked = prerequisites.length > 0 && !prerequisitesComplete;
-                  return (
-                  <article key={course.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#111713]">
-                    <div className="p-5 sm:p-6">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="rounded-full bg-[#F5F0E8] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">{course.level}</span>
-                        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{course.estimatedMinutes} min</span>
-                      </div>
-                      <h2 className="mt-4 text-lg font-semibold leading-6 tracking-tight text-[#172D29] dark:text-white">{course.title}</h2>
-                      <p className="mt-2 line-clamp-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{course.summary}</p>
-                      <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-xs text-neutral-500 dark:text-neutral-400">
-                        <span className="inline-flex items-center gap-1.5"><BookOpen className="h-3.5 w-3.5" /> {course.lessonCount} lessons</span>
-                        <span className="inline-flex items-center gap-1.5"><GraduationCap className="h-3.5 w-3.5" /> {course.moduleCount} modules</span>
-                      </div>
-                      <div className="mt-5">
-                        <div className="mb-2 flex justify-between text-xs">
-                          <span className="text-neutral-500 dark:text-neutral-400">{course.progress.completedLessons} of {course.progress.totalLessons} completed</span>
-                          <span className="font-semibold tabular-nums text-[#172D29] dark:text-white">{course.progress.percentComplete}%</span>
-                        </div>
-                        <div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10">
-                          <div className="h-full rounded-full bg-[#B77A3E]" style={{ width: course.progress.percentComplete + "%" }} />
-                        </div>
-                      </div>
-                      {prerequisites.length > 0 && (
-                        <p className="mt-4 rounded-lg bg-[#F7F8F6] px-3 py-2 text-xs leading-5 text-neutral-600 dark:bg-white/5 dark:text-neutral-300">
-                          {prerequisiteLocked
-                            ? "Complete first: " + prerequisites.filter((item) => item.progress.completedLessons !== item.progress.totalLessons).map((item) => item.title).join(", ")
-                            : "Prerequisite course completed"}
-                        </p>
-                      )}
-                      <button type="button" disabled={prerequisiteLocked} onClick={() => void openCourse(course.id)} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#25433B] disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29] dark:hover:bg-[#F6C98F]">
-                        {prerequisiteLocked ? "Prerequisite required" : course.progress.completedLessons || course.progress.inProgressLessons ? "Continue course" : "Explore course"} <ArrowRight className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </article>
-                  );
-                })}
-              </div>
-            </section>
             </>
           ) : (
             <div className="mt-8 rounded-2xl border border-dashed border-neutral-300 p-8 text-center dark:border-white/15">
