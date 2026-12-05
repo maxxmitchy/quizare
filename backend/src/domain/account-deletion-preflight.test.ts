@@ -31,6 +31,7 @@ const clearEvidence = (): AccountDeletionPreflightEvidence => ({
     peerReviewSubmissionRecordCount: 0,
     artifactFileRecordCount: 0,
     aiWorkItemRecordCount: 0,
+    coachConversationRecordCount: 0,
     communityPostRecordCount: 0,
     communityCommentRecordCount: 0,
     communityReportRecordCount: 0,
@@ -50,6 +51,14 @@ describe("account deletion preflight", () => {
     const result = evaluateAccountDeletionPreflight(evidence);
     assert.equal(result.status, "REVIEW_REQUIRED");
     assert.equal(result.canBeginDeletion, false);
+    assert.ok(result.issues.some((issue) => issue.code === "PRIVATE_DATA_INVENTORY_INCOMPLETE"));
+  });
+
+  it("requires a known owner-scoped Coach conversation inventory", () => {
+    const evidence = clearEvidence();
+    evidence.inventory.coachConversationRecordCount = null;
+    const result = evaluateAccountDeletionPreflight(evidence);
+    assert.equal(result.status, "REVIEW_REQUIRED");
     assert.ok(result.issues.some((issue) => issue.code === "PRIVATE_DATA_INVENTORY_INCOMPLETE"));
   });
 
