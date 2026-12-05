@@ -88,6 +88,8 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
   const opportunityReview = trackedDocument("upshift_artifact_reviews", `review_${suffix}`);
   const opportunityMarketTest = trackedDocument("upshift_market_tests", `market_test_${suffix}`);
   const opportunityFeedback = trackedDocument("upshift_market_feedback", `feedback_${suffix}`);
+  const coachConversation = trackedDocument("upshift_coach_conversations", `coach_conversation_${suffix}`);
+  const foreignCoachConversation = trackedDocument("upshift_coach_conversations", `foreign_coach_conversation_${suffix}`);
 
   await Promise.all([
     fundingQuiz.set({
@@ -171,6 +173,8 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
     opportunityReview.set({ uid: ownerId, opportunityId: opportunityBrief.id, decision: "accepted" }),
     opportunityMarketTest.set({ uid: ownerId, opportunityId: opportunityBrief.id, status: "planned" }),
     opportunityFeedback.set({ uid: ownerId, opportunityId: opportunityBrief.id, feedbackType: "positive" }),
+    coachConversation.set({ ownerUid: ownerId, title: "My Coach thread", messages: [], createdAtMs: 1, updatedAtMs: 1 }),
+    foreignCoachConversation.set({ ownerUid: otherId, title: "Foreign thread", messages: [], createdAtMs: 1, updatedAtMs: 1 }),
   ]);
   await funding.collection("attempts").doc(fundingAttemptId).set({
     id: fundingAttemptId, quizId: fundingQuizId, creatorId: ownerId, status: "AWAITING_PAYMENT",
@@ -204,6 +208,7 @@ test("deletion preflight reads real Reward Challenge records with owner isolatio
   assert.equal(evidence.inventory.opportunityMarketTestRecordCount, 1);
   assert.equal(evidence.inventory.opportunityFeedbackRecordCount, 1);
   assert.equal(evidence.inventory.learningProgressRecordCount, 1);
+  assert.equal(evidence.inventory.coachConversationRecordCount, 1);
   assert.equal(evidence.inventory.complete, false);
   assert.equal(evidence.inventory.privateDataEnumerationComplete, false);
 
