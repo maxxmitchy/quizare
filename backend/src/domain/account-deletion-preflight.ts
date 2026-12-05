@@ -55,6 +55,7 @@ export type AccountDeletionPreflightEvidence = {
     peerReviewSubmissionRecordCount: number | null;
     artifactFileRecordCount: number | null;
     aiWorkItemRecordCount?: number | null;
+    coachConversationRecordCount?: number | null;
     communityPostRecordCount?: number | null;
     communityCommentRecordCount?: number | null;
     communityReportRecordCount?: number | null;
@@ -188,6 +189,7 @@ export function evaluateAccountDeletionPreflight(
     || !isKnownCount(evidence.inventory.peerReviewSubmissionRecordCount)
     || !isKnownCount(evidence.inventory.artifactFileRecordCount)
     || !isKnownCount(evidence.inventory.aiWorkItemRecordCount ?? null)
+    || !isKnownCount(evidence.inventory.coachConversationRecordCount ?? null)
     || !isKnownCount(evidence.inventory.communityPostRecordCount ?? null)
     || !isKnownCount(evidence.inventory.communityCommentRecordCount ?? null)
     || !isKnownCount(evidence.inventory.communityReportRecordCount ?? null)
