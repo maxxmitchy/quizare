@@ -34,7 +34,10 @@ export const CoachView: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
-    if (!currentUser) {
+    setConversation(null);
+    setConversationId("");
+    setConversations([]);
+    if (!currentUserId) {
       setConversations([]);
       setConversation(null);
       setConversationId("");
@@ -61,7 +64,7 @@ export const CoachView: React.FC = () => {
       if (!cancelled) setLoadingConversations(false);
     });
     return () => { cancelled = true; };
-  }, [currentUser?.uid]);
+  }, [currentUserId]);
 
   const selectConversation = async (id: string) => {
     if (!id || busy) return;
