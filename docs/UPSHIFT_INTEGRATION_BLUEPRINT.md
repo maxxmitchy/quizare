@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.46  
+**Version:** 1.8.47  
 **Prepared:** 5 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -4024,3 +4024,19 @@ Implementation commits on `main`:
 5. The latest full CI and Quality Gate runs must pass before this increment is verified.
 
 The next implementation sequence is: establish verified paid entitlements and plan UX; complete the lesson quiz model and reinforcement journey; preload the next lesson without weakening server prerequisite checks; finish Build panel browser acceptance; then perform consolidated mobile, tablet and desktop review. Keep all implementation directly on `main` and update this blueprint after each verified increment.
+
+
+### 32.62 Responsive acceptance alignment after Learn and Build simplification — 5 December 2026
+
+The first responsive run after the UI refinement exposed stale browser assertions rather than a failure in the new navigation itself:
+
+- The Learn acceptance journey expected the former catalogue heading level and the removed "Explore course" action. The current recommendation cards expose the course title as a compact third-level heading and use "Open course" for a course with no progress. The test now asserts the current accessible structure and opens the recommendation directly.
+- The independent peer-review journey entered Build and immediately queried the Opportunities workspace. Build now defaults to My work and exposes Opportunities as a separate panel. The test now selects Opportunities explicitly before asserting and exercising the workspace.
+
+The correction commits were made directly to `main`:
+- `c7e5cac` — update peer-review journey for focused Build navigation.
+- `13deb3f` — align learning journey with recommended course cards.
+
+The first run on `aaaf8ce` had 73 passing tests and 6 failures across the desktop/tablet/mobile projects. TypeScript, unit, security, backend and production build checks passed; Quality Gate passed. The failures were the two stale UI assumptions above. Full CI and Quality Gate were triggered again on the latest head `13deb3f`; their results remain pending at the time of this entry.
+
+This is not final browser sign-off. Keep the latest full Playwright run green before marking the refinement verified.
