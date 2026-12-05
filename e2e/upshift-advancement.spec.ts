@@ -349,6 +349,7 @@ test("an artifact owner can invite an independent reviewer and receive version-b
 
     await signIn(page, owner);
     await navigateTo(page, "Build");
+    await page.getByRole("button", { name: "Opportunities", exact: true }).click();
     const workspace = page.getByRole("region", { name: "Turn an idea into evidence." });
     await expect(workspace.getByRole("heading", { name: "Turn an idea into evidence." })).toBeVisible();
 
