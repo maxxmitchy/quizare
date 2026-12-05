@@ -36,13 +36,13 @@ coachRouter.post("/conversations", generationLimit, async (req, res, next) => {
 });
 
 coachRouter.get("/conversations/:conversationId", async (req, res, next) => {
-  try { return res.status(200).json({ conversation: await conversationStore.get(req.firebaseUser!.uid, req.params.conversationId) }); }
+  try { return res.status(200).json({ conversation: await conversationStore.get(req.firebaseUser!.uid, (req.params.conversationId ?? "")) }); }
   catch (error) { return next(error); }
 });
 
 coachRouter.delete("/conversations/:conversationId", async (req, res, next) => {
   try {
-    await conversationStore.delete(req.firebaseUser!.uid, req.params.conversationId);
+    await conversationStore.delete(req.firebaseUser!.uid, (req.params.conversationId ?? ""));
     return res.status(204).end();
   } catch (error) { return next(error); }
 });
@@ -57,7 +57,7 @@ coachRouter.post("/conversations/:conversationId/messages", generationLimit, asy
 
     const uid = req.firebaseUser!.uid;
     const { mode, message, context: consent } = validation.value;
-    const conversation = await conversationStore.get(uid, req.params.conversationId);
+    const conversation = await conversationStore.get(uid, (req.params.conversationId ?? ""));
     if (conversation.messages.length + 2 > MAX_COACH_CONVERSATION_MESSAGES) return res.status(409).json({
       error: { code: "COACH_CONVERSATION_FULL", message: "This conversation has reached its message limit. Start a new conversation to continue." },
     });
