@@ -15,7 +15,7 @@ export function buildLearningRecommendations(
   interests: readonly string[],
   ambitions: readonly string[],
   feedback: readonly LearningFeedback[],
-  limit = 3,
+  limit = 5,
 ): LearningRecommendation[] {
   const completedIds = new Set(courses.filter((course) =>
     course.progress.totalLessons > 0 && course.progress.completedLessons === course.progress.totalLessons,
@@ -26,10 +26,11 @@ export function buildLearningRecommendations(
   const latestNeed = [...feedback].sort((a, b) => b.updatedAtMs - a.updatedAtMs)[0]?.nextNeed;
 
   return courses
-    .filter((course) => !completedIds.has(course.id))
     .map((course) => {
       const signals: string[] = [];
-      let score = 0;
+      const completed = completedIds.has(course.id);
+      let score = completed ? -20 : 0;
+      if (completed) signals.push("completed_course");
       if (course.progress.inProgressLessons > 0) {
         score += 60;
         signals.push("continue_progress");
@@ -55,13 +56,15 @@ export function buildLearningRecommendations(
         score += 12;
         signals.push("learner_requested_more_examples");
       }
-      const reason = signals.includes("continue_progress")
-        ? "Continue the course you have already started."
-        : signals.includes("prerequisites_met")
-          ? "Your completed learning has unlocked this next course."
-          : signals.includes("matches_profile_interests")
-            ? "This course connects with interests in your professional profile."
-            : "This is the next available course in the published library.";
+      const reason = completed
+        ? "You've completed this course. Revisit it whenever you want to reinforce the learning."
+        : signals.includes("continue_progress")
+          ? "Continue the course you have already started."
+          : signals.includes("prerequisites_met")
+            ? "Your completed learning has unlocked this next course."
+            : signals.includes("matches_profile_interests")
+              ? "This course connects with interests in your professional profile."
+              : "This is the next available course in the published library.";
       return { courseId: course.id, title: course.title, summary: course.summary, reason, signals, score };
     })
     .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
