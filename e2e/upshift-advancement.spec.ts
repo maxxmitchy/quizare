@@ -520,14 +520,29 @@ test("Community discussions, replies, reports and moderator decisions complete e
   const replyBody = "We review short-dated stock together every Monday.";
   const reportDetails = "This post contains a personal detail that should not be visible to members.";
 
+  const isMobile = (page.viewportSize()?.width ?? 1440) < 1280;
   const navigateCommunity = async () => {
-    await page.getByRole("navigation", { name: "Primary navigation" })
-      .getByRole("button", { name: "Community", exact: true }).click();
+    if (isMobile) {
+      const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
+      if (!(await mobileNav.isVisible())) await page.getByRole("button", { name: "Open navigation menu" }).click();
+      await mobileNav.getByRole("button", { name: "Community", exact: true }).click();
+    } else {
+      await page.getByRole("navigation", { name: "Primary navigation" })
+        .getByRole("button", { name: "Community", exact: true }).click();
+    }
     await expect(page.getByRole("heading", { name: "Learn with other professionals." })).toBeVisible();
   };
   const signOut = async () => {
-    await page.getByRole("button", { name: "Sign out" }).click();
-    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    if (isMobile) {
+      const mobileNav = page.getByRole("navigation", { name: "Mobile navigation" });
+      if (!(await mobileNav.isVisible())) await page.getByRole("button", { name: "Open navigation menu" }).click();
+      await mobileNav.getByRole("button", { name: "Sign out" }).click();
+      if (!(await mobileNav.isVisible())) await page.getByRole("button", { name: "Open navigation menu" }).click();
+      await expect(mobileNav.getByRole("button", { name: "Sign in / Register" })).toBeVisible();
+    } else {
+      await page.getByRole("button", { name: "Sign out" }).click();
+      await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    }
   };
 
   try {
