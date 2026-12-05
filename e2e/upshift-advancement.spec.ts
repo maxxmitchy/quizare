@@ -452,10 +452,64 @@ test("Personal Coach and bounded AI workers expose real unavailable states witho
   const db = getFirestore(adminApp);
   let actor: Actor | null = null;
 
-  await page.route("**/v1/coach/respond", (route) => route.fulfill({
-    status: 503, contentType: "application/json",
-    body: JSON.stringify({ error: { code: "COACH_NOT_CONFIGURED", message: "Coach generation is not configured in this environment. No simulated response was created." } }),
-  }));
+  type MockCoachConversation = {
+    id: string; title: string;
+    messages: Array<{ id: string; role: "user" | "coach"; content: string; mode: "ask" | "plan" | "learn" | "review"; createdAtMs: number }>;
+    createdAtMs: number; updatedAtMs: number; lastMode: "ask" | "plan" | "learn" | "review";
+  };
+  const mockConversations = new Map<string, MockCoachConversation>();
+  let allowCoachResponse = false;
+  let coachMessageNumber = 0;
+  await page.route("**/v1/coach/conversations**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace(/^\\/v1\\/coach\\/conversations/, "");
+    if (path === "" && request.method() === "GET") {
+      const conversations = [...mockConversations.values()].sort((a, b) => b.updatedAtMs - a.updatedAtMs)
+        .map(({ id, title, createdAtMs, updatedAtMs, lastMode }) => ({ id, title, createdAtMs, updatedAtMs, lastMode }));
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ conversations }) });
+    }
+    if (path === "" && request.method() === "POST") {
+      const now = Date.now();
+      const conversation: MockCoachConversation = {
+        id: "coach_" + suffix, title: "New conversation", messages: [],
+        createdAtMs: now, updatedAtMs: now, lastMode: "ask",
+      };
+      mockConversations.set(conversation.id, conversation);
+      return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ conversation }) });
+    }
+    const match = path.match(/^\\/([^/]+)(?:\\/(messages))?$/);
+    if (!match) return route.fulfill({ status: 404, body: "Not found" });
+    const conversation = mockConversations.get(match[1]!);
+    if (!conversation) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "COACH_CONVERSATION_NOT_FOUND", message: "Conversation not found." } }) });
+    if (!match[2] && request.method() === "GET") {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ conversation }) });
+    }
+    if (!match[2] && request.method() === "DELETE") {
+      mockConversations.delete(conversation.id);
+      return route.fulfill({ status: 204, body: "" });
+    }
+    if (match[2] === "messages" && request.method() === "POST") {
+      if (!allowCoachResponse) return route.fulfill({
+        status: 503, contentType: "application/json",
+        body: JSON.stringify({ error: { code: "COACH_NOT_CONFIGURED", message: "Coach generation is not configured in this environment. No simulated response was created." } }),
+      });
+      const body = request.postDataJSON() as { mode: MockCoachConversation["lastMode"]; message: string };
+      const now = Date.now();
+      conversation.title = conversation.title === "New conversation" ? body.message.slice(0, 80) : conversation.title;
+      conversation.messages.push(
+        { id: "user_" + (++coachMessageNumber), role: "user", content: body.message, mode: body.mode, createdAtMs: now },
+        { id: "coach_" + (++coachMessageNumber), role: "coach", content: "Synthetic persisted Coach reply.", mode: body.mode, createdAtMs: now },
+      );
+      conversation.updatedAtMs = now;
+      conversation.lastMode = body.mode;
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        conversation, reply: "Synthetic persisted Coach reply.", mode: body.mode, model: "test-model",
+        usage: { inputTokens: 20, outputTokens: 12 }, contextIncluded: { advancement: false, learning: false, build: false },
+        persisted: true, actionsExecuted: false,
+      }) });
+    }
+    return route.fulfill({ status: 404, body: "Not found" });
+  });
   await page.route("**/v1/ai-workforce/work-items", (route) => route.request().method() === "GET"
     ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ workItems: [] }) })
     : route.fulfill({
@@ -487,6 +541,22 @@ test("Personal Coach and bounded AI workers expose real unavailable states witho
     await page.getByRole("button", { name: "Send to Coach" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "No simulated response was created" })).toBeVisible();
     await expect(contextCheckboxes.first()).not.toBeChecked();
+
+    allowCoachResponse = true;
+    await page.getByRole("button", { name: "Send to Coach" }).click();
+    await expect(page.getByText("Synthetic persisted Coach reply.")).toBeVisible();
+    await page.reload();
+    if ((page.viewportSize()?.width ?? 1440) < 1280) {
+      const toggle = page.getByRole("button", { name: /navigation menu/ });
+      if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
+      await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("button", { name: "Coach", exact: true }).click();
+    } else {
+      await page.getByRole("button", { name: "Coach", exact: true }).first().click();
+    }
+    await expect(page.getByText("Help me choose one realistic next step for this week.")).toBeVisible();
+    await expect(page.getByText("Synthetic persisted Coach reply.")).toBeVisible();
+    await page.getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("option", { name: "No saved conversations yet" })).toBeAttached();
 
     await expect(page.getByRole("heading", { name: "AI Workforce" })).toBeVisible();
     await expect(page.getByText("No worker tasks yet.")).toBeVisible();
