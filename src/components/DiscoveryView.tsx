@@ -66,7 +66,7 @@ const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> =
           <QuizArtwork quiz={quiz} />
           <div className="absolute inset-0 bg-gradient-to-t from-[#101D19]/65 via-transparent to-transparent" />
           <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-            <span className={'rounded-full px-2.5 py-1 type-eyebrow ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : open ? 'bg-[#F3B76B] text-[#172D29]' : 'bg-white/90 text-[#172D29]')}>{live ? 'Live now' : open ? 'Registration open' : rewardPending ? (quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Funding needs attention' : 'Reward funding pending') : rewardStatus === 'WINNER_PENDING_VERIFICATION' ? 'Winner verification' : rewardStatus === 'EXPIRED' ? 'No perfect score' : rewardStatus === 'REFUND_PENDING' ? 'Refund pending' : rewardStatus === 'REFUNDED' ? 'Reward refunded' : rewardStatus === 'AWARDED' ? 'Winner verified' : rewardStatus === 'PAID' ? 'Reward paid' : completed ? 'Results published' : 'Challenge details'}</span>
+            <span className={'rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : open ? 'bg-[#F3B76B] text-[#172D29]' : 'bg-white/90 text-[#172D29]')}>{live ? 'Live now' : open ? 'Registration open' : rewardPending ? (quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Funding needs attention' : 'Reward funding pending') : rewardStatus === 'WINNER_PENDING_VERIFICATION' ? 'Winner verification' : rewardStatus === 'EXPIRED' ? 'No perfect score' : rewardStatus === 'REFUND_PENDING' ? 'Refund pending' : rewardStatus === 'REFUNDED' ? 'Reward refunded' : rewardStatus === 'AWARDED' ? 'Winner verified' : rewardStatus === 'PAID' ? 'Reward paid' : completed ? 'Results published' : 'Challenge details'}</span>
             {quiz.visibility === 'PRIVATE' && <span className="inline-flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-[11px] font-bold text-white"><LockKeyhole className="h-3 w-3" />Invite only</span>}
           </div>
           <span className="absolute bottom-3 left-3 type-eyebrow text-white/85">{quiz.categoryName}</span>
@@ -77,7 +77,7 @@ const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> =
             <span>{quiz.difficulty.toLowerCase()}</span>
             <span className="inline-flex items-center gap-1 text-neutral-400"><Clock3 className="h-3 w-3" />{quiz.questionTimerSeconds}s per question</span>
           </div>
-          <h3 className="mt-2 line-clamp-2 min-h-[42px] font-display text-[16px] font-bold leading-[1.3] tracking-tight text-[#172D29] group-hover:text-[#8A592A] dark:text-white dark:group-hover:text-[#F3B76B]">{quiz.title}</h3>
+          <h3 className="mt-2 line-clamp-2 min-h-[38px] font-display text-[14px] font-semibold leading-[1.35] tracking-tight text-[#172D29] group-hover:text-[#8A592A] dark:text-white dark:group-hover:text-[#F3B76B]">{quiz.title}</h3>
           <p className="mt-1.5 line-clamp-2 min-h-[32px] text-xs leading-5 text-neutral-500 dark:text-neutral-400">{quiz.description || 'A QUIZARE knowledge challenge. Open it to review the subject, format and participation requirements.'}</p>
           <div className="mt-4 grid grid-cols-2 gap-3 border-y border-neutral-100 py-3 dark:border-white/[0.08]">
             <div><p className="text-[11px] uppercase tracking-wider text-neutral-400">Questions</p><p className="mt-0.5 text-sm font-bold tabular-nums text-[#172D29] dark:text-white">{quiz.questionCount}</p></div>
@@ -219,7 +219,7 @@ export const DiscoveryView: React.FC = () => {
                   {featured.reviewerApproved && featured.moderatorApproved && <span className="border-l border-white/20 pl-3">Reviewed</span>}
                   <span className="border-l border-white/20 pl-3">Featured challenge</span>
                 </div>
-                <h2 className="mt-2 max-w-2xl font-display text-[21px] font-semibold leading-[1.2] tracking-tight text-white sm:text-2xl">{featured.title}</h2>
+                <h2 className="mt-2 max-w-2xl font-display text-[19px] font-semibold leading-[1.25] tracking-tight text-white sm:text-xl">{featured.title}</h2>
                 {featured.description && <p className="mt-3 line-clamp-2 max-w-2xl text-xs leading-5 text-white/70 sm:text-sm">{featured.description}</p>}
                 <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3">
                   <div><p className="text-[11px] uppercase tracking-wider text-white/50">Questions</p><p className="mt-0.5 text-sm font-bold">{featured.questionCount}</p></div>
