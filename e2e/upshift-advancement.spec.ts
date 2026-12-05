@@ -231,6 +231,7 @@ test("an authenticated user can take an opportunity through research, offer, sam
 
     await signIn(page, actor);
     await navigateTo(page, "Build");
+    await page.getByRole("button", { name: "Opportunities", exact: true }).click();
     const workspace = page.getByRole("region", { name: "Turn an idea into evidence." });
     await expect(workspace.getByRole("heading", { name: "Turn an idea into evidence." })).toBeVisible();
 
@@ -402,6 +403,7 @@ test("an artifact owner can invite an independent reviewer and receive version-b
 
     await page.reload();
     await navigateTo(page, "Build");
+    await page.getByRole("button", { name: "Opportunities", exact: true }).click();
     const ownerWorkspace = page.getByRole("region", { name: "Turn an idea into evidence." });
     await expect(ownerWorkspace.getByRole("heading", { name: "Independent feedback received" })).toBeVisible();
     await expect(ownerWorkspace.getByText("The sample is clearly labelled, uses synthetic content and stays within its stated scope.")).toBeVisible();
