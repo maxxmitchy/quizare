@@ -462,7 +462,7 @@ test("Personal Coach and bounded AI workers expose real unavailable states witho
   let coachMessageNumber = 0;
   await page.route("**/v1/coach/conversations**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname.replace(/^\\/v1\\/coach\\/conversations/, "");
+    const path = new URL(request.url()).pathname.replace(/^\/v1\/coach\/conversations/, "");
     if (path === "" && request.method() === "GET") {
       const conversations = [...mockConversations.values()].sort((a, b) => b.updatedAtMs - a.updatedAtMs)
         .map(({ id, title, createdAtMs, updatedAtMs, lastMode }) => ({ id, title, createdAtMs, updatedAtMs, lastMode }));
@@ -477,7 +477,7 @@ test("Personal Coach and bounded AI workers expose real unavailable states witho
       mockConversations.set(conversation.id, conversation);
       return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ conversation }) });
     }
-    const match = path.match(/^\\/([^/]+)(?:\\/(messages))?$/);
+    const match = path.match(/^\/([^/]+)(?:\/(messages))?$/);
     if (!match) return route.fulfill({ status: 404, body: "Not found" });
     const conversation = mockConversations.get(match[1]!);
     if (!conversation) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "COACH_CONVERSATION_NOT_FOUND", message: "Conversation not found." } }) });
