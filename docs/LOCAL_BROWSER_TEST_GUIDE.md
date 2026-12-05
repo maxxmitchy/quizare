@@ -121,8 +121,11 @@ Check for horizontal overflow, clipped course titles, inaccessible controls, cro
 **Personal Coach**
 1. Sign in and open Coach. Inspect Ask, Plan, Learn and Review.
 2. Confirm Advancement, Learning and Build context permissions are off by default. Enable one, send a message and confirm the permission resets.
-3. If no backend model key is configured, confirm the UI reports an unavailable provider rather than fabricating a response.
-4. To test live generation, configure the backend-only `COACH_MODEL_API_KEY`, `COACH_MODEL_NAME` and approved HTTPS base URL in your ignored local backend environment, then restart the server. Never use production credentials in the emulator.
+3. Start a new conversation, send two turns, reload Coach and confirm the conversation and both turns are restored. Open another saved conversation and switch back.
+4. Delete a conversation and confirm it disappears from the saved-conversation selector. Confirm a second signed-in account cannot read or delete the first account's conversation through the authenticated API.
+5. Confirm the latest ten prior messages provide conversational continuity, while live workspace context is requested separately and never inherited from an earlier message.
+6. If no backend model key is configured, confirm the UI reports an unavailable provider rather than fabricating a response.
+7. To test live generation, configure the backend-only `COACH_MODEL_API_KEY`, `COACH_MODEL_NAME` and approved HTTPS base URL in your ignored local backend environment, then restart the server. Never use production credentials in the emulator.
 
 **AI Workforce**
 1. Open the AI Workforce panel below Coach. Exercise Research, Creation and Review with synthetic source material.
