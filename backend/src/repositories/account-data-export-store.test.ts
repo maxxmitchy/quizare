@@ -70,6 +70,10 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
     { id: "file-own", data: { ownerUid: "user-1", opportunityId: "opportunity-1", artifactId: "artifact-1", fileName: "proof.pdf", status: "available" } },
     { id: "file-foreign", data: { ownerUid: "user-2", fileName: "foreign.pdf" } },
   ]);
+  reader.collections.set("upshift_coach_conversations", [
+    { id: "coach-own", data: { ownerUid: "user-1", title: "My chat" } },
+    { id: "coach-foreign", data: { ownerUid: "user-2", title: "Foreign chat" } },
+  ]);
   reader.collections.set("upshift_ai_work_items", [
     { id: "worker-own", data: { ownerUid: "user-1", type: "research" } },
     { id: "worker-foreign", data: { ownerUid: "user-2", type: "review" } },
@@ -104,6 +108,7 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   assert.equal(source.disputes?.[0]?.id, "dispute-1");
   assert.equal(source.notifications?.[0]?.id, "notification-1");
   assert.deepEqual(source.aiWorkItems?.map((record) => record.id), ["worker-own"]);
+  assert.deepEqual(source.coachConversations?.map((record) => record.id), ["coach-own"]);
   assert.deepEqual(source.communityPostsOwned?.map((record) => record.id), ["post-own"]);
   assert.deepEqual(source.communityCommentsAuthored?.map((record) => record.id), ["comment-own"]);
   assert.deepEqual(source.communityReportsFiled?.map((record) => record.id), ["report-own"]);
@@ -112,7 +117,7 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   assert.deepEqual(source.editorialVersionsAuthored, []);
   assert.deepEqual(source.editorialVersionsReviewed, []);
   assert.deepEqual(source.editorialEvents, []);
-  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 33);
+  assert.equal(new Set(reader.calls.map((call) => call.collection)).size, 34);
   assert.deepEqual(reader.calls.find((call) => call.collection === "transactions"), {
     collection: "transactions", ownerField: "userId", uid: "user-1",
   });
@@ -134,6 +139,9 @@ test("loads all confirmed owner-scoped collections across pages and direct docum
   assert.deepEqual(reader.calls.find((call) => call.collection === "upshift_community_comments"), { collection: "upshift_community_comments", ownerField: "ownerUid", uid: "user-1" });
   assert.deepEqual(reader.calls.find((call) => call.collection === "upshift_community_reports"), { collection: "upshift_community_reports", ownerField: "reporterUid", uid: "user-1" });
   assert.deepEqual(reader.calls.find((call) => call.collection === "upshift_community_moderation_events"), { collection: "upshift_community_moderation_events", ownerField: "actorUid", uid: "user-1" });
+  assert.deepEqual(reader.calls.find((call) => call.collection === "upshift_coach_conversations"), {
+    collection: "upshift_coach_conversations", ownerField: "ownerUid", uid: "user-1",
+  });
   assert.deepEqual(reader.calls.find((call) => call.collection === "upshift_ai_work_items"), {
     collection: "upshift_ai_work_items", ownerField: "ownerUid", uid: "user-1",
   });
