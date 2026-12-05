@@ -59,6 +59,45 @@ export async function sendCoachMessage(mode: CoachMode, message: string, context
   return request<CoachReply>("/v1/coach/respond", { method: "POST", body: JSON.stringify({ mode, message, context }) });
 }
 
+export interface CoachConversationMessage {
+  id: string;
+  role: "user" | "coach";
+  content: string;
+  mode: CoachMode;
+  createdAtMs: number;
+  contextIncluded?: CoachContextConsent;
+}
+export interface CoachConversation {
+  id: string;
+  title: string;
+  messages: CoachConversationMessage[];
+  createdAtMs: number;
+  updatedAtMs: number;
+  lastMode: CoachMode;
+}
+export type CoachConversationSummary = Omit<CoachConversation, "messages">;
+export async function fetchCoachConversations(): Promise<CoachConversationSummary[]> {
+  return (await request<{ conversations: CoachConversationSummary[] }>("/v1/coach/conversations")).conversations;
+}
+export async function fetchCoachConversation(id: string): Promise<CoachConversation> {
+  return (await request<{ conversation: CoachConversation }>(`/v1/coach/conversations/${encodeURIComponent(id)}`)).conversation;
+}
+export async function createCoachConversation(title = "New conversation"): Promise<CoachConversation> {
+  return (await request<{ conversation: CoachConversation }>("/v1/coach/conversations", {
+    method: "POST", body: JSON.stringify({ title }),
+  })).conversation;
+}
+export async function sendCoachConversationMessage(
+  id: string, mode: CoachMode, message: string, context: CoachContextConsent,
+): Promise<{ conversation: CoachConversation; reply: string; mode: CoachMode; model: string; usage: CoachReply["usage"]; contextIncluded: CoachContextConsent; persisted: true; actionsExecuted: false }> {
+  return request(`/v1/coach/conversations/${encodeURIComponent(id)}/messages`, {
+    method: "POST", body: JSON.stringify({ mode, message, context }),
+  });
+}
+export async function deleteCoachConversation(id: string): Promise<void> {
+  await request(`/v1/coach/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 
 export type AIWorkerType = "research" | "creation" | "review";
 export type AIWorkItemStatus = "proposed" | "validated" | "running" | "needs_user_approval" | "completed" | "failed" | "cancelled";
