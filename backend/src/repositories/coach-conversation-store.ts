@@ -3,6 +3,7 @@ import type { Firestore } from "firebase-admin/firestore";
 import type { CoachMode, CoachContextConsent } from "../coach/coach-contract.js";
 
 export const MAX_COACH_CONVERSATION_MESSAGES = 40;
+export const MAX_COACH_CONVERSATIONS_PER_ACCOUNT = 50;
 const COLLECTION = "upshift_coach_conversations";
 const MODES = new Set<CoachMode>(["ask", "plan", "learn", "review"]);
 
@@ -68,7 +69,14 @@ export class CoachConversationStore {
       id, ownerUid, schemaVersion: 1, title, messages: [],
       createdAtMs: now, updatedAtMs: now, lastMode: "ask",
     };
-    await this.db.collection(COLLECTION).doc(id).create(conversation);
+    const ref = this.db.collection(COLLECTION).doc(id);
+    await this.db.runTransaction(async (tx) => {
+      const existing = await tx.get(this.db.collection(COLLECTION).where("ownerUid", "==", ownerUid).limit(MAX_COACH_CONVERSATIONS_PER_ACCOUNT));
+      if (existing.size >= MAX_COACH_CONVERSATIONS_PER_ACCOUNT) {
+        throw new CoachConversationStoreError("You have reached the saved Coach conversation limit. Delete an older conversation before starting another.", "COACH_CONVERSATION_LIMIT_EXCEEDED", 409);
+      }
+      tx.create(ref, conversation);
+    });
     return publicConversation(conversation);
   }
 
@@ -137,12 +145,13 @@ export class CoachConversationStore {
         id: randomUUID(), role: "coach", content: input.reply.trim(), mode: input.mode,
         createdAtMs: now,
       };
+      const updatedAtMs = Math.max(now, current.updatedAtMs + 1);
       const updated: StoredCoachConversation = {
         ...current,
         title: current.title === "New conversation" ? input.message.trim().slice(0, 80) : current.title,
         messages: [...current.messages, userMessage, coachMessage],
         lastMode: input.mode,
-        updatedAtMs: now,
+        updatedAtMs,
       };
       tx.set(ref, updated);
       return publicConversation(updated);
