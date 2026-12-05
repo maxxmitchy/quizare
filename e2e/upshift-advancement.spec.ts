@@ -486,7 +486,7 @@ test("Personal Coach and bounded AI workers expose real unavailable states witho
     }
     if (!match[2] && request.method() === "DELETE") {
       mockConversations.delete(conversation.id);
-      return route.fulfill({ status: 204, body: "" });
+      return route.fulfill({ status: 204 });
     }
     if (match[2] === "messages" && request.method() === "POST") {
       if (!allowCoachResponse) return route.fulfill({
