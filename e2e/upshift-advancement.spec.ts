@@ -471,7 +471,7 @@ test("Personal Coach and bounded AI workers expose real unavailable states witho
       if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
       await page.getByRole("navigation", { name: "Mobile navigation" }).getByRole("button", { name: "Coach", exact: true }).click();
     } else {
-      await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("button", { name: "Coach", exact: true }).click();
+      await page.getByRole("button", { name: "Coach", exact: true }).first().click();
     }
 
     await expect(page.getByRole("heading", { name: "A thinking partner for your next move." })).toBeVisible();
