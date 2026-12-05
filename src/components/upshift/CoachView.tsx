@@ -134,6 +134,7 @@ export const CoachView: React.FC = () => {
         active = await createCoachConversation();
         setConversation(active);
         setConversationId(active.id);
+        setConversations((items) => [toSummary(active!), ...items.filter((item) => item.id !== active!.id)]);
       }
       const result = await sendCoachConversationMessage(active.id, mode, prompt, selectedContext);
       setConversation(result.conversation);
