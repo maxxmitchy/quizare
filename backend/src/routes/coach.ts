@@ -28,7 +28,7 @@ coachRouter.get("/conversations", async (req, res, next) => {
   catch (error) { return next(error); }
 });
 
-coachRouter.post("/conversations", async (req, res, next) => {
+coachRouter.post("/conversations", generationLimit, async (req, res, next) => {
   try {
     const conversation = await conversationStore.create(req.firebaseUser!.uid, req.body?.title ?? "New conversation");
     return res.status(201).json({ conversation });
