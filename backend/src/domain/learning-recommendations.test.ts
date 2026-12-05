@@ -36,10 +36,13 @@ describe("learning recommendations", () => {
     assert.ok(result.find((item) => item.courseId === "advanced")?.signals.includes("learner_requested_more_depth"));
   });
 
-  it("does not recommend fully completed courses", () => {
+  it("keeps fully completed courses available for review and reinforcement", () => {
     const complete = courses.map((course) => ({
       ...course, progress: { ...course.progress, completedLessons: course.progress.totalLessons, inProgressLessons: 0 },
     }));
-    assert.deepEqual(buildLearningRecommendations(complete, [], [], []), []);
+    const result = buildLearningRecommendations(complete, [], [], []);
+    assert.equal(result.length, 2);
+    assert.ok(result.every((item) => item.signals.includes("completed_course")));
+    assert.ok(result.every((item) => item.reason.includes("You've completed this course")));
   });
 });
