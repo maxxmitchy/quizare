@@ -123,7 +123,7 @@ export const CoachView: React.FC = () => {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const prompt = message.trim();
-    if (!prompt || busy || !currentUser) return;
+    if (!prompt || busy || !currentUser || conversationFull) return;
     setBusy(true);
     setError("");
     const selectedContext = { ...context };
@@ -146,6 +146,8 @@ export const CoachView: React.FC = () => {
       setError(cause instanceof Error ? cause.message : "Coach could not complete this response.");
     } finally { setBusy(false); }
   };
+
+  const conversationFull = (conversation?.messages.length ?? 0) >= 40;
 
   const toggleContext = (key: keyof CoachContextConsent, checked: boolean) =>
     setContext((value) => ({ ...value, [key]: checked }));
@@ -207,8 +209,8 @@ export const CoachView: React.FC = () => {
               <textarea id="coach-message" value={message} onChange={(event) => setMessage(event.target.value)} maxLength={4000} rows={4} placeholder="Tell Coach what you are thinking about…"
                 className="w-full resize-y rounded-xl border border-neutral-300 bg-white p-3 text-sm leading-6 text-neutral-900 outline-none focus:border-[#9A672F] focus:ring-2 focus:ring-[#9A672F]/15 dark:border-white/15 dark:bg-[#0C120F] dark:text-white" disabled={busy || loadingConversations} />
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-[10px] text-neutral-500">{message.length}/4,000 characters · No actions are executed</p>
-                <button type="submit" disabled={busy || loadingConversations || !message.trim()} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45 dark:bg-[#F3B76B] dark:text-[#172D29]"><Send className="h-3.5 w-3.5" aria-hidden="true" /> Send to Coach</button>
+                <p className="text-[10px] text-neutral-500">{conversationFull ? "This conversation is full · Start a new conversation" : `${message.length}/4,000 characters · No actions are executed`}</p>
+                <button type="submit" disabled={busy || loadingConversations || conversationFull || !message.trim()} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45 dark:bg-[#F3B76B] dark:text-[#172D29]"><Send className="h-3.5 w-3.5" aria-hidden="true" /> Send to Coach</button>
               </div>
             </form>
           </section>
