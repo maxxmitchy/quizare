@@ -553,7 +553,7 @@ test("Personal Coach and bounded AI workers expose real unavailable states witho
     } else {
       await page.getByRole("button", { name: "Coach", exact: true }).first().click();
     }
-    await expect(page.getByText("Help me choose one realistic next step for this week.")).toBeVisible();
+    await expect(page.getByRole("paragraph").filter({ hasText: "Help me choose one realistic next step for this week." })).toBeVisible();
     await expect(page.getByText("Synthetic persisted Coach reply.")).toBeVisible();
     await page.getByRole("button", { name: "Delete" }).click();
     await expect(page.getByRole("option", { name: "No saved conversations yet" })).toBeAttached();
