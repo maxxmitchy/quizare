@@ -3957,7 +3957,11 @@ This verifies the access-isolation increment and the combined learner-delivery/e
 - The provider is backend-only, HTTPS-only, bounded by message/output limits, timeout and per-user rate limits.
 - No write tools are exposed. Coach proposes and explains; it does not mutate Advancement, Learning, Build or official Quizare records.
 - Missing provider credentials/model configuration produces an explicit unavailable state.
-- Conversation history is not persisted in this first slice. No web browsing, retrieval citations or formal answer evaluation is claimed.
+- Conversations are persisted in `upshift_coach_conversations`, scoped by `ownerUid`, with a bounded 40-message history and optimistic concurrency protection.
+- Members can list, reopen and explicitly delete their own conversations. Cross-account reads and deletes return not-found.
+- Only the latest ten prior messages are sent as conversational history. Live Advancement, Learning and Build context is independently re-authorised and shared only when selected for the current message; previous consent does not carry forward.
+- Conversation messages and metadata are included in account export schema 11 through an owner-scoped allowlist. Deletion preflight requires a known conversation count; account deletion execution remains disabled.
+- No web browsing, retrieval citations or formal answer evaluation is claimed.
 
 **AI Workforce**
 - Research, Creation and Review are task types in one persisted work-item system.
