@@ -445,7 +445,7 @@ export const LearnView: React.FC = () => {
   }
 
 
-  const canAccessEditorial = paidAccess || currentUser.roles.includes("ADMIN") || currentUser.roles.includes("REVIEWER");
+  const canAccessEditorial = paidAccess;
 
   if (screen === "editorial") {
     if (paidAccessLoading) {
