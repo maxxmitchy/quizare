@@ -734,6 +734,22 @@ export const CreatorWorkspace: React.FC = () => {
     );
   }
 
+
+  if (paidAccessLoading) {
+    return <main role="status" className="flex min-h-[55vh] items-center justify-center text-sm text-neutral-500">Verifying paid membership…</main>;
+  }
+
+  if (!paidAccess && !currentUser.roles.includes("ADMIN")) {
+    return (
+      <main className="mx-auto flex min-h-[55vh] max-w-xl flex-col items-center justify-center gap-4 px-5 text-center">
+        <LockKeyhole className="h-8 w-8 text-[#9A672F] dark:text-[#F3B76B]" aria-hidden="true" />
+        <h1 className="font-display text-2xl font-semibold text-[#172D29] dark:text-white">Paid membership required</h1>
+        <p className="text-sm leading-6 text-neutral-500 dark:text-neutral-400">Creator Studio is part of the paid membership experience. Your account does not currently have an active, verified subscription. Challenge creation remains locked until membership is confirmed.</p>
+        <button type="button" onClick={() => navigate("home")} className="rounded-xl border border-neutral-200 px-5 py-3 text-sm font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">Return home</button>
+      </main>
+    );
+  }
+
   if (!currentUser.emailVerified) {
     return (
       <main className="mx-auto flex min-h-[55vh] max-w-xl flex-col items-center justify-center gap-4 px-5 text-center">
