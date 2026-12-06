@@ -222,6 +222,7 @@ test("a mobile learner can navigate course lessons as slides and resume the save
       const records = await db.collection("upshift_learning_progress").where("uid", "==", actor.uid).get();
       for (const record of records.docs) await record.ref.delete();
       await db.collection("users").doc(actor.uid).delete().catch(() => {});
+      await db.collection("billing_entitlements").doc(actor.uid).delete().catch(() => {});
       await adminAuth.deleteUser(actor.uid).catch(() => {});
     }
     await deleteApp(adminApp);
