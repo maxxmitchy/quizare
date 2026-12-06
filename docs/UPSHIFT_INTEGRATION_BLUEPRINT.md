@@ -2,7 +2,7 @@
 
 **Document ID:** UPSHIFT-INT-001  
 **Status:** Living product and engineering source of truth  
-**Version:** 1.8.47  
+**Version:** 1.8.48  
 **Prepared:** 5 December 2026  
 **Implementation repository:** maxxmitchy/quizare  
 **Product:** UPSHIFT  
@@ -4040,3 +4040,34 @@ The correction commits were made directly to `main`:
 The first run on `aaaf8ce` had 73 passing tests and 6 failures across the desktop/tablet/mobile projects. TypeScript, unit, security, backend and production build checks passed; Quality Gate passed. The failures were the two stale UI assumptions above. Full CI and Quality Gate were triggered again on the latest head `13deb3f`; their results remain pending at the time of this entry.
 
 This is not final browser sign-off. Keep the latest full Playwright run green before marking the refinement verified.
+
+
+### 32.63 Paid workspace access boundary and merged public landing page — 6 December 2026
+
+**Status: implementation committed directly to `main`; current CI verification pending.**
+
+The paid-only access requirement now has both client presentation and trusted API enforcement.
+
+**Entitlement contract**
+- A member is paid only when `billing_entitlements/{uid}` contains an active record with `verificationStatus: VERIFIED`, a supported provider (`PAYSTACK` or `FLUTTERWAVE`), a non-empty plan ID and provider reference, and a future integer `expiresAtMs`.
+- Missing, pending, malformed, expired, sandbox and unverifiable records fail closed.
+- The Firestore browser rules explicitly deny all reads and writes to `billing_entitlements`. Entitlement state is server-only.
+- `GET /v1/me/entitlement` exposes a minimal access projection to the authenticated client; it never exposes provider references.
+- Challenge creation, private creator queue reads, question-set edits and challenge submission require the verified paid entitlement. Editorial Workspace routes require it as well.
+- ADMIN accounts retain administrative access. REVIEWER and MODERATOR claims retain the internal editorial/governance access needed to review and moderate work; those roles do not grant ordinary members paid challenge-creation access.
+- Creator Studio and Editorial Workspace show a paid-membership gate to ordinary unpaid accounts. The API remains authoritative if a client attempts to bypass the UI.
+
+**Important billing limitation:** payments are still disabled in the current product footer. This increment does not activate Paystack or Flutterwave checkout, create subscriptions or fabricate paid memberships. An entitlement must be written by a future verified server-side billing integration; until then, ordinary accounts remain locked out of the paid-only workspaces. Do not manually trust a client-provided plan, profile field or Firebase custom claim as proof of payment.
+
+**Landing page and featured challenge**
+- The public homepage now explains the merged product: QUIZARE challenges connected to UPSHIFT Learn, Build and Coach.
+- A four-part product section gives each capability a direct route from the landing page.
+- The featured challenge eyebrow and registration/status pill typography have been reduced to 9px while preserving the labels, spacing and pill treatment requested in the supplied screenshot.
+
+**Browser acceptance corrections**
+- The peer-review journey now opens the Opportunities panel before checking the invitation inbox, matching the new Build panel navigation.
+- The Learn journey now scopes the Open course action to the intended recommended course card, avoiding strict-mode ambiguity when multiple cards share the same action label.
+
+Backend middleware tests cover valid, missing, expired, unverified and malformed entitlements, fail-closed store errors, and internal governance access. Emulator/browser fixtures now provision explicitly verified test-only entitlement records and clean them up. These are test fixtures only, not production subscriptions.
+
+The current increment must still pass the latest backend suite, rules checks, Quality Gate and full desktop/tablet/mobile Playwright suite before being marked verified.
