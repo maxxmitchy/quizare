@@ -792,10 +792,24 @@ quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
   return res.json({ quiz, questions, answerKeys });
 }));
 
-quizzesRouter.post("/:quizId/submit", requirePaidEntitlement(), asyncRoute(async (req, res) => {
+quizzesRouter.post("/:quizId/submit", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before submitting a quiz.");
   const ref = adminDb.collection("quizzes").doc(String(req.params.quizId ?? ""));
+  const initial = await ref.get();
+  if (!initial.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
+  if (!canSubmitQuiz(initial.data()!.status, initial.data()!.creatorId, user.uid)) {
+    return fail(res, 403, "SUBMISSION_FORBIDDEN", "Only the creator can submit a draft or requested changes.");
+  }
+  let paidSummary;
+  try {
+    paidSummary = await getPaidEntitlementSummary(user.uid);
+  } catch {
+    return fail(res, 503, "ENTITLEMENT_CHECK_UNAVAILABLE", "Paid membership could not be verified right now. Please try again.");
+  }
+  if (!paidSummary.paidAccess) {
+    return fail(res, 403, "PAID_PLAN_REQUIRED", "An active, verified paid membership is required to access Creator Studio.");
+  }
   await adminDb.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
