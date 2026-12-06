@@ -52,7 +52,6 @@ export function createRequirePaidEntitlement(
     const snapshot = await adminDb.collection("billing_entitlements").doc(uid).get();
     return snapshot.exists ? snapshot.data() : null;
   },
-  options: PaidEntitlementOptions = {},
 ): RequestHandler {
   return async (req, res, next) => {
     const user = req.firebaseUser;
@@ -61,7 +60,7 @@ export function createRequirePaidEntitlement(
       return;
     }
     const roles = Array.isArray(user.roles) ? user.roles.filter((role): role is string => typeof role === "string") : [];
-    if (user.admin === true || roles.includes("ADMIN") || (options.allowEditorialStaff && (roles.includes("REVIEWER") || roles.includes("MODERATOR")))) {
+    if (user.admin === true || roles.includes("ADMIN")) {
       next();
       return;
     }
@@ -88,5 +87,4 @@ export function createRequirePaidEntitlement(
   };
 }
 
-export const requirePaidEntitlement = (options?: PaidEntitlementOptions): RequestHandler =>
-  createRequirePaidEntitlement(undefined, options);
+export const requirePaidEntitlement = (): RequestHandler => createRequirePaidEntitlement();
