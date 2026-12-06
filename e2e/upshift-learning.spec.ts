@@ -104,7 +104,7 @@ test("a mobile learner can navigate course lessons as slides and resume the save
 
     await expect(page.getByRole("heading", { name: "Your learning library." })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Turn your expertise into a marketable offer", level: 3 })).toBeVisible();
-    await page.getByRole("button", { name: "Open course", exact: true }).click();
+    await page.getByRole("article").filter({ hasText: "Turn your expertise into a marketable offer" }).getByRole("button", { name: "Open course", exact: true }).click();
 
     await expect(page.getByRole("heading", { name: "Course lessons" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Discover and validate" })).toBeVisible();
