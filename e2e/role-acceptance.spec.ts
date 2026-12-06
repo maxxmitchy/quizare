@@ -142,6 +142,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
 
   try {
     const creator = await createActor(adminAuth, db, suffix, 'RoleCreator');
+    await db.collection('billing_entitlements').doc(creator.uid).set({ status: 'ACTIVE', verificationStatus: 'VERIFIED', provider: 'PAYSTACK', planId: 'e2e-paid-plan', providerReference: `e2e-${creator.uid}`, expiresAtMs: Date.now() + 86_400_000 });
     const reviewer = await createActor(adminAuth, db, suffix, 'RoleReviewer');
     // This actor is also the independent canonical-question reviewer; grant the
     // platform REVIEWER claim before its browser session is created.
