@@ -15,7 +15,7 @@ const app = createApp();
 const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
-  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_fingerprints", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods", "account_security_states", "account_security_operations",
+  "users", "billing_entitlements", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_fingerprints", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods", "account_security_states", "account_security_operations",
   "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results", "quiz_registrations", "quiz_attempts", "reward_challenge_claims", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "reward_disputes",
 ];
 
@@ -37,7 +37,7 @@ async function signIn(email: string, password: string): Promise<string> {
   return body.idToken;
 }
 
-async function createActor(label: string, roles: string[] = [], extraClaims: Record<string, unknown> = {}, emailVerified = true): Promise<Actor> {
+async function createActor(label: string, roles: string[] = [], extraClaims: Record<string, unknown> = {}, emailVerified = true, paid = false): Promise<Actor> {
   const email = `${label}-${suffix}@example.test`;
   const password = `Quizare-Test-${suffix}-2026!`;
   const user = await adminAuth.createUser({
@@ -53,6 +53,7 @@ async function createActor(label: string, roles: string[] = [], extraClaims: Rec
     uid: user.uid, displayName: label, handle: `${label.toLowerCase()}_${suffix}`,
     bio: "", quizzesPlayed: 0, quizzesWon: 0, suspended: false,
   });
+  if (paid) await adminDb.collection("billing_entitlements").doc(user.uid).set({ status: "ACTIVE", verificationStatus: "VERIFIED", provider: "PAYSTACK", planId: "e2e-paid-plan", providerReference: `e2e-${user.uid}`, expiresAtMs: Date.now() + 86_400_000 });
   return { uid: user.uid, email, password, token: await signIn(email, password) };
 }
 
@@ -1256,7 +1257,7 @@ const editableQuestion = (
 });
 
 test("trusted draft editing preserves identities, reconciles answer keys and rejects unsafe writes", async () => {
-  const creator = await createActor("draft_edit_creator");
+  const creator = await createActor("draft_edit_creator", [], {}, true, true);
   const participant = await createActor("draft_edit_participant");
   const reviewer = await createActor("draft_edit_reviewer", ["REVIEWER"]);
   const moderator = await createActor("draft_edit_moderator", ["MODERATOR"]);
@@ -1408,7 +1409,7 @@ test("trusted draft editing preserves identities, reconciles answer keys and rej
 });
 
 test("draft editing resolves a fully reviewed and published master question as an immutable quiz snapshot", async () => {
-  const creator = await createActor("master_snapshot_creator");
+  const creator = await createActor("master_snapshot_creator", [], {}, true, true);
   const reviewer = await createActor("master_snapshot_reviewer", ["REVIEWER"]);
   const moderator = await createActor("master_snapshot_moderator", ["MODERATOR"]);
   const administrator = await createActor("master_snapshot_admin", ["ADMIN"]);
