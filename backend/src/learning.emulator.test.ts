@@ -33,12 +33,13 @@ async function signIn(email: string, password: string): Promise<string> {
   return body.idToken;
 }
 
-async function createActor(label: string): Promise<Actor> {
+async function createActor(label: string, paid = false): Promise<Actor> {
   const email = `${label}-${suffix}@example.test`;
   const password = `${randomUUID()}aA9!`;
   const user = await adminAuth.createUser({ email, password, emailVerified: true, displayName: label });
   createdUids.push(user.uid);
   await adminAuth.setCustomUserClaims(user.uid, { roles: [], admin: false });
+  if (paid) await adminDb.collection("billing_entitlements").doc(user.uid).set({ status: "ACTIVE", verificationStatus: "VERIFIED", provider: "PAYSTACK", planId: "e2e-paid-plan", providerReference: `e2e-${user.uid}`, expiresAtMs: Date.now() + 86_400_000 });
   return { uid: user.uid, email, password, token: await signIn(email, password) };
 }
 
@@ -296,7 +297,7 @@ test("editorial feedback reporting requires reviewer claims and suppresses small
 
 
 test("published editorial versions reach learners while existing progress remains pinned to its original snapshot", async () => {
-  const author = await createActor("editorial_author");
+  const author = await createActor("editorial_author", true);
   const reviewer = await createActor("editorial_reviewer");
   const publisher = await createActor("editorial_publisher");
   const learner = await createActor("editorial_learner");
@@ -529,7 +530,7 @@ test("editorial changes-requested revisions preserve the rejected snapshot and e
 });
 
 test("published editorial revisions preserve lesson identity and reject unpublished course references", async () => {
-  const author = await createActor("editorial_constraints_author");
+  const author = await createActor("editorial_constraints_author", true);
   const reviewer = await createActor("editorial_constraints_reviewer");
   const publisher = await createActor("editorial_constraints_publisher");
   await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ["REVIEWER"], admin: false });
@@ -647,7 +648,7 @@ test("published editorial revisions preserve lesson identity and reject unpublis
 });
 
 test("editorial draft creation cannot shadow built-in or orphaned published course IDs", async () => {
-  const author = await createActor("editorial_course_id_guard_author");
+  const author = await createActor("editorial_course_id_guard_author", true);
   const reservedCourseId = "turn-expertise-into-an-offer";
   const orphanedPublishedCourseId = "orphaned-published-course-" + suffix;
   const makeDraft = (id: string) => ({
