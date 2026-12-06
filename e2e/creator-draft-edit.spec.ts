@@ -45,6 +45,7 @@ test('Creator Studio reopens, saves and reloads an existing question-set revisio
     const creator = await adminAuth.createUser({ email, password, emailVerified: true, displayName: 'Draft Editor E2E' });
     createdUids.push(creator.uid);
     await adminAuth.setCustomUserClaims(creator.uid, { roles: [], admin: false });
+    await db.collection('billing_entitlements').doc(creator.uid).set({ status: 'ACTIVE', verificationStatus: 'VERIFIED', provider: 'PAYSTACK', planId: 'e2e-paid-plan', providerReference: `e2e-${creator.uid}`, expiresAtMs: Date.now() + 86_400_000 });
     await db.collection('users').doc(creator.uid).set({
       uid: creator.uid,
       displayName: 'Draft Editor E2E',
