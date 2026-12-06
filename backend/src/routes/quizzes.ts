@@ -184,7 +184,7 @@ quizzesRouter.post("/", requirePaidEntitlement(), asyncRoute(async (req, res) =>
   return res.status(201).json({ quiz: { ...quiz, questionSetRevision: 1, ...(inviteCode ? { inviteCode } : {}) }, message: input.submitImmediately ? "Quiz submitted for independent review." : "Quiz draft saved." });
 }));
 
-quizzesRouter.get("/mine", requirePaidEntitlement({ allowEditorialStaff: true }), asyncRoute(async (req, res) => {
+quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid) return fail(res, 401, "UNAUTHENTICATED", "Authentication is required.");
   const [created, reviewing, moderating, globalModeration] = await Promise.all([
