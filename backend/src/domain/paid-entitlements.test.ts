@@ -14,7 +14,7 @@ const active = {
   expiresAtMs: Date.now() + 60_000,
 };
 
-function appFor(record: unknown, roles: string[] = [], failLookup = false, allowEditorialStaff = false) {
+function appFor(record: unknown, roles: string[] = [], failLookup = false) {
   const app = express();
   app.use((req, _res, next) => {
     req.firebaseUser = { uid: "member-1", roles, admin: false } as unknown as DecodedIdToken;
@@ -23,7 +23,7 @@ function appFor(record: unknown, roles: string[] = [], failLookup = false, allow
   app.get("/", createRequirePaidEntitlement(async () => {
     if (failLookup) throw new Error("Firestore unavailable");
     return record;
-  }, { allowEditorialStaff }));
+  }));
   app.get("/", (_req, res) => res.status(200).json({ ok: true }));
   return app;
 }
@@ -59,10 +59,11 @@ describe("paid entitlement middleware", () => {
     assert.equal(response.status, 200);
   });
 
-  it("allows an assigned editorial reviewer through the internal editorial boundary only", async () => {
-    const editorialResponse = await request(appFor(null, ["REVIEWER"], false, true)).get("/");
-    assert.equal(editorialResponse.status, 200);
-    const creatorResponse = await request(appFor(null, ["REVIEWER"])).get("/");
-    assert.equal(creatorResponse.status, 403);
+  it("does not treat reviewer or moderator roles as paid membership", async () => {
+    for (const role of ["REVIEWER", "MODERATOR"]) {
+      const response = await request(appFor(null, [role])).get("/");
+      assert.equal(response.status, 403);
+      assert.equal(response.body.error.code, "PAID_PLAN_REQUIRED");
+    }
   });
 });
