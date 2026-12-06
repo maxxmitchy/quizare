@@ -181,7 +181,7 @@ test("a persisted authenticated session never flashes the public homepage during
     (window as Window & { __publicHomeRendered?: boolean }).__publicHomeRendered = false;
     const inspect = () => {
       const headings = Array.from(document.querySelectorAll("h1"));
-      if (headings.some((heading) => heading.textContent?.includes("Where professionals come together"))) {
+      if (headings.some((heading) => heading.textContent?.includes("Where professional knowledge becomes"))) {
         (window as Window & { __publicHomeRendered?: boolean }).__publicHomeRendered = true;
       }
     };
