@@ -14,7 +14,7 @@ for (const viewport of viewports) {
   test(`homepage and discovery fit a ${viewport.width}px viewport`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Where professionals come together through knowledge/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Where professional knowledge becomes real-world progress/ })).toBeVisible();
 
     const homeOverflow = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
