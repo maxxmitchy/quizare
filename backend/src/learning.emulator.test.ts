@@ -49,6 +49,7 @@ async function cleanup(): Promise<void> {
   for (const uid of createdUids) {
     const records = await adminDb.collection(progressCollection).where("uid", "==", uid).get();
     for (const record of records.docs) await record.ref.delete();
+    await adminDb.collection("billing_entitlements").doc(uid).delete().catch(() => {});
     await adminAuth.deleteUser(uid).catch(() => {});
   }
 }
