@@ -61,7 +61,7 @@ const progressForModules = (modules: LearningCourseModule[]) => {
 };
 
 export const LearnView: React.FC = () => {
-  const { currentUser, authReady, setAuthModalOpen } = useQuizare();
+  const { currentUser, authReady, paidAccess, paidAccessLoading, setAuthModalOpen } = useQuizare();
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
   const [recommendations, setRecommendations] = useState<LearningRecommendation[]>([]);
   const [courseResponse, setCourseResponse] = useState<CourseResponse | null>(null);
