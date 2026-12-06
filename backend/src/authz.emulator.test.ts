@@ -59,6 +59,23 @@ async function createActor(label: string, roles: string[] = [], extraClaims: Rec
 
 const auth = (actor: Actor) => ({ Authorization: `Bearer ${actor.token}` });
 
+test("unpaid verified members cannot create challenges or enter the editorial author workspace", async () => {
+  const freeMember = await createActor("free_workspace_member");
+  const headers = auth(freeMember);
+
+  const challenge = await request(app).post("/v1/quizzes").set(headers).send({});
+  assert.equal(challenge.status, 403);
+  assert.equal(challenge.body.error.code, "PAID_PLAN_REQUIRED");
+
+  const editorialList = await request(app).get("/v1/learn/editorial/workflows").set(headers);
+  assert.equal(editorialList.status, 403);
+  assert.equal(editorialList.body.error.code, "PAID_PLAN_REQUIRED");
+
+  const editorialDraft = await request(app).post("/v1/learn/editorial/courses").set(headers).send({});
+  assert.equal(editorialDraft.status, 403);
+  assert.equal(editorialDraft.body.error.code, "PAID_PLAN_REQUIRED");
+});
+
 async function seedQuiz(id: string, reviewerId: string, moderatorId: string, status: string, reviewerApproved = false, visibility: "PUBLIC" | "PRIVATE" = "PUBLIC") {
   const quizRef = adminDb.collection("quizzes").doc(id);
   await quizRef.set({
