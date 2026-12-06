@@ -61,7 +61,7 @@ export function createRequirePaidEntitlement(
       return;
     }
     const roles = Array.isArray(user.roles) ? user.roles.filter((role): role is string => typeof role === "string") : [];
-    if (user.admin === true || roles.includes("ADMIN") || (options.allowEditorialStaff && roles.includes("REVIEWER"))) {
+    if (user.admin === true || roles.includes("ADMIN") || (options.allowEditorialStaff && (roles.includes("REVIEWER") || roles.includes("MODERATOR")))) {
       next();
       return;
     }
