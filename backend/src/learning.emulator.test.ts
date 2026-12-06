@@ -428,7 +428,7 @@ test("published editorial versions reach learners while existing progress remain
 
 
 test("editorial changes-requested revisions preserve the rejected snapshot and enforce three-person separation", async () => {
-  const author = await createActor("editorial_revision_author");
+  const author = await createActor("editorial_revision_author", true);
   const reviewer = await createActor("editorial_revision_reviewer");
   const publisher = await createActor("editorial_revision_publisher");
   await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ["REVIEWER"], admin: false });
