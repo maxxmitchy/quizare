@@ -618,6 +618,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await db.collection('categories').doc(categoryId).delete().catch(() => {});
     await Promise.all(actors.map(async (actor) => {
       await db.collection('users').doc(actor.uid).delete().catch(() => {});
+      await db.collection('billing_entitlements').doc(actor.uid).delete().catch(() => {});
       await adminAuth.deleteUser(actor.uid).catch(() => {});
     }));
     await deleteApp(adminApp);
