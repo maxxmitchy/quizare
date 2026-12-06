@@ -8,7 +8,9 @@ import { adminDb } from "../firebase.js";
 import { EditorialWorkflowError, type EditorialDecision, type EditorialWorkflow } from "../domain/editorial-workflow.js";
 
 export const learningEditorialRouter = Router();
-learningEditorialRouter.use(requireAuth, requireVerifiedEmail, requirePaidEntitlement());
+learningEditorialRouter.use(requireAuth, requireVerifiedEmail);
+
+const requirePaid = requirePaidEntitlement();
 
 const store = new EditorialStore(adminDb);
 type Actor = NonNullable<Express.Request["firebaseUser"]>;
@@ -42,7 +44,10 @@ const reviewerProjection = (workflow: EditorialWorkflow) => ({
   updatedAtMs: workflow.updatedAtMs,
 });
 
-learningEditorialRouter.get("/workflows", async (req, res, next) => {
+learningEditorialRouter.get("/workflows", (req, res, next) => {
+  if (req.query.queue === "review" || req.query.queue === "publish") return next();
+  return requirePaid(req, res, next);
+}, async (req, res, next) => {
   try {
     const actor = req.firebaseUser!;
     if (req.query.queue === "review") {
@@ -63,7 +68,7 @@ learningEditorialRouter.get("/workflows", async (req, res, next) => {
   }
 });
 
-learningEditorialRouter.post("/courses", async (req, res, next) => {
+learningEditorialRouter.post("/courses", requirePaid, async (req, res, next) => {
   try {
     const workflow = await store.createDraft(req.firebaseUser!.uid, req.body);
     return res.status(201).json({ workflow });
@@ -74,6 +79,14 @@ learningEditorialRouter.post("/courses", async (req, res, next) => {
 });
 
 learningEditorialRouter.get("/workflows/:courseId", async (req, res, next) => {
+  try {
+    const workflow = await store.getWorkflow(req.params.courseId);
+    if (workflow?.editorUid === req.firebaseUser?.uid) return requirePaid(req, res, next);
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+}, async (req, res, next) => {
   try {
     const actor = req.firebaseUser!;
     const workflow = await store.getWorkflow(req.params.courseId);
@@ -103,7 +116,7 @@ learningEditorialRouter.get("/workflows/:courseId", async (req, res, next) => {
   }
 });
 
-learningEditorialRouter.post("/workflows/:courseId/revision", async (req, res, next) => {
+learningEditorialRouter.post("/workflows/:courseId/revision", requirePaid, async (req, res, next) => {
   try {
     const workflow = await store.startRevision(req.firebaseUser!.uid, req.params.courseId);
     return res.json({ workflow });
@@ -113,7 +126,7 @@ learningEditorialRouter.post("/workflows/:courseId/revision", async (req, res, n
   }
 });
 
-learningEditorialRouter.put("/workflows/:courseId/draft", async (req, res, next) => {
+learningEditorialRouter.put("/workflows/:courseId/draft", requirePaid, async (req, res, next) => {
   try {
     const workflow = await store.saveDraft(req.firebaseUser!.uid, req.params.courseId, req.body);
     return res.json({ workflow });
@@ -123,7 +136,7 @@ learningEditorialRouter.put("/workflows/:courseId/draft", async (req, res, next)
   }
 });
 
-learningEditorialRouter.post("/workflows/:courseId/submit", async (req, res, next) => {
+learningEditorialRouter.post("/workflows/:courseId/submit", requirePaid, async (req, res, next) => {
   try {
     const result = await store.submit(req.firebaseUser!.uid, req.params.courseId);
     return res.status(201).json(result);
