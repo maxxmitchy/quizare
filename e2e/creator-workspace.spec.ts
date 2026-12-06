@@ -50,6 +50,10 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
     quizzesWon: 0,
     suspended: false,
   });
+  await db.collection('billing_entitlements').doc(account.localId).set({
+    status: 'ACTIVE', verificationStatus: 'VERIFIED', provider: 'PAYSTACK',
+    planId: 'e2e-paid', providerReference: `e2e_${account.localId}`, expiresAtMs: Date.now() + 86_400_000,
+  });
   expect(
     verifiedAccount.emailVerified,
     'Auth Emulator Admin SDK must confirm the test account is verified before browser sign-in',
