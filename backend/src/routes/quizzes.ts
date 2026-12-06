@@ -184,7 +184,7 @@ quizzesRouter.post("/", requirePaidEntitlement(), asyncRoute(async (req, res) =>
   return res.status(201).json({ quiz: { ...quiz, questionSetRevision: 1, ...(inviteCode ? { inviteCode } : {}) }, message: input.submitImmediately ? "Quiz submitted for independent review." : "Quiz draft saved." });
 }));
 
-quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
+quizzesRouter.get("/mine", requirePaidEntitlement({ allowEditorialStaff: true }), asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid) return fail(res, 401, "UNAUTHENTICATED", "Authentication is required.");
   const [created, reviewing, moderating, globalModeration] = await Promise.all([
@@ -228,7 +228,7 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   return res.json({ quizzes, questionsByQuiz, answerKeysByQuiz, inviteCodesByQuiz });
 }));
 
-quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => {
+quizzesRouter.patch("/:quizId/question-changes", requirePaidEntitlement(), asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before editing a quiz.");
   const quizId = String(req.params.quizId ?? "");
@@ -435,7 +435,7 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
   });
 }));
 
-quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
+quizzesRouter.patch("/:quizId/questions", requirePaidEntitlement(), asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before editing a quiz.");
   const quizId = String(req.params.quizId ?? "");
@@ -764,7 +764,7 @@ quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
   return res.json({ quiz, questions, answerKeys });
 }));
 
-quizzesRouter.post("/:quizId/submit", asyncRoute(async (req, res) => {
+quizzesRouter.post("/:quizId/submit", requirePaidEntitlement(), asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before submitting a quiz.");
   const ref = adminDb.collection("quizzes").doc(String(req.params.quizId ?? ""));
