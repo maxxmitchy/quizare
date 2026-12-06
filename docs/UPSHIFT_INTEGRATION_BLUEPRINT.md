@@ -4053,7 +4053,7 @@ The paid-only access requirement now has both client presentation and trusted AP
 - Missing, pending, malformed, expired, sandbox and unverifiable records fail closed.
 - The Firestore browser rules explicitly deny all reads and writes to `billing_entitlements`. Entitlement state is server-only.
 - `GET /v1/me/entitlement` exposes a minimal access projection to the authenticated client; it never exposes provider references.
-- Challenge creation, question-set edits and challenge submission require the verified paid entitlement. Editorial Workspace routes require it as well. Unpaid accounts do not receive creator-owned drafts or private question sets from the creator queue/detail projections; assigned reviewer and moderator work remains available through its separate governance projections.
+- Challenge creation, question-set edits and challenge submission require the verified paid entitlement. Editorial Workspace routes require it as well. Unpaid accounts do not receive creator-owned drafts or private question sets from the creator queue/detail projections. Editorial review and publishing queues are also part of the paid-only Editorial Workspace; separate QUIZARE challenge governance remains role-governed outside that workspace.
 - Only ADMIN claims bypass paid entitlement. REVIEWER and MODERATOR roles do not substitute for paid membership for Creator Studio or Editorial Workspace access.
 - Creator Studio and Editorial Workspace show a paid-membership gate to ordinary unpaid accounts. The API remains authoritative if a client attempts to bypass the UI.
 
@@ -4094,3 +4094,6 @@ Relevant direct-to-main repair commits include:
 - `d1fbe11` — seed paid entitlement for editorial revision author fixtures.
 
 The latest CI and Quality Gate runs are queued against the current `main` head. Do not declare release readiness until both pass, including all Playwright projects and backend authorization emulators.
+
+
+**Clarification to the paid-only boundary:** the complete Editorial Workspace, including its author, reviewer, publisher and feedback-report surfaces, requires a verified paid entitlement. REVIEWER and ADMIN permissions still determine what a paid member may do inside that workspace; they do not independently grant workspace access. The separate QUIZARE challenge review/moderation workspaces remain governed by their existing role model.
