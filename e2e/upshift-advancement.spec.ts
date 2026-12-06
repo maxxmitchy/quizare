@@ -73,7 +73,7 @@ test("public professional profile links open without requiring an account", asyn
 
 test("signed-out visitors can open sign-in from the public home page", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Where professionals come together/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Where professional knowledge becomes/ })).toBeVisible();
   await page.getByRole("button", { name: "Join QUIZARE", exact: true }).click();
   await expect(page.getByLabel("Email Address")).toBeVisible();
 });
