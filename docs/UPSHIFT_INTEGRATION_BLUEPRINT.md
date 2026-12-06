@@ -4071,3 +4071,26 @@ The paid-only access requirement now has both client presentation and trusted AP
 Backend middleware tests cover valid, missing, expired, unverified and malformed entitlements, fail-closed store errors, and internal governance access. Emulator/browser fixtures now provision explicitly verified test-only entitlement records and clean them up. These are test fixtures only, not production subscriptions.
 
 The current increment must still pass the latest backend suite, rules checks, Quality Gate and full desktop/tablet/mobile Playwright suite before being marked verified.
+
+
+### 32.63 Paid-workspace authorization and browser acceptance repair — 6 December 2026
+
+The CI failure on commit `38810f2` exposed an authorization-boundary issue and stale homepage assertions. The repair is implemented directly on `main`:
+
+- Paid membership is required for challenge creation, Creator Studio question-set edits and submission, and editorial author workflows (my workspace, create course, revise, save draft, submit).
+- Ownership checks now run before paid-entitlement checks on question-set edits and challenge submission. This preserves the correct `QUESTION_SET_EDIT_FORBIDDEN` and `SUBMISSION_FORBIDDEN` responses for non-owners instead of leaking a paid-plan error.
+- Editorial governance remains role-based: independent reviewer queues, review decisions, publisher queues and publication actions are not globally blocked by the author subscription gate. Reviewer and publisher claims remain independently enforced.
+- The Editorial Workspace UI in Learn already checks the authenticated `paidAccess` projection and shows a membership gate before mounting the author/review workspace. Creator Studio has the equivalent gate. The server remains authoritative.
+- Added an emulator integration test proving that an authenticated but unpaid member receives `PAID_PLAN_REQUIRED` from challenge creation, editorial workspace listing and editorial draft creation.
+- Test fixtures now seed explicit provider-verified entitlement records for paid creators and editorial authors, and remove those records during cleanup. Test fixtures do not create real subscriptions.
+- Updated homepage browser assertions to the merged-platform headline (“Where professional knowledge becomes real-world progress.”). The verified-email registration journey now expects the paid-plan gate rather than treating every HTTP 403 as an email-verification failure.
+- Responsive checks still exercise the 320px–1440px viewport range; they were not weakened or removed.
+
+Relevant direct-to-main repair commits include:
+- `cb64e31` — scope paid access to editorial author workspace routes.
+- `19906ce` — check quiz ownership before paid edit entitlement.
+- `ad4a2c0` — enforce paid plan after challenge submission ownership check.
+- `22d242e` — cover unpaid direct API access to paid workspaces.
+- `d1fbe11` — seed paid entitlement for editorial revision author fixtures.
+
+The latest CI and Quality Gate runs are queued against the current `main` head. Do not declare release readiness until both pass, including all Playwright projects and backend authorization emulators.
