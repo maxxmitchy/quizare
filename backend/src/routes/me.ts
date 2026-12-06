@@ -2,6 +2,7 @@ import { Router } from "express";
 import { FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
+import { getPaidEntitlementSummary } from "../middleware/require-paid-entitlement.js";
 import { validateProfileInput } from "../domain/profile.js";
 import { collectAllQueryPages, normalizeCreatedItems, runIndexedQueryWithFallback } from "../domain/firestore-queries.js";
 
@@ -40,6 +41,18 @@ meRouter.get("/", (req, res) => {
 
 // A profile is provisioned on first authenticated read. Public profile data is
 // server-managed; account roles, counters and timestamps are never client inputs.
+meRouter.get("/entitlement", async (req, res, next) => {
+  try {
+    const user = req.firebaseUser!;
+    const roles = Array.isArray(user.roles) ? user.roles : [];
+    if (user.admin === true || roles.includes("ADMIN")) {
+      return res.status(200).json({ paidAccess: true, planId: "admin", expiresAtMs: null });
+    }
+    const entitlement = await getPaidEntitlementSummary(user.uid);
+    return res.status(200).json(entitlement);
+  } catch (error) { next(error); }
+});
+
 meRouter.get("/activity", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
