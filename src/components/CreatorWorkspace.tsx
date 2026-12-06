@@ -739,7 +739,7 @@ export const CreatorWorkspace: React.FC = () => {
     return <main role="status" className="flex min-h-[55vh] items-center justify-center text-sm text-neutral-500">Verifying paid membership…</main>;
   }
 
-  if (!paidAccess && !currentUser.roles.includes("ADMIN")) {
+  if (!paidAccess) {
     return (
       <main className="mx-auto flex min-h-[55vh] max-w-xl flex-col items-center justify-center gap-4 px-5 text-center">
         <LockKeyhole className="h-8 w-8 text-[#9A672F] dark:text-[#F3B76B]" aria-hidden="true" />
