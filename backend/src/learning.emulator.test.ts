@@ -235,7 +235,7 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
 
 
 test("editorial feedback reporting requires reviewer claims and suppresses small cohorts", async () => {
-  const reviewer = await createActor("learn_editorial_reviewer");
+  const reviewer = await createActor("learn_editorial_reviewer", true);
   await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ["REVIEWER"], admin: false });
   reviewer.token = await signIn(reviewer.email, reviewer.password);
 
@@ -299,7 +299,7 @@ test("editorial feedback reporting requires reviewer claims and suppresses small
 
 test("published editorial versions reach learners while existing progress remains pinned to its original snapshot", async () => {
   const author = await createActor("editorial_author", true);
-  const reviewer = await createActor("editorial_reviewer");
+  const reviewer = await createActor("editorial_reviewer", true);
   const publisher = await createActor("editorial_publisher");
   const learner = await createActor("editorial_learner");
   const newLearner = await createActor("editorial_new_learner");
@@ -430,7 +430,7 @@ test("published editorial versions reach learners while existing progress remain
 
 test("editorial changes-requested revisions preserve the rejected snapshot and enforce three-person separation", async () => {
   const author = await createActor("editorial_revision_author", true);
-  const reviewer = await createActor("editorial_revision_reviewer");
+  const reviewer = await createActor("editorial_revision_reviewer", true);
   const publisher = await createActor("editorial_revision_publisher");
   await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ["REVIEWER"], admin: false });
   reviewer.token = await signIn(reviewer.email, reviewer.password);
@@ -532,7 +532,7 @@ test("editorial changes-requested revisions preserve the rejected snapshot and e
 
 test("published editorial revisions preserve lesson identity and reject unpublished course references", async () => {
   const author = await createActor("editorial_constraints_author", true);
-  const reviewer = await createActor("editorial_constraints_reviewer");
+  const reviewer = await createActor("editorial_constraints_reviewer", true);
   const publisher = await createActor("editorial_constraints_publisher");
   await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ["REVIEWER"], admin: false });
   reviewer.token = await signIn(reviewer.email, reviewer.password);
