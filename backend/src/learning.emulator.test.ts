@@ -302,7 +302,7 @@ test("published editorial versions reach learners while existing progress remain
   const publisher = await createActor("editorial_publisher");
   const learner = await createActor("editorial_learner");
   const newLearner = await createActor("editorial_new_learner");
-  const unrelatedEditor = await createActor("editorial_unrelated_editor");
+  const unrelatedEditor = await createActor("editorial_unrelated_editor", true);
   await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ["REVIEWER"], admin: false });
   reviewer.token = await signIn(reviewer.email, reviewer.password);
   await adminAuth.setCustomUserClaims(publisher.uid, { roles: ["ADMIN"], admin: false });
