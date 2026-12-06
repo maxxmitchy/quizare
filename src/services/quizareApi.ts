@@ -77,6 +77,16 @@ export interface ApiMemberProfile {
   suspended?: boolean;
 }
 
+export interface ApiPaidEntitlement {
+  paidAccess: boolean;
+  planId: string | null;
+  expiresAtMs: number | null;
+}
+
+export async function fetchMyEntitlement(): Promise<ApiPaidEntitlement> {
+  return apiRequest<ApiPaidEntitlement>("/v1/me/entitlement");
+}
+
 export async function fetchMyActivity(): Promise<AuditLogEntry[]> {
   return (await apiRequest<{ entries: AuditLogEntry[] }>("/v1/me/activity")).entries;
 }
