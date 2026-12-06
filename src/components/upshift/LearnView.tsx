@@ -444,9 +444,26 @@ export const LearnView: React.FC = () => {
     );
   }
 
+
+  const canAccessEditorial = paidAccess || currentUser.roles.includes("ADMIN") || currentUser.roles.includes("REVIEWER");
+
   if (screen === "editorial") {
+    if (paidAccessLoading) {
+      return <main role="status" className="flex min-h-[45vh] items-center justify-center text-sm text-neutral-500">Verifying paid membership…</main>;
+    }
+    if (!canAccessEditorial) {
+      return (
+        <main className="mx-auto flex min-h-[45vh] max-w-xl flex-col items-center justify-center gap-4 px-5 text-center">
+          <LockKeyhole className="h-8 w-8 text-[#9A672F] dark:text-[#F3B76B]" aria-hidden="true" />
+          <h1 className="text-xl font-semibold text-[#172D29] dark:text-white">Paid membership required</h1>
+          <p className="text-sm leading-6 text-neutral-500 dark:text-neutral-400">The Editorial Workspace is reserved for members with an active, verified paid subscription. Your learning library remains available.</p>
+          <button type="button" onClick={() => setScreen("library")} className="rounded-xl border border-neutral-200 px-4 py-2.5 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">Back to Learn</button>
+        </main>
+      );
+    }
     return <EditorialWorkspace onBack={() => { setScreen("library"); void loadCatalog(); }} />;
   }
+
 
   return (
     <main className="mx-auto w-full max-w-[1180px] px-4 pb-28 pt-6 sm:px-6 sm:pb-12 sm:pt-10">
@@ -463,11 +480,13 @@ export const LearnView: React.FC = () => {
             <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · LEARN</p>
             <h1 className="mt-2 type-page-title text-[#172D29] dark:text-white">Your learning library.</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">Practical courses to help you build capability and move meaningful work forward.</p>
-            {currentUser && (
+            {currentUser && (canAccessEditorial ? (
               <button type="button" onClick={() => setScreen("editorial")} className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#172D29] transition hover:bg-neutral-50 dark:border-white/10 dark:bg-[#111713] dark:text-white dark:hover:bg-white/5">
                 <BookOpen className="h-4 w-4" /> Editorial workspace
               </button>
-            )}
+            ) : (
+              <p className="mt-4 inline-flex items-center gap-2 text-[11px] font-medium text-neutral-500 dark:text-neutral-400"><LockKeyhole className="h-3.5 w-3.5" /> Editorial workspace · Paid membership</p>
+            ))}
           </header>
 
           {loading ? (
