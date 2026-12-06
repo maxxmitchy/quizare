@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, ArrowUpRight, CheckCircle2, Clock3, Play, ShieldCheck, Sparkles, Trophy, Users } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BookOpen, BriefcaseBusiness, CheckCircle2, Clock3, Play, ShieldCheck, Sparkles, Trophy, Users } from 'lucide-react';
 import { useQuizare } from '../services/QuizareContext';
 import { formatMinorCurrency } from '../config/brand';
 import type { Quiz } from '../types/domain';
@@ -75,8 +75,8 @@ const FeaturedQuizCard: React.FC<{
   return (
     <div className={'relative flex flex-col justify-between overflow-hidden rounded-[1.4rem] border border-white/15 bg-[#10211C] ' + (compact ? 'min-h-[210px] p-5 sm:p-6' : 'min-h-[330px] p-6 sm:p-8')}>
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 type-eyebrow text-[#F3B76B]"><Sparkles className="h-4 w-4" />{quiz ? 'Featured challenge' : 'Challenge preview'}</div>
-        <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/70">{quiz ? (isLive ? 'Live now' : isJoinable ? 'Registration open' : rewardStatusLabel ?? quiz.status.replace(/_/g, ' ')) : 'Coming soon'}</span>
+        <div className="flex items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#F3B76B]"><Sparkles className="h-3.5 w-3.5" />{quiz ? 'Featured challenge' : 'Challenge preview'}</div>
+        <span className="rounded-full bg-white/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.1em] text-white/70">{quiz ? (isLive ? 'Live now' : isJoinable ? 'Registration open' : rewardStatusLabel ?? quiz.status.replace(/_/g, ' ')) : 'Coming soon'}</span>
       </div>
       {quiz ? (
         <button type="button" onClick={() => onOpen(quiz.id)} className="mt-7 block w-full text-left">
@@ -137,8 +137,8 @@ export const HomeView: React.FC = () => {
         <div className="absolute inset-0 bg-gradient-to-r from-[#10211C] via-[#10211C]/95 to-[#10211C]/55" />
         <div className="relative mx-auto grid min-h-[570px] max-w-[1240px] items-center gap-10 px-5 pt-8 pb-12 sm:px-8 lg:min-h-[610px] lg:grid-cols-[1.08fr_0.92fr] lg:px-10 lg:pt-10 lg:pb-16">
           <div className="max-w-2xl">
-            <h1 className="max-w-2xl font-display text-[1.75rem] font-semibold leading-[1.12] tracking-[-0.035em] sm:text-[1.875rem] lg:text-[2rem]">Where professionals come together <span className="text-[#F3B76B]">through knowledge.</span></h1>
-            <p className="mt-5 max-w-lg text-[13px] leading-6 text-white/70 sm:text-sm">Learn. Participate. Grow.</p>
+            <h1 className="max-w-2xl font-display text-[1.75rem] font-semibold leading-[1.12] tracking-[-0.035em] sm:text-[1.875rem] lg:text-[2rem]">Where professional knowledge becomes <span className="text-[#F3B76B]">real-world progress.</span></h1>
+            <p className="mt-5 max-w-lg text-[13px] leading-6 text-white/70 sm:text-sm">QUIZARE challenges meet UPSHIFT learning, practical work and personal coaching in one connected professional growth platform.</p>
             <div className="mt-9 flex flex-wrap gap-3">
               <button type="button" onClick={() => navigate('discover')} className="inline-flex h-13 items-center gap-3 rounded-xl bg-[#F3B76B] px-6 text-sm font-bold text-[#172D29] shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-[#F8C987]"><Play className="h-4 w-4 fill-current" />Explore challenges <ArrowRight className="h-4 w-4" /></button>
               <button type="button" onClick={() => currentUser ? navigate('dashboard') : setAuthModalOpen(true)} className="inline-flex h-13 items-center rounded-xl border border-white/20 px-5 text-sm font-bold text-white transition hover:bg-white/10">{currentUser ? 'My Activity' : 'Join QUIZARE'}</button>
@@ -162,6 +162,29 @@ export const HomeView: React.FC = () => {
       <section className="mx-auto max-w-[1240px] space-y-10 px-5 py-16 sm:px-8 lg:px-10 lg:py-20">
         <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">Explore professional knowledge</p><h2 className="mt-2 type-section-title">Knowledge worth engaging with.</h2></div><button type="button" onClick={() => navigate('discover')} className="inline-flex items-center gap-2 text-xs font-bold text-[#8A592A] hover:gap-3 dark:text-[#F3B76B]">Explore all <ArrowRight className="h-4 w-4" /></button></div>
         {challenges.length ? <div className="grid gap-3 lg:grid-cols-2">{challenges.map((quiz) => <HomeChallengeCard key={quiz.id} quiz={quiz} onOpen={() => navigate('quiz-details', quiz.id)} />)}</div> : <FeaturedQuizCard quiz={null} onOpen={(quizId) => navigate('quiz-details', quizId)} onBrowse={() => navigate('discover')} compact />}
+      </section>
+
+      <section className="border-y border-[#172D29]/10 bg-[#EDEFE7] dark:border-white/10 dark:bg-[#111713]">
+        <div className="mx-auto max-w-[1240px] px-5 py-14 sm:px-8 lg:px-10 lg:py-16">
+          <div className="max-w-2xl">
+            <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">One connected platform · QUIZARE × UPSHIFT</p>
+            <h2 className="mt-2 type-section-title">From what you know to what you can achieve.</h2>
+            <p className="mt-3 text-xs leading-6 text-neutral-600 dark:text-neutral-400">Test your knowledge, strengthen your capabilities, create work you can show and get help deciding what to do next. Your progress connects across the experience.</p>
+          </div>
+          <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { title: 'Challenges', eyebrow: 'QUIZARE', desc: 'Put professional knowledge to the test and build a record of verified participation.', icon: Trophy, action: () => navigate('discover') },
+              { title: 'Learn', eyebrow: 'UPSHIFT', desc: 'Build practical capabilities with focused courses linked to your goals.', icon: BookOpen, action: () => navigate('learn') },
+              { title: 'Build', eyebrow: 'UPSHIFT', desc: 'Turn your expertise into useful projects, tangible deliverables and evidence.', icon: BriefcaseBusiness, action: () => navigate('build') },
+              { title: 'Coach', eyebrow: 'UPSHIFT', desc: 'Think through decisions, plan your next steps and keep moving forward.', icon: Sparkles, action: () => navigate('coach') },
+            ].map((item) => <button key={item.title} type="button" onClick={item.action} className="group rounded-xl border border-[#172D29]/10 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-[#B7834B]/50 hover:shadow-lg dark:border-white/10 dark:bg-[#0B100E]">
+              <div className="flex items-center justify-between"><item.icon className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" /><span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-neutral-400">{item.eyebrow}</span></div>
+              <h3 className="mt-5 text-sm font-semibold text-[#172D29] dark:text-white">{item.title}</h3>
+              <p className="mt-1.5 text-[11px] leading-5 text-neutral-500 dark:text-neutral-400">{item.desc}</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-[10px] font-semibold text-[#8A592A] group-hover:gap-2 dark:text-[#F3B76B]">Explore <ArrowUpRight className="h-3 w-3" /></span>
+            </button>)}
+          </div>
+        </div>
       </section>
 
       <section className="border-y border-[#172D29]/10 bg-[#EDEFE7] dark:border-white/10 dark:bg-[#111713]">
