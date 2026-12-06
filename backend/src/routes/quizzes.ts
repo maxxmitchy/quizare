@@ -4,6 +4,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+import { requirePaidEntitlement } from "../middleware/require-paid-entitlement.js";
 import { adminDb } from "../firebase.js";
 import {
   calculateQuizDurationSeconds, canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, createQuizDocument,
@@ -102,7 +103,7 @@ const activeQuestionDocumentIds = (quiz: FirebaseFirestore.DocumentData): Set<st
     ? new Set(quiz.questionDocumentIds.filter((id: unknown): id is string => typeof id === "string"))
     : null;
 
-quizzesRouter.post("/", asyncRoute(async (req, res) => {
+quizzesRouter.post("/", requirePaidEntitlement(), asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before creating a competition.");
   let normalizedBody: unknown;
