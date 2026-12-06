@@ -74,6 +74,15 @@ test("unpaid verified members cannot create challenges or enter the editorial au
   const editorialDraft = await request(app).post("/v1/learn/editorial/courses").set(headers).send({});
   assert.equal(editorialDraft.status, 403);
   assert.equal(editorialDraft.body.error.code, "PAID_PLAN_REQUIRED");
+
+  const quizId = "unpaid_edit_" + suffix;
+  await adminDb.collection("quizzes").doc(quizId).set({
+    id: quizId, creatorId: freeMember.uid, status: "DRAFT",
+    startTimeMs: Date.now() + 72 * 60 * 60 * 1000,
+  });
+  const questionEdit = await request(app).patch("/v1/quizzes/" + quizId + "/questions").set(headers).send({});
+  assert.equal(questionEdit.status, 403);
+  assert.equal(questionEdit.body.error.code, "PAID_PLAN_REQUIRED");
 });
 
 async function seedQuiz(id: string, reviewerId: string, moderatorId: string, status: string, reviewerApproved = false, visibility: "PUBLIC" | "PRIVATE" = "PUBLIC") {
