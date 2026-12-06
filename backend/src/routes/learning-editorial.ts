@@ -1,13 +1,14 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+import { requirePaidEntitlement } from "../middleware/require-paid-entitlement.js";
 import { EditorialStore, EditorialStoreError } from "../repositories/editorial-store.js";
 import { aggregateEditorialFeedback } from "../domain/editorial-feedback-report.js";
 import { adminDb } from "../firebase.js";
 import { EditorialWorkflowError, type EditorialDecision, type EditorialWorkflow } from "../domain/editorial-workflow.js";
 
 export const learningEditorialRouter = Router();
-learningEditorialRouter.use(requireAuth, requireVerifiedEmail);
+learningEditorialRouter.use(requireAuth, requireVerifiedEmail, requirePaidEntitlement({ allowEditorialStaff: true }));
 
 const store = new EditorialStore(adminDb);
 type Actor = NonNullable<Express.Request["firebaseUser"]>;
