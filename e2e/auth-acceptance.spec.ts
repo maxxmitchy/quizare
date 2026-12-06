@@ -133,8 +133,8 @@ test("email registration, verification gate, login and password recovery complet
     headers: { Authorization: `Bearer ${verifiedCredentials.idToken}` },
     data: {},
   });
-  expect(verifiedProtectedAttempt.status()).not.toBe(403);
-  expect((await verifiedProtectedAttempt.json().catch(() => ({}))).error?.code).not.toBe("EMAIL_VERIFICATION_REQUIRED");
+  expect(verifiedProtectedAttempt.status()).toBe(403);
+  expect((await verifiedProtectedAttempt.json().catch(() => ({}))).error?.code).toBe("PAID_PLAN_REQUIRED");
 
   await signOut(page);
   await openAuth(page);
