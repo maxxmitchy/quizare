@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('homepage primary action opens the discovery lobby', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Where professionals come together through knowledge/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Where professional knowledge becomes real-world progress/ })).toBeVisible();
   await page.getByRole('button', { name: /Explore challenges/i }).first().click();
   await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Challenges', exact: true })).toBeVisible();
