@@ -38,7 +38,7 @@ import type {
   UserProfile,
   UserRole,
 } from '../types/domain';
-import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
+import { createQuizThroughApi, fetchEligibleMembers, fetchMyEntitlement, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
 
 export type AppView =
   | 'home'
@@ -68,6 +68,8 @@ interface QuizareContextValue {
   currentUser: UserProfile | null;
   isFirebaseAuthenticated: boolean;
   authReady: boolean;
+  paidAccess: boolean;
+  paidAccessLoading: boolean;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
   signInWithGoogle: () => Promise<void>;
@@ -141,6 +143,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [paidAccess, setPaidAccess] = useState(false);
+  const [paidAccessLoading, setPaidAccessLoading] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   // Production state is empty until authoritative Firebase/API records arrive.
@@ -181,6 +185,16 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       hasResolvedInitialAuthState.current = true;
       setAuthReady(false);
       setFirebaseUser(fbUser);
+      setPaidAccess(false);
+      setPaidAccessLoading(Boolean(fbUser));
+      if (fbUser && isTrustedApiConfigured) {
+        void fetchMyEntitlement()
+          .then((entitlement) => { if (active) setPaidAccess(entitlement.paidAccess === true); })
+          .catch((error) => { if (active) { setPaidAccess(false); console.warn("Paid membership could not be verified; paid workspaces remain locked.", error); } })
+          .finally(() => { if (active) setPaidAccessLoading(false); });
+      } else if (!fbUser) {
+        setPaidAccessLoading(false);
+      }
       if (!fbUser) {
         setUsers([]);
         setQuizzes([]);
@@ -712,6 +726,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         currentUser,
         isFirebaseAuthenticated: Boolean(firebaseUser),
         authReady,
+        paidAccess,
+        paidAccessLoading,
         authModalOpen,
         setAuthModalOpen,
         signInWithGoogle,
