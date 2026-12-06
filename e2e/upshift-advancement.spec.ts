@@ -392,6 +392,7 @@ test("an artifact owner can invite an independent reviewer and receive version-b
 
     await signIn(reviewerPage, reviewer);
     await navigateTo(reviewerPage, "Build");
+    await reviewerPage.getByRole("button", { name: "Opportunities", exact: true }).click();
     const inbox = reviewerPage.getByRole("region", { name: "Independent review invitations" });
     await expect(inbox.getByRole("heading", { name: "Reviews shared with you" })).toBeVisible();
     await inbox.getByRole("button", { name: "Accept & review" }).click();
