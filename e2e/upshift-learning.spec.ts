@@ -29,6 +29,10 @@ async function createActor(
     quizzesWon: 0,
     suspended: false,
   });
+  await db.collection("billing_entitlements").doc(user.uid).set({
+    status: "ACTIVE", verificationStatus: "VERIFIED", provider: "PAYSTACK",
+    planId: "e2e-paid", providerReference: `e2e_${user.uid}`, expiresAtMs: Date.now() + 86_400_000,
+  });
   return { uid: user.uid, email, password };
 }
 
