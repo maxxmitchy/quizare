@@ -4,7 +4,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
-import { isVerifiedPaidEntitlement, requirePaidEntitlement } from "../middleware/require-paid-entitlement.js";
+import { getPaidEntitlementSummary, isVerifiedPaidEntitlement, requirePaidEntitlement } from "../middleware/require-paid-entitlement.js";
 import { adminDb } from "../firebase.js";
 import {
   calculateQuizDurationSeconds, canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, createQuizDocument,
@@ -232,7 +232,7 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   return res.json({ quizzes, questionsByQuiz, answerKeysByQuiz, inviteCodesByQuiz });
 }));
 
-quizzesRouter.patch("/:quizId/question-changes", requirePaidEntitlement(), asyncRoute(async (req, res) => {
+quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before editing a quiz.");
   const quizId = String(req.params.quizId ?? "");
@@ -241,6 +241,15 @@ quizzesRouter.patch("/:quizId/question-changes", requirePaidEntitlement(), async
   if (!initial.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
   const initialQuiz = initial.data()!;
   if (initialQuiz.creatorId !== user.uid) return fail(res, 403, "QUESTION_SET_EDIT_FORBIDDEN", "Only the quiz creator can edit its question set.");
+  let paidSummary;
+  try {
+    paidSummary = await getPaidEntitlementSummary(user.uid);
+  } catch {
+    return fail(res, 503, "ENTITLEMENT_CHECK_UNAVAILABLE", "Paid membership could not be verified right now. Please try again.");
+  }
+  if (!paidSummary.paidAccess) {
+    return fail(res, 403, "PAID_PLAN_REQUIRED", "An active, verified paid membership is required to access Creator Studio.");
+  }
   const expectedRevision = req.body?.expectedRevision;
   const currentRevision = Number(initialQuiz.questionSetRevision ?? 1);
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision !== currentRevision) {
@@ -439,7 +448,7 @@ quizzesRouter.patch("/:quizId/question-changes", requirePaidEntitlement(), async
   });
 }));
 
-quizzesRouter.patch("/:quizId/questions", requirePaidEntitlement(), asyncRoute(async (req, res) => {
+quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before editing a quiz.");
   const quizId = String(req.params.quizId ?? "");
@@ -448,6 +457,15 @@ quizzesRouter.patch("/:quizId/questions", requirePaidEntitlement(), asyncRoute(a
   if (!initial.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
   const initialQuiz = initial.data()!;
   if (initialQuiz.creatorId !== user.uid) return fail(res, 403, "QUESTION_SET_EDIT_FORBIDDEN", "Only the quiz creator can edit its question set.");
+  let paidSummary;
+  try {
+    paidSummary = await getPaidEntitlementSummary(user.uid);
+  } catch {
+    return fail(res, 503, "ENTITLEMENT_CHECK_UNAVAILABLE", "Paid membership could not be verified right now. Please try again.");
+  }
+  if (!paidSummary.paidAccess) {
+    return fail(res, 403, "PAID_PLAN_REQUIRED", "An active, verified paid membership is required to access Creator Studio.");
+  }
   const expectedRevision = req.body?.expectedRevision;
   const currentRevision = Number(initialQuiz.questionSetRevision ?? 1);
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision !== currentRevision) {
