@@ -186,6 +186,7 @@ test('Creator Studio reopens, saves and reloads an existing question-set revisio
     await db.collection('categories').doc(categoryId).delete().catch(() => {});
     await Promise.all(createdUids.map(async (uid) => {
       await db.collection('users').doc(uid).delete().catch(() => {});
+      await db.collection('billing_entitlements').doc(uid).delete().catch(() => {});
       await adminAuth.deleteUser(uid).catch(() => {});
     }));
     await deleteApp(adminApp);
