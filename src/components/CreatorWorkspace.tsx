@@ -51,7 +51,7 @@ const QUESTION_EDITABLE_STATUSES = new Set<string>([
 
 export const CreatorWorkspace: React.FC = () => {
   const {
-    currentUser, authReady, users, categories, quizzes, createQuizWithQuestions,
+    currentUser, authReady, paidAccess, paidAccessLoading, users, categories, quizzes, createQuizWithQuestions,
     setAuthModalOpen, navigate, showToast, refreshMyQuizWorkspace,
   } = useQuizare();
 
