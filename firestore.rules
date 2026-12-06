@@ -516,6 +516,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Subscription entitlements are written only by verified server-side billing
+    // handlers. Browser clients cannot inspect, create, modify or delete them.
+    match /billing_entitlements/{uid} {
+      allow read, write: if false;
+    }
+
     match /audit_logs/{logId} {
       allow get: if isValidId(logId) && isAdmin();
       allow list: if isAdmin();
