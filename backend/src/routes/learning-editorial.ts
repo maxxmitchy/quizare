@@ -8,7 +8,7 @@ import { adminDb } from "../firebase.js";
 import { EditorialWorkflowError, type EditorialDecision, type EditorialWorkflow } from "../domain/editorial-workflow.js";
 
 export const learningEditorialRouter = Router();
-learningEditorialRouter.use(requireAuth, requireVerifiedEmail, requirePaidEntitlement({ allowEditorialStaff: true }));
+learningEditorialRouter.use(requireAuth, requireVerifiedEmail, requirePaidEntitlement());
 
 const store = new EditorialStore(adminDb);
 type Actor = NonNullable<Express.Request["firebaseUser"]>;
