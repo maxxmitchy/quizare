@@ -49,13 +49,20 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     if (!isQuizModerator(quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed competition moderator can review and finalize results.");
     const rewardClaimRef = adminDb.collection("reward_challenge_claims").doc(snapshot.id);
     const [attempts, results, registrations, flaggedCases, rewardClaim, rewardCandidates] = await Promise.all([
-      adminDb.collection("quiz_attempts").where("quizId", "==", snapshot.id).limit(450).get(),
+      adminDb.collection("quiz_attempts").where("quizId", "==", snapshot.id).limit(451).get(),
       adminDb.collection("quiz_results").where("quizId", "==", snapshot.id).limit(450).get(),
       adminDb.collection("quiz_registrations").where("quizId", "==", snapshot.id).limit(450).get(),
       adminDb.collection("fairplay_cases").where("quizId", "==", snapshot.id).limit(450).get(),
       rewardClaimRef.get(),
       rewardClaimRef.collection("candidates").orderBy("acceptedOrdinal").limit(450).get(),
     ]);
+    const resultAttemptIds = new Set(results.docs.map((item) => item.id));
+    const scoredAttemptStatuses = new Set(["SUBMITTED", "VERIFIED", "DISQUALIFIED"]);
+    const missingResultsCount = attempts.docs.filter((item) =>
+      scoredAttemptStatuses.has(String(item.data().status)) && !resultAttemptIds.has(item.id)
+    ).length;
+    const reviewCapacityExceeded = attempts.docs.length > 450 || results.docs.length >= 450;
+
     return res.json({
       quiz: { id: snapshot.id, title: quiz.title, status: quiz.status, moderatorId: quiz.moderatorId, questionCount: quiz.questionCount, currency: quiz.currency, tieBreakerRule: quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME" },
       attempts: attempts.docs.map((item) => ({ id: item.id, userId: item.data().userId, status: item.data().status, focusLossCount: Number(item.data().focusLossCount ?? 0), startedAtMs: item.data().startedAtMs, completedAtMs: item.data().completedAtMs })),
@@ -83,8 +90,12 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
           } } : {}),
         };
       }),
+      missingResultsCount,
+      reviewCapacityExceeded,
       canFinalize: quiz.challengeType !== "REWARD"
         && quiz.status === "COMPLETED"
+        && !reviewCapacityExceeded
+        && missingResultsCount === 0
         && results.docs.length > 0
         && results.docs.every((item) => ["VERIFIED", "DISQUALIFIED"].includes(String(item.data().completionStatus)))
         && unresolvedModeratorTies(results.docs.map(toCandidate), quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME").length === 0,
@@ -371,14 +382,15 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
     const leaderboardRef = adminDb.collection("leaderboards").doc(quizId);
     const profileRef = adminDb.collection("users").doc(uid);
     const resultQuery = adminDb.collection("quiz_results").where("quizId", "==", quizId).limit(450);
+    const attemptQuery = adminDb.collection("quiz_attempts").where("quizId", "==", quizId).limit(451);
 
     const runFinalizeTransaction = (useCompositeIndex: boolean) => {
       const transactionQuery = useCompositeIndex
         ? adminDb.collection("transactions").where("quizId", "==", quizId).where("status", "==", "VERIFIED").limit(451)
         : adminDb.collection("transactions").where("quizId", "==", quizId).limit(451);
       return adminDb.runTransaction(async (tx) => {
-        const [quizSnapshot, resultSnapshots, transactionSnapshots, profileSnapshot, existingBoard] = await Promise.all([
-          tx.get(quizRef), tx.get(resultQuery), tx.get(transactionQuery), tx.get(profileRef), tx.get(leaderboardRef),
+        const [quizSnapshot, resultSnapshots, attemptSnapshots, transactionSnapshots, profileSnapshot, existingBoard] = await Promise.all([
+          tx.get(quizRef), tx.get(resultQuery), tx.get(attemptQuery), tx.get(transactionQuery), tx.get(profileRef), tx.get(leaderboardRef),
         ]);
         if (!quizSnapshot.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
         const quiz = quizSnapshot.data()!;
@@ -390,6 +402,17 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
         if (quiz.status !== "COMPLETED") throw Object.assign(new Error("Close the competition before finalizing results."), { status: 409, code: "COMPETITION_NOT_CLOSED" });
         if (resultSnapshots.empty) throw Object.assign(new Error("There are no submitted participant results to finalize."), { status: 409, code: "NO_RESULTS" });
         if (resultSnapshots.size >= 450) throw Object.assign(new Error("This competition exceeds the current finalization batch limit. Contact operations."), { status: 409, code: "RESULT_LIMIT_REACHED" });
+        if (attemptSnapshots.size > 450) throw Object.assign(new Error("This competition exceeds the safe attempt reconciliation limit. Contact operations before finalizing."), { status: 409, code: "ATTEMPT_LIMIT_REACHED" });
+        const resultAttemptIds = new Set(resultSnapshots.docs.map((item) => item.id));
+        const scoredAttemptStatuses = new Set(["SUBMITTED", "VERIFIED", "DISQUALIFIED"]);
+        const missingResultAttempts = attemptSnapshots.docs.filter((item) =>
+          scoredAttemptStatuses.has(String(item.data().status)) && !resultAttemptIds.has(item.id)
+        );
+        if (missingResultAttempts.length > 0) {
+          throw Object.assign(new Error(
+            `${missingResultAttempts.length} completed attempt(s) have no scored result record. Reconcile those submissions before publishing standings.`,
+          ), { status: 409, code: "SUBMITTED_ATTEMPTS_MISSING_RESULTS" });
+        }
 
         const candidates = resultSnapshots.docs.map(toCandidate);
         const unresolved = candidates.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus));
