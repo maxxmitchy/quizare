@@ -122,7 +122,8 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       scoredAttemptStatuses.has(String(item.data().status)) && !resultAttemptIds.has(item.id)
     ).length;
     const candidates = results.map((item) => toCandidate(item));
-    const unresolved = candidates.some((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus));
+    const unresolvedResultsCount = candidates.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus)).length;
+    const unresolved = unresolvedResultsCount > 0;
     const tieRule = quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME";
     const tiesRemain = unresolvedModeratorTies(candidates, tieRule).length > 0;
     const finalizationInProgress = ["PREPARING", "READY", "PROCESSING"].includes(String(jobSnapshot.data()?.status ?? ""));
@@ -142,6 +143,7 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       activeAttemptsCount: activeAttempts.length,
       results: resultPage.map((item) => ({ ...item.data(), attemptId: item.id })),
       totalResultsCount: results.length,
+      unresolvedResultsCount,
       nextResultsCursor,
       registrationsCount: Number(quiz.registeredCount ?? 0),
       fairPlayCases: flaggedCases.map((item) => ({ ...item.data(), id: item.id })),
