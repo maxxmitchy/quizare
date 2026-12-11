@@ -34,6 +34,7 @@ export const PlayerProfileView: React.FC = () => {
   const [resultsError, setResultsError] = useState("");
   const [copyingToken, setCopyingToken] = useState(false);
   const [rewardPayouts, setRewardPayouts] = useState<Record<string, ApiRewardPayoutStatus>>({});
+  const [payoutsLoading, setPayoutsLoading] = useState(false);
   const [payoutBankCodes, setPayoutBankCodes] = useState<Record<string, string>>({});
   const [payoutAccountNumbers, setPayoutAccountNumbers] = useState<Record<string, string>>({});
   const [payoutBusyQuizId, setPayoutBusyQuizId] = useState<string | null>(null);
@@ -74,14 +75,18 @@ export const PlayerProfileView: React.FC = () => {
     let active = true;
     if (!currentUser || !confirmedRewardQuizIds) {
       setRewardPayouts({});
+      setPayoutsLoading(false);
       return () => { active = false; };
     }
+    setPayoutsLoading(true);
+    setPayoutErrors((previous) => ({ ...previous, _load: "" }));
     const ids = confirmedRewardQuizIds.split(",");
     void Promise.all(ids.map(async (quizId) => [quizId, await fetchRewardPayoutStatus(quizId)] as const))
       .then((entries) => { if (active) setRewardPayouts(Object.fromEntries(entries)); })
       .catch((reason: unknown) => {
         if (active) setPayoutErrors((previous) => ({ ...previous, _load: reason instanceof Error ? reason.message : "Unable to load reward payout status." }));
-      });
+      })
+      .finally(() => { if (active) setPayoutsLoading(false); });
     return () => { active = false; };
   }, [currentUser?.uid, confirmedRewardQuizIds]);
 
@@ -189,7 +194,8 @@ export const PlayerProfileView: React.FC = () => {
             <h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Your reward payouts</h2>
             <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Only your confirmed wins appear here. Bank details are verified securely and never displayed in full.</p>
           </div>
-          {payoutErrors._load && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{payoutErrors._load}</p>}
+          {payoutsLoading && <p role="status" className="text-xs text-neutral-500">Loading your payout records…</p>}
+          {payoutErrors._load && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{payoutErrors._load}</p>
           {confirmedRewardQuizzes.map((quiz) => {
             const payout = rewardPayouts[quiz.id];
             const transfer = payout?.payout;
