@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ArrowLeft, Award, CalendarDays, Copy, Edit3, KeyRound, ShieldCheck, Trophy, UserRound } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
 import { auth } from "../services/firebase";
+import type { AuditLogEntry } from "../types/domain";
 import {
   fetchMyActivity, fetchMyProgression, fetchMyVerifiedResults, fetchRewardPayoutStatus, submitRewardPayoutBeneficiary,
   type ApiModerationResult, type ApiMyProgression, type ApiRewardPayoutStatus,
