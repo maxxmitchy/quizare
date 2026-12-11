@@ -291,23 +291,72 @@ export async function resolveCompetitionTie(quizId: string, score: number, attem
 }
 
 export async function finalizeCompetitionResults(quizId: string): Promise<{ message: string; leaderboard: ApiLeaderboardEntry[]; prizePoolMinor: number }> {
-  const finalized = await apiRequest<{ message: string; leaderboard: ApiLeaderboardEntry[]; prizePoolMinor: number }>(
-    `/v1/results/quizzes/${encodeURIComponent(quizId)}/finalize`, { method: "POST", body: "{}" }
-  );
-  // Result finality is independent of progression. If progression is disabled this is a no-op;
-  // if processing fails transiently, an authorized moderator can safely retry it from Admin > Progression.
+  // Each request prepares the snapshot (when needed) or commits one idempotent
+  // 200-result chunk. Repeating the same operation resumes from the persisted
+  // cursor; a failed request never advances the stored cursor.
+  let complete = false;
+  let message = "Finalization is still processing.";
+  for (let batch = 0; batch < 110; batch += 1) {
+    const result = await apiRequest<{
+      complete: boolean; alreadyFinalized?: boolean; message: string;
+      processed?: number; processedCount?: number; entryCount?: number;
+    }>(`/v1/results/quizzes/${encodeURIComponent(quizId)}/finalize`, {
+      method: "POST", body: "{}",
+    });
+    message = result.message;
+    if (result.complete) {
+      complete = true;
+      break;
+    }
+  }
+  if (!complete) {
+    throw new Error("Result finalization has not completed after 110 batches. The saved job remains resumable; retry Finalize results to continue.");
+  }
+
+  // Result finality is independent of progression. If progression is disabled or
+  // temporarily unavailable, it must never undo or misreport a published board.
   try {
     await apiRequest(`/v1/progression/admin/process-quiz/${encodeURIComponent(quizId)}`, { method: "POST", body: "{}" });
   } catch {
-    // Never roll back or misreport finalized quiz results because an optional progression job failed.
+    // Optional progression work can be retried independently.
   }
-  return finalized;
+  const board = await fetchVerifiedLeaderboard(quizId);
+  return {
+    message: message || "Verified leaderboard published.",
+    leaderboard: board.leaderboard,
+    prizePoolMinor: board.prizePoolMinor,
+  };
 }
 
 export async function fetchVerifiedLeaderboard(quizId: string): Promise<{
   leaderboard: ApiLeaderboardEntry[]; participantCount: number; prizePoolMinor: number; currency: string; finalizedAt: string | null;
 }> {
-  return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/leaderboard`);
+  const leaderboard: ApiLeaderboardEntry[] = [];
+  let cursor: string | null = null;
+  let summary: { participantCount: number; prizePoolMinor: number; currency: string; finalizedAt: string | null } | null = null;
+  for (let page = 0; page < 101; page += 1) {
+    const params = new URLSearchParams({ limit: "200" });
+    if (cursor) params.set("cursor", cursor);
+    const result = await apiRequest<{
+      leaderboard: ApiLeaderboardEntry[];
+      participantCount: number; prizePoolMinor: number; currency: string;
+      finalizedAt: string | null; nextCursor?: string | null;
+    }>(`/v1/results/quizzes/${encodeURIComponent(quizId)}/leaderboard?${params.toString()}`);
+    if (!Array.isArray(result.leaderboard)) throw new Error("The server returned an invalid leaderboard page.");
+    leaderboard.push(...result.leaderboard);
+    summary ??= {
+      participantCount: result.participantCount,
+      prizePoolMinor: result.prizePoolMinor,
+      currency: result.currency,
+      finalizedAt: result.finalizedAt,
+    };
+    cursor = result.nextCursor ?? null;
+    if (!cursor) {
+      leaderboard.sort((a, b) => a.rank - b.rank);
+      return { leaderboard, ...(summary ?? { participantCount: 0, prizePoolMinor: 0, currency: "NGN", finalizedAt: null }) };
+    }
+  }
+  throw new Error("The published leaderboard exceeds the safe client pagination limit. Contact operations.");
 }
 
 export async function submitFairPlayAppealThroughApi(attemptId: string, reason: string): Promise<{ message: string }> {
