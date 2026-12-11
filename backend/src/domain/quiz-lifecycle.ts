@@ -55,6 +55,17 @@ export interface CreateQuizInput {
 export type Validation<T> = { ok: true; value: T } | { ok: false; message: string };
 
 export const QUESTION_SET_EDIT_LEAD_MS = 86_400_000;
+
+/** Enforces the hard 24-hour registration cutoff on the trusted server. */
+export function computeEnforcedRegistrationDeadline(startTimeMs: unknown, requestedDeadlineMs?: unknown): number {
+  const start = typeof startTimeMs === "number" ? startTimeMs : Number.NaN;
+  if (!Number.isFinite(start) || start <= 0) return 0;
+  const mandatoryCutoff = start - QUESTION_SET_EDIT_LEAD_MS;
+  const requested = typeof requestedDeadlineMs === "number" && Number.isFinite(requestedDeadlineMs)
+    ? requestedDeadlineMs
+    : mandatoryCutoff;
+  return Math.min(requested, mandatoryCutoff);
+}
 const QUESTION_SET_EDITABLE_STATUSES = new Set([
   "DRAFT", "CHANGES_REQUESTED", "SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS",
   "APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED",
