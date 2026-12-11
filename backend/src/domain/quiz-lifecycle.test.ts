@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { calculateQuizDurationSeconds, canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, computeEnforcedRegistrationDeadline, createQuizDocument, resolveQuestionTimerSeconds, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
+import { calculateQuizDurationSeconds, canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, computeEnforcedRegistrationDeadline, createQuizDocument, resolveQuestionTimerSeconds, resolveQuizReviewTransition, resolveVerifiedRewardFundingTransition, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
 
 const validInput = (): CreateQuizInput => ({
   title: "A proper pharmacology challenge",
@@ -38,6 +38,65 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(computeEnforcedRegistrationDeadline(start, cutoff + 60_000), cutoff);
     assert.equal(computeEnforcedRegistrationDeadline(start), cutoff);
     assert.equal(computeEnforcedRegistrationDeadline(Number.NaN, cutoff), 0);
+  });
+
+  it("opens standard competitions after reviewer approval without a second approval", () => {
+    const nowMs = 2_000_000_000;
+    const startTimeMs = nowMs + 72 * 60 * 60 * 1000;
+    const transition = resolveQuizReviewTransition({
+      decision: "APPROVED", challengeType: "STANDARD", startTimeMs,
+      registrationDeadlineMs: startTimeMs - 86_400_000, nowMs,
+    });
+    assert.equal(transition.ok, true);
+    if (transition.ok) assert.equal(transition.value.status, "REGISTRATION_OPEN");
+  });
+
+  it("keeps unfunded Reward Challenges closed after review and opens them only after verified funding", () => {
+    const nowMs = 2_000_000_000;
+    const startTimeMs = nowMs + 72 * 60 * 60 * 1000;
+    const review = resolveQuizReviewTransition({
+      decision: "APPROVED", challengeType: "REWARD", fundingStatus: "PENDING",
+      startTimeMs, registrationDeadlineMs: startTimeMs - 86_400_000, nowMs,
+    });
+    assert.equal(review.ok, true);
+    if (review.ok) {
+      assert.equal(review.value.status, "APPROVED");
+      assert.equal(review.value.rewardStatus, "AWAITING_FUNDING");
+    }
+    const funding = resolveVerifiedRewardFundingTransition({
+      startTimeMs, registrationDeadlineMs: startTimeMs - 86_400_000, nowMs,
+    });
+    assert.equal(funding.status, "REGISTRATION_OPEN");
+    assert.equal(funding.rewardStatus, "LIVE");
+  });
+
+  it("does not reopen a funded Reward Challenge after its registration cutoff or start time", () => {
+    const nowMs = 2_000_000_000;
+    const startTimeMs = nowMs + 72 * 60 * 60 * 1000;
+    const closed = resolveVerifiedRewardFundingTransition({
+      startTimeMs, registrationDeadlineMs: nowMs - 1, nowMs,
+    });
+    assert.equal(closed.status, "REGISTRATION_CLOSED");
+    const started = resolveVerifiedRewardFundingTransition({
+      startTimeMs: nowMs - 1, registrationDeadlineMs: nowMs - 86_400_001, nowMs,
+    });
+    assert.equal(started.status, "REGISTRATION_CLOSED");
+  });
+
+  it("rejects reviewer publication after the scheduled start but still permits a changes request", () => {
+    const nowMs = 2_000_000_000;
+    const rejected = resolveQuizReviewTransition({
+      decision: "APPROVED", challengeType: "STANDARD", startTimeMs: nowMs - 1, nowMs,
+    });
+    assert.equal(rejected.ok, false);
+    const changes = resolveQuizReviewTransition({
+      decision: "CHANGES_REQUESTED", challengeType: "REWARD", startTimeMs: nowMs - 1, nowMs,
+    });
+    assert.equal(changes.ok, true);
+    if (changes.ok) {
+      assert.equal(changes.value.status, "CHANGES_REQUESTED");
+      assert.equal(changes.value.rewardStatus, "DRAFT");
+    }
   });
 
   it("uses a question override when present and otherwise inherits the competition timer", () => {
