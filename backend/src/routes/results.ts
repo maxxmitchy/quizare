@@ -606,15 +606,18 @@ resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next
       let nextCandidate: RewardQualifier | undefined;
       let scannedCandidates = 0;
       while (scannedCandidates < REWARD_CANDIDATE_PROMOTION_SCAN_LIMIT) {
-        const page = await tx.get(candidateQuery.startAfter(candidateCursor).limit(1));
-        const nextDocument = page.docs[0];
-        if (!nextDocument) break;
-        scannedCandidates += 1;
-        candidateCursor = nextDocument;
-        if (nextDocument.data().reviewStatus !== "DISQUALIFIED") {
-          nextCandidate = nextDocument.data() as RewardQualifier;
-          break;
+        const pageSize = Math.min(100, REWARD_CANDIDATE_PROMOTION_SCAN_LIMIT - scannedCandidates);
+        const page = await tx.get(candidateQuery.startAfter(candidateCursor).limit(pageSize));
+        if (page.empty) break;
+        for (const nextDocument of page.docs) {
+          scannedCandidates += 1;
+          candidateCursor = nextDocument;
+          if (nextDocument.data().reviewStatus !== "DISQUALIFIED") {
+            nextCandidate = nextDocument.data() as RewardQualifier;
+            break;
+          }
         }
+        if (nextCandidate || page.size < pageSize) break;
       }
       if (!nextCandidate && scannedCandidates >= REWARD_CANDIDATE_PROMOTION_SCAN_LIMIT) {
         throw Object.assign(new Error("Reward candidate promotion exceeded the bounded review scan. The claim remains unchanged and requires an operator-assisted continuation."), { status: 409, code: "REWARD_CANDIDATE_SCAN_LIMIT" });
