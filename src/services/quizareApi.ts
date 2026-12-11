@@ -240,6 +240,8 @@ export interface ApiResultReviewWorkspace {
   results: ApiModerationResult[];
   registrationsCount: number;
   fairPlayCases: { id: string; attemptId: string; userName: string; status: string; riskScore: number; signals: string[]; appealNote?: string; moderatorDecisionNote?: string }[];
+  missingResultsCount: number;
+  reviewCapacityExceeded: boolean;
   canFinalize: boolean;
 }
 
