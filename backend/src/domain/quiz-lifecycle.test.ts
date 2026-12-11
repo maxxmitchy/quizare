@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { calculateQuizDurationSeconds, canEditQuizQuestionSet, canModerateQuiz, canReviewQuiz, canSubmitQuiz, computeEnforcedRegistrationDeadline, createQuizDocument, resolveQuestionTimerSeconds, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
+import { calculateQuizDurationSeconds, canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, computeEnforcedRegistrationDeadline, createQuizDocument, resolveQuestionTimerSeconds, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
 
 const validInput = (): CreateQuizInput => ({
   title: "A proper pharmacology challenge",
@@ -18,8 +18,6 @@ const validInput = (): CreateQuizInput => ({
   tags: ["pharmacology"],
   reviewerId: "reviewer-1",
   reviewerName: "Independent Reviewer",
-  moderatorId: "moderator-1",
-  moderatorName: "Independent Moderator",
   submitImmediately: true,
   questions: [{
     prompt: "Which receptor is primarily responsible for this response?",
@@ -138,19 +136,14 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(validateCreateQuizInput(input, "creator-1").ok, false);
   });
 
-  it("rejects creators appointing themselves", () => {
+  it("requires one independent reviewer and prevents creator self-review", () => {
     const input = validInput();
     input.reviewerId = "creator-1";
     assert.equal(validateCreateQuizInput(input, "creator-1").ok, false);
-    input.reviewerId = "reviewer-1";
-    input.moderatorId = "creator-1";
+    input.reviewerId = "";
     assert.equal(validateCreateQuizInput(input, "creator-1").ok, false);
-  });
-
-  it("rejects a shared reviewer and moderator", () => {
-    const input = validInput();
-    input.moderatorId = input.reviewerId;
-    assert.equal(validateCreateQuizInput(input).ok, false);
+    input.reviewerId = "reviewer-1";
+    assert.equal(validateCreateQuizInput(input, "creator-1").ok, true);
   });
 
   it("validates canonical master-question source references as an immutable ID/version pair", () => {
@@ -243,10 +236,9 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(canSubmitQuiz("APPROVED", "creator-1", "creator-1"), false);
   });
 
-  it("requires the appointed reviewer and moderator to act in sequence", () => {
+  it("requires only the appointed independent reviewer to decide publication readiness", () => {
     assert.equal(canReviewQuiz("SUBMITTED_FOR_REVIEW", "reviewer-1", "reviewer-1"), true);
     assert.equal(canReviewQuiz("SUBMITTED_FOR_REVIEW", "reviewer-1", "creator-1"), false);
-    assert.equal(canModerateQuiz("APPROVED", "moderator-1", "moderator-1", true), true);
-    assert.equal(canModerateQuiz("SUBMITTED_FOR_REVIEW", "moderator-1", "moderator-1", false), false);
+    assert.equal(canReviewQuiz("APPROVED", "reviewer-1", "reviewer-1"), false);
   });
 });
