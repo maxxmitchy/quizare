@@ -105,6 +105,14 @@ async function cleanup(): Promise<void> {
     for (const collectionName of ["quiz_attempts", "quiz_results", "prize_allocations"]) {
       await removeQuery(collectionName, "quizId", scaledQuizId);
     }
+    const rewardClaimRef = adminDb.collection("reward_challenge_claims").doc(scaledQuizId);
+    const rewardCandidates = await rewardClaimRef.collection("candidates").get();
+    for (let offset = 0; offset < rewardCandidates.docs.length; offset += 400) {
+      const batch = adminDb.batch();
+      rewardCandidates.docs.slice(offset, offset + 400).forEach((doc) => batch.delete(doc.ref));
+      await batch.commit();
+    }
+    await rewardClaimRef.delete().catch(() => {});
     const audits = await adminDb.collection("audit_logs").where("targetId", "==", scaledQuizId).get();
     await Promise.all(audits.docs.map((doc) => doc.ref.delete()));
     await adminDb.collection("quizzes").doc(scaledQuizId).delete().catch(() => {});
@@ -511,6 +519,71 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   ]) assert.ok(actions.has(action), `missing audit action: ${action}`);
 });
 
+
+test("Reward winner disqualification promotes the next candidate beyond the former 450-record limit", async () => {
+  const moderator = await createActor("reward_candidate_scale_moderator", ["MODERATOR"]);
+  const scaledQuizId = `reward_candidate_scale_${suffix}`;
+  scaleQuizIds.push(scaledQuizId);
+  const now = Date.now();
+  const winnerAttemptId = "reward_candidate_450_" + suffix;
+  const nextAttemptId = "reward_candidate_451_" + suffix;
+  const winnerUserId = "reward_candidate_winner_" + suffix;
+  const nextUserId = "reward_candidate_next_" + suffix;
+  await adminDb.collection("quizzes").doc(scaledQuizId).set({
+    id: scaledQuizId, title: "Reward candidate pagination acceptance",
+    challengeType: "REWARD", status: "LIVE", visibility: "PUBLIC",
+    creatorId: "reward_candidate_creator_" + suffix,
+    reviewerId: "reward_candidate_reviewer_" + suffix,
+    startTimeMs: now - 60_000, questionCount: 1,
+    rewardChallenge: {
+      status: "WINNER_PENDING_VERIFICATION", fundingStatus: "VERIFIED",
+      amountMinor: 250_000, currency: "NGN", endsAtMs: now + 60 * 60 * 1000,
+      acceptedSubmissionCount: 451, scoredSubmissionCount: 451,
+    },
+  });
+  const claimRef = adminDb.collection("reward_challenge_claims").doc(scaledQuizId);
+  await claimRef.set({
+    quizId: scaledQuizId, amountMinor: 250_000, currency: "NGN",
+    status: "RESERVED", provisionalWinnerUserId: winnerUserId,
+    provisionalWinnerAttemptId: winnerAttemptId, provisionalWinnerOrdinal: 450,
+    reservedAtMs: now - 1_000,
+  });
+  for (let start = 1; start <= 451; start += 400) {
+    const batch = adminDb.batch();
+    const end = Math.min(451, start + 399);
+    for (let ordinal = start; ordinal <= end; ordinal += 1) {
+      const attemptId = ordinal === 450 ? winnerAttemptId : ordinal === 451 ? nextAttemptId : "reward_candidate_" + ordinal + "_" + suffix;
+      batch.set(claimRef.collection("candidates").doc(attemptId), {
+        attemptId, quizId: scaledQuizId,
+        userId: ordinal === 450 ? winnerUserId : ordinal === 451 ? nextUserId : "reward_candidate_user_" + ordinal + "_" + suffix,
+        correctCount: 1, incorrectCount: 0, unansweredCount: 0, totalQuestions: 1,
+        acceptedOrdinal: ordinal, acceptedAtMs: now - (452 - ordinal),
+        ...(ordinal < 450 ? { reviewStatus: "DISQUALIFIED" } : {}),
+      });
+    }
+    await batch.commit();
+  }
+  await adminDb.collection("quiz_results").doc(winnerAttemptId).set({
+    attemptId: winnerAttemptId, quizId: scaledQuizId, userId: winnerUserId,
+    completionStatus: "PENDING_VERIFICATION", score: 10, correctCount: 1, totalQuestions: 1,
+  });
+  await adminDb.collection("quiz_attempts").doc(winnerAttemptId).set({
+    id: winnerAttemptId, quizId: scaledQuizId, userId: winnerUserId, status: "COMPLETED",
+  });
+
+  const response = await request(app).post(`/v1/quizzes/${scaledQuizId}/reward-claim/review`)
+    .set(auth(moderator)).send({
+      decision: "DISQUALIFIED",
+      note: "The evidence confirms the provisional winner is ineligible.",
+    });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.equal(response.body.promotedAttemptId, nextAttemptId);
+  const claim = (await claimRef.get()).data();
+  assert.equal(claim?.status, "RESERVED");
+  assert.equal(claim?.provisionalWinnerAttemptId, nextAttemptId);
+  assert.equal(claim?.provisionalWinnerUserId, nextUserId);
+  assert.equal((await claimRef.collection("candidates").doc(winnerAttemptId).get()).data()?.reviewStatus, "DISQUALIFIED");
+});
 
 test("result review, resumable finalization and leaderboard pagination support more than 450 participants", async () => {
   const moderator = await createActor("scale_moderator");
