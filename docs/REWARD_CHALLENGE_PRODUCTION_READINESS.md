@@ -35,6 +35,7 @@ For controlled sandbox testing, set `QUIZARE_REWARD_CHALLENGES_ENABLED=true` onl
 - Reward participation requires verified funding, a LIVE or WINNER_PENDING_VERIFICATION reward state, and a server time no later than the configured close time.
 - The same gate is applied when starting an attempt, loading a question, submitting an answer and auto-starting a scheduled quiz.
 - A provisional winner does not close the reward window early; later perfect-score candidates remain eligible until the published deadline.
+- When a provisional winner is disqualified, the next candidate is fetched by accepted-ordinal cursor after the current candidate; promotion does not truncate candidate history at a fixed 450-record page.
 - Expiry waits until every server-accepted final submission has completed scoring.
 - Expiry closes the parent quiz as COMPLETED as well as marking the reward EXPIRED.
 - When a winner is still awaiting moderator review at the close time, the parent quiz closes but the reward remains WINNER_PENDING_VERIFICATION.
