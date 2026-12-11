@@ -835,38 +835,24 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
 
 quizzesRouter.post("/:quizId/moderation", asyncRoute(async (req, res) => {
   const user = actor(req);
-  if (!user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before moderating a competition.");
+  if (!user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before applying a platform moderation action.");
   const decision = req.body?.decision as ModerationDecision;
   const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
-  if (!["APPROVED", "REJECTED", "SUSPENDED", "ESCALATED"].includes(decision)) return fail(res, 400, "INVALID_MODERATION_DECISION", "Choose APPROVED, REJECTED, SUSPENDED or ESCALATED.");
-  if (!note && ["REJECTED", "SUSPENDED", "ESCALATED"].includes(decision)) return fail(res, 400, "MODERATION_NOTE_REQUIRED", "A moderation note is required for this decision.");
+  if (!["SUSPENDED", "ESCALATED"].includes(decision)) {
+    return fail(res, 400, "INVALID_PLATFORM_MODERATION_DECISION", "Competition publishing is handled by the independent reviewer. Platform moderators may only suspend or escalate a competition.");
+  }
+  if (!user.isModerator) return fail(res, 403, "PLATFORM_MODERATION_FORBIDDEN", "Only a platform moderator or administrator may apply this action.");
+  if (!note) return fail(res, 400, "MODERATION_NOTE_REQUIRED", "A documented platform moderation note is required.");
   const ref = adminDb.collection("quizzes").doc(String(req.params.quizId ?? ""));
   await adminDb.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
     const quiz = snap.data()!;
-    if ((!user.isModerator && user.uid !== quiz.moderatorId) || !quiz.reviewerApproved) throw Object.assign(new Error("Only the appointed moderator may act after independent question approval."), { status: 403, code: "MODERATION_FORBIDDEN" });
-    if (decision === "APPROVED" && quiz.challengeType === "REWARD" && !canCreateOrActivateRewardChallenges(process.env)) {
-      throw Object.assign(new Error("Reward Challenge activation is disabled outside the approved non-production testing environment."), { status: 503, code: "REWARD_CHALLENGES_DISABLED" });
-    }
-    if (decision === "APPROVED" && quiz.challengeType === "REWARD" && quiz.rewardChallenge?.fundingStatus !== "VERIFIED") {
-      throw Object.assign(new Error("This Reward Challenge cannot be activated until its full reward funding has been verified."), { status: 409, code: "REWARD_FUNDING_REQUIRED" });
-    }
-    if (["APPROVED", "REJECTED"].includes(decision) && quiz.status !== "APPROVED") throw Object.assign(new Error("Publication approval or rejection is only available after question review."), { status: 409, code: "INVALID_MODERATION_STAGE" });
-    if (decision === "SUSPENDED" && !["APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED", "LIVE", "COMPLETED"].includes(quiz.status)) throw Object.assign(new Error("This competition cannot be suspended from its current state."), { status: 409, code: "INVALID_MODERATION_STAGE" });
-    const nowMs = Date.now();
-    const registrationDeadlineMs = Number(quiz.registrationDeadlineMs ?? (Number(quiz.startTimeMs) - 86_400_000));
-    const targetStatus = decision === "APPROVED"
-      ? (registrationDeadlineMs <= nowMs ? "REGISTRATION_CLOSED" : "REGISTRATION_OPEN")
-      : decision === "SUSPENDED" ? "SUSPENDED"
-      : decision === "REJECTED" ? "CHANGES_REQUESTED" : quiz.status;
-    if (decision === "APPROVED" && Number(quiz.startTimeMs) <= nowMs) {
-      throw Object.assign(new Error("The competition has already started; publication approval is no longer available."), { status: 409, code: "COMPETITION_ALREADY_STARTED" });
+    if (decision === "SUSPENDED" && !["APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED", "LIVE", "COMPLETED"].includes(quiz.status)) {
+      throw Object.assign(new Error("This competition cannot be suspended from its current state."), { status: 409, code: "INVALID_PLATFORM_MODERATION_STAGE" });
     }
     tx.update(ref, {
-      status: targetStatus, moderatorApproved: decision === "APPROVED" ? true : quiz.moderatorApproved,
-      ...(decision === "REJECTED" ? { reviewerApproved: false } : {}),
-      ...(quiz.challengeType === "REWARD" && decision === "APPROVED" ? { "rewardChallenge.status": "LIVE" } : {}),
+      ...(decision === "SUSPENDED" ? { status: "SUSPENDED" } : {}),
       moderationNote: note, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now(),
     });
     tx.set(adminDb.collection("quiz_moderation").doc(ref.id), {
@@ -874,9 +860,9 @@ quizzesRouter.post("/:quizId/moderation", asyncRoute(async (req, res) => {
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
     tx.create(adminDb.collection("audit_logs").doc(), {
-      actorId: user.uid, actorName: user.displayName, action: `MODERATION_${decision}`,
-      targetId: ref.id, summary: note || `Moderator decision: ${decision}.`, createdAt: FieldValue.serverTimestamp(),
+      actorId: user.uid, actorName: user.displayName, action: "PLATFORM_MODERATION_" + decision,
+      targetId: ref.id, summary: note, createdAt: FieldValue.serverTimestamp(),
     });
   });
-  return res.json({ message: `Moderation decision recorded: ${decision}.` });
+  return res.json({ message: "Platform moderation action recorded: " + decision + "." });
 }));
