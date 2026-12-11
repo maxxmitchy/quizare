@@ -111,7 +111,6 @@ export const CreatorWorkspace: React.FC = () => {
 
   const eligibleReviewers = users.filter((user) => user.uid !== currentUser?.uid);
   const [reviewerId, setReviewerId] = useState('');
-  const [moderatorId, setModeratorId] = useState('');
 
   const [questions, setQuestions] = useState<EditableQuestionItem[]>([{
     id: `q_${Date.now().toString(36)}_1`, prompt: '', options: ['', '', '', ''],
@@ -146,13 +145,6 @@ export const CreatorWorkspace: React.FC = () => {
       setReviewerId(eligibleReviewers[0]?.uid ?? '');
     }
   }, [eligibleReviewers, reviewerId]);
-
-  useEffect(() => {
-    const alternatives = eligibleReviewers.filter((user) => user.uid !== reviewerId);
-    if (!alternatives.some((user) => user.uid === moderatorId)) {
-      setModeratorId(alternatives[0]?.uid ?? '');
-    }
-  }, [eligibleReviewers, reviewerId, moderatorId]);
 
 
 
@@ -453,7 +445,6 @@ export const CreatorWorkspace: React.FC = () => {
     ? { firstPercent: 100, secondPercent: 0, thirdPercent: 0 }
     : { firstPercent: firstPct, secondPercent: secondPct, thirdPercent: thirdPct };
   const reviewer = users.find((user) => user.uid === reviewerId);
-  const moderator = users.find((user) => user.uid === moderatorId);
 
   const handleCategoryProposal = async () => {
     if (!currentUser) { setAuthModalOpen(true); return; }
@@ -577,7 +568,7 @@ export const CreatorWorkspace: React.FC = () => {
 
     const draftCheck = validateQuizDraft({
       title, description, categoryId: finalCategoryId, creatorId: currentUser.uid,
-      reviewerId, moderatorId, startTimeMs, registrationDeadlineMs: deadlineMs,
+      reviewerId, startTimeMs, registrationDeadlineMs: deadlineMs,
       questionTimerSeconds, entryFeeMinor, questionCount: questions.length,
       prizeSplit: effectivePrizeSplit,
     });
@@ -619,7 +610,6 @@ export const CreatorWorkspace: React.FC = () => {
           status: submitImmediately ? 'SUBMITTED_FOR_REVIEW' : 'DRAFT',
           creatorId: currentUser.uid, creatorName: currentUser.displayName,
           reviewerId, reviewerName: reviewer?.displayName || 'Independent Reviewer',
-          moderatorId, moderatorName: moderator?.displayName || 'Competition Moderator',
           startTimeMs, registrationDeadlineMs: deadlineMs, questionTimerSeconds,
           entryFeeMinor, currency: BRAND_CONFIG.defaultCurrency, questionCount: publicQuestions.length,
           prizeSplit: effectivePrizeSplit,
@@ -695,8 +685,6 @@ export const CreatorWorkspace: React.FC = () => {
     }
     if (step === 5 || step === 6) {
       if (!reviewerId || reviewerId === currentUser?.uid) errors.push('People: appoint an independent reviewer.');
-      if (!moderatorId || moderatorId === currentUser?.uid) errors.push('People: appoint an independent moderator.');
-      if (reviewerId && reviewerId === moderatorId) errors.push('People: reviewer and moderator must be different members.');
     }
     return errors;
   };
@@ -1071,12 +1059,11 @@ export const CreatorWorkspace: React.FC = () => {
               </>}
 
               {wizardStep === 5 && <>
-                <StepHeading eyebrow="05 / The people" title="Put independent oversight in place." description="Choose a reviewer to check the question set and a moderator to oversee competition rules. Neither role can be assigned to the creator." />
+                <StepHeading eyebrow="05 / Independent review" title="Choose an independent reviewer." description="One independent reviewer checks question accuracy, clarity, sources and fairness before registration opens." />
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className={labelClass}><span className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-[#9A672F] dark:text-[#F3B76B]" /> Independent reviewer</span><select className={inputClass} value={reviewerId} onChange={(event) => setReviewerId(event.target.value)}><option value="">Select an independent reviewer</option>{eligibleReviewers.map((user) => <option key={user.uid} value={user.uid}>{user.displayName} (@{user.handle})</option>)}</select><span className="mt-1 block text-[11px] font-normal text-neutral-400">Reviews question accuracy, clarity, and source references.</span></label>
-                  <label className={labelClass}><span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#9A672F] dark:text-[#F3B76B]" /> Challenge moderator</span><select className={inputClass} value={moderatorId} onChange={(event) => setModeratorId(event.target.value)}><option value="">Select a different moderator</option>{eligibleReviewers.filter((user) => user.uid !== reviewerId).map((user) => <option key={user.uid} value={user.uid}>{user.displayName} (@{user.handle})</option>)}</select><span className="mt-1 block text-[11px] font-normal text-neutral-400">Checks challenge setup and enforces platform rules.</span></label>
                 </div>
-                <div className="mt-6 rounded-xl border border-[#D9E8DC] bg-[#F1F7F2] p-4 dark:border-[#39745C]/30 dark:bg-[#39745C]/10"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#39745C] dark:text-[#A8D6B6]" /><div><p className="text-xs font-semibold text-[#28553E] dark:text-[#A8D6B6]">Independent approval is required</p><p className="mt-1 text-xs leading-relaxed text-[#557360] dark:text-neutral-400">Your challenge is submitted for review first. Registration cannot open until the review and moderation requirements are satisfied.</p></div></div></div>
+                <div className="mt-6 rounded-xl border border-[#D9E8DC] bg-[#F1F7F2] p-4 dark:border-[#39745C]/30 dark:bg-[#39745C]/10"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#39745C] dark:text-[#A8D6B6]" /><div><p className="text-xs font-semibold text-[#28553E] dark:text-[#A8D6B6]">Independent approval is required</p><p className="mt-1 text-xs leading-relaxed text-[#557360] dark:text-neutral-400">Your challenge is submitted to its appointed independent reviewer. Approval opens registration for standard challenges; Reward Challenges also require verified funding.</p></div></div></div>
                 <StepFooter nextLabel="Review challenge" />
               </>}
 
@@ -1089,13 +1076,13 @@ export const CreatorWorkspace: React.FC = () => {
                 </div>
                 <div className="space-y-3">
                   <div className="rounded-2xl bg-[#F7F7F3] p-5 dark:bg-white/[0.04]"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">{selectedCategory?.name || customCategoryName || 'Challenge'} · {difficulty.toLowerCase()}</p><h3 className="mt-2 font-display text-xl font-semibold">{title || 'Untitled challenge'}</h3><p className="mt-2 max-w-xl text-xs leading-relaxed text-neutral-500">{description || 'Add a description in Basics.'}</p></div><span className="rounded-full bg-white px-3 py-1.5 text-[11px] font-semibold dark:bg-white/10">{visibility === 'PUBLIC' ? 'Public' : 'Private'}</span></div></div>
-                  <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Challenge format</p><p className="mt-2 text-sm font-semibold">{questions.length} questions · {questionTimerSeconds}s timer</p><p className="mt-1 text-xs text-neutral-500">Starts {Number.isFinite(startTimeMs) ? new Date(startTimeMs).toLocaleString() : 'Date not set'}</p><p className="mt-1 text-xs text-neutral-500">Entry: {entryFeeMinor === 0 ? 'Free' : formatMinorCurrency(entryFeeMinor)}</p><p className="mt-1 text-xs text-neutral-500">Registration closes {Number.isFinite(deadlineMs) ? new Date(deadlineMs).toLocaleString() : '—'}</p></div><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Prizes and oversight</p><p className="mt-2 text-sm font-semibold">{challengeType === 'REWARD' ? formatMinorCurrency(rewardAmountMinor, BRAND_CONFIG.defaultCurrency) + ' · one perfect-score winner' : `${firstPct}% / ${secondPct}% / ${thirdPct}% prize split`}</p><p className="mt-1 text-xs text-neutral-500">{pointsPerCorrect} points per correct answer</p>{challengeType === 'REWARD' && <p className="mt-1 text-xs text-neutral-500">Closes {Number.isFinite(rewardEndsAtMs) ? new Date(rewardEndsAtMs).toLocaleString() : '—'} · funding pending</p>}<p className="mt-1 text-xs text-neutral-500">Reviewer: {reviewer?.displayName || 'Not assigned'}</p><p className="mt-1 text-xs text-neutral-500">Moderator: {moderator?.displayName || 'Not assigned'}</p></div></div>
+                  <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Challenge format</p><p className="mt-2 text-sm font-semibold">{questions.length} questions · {questionTimerSeconds}s timer</p><p className="mt-1 text-xs text-neutral-500">Starts {Number.isFinite(startTimeMs) ? new Date(startTimeMs).toLocaleString() : 'Date not set'}</p><p className="mt-1 text-xs text-neutral-500">Entry: {entryFeeMinor === 0 ? 'Free' : formatMinorCurrency(entryFeeMinor)}</p><p className="mt-1 text-xs text-neutral-500">Registration closes {Number.isFinite(deadlineMs) ? new Date(deadlineMs).toLocaleString() : '—'}</p></div><div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Prizes and oversight</p><p className="mt-2 text-sm font-semibold">{challengeType === 'REWARD' ? formatMinorCurrency(rewardAmountMinor, BRAND_CONFIG.defaultCurrency) + ' · one perfect-score winner' : `${firstPct}% / ${secondPct}% / ${thirdPct}% prize split`}</p><p className="mt-1 text-xs text-neutral-500">{pointsPerCorrect} points per correct answer</p>{challengeType === 'REWARD' && <p className="mt-1 text-xs text-neutral-500">Closes {Number.isFinite(rewardEndsAtMs) ? new Date(rewardEndsAtMs).toLocaleString() : '—'} · funding pending</p>}<p className="mt-1 text-xs text-neutral-500">Reviewer: {reviewer?.displayName || 'Not assigned'}</p></div></div>
                   <div className="rounded-xl border border-neutral-200 p-4 dark:border-white/10"><div className="flex items-center justify-between"><span className="text-xs font-semibold">Question set readiness</span><span className="text-xs font-semibold">{questions.length} questions</span></div><p className="mt-2 text-[11px] text-neutral-500">Every question will be checked for a prompt, distinct options, a correct answer, and a source. AI-generated source references still need human verification.</p><div className="mt-2">
                     <p className="text-[11px] text-neutral-500">{questions.filter((item) => item.timerSeconds !== undefined).length} custom timer overrides · all other questions use the {questionTimerSeconds}s challenge default.</p>
                     {questions.some((item) => item.timerSeconds !== undefined) && <div className="mt-2 flex flex-wrap gap-2">{questions.map((item, index) => item.timerSeconds !== undefined ? <button key={item.id} type="button" onClick={() => { setQuestionSearch(''); setExpandedQuestionIds(new Set([item.id])); setWizardStep(3); }} className="rounded-lg border border-[#D9C6AB] bg-[#FBF5EC] px-2.5 py-1.5 text-[11px] font-semibold text-[#704A27] transition hover:bg-[#F3B76B]/20 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">Q{index + 1} · {item.timerSeconds}s</button> : null)}</div>}
                   </div></div>
                 </div>
-                <div className="mt-6 flex flex-col-reverse justify-between gap-3 border-t border-neutral-100 pt-5 dark:border-white/[0.07] sm:flex-row sm:items-center"><button type="button" onClick={previousStep} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/[0.05]"><ArrowLeft className="h-4 w-4" /> Back to people</button><div className="flex flex-col gap-2 sm:flex-row"><button type="button" disabled={publishing} onClick={() => handlePublishQuiz(false)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Save draft</button><button type="button" disabled={publishing || finalReviewErrors.length > 0} onClick={() => handlePublishQuiz(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-5 text-xs font-semibold text-white transition hover:bg-[#294A41] dark:bg-[#F3B76B] dark:text-[#172D29]"><Send className="h-4 w-4" /> {publishing ? "Submitting…" : "Submit for review"}</button></div></div>
+                <div className="mt-6 flex flex-col-reverse justify-between gap-3 border-t border-neutral-100 pt-5 dark:border-white/[0.07] sm:flex-row sm:items-center"><button type="button" onClick={previousStep} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/[0.05]"><ArrowLeft className="h-4 w-4" /> Back to reviewer</button><div className="flex flex-col gap-2 sm:flex-row"><button type="button" disabled={publishing} onClick={() => handlePublishQuiz(false)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Save draft</button><button type="button" disabled={publishing || finalReviewErrors.length > 0} onClick={() => handlePublishQuiz(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-5 text-xs font-semibold text-white transition hover:bg-[#294A41] dark:bg-[#F3B76B] dark:text-[#172D29]"><Send className="h-4 w-4" /> {publishing ? "Submitting…" : "Submit for review"}</button></div></div>
               </>}
             </section>
           </div>
