@@ -30,14 +30,13 @@ import { canTransitionQuizStatus } from './workflow';
 
 const NOW = 1_800_000_000_000;
 
-test('validation: rejects question timer outside 5-10 seconds and self-appointed reviewer/moderator', () => {
+test('validation: rejects question timer outside 5-10 seconds and creator self-review', () => {
   const result = validateQuizDraft({
     title: 'Clinical Pharmacology Grand Prix',
     description: 'Comprehensive timed challenge covering autonomic and cardiovascular pharmacology.',
     categoryId: 'cat-medical',
     creatorId: 'user-creator',
     reviewerId: 'user-creator',
-    moderatorId: 'user-mod',
     startTimeMs: NOW + TWENTY_FOUR_HOURS_MS * 2,
     registrationDeadlineMs: NOW + TWENTY_FOUR_HOURS_MS,
     questionTimerSeconds: 12,
@@ -305,9 +304,7 @@ test('fairplay & workflow: seeded shuffle preserves answer mapping, flags risk p
       status: 'SUBMITTED_FOR_REVIEW',
       creatorId: 'c1',
       reviewerId: 'r1',
-      moderatorId: 'm1',
       reviewerApproved: false,
-      moderatorApproved: false,
     },
     'c1',
     'CREATOR',
