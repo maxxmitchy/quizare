@@ -108,6 +108,8 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     // platform REVIEWER claim before its browser session is created.
     await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ['REVIEWER'], admin: false });
     const moderator = await createActor(adminAuth, db, suffix, 'RoleModerator');
+    // Moderator actions are authorised exclusively by trusted Firebase claims.
+    await adminAuth.setCustomUserClaims(moderator.uid, { roles: ['MODERATOR'], admin: false });
     const participant = await createActor(adminAuth, db, suffix, 'RoleParticipant');
     const masterAdmin = await createActor(adminAuth, db, suffix, 'MasterPoolAdmin');
     await adminAuth.setCustomUserClaims(masterAdmin.uid, { roles: ['ADMIN'], admin: true });
