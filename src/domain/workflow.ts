@@ -1,9 +1,9 @@
 import type { Quiz, QuizStatus } from '../types/domain';
 
 const ALLOWED_TRANSITIONS: Record<QuizStatus, QuizStatus[]> = {
-  DRAFT: ['SUBMITTED_FOR_REVIEW', 'SUSPENDED'],
-  SUBMITTED_FOR_REVIEW: ['REVIEW_IN_PROGRESS', 'CHANGES_REQUESTED', 'APPROVED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'SUSPENDED'],
-  REVIEW_IN_PROGRESS: ['CHANGES_REQUESTED', 'APPROVED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'SUSPENDED'],
+  DRAFT: ['SUBMITTED_FOR_REVIEW'],
+  SUBMITTED_FOR_REVIEW: ['REVIEW_IN_PROGRESS', 'CHANGES_REQUESTED', 'APPROVED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED'],
+  REVIEW_IN_PROGRESS: ['CHANGES_REQUESTED', 'APPROVED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED'],
   CHANGES_REQUESTED: ['SUBMITTED_FOR_REVIEW', 'DRAFT', 'SUSPENDED'],
   APPROVED: ['PUBLISHED', 'REGISTRATION_OPEN', 'SUSPENDED'],
   PUBLISHED: ['REGISTRATION_OPEN', 'SUSPENDED'],
@@ -66,8 +66,8 @@ export function canTransitionQuizStatus(
   }
 
   if (actorRole === 'MODERATOR') {
-    if (targetStatus !== 'SUSPENDED') {
-      return { allowed: false, reason: 'Platform moderators may apply safety actions but cannot approve routine competition publication.' };
+    if (targetStatus !== 'SUSPENDED' || !['APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE', 'COMPLETED'].includes(quiz.status)) {
+      return { allowed: false, reason: 'Platform moderators may suspend active competitions but cannot approve routine publication.' };
     }
     return { allowed: true };
   }
