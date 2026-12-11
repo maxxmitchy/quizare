@@ -652,7 +652,13 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!quizzes.some((item) => item.id === quizId)) return { ok: false, message: 'Quiz not found.' };
     try {
       const result = await submitQuizReview({ quizId, decision, note, flags });
-      setQuizzes((previous) => (Array.isArray(previous) ? previous : []).map((item) => item.id === quizId ? { ...item, status: decision, reviewerApproved: decision === 'APPROVED', reviewNote: note, questionFlags: flags, updatedAtMs: Date.now() } : item));
+      setQuizzes((previous) => (Array.isArray(previous) ? previous : []).map((item) => item.id === quizId ? {
+        ...item,
+        status: decision === 'CHANGES_REQUESTED' ? 'CHANGES_REQUESTED' : item.challengeType === 'REWARD' && item.rewardChallenge?.fundingStatus !== 'VERIFIED' ? 'APPROVED' : item.registrationDeadlineMs <= Date.now() ? 'REGISTRATION_CLOSED' : 'REGISTRATION_OPEN',
+        reviewerApproved: decision === 'APPROVED',
+        ...(item.challengeType === 'REWARD' ? { rewardChallenge: { ...item.rewardChallenge!, status: decision === 'APPROVED' ? item.rewardChallenge?.fundingStatus === 'VERIFIED' ? 'LIVE' : 'AWAITING_FUNDING' : 'DRAFT' } } : {}),
+        reviewNote: note, questionFlags: flags, updatedAtMs: Date.now(),
+      } : item));
       appendAudit(`REVIEW_${decision}`, quizId, note);
       return { ok: true, message: result.message };
     } catch (error) {
