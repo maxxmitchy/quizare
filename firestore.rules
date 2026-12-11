@@ -382,6 +382,22 @@ service cloud.firestore {
       allow get: if isValidId(quizId) && (existing().status == 'FINALIZED' || isAdmin());
       allow list: if resource.data.status == 'FINALIZED' || isAdmin();
       allow create, update, delete: if isAdmin();
+
+      // Participant ranking entries are served by the trusted paginated API.
+      // Direct document and collection reads remain blocked.
+      match /entries/{entryId} {
+        allow read, write: if false;
+      }
+    }
+
+    // Finalization job state, staged standings and processing cursors are
+    // server-only. Exposing these records would permit tampering with the
+    // publication workflow or leaking uncommitted result state.
+    match /result_finalization_jobs/{quizId} {
+      allow read, write: if false;
+      match /entries/{entryId} {
+        allow read, write: if false;
+      }
     }
 
     match /prize_pools/{quizId} {
