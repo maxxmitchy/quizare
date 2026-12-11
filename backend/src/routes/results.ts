@@ -91,21 +91,29 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     const { snapshot, quiz } = await loadQuiz(String(req.params.quizId ?? ""));
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
     if (!isQuizModerator(quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed competition moderator can review and finalize results.");
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? "200"), 10);
+    const resultPageSize = Number.isFinite(requestedLimit) ? Math.min(200, Math.max(1, requestedLimit)) : 200;
+    const resultCursor = typeof req.query.cursor === "string" ? req.query.cursor.trim() : "";
+    if (resultCursor && !/^[A-Za-z0-9_-]{1,128}$/.test(resultCursor)) {
+      return fail(res, 400, "INVALID_RESULT_CURSOR", "The participant result cursor is invalid.");
+    }
     const rewardClaimRef = adminDb.collection("reward_challenge_claims").doc(snapshot.id);
     const [attempts, results, flaggedCases, rewardClaim, rewardCandidates, jobSnapshot] = await Promise.all([
       fetchQuizCollectionPages("quiz_attempts", snapshot.id),
       fetchQuizCollectionPages("quiz_results", snapshot.id),
       fetchQuizCollectionPages("fairplay_cases", snapshot.id),
       rewardClaimRef.get(),
-      collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
-        let query = rewardClaimRef.collection("candidates").orderBy("acceptedOrdinal").limit(FINALIZATION_STAGE_PAGE_SIZE);
-        if (cursor) query = query.startAfter(cursor);
-        const page = await query.get();
-        return {
-          items: page.docs,
-          nextCursor: page.size === FINALIZATION_STAGE_PAGE_SIZE ? page.docs[page.docs.length - 1] ?? null : null,
-        };
-      }),
+      quiz.challengeType === "REWARD"
+        ? collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+            let query = rewardClaimRef.collection("candidates").orderBy("acceptedOrdinal").limit(FINALIZATION_STAGE_PAGE_SIZE);
+            if (cursor) query = query.startAfter(cursor);
+            const page = await query.get();
+            return {
+              items: page.docs,
+              nextCursor: page.size === FINALIZATION_STAGE_PAGE_SIZE ? page.docs[page.docs.length - 1] ?? null : null,
+            };
+          })
+        : Promise.resolve([] as FirebaseFirestore.QueryDocumentSnapshot[]),
       adminDb.collection("result_finalization_jobs").doc(snapshot.id).get(),
     ]);
     const resultAttemptIds = new Set(results.map((item) => item.id));
@@ -119,10 +127,22 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     const tiesRemain = unresolvedModeratorTies(candidates, tieRule).length > 0;
     const finalizationInProgress = ["PREPARING", "READY", "PROCESSING"].includes(String(jobSnapshot.data()?.status ?? ""));
     const fairPlayByAttempt = new Map(flaggedCases.map((item) => [String(item.data().attemptId ?? ""), item.data()]));
+    const resultStartIndex = resultCursor ? results.findIndex((item) => item.id === resultCursor) + 1 : 0;
+    if (resultCursor && resultStartIndex === 0) {
+      return fail(res, 400, "INVALID_RESULT_CURSOR", "The participant result cursor is no longer valid. Refresh the review workspace.");
+    }
+    const resultPage = results.slice(resultStartIndex, resultStartIndex + resultPageSize);
+    const nextResultsCursor = resultStartIndex + resultPage.length < results.length
+      ? resultPage[resultPage.length - 1]?.id ?? null
+      : null;
+    const activeAttempts = attempts.filter((item) => item.data().status === "IN_PROGRESS");
     return res.json({
       quiz: { id: snapshot.id, title: quiz.title, status: quiz.status, moderatorId: quiz.moderatorId, questionCount: quiz.questionCount, currency: quiz.currency, tieBreakerRule: tieRule },
-      attempts: attempts.map((item) => ({ id: item.id, userId: item.data().userId, status: item.data().status, focusLossCount: Number(item.data().focusLossCount ?? 0), startedAtMs: item.data().startedAtMs, completedAtMs: item.data().completedAtMs })),
-      results: results.map((item) => ({ ...item.data(), attemptId: item.id })),
+      attempts: activeAttempts.map((item) => ({ id: item.id, userId: item.data().userId, status: item.data().status, focusLossCount: Number(item.data().focusLossCount ?? 0), startedAtMs: item.data().startedAtMs, completedAtMs: item.data().completedAtMs })),
+      activeAttemptsCount: activeAttempts.length,
+      results: resultPage.map((item) => ({ ...item.data(), attemptId: item.id })),
+      totalResultsCount: results.length,
+      nextResultsCursor,
       registrationsCount: Number(quiz.registeredCount ?? 0),
       fairPlayCases: flaggedCases.map((item) => ({ ...item.data(), id: item.id })),
       rewardClaim: rewardClaim.exists ? rewardClaim.data() : null,
