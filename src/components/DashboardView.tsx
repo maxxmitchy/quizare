@@ -46,7 +46,7 @@ export const DashboardView: React.FC = () => {
       if (active) setRegistrationsLoading(false);
     });
     return () => { active = false; };
-  }, [currentUser?.uid, isFirebaseAuthenticated, refreshMyRegistrations]);
+  }, [currentUser?.uid, isFirebaseAuthenticated]);
 
   useEffect(() => {
     let active = true;
