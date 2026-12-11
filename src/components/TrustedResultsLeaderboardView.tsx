@@ -84,7 +84,8 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const effectiveStatus = workspace?.quiz.status ?? remoteStatus ?? quiz?.status ?? "DRAFT";
   const disputeEvidenceReferences = Array.from(new Set(disputeEvidence.split(",").map((value) => value.trim()).filter(Boolean)));
   const disputeRequiresAttempt = disputeType === "RESULT" || disputeType === "FAIRPLAY";
-  const disputeAttemptId = myResults.length === 1 ? myResults[0]?.attemptId : selectedDisputeAttemptId;
+  const selectedDisputeAttempt = myResults.find((item) => item.attemptId === selectedDisputeAttemptId);
+  const disputeAttemptId = myResults.length === 1 ? myResults[0]?.attemptId : selectedDisputeAttempt?.attemptId;
   const myPublishedEntry = leaderboard.find((entry) => entry.userId === currentUser?.uid) ?? null;
   const unresolvedCount = workspace?.results.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus)).length ?? 0;
   const tieGroups = useMemo(() => {
