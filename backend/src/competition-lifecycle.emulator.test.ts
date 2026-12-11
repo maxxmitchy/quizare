@@ -233,7 +233,7 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   // Legacy assigned-moderator metadata is not a platform governance credential.
   const legacyAssignedModerator = await createActor("legacy_assigned_moderator");
   await adminDb.collection("quizzes").doc(quizId).update({ moderatorId: legacyAssignedModerator.uid });
-  const legacyModeratorReview = await request(app).get(`/v1/quizzes/${quizId}/review`).set(auth(legacyAssignedModerator));
+  const legacyModeratorReview = await request(app).get(`/v1/results/quizzes/${quizId}/review`).set(auth(legacyAssignedModerator));
   assert.equal(legacyModeratorReview.status, 403);
   assert.equal(legacyModeratorReview.body.error.code, "PLATFORM_MODERATOR_REQUIRED");
 
@@ -571,7 +571,7 @@ test("Reward winner disqualification promotes the next candidate beyond the form
     id: winnerAttemptId, quizId: scaledQuizId, userId: winnerUserId, status: "COMPLETED",
   });
 
-  const response = await request(app).post(`/v1/quizzes/${scaledQuizId}/reward-claim/review`)
+  const response = await request(app).post(`/v1/results/quizzes/${scaledQuizId}/reward-claim/review`)
     .set(auth(moderator)).send({
       decision: "DISQUALIFIED",
       note: "The evidence confirms the provisional winner is ineligible.",
@@ -586,7 +586,7 @@ test("Reward winner disqualification promotes the next candidate beyond the form
 });
 
 test("result review, resumable finalization and leaderboard pagination support more than 450 participants", async () => {
-  const moderator = await createActor("scale_moderator");
+  const moderator = await createActor("scale_moderator", ["MODERATOR"]);
   const scaledQuizId = `quiz_scale_${suffix}`;
   scaleQuizIds.push(scaledQuizId);
   const now = Date.now();
