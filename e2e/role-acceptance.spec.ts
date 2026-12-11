@@ -345,8 +345,11 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true }).click();
     // Entry loads the first server-timed question directly; the "Get ready." transition
     // is shown only between questions after an answer has been submitted.
+    // The trusted API deliberately shuffles the question order per attempt.
+    // Either fixture question can therefore be first; assert the rendered
+    // question is one of the approved questions instead of assuming an order.
     await expect(participantSession.page.getByRole('heading', {
-      name: 'Which option is the updated verified answer for this role acceptance journey?',
+      name: /Which option is the updated verified answer for this role acceptance journey\?|Which question verifies automatic timeout handling\?/,
     })).toBeVisible({ timeout: 20_000 });
     const activeAttempt = await db.collection('quiz_attempts')
       .where('quizId', '==', quizIdHolder.value).where('userId', '==', participant.uid).get();
