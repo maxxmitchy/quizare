@@ -2,8 +2,8 @@ import type { Quiz, QuizStatus } from '../types/domain';
 
 const ALLOWED_TRANSITIONS: Record<QuizStatus, QuizStatus[]> = {
   DRAFT: ['SUBMITTED_FOR_REVIEW', 'SUSPENDED'],
-  SUBMITTED_FOR_REVIEW: ['REVIEW_IN_PROGRESS', 'CHANGES_REQUESTED', 'SUSPENDED'],
-  REVIEW_IN_PROGRESS: ['CHANGES_REQUESTED', 'APPROVED', 'SUSPENDED'],
+  SUBMITTED_FOR_REVIEW: ['REVIEW_IN_PROGRESS', 'CHANGES_REQUESTED', 'APPROVED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'SUSPENDED'],
+  REVIEW_IN_PROGRESS: ['CHANGES_REQUESTED', 'APPROVED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'SUSPENDED'],
   CHANGES_REQUESTED: ['SUBMITTED_FOR_REVIEW', 'DRAFT', 'SUSPENDED'],
   APPROVED: ['PUBLISHED', 'REGISTRATION_OPEN', 'SUSPENDED'],
   PUBLISHED: ['REGISTRATION_OPEN', 'SUSPENDED'],
@@ -23,7 +23,7 @@ export interface TransitionCheckResult {
 }
 
 export function canTransitionQuizStatus(
-  quiz: Pick<Quiz, 'status' | 'creatorId' | 'reviewerId' | 'moderatorId' | 'reviewerApproved' | 'moderatorApproved'>,
+  quiz: Pick<Quiz, 'status' | 'creatorId' | 'reviewerId' | 'reviewerApproved'>,
   actorId: string,
   actorRole: ActorRoleForTransition,
   targetStatus: QuizStatus
@@ -59,24 +59,15 @@ export function canTransitionQuizStatus(
         reason: 'Only the appointed independent reviewer (not the creator) can review questions.',
       };
     }
-    if (!['REVIEW_IN_PROGRESS', 'CHANGES_REQUESTED', 'APPROVED'].includes(targetStatus)) {
-      return { allowed: false, reason: 'Reviewers can only manage question review statuses.' };
+    if (!['REVIEW_IN_PROGRESS', 'CHANGES_REQUESTED', 'APPROVED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED'].includes(targetStatus)) {
+      return { allowed: false, reason: 'Reviewers can only manage question review and publication statuses.' };
     }
     return { allowed: true };
   }
 
   if (actorRole === 'MODERATOR') {
-    if (actorId !== quiz.moderatorId || actorId === quiz.creatorId) {
-      return {
-        allowed: false,
-        reason: 'Only the appointed independent moderator (not the creator) can moderate publication.',
-      };
-    }
-    if (['PUBLISHED', 'REGISTRATION_OPEN'].includes(targetStatus) && !quiz.reviewerApproved) {
-      return {
-        allowed: false,
-        reason: 'Quiz cannot open registration until independent question review is approved.',
-      };
+    if (targetStatus !== 'SUSPENDED') {
+      return { allowed: false, reason: 'Platform moderators may apply safety actions but cannot approve routine competition publication.' };
     }
     return { allowed: true };
   }
