@@ -31,12 +31,14 @@ test('Dirty Dozen #3 & #4: PII subcollection and answer_keys strictly isolated f
   assert.doesNotMatch(rules, /match \/answer_keys\/\{questionId\}[^}]*allow read: if isSignedIn\(\);/);
 });
 
-test('Dirty Dozen #5 & #6: Quiz creator cannot set reviewerId or moderatorId to self or shortcut approval', () => {
+test('Competition publishing requires an independent reviewer and has no second moderator approval', () => {
   const rules = fs.readFileSync(rulesPath, 'utf8');
   const api = fs.readFileSync(path.resolve(process.cwd(), 'backend/src/domain/quiz-lifecycle.ts'), 'utf8');
   const routes = fs.readFileSync(path.resolve(process.cwd(), 'backend/src/routes/quizzes.ts'), 'utf8');
-  assert.match(api, /q\.reviewerId === q\.moderatorId/);
-  assert.match(routes, /input\.reviewerId === user\.uid \|\| input\.moderatorId === user\.uid/);
+  assert.match(api, /q\.reviewerId === creatorId/);
+  assert.match(routes, /input\.reviewerId === user\.uid/);
+  assert.match(routes, /resolveQuizReviewTransition\(/);
+  assert.match(routes, /!\["SUSPENDED", "ESCALATED"\]\.includes\(decision\)/);
   assert.match(rules, /match \/quizzes\/\{quizId\}[\s\S]*?allow create, update, delete: if false;/);
 });
 
