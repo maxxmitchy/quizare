@@ -238,6 +238,10 @@ export interface ApiResultReviewWorkspace {
   }[];
   attempts: { id: string; userId: string; status: string; focusLossCount: number; startedAtMs: number; completedAtMs?: number }[];
   results: ApiModerationResult[];
+  totalResultsCount: number;
+  nextResultsCursor: string | null;
+  activeAttemptsCount: number;
+  finalizationInProgress: boolean;
   registrationsCount: number;
   fairPlayCases: { id: string; attemptId: string; userName: string; status: string; riskScore: number; signals: string[]; appealNote?: string; moderatorDecisionNote?: string }[];
   missingResultsCount: number;
@@ -260,8 +264,10 @@ export interface ApiLeaderboardEntry {
   prizeAllocationMinor: number;
 }
 
-export async function fetchResultReviewWorkspace(quizId: string): Promise<ApiResultReviewWorkspace> {
-  return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/review`);
+export async function fetchResultReviewWorkspace(quizId: string, cursor?: string | null): Promise<ApiResultReviewWorkspace> {
+  const params = new URLSearchParams({ limit: "200" });
+  if (cursor) params.set("cursor", cursor);
+  return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/review?${params.toString()}`);
 }
 
 export async function closeCompetitionForResults(quizId: string): Promise<{ message: string; status: string }> {
