@@ -238,3 +238,60 @@ export function canSubmitQuiz(status: QuizStatus, creatorId: string, actorId: st
 export function canReviewQuiz(status: QuizStatus, reviewerId: string, actorId: string): boolean {
   return reviewerId === actorId && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(status);
 }
+
+export interface QuizPublicationTransition {
+  status: QuizStatus;
+  rewardStatus?: "DRAFT" | "AWAITING_FUNDING" | "LIVE";
+}
+
+/** Resolve the one-reviewer publication transition, preserving the Reward Challenge funding gate. */
+export function resolveQuizReviewTransition(input: {
+  decision: ReviewDecision;
+  challengeType?: string;
+  fundingStatus?: string;
+  startTimeMs: unknown;
+  registrationDeadlineMs?: unknown;
+  nowMs: number;
+}): Validation<QuizPublicationTransition> {
+  if (input.decision === "CHANGES_REQUESTED") {
+    return {
+      ok: true,
+      value: {
+        status: "CHANGES_REQUESTED",
+        ...(input.challengeType === "REWARD" ? { rewardStatus: "DRAFT" as const } : {}),
+      },
+    };
+  }
+  const startTimeMs = typeof input.startTimeMs === "number" ? input.startTimeMs : Number(input.startTimeMs);
+  if (!Number.isFinite(startTimeMs) || startTimeMs <= input.nowMs) {
+    return { ok: false, message: "The competition start time has passed; it cannot be opened for registration." };
+  }
+  const registrationDeadlineMs = computeEnforcedRegistrationDeadline(startTimeMs, input.registrationDeadlineMs);
+  const reward = input.challengeType === "REWARD";
+  const fundingVerified = reward && input.fundingStatus === "VERIFIED";
+  return {
+    ok: true,
+    value: {
+      status: reward && !fundingVerified
+        ? "APPROVED"
+        : registrationDeadlineMs <= input.nowMs ? "REGISTRATION_CLOSED" : "REGISTRATION_OPEN",
+      ...(reward ? { rewardStatus: fundingVerified ? "LIVE" as const : "AWAITING_FUNDING" as const } : {}),
+    },
+  };
+}
+
+/** Verified reward funding opens registration only while the schedule still permits it. */
+export function resolveVerifiedRewardFundingTransition(input: {
+  startTimeMs: unknown;
+  registrationDeadlineMs?: unknown;
+  nowMs: number;
+}): QuizPublicationTransition {
+  const startTimeMs = typeof input.startTimeMs === "number" ? input.startTimeMs : Number(input.startTimeMs);
+  const registrationDeadlineMs = computeEnforcedRegistrationDeadline(startTimeMs, input.registrationDeadlineMs);
+  return {
+    status: Number.isFinite(startTimeMs) && startTimeMs > input.nowMs && registrationDeadlineMs > input.nowMs
+      ? "REGISTRATION_OPEN"
+      : "REGISTRATION_CLOSED",
+    rewardStatus: "LIVE",
+  };
+}
