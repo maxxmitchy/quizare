@@ -16,7 +16,7 @@ const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
   "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_fingerprints", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods", "account_security_states", "account_security_operations",
-  "quizzes", "leaderboards", "quiz_reviews", "quiz_moderation", "quiz_results", "quiz_registrations", "quiz_attempts", "reward_challenge_claims", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "reward_disputes",
+  "quizzes", "leaderboards", "result_finalization_jobs", "quiz_reviews", "quiz_moderation", "quiz_results", "quiz_registrations", "quiz_attempts", "reward_challenge_claims", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "reward_disputes",
 ];
 
 type Actor = { uid: string; email: string; password: string; token: string };
@@ -132,6 +132,16 @@ async function cleanup() {
         }
       }
     }
+    if (collectionName === "result_finalization_jobs" || collectionName === "leaderboards") {
+      for (const parent of owned) {
+        const entries = await parent.ref.collection("entries").get();
+        for (let offset = 0; offset < entries.docs.length; offset += 400) {
+          const batch = adminDb.batch();
+          entries.docs.slice(offset, offset + 400).forEach((doc) => batch.delete(doc.ref));
+          await batch.commit();
+        }
+      }
+    }
     if (collectionName === "reward_disputes") {
       for (const dispute of owned) {
         const decisions = await dispute.ref.collection("decisions").get();
@@ -204,6 +214,37 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const verifiedHistory = await request(app).get("/v1/results/mine/verified").set(auth(participant));
   assert.equal(verifiedHistory.status, 200);
   assert.deepEqual(verifiedHistory.body.results.map((item: { attemptId: string }) => item.attemptId), ["verified_" + suffix]);
+
+  const activityIds = [`activity_one_${suffix}`, `activity_two_${suffix}`, `activity_three_${suffix}`];
+  const activityBase = Date.now() - 10_000;
+  await Promise.all(activityIds.map((id, index) => adminDb.collection("audit_logs").doc(id).set({
+    actorId: participant.uid,
+    actorName: "Activity Test Participant",
+    action: `ACTIVITY_${index + 1}`,
+    targetId: participant.uid,
+    summary: `Activity page record ${index + 1}`,
+    createdAt: new Date(activityBase + index * 1000),
+  })));
+  await adminDb.collection("audit_logs").doc(`activity_other_${suffix}`).set({
+    actorId: otherParticipant.uid, actorName: "Other Participant",
+    action: "OTHER_ACTIVITY", targetId: otherParticipant.uid, summary: "Must not leak.",
+    createdAt: new Date(activityBase + 5000),
+  });
+  const activityPageOne = await request(app).get("/v1/me/activity").query({ limit: 2 }).set(auth(participant));
+  assert.equal(activityPageOne.status, 200, JSON.stringify(activityPageOne.body));
+  assert.equal(activityPageOne.body.entries.length, 2);
+  assert.ok(activityPageOne.body.nextCursor);
+  const activityPageTwo = await request(app).get("/v1/me/activity")
+    .query({ limit: 2, cursor: activityPageOne.body.nextCursor }).set(auth(participant));
+  assert.equal(activityPageTwo.status, 200, JSON.stringify(activityPageTwo.body));
+  assert.equal(activityPageTwo.body.entries.length, 1);
+  assert.equal(activityPageTwo.body.nextCursor, null);
+  const activityIdsReturned = [...activityPageOne.body.entries, ...activityPageTwo.body.entries].map((item: { id: string }) => item.id);
+  assert.deepEqual(activityIdsReturned, [...activityIds].reverse());
+  assert.equal(activityIdsReturned.includes(`activity_other_${suffix}`), false);
+  const invalidActivityCursor = await request(app).get("/v1/me/activity").query({ cursor: "not-a-valid-cursor" }).set(auth(participant));
+  assert.equal(invalidActivityCursor.status, 400);
+  assert.equal(invalidActivityCursor.body.error.code, "INVALID_ACTIVITY_CURSOR");
 
   const unverified = await createActor("unverified", [], {}, false);
   const reviewer = await createActor("reviewer", ["REVIEWER"]);
