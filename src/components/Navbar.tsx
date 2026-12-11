@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { LogOut, Menu, X } from 'lucide-react';
 import { BRAND_CONFIG } from '../config/brand';
 import { useQuizare, type AppView } from '../services/QuizareContext';
@@ -22,6 +22,15 @@ const NAV_ITEMS: { id: AppView; label: string }[] = [
 export const Navbar: React.FC = () => {
   const { activeView, navigate, currentUser, quizzes, setAuthModalOpen, signOutUser } = useQuizare();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [mobileOpen]);
 
   // Keep the live challenge focused by hiding global navigation
   if (activeView === 'live-arena') {
@@ -121,7 +130,7 @@ export const Navbar: React.FC = () => {
       {mobileOpen && (
         <div className="border-t border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#0F1116]">
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1 xl:hidden">
-            {visibleNavItems.map((item) => {
+            {primaryNavItems.map((item) => {
               const isActive = activeView === item.id || (item.id === 'discover' && activeView === 'quiz-details');
               return (
                 <button
@@ -138,6 +147,15 @@ export const Navbar: React.FC = () => {
                 </button>
               );
             })}
+            {workspaceNavItems.length > 0 && (
+              <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+                <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Workspaces</p>
+                {workspaceNavItems.map((item) => (
+                  <button key={item.id} type="button" onClick={() => handleNav(item.id)} aria-current={activeView === item.id ? 'page' : undefined}
+                    className={`flex min-h-[44px] w-full items-center rounded-lg px-3 text-left text-sm font-medium ${activeView === item.id ? 'bg-neutral-100 text-neutral-950 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-900'}`}>{item.label}</button>
+                ))}
+              </div>
+            )}
             {currentUser && (
               <button
                 type="button"
