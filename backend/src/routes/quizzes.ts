@@ -6,7 +6,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import {
-  calculateQuizDurationSeconds, canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, createQuizDocument,
+  calculateQuizDurationSeconds, canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, computeEnforcedRegistrationDeadline, createQuizDocument,
   validateCreateQuizInput, type ModerationDecision, type ReviewDecision,
 } from "../domain/quiz-lifecycle.js";
 import { MasterQuestionStore } from "../repositories/master-question-store.js";
@@ -702,7 +702,8 @@ quizzesRouter.post("/:quizId/register", asyncRoute(async (req, res) => {
         throw Object.assign(new Error("A valid private invitation code is required."), { status: 403, code: "INVITATION_INVALID" });
       }
     }
-    if (quiz.status !== "REGISTRATION_OPEN" || Number(quiz.registrationDeadlineMs) <= Date.now() || Number(quiz.startTimeMs) <= Date.now()) {
+    const enforcedRegistrationDeadlineMs = computeEnforcedRegistrationDeadline(quiz.startTimeMs, quiz.registrationDeadlineMs);
+    if (quiz.status !== "REGISTRATION_OPEN" || enforcedRegistrationDeadlineMs <= Date.now() || Number(quiz.startTimeMs) <= Date.now()) {
       throw Object.assign(new Error("Registration is closed for this competition."), { status: 409, code: "REGISTRATION_CLOSED" });
     }
     if (Number(quiz.entryFeeMinor) > 0) {
