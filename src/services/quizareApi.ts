@@ -239,6 +239,7 @@ export interface ApiResultReviewWorkspace {
   attempts: { id: string; userId: string; status: string; focusLossCount: number; startedAtMs: number; completedAtMs?: number }[];
   results: ApiModerationResult[];
   totalResultsCount: number;
+  unresolvedResultsCount: number;
   nextResultsCursor: string | null;
   activeAttemptsCount: number;
   finalizationInProgress: boolean;
