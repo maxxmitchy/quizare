@@ -3,7 +3,7 @@ import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { validateProfileInput } from "../domain/profile.js";
-import { collectAllQueryPages, isFirestoreIndexUnavailableError, normalizeCreatedItems } from "../domain/firestore-queries.js";
+import { collectAllQueryPages, isFirestoreIndexUnavailableError } from "../domain/firestore-queries.js";
 
 export const meRouter = Router();
 meRouter.use(requireAuth);
