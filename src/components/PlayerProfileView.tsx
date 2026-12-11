@@ -195,7 +195,7 @@ export const PlayerProfileView: React.FC = () => {
             <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Only your confirmed wins appear here. Bank details are verified securely and never displayed in full.</p>
           </div>
           {payoutsLoading && <p role="status" className="text-xs text-neutral-500">Loading your payout records…</p>}
-          {payoutErrors._load && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{payoutErrors._load}</p>
+          {payoutErrors._load && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{payoutErrors._load}</p>}
           {confirmedRewardQuizzes.map((quiz) => {
             const payout = rewardPayouts[quiz.id];
             const transfer = payout?.payout;
