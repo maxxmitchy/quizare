@@ -3,7 +3,7 @@ import { ArrowLeft, Award, CalendarDays, Copy, Edit3, KeyRound, ShieldCheck, Tro
 import { useQuizare } from "../services/QuizareContext";
 import { auth } from "../services/firebase";
 import {
-  fetchMyProgression, fetchMyVerifiedResults, fetchRewardPayoutStatus, submitRewardPayoutBeneficiary,
+  fetchMyActivity, fetchMyProgression, fetchMyVerifiedResults, fetchRewardPayoutStatus, submitRewardPayoutBeneficiary,
   type ApiModerationResult, type ApiMyProgression, type ApiRewardPayoutStatus,
 } from "../services/quizareApi";
 
@@ -39,6 +39,22 @@ export const PlayerProfileView: React.FC = () => {
   const [payoutAccountNumbers, setPayoutAccountNumbers] = useState<Record<string, string>>({});
   const [payoutBusyQuizId, setPayoutBusyQuizId] = useState<string | null>(null);
   const [payoutErrors, setPayoutErrors] = useState<Record<string, string>>({});
+  const [activity, setActivity] = useState<AuditLogEntry[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    if (!currentUser) { setActivity([]); return () => { active = false; }; }
+    setActivityLoading(true);
+    setActivityError("");
+    void fetchMyActivity().then((items) => {
+      if (active) setActivity(items);
+    }).catch((reason: unknown) => {
+      if (active) setActivityError(reason instanceof Error ? reason.message : "Unable to load account activity.");
+    }).finally(() => { if (active) setActivityLoading(false); });
+    return () => { active = false; };
+  }, [currentUser?.uid]);
 
   useEffect(() => {
     let active = true;
@@ -263,6 +279,14 @@ export const PlayerProfileView: React.FC = () => {
         {error && <p role="alert" className="text-xs text-red-600 dark:text-red-300">{error}</p>}
         <div className="flex justify-end"><button type="submit" disabled={saving} className="rounded-xl bg-[#172D29] px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{saving ? "Saving…" : "Save profile"}</button></div>
       </form>}
+
+      <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
+        <div className="flex items-center justify-between gap-3">
+          <div><p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">Account activity</p><h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Recent activity</h2></div>
+          <CalendarDays className="h-5 w-5 text-neutral-400" />
+        </div>
+        {activityLoading ? <p role="status" className="mt-4 text-xs text-neutral-500">Loading account activity…</p> : activityError ? <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><p role="alert" className="text-xs text-red-600 dark:text-red-300">{activityError}</p><button type="button" onClick={() => { setActivityLoading(true); setActivityError(""); void fetchMyActivity().then(setActivity).catch((reason: unknown) => setActivityError(reason instanceof Error ? reason.message : "Unable to load account activity.")).finally(() => setActivityLoading(false)); }} className="text-xs font-semibold underline">Retry</button></div> : activity.length ? <ol className="mt-4 divide-y divide-neutral-100 dark:divide-neutral-800">{activity.slice(0, 12).map((item) => <li key={item.id} className="py-3 first:pt-0 last:pb-0"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-semibold text-neutral-900 dark:text-white">{item.action.replaceAll("_", " ").toLowerCase()}</p><p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">{item.summary}</p></div><time className="shrink-0 text-[10px] text-neutral-400" dateTime={new Date(item.createdAtMs).toISOString()}>{new Date(item.createdAtMs).toLocaleDateString()}</time></div></li>)}</ol> : <p className="mt-4 text-xs text-neutral-500">Your account activity will appear here as actions are recorded.</p>}
+      </section>
 
       <p className="rounded-xl border border-neutral-200 bg-white px-4 py-3 text-xs leading-5 text-neutral-500 dark:border-neutral-800 dark:bg-[#111318] dark:text-neutral-400">QUIZARE participation records and platform achievements reflect activity within the platform. They are not professional qualifications, licences, certifications or regulatory endorsements.</p>
 
