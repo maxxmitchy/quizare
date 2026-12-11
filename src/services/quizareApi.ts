@@ -77,8 +77,10 @@ export interface ApiMemberProfile {
   suspended?: boolean;
 }
 
-export async function fetchMyActivity(): Promise<AuditLogEntry[]> {
-  return (await apiRequest<{ entries: AuditLogEntry[] }>("/v1/me/activity")).entries;
+export async function fetchMyActivity(cursor?: string | null): Promise<{ entries: AuditLogEntry[]; nextCursor: string | null }> {
+  const params = new URLSearchParams({ limit: "20" });
+  if (cursor) params.set("cursor", cursor);
+  return apiRequest(`/v1/me/activity?${params.toString()}`);
 }
 
 export async function fetchMyProfile(): Promise<ApiMemberProfile> {
