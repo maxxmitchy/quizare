@@ -21,6 +21,7 @@ export const QuizDetailsView: React.FC = () => {
   const {
     selectedQuizId,
     quizzes,
+    quizDiscoveryStatus,
     registrations,
     currentUser,
     isFirebaseAuthenticated,
@@ -33,8 +34,27 @@ export const QuizDetailsView: React.FC = () => {
   const [inviteCodeInput, setInviteCodeInput] = useState('');
   const [registrationSubmitting, setRegistrationSubmitting] = useState(false);
 
-  const quiz = quizzes.find((q) => q.id === selectedQuizId) || quizzes[0];
-  if (!quiz) return null;
+  const quiz = selectedQuizId ? quizzes.find((q) => q.id === selectedQuizId) : quizzes[0];
+  if (!quiz) return (
+    <main className="mx-auto flex min-h-[60vh] max-w-[720px] flex-col items-center justify-center px-5 py-16 text-center">
+      <div className="grid h-12 w-12 place-items-center rounded-2xl border border-[#F3B76B]/40 bg-[#F3B76B]/15 text-[#8A592A] dark:text-[#F3B76B]"><AlertCircle className="h-5 w-5" /></div>
+      <p className="mt-5 type-eyebrow text-[#8A592A] dark:text-[#F3B76B]">Challenge details</p>
+      <h1 className="mt-2 font-display text-xl font-semibold text-neutral-950 dark:text-white">
+        {quizDiscoveryStatus === 'loading' ? 'Finding this challenge…' : quizDiscoveryStatus === 'error' ? 'Challenge data is unavailable' : 'This challenge could not be found'}
+      </h1>
+      <p className="mt-2 max-w-md text-sm leading-6 text-neutral-500 dark:text-neutral-400">
+        {quizDiscoveryStatus === 'loading'
+          ? 'We are checking the challenge catalogue. This should only take a moment.'
+          : quizDiscoveryStatus === 'error'
+            ? 'The challenge catalogue could not be loaded. Check your connection and try again.'
+            : 'This link does not match a challenge available in the current environment. It may have been removed or may belong to another environment.'}
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <button type="button" onClick={() => navigate('discover')} className="rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Browse challenges</button>
+        <button type="button" onClick={() => window.location.reload()} className="rounded-xl border border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">Reload catalogue</button>
+      </div>
+    </main>
+  );
 
   const isHostOwnQuiz = Boolean(currentUser && quiz.creatorId === currentUser.uid);
   const isRewardChallenge = quiz.challengeType === 'REWARD' && Boolean(quiz.rewardChallenge);
