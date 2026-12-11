@@ -18,7 +18,6 @@ describe('QUIZARE Core Domain Rules (Vitest)', () => {
       categoryId: 'cat-law',
       creatorId: 'c1',
       reviewerId: 'r1',
-      moderatorId: 'm1',
       startTimeMs: NOW + TWENTY_FOUR_HOURS_MS * 3,
       registrationDeadlineMs: NOW + TWENTY_FOUR_HOURS_MS * 2,
       questionTimerSeconds: 3,
@@ -63,20 +62,15 @@ describe('QUIZARE Core Domain Rules (Vitest)', () => {
     expect(first + second + third).toBe(333_333);
   });
 
-  it('prevents moderator from opening registration before reviewer approval', () => {
-    const res = canTransitionQuizStatus(
-      {
-        status: 'APPROVED',
-        creatorId: 'c1',
-        reviewerId: 'r1',
-        moderatorId: 'm1',
-        reviewerApproved: false,
-        moderatorApproved: false,
-      },
-      'm1',
-      'MODERATOR',
-      'REGISTRATION_OPEN'
-    );
-    expect(res.allowed).toBe(false);
+  it('lets the independent reviewer open registration directly and prevents platform moderators from publishing', () => {
+    const quiz = {
+      status: 'REVIEW_IN_PROGRESS' as const,
+      creatorId: 'c1',
+      reviewerId: 'r1',
+      reviewerApproved: false,
+    };
+    expect(canTransitionQuizStatus(quiz, 'r1', 'REVIEWER', 'REGISTRATION_OPEN').allowed).toBe(true);
+    expect(canTransitionQuizStatus(quiz, 'm1', 'MODERATOR', 'REGISTRATION_OPEN').allowed).toBe(false);
+    expect(canTransitionQuizStatus(quiz, 'm1', 'MODERATOR', 'SUSPENDED').allowed).toBe(true);
   });
 });
