@@ -1400,7 +1400,7 @@ test("trusted draft editing preserves identities, reconciles answer keys and rej
 
   // Owners may revise an already-open competition while it is still more than
   // 24 hours from its start. The edit must invalidate prior approvals and send
-  // the revised set back through independent review and moderation.
+  // the revised set back through independent review.
   await quizRef.update({
     status: "REGISTRATION_OPEN",
     reviewerApproved: true,
@@ -1418,16 +1418,15 @@ test("trusted draft editing preserves identities, reconciles answer keys and rej
   const revisedQuiz = (await quizRef.get()).data();
   assert.equal(revisedQuiz?.status, "SUBMITTED_FOR_REVIEW");
   assert.equal(revisedQuiz?.reviewerApproved, false);
-  assert.equal(revisedQuiz?.moderatorApproved, false);
+  assert.equal(revisedQuiz?.moderatorApproved, undefined);
   assert.equal(revisedQuiz?.reviewNote, "");
-  assert.equal(revisedQuiz?.moderationNote, "");
+  assert.equal(revisedQuiz?.moderationNote, undefined);
   assert.equal(revisedQuiz?.questionSetRevision, 5);
   const revisedReview = await adminDb.collection("quiz_reviews").doc(quizId).get();
   assert.equal(revisedReview.data()?.decision, "IN_PROGRESS");
   assert.equal(revisedReview.data()?.questionSetRevision, 5);
   const revisedModeration = await adminDb.collection("quiz_moderation").doc(quizId).get();
-  assert.equal(revisedModeration.data()?.decision, "RESET_FOR_QUESTION_REVISION");
-  assert.equal(revisedModeration.data()?.questionSetRevision, 5);
+  assert.equal(revisedModeration.exists, false);
 
   // The same owner becomes read-only once the 24-hour cutoff has been reached.
   await quizRef.update({ startTimeMs: Date.now() + 24 * 60 * 60 * 1000 - 1000 });
