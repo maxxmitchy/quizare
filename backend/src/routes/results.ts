@@ -359,6 +359,7 @@ resultsRouter.post("/quizzes/:quizId/reconcile-missing-results", async (req, res
             reconciledAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
           });
+          tx.update(quizRef, { resultReviewVersion: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
           if (!alreadyCountedAsSubmitted) {
             tx.update(profileRef, { quizzesPlayed: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
           }
