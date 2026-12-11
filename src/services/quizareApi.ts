@@ -698,9 +698,9 @@ export async function submitQuizReview(params: {
   });
 }
 
-export async function submitQuizModeration(params: {
+export async function submitPlatformModeration(params: {
   quizId: string;
-  decision: "APPROVED" | "REJECTED" | "SUSPENDED" | "ESCALATED";
+  decision: "SUSPENDED" | "ESCALATED";
   note: string;
 }): Promise<{ message: string }> {
   return apiRequest(`/v1/quizzes/${encodeURIComponent(params.quizId)}/moderation`, {
