@@ -128,7 +128,7 @@ export const DiscoveryView: React.FC = () => {
     if (status === 'RESULTS_FINALIZED' && !['COMPLETED', 'RESULTS_FINALIZED'].includes(quiz.status)) return false;
     const needle = search.trim().toLowerCase();
     return !needle || `${quiz.title} ${quiz.description} ${quiz.categoryName} ${quiz.creatorName} ${quiz.tags.join(' ')}`.toLowerCase().includes(needle);
-  }), [allPublicQuizzes, category, difficulty, fee, status, search, now]);
+  }), [allPublicQuizzes, category, difficulty, status, search, now]);
 
   const hasActiveFilters = Boolean(search.trim()) || category !== 'ALL' || difficulty !== 'ALL' || status !== 'ALL';
   const visibleQuizzes = !hasActiveFilters && featured
