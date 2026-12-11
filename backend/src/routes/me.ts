@@ -46,7 +46,7 @@ meRouter.get("/activity", async (req, res, next) => {
     const requestedLimit = Number.parseInt(String(req.query.limit ?? "20"), 10);
     const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 20;
     const rawCursor = typeof req.query.cursor === "string" ? req.query.cursor : "";
-    let cursor: { mode: "indexed"; seconds: number; nanoseconds: number; id: string } | { mode: "fallback"; offset: number } | null = null;
+    let cursor: { mode: "indexed"; seconds: number; nanoseconds: number; id: string } | { mode: "fallback"; id: string } | null = null;
     if (rawCursor) {
       try {
         const decoded = JSON.parse(Buffer.from(rawCursor, "base64url").toString("utf8")) as Record<string, unknown>;
@@ -58,8 +58,8 @@ meRouter.get("/activity", async (req, res, next) => {
             mode: "indexed", seconds: Number(decoded.seconds),
             nanoseconds: Number(decoded.nanoseconds), id: decoded.id,
           };
-        } else if (decoded.mode === "fallback" && Number.isSafeInteger(decoded.offset) && Number(decoded.offset) >= 0 && Number(decoded.offset) <= 100_000) {
-          cursor = { mode: "fallback", offset: Number(decoded.offset) };
+        } else if (decoded.mode === "fallback" && typeof decoded.id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(decoded.id)) {
+          cursor = { mode: "fallback", id: decoded.id };
         } else {
           return res.status(400).json({ error: { code: "INVALID_ACTIVITY_CURSOR", message: "The activity cursor is invalid." } });
         }
@@ -116,21 +116,24 @@ meRouter.get("/activity", async (req, res, next) => {
           nextCursor: page.size === 500 ? page.docs[page.docs.length - 1] ?? null : null,
         };
       });
-      const sorted = normalizeCreatedItems(documents.map((doc) => ({
+      const sorted = documents.map((doc) => ({
         id: doc.id,
         createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0,
         doc,
-      })), documents.length);
+      })).sort((a, b) => {
+        const timeDifference = b.createdAtMs - a.createdAtMs;
+        return timeDifference !== 0 ? timeDifference : a.id.localeCompare(b.id);
+      });
       let offset = 0;
-      if (cursor?.mode === "fallback") offset = cursor.offset;
-      else if (cursor?.mode === "indexed") {
-        const index = sorted.findIndex((item) => item.id === cursor!.id);
+      if (cursor?.mode === "fallback" || cursor?.mode === "indexed") {
+        const afterId = cursor.id;
+        const index = sorted.findIndex((item) => item.id === afterId);
         if (index < 0) return res.status(400).json({ error: { code: "INVALID_ACTIVITY_CURSOR", message: "The activity cursor is no longer valid. Refresh account activity." } });
         offset = index + 1;
       }
       pageDocs = sorted.slice(offset, offset + pageSize).map((item) => item.doc);
-      if (offset + pageDocs.length < sorted.length) {
-        nextCursor = encodeCursor({ mode: "fallback", offset: offset + pageDocs.length });
+      if (offset + pageDocs.length < sorted.length && pageDocs.length > 0) {
+        nextCursor = encodeCursor({ mode: "fallback", id: pageDocs[pageDocs.length - 1]!.id });
       }
     }
 
