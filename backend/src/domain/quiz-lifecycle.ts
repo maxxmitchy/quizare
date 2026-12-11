@@ -7,7 +7,7 @@ export const QUIZ_STATUSES = [
 ] as const;
 export type QuizStatus = typeof QUIZ_STATUSES[number];
 export type ReviewDecision = "APPROVED" | "CHANGES_REQUESTED";
-export type ModerationDecision = "APPROVED" | "REJECTED" | "SUSPENDED" | "ESCALATED";
+export type ModerationDecision = "SUSPENDED" | "ESCALATED";
 
 export interface QuizQuestionInput {
   id?: string;
