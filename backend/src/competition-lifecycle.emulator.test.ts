@@ -18,6 +18,7 @@ let attemptId = "";
 let secondAttemptId = "";
 let thirdAttemptId = "";
 let categoryId = "";
+const scaleQuizIds: string[] = [];
 
 type Actor = { uid: string; email: string; password: string; token: string };
 
@@ -88,6 +89,24 @@ async function cleanup(): Promise<void> {
       const audit = await adminDb.collection("audit_logs").where("targetId", "==", targetId).get();
       await Promise.all(audit.docs.map((doc) => doc.ref.delete()));
     }
+  }
+  for (const scaledQuizId of scaleQuizIds) {
+    for (const parentCollection of ["leaderboards", "result_finalization_jobs"]) {
+      const parentRef = adminDb.collection(parentCollection).doc(scaledQuizId);
+      const entries = await parentRef.collection("entries").get();
+      for (let offset = 0; offset < entries.docs.length; offset += 400) {
+        const batch = adminDb.batch();
+        entries.docs.slice(offset, offset + 400).forEach((doc) => batch.delete(doc.ref));
+        await batch.commit();
+      }
+      await parentRef.delete().catch(() => {});
+    }
+    for (const collectionName of ["quiz_attempts", "quiz_results", "prize_allocations"]) {
+      await removeQuery(collectionName, "quizId", scaledQuizId);
+    }
+    const audits = await adminDb.collection("audit_logs").where("targetId", "==", scaledQuizId).get();
+    await Promise.all(audits.docs.map((doc) => doc.ref.delete()));
+    await adminDb.collection("quizzes").doc(scaledQuizId).delete().catch(() => {});
   }
   if (categoryId) {
     await adminDb.collection("categories").doc(categoryId).delete().catch(() => {});
@@ -468,4 +487,150 @@ test("complete free competition lifecycle is trusted, role-separated and publish
     "COMPETITION_CLOSED", "FAIRPLAY_APPEAL_SUBMITTED", "RESULT_CLEARED",
     "RESULT_DISQUALIFIED", "RESULTS_FINALIZED",
   ]) assert.ok(actions.has(action), `missing audit action: ${action}`);
+});
+
+
+test("result review, resumable finalization and leaderboard pagination support more than 450 participants", async () => {
+  const moderator = await createActor("scale_moderator");
+  const scaledQuizId = `quiz_scale_${suffix}`;
+  scaleQuizIds.push(scaledQuizId);
+  const now = Date.now();
+  const participantCount = 451;
+  await adminDb.collection("quizzes").doc(scaledQuizId).set({
+    id: scaledQuizId,
+    title: "Large-scale result finalization acceptance",
+    challengeType: "STANDARD",
+    status: "COMPLETED",
+    visibility: "PUBLIC",
+    creatorId: moderator.uid,
+    moderatorId: moderator.uid,
+    reviewerId: "scale_reviewer",
+    currency: "NGN",
+    prizeSplit: { firstPercent: 60, secondPercent: 25, thirdPercent: 15 },
+    scoringConfig: {
+      pointsPerCorrect: 10,
+      negativeMarking: 0,
+      tieBreakerRule: "FASTEST_TOTAL_TIME",
+    },
+    questionCount: 1,
+    registeredCount: participantCount,
+    resultReviewVersion: 0,
+    createdAtMs: now,
+    updatedAtMs: now,
+  });
+
+  for (let offset = 0; offset < participantCount; offset += 200) {
+    const batch = adminDb.batch();
+    const end = Math.min(participantCount, offset + 200);
+    for (let index = offset; index < end; index += 1) {
+      const attemptRef = adminDb.collection("quiz_attempts").doc(`scale_attempt_${String(index).padStart(4, "0")}`);
+      const resultRef = adminDb.collection("quiz_results").doc(attemptRef.id);
+      const score = participantCount - index;
+      const attempt = {
+        id: attemptRef.id,
+        quizId: scaledQuizId,
+        userId: moderator.uid,
+        status: "VERIFIED",
+        startedAtMs: now - 10_000,
+        completedAtMs: now + index,
+        focusLossCount: 0,
+      };
+      const result = {
+        attemptId: attemptRef.id,
+        quizId: scaledQuizId,
+        userId: moderator.uid,
+        userName: `Scale Participant ${index + 1}`,
+        handle: `scale_${index + 1}`,
+        score,
+        correctCount: score,
+        incorrectCount: 0,
+        unansweredCount: 0,
+        totalQuestions: participantCount + 1,
+        totalResponseMs: 1000 + index,
+        completedAtMs: now + index,
+        finalized: false,
+        completionStatus: "VERIFIED",
+        focusLossCount: 0,
+      };
+      batch.set(attemptRef, attempt);
+      batch.set(resultRef, result);
+    }
+    await batch.commit();
+  }
+
+  const firstReviewPage = await request(app)
+    .get(`/v1/results/quizzes/${scaledQuizId}/review`)
+    .query({ limit: 200 })
+    .set(auth(moderator));
+  assert.equal(firstReviewPage.status, 200, JSON.stringify(firstReviewPage.body));
+  assert.equal(firstReviewPage.body.results.length, 200);
+  assert.equal(firstReviewPage.body.totalResultsCount, participantCount);
+  assert.equal(firstReviewPage.body.unresolvedResultsCount, 0);
+  assert.ok(firstReviewPage.body.nextResultsCursor);
+
+  const secondReviewPage = await request(app)
+    .get(`/v1/results/quizzes/${scaledQuizId}/review`)
+    .query({ limit: 200, cursor: firstReviewPage.body.nextResultsCursor })
+    .set(auth(moderator));
+  assert.equal(secondReviewPage.status, 200, JSON.stringify(secondReviewPage.body));
+  assert.equal(secondReviewPage.body.results.length, 200);
+  assert.ok(secondReviewPage.body.nextResultsCursor);
+
+  const thirdReviewPage = await request(app)
+    .get(`/v1/results/quizzes/${scaledQuizId}/review`)
+    .query({ limit: 200, cursor: secondReviewPage.body.nextResultsCursor })
+    .set(auth(moderator));
+  assert.equal(thirdReviewPage.status, 200, JSON.stringify(thirdReviewPage.body));
+  assert.equal(thirdReviewPage.body.results.length, 51);
+  assert.equal(thirdReviewPage.body.nextResultsCursor, null);
+
+  const firstFinalize = await request(app).post(`/v1/results/quizzes/${scaledQuizId}/finalize`)
+    .set(auth(moderator)).send({});
+  assert.equal(firstFinalize.status, 200, JSON.stringify(firstFinalize.body));
+  assert.equal(firstFinalize.body.complete, false);
+  assert.equal(firstFinalize.body.processedCount, 200);
+
+  const secondFinalize = await request(app).post(`/v1/results/quizzes/${scaledQuizId}/finalize`)
+    .set(auth(moderator)).send({});
+  assert.equal(secondFinalize.status, 200, JSON.stringify(secondFinalize.body));
+  assert.equal(secondFinalize.body.complete, false);
+  assert.equal(secondFinalize.body.processedCount, 400);
+
+  const thirdFinalize = await request(app).post(`/v1/results/quizzes/${scaledQuizId}/finalize`)
+    .set(auth(moderator)).send({});
+  assert.equal(thirdFinalize.status, 200, JSON.stringify(thirdFinalize.body));
+  assert.equal(thirdFinalize.body.complete, true);
+  assert.equal(thirdFinalize.body.processedCount, participantCount);
+
+  const [job, board, quiz] = await Promise.all([
+    adminDb.collection("result_finalization_jobs").doc(scaledQuizId).get(),
+    adminDb.collection("leaderboards").doc(scaledQuizId).get(),
+    adminDb.collection("quizzes").doc(scaledQuizId).get(),
+  ]);
+  assert.equal(job.data()?.status, "COMPLETE");
+  assert.equal(job.data()?.processedCount, participantCount);
+  assert.equal(board.data()?.participantCount, participantCount);
+  assert.equal(quiz.data()?.status, "RESULTS_FINALIZED");
+
+  const publicPageOne = await request(app).get(`/v1/results/quizzes/${scaledQuizId}/leaderboard`)
+    .query({ limit: 200 }).set(auth(moderator));
+  assert.equal(publicPageOne.status, 200, JSON.stringify(publicPageOne.body));
+  assert.equal(publicPageOne.body.leaderboard.length, 200);
+  assert.ok(publicPageOne.body.nextCursor);
+  const publicPageTwo = await request(app).get(`/v1/results/quizzes/${scaledQuizId}/leaderboard`)
+    .query({ limit: 200, cursor: publicPageOne.body.nextCursor }).set(auth(moderator));
+  assert.equal(publicPageTwo.status, 200, JSON.stringify(publicPageTwo.body));
+  assert.equal(publicPageTwo.body.leaderboard.length, 200);
+  const publicPageThree = await request(app).get(`/v1/results/quizzes/${scaledQuizId}/leaderboard`)
+    .query({ limit: 200, cursor: publicPageTwo.body.nextCursor }).set(auth(moderator));
+  assert.equal(publicPageThree.status, 200, JSON.stringify(publicPageThree.body));
+  assert.equal(publicPageThree.body.leaderboard.length, 51);
+  assert.equal(publicPageThree.body.nextCursor, null);
+  const allEntries = [
+    ...publicPageOne.body.leaderboard,
+    ...publicPageTwo.body.leaderboard,
+    ...publicPageThree.body.leaderboard,
+  ].sort((a: { rank: number }, b: { rank: number }) => a.rank - b.rank);
+  assert.equal(allEntries.length, participantCount);
+  assert.deepEqual(allEntries.map((item: { rank: number }) => item.rank), Array.from({ length: participantCount }, (_, index) => index + 1));
 });
