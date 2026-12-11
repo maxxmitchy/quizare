@@ -79,11 +79,13 @@ export const CreatorWorkspace: React.FC = () => {
   // Hydrate the creator's trusted API workspace when this screen mounts. Public
   // discovery snapshots intentionally omit private/draft records, so relying
   // only on the public quiz subscription leaves "My challenges" empty.
-  const workspaceRefreshStarted = useRef(false);
+  const workspaceRefreshForUid = useRef<string | null>(null);
   useEffect(() => {
-    if (!authReady || !currentUser?.uid || workspaceRefreshStarted.current) return;
-    workspaceRefreshStarted.current = true;
+    const uid = currentUser?.uid;
+    if (!authReady || !uid || workspaceRefreshForUid.current === uid) return;
+    workspaceRefreshForUid.current = uid;
     void refreshMyQuizWorkspace().catch((error: unknown) => {
+      if (workspaceRefreshForUid.current === uid) workspaceRefreshForUid.current = null;
       showToast(error instanceof Error ? error.message : 'Your creator workspace could not be loaded. Please refresh.', 'error');
     });
   }, [authReady, currentUser?.uid, refreshMyQuizWorkspace, showToast]);
