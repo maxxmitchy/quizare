@@ -1,6 +1,21 @@
+import { createHash } from "node:crypto";
+
 export type RewardDisputeDecision = "UPHELD" | "OVERTURNED" | "DISMISSED";
 export type RewardObligationKind = "PAYOUT" | "REFUND";
 export type RewardObligationAttention = "RECONCILIATION_REQUIRED" | "OLDER_THAN_24_HOURS" | "FOLLOW_UP";
+
+export function buildRewardDisputeDocumentId(input: {
+  quizId: string; submittedBy: string; type: string; attemptId?: string; appealOf?: string;
+}): string {
+  // A participant may dispute separate attempts independently. Appeals remain
+  // uniquely keyed to the parent case so an appeal cannot be duplicated.
+  const scope = input.appealOf || input.attemptId || "initial";
+  const digest = createHash("sha256")
+    .update(`${input.quizId}:${input.submittedBy}:${input.type}:${scope}`)
+    .digest("hex")
+    .slice(0, 48);
+  return `dispute_${digest}`;
+}
 
 export function isValidRewardEvidenceReference(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(value);
