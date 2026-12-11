@@ -81,6 +81,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   useEffect(() => { void refresh(); }, [refresh]);
 
   const effectiveStatus = workspace?.quiz.status ?? remoteStatus ?? quiz?.status ?? "DRAFT";
+  const disputeEvidenceReferences = Array.from(new Set(disputeEvidence.split(",").map((value) => value.trim()).filter(Boolean)));
   const myPublishedEntry = leaderboard.find((entry) => entry.userId === currentUser?.uid) ?? null;
   const unresolvedCount = workspace?.results.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus)).length ?? 0;
   const tieGroups = useMemo(() => {
@@ -273,12 +274,15 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                   {quiz?.creatorId === currentUser?.uid && <option value="CAMPAIGN">Campaign governance</option>}
                 </select>
                 <textarea value={disputeReason} onChange={(event) => setDisputeReason(event.target.value)} rows={4} maxLength={2000} placeholder="Explain what you are disputing and what outcome you are requesting (minimum 20 characters)." className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" />
-                <input value={disputeEvidence} onChange={(event) => setDisputeEvidence(event.target.value)} placeholder="Evidence references, comma-separated (optional; maximum 5)" className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" />
-                <div className="flex justify-end"><button type="button" disabled={busy || disputeReason.trim().length < 20} onClick={() => void perform(async () => {
+                <div>
+                  <input value={disputeEvidence} onChange={(event) => setDisputeEvidence(event.target.value)} placeholder="Evidence references, comma-separated (optional; maximum 5)" aria-describedby="dispute-evidence-count" className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" />
+                  <p id="dispute-evidence-count" className={"mt-1 text-[10px] " + (disputeEvidenceReferences.length > 5 ? "text-red-600 dark:text-red-300" : "text-neutral-500")}>{disputeEvidenceReferences.length}/5 evidence references{disputeEvidenceReferences.length > 5 ? " · Remove the extras to submit." : ""}</p>
+                </div>
+                <div className="flex justify-end"><button type="button" disabled={busy || disputeReason.trim().length < 20 || disputeEvidenceReferences.length > 5} onClick={() => void perform(async () => {
                   await submitChallengeDispute({
                     quizId: quiz!.id, type: disputeType, reason: disputeReason.trim(),
                     attemptId: myResults[0]?.attemptId,
-                    evidenceReferences: disputeEvidence.split(",").map((value) => value.trim()).filter(Boolean),
+                    evidenceReferences: disputeEvidenceReferences,
                   });
                   setDisputeReason(""); setDisputeEvidence("");
                 }, "Your dispute has been recorded for independent review.")} className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Submit dispute</button></div>
