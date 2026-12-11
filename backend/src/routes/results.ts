@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { Router } from "express";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import { buildFinalStandings, unresolvedModeratorTies, type ResultCandidate } from "../domain/results.js";
+import { calculateAttemptScore } from "../domain/attempt-scoring.js";
 import { confirmRewardWinner, disqualifyRewardWinner, promoteNextRewardQualifier, type RewardClaim, type RewardQualifier } from "../domain/reward-challenges.js";
 import { collectAllQueryPages, normalizeResultsForUser, requireCompleteFinancialFallback, runIndexedQueryWithFallback, type UserResultRow } from "../domain/firestore-queries.js";
 
@@ -23,6 +25,9 @@ async function loadQuiz(quizId: string) {
   const snapshot = await ref.get();
   return { ref, snapshot, quiz: snapshot.data() };
 }
+
+const recoveryAnswerDocumentId = (attemptId: string, questionId: string) =>
+  `answer_${createHash("sha256").update(`${attemptId}:${questionId}`).digest("hex").slice(0, 48)}`;
 
 function toCandidate(snapshot: FirebaseFirestore.QueryDocumentSnapshot): ResultCandidate {
   const data = snapshot.data();
@@ -101,6 +106,219 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
         && unresolvedModeratorTies(results.docs.map(toCandidate), quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME").length === 0,
     });
   } catch (error) { next(error); }
+});
+
+
+
+/**
+ * Controlled repair for an orphaned standard-challenge result. Preview is the
+ * default. Applying a repair requires a moderator rationale and reconstructs
+ * the result only from the original immutable answer and protected answer-key
+ * records. Reward Challenges are excluded because their acceptance ordinal and
+ * winner claim must be reconciled through the separate reward-scoring workflow.
+ */
+resultsRouter.post("/quizzes/:quizId/reconcile-missing-results", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const quizId = String(req.params.quizId ?? "");
+    const apply = req.body?.apply === true;
+    const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
+    const requestedLimit = Number.parseInt(String(req.body?.limit ?? 50), 10);
+    const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+    const cursor = typeof req.body?.cursor === "string" ? req.body.cursor.trim().slice(0, 128) : "";
+    if (apply && note.length < 12) {
+      return fail(res, 400, "RECONCILIATION_NOTE_REQUIRED", "Applying result repairs requires an operator rationale of at least 12 characters.");
+    }
+    const quizRef = adminDb.collection("quizzes").doc(quizId);
+    const quizSnapshot = await quizRef.get();
+    if (!quizSnapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
+    const quiz = quizSnapshot.data()!;
+    if (!isQuizModerator(quiz, uid, req.firebaseUser!)) {
+      return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed competition moderator can reconcile missing results.");
+    }
+    if (quiz.challengeType === "REWARD") {
+      return fail(res, 409, "REWARD_RECONCILIATION_SEPARATE", "Reward Challenge scoring must be reconciled through its dedicated accepted-submission and winner workflow.");
+    }
+    if (quiz.status !== "COMPLETED") {
+      return fail(res, 409, "COMPETITION_NOT_CLOSED", "Only a closed competition can be reconciled.");
+    }
+    if (cursor && !/^[A-Za-z0-9_-]{1,128}$/.test(cursor)) {
+      return fail(res, 400, "INVALID_RECONCILIATION_CURSOR", "The reconciliation cursor is invalid.");
+    }
+
+    let attemptsQuery = adminDb.collection("quiz_attempts")
+      .where("quizId", "==", quizId)
+      .where("status", "==", "SUBMITTED")
+      .orderBy(FieldPath.documentId())
+      .limit(pageSize);
+    if (cursor) attemptsQuery = attemptsQuery.startAfter(cursor);
+    const attemptsSnapshot = await attemptsQuery.get();
+    const scoringConfig = {
+      pointsPerCorrect: Number(quiz.scoringConfig?.pointsPerCorrect ?? 10),
+      negativeMarking: Number(quiz.scoringConfig?.negativeMarking ?? 0),
+    };
+
+    const prepared = await Promise.all(attemptsSnapshot.docs.map(async (attemptDoc) => {
+      const attempt = attemptDoc.data();
+      const questionOrder = Array.isArray(attempt.questionOrder)
+        ? attempt.questionOrder.filter((id: unknown): id is string => typeof id === "string")
+        : [];
+      if (attempt.isAdminPreview === true || !String(attempt.userId ?? "")
+        || questionOrder.length < 1 || questionOrder.length > 200
+        || new Set(questionOrder).size !== questionOrder.length
+        || Number(attempt.currentQuestionIndex ?? 0) < questionOrder.length) {
+        return { safe: false as const, attemptId: attemptDoc.id, reason: "ATTEMPT_METADATA_INCOMPLETE" };
+      }
+
+      const profileRef = adminDb.collection("users").doc(String(attempt.userId));
+      const [profileSnapshot, questionSnapshots, answerSnapshots, keySnapshots, existingResult] = await Promise.all([
+        profileRef.get(),
+        Promise.all(questionOrder.map((id) => quizRef.collection("questions").doc(id).get())),
+        Promise.all(questionOrder.map((id) => adminDb.collection("quiz_answers").doc(recoveryAnswerDocumentId(attemptDoc.id, id)).get())),
+        Promise.all(questionOrder.map((id) => quizRef.collection("answer_keys").doc(id).get())),
+        adminDb.collection("quiz_results").doc(attemptDoc.id).get(),
+      ]);
+      if (existingResult.exists) return { safe: false as const, attemptId: attemptDoc.id, reason: "RESULT_ALREADY_EXISTS" };
+      if (!profileSnapshot.exists) return { safe: false as const, attemptId: attemptDoc.id, reason: "PARTICIPANT_PROFILE_MISSING" };
+      if (questionSnapshots.some((item) => !item.exists)) return { safe: false as const, attemptId: attemptDoc.id, reason: "QUESTION_RECORD_MISSING" };
+      if (keySnapshots.some((item) => !item.exists)) return { safe: false as const, attemptId: attemptDoc.id, reason: "PROTECTED_ANSWER_KEY_MISSING" };
+      if (answerSnapshots.some((item) => !item.exists)) return { safe: false as const, attemptId: attemptDoc.id, reason: "ANSWER_RECORD_MISSING" };
+
+      const answers = answerSnapshots.map((item, index) => {
+        const data = item.data()!;
+        const questionId = questionOrder[index]!;
+        const optionCount = Array.isArray(questionSnapshots[index]!.data()?.options)
+          ? questionSnapshots[index]!.data()!.options.length
+          : 0;
+        const selectedOptionIndex = Number(data.selectedOptionIndex);
+        const responseMs = Number(data.responseMs);
+        const validAnswer = data.attemptId === attemptDoc.id
+          && data.quizId === quizId
+          && data.userId === attempt.userId
+          && data.questionId === questionId
+          && Number.isInteger(selectedOptionIndex)
+          && selectedOptionIndex >= -1
+          && selectedOptionIndex < optionCount
+          && Number.isFinite(responseMs)
+          && responseMs >= 0;
+        if (!validAnswer) throw Object.assign(new Error("An original answer record is inconsistent."), { attemptId: attemptDoc.id, reason: "ANSWER_RECORD_INVALID" });
+        return { questionId, selectedOptionIndex, responseMs, timedOut: data.timedOut === true };
+      });
+      const answerKeys = keySnapshots.map((item, index) => {
+        const correctOptionIndex = Number(item.data()?.correctOptionIndex);
+        const optionCount = Array.isArray(questionSnapshots[index]!.data()?.options)
+          ? questionSnapshots[index]!.data()!.options.length
+          : 0;
+        if (!Number.isInteger(correctOptionIndex) || correctOptionIndex < 0 || correctOptionIndex >= optionCount) {
+          throw Object.assign(new Error("A protected answer key is inconsistent."), { attemptId: attemptDoc.id, reason: "ANSWER_KEY_INVALID" });
+        }
+        return { questionId: item.id, correctOptionIndex };
+      });
+      const scoring = calculateAttemptScore(questionOrder, answers, answerKeys, scoringConfig);
+      const completedAtMs = Number(attempt.completedAtMs ?? 0);
+      if (!Number.isSafeInteger(completedAtMs) || completedAtMs <= 0) {
+        return { safe: false as const, attemptId: attemptDoc.id, reason: "COMPLETION_TIMESTAMP_MISSING" };
+      }
+      const focusLossCount = Number.isSafeInteger(attempt.focusLossCount) && attempt.focusLossCount >= 0
+        ? Number(attempt.focusLossCount)
+        : 0;
+      const user = profileSnapshot.data()!;
+      const record = {
+        attemptId: attemptDoc.id,
+        quizId,
+        userId: String(attempt.userId),
+        userName: String(user.displayName ?? "QUIZARE member"),
+        handle: String(user.handle ?? ""),
+        ...scoring,
+        totalQuestions: questionOrder.length,
+        completedAtMs,
+        finalized: false,
+        completionStatus: focusLossCount >= 3 ? "UNDER_REVIEW" : "PENDING_VERIFICATION",
+        focusLossCount,
+        reconciliation: { method: "ORIGINAL_ANSWERS_AND_PROTECTED_KEYS", operatorId: uid },
+      };
+      return { safe: true as const, attemptId: attemptDoc.id, userId: String(attempt.userId), score: scoring.score, correctCount: scoring.correctCount, record, questionOrder, focusLossCount };
+    }));
+
+    const safeCandidates = prepared.filter((item): item is Extract<typeof item, { safe: true }> => item.safe);
+    const skipped = prepared.filter((item) => !item.safe).map((item) => ({ attemptId: item.attemptId, reason: item.reason }));
+    let repairedCount = 0;
+    let duplicateCount = 0;
+    if (apply) {
+      for (const candidate of safeCandidates) {
+        const attemptRef = adminDb.collection("quiz_attempts").doc(candidate.attemptId);
+        const resultRef = adminDb.collection("quiz_results").doc(candidate.attemptId);
+        const profileRef = adminDb.collection("users").doc(candidate.userId);
+        const fairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${candidate.attemptId}`);
+        const outcome = await adminDb.runTransaction(async (tx) => {
+          const [freshQuiz, freshAttempt, freshResult, freshProfile, fairPlay] = await Promise.all([
+            tx.get(quizRef), tx.get(attemptRef), tx.get(resultRef), tx.get(profileRef), tx.get(fairPlayRef),
+          ]);
+          if (freshResult.exists) return "DUPLICATE" as const;
+          if (!freshQuiz.exists || freshQuiz.data()?.status !== "COMPLETED" || freshQuiz.data()?.challengeType === "REWARD"
+            || !freshAttempt.exists || freshAttempt.data()?.quizId !== quizId
+            || freshAttempt.data()?.userId !== candidate.userId || freshAttempt.data()?.status !== "SUBMITTED"
+            || !freshProfile.exists
+            || Number(freshQuiz.data()?.scoringConfig?.pointsPerCorrect ?? 10) !== scoringConfig.pointsPerCorrect
+            || Number(freshQuiz.data()?.scoringConfig?.negativeMarking ?? 0) !== scoringConfig.negativeMarking
+            || JSON.stringify(freshAttempt.data()?.questionOrder ?? []) !== JSON.stringify(candidate.questionOrder)) {
+            throw Object.assign(new Error("The attempt or competition changed during reconciliation. Run a fresh preview before applying."), {
+              status: 409, code: "RECONCILIATION_STATE_CHANGED",
+            });
+          }
+          tx.create(resultRef, candidate.record);
+          tx.update(attemptRef, {
+            result: candidate.record,
+            score: candidate.record.score,
+            correctCount: candidate.record.correctCount,
+            reconciledAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+          tx.update(profileRef, { quizzesPlayed: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
+          tx.create(adminDb.collection("audit_logs").doc(), {
+            actorId: uid,
+            actorName: String(req.firebaseUser?.name ?? "QUIZARE moderator"),
+            action: "RESULT_RECONCILIATION_REPAIRED",
+            targetId: candidate.attemptId,
+            summary: `Moderator reconstructed a missing standard-challenge result from immutable answer records. Rationale: ${note}`,
+            createdAt: FieldValue.serverTimestamp(),
+          });
+          if (candidate.focusLossCount >= 3 && !fairPlay.exists) {
+            tx.create(fairPlayRef, {
+              id: fairPlayRef.id, attemptId: candidate.attemptId, quizId,
+              userId: candidate.userId, userName: candidate.record.userName,
+              riskScore: Math.min(30, candidate.focusLossCount * 7),
+              signals: [`Repeated focus-loss events recorded (${candidate.focusLossCount}) during the timed competition.`],
+              status: "FLAGGED_FOR_REVIEW", createdAt: FieldValue.serverTimestamp(),
+            });
+          }
+          return "REPAIRED" as const;
+        });
+        if (outcome === "REPAIRED") repairedCount += 1;
+        else duplicateCount += 1;
+      }
+    }
+
+    return res.json({
+      mode: apply ? "APPLIED" : "PREVIEW",
+      quizId,
+      scanned: attemptsSnapshot.size,
+      safeCandidateCount: safeCandidates.length,
+      repairedCount,
+      duplicateCount,
+      skipped,
+      candidates: safeCandidates.map(({ attemptId, userId, score, correctCount }) => ({ attemptId, userId, score, correctCount })),
+      nextCursor: attemptsSnapshot.size === pageSize ? attemptsSnapshot.docs[attemptsSnapshot.docs.length - 1]?.id ?? null : null,
+      message: apply
+        ? `${repairedCount} orphaned result(s) repaired. Each repair is recorded in the audit history.`
+        : `Preview found ${safeCandidates.length} safely reconstructable orphaned result(s). No records were changed.`,
+    });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "attemptId" in error && "reason" in error) {
+      return fail(res, 409, String((error as { reason?: unknown }).reason ?? "RECORD_INVALID"), "An answer or protected answer-key record is inconsistent; the attempt was not repaired.");
+    }
+    next(error);
+  }
 });
 
 resultsRouter.post("/quizzes/:quizId/close", async (req, res, next) => {

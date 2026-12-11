@@ -308,6 +308,30 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(closed.status, 200, JSON.stringify(closed.body));
   assert.equal(closed.body.status, "COMPLETED");
 
+  // Exercise a controlled orphan-result repair using only original answers and
+  // protected answer keys. Preview must not mutate the attempt; applying the same
+  // repair twice must be safe and must not double-count the participant.
+  await adminDb.collection("quiz_results").doc(secondAttemptId).delete();
+  await adminDb.collection("quiz_attempts").doc(secondAttemptId).update({ status: "SUBMITTED" });
+  const recoveryPreview = await request(app).post(`/v1/results/quizzes/${quizId}/reconcile-missing-results`)
+    .set(auth(moderator)).send({ apply: false });
+  assert.equal(recoveryPreview.status, 200, JSON.stringify(recoveryPreview.body));
+  assert.equal(recoveryPreview.body.mode, "PREVIEW");
+  assert.equal(recoveryPreview.body.safeCandidateCount, 1);
+  assert.equal((await adminDb.collection("quiz_results").doc(secondAttemptId).get()).exists, false);
+  const recoveryApply = await request(app).post(`/v1/results/quizzes/${quizId}/reconcile-missing-results`)
+    .set(auth(moderator)).send({ apply: true, note: "Original answer and protected key records verified against the submitted attempt." });
+  assert.equal(recoveryApply.status, 200, JSON.stringify(recoveryApply.body));
+  assert.equal(recoveryApply.body.repairedCount, 1);
+  const recoveredSecondResult = (await adminDb.collection("quiz_results").doc(secondAttemptId).get()).data();
+  assert.equal(recoveredSecondResult?.score, 10);
+  assert.equal(recoveredSecondResult?.completionStatus, "PENDING_VERIFICATION");
+  assert.equal(recoveredSecondResult?.reconciliation?.method, "ORIGINAL_ANSWERS_AND_PROTECTED_KEYS");
+  const recoveryRetry = await request(app).post(`/v1/results/quizzes/${quizId}/reconcile-missing-results`)
+    .set(auth(moderator)).send({ apply: true, note: "Retry after confirming the first repair completed." });
+  assert.equal(recoveryRetry.status, 200, JSON.stringify(recoveryRetry.body));
+  assert.equal(recoveryRetry.body.repairedCount, 0);
+
   // A flagged FairPlay advisory must be appealable by its owner, and the
   // moderator's subsequent decision must resolve both the case and result.
   const fairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${attemptId}`);

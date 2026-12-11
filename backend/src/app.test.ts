@@ -101,6 +101,7 @@ describe("QUIZARE API foundation", () => {
     const question = await request(app).get("/v1/attempts/attempt_test/question");
     const answer = await request(app).post("/v1/attempts/attempt_test/answer").send({ selectedOptionIndex: 0 });
     const resultReview = await request(app).get("/v1/results/quizzes/quiz_test/review");
+    const reconcileResults = await request(app).post("/v1/results/quizzes/quiz_test/reconcile-missing-results").send({ apply: true });
     const close = await request(app).post("/v1/results/quizzes/quiz_test/close").send({});
     const review = await request(app).post("/v1/results/quizzes/quiz_test/attempts/attempt_test/review").send({ decision: "CLEARED", note: "Reviewed and verified." });
     const finalize = await request(app).post("/v1/results/quizzes/quiz_test/finalize").send({});
@@ -128,6 +129,7 @@ describe("QUIZARE API foundation", () => {
     assert.equal(question.status, 401);
     assert.equal(answer.status, 401);
     assert.equal(resultReview.status, 401);
+    assert.equal(reconcileResults.status, 401);
     assert.equal(close.status, 401);
     assert.equal(review.status, 401);
     assert.equal(finalize.status, 401);
