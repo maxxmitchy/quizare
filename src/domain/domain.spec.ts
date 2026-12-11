@@ -71,6 +71,7 @@ describe('QUIZARE Core Domain Rules (Vitest)', () => {
     };
     expect(canTransitionQuizStatus(quiz, 'r1', 'REVIEWER', 'REGISTRATION_OPEN').allowed).toBe(true);
     expect(canTransitionQuizStatus(quiz, 'm1', 'MODERATOR', 'REGISTRATION_OPEN').allowed).toBe(false);
-    expect(canTransitionQuizStatus(quiz, 'm1', 'MODERATOR', 'SUSPENDED').allowed).toBe(true);
+    expect(canTransitionQuizStatus(quiz, 'm1', 'MODERATOR', 'SUSPENDED').allowed).toBe(false);
+    expect(canTransitionQuizStatus({ ...quiz, status: 'REGISTRATION_OPEN' }, 'm1', 'MODERATOR', 'SUSPENDED').allowed).toBe(true);
   });
 });
