@@ -210,10 +210,10 @@ rewardGovernanceRouter.patch("/admin/disputes/:disputeId/decision", async (req, 
       if (dispute.status !== "OPEN") throw Object.assign(new Error("This dispute has already been decided or is not open for review."), { status: 409, code: "DISPUTE_ALREADY_DECIDED" });
       if (!isIndependentDisputeReviewer({
         actorId: actor.uid, submittedBy: String(dispute.submittedBy ?? ""),
-        creatorId: clean(quiz.creatorId, 128), moderatorId: clean(quiz.moderatorId, 128),
+        creatorId: clean(quiz.creatorId, 128),
         reviewerId: clean(quiz.reviewerId, 128),
       })) {
-        throw Object.assign(new Error("A dispute must be decided by an administrator independent of the submitter, creator and assigned campaign reviewers."), { status: 403, code: "DISPUTE_REVIEW_CONFLICT" });
+        throw Object.assign(new Error("A dispute must be decided by an administrator independent of the submitter, creator and assigned reviewer."), { status: 403, code: "DISPUTE_REVIEW_CONFLICT" });
       }
       const decision = {
         outcome, note, reviewedBy: actor.uid, reviewedByName: actorName(req),
