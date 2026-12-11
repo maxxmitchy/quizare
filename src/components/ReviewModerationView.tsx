@@ -191,18 +191,18 @@ export const ReviewModerationView: React.FC = () => {
   };
 
   return (
-    <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-neutral-200 pb-6 dark:border-neutral-800">
+    <main className="mx-auto max-w-[1100px] px-3 py-5 sm:px-6 sm:py-7 space-y-5 sm:space-y-7">
+      <div className="flex flex-col gap-3 border-b border-neutral-200 pb-4 dark:border-neutral-800 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:pb-5">
         <div>
           <h1 className="type-page-title text-neutral-950 dark:text-white">
             Quality & Integrity Workbench
           </h1>
-          <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+          <p className="mt-1 max-w-2xl text-[11px] leading-5 text-neutral-500 sm:text-xs dark:text-neutral-400">
             Separate responsibilities for question quality, challenge oversight and evidence-based FairPlay decisions.
           </p>
         </div>
 
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900 self-start">
+        <div className="grid w-full grid-cols-3 gap-1 rounded-xl bg-neutral-100 p-1 sm:flex sm:w-fit sm:self-start dark:bg-neutral-900">
           {[
             { id: 'reviewer', label: `Reviewer (${reviewQueue.length})` },
             { id: 'moderator', label: `Moderator (${moderationQueue.length})` },
@@ -212,7 +212,7 @@ export const ReviewModerationView: React.FC = () => {
               key={t.id}
               type="button"
               onClick={() => setWorkspaceTab(t.id as typeof workspaceTab)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`rounded-lg px-1.5 py-2 text-[10px] font-semibold leading-tight transition-colors sm:px-3 sm:text-xs whitespace-nowrap shrink-0 ${
                 workspaceTab === t.id
                   ? 'bg-white text-neutral-950 shadow-xs dark:bg-neutral-800 dark:text-white'
                   : 'text-neutral-600 dark:text-neutral-400'
@@ -226,7 +226,7 @@ export const ReviewModerationView: React.FC = () => {
 
       {/* Reviewer Interface */}
       {workspaceTab === 'reviewer' && (
-        <section className="space-y-5">
+        <section className="space-y-3 sm:space-y-4">
           {reviewQueue.length === 0 ? (
             <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
               No knowledge challenges are currently awaiting independent question review.
@@ -242,7 +242,7 @@ export const ReviewModerationView: React.FC = () => {
               return (
                 <article
                   key={quiz.id}
-                  className="rounded-xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#111318] space-y-5"
+                  className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] space-y-4 sm:p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-100 pb-4 dark:border-neutral-800">
                     <div>
@@ -271,7 +271,7 @@ export const ReviewModerationView: React.FC = () => {
                       return (
                         <div
                           key={q.id}
-                          className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800 space-y-2"
+                          className="rounded-xl border border-neutral-200 p-3 dark:border-neutral-800 space-y-2 sm:p-4"
                         >
                           <div className="flex items-center justify-between text-xs text-neutral-500">
                             <span>
@@ -283,7 +283,7 @@ export const ReviewModerationView: React.FC = () => {
                               </span>
                             )}
                           </div>
-                          <p className="text-sm font-medium text-neutral-950 dark:text-white">{q.prompt}</p>
+                          <p className="text-[13px] font-medium leading-5 text-neutral-950 sm:text-sm dark:text-white">{q.prompt}</p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-neutral-600 dark:text-neutral-300">
                             {q.options.map((opt, oIdx) => (
                               <div
@@ -304,7 +304,7 @@ export const ReviewModerationView: React.FC = () => {
                             </p>
                           )}
 
-                          <div className="flex items-center gap-2 pt-1">
+                          <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
                             <input
                               type="text"
                               aria-label={`Flag note for question ${idx + 1}`}
@@ -313,7 +313,7 @@ export const ReviewModerationView: React.FC = () => {
                                 setFlagReasons((prev) => ({ ...prev, [q.id]: e.target.value }))
                               }
                               placeholder="Flag ambiguity, factual issue, or weak source..."
-                              className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+                              className="min-h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-white sm:min-w-0 sm:flex-1"
                             />
                             <button
                               type="button"
@@ -382,11 +382,11 @@ export const ReviewModerationView: React.FC = () => {
 
       {/* Moderator Interface */}
       {workspaceTab === 'moderator' && (
-        <section className="space-y-4">
+        <section className="space-y-3 sm:space-y-4">
           {moderationQueue.map((quiz) => (
             <div
               key={quiz.id}
-              className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-4"
+              className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] space-y-3 sm:p-5 sm:space-y-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -417,7 +417,7 @@ export const ReviewModerationView: React.FC = () => {
                 const busy = rewardReviewBusy === quiz.id;
                 const note = rewardReviewNotes[quiz.id] ?? '';
                 return (
-                  <section className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+                  <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900/60 dark:bg-amber-950/20 sm:p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-semibold text-amber-900 dark:text-amber-300">Reward Challenge · Single-winner review</p>
