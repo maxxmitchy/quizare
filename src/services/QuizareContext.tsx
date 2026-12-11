@@ -319,6 +319,11 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
           const existing = Array.isArray(previous) ? previous : [];
           const actorUid = firebaseUser.uid;
           const retainedAssignments = existing.filter((quiz) =>
+            // Preserve the public discovery feed while authenticated workspace
+            // data hydrates. The Firestore listener and this API request can
+            // resolve in either order; dropping public quizzes here makes a
+            // participant's Discover view depend on that timing.
+            quiz.visibility === 'PUBLIC' ||
             quiz.visibility === 'PRIVATE' ||
             [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(actorUid)
           );
