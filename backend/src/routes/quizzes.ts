@@ -367,7 +367,7 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
       ...(hasTimerChange ? { questionTimerSeconds: req.body.questionTimerSeconds } : {}),
       durationSeconds, endTimeMs,
       questionSetRevision: nextRevision, questionSetUpdatedAtMs: now,
-      ...(resubmittedForReview ? { status: "SUBMITTED_FOR_REVIEW", reviewerApproved: false, reviewNote: "", questionFlags: [] } : {}),
+      ...(resubmittedForReview ? { status: "SUBMITTED_FOR_REVIEW", reviewerApproved: false, moderatorApproved: FieldValue.delete(), reviewNote: "", moderationNote: FieldValue.delete(), questionFlags: [] } : {}),
       updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now,
     });
     if (resubmittedForReview) {
@@ -538,7 +538,9 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       ...(resubmittedForReview ? {
         status: "SUBMITTED_FOR_REVIEW",
         reviewerApproved: false,
+        moderatorApproved: FieldValue.delete(),
         reviewNote: "",
+        moderationNote: FieldValue.delete(),
         questionFlags: [],
       } : {}),
       updatedAt: FieldValue.serverTimestamp(),
