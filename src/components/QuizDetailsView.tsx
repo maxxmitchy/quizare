@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   AlertCircle,
-  ArrowLeft,
   BookOpen,
   CheckCircle2,
   Lock,
@@ -16,6 +15,7 @@ import { calculateFeeBreakdown } from '../domain/payments';
 import { checkRegistrationEligibility } from '../domain/registration';
 import { allocateTopThreePrizesMinor } from '../domain/scoring';
 import { useQuizare } from '../services/QuizareContext';
+import { PageBreadcrumb } from './PageBreadcrumb';
 
 export const QuizDetailsView: React.FC = () => {
   const {
@@ -118,12 +118,48 @@ export const QuizDetailsView: React.FC = () => {
     }
   };
 
+  const breadcrumbStatusLabel = rewardFundingPending
+    ? (['FAILED', 'RECONCILIATION_REQUIRED'].includes(String(quiz.rewardChallenge?.fundingStatus)) ? 'Funding needs attention' : 'Awaiting funding')
+    : quiz.rewardChallenge?.status === 'WINNER_PENDING_VERIFICATION' ? 'Winner verification'
+      : quiz.rewardChallenge?.status === 'EXPIRED' ? 'Expired — no winner'
+        : quiz.rewardChallenge?.status === 'REFUND_PENDING' ? 'Refund pending'
+          : quiz.rewardChallenge?.status === 'REFUNDED' ? 'Reward refunded'
+            : quiz.rewardChallenge?.status === 'AWARDED' ? 'Winner verified · payout pending'
+              : quiz.rewardChallenge?.status === 'PAID' ? 'Reward paid'
+                : isRewardChallenge && quiz.status !== 'SUSPENDED' && quiz.rewardChallenge?.status === 'LIVE' && Date.now() > Number(quiz.rewardChallenge?.endsAtMs ?? 0) ? 'Window closed · expiry review'
+                  : isRewardChallenge && quiz.status === 'APPROVED' ? 'Awaiting activation'
+                    : quiz.status === 'LIVE' ? 'Live now'
+                      : quiz.status === 'REGISTRATION_OPEN' ? 'Registration open'
+                        : quiz.status.replace(/_/g, ' ').toLowerCase();
+
   return (
     <main className="mx-auto max-w-[1100px] space-y-5 bg-[#FBFAF6] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7">
-      <div className="flex items-center justify-between gap-3">
-        <button type="button" onClick={() => navigate('discover')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-500 hover:text-[#172D29] dark:hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />Knowledge challenges</button>
-        <div className="flex items-center gap-2"><span className="rounded-full bg-[#E6EDE7] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#31584D] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]">{rewardFundingPending ? (['FAILED', 'RECONCILIATION_REQUIRED'].includes(String(quiz.rewardChallenge?.fundingStatus)) ? 'Funding needs attention' : 'Awaiting funding') : quiz.rewardChallenge?.status === 'WINNER_PENDING_VERIFICATION' ? 'Winner verification' : quiz.rewardChallenge?.status === 'EXPIRED' ? 'Expired — no winner' : quiz.rewardChallenge?.status === 'REFUND_PENDING' ? 'Refund pending' : quiz.rewardChallenge?.status === 'REFUNDED' ? 'Reward refunded' : quiz.rewardChallenge?.status === 'AWARDED' ? 'Winner verified · payout pending' : quiz.rewardChallenge?.status === 'PAID' ? 'Reward paid' : isRewardChallenge && quiz.status !== 'SUSPENDED' && quiz.rewardChallenge?.status === 'LIVE' && Date.now() > Number(quiz.rewardChallenge?.endsAtMs ?? 0) ? 'Window closed · expiry review' : isRewardChallenge && quiz.status === 'APPROVED' ? 'Awaiting activation' : quiz.status === 'LIVE' ? 'Live now' : quiz.status === 'REGISTRATION_OPEN' ? 'Registration open' : quiz.status.replace(/_/g, ' ').toLowerCase()}</span><button type="button" onClick={() => void shareChallenge()} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-600 transition hover:border-[#B7834B]/50 hover:text-[#172D29] dark:border-white/10 dark:bg-[#111713] dark:text-neutral-300 dark:hover:text-white"><Share2 className="h-3.5 w-3.5" />Share</button></div>
-      </div>
+      <PageBreadcrumb
+        label="Knowledge challenges"
+        mobileLabel="Challenges"
+        onBack={() => navigate('discover')}
+        trailing={
+          <>
+            <span
+              title={breadcrumbStatusLabel}
+              aria-label={`Challenge status: ${breadcrumbStatusLabel}`}
+              className="inline-flex max-w-[42vw] min-w-0 items-center rounded-full border border-[#31584D]/10 bg-[#E6EDE7] px-2.5 py-1 text-[9px] font-bold uppercase leading-3 tracking-[0.07em] text-[#31584D] dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/10 dark:text-[#F3B76B] sm:max-w-none sm:text-[10px]"
+            >
+              <span className="truncate whitespace-nowrap">{breadcrumbStatusLabel}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => void shareChallenge()}
+              aria-label="Share challenge"
+              title="Share challenge"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition hover:border-[#B7834B]/50 hover:text-[#172D29] dark:border-white/10 dark:bg-[#111713] dark:text-neutral-300 dark:hover:text-white sm:h-8 sm:w-auto sm:gap-1.5 sm:rounded-lg sm:px-2.5"
+            >
+              <Share2 aria-hidden="true" className="h-3.5 w-3.5" />
+              <span className="hidden text-[10px] font-semibold sm:inline">Share</span>
+            </button>
+          </>
+        }
+      />
 
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="space-y-5">

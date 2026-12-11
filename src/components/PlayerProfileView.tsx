@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Award, CalendarDays, Copy, Edit3, KeyRound, ShieldCheck, Trophy, UserRound } from "lucide-react";
+import { Award, CalendarDays, Copy, Edit3, KeyRound, ShieldCheck, Trophy, UserRound } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
+import { PageBreadcrumb } from "./PageBreadcrumb";
 import { auth } from "../services/firebase";
 import type { AuditLogEntry } from "../types/domain";
 import {
@@ -186,7 +187,7 @@ export const PlayerProfileView: React.FC = () => {
 
   return (
     <main className="mx-auto max-w-[1050px] space-y-5 bg-[#FBFAF6] px-3 py-5 dark:bg-transparent sm:space-y-7 sm:px-6 sm:py-8">
-      {!phoneRequired && <button type="button" onClick={() => navigate("dashboard")} className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-neutral-950 dark:hover:text-white"><ArrowLeft className="h-4 w-4" />Back to My Activity</button>}
+      {!phoneRequired && <PageBreadcrumb label="My activity" mobileLabel="Activity" onBack={() => navigate("dashboard")} />}
       {phoneRequired && <section className="rounded-xl border border-[#F3B76B]/40 bg-[#F3B76B]/10 px-4 py-3"><p className="text-sm font-semibold text-[#172D29] dark:text-[#F3B76B]">Complete your account setup</p><p className="mt-1 text-xs leading-5 text-neutral-700 dark:text-neutral-300">Add a Nigerian mobile number to continue. It is saved privately to your account and used for payment verification when Reward Challenges become available.</p></section>}
       <section className="overflow-hidden rounded-2xl border border-[#172D29]/10 bg-[#172D29] text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:rounded-3xl">
         <div className="flex flex-col gap-6 px-6 py-8 sm:flex-row sm:items-end sm:justify-between sm:px-9 sm:py-10">

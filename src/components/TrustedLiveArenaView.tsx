@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Clock3, Play, ShieldCheck, Wifi } from "lucide-react";
+import { Check, Clock3, Play, ShieldCheck, Wifi } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
+import { PageBreadcrumb } from "./PageBreadcrumb";
 import {
   fetchAttemptQuestion, recordAttemptFocusLoss,
   startCompetitionAttempt, submitAttemptAnswer,
@@ -369,7 +370,7 @@ export const TrustedLiveArenaView: React.FC = () => {
 
   if (phase === "error") return (
     <main className="grid min-h-screen place-items-center bg-[#FBFAF6] p-6 dark:bg-[#090A0D]">
-      <section className={`w-full max-w-md p-6 sm:p-8 ${panel}`}><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9A672B]">Session connection</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Unable to continue</h1><p role="alert" className="mt-3 text-sm leading-6 text-red-300">{error}</p><button type="button" onClick={() => void beginQuiz()} className="mt-6 w-full rounded-xl bg-[#172D29] px-4 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Reconnect to challenge</button><button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 py-3 text-sm dark:border-neutral-700 dark:text-neutral-200"><ArrowLeft className="h-4 w-4" />Return to challenge details</button></section>
+      <section className={`w-full max-w-md p-6 sm:p-8 ${panel}`}><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9A672B]">Session connection</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Unable to continue</h1><p role="alert" className="mt-3 text-sm leading-6 text-red-300">{error}</p><button type="button" onClick={() => void beginQuiz()} className="mt-6 w-full rounded-xl bg-[#172D29] px-4 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Reconnect to challenge</button><PageBreadcrumb label="Challenge details" mobileLabel="Challenge" onBack={() => navigate("quiz-details", quiz.id)} tone="dark" className="mt-3 justify-start" /></section>
     </main>
   );
 

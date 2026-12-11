@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Clock3, LoaderCircle, ShieldCheck, Trophy } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Clock3, LoaderCircle, ShieldCheck, Trophy } from "lucide-react";
 import { formatMinorCurrency } from "../config/brand";
+import { PageBreadcrumb } from "./PageBreadcrumb";
 import { useQuizare } from "../services/QuizareContext";
 import type { QuizStatus } from "../types/domain";
 import {
@@ -136,12 +137,22 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
 
   return (
     <main className="mx-auto max-w-[1100px] space-y-4 bg-[#FBFAF6] px-3 py-5 dark:bg-transparent sm:space-y-5 sm:px-6 sm:py-7">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />Back to challenge</button>
-        <div className="flex items-center gap-2 text-xs text-neutral-500">
-          {effectiveStatus === "RESULTS_FINALIZED" ? <><CheckCircle2 className="h-4 w-4 text-emerald-600" />Verified and published</> : <><Clock3 className="h-4 w-4" />Results awaiting verification</>}
-        </div>
-      </div>
+      <PageBreadcrumb
+        label="Challenge details"
+        mobileLabel="Challenge"
+        onBack={() => navigate("quiz-details", quiz.id)}
+        trailing={
+          <span
+            className="inline-flex max-w-[52vw] min-w-0 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[10px] font-semibold leading-3 text-neutral-600 dark:border-white/10 dark:bg-[#111713] dark:text-neutral-300 sm:max-w-none"
+            aria-label={effectiveStatus === "RESULTS_FINALIZED" ? "Verified and published" : "Results awaiting verification"}
+          >
+            {effectiveStatus === "RESULTS_FINALIZED"
+              ? <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+              : <Clock3 aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+            <span className="truncate whitespace-nowrap">{effectiveStatus === "RESULTS_FINALIZED" ? "Verified and published" : "Awaiting verification"}</span>
+          </span>
+        }
+      />
 
       <header className="overflow-hidden rounded-2xl border border-[#172D29]/10 bg-[#172D29] px-4 py-4 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:rounded-[24px] sm:px-7 sm:py-6">
         <div className="flex flex-wrap items-center gap-2 type-eyebrow text-[#F3B76B]"><span>{quiz.categoryName}</span><span className="text-white/30">·</span><span>{effectiveStatus === "RESULTS_FINALIZED" ? "Verified results" : "Under review"}</span></div>

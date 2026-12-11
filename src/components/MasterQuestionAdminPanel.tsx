@@ -9,6 +9,7 @@ import {
   type ApiCanonicalQuestionDraft, type ApiMasterQuestionAdminDetail,
   type ApiMasterQuestionAdminRow, type ApiQuestionTaxonomyNode, type ApiMasterQuestionStageResult, type ApiMasterQuestionImportBatch,
 } from "../services/quizareApi";
+import { PageBreadcrumb } from "./PageBreadcrumb";
 
 type Props = { isAdmin: boolean; isReviewer: boolean };
 type QuestionType = ApiCanonicalQuestionDraft["questionType"];
@@ -315,7 +316,7 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
 
     {tab === "review" && <div className={panel}>
       {selected && reviewerOnly ? <div className="space-y-5">
-        <button type="button" onClick={() => setSelected(null)} className="text-xs font-semibold text-[#8A592A]">← Back to queue</button>
+        <PageBreadcrumb label="Review queue" mobileLabel="Queue" onBack={() => setSelected(null)} />
         <div>
           <p className="text-[11px] font-bold uppercase tracking-wide text-neutral-400">Independent review · Version {selected.question.version} · {selected.version.content.difficulty} · {selected.version.content.questionType.replace(/_/g, " ")}</p>
           <h3 className="mt-2 text-base font-semibold leading-6">{selected.version.content.stem}</h3>
