@@ -23,6 +23,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const [myDisputes, setMyDisputes] = useState<ApiMyChallengeDispute[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [loadingMoreResults, setLoadingMoreResults] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [appealNotes, setAppealNotes] = useState<Record<string, string>>({});
@@ -88,7 +89,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const selectedDisputeAttempt = myResults.find((item) => item.attemptId === selectedDisputeAttemptId);
   const disputeAttemptId = myResults.length === 1 ? myResults[0]?.attemptId : selectedDisputeAttempt?.attemptId;
   const myPublishedEntry = leaderboard.find((entry) => entry.userId === currentUser?.uid) ?? null;
-  const unresolvedCount = workspace?.results.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus)).length ?? 0;
+  const unresolvedCount = workspace?.unresolvedResultsCount ?? 0;
   const tieGroups = useMemo(() => {
     if (!workspace || workspace.quiz.tieBreakerRule !== "MODERATOR_REVIEW") return [];
     const groups = new Map<number, ApiModerationResult[]>();
@@ -97,6 +98,30 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
     }
     return [...groups.entries()].filter(([, group]) => group.length > 1 && group.some((item) => !Number.isInteger(item.moderatorRank)));
   }, [workspace]);
+
+  const loadMoreResults = async () => {
+    const cursor = workspace?.nextResultsCursor;
+    if (!quiz || !workspace || !cursor || loadingMoreResults || busy) return;
+    setLoadingMoreResults(true);
+    setError(null);
+    try {
+      const page = await fetchResultReviewWorkspace(quiz.id, cursor);
+      setWorkspace((previous) => previous ? {
+        ...previous,
+        ...page,
+        results: [
+          ...previous.results,
+          ...page.results.filter((item) => !previous.results.some((existing) => existing.attemptId === item.attemptId)),
+        ],
+      } : page);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Unable to load the next participant page.";
+      setError(message);
+      showToast(message, "error");
+    } finally {
+      setLoadingMoreResults(false);
+    }
+  };
 
   const perform = async (action: () => Promise<unknown>, success: string) => {
     setBusy(true);
@@ -168,7 +193,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
           {isModerator && workspace && effectiveStatus !== "RESULTS_FINALIZED" && (
             <section className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:space-y-5 sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Moderator workspace</p><h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Result verification</h2><p className="mt-1 text-xs text-neutral-500">{workspace.results.length} submitted · {workspace.registrationsCount} registered · {workspace.attempts.filter((item) => item.status === "IN_PROGRESS").length} active attempts</p></div>
+                <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Moderator workspace</p><h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Result verification</h2><p className="mt-1 text-xs text-neutral-500">{workspace.results.length} of {workspace.totalResultsCount} results loaded · {workspace.registrationsCount} registered · {workspace.activeAttemptsCount} active attempts</p></div>
                 <span className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">{unresolvedCount} awaiting review</span>
               </div>
               {effectiveStatus === "LIVE" && (
@@ -176,6 +201,12 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                   <p className="text-sm font-semibold text-amber-950 dark:text-amber-200">Challenge is still live</p>
                   <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300">Close the challenge after participants have finished. QUIZARE will prevent closure while any submitted attempt remains active.</p>
                   <button type="button" disabled={busy} onClick={() => void perform(() => closeCompetitionForResults(quiz.id), "Challenge closed for result verification.")} className="mt-3 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{busy ? "Closing…" : "Close challenge"}</button>
+                </div>
+              )}
+
+              {workspace.finalizationInProgress && (
+                <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200">
+                  A resumable finalization job is active. Review, tie-break and reconciliation changes are temporarily locked. Continue using Finalize results to advance the saved job.
                 </div>
               )}
 
@@ -225,6 +256,23 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                 </div>
               )}
 
+              {workspace.nextResultsCursor && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900/50">
+                  <p className="text-xs text-neutral-600 dark:text-neutral-300">
+                    Showing {workspace.results.length} of {workspace.totalResultsCount} participant results. Load the next page to continue reviewing.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={busy || loadingMoreResults || workspace.finalizationInProgress}
+                    onClick={() => void loadMoreResults()}
+                    className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-200"
+                  >
+                    {loadingMoreResults ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
+                    {loadingMoreResults ? "Loading participants…" : "Load more results"}
+                  </button>
+                </div>
+              )}
+
               {tieGroups.map(([score, group]) => {
                 const order = tieOrders[score] ?? group.map((item) => item.attemptId);
                 const move = (index: number, direction: -1 | 1) => {
@@ -253,7 +301,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
               {effectiveStatus === "COMPLETED" && (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-4 dark:border-neutral-800">
                   <div><p className="text-sm font-semibold text-neutral-950 dark:text-white">Publish verified standings</p><p className="mt-1 text-xs text-neutral-500">Requires every submitted result to be reviewed and all configured ties resolved.</p></div>
-                  <button type="button" disabled={busy || !workspace.canFinalize} onClick={() => void perform(() => finalizeCompetitionResults(quiz.id), "Verified leaderboard published.")} className="inline-flex items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><ShieldCheck className="h-4 w-4" />{busy ? "Publishing…" : "Finalize results"}</button>
+                  <button type="button" disabled={busy || !workspace.canFinalize || workspace.finalizationInProgress} onClick={() => void perform(() => finalizeCompetitionResults(quiz.id), "Verified leaderboard published.")} className="inline-flex items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><ShieldCheck className="h-4 w-4" />{workspace.finalizationInProgress ? "Continue finalization" : busy ? "Publishing…" : "Finalize results"}</button>
                 </div>
               )}
             </section>
