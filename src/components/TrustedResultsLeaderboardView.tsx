@@ -130,7 +130,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   );
 
   return (
-    <main className="mx-auto max-w-[1100px] space-y-5 bg-[#FBFAF6] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7">
+    <main className="mx-auto max-w-[1100px] space-y-4 bg-[#FBFAF6] px-3 py-5 dark:bg-transparent sm:space-y-5 sm:px-6 sm:py-7">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="inline-flex items-center gap-2 text-xs font-medium text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white"><ArrowLeft className="h-3.5 w-3.5" />Back to challenge</button>
         <div className="flex items-center gap-2 text-xs text-neutral-500">
@@ -138,7 +138,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
         </div>
       </div>
 
-      <header className="overflow-hidden rounded-[24px] border border-[#172D29]/10 bg-[#172D29] px-5 py-5 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:px-7 sm:py-6">
+      <header className="overflow-hidden rounded-2xl border border-[#172D29]/10 bg-[#172D29] px-4 py-4 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:rounded-[24px] sm:px-7 sm:py-6">
         <div className="flex flex-wrap items-center gap-2 type-eyebrow text-[#F3B76B]"><span>{quiz.categoryName}</span><span className="text-white/30">·</span><span>{effectiveStatus === "RESULTS_FINALIZED" ? "Verified results" : "Under review"}</span></div>
         <h1 className="mt-2 font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">{quiz.title}</h1>
       </header>
@@ -150,7 +150,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
       ) : (
         <>
           {isModerator && workspace && effectiveStatus !== "RESULTS_FINALIZED" && (
-            <section className="space-y-5 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] sm:p-7">
+            <section className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:space-y-5 sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Moderator workspace</p><h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Result verification</h2><p className="mt-1 text-xs text-neutral-500">{workspace.results.length} submitted · {workspace.registrationsCount} registered · {workspace.attempts.filter((item) => item.status === "IN_PROGRESS").length} active attempts</p></div>
                 <span className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">{unresolvedCount} awaiting review</span>
@@ -176,7 +176,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
               {workspace.results.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">No participant results have been submitted yet.</p> : (
                 <div className="space-y-3">
                   {workspace.results.map((result) => (
-                    <article key={result.attemptId} className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
+                    <article key={result.attemptId} className="rounded-xl border border-neutral-200 p-3 dark:border-neutral-800 sm:p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0"><p className="text-sm font-semibold text-neutral-950 dark:text-white">{result.userName} <span className="font-normal text-neutral-500">@{result.handle}</span></p><p className="mt-1 text-xs text-neutral-500">{result.correctCount}/{result.totalQuestions} correct · {result.score} points · {(result.totalResponseMs / 1000).toFixed(2)}s total · {result.focusLossCount} focus-loss events</p></div>
                         <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${result.completionStatus === "VERIFIED" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300" : result.completionStatus === "DISQUALIFIED" ? "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300"}`}>{result.completionStatus.replace(/_/g, " ")}</span>
@@ -231,7 +231,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
           )}
 
           {effectiveStatus === "RESULTS_FINALIZED" && (
-            <section className="space-y-5">
+            <section className="space-y-4 sm:space-y-5">
               <div className="flex items-center justify-between"><div><p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">RESULTS & RECOGNITION</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Final standings</h2></div><span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[11px] font-bold text-neutral-500 dark:bg-neutral-900">{leaderboard.length} verified participants</span></div>
               {leaderboard.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700">No published standings are available.</p> : (
                 <div className="rounded-[24px] border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
@@ -256,7 +256,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
           )}
 
           {!isModerator && effectiveStatus !== "RESULTS_FINALIZED" && (
-            <section className="rounded-2xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#111318]">
+            <section className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
               <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Your challenge result</h2>
               {myResults.length === 0 ? <p className="mt-2 text-sm text-neutral-500">No submitted result is available for this challenge yet.</p> : myResults.map((item) => <div key={item.attemptId} className="mt-4"><p className="text-sm font-semibold text-neutral-900 dark:text-white">{item.score} points · {item.correctCount}/{item.totalQuestions} correct</p><p className="mt-1 text-xs text-neutral-500">Status: {item.completionStatus.replace(/_/g, " ").toLowerCase()}. The verified leaderboard will appear after moderator review.</p>{item.completionStatus === "UNDER_REVIEW" && !item.finalized && !item.appealNote && <div className="mt-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20"><p className="text-xs font-semibold text-amber-950 dark:text-amber-200">Your attempt has been referred for a human FairPlay review.</p><p className="text-xs text-amber-800 dark:text-amber-300">This is an advisory review, not an automatic disqualification. You may provide context for the moderator.</p><textarea value={appealNotes[item.attemptId] ?? ""} onChange={(event) => setAppealNotes((previous) => ({ ...previous, [item.attemptId]: event.target.value }))} rows={3} maxLength={1000} placeholder="Explain any circumstances the moderator should consider…" className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-[#111318] dark:text-white" /><button type="button" disabled={busy || (appealNotes[item.attemptId] ?? "").trim().length < 12} onClick={() => void perform(() => submitFairPlayAppealThroughApi(item.attemptId, appealNotes[item.attemptId] ?? ""), "Your appeal has been submitted.")} className="rounded-lg bg-[#172D29] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Submit appeal</button></div>}{item.appealNote && <p className="mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-400">Your appeal has been submitted for moderator consideration.</p>}</div>)}
             </section>
