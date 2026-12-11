@@ -301,7 +301,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
               {effectiveStatus === "COMPLETED" && (
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-4 dark:border-neutral-800">
                   <div><p className="text-sm font-semibold text-neutral-950 dark:text-white">Publish verified standings</p><p className="mt-1 text-xs text-neutral-500">Requires every submitted result to be reviewed and all configured ties resolved.</p></div>
-                  <button type="button" disabled={busy || !workspace.canFinalize || workspace.finalizationInProgress} onClick={() => void perform(() => finalizeCompetitionResults(quiz.id), "Verified leaderboard published.")} className="inline-flex items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><ShieldCheck className="h-4 w-4" />{workspace.finalizationInProgress ? "Continue finalization" : busy ? "Publishing…" : "Finalize results"}</button>
+                  <button type="button" disabled={busy || (!workspace.canFinalize && !workspace.finalizationInProgress)} onClick={() => void perform(() => finalizeCompetitionResults(quiz.id), "Verified leaderboard published.")} className="inline-flex items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><ShieldCheck className="h-4 w-4" />{workspace.finalizationInProgress ? "Continue finalization" : busy ? "Publishing…" : "Finalize results"}</button>
                 </div>
               )}
             </section>
