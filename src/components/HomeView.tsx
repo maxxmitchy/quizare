@@ -74,13 +74,16 @@ const FeaturedQuizCard: React.FC<{
 
   return (
     <div className={'relative flex flex-col justify-between overflow-hidden rounded-[1.4rem] border border-white/15 bg-[#10211C] ' + (compact ? 'min-h-[180px] p-4 sm:p-5' : 'min-h-[230px] p-4 sm:p-5')}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 type-eyebrow text-[#F3B76B]"><Sparkles className="h-4 w-4" />{quiz ? 'Featured challenge' : 'Challenge preview'}</div>
-        <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white/70">{quiz ? (isLive ? 'Live now' : isJoinable ? 'Registration open' : rewardStatusLabel ?? quiz.status.replace(/_/g, ' ')) : 'Coming soon'}</span>
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 text-[8px] font-extrabold uppercase leading-tight tracking-[0.14em] text-[#F3B76B]">
+          <Sparkles className="h-2.5 w-2.5 shrink-0" />
+          <span>{quiz ? 'Featured challenge' : 'Challenge preview'}</span>
+        </div>
+        <span className="max-w-[44%] shrink-0 whitespace-normal break-words rounded-full bg-white/10 px-2 py-1 text-center text-[7px] font-bold uppercase leading-[1.25] tracking-[0.08em] text-white/70 sm:max-w-[48%]">{quiz ? (isLive ? 'Live now' : isJoinable ? 'Registration open' : rewardStatusLabel ?? quiz.status.replace(/_/g, ' ')) : 'Coming soon'}</span>
       </div>
       {quiz ? (
-        <button type="button" onClick={() => onOpen(quiz.id)} className="mt-7 block w-full text-left">
-          <p className="type-eyebrow text-[#F3B76B]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>
+        <button type="button" onClick={() => onOpen(quiz.id)} className="mt-5 block w-full text-left sm:mt-6">
+          <p className="text-[8px] font-extrabold uppercase leading-[1.5] tracking-[0.13em] text-[#F3B76B]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>
           <h2 className="mt-2 max-w-xl break-words font-display text-xl font-semibold leading-tight text-white sm:text-2xl">{quiz.title}</h2>
           <p className="mt-2 line-clamp-2 max-w-xl text-xs leading-5 text-white/65">{quiz.description || 'A focused professional knowledge challenge. Explore the details and take part.'}</p>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-white/65">
