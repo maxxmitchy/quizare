@@ -43,6 +43,8 @@ export const PlayerProfileView: React.FC = () => {
   const [payoutErrors, setPayoutErrors] = useState<Record<string, string>>({});
   const [activity, setActivity] = useState<AuditLogEntry[]>([]);
   const [activityLoading, setActivityLoading] = useState(false);
+  const [activityLoadingMore, setActivityLoadingMore] = useState(false);
+  const [activityCursor, setActivityCursor] = useState<string | null>(null);
   const [activityError, setActivityError] = useState("");
 
   useEffect(() => {
@@ -50,8 +52,11 @@ export const PlayerProfileView: React.FC = () => {
     if (!currentUser) { setActivity([]); return () => { active = false; }; }
     setActivityLoading(true);
     setActivityError("");
-    void fetchMyActivity().then((items) => {
-      if (active) setActivity(items);
+    void fetchMyActivity().then((page) => {
+      if (active) {
+        setActivity(page.entries);
+        setActivityCursor(page.nextCursor);
+      }
     }).catch((reason: unknown) => {
       if (active) setActivityError(reason instanceof Error ? reason.message : "Unable to load account activity.");
     }).finally(() => { if (active) setActivityLoading(false); });
@@ -107,6 +112,24 @@ export const PlayerProfileView: React.FC = () => {
       .finally(() => { if (active) setPayoutsLoading(false); });
     return () => { active = false; };
   }, [currentUser?.uid, confirmedRewardQuizIds]);
+
+  const loadMoreActivity = async () => {
+    if (!activityCursor || activityLoadingMore || activityLoading) return;
+    setActivityLoadingMore(true);
+    setActivityError("");
+    try {
+      const page = await fetchMyActivity(activityCursor);
+      setActivity((previous) => {
+        const seen = new Set(previous.map((item) => item.id));
+        return [...previous, ...page.entries.filter((item) => !seen.has(item.id))];
+      });
+      setActivityCursor(page.nextCursor);
+    } catch (reason) {
+      setActivityError(reason instanceof Error ? reason.message : "Unable to load more account activity.");
+    } finally {
+      setActivityLoadingMore(false);
+    }
+  };
 
   const saveRewardBeneficiary = async (quizId: string) => {
     const bankCode = (payoutBankCodes[quizId] ?? "").trim();
@@ -287,7 +310,11 @@ export const PlayerProfileView: React.FC = () => {
           <div><p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">Account activity</p><h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Recent activity</h2></div>
           <CalendarDays className="h-5 w-5 text-neutral-400" />
         </div>
-        {activityLoading ? <p role="status" className="mt-4 text-xs text-neutral-500">Loading account activity…</p> : activityError ? <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><p role="alert" className="text-xs text-red-600 dark:text-red-300">{activityError}</p><button type="button" onClick={() => { setActivityLoading(true); setActivityError(""); void fetchMyActivity().then(setActivity).catch((reason: unknown) => setActivityError(reason instanceof Error ? reason.message : "Unable to load account activity.")).finally(() => setActivityLoading(false)); }} className="text-xs font-semibold underline">Retry</button></div> : activity.length ? <ol className="mt-4 divide-y divide-neutral-100 dark:divide-neutral-800">{activity.slice(0, 12).map((item) => <li key={item.id} className="py-3 first:pt-0 last:pb-0"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-semibold text-neutral-900 dark:text-white">{item.action.replaceAll("_", " ").toLowerCase()}</p><p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">{item.summary}</p></div><time className="shrink-0 text-[10px] text-neutral-400" dateTime={new Date(item.createdAtMs).toISOString()}>{new Date(item.createdAtMs).toLocaleDateString()}</time></div></li>)}</ol> : <p className="mt-4 text-xs text-neutral-500">Your account activity will appear here as actions are recorded.</p>}
+        {activityLoading ? <p role="status" className="mt-4 text-xs text-neutral-500">Loading account activity…</p> : activityError && activity.length === 0 ? <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><p role="alert" className="text-xs text-red-600 dark:text-red-300">{activityError}</p><button type="button" onClick={() => { setActivityLoading(true); setActivityError(""); void fetchMyActivity().then((page) => { setActivity(page.entries); setActivityCursor(page.nextCursor); }).catch((reason: unknown) => setActivityError(reason instanceof Error ? reason.message : "Unable to load account activity.")).finally(() => setActivityLoading(false)); }} className="text-xs font-semibold underline">Retry</button></div> : activity.length ? <>
+          <ol className="mt-4 divide-y divide-neutral-100 dark:divide-neutral-800">{activity.map((item) => <li key={item.id} className="py-3 first:pt-0 last:pb-0"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-xs font-semibold text-neutral-900 dark:text-white">{item.action.replaceAll("_", " ").toLowerCase()}</p><p className="mt-1 text-xs leading-5 text-neutral-600 dark:text-neutral-300">{item.summary}</p></div><time className="shrink-0 text-[10px] text-neutral-400" dateTime={new Date(item.createdAtMs).toISOString()}>{new Date(item.createdAtMs).toLocaleDateString()}</time></div></li>)}</ol>
+          {activityError && <p role="alert" className="mt-3 text-xs text-red-600 dark:text-red-300">{activityError}</p>}
+          {activityCursor && <div className="mt-3 flex justify-end"><button type="button" disabled={activityLoadingMore} onClick={() => void loadMoreActivity()} className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold text-neutral-600 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-300">{activityLoadingMore ? "Loading…" : "Load more activity"}</button></div>}
+        </> : <p className="mt-4 text-xs text-neutral-500">Your account activity will appear here as actions are recorded.</p>}
       </section>
 
       <p className="rounded-xl border border-neutral-200 bg-white px-4 py-3 text-xs leading-5 text-neutral-500 dark:border-neutral-800 dark:bg-[#111318] dark:text-neutral-400">QUIZARE participation records and platform achievements reflect activity within the platform. They are not professional qualifications, licences, certifications or regulatory endorsements.</p>
