@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { calculateQuizDurationSeconds, canEditQuizQuestionSet, canModerateQuiz, canReviewQuiz, canSubmitQuiz, createQuizDocument, resolveQuestionTimerSeconds, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
+import { calculateQuizDurationSeconds, canEditQuizQuestionSet, canModerateQuiz, canReviewQuiz, canSubmitQuiz, computeEnforcedRegistrationDeadline, createQuizDocument, resolveQuestionTimerSeconds, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
 
 const validInput = (): CreateQuizInput => ({
   title: "A proper pharmacology challenge",
@@ -33,6 +33,15 @@ const validInput = (): CreateQuizInput => ({
 });
 
 describe("trusted quiz lifecycle domain", () => {
+  it("enforces the 24-hour registration cutoff even when stored deadlines are missing or too late", () => {
+    const start = 2_000_000_000;
+    const cutoff = start - 86_400_000;
+    assert.equal(computeEnforcedRegistrationDeadline(start, cutoff - 60_000), cutoff - 60_000);
+    assert.equal(computeEnforcedRegistrationDeadline(start, cutoff + 60_000), cutoff);
+    assert.equal(computeEnforcedRegistrationDeadline(start), cutoff);
+    assert.equal(computeEnforcedRegistrationDeadline(Number.NaN, cutoff), 0);
+  });
+
   it("uses a question override when present and otherwise inherits the competition timer", () => {
     assert.equal(resolveQuestionTimerSeconds(6, 8), 6);
     assert.equal(resolveQuestionTimerSeconds(undefined, 8), 8);
