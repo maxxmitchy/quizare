@@ -222,6 +222,13 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(publishedQuiz.status, "REGISTRATION_OPEN");
   assert.equal("moderatorId" in publishedQuiz, false);
 
+  // Legacy assigned-moderator metadata is not a platform governance credential.
+  const legacyAssignedModerator = await createActor("legacy_assigned_moderator");
+  await adminDb.collection("quizzes").doc(quizId).update({ moderatorId: legacyAssignedModerator.uid });
+  const legacyModeratorReview = await request(app).get(`/v1/quizzes/${quizId}/review`).set(auth(legacyAssignedModerator));
+  assert.equal(legacyModeratorReview.status, 403);
+  assert.equal(legacyModeratorReview.body.error.code, "PLATFORM_MODERATOR_REQUIRED");
+
   const registration = await request(app).post(`/v1/quizzes/${quizId}/register`).set(auth(participant)).send({});
   assert.equal(registration.status, 201);
   assert.equal(registration.body.registration.paymentStatus, "FREE_CONFIRMED");
