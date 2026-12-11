@@ -4,13 +4,13 @@
 
 QUIZARE brings professionals together through knowledge challenges, continuous learning, participation and recognition. Pharmacy is the first professional community; the platform is designed to grow across other professions over time.
 
-Knowledge challenges are the starting point for participation—not the limit of the product's identity. The current application provides challenge discovery, creation, timed participation, independent review, moderation, trusted results and participant activity records. Future professional communities and capabilities should be introduced deliberately and described as available only when they are actually live.
+Knowledge challenges are the starting point for participation—not the limit of the product's identity. The current application provides challenge discovery, creation, timed participation, creator-to-reviewer publishing, platform oversight, trusted results and participant activity records. Future professional communities and capabilities should be introduced deliberately and described as available only when they are actually live.
 
 ## Product principles
 
 - **Professional knowledge first:** make it easier for people in a profession to engage with relevant knowledge and learn continuously.
 - **Participation with purpose:** create clear ways to discover, contribute to and take part in knowledge challenges.
-- **Trust and integrity:** preserve independent question review, moderation, FairPlay safeguards and server-authoritative results.
+- **Trust and integrity:** preserve independent question review, platform-level moderation, FairPlay safeguards and server-authoritative results.
 - **Recognition grounded in evidence:** present verified participation and results accurately; never imply that platform activity is a professional qualification, licence or accredited CPD.
 - **Designed to expand:** support a broader professional platform without suggesting that every profession or community is already active.
 - **Preserve what works:** positioning and visual improvements must not weaken existing workflows, permissions, data boundaries or security controls.
@@ -22,7 +22,8 @@ The application currently includes:
 - **Challenge discovery:** browse and filter available knowledge challenges, inspect details and follow public/private access rules.
 - **Challenge creation:** create challenges and build structured question sets with supported configuration options.
 - **Independent quality review:** review question accuracy, sources and suitability through the reviewer workspace.
-- **Moderation and integrity:** manage challenge moderation, FairPlay flags and governance actions through role-restricted workspaces.
+- **Platform oversight and integrity:** handle safety suspension/escalation, FairPlay cases and governance actions through role-restricted workspaces; routine publication opens after reviewer approval.
+- **Publishing workflow:** see [Competition Publishing Workflow](docs/COMPETITION_PUBLISHING_WORKFLOW.md) for the two-person creator/reviewer lifecycle and Reward Challenge funding gate.
 - **Timed participation:** focused live challenge experience with answer locking, countdowns, reconnection handling and missed-question behavior.
 - **Trusted results:** server-authoritative scoring, tie-breaking and verified final standings.
 - **Participant activity:** personal dashboard, participant profile, challenge history and available recognition records.
