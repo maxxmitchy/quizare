@@ -18,7 +18,7 @@ describe("reward governance policies", () => {
   });
 
   it("requires a reviewer independent from the submitter and campaign governance roles", () => {
-    const base = { actorId: "admin_2", submittedBy: "member_1", creatorId: "creator_1", moderatorId: "moderator_1", reviewerId: "reviewer_1" };
+    const base = { actorId: "admin_2", submittedBy: "member_1", creatorId: "creator_1", reviewerId: "reviewer_1" };
     assert.equal(isIndependentDisputeReviewer(base), true);
     assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "member_1" }), false);
     assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "creator_1" }), false);
