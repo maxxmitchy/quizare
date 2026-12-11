@@ -121,33 +121,28 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
   if (input.challengeType === "REWARD" && !canCreateOrActivateRewardChallenges(process.env)) {
     return fail(res, 503, "REWARD_CHALLENGES_DISABLED", "Reward Challenges are not enabled in this environment. New reward challenges are restricted to approved non-production testing.");
   }
-  if (input.reviewerId === user.uid || input.moderatorId === user.uid) return fail(res, 400, "CONFLICT_OF_INTEREST", "Creators cannot appoint themselves as reviewer or moderator.");
+  if (input.reviewerId === user.uid) return fail(res, 400, "CONFLICT_OF_INTEREST", "Creators cannot appoint themselves as reviewer.");
   let reviewerProfile: FirebaseFirestore.DocumentData | undefined;
-  let moderatorProfile: FirebaseFirestore.DocumentData | undefined;
   let categoryData: FirebaseFirestore.DocumentData | undefined;
   try {
-    const [creatorSnapshot, reviewerSnapshot, moderatorSnapshot, categorySnapshot, reviewerAuth, moderatorAuth] = await Promise.all([
+    const [creatorSnapshot, reviewerSnapshot, categorySnapshot, reviewerAuth] = await Promise.all([
       adminDb.collection("users").doc(user.uid).get(),
       adminDb.collection("users").doc(input.reviewerId).get(),
-      adminDb.collection("users").doc(input.moderatorId).get(),
       adminDb.collection("categories").doc(input.categoryId).get(),
       adminAuth.getUser(input.reviewerId),
-      adminAuth.getUser(input.moderatorId),
     ]);
     if (!creatorSnapshot.exists) return fail(res, 422, "CREATOR_PROFILE_MISSING", "Complete your QUIZARE profile before creating a competition.");
     if (creatorSnapshot.data()?.suspended === true) return fail(res, 403, "ACCOUNT_SUSPENDED", "Suspended accounts cannot create competitions.");
-    if (!reviewerSnapshot.exists || !moderatorSnapshot.exists) return fail(res, 422, "ASSIGNEE_NOT_FOUND", "Reviewer and moderator must be registered QUIZARE members.");
-    if (reviewerAuth.disabled || moderatorAuth.disabled || !reviewerAuth.emailVerified || !moderatorAuth.emailVerified) return fail(res, 422, "ASSIGNEE_NOT_ELIGIBLE", "Reviewer and moderator accounts must be active and email-verified.");
+    if (!reviewerSnapshot.exists) return fail(res, 422, "REVIEWER_NOT_FOUND", "The independent reviewer must be a registered QUIZARE member.");
+    if (reviewerAuth.disabled || !reviewerAuth.emailVerified) return fail(res, 422, "REVIEWER_NOT_ELIGIBLE", "The reviewer account must be active and email-verified.");
     reviewerProfile = reviewerSnapshot.data();
-    moderatorProfile = moderatorSnapshot.data();
-    if (reviewerProfile?.suspended === true || moderatorProfile?.suspended === true) return fail(res, 422, "ASSIGNEE_SUSPENDED", "Suspended members cannot be appointed to governance roles.");
+    if (reviewerProfile?.suspended === true) return fail(res, 422, "REVIEWER_SUSPENDED", "Suspended members cannot be appointed as reviewers.");
     if (!categorySnapshot.exists || categorySnapshot.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved category before saving this quiz.");
     categoryData = categorySnapshot.data();
   } catch {
     return fail(res, 503, "REFERENCE_LOOKUP_FAILED", "Unable to verify quiz category and appointed members. Please retry.");
   }
   input.reviewerName = typeof reviewerProfile?.displayName === "string" ? reviewerProfile.displayName : "Independent Reviewer";
-  input.moderatorName = typeof moderatorProfile?.displayName === "string" ? moderatorProfile.displayName : "Competition Moderator";
   if (input.categoryId !== "cat-custom" && typeof categoryData?.name === "string") input.categoryName = categoryData.name;
   const { quiz, questions, inviteCode } = createQuizDocument(input, user, Date.now());
   const batch = adminDb.batch();
@@ -186,16 +181,15 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
 quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid) return fail(res, 401, "UNAUTHENTICATED", "Authentication is required.");
-  const [created, reviewing, moderating, globalModeration] = await Promise.all([
+  const [created, reviewing, globalModeration] = await Promise.all([
     adminDb.collection("quizzes").where("creatorId", "==", user.uid).limit(50).get(),
     adminDb.collection("quizzes").where("reviewerId", "==", user.uid).limit(50).get(),
-    adminDb.collection("quizzes").where("moderatorId", "==", user.uid).limit(50).get(),
     user.isModerator
       ? adminDb.collection("quizzes").where("status", "in", ["APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED", "LIVE", "COMPLETED"]).limit(50).get()
       : Promise.resolve(null),
   ]);
   const unique = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
-  for (const snapshot of [created, reviewing, moderating]) for (const item of snapshot.docs) unique.set(item.id, item);
+  for (const snapshot of [created, reviewing]) for (const item of snapshot.docs) unique.set(item.id, item);
   if (globalModeration) for (const item of globalModeration.docs) unique.set(item.id, item);
   const quizzes = Array.from(unique.values()).map((item) => quizFromDoc(item.data())).sort((a, b) => b.createdAtMs - a.createdAtMs);
   const questionsByQuiz: Record<string, unknown[]> = {};
