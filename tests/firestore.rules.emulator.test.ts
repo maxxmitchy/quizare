@@ -131,6 +131,18 @@ const seed = async () => {
       attemptId: 'result_published', quizId: 'quiz_live', userId: 'participant_live',
       score: 90, correctCount: 9, finalized: true,
     });
+    await setDoc(doc(db, 'leaderboards/quiz_live'), {
+      id: 'quiz_live', quizId: 'quiz_live', status: 'FINALIZED', participantCount: 1,
+    });
+    await setDoc(doc(db, 'leaderboards/quiz_live/entries/result_published'), {
+      attemptId: 'result_published', quizId: 'quiz_live', userId: 'participant_live', rank: 1,
+    });
+    await setDoc(doc(db, 'result_finalization_jobs/quiz_live'), {
+      quizId: 'quiz_live', status: 'COMPLETE', processedCount: 1, entryCount: 1,
+    });
+    await setDoc(doc(db, 'result_finalization_jobs/quiz_live/entries/result_published'), {
+      attemptId: 'result_published', completionStatus: 'VERIFIED',
+    });
     await setDoc(doc(db, 'users/victim_1/private/contact'), {
       uid: 'victim_1',
       email: 'victim@example.com',
@@ -311,6 +323,19 @@ test('participants cannot read or write dispute cases or decision history direct
   await assertFails(setDoc(doc(db, 'reward_disputes/dispute_example/decisions/decision_1'), {
     outcome: 'OVERTURNED',
     note: 'Forged participant decision.',
+  }));
+});
+
+test('leaderboard entries and resumable finalization jobs are server-only', async () => {
+  const db = userDb('participant_live');
+  await assertSucceeds(getDoc(doc(db, 'leaderboards/quiz_live')));
+  await assertFails(getDoc(doc(db, 'leaderboards/quiz_live/entries/result_published')));
+  await assertFails(getDocs(collection(db, 'leaderboards/quiz_live/entries')));
+  await assertFails(getDoc(doc(db, 'result_finalization_jobs/quiz_live')));
+  await assertFails(getDoc(doc(db, 'result_finalization_jobs/quiz_live/entries/result_published')));
+  await assertFails(getDocs(collection(db, 'result_finalization_jobs/quiz_live/entries')));
+  await assertFails(setDoc(doc(db, 'result_finalization_jobs/quiz_live'), {
+    quizId: 'quiz_live', status: 'COMPLETE', processedCount: 999,
   }));
 });
 
