@@ -92,27 +92,39 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
     if (!isQuizModerator(quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed competition moderator can review and finalize results.");
     const rewardClaimRef = adminDb.collection("reward_challenge_claims").doc(snapshot.id);
-    const [attempts, results, registrations, flaggedCases, rewardClaim, rewardCandidates] = await Promise.all([
-      adminDb.collection("quiz_attempts").where("quizId", "==", snapshot.id).limit(451).get(),
-      adminDb.collection("quiz_results").where("quizId", "==", snapshot.id).limit(450).get(),
-      adminDb.collection("quiz_registrations").where("quizId", "==", snapshot.id).limit(450).get(),
-      adminDb.collection("fairplay_cases").where("quizId", "==", snapshot.id).limit(450).get(),
+    const [attempts, results, flaggedCases, rewardClaim, rewardCandidates, jobSnapshot] = await Promise.all([
+      fetchQuizCollectionPages("quiz_attempts", snapshot.id),
+      fetchQuizCollectionPages("quiz_results", snapshot.id),
+      fetchQuizCollectionPages("fairplay_cases", snapshot.id),
       rewardClaimRef.get(),
-      rewardClaimRef.collection("candidates").orderBy("acceptedOrdinal").limit(450).get(),
+      collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+        let query = rewardClaimRef.collection("candidates").orderBy("acceptedOrdinal").limit(FINALIZATION_STAGE_PAGE_SIZE);
+        if (cursor) query = query.startAfter(cursor);
+        const page = await query.get();
+        return {
+          items: page.docs,
+          nextCursor: page.size === FINALIZATION_STAGE_PAGE_SIZE ? page.docs[page.docs.length - 1] ?? null : null,
+        };
+      }),
+      adminDb.collection("result_finalization_jobs").doc(snapshot.id).get(),
     ]);
-    const resultAttemptIds = new Set(results.docs.map((item) => item.id));
+    const resultAttemptIds = new Set(results.map((item) => item.id));
     const scoredAttemptStatuses = new Set(["SUBMITTED", "VERIFIED", "DISQUALIFIED"]);
-    const missingResultsCount = attempts.docs.filter((item) =>
+    const missingResultsCount = attempts.filter((item) =>
       scoredAttemptStatuses.has(String(item.data().status)) && !resultAttemptIds.has(item.id)
     ).length;
-    const reviewCapacityExceeded = attempts.docs.length > 450 || results.docs.length >= 450;
-
+    const candidates = results.map((item) => toCandidate(item));
+    const unresolved = candidates.some((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus));
+    const tieRule = quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME";
+    const tiesRemain = unresolvedModeratorTies(candidates, tieRule).length > 0;
+    const finalizationInProgress = ["PREPARING", "READY", "PROCESSING"].includes(String(jobSnapshot.data()?.status ?? ""));
+    const fairPlayByAttempt = new Map(flaggedCases.map((item) => [String(item.data().attemptId ?? ""), item.data()]));
     return res.json({
-      quiz: { id: snapshot.id, title: quiz.title, status: quiz.status, moderatorId: quiz.moderatorId, questionCount: quiz.questionCount, currency: quiz.currency, tieBreakerRule: quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME" },
-      attempts: attempts.docs.map((item) => ({ id: item.id, userId: item.data().userId, status: item.data().status, focusLossCount: Number(item.data().focusLossCount ?? 0), startedAtMs: item.data().startedAtMs, completedAtMs: item.data().completedAtMs })),
-      results: results.docs.map((item) => ({ ...item.data(), attemptId: item.id })),
-      registrationsCount: registrations.size,
-      fairPlayCases: flaggedCases.docs.map((item) => ({ ...item.data(), id: item.id })),
+      quiz: { id: snapshot.id, title: quiz.title, status: quiz.status, moderatorId: quiz.moderatorId, questionCount: quiz.questionCount, currency: quiz.currency, tieBreakerRule: tieRule },
+      attempts: attempts.map((item) => ({ id: item.id, userId: item.data().userId, status: item.data().status, focusLossCount: Number(item.data().focusLossCount ?? 0), startedAtMs: item.data().startedAtMs, completedAtMs: item.data().completedAtMs })),
+      results: results.map((item) => ({ ...item.data(), attemptId: item.id })),
+      registrationsCount: Number(quiz.registeredCount ?? 0),
+      fairPlayCases: flaggedCases.map((item) => ({ ...item.data(), id: item.id })),
       rewardClaim: rewardClaim.exists ? rewardClaim.data() : null,
       rewardReviewReady: quiz.challengeType === "REWARD"
         && Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0) >= Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0),
@@ -120,9 +132,9 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
         accepted: Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0),
         scored: Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0),
       },
-      rewardCandidates: rewardCandidates.docs.map((item) => {
+      rewardCandidates: rewardCandidates.map((item) => {
         const candidate = item.data();
-        const fairPlay = flaggedCases.docs.find((entry) => entry.data().attemptId === item.id)?.data();
+        const fairPlay = fairPlayByAttempt.get(item.id);
         return {
           ...candidate,
           id: item.id,
@@ -135,19 +147,18 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
         };
       }),
       missingResultsCount,
-      reviewCapacityExceeded,
+      reviewCapacityExceeded: false,
+      finalizationInProgress,
       canFinalize: quiz.challengeType !== "REWARD"
         && quiz.status === "COMPLETED"
-        && !reviewCapacityExceeded
+        && !finalizationInProgress
         && missingResultsCount === 0
-        && results.docs.length > 0
-        && results.docs.every((item) => ["VERIFIED", "DISQUALIFIED"].includes(String(item.data().completionStatus)))
-        && unresolvedModeratorTies(results.docs.map(toCandidate), quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME").length === 0,
+        && candidates.length > 0
+        && !unresolved
+        && !tiesRemain,
     });
   } catch (error) { next(error); }
 });
-
-
 
 /**
  * Controlled repair for an orphaned standard-challenge result. Preview is the
