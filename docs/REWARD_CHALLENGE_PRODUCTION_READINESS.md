@@ -223,7 +223,6 @@ Current signals include:
 
 - A campaign beyond draft/review stages without the required reviewer approval and (for Reward Challenges) verified funding.
 - Creator/reviewer assignment conflicts.
-- 
 - Missing independent reviewer assignments on campaigns that have progressed.
 - Reward configuration missing or containing an invalid amount/currency.
 - Reward state marked live/awarded without verified funding.
