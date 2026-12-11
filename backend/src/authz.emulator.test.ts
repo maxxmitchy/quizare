@@ -498,14 +498,23 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   await seedQuiz(`quiz_assigned_mod_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "APPROVED", true);
   await seedQuiz(`quiz_global_mod_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "APPROVED", true);
   await seedQuiz(`quiz_admin_mod_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "APPROVED", true);
-  const moderationMatrix = await Promise.all([
-    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(participant)).send({ decision: "APPROVED", note: "" }),
-    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(reviewer)).send({ decision: "APPROVED", note: "" }),
-    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(assignedModerator)).send({ decision: "APPROVED", note: "" }),
-    request(app).post(`/v1/quizzes/quiz_global_mod_${suffix}/moderation`).set(auth(moderator)).send({ decision: "APPROVED", note: "" }),
-    request(app).post(`/v1/quizzes/quiz_admin_mod_${suffix}/moderation`).set(auth(admin)).send({ decision: "APPROVED", note: "" }),
+  const secondPublishingApprovalMatrix = await Promise.all([
+    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(participant)).send({ decision: "APPROVED", note: "No second approval stage." }),
+    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(reviewer)).send({ decision: "APPROVED", note: "No second approval stage." }),
+    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(assignedModerator)).send({ decision: "APPROVED", note: "No second approval stage." }),
+    request(app).post(`/v1/quizzes/quiz_global_mod_${suffix}/moderation`).set(auth(moderator)).send({ decision: "APPROVED", note: "No second approval stage." }),
+    request(app).post(`/v1/quizzes/quiz_admin_mod_${suffix}/moderation`).set(auth(admin)).send({ decision: "APPROVED", note: "No second approval stage." }),
   ]);
-  assert.deepEqual(moderationMatrix.map((response) => response.status), [403, 403, 200, 200, 200]);
+  assert.deepEqual(secondPublishingApprovalMatrix.map((response) => response.status), [400, 400, 400, 400, 400]);
+
+  const platformSuspensionMatrix = await Promise.all([
+    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(participant)).send({ decision: "SUSPENDED", note: "Participant cannot suspend." }),
+    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(reviewer)).send({ decision: "SUSPENDED", note: "Reviewer cannot suspend." }),
+    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(assignedModerator)).send({ decision: "SUSPENDED", note: "Legacy assignment is not a platform role." }),
+    request(app).post(`/v1/quizzes/quiz_assigned_mod_${suffix}/moderation`).set(auth(moderator)).send({ decision: "SUSPENDED", note: "Platform safety suspension." }),
+    request(app).post(`/v1/quizzes/quiz_admin_mod_${suffix}/moderation`).set(auth(admin)).send({ decision: "SUSPENDED", note: "Administrator safety suspension." }),
+  ]);
+  assert.deepEqual(platformSuspensionMatrix.map((response) => response.status), [403, 403, 403, 200, 200]);
 
   const resultReviewMatrix = await Promise.all([
     request(app).get(`/v1/results/quizzes/quiz_assigned_mod_${suffix}/review`).set(auth(participant)),
@@ -515,7 +524,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     request(app).get(`/v1/results/quizzes/quiz_assigned_mod_${suffix}/review`).set(auth(admin)),
     request(app).get(`/v1/results/quizzes/quiz_assigned_mod_${suffix}/review`).set(auth(assignedModerator)),
   ]);
-  assert.deepEqual(resultReviewMatrix.map((response) => response.status), [403, 403, 403, 200, 200, 200]);
+  assert.deepEqual(resultReviewMatrix.map((response) => response.status), [403, 403, 403, 200, 200, 403]);
 
   const adminSuspensionBlocked = await request(app).patch(`/v1/admin/users/${secondAdmin.uid}/suspension`)
     .set(auth(admin)).send({ suspended: true, reason: "Admin suspension attempt." });
