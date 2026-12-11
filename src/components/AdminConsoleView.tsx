@@ -375,7 +375,7 @@ export const AdminConsoleView: React.FC = () => {
       </section>}
 
       {tab === 'homepage' && isAdmin && (() => {
-        const eligibleQuizzes = quizzes.filter((quiz) => quiz.visibility === 'PUBLIC' && ['REGISTRATION_OPEN', 'LIVE'].includes(quiz.status) && quiz.reviewerApproved && quiz.moderatorApproved);
+        const eligibleQuizzes = quizzes.filter((quiz) => quiz.visibility === 'PUBLIC' && ['REGISTRATION_OPEN', 'LIVE'].includes(quiz.status) && quiz.reviewerApproved);
         const selectedQuiz = eligibleQuizzes.find((quiz) => quiz.id === featuredQuizId);
         const saveFeaturedQuiz = async () => {
           setFeaturedQuizBusy(true); setFeaturedQuizMessage(''); setError('');
