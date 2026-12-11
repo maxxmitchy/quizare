@@ -450,15 +450,19 @@ test("complete free competition lifecycle is trusted, role-separated and publish
 
   const finalized = await request(app).post(`/v1/results/quizzes/${quizId}/finalize`).set(auth(moderator)).send({});
   assert.equal(finalized.status, 200, JSON.stringify(finalized.body));
-  assert.equal(finalized.body.leaderboard.length, 2);
-  assert.equal(finalized.body.leaderboard[0].userId, secondParticipant.uid);
-  assert.equal(finalized.body.leaderboard[0].rank, 1);
-  assert.equal(finalized.body.leaderboard[1].userId, participant.uid);
-  assert.equal(finalized.body.leaderboard[1].rank, 2);
+  assert.equal(finalized.body.complete, true);
+  assert.equal(finalized.body.processedCount, 3);
   const finalizedBoard = (await adminDb.collection("leaderboards").doc(quizId).get()).data();
   assert.equal(finalizedBoard?.participantCount, 2);
   assert.equal(finalizedBoard?.disqualifiedCount, 1);
-  assert.equal(finalized.body.leaderboard.every((entry: { score: number }) => entry.score === 10), true);
+  const publishedEntries = await adminDb.collection("leaderboards").doc(quizId).collection("entries").get();
+  assert.equal(publishedEntries.size, 2);
+  const finalizedStandings = publishedEntries.docs.map((item) => item.data()).sort((a, b) => Number(a.rank) - Number(b.rank));
+  assert.equal(finalizedStandings[0]?.userId, secondParticipant.uid);
+  assert.equal(finalizedStandings[0]?.rank, 1);
+  assert.equal(finalizedStandings[1]?.userId, participant.uid);
+  assert.equal(finalizedStandings[1]?.rank, 2);
+  assert.equal(finalizedStandings.every((entry) => entry.score === 10), true);
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "RESULTS_FINALIZED");
 
   const publishedResult = await request(app).get(`/v1/attempts/${attemptId}/result`).set(auth(participant));
@@ -474,7 +478,8 @@ test("complete free competition lifecycle is trusted, role-separated and publish
 
   const repeatedFinalize = await request(app).post(`/v1/results/quizzes/${quizId}/finalize`).set(auth(moderator)).send({});
   assert.equal(repeatedFinalize.status, 200);
-  assert.equal(repeatedFinalize.body.message, "Results are already finalized.");
+  assert.equal(repeatedFinalize.body.alreadyFinalized, true);
+  assert.equal(repeatedFinalize.body.participantCount, 2);
 
   const auditTargets = [quizId, attemptId, secondAttemptId, thirdAttemptId].filter(Boolean);
   const auditSnapshots = await Promise.all(auditTargets.map((targetId) =>
