@@ -58,7 +58,6 @@ test('validation: accepts valid quiz draft and valid question with source citati
     categoryId: 'cat-economics',
     creatorId: 'user-creator',
     reviewerId: 'user-reviewer',
-    moderatorId: 'user-mod',
     startTimeMs: NOW + TWENTY_FOUR_HOURS_MS * 3,
     registrationDeadlineMs: NOW + TWENTY_FOUR_HOURS_MS * 2,
     questionTimerSeconds: 8,
