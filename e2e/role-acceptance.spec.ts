@@ -59,8 +59,16 @@ async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Ra
     await page.getByRole('navigation', { name: 'Mobile navigation' })
       .getByRole('button', { name: view === 'Create' ? 'Contribute' : view === 'Review' ? 'Quality & Review' : view, exact: true }).click();
   } else {
-    await page.getByRole('navigation', { name: 'Primary navigation' })
-      .getByRole('button', { name: view === 'Create' ? 'Contribute' : view === 'Review' ? 'Quality & Review' : view, exact: true }).click();
+    const isWorkspace = view === 'Create' || view === 'Review' || view === 'Governance';
+    if (isWorkspace) {
+      const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
+      if (await openMenu.isVisible()) await openMenu.click();
+      await page.getByRole('navigation', { name: 'Workspace navigation' })
+        .getByRole('button', { name: view === 'Create' ? 'Contribute' : view === 'Review' ? 'Quality & Review' : 'Governance', exact: true }).click();
+    } else {
+      await page.getByRole('navigation', { name: 'Primary navigation' })
+        .getByRole('button', { name: view, exact: true }).click();
+    }
   }
 }
 
@@ -231,10 +239,16 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     contexts.push(reviewerSession.context);
     // Sign-out visibility only proves Firebase authentication. Wait for the
     // trusted custom-claim profile hydration before attempting protected nav.
-    const governanceNavigation = reviewerSession.page.getByRole(
-      'navigation', { name: (viewport.width ?? 1440) < 1280 ? 'Mobile navigation' : 'Primary navigation' },
-    ).getByRole('button', { name: 'Governance', exact: true });
-    await expect(governanceNavigation).toBeVisible({ timeout: 20_000 });
+    if ((viewport.width ?? 1440) < 1280) {
+      const mobileMenu = reviewerSession.page.getByRole('button', { name: 'Open navigation menu' });
+      if (await mobileMenu.isVisible()) await mobileMenu.click();
+      await expect(reviewerSession.page.getByRole('navigation', { name: 'Mobile navigation' })
+        .getByRole('button', { name: 'Governance', exact: true })).toBeVisible({ timeout: 20_000 });
+    } else {
+      await reviewerSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
+      await expect(reviewerSession.page.getByRole('navigation', { name: 'Workspace navigation' })
+        .getByRole('button', { name: 'Governance', exact: true })).toBeVisible({ timeout: 20_000 });
+    }
     await navigate(reviewerSession.page, 'Governance');
     await expect(reviewerSession.page.getByRole('heading', { name: 'Canonical question operations' })).toBeVisible();
     await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
@@ -287,7 +301,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await reviewerSession.page.reload();
     await navigate(reviewerSession.page, 'Review');
     await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible();
-    await reviewerSession.page.getByRole('button', { name: 'Approve Question Set', exact: true }).click();
+    await reviewerSession.page.getByRole('button', { name: /Approve question set/i }).click();
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('APPROVED');
 
