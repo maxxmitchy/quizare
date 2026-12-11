@@ -1054,7 +1054,7 @@ export interface ApiCampaignRiskSignal {
 export interface ApiCampaignOversightRow {
   quizId: string; title: string; challengeType: "REWARD" | "STANDARD";
   status: string; visibility: string; creatorName: string; creatorId: string;
-  reviewerId: string; moderatorId: string; registeredCount: number; questionCount: number;
+  reviewerId: string; moderatorId?: string; registeredCount: number; questionCount: number;
   rewardAmountMinor: number | null; currency: string; fundingStatus: string;
   signalCount: number; severity: "HIGH" | "MEDIUM" | "NONE"; signals: ApiCampaignRiskSignal[];
 }
