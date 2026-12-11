@@ -341,8 +341,8 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     });
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('LIVE');
-    await expect(participantSession.page.getByRole('button', { name: 'Start Live Quiz', exact: true })).toBeVisible();
-    await participantSession.page.getByRole('button', { name: 'Start Live Quiz', exact: true }).click();
+    await expect(participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true })).toBeVisible();
+    await participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true }).click();
     // Entry loads the first server-timed question directly; the "Get ready." transition
     // is shown only between questions after an answer has been submitted.
     await expect(participantSession.page.getByRole('heading', {
