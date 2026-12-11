@@ -15,9 +15,11 @@ async function enterCreatorStudio(page: Page): Promise<void> {
     await mobileNavigation.getByRole('button', { name: 'Contribute', exact: true }).click();
   } else {
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Contribute', exact: true }).click();
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    await page.getByRole('navigation', { name: 'Workspace navigation' })
+      .getByRole('button', { name: 'Contribute', exact: true }).click();
   }
-  await expect(page.getByRole('heading', { name: 'What knowledge will this challenge explore?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Create a knowledge challenge' })).toBeVisible();
 }
 
 test('Creator Studio reopens, saves and reloads an existing question-set revision', async ({ page }) => {
