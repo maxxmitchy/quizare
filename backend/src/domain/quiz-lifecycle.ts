@@ -43,8 +43,6 @@ export interface CreateQuizInput {
   tags: string[];
   reviewerId: string;
   reviewerName: string;
-  moderatorId: string;
-  moderatorName: string;
   inviteCode?: string;
   questions: QuizQuestionInput[];
   submitImmediately?: boolean;
@@ -142,9 +140,8 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
   } else if (q.rewardChallenge !== undefined && q.rewardChallenge !== null) {
     return { ok: false, message: "Standard quizzes cannot include reward challenge settings." };
   }
-  if (!validId(q.reviewerId) || !validId(q.moderatorId)) return { ok: false, message: "Independent reviewer and moderator assignments are required." };
-  if (q.reviewerId === q.moderatorId) return { ok: false, message: "Reviewer and moderator must be different people." };
-  if (creatorId && (q.reviewerId === creatorId || q.moderatorId === creatorId)) return { ok: false, message: "Creators cannot appoint themselves as reviewer or moderator." };
+  if (!validId(q.reviewerId)) return { ok: false, message: "An independent reviewer assignment is required." };
+  if (creatorId && q.reviewerId === creatorId) return { ok: false, message: "Creators cannot appoint themselves as reviewer." };
   if (!isRecord(q.prizeSplit) || !isInt(q.prizeSplit.firstPercent, 0, 100) || !isInt(q.prizeSplit.secondPercent, 0, 100) || !isInt(q.prizeSplit.thirdPercent, 0, 100)) return { ok: false, message: "Prize split must use whole percentages." };
   const split = q.prizeSplit.firstPercent + q.prizeSplit.secondPercent + q.prizeSplit.thirdPercent;
   if (split !== 100 || q.prizeSplit.firstPercent < q.prizeSplit.secondPercent || q.prizeSplit.secondPercent < q.prizeSplit.thirdPercent) return { ok: false, message: "Prize split must total 100% and descend from first to third place." };
@@ -223,14 +220,13 @@ export function createQuizDocument(input: CreateQuizInput, creator: { uid: strin
     status: input.submitImmediately ? "SUBMITTED_FOR_REVIEW" : "DRAFT",
     creatorId: creator.uid, creatorName: creator.displayName,
     reviewerId: input.reviewerId, reviewerName: input.reviewerName,
-    moderatorId: input.moderatorId, moderatorName: input.moderatorName,
     startTimeMs: input.startTimeMs, registrationDeadlineMs: deadline,
     durationSeconds, endTimeMs,
     questionTimerSeconds: input.questionTimerSeconds, entryFeeMinor: input.entryFeeMinor,
     currency: input.currency.toUpperCase(), questionCount: questions.length,
     registeredCount: 0, prizeSplit: input.prizeSplit, scoringConfig: input.scoringConfig,
     tags: input.tags.map((tag) => tag.trim()), reviewerApproved: false,
-    moderatorApproved: false, questionFlags: [], createdAtMs: now, updatedAtMs: now,
+    questionFlags: [], createdAtMs: now, updatedAtMs: now,
   };
   const inviteCode = input.visibility === "PRIVATE" ? randomBytes(9).toString("base64url").slice(0, 12).toUpperCase() : undefined;
   return { quiz, questions, inviteCode };
@@ -241,7 +237,4 @@ export function canSubmitQuiz(status: QuizStatus, creatorId: string, actorId: st
 }
 export function canReviewQuiz(status: QuizStatus, reviewerId: string, actorId: string): boolean {
   return reviewerId === actorId && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(status);
-}
-export function canModerateQuiz(status: QuizStatus, moderatorId: string, actorId: string, reviewerApproved: boolean): boolean {
-  return moderatorId === actorId && reviewerApproved && status === "APPROVED";
 }
