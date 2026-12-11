@@ -75,6 +75,18 @@ export const CreatorWorkspace: React.FC = () => {
     return () => window.removeEventListener('popstate', syncTabFromUrl);
   }, []);
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
+
+  // Hydrate the creator's trusted API workspace when this screen mounts. Public
+  // discovery snapshots intentionally omit private/draft records, so relying
+  // only on the public quiz subscription leaves "My challenges" empty.
+  const workspaceRefreshStarted = useRef(false);
+  useEffect(() => {
+    if (!authReady || !currentUser?.uid || workspaceRefreshStarted.current) return;
+    workspaceRefreshStarted.current = true;
+    void refreshMyQuizWorkspace().catch((error: unknown) => {
+      showToast(error instanceof Error ? error.message : 'Your creator workspace could not be loaded. Please refresh.', 'error');
+    });
+  }, [authReady, currentUser?.uid, refreshMyQuizWorkspace, showToast]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-medical');
