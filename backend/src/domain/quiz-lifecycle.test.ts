@@ -215,6 +215,8 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(result.quiz.status, "SUBMITTED_FOR_REVIEW");
     assert.equal(result.quiz.challengeType, "STANDARD");
     assert.equal(result.quiz.rewardChallenge, null);
+    assert.equal("moderatorId" in result.quiz, false);
+    assert.equal("moderatorApproved" in result.quiz, false);
     assert.equal(result.questions.length, 1);
     assert.equal("correctOptionIndex" in result.questions[0]!.publicQuestion, false);
     assert.equal(result.questions[0]!.answerKey.correctOptionIndex, 0);
