@@ -23,6 +23,7 @@ function isPlatformModerator(user: NonNullable<Express.Request["firebaseUser"]>)
 const FINALIZATION_STAGE_PAGE_SIZE = 400;
 const FINALIZATION_COMMIT_PAGE_SIZE = 200;
 const FINALIZATION_MAX_RESULTS = 20_000;
+const REWARD_CANDIDATE_PROMOTION_SCAN_LIMIT = 5_000;
 
 async function fetchQuizCollectionPages(collectionName: string, quizId: string) {
   return collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
@@ -598,12 +599,26 @@ resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next
       const disqualified = disqualifyRewardWinner(claim);
       if (!disqualified) throw Object.assign(new Error("The provisional winner could not be disqualified."), { status: 409, code: "REWARD_DISQUALIFICATION_FAILED" });
       // The claim is always reserved for the earliest accepted, non-disqualified
-      // perfect score after all accepted submissions have been scored. Read only
-      // the next ordinal rather than truncating the candidate history at 450.
-      const nextCandidatePage = await tx.get(
-        claimRef.collection("candidates").orderBy("acceptedOrdinal").startAfter(candidateSnapshot).limit(1),
-      );
-      const nextCandidate = nextCandidatePage.docs[0]?.data() as RewardQualifier | undefined;
+      // perfect score after all accepted submissions have been scored. Walk from
+      // the current ordinal one record at a time; never truncate at 450 candidates.
+      const candidateQuery = claimRef.collection("candidates").orderBy("acceptedOrdinal");
+      let candidateCursor: FirebaseFirestore.DocumentSnapshot = candidateSnapshot;
+      let nextCandidate: RewardQualifier | undefined;
+      let scannedCandidates = 0;
+      while (scannedCandidates < REWARD_CANDIDATE_PROMOTION_SCAN_LIMIT) {
+        const page = await tx.get(candidateQuery.startAfter(candidateCursor).limit(1));
+        const nextDocument = page.docs[0];
+        if (!nextDocument) break;
+        scannedCandidates += 1;
+        candidateCursor = nextDocument;
+        if (nextDocument.data().reviewStatus !== "DISQUALIFIED") {
+          nextCandidate = nextDocument.data() as RewardQualifier;
+          break;
+        }
+      }
+      if (!nextCandidate && scannedCandidates >= REWARD_CANDIDATE_PROMOTION_SCAN_LIMIT) {
+        throw Object.assign(new Error("Reward candidate promotion exceeded the bounded review scan. The claim remains unchanged and requires an operator-assisted continuation."), { status: 409, code: "REWARD_CANDIDATE_SCAN_LIMIT" });
+      }
       const promoted = promoteNextRewardQualifier(disqualified, nextCandidate ? [nextCandidate] : [], [attemptId], now);
       if (!promoted) throw Object.assign(new Error("Unable to reopen the reward claim after disqualification."), { status: 409, code: "REWARD_REOPEN_FAILED" });
       tx.update(resultRef, { completionStatus: "DISQUALIFIED", moderatorDecision: "DISQUALIFIED", moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
