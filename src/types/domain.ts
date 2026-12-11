@@ -152,7 +152,7 @@ export interface QuestionFlag {
   resolved: boolean;
 }
 
-export type QuizCreationInput = Omit<Quiz, 'id' | 'registeredCount' | 'reviewerApproved' | 'moderatorApproved' | 'questionFlags' | 'createdAtMs' | 'updatedAtMs' | 'rewardChallenge'> & {
+export type QuizCreationInput = Omit<Quiz, 'id' | 'registeredCount' | 'reviewerApproved' | 'moderatorApproved' | 'moderatorId' | 'moderatorName' | 'moderationNote' | 'questionFlags' | 'createdAtMs' | 'updatedAtMs' | 'rewardChallenge'> & {
   rewardChallenge?: Pick<RewardChallengeSummary, 'amountMinor' | 'currency' | 'winnerRule' | 'endsAtMs'> | null;
 };
 
