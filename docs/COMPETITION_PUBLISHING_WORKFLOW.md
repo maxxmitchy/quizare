@@ -60,4 +60,4 @@ Older Firestore documents may still contain `moderatorId`, `moderatorName`, `mod
 
 ## Auditability and enforcement
 
-Publishing decisions are enforced by the trusted backend, not by client-side status changes. Reviewer decisions, platform moderation actions, funding verification, and subsequent lifecycle changes remain auditable. The Firestore rules were not changed as part of this workflow update.
+Publishing decisions are enforced by the trusted backend, not by client-side status changes. The domain transition helpers `resolveQuizReviewTransition` and `resolveVerifiedRewardFundingTransition` centralize the standard/reward paths and are covered for reviewer approval, unfunded rewards, verified funding, elapsed registration cutoffs and past start times. Reviewer decisions, platform moderation actions, funding verification, and subsequent lifecycle changes remain auditable. The Firestore rules were not changed as part of this workflow update.
