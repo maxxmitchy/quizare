@@ -1,12 +1,22 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  buildRewardDisputeDocumentId,
   classifyRewardObligation,
   isIndependentDisputeReviewer,
   isValidRewardEvidenceReference,
 } from "./reward-governance.js";
 
 describe("reward governance policies", () => {
+  it("creates distinct dispute identities for separate attempts and a stable identity for retries", () => {
+    const base = { quizId: "quiz_1", submittedBy: "member_1", type: "RESULT" };
+    const first = buildRewardDisputeDocumentId({ ...base, attemptId: "attempt_1" });
+    const second = buildRewardDisputeDocumentId({ ...base, attemptId: "attempt_2" });
+    assert.notEqual(first, second);
+    assert.equal(first, buildRewardDisputeDocumentId({ ...base, attemptId: "attempt_1" }));
+    assert.notEqual(first, buildRewardDisputeDocumentId({ ...base, appealOf: first }));
+  });
+
   it("requires a reviewer independent from the submitter and campaign governance roles", () => {
     const base = { actorId: "admin_2", submittedBy: "member_1", creatorId: "creator_1", moderatorId: "moderator_1", reviewerId: "reviewer_1" };
     assert.equal(isIndependentDisputeReviewer(base), true);
