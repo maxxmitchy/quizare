@@ -586,8 +586,17 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const answerKeysByQuiz = workspace?.answerKeysByQuiz && typeof workspace.answerKeysByQuiz === 'object' && !Array.isArray(workspace.answerKeysByQuiz) ? workspace.answerKeysByQuiz : {};
     const inviteCodesByQuiz = workspace?.inviteCodesByQuiz && typeof workspace.inviteCodesByQuiz === 'object' && !Array.isArray(workspace.inviteCodesByQuiz) ? workspace.inviteCodesByQuiz : {};
     setQuizzes((previous) => {
-      const publicRemote = (Array.isArray(previous) ? previous : []).filter((quiz) => quiz.visibility === 'PUBLIC');
-      const merged = new Map(publicRemote.map((quiz) => [quiz.id, quiz]));
+      const existing = Array.isArray(previous) ? previous : [];
+      // Preserve already-known records assigned to this actor as creator,
+      // reviewer or moderator while adding the authoritative /mine response.
+      // The API may return role assignments for more than one workspace type,
+      // and a creator refresh must not silently erase a moderator's queue.
+      const actorUid = firebaseUser?.uid;
+      const retainedAssignments = existing.filter((quiz) =>
+        quiz.visibility === 'PRIVATE' ||
+        (actorUid !== undefined && [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(actorUid))
+      );
+      const merged = new Map(retainedAssignments.map((quiz) => [quiz.id, quiz]));
       workspaceQuizzes.forEach((quiz) => merged.set(quiz.id, {
         ...quiz,
         ...(inviteCodesByQuiz[quiz.id] ? { inviteCode: inviteCodesByQuiz[quiz.id] } : {}),
