@@ -138,7 +138,7 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       : null;
     const activeAttempts = attempts.filter((item) => item.data().status === "IN_PROGRESS");
     return res.json({
-      quiz: { id: snapshot.id, title: quiz.title, status: quiz.status, moderatorId: quiz.moderatorId, questionCount: quiz.questionCount, currency: quiz.currency, tieBreakerRule: tieRule },
+      quiz: { id: snapshot.id, title: quiz.title, status: quiz.status, questionCount: quiz.questionCount, currency: quiz.currency, tieBreakerRule: tieRule },
       attempts: activeAttempts.map((item) => ({ id: item.id, userId: item.data().userId, status: item.data().status, focusLossCount: Number(item.data().focusLossCount ?? 0), startedAtMs: item.data().startedAtMs, completedAtMs: item.data().completedAtMs })),
       activeAttemptsCount: activeAttempts.length,
       results: resultPage.map((item) => ({ ...item.data(), attemptId: item.id })),
