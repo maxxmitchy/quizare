@@ -39,12 +39,12 @@ async function signIn(email: string, password: string): Promise<string> {
   return body.idToken;
 }
 
-async function createActor(label: string): Promise<Actor> {
+async function createActor(label: string, roles: string[] = []): Promise<Actor> {
   const email = `${label}-${suffix}@example.test`;
   const password = `Quizare-Lifecycle-${suffix}-2026!`;
   const user = await adminAuth.createUser({ email, password, emailVerified: true, displayName: label });
   createdUids.push(user.uid);
-  await adminAuth.setCustomUserClaims(user.uid, { roles: [], admin: false });
+  await adminAuth.setCustomUserClaims(user.uid, { roles, admin: roles.includes("ADMIN") });
   await adminDb.collection("users").doc(user.uid).set({
     uid: user.uid,
     displayName: label,
@@ -123,7 +123,7 @@ after(async () => { await cleanup(); });
 test("complete free competition lifecycle is trusted, role-separated and publishes verified results", async () => {
   const creator = await createActor("lifecycle_creator");
   const reviewer = await createActor("lifecycle_reviewer");
-  const moderator = await createActor("lifecycle_moderator");
+  const moderator = await createActor("lifecycle_moderator", ["MODERATOR"]);
   const participant = await createActor("lifecycle_participant");
   const secondParticipant = await createActor("lifecycle_second_participant");
   const thirdParticipant = await createActor("lifecycle_third_participant");
