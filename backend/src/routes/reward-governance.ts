@@ -1,10 +1,10 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
-import { classifyRewardObligation, isIndependentDisputeReviewer, isValidRewardEvidenceReference } from "../domain/reward-governance.js";
+import { buildRewardDisputeDocumentId, classifyRewardObligation, isIndependentDisputeReviewer, isValidRewardEvidenceReference } from "../domain/reward-governance.js";
 
 export const rewardGovernanceRouter = Router();
 rewardGovernanceRouter.use(["/admin", "/quizzes"], requireAuth, requireVerifiedEmail);
@@ -97,8 +97,9 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
       || parentSnapshot?.data()?.appealSubmittedAt)) {
       return fail(res, 409, "APPEAL_NOT_AVAILABLE", "An appeal is available only to the original participant after a decision, and only once.");
     }
-    const id = createHash("sha256").update(`${quizId}:${uid}:${type}:${appealOf || "initial"}`).digest("hex").slice(0, 48);
-    const disputeRef = adminDb.collection("reward_disputes").doc(`dispute_${id}`);
+    const disputeRef = adminDb.collection("reward_disputes").doc(buildRewardDisputeDocumentId({
+      quizId, submittedBy: uid, type, ...(attemptId ? { attemptId } : {}), ...(appealOf ? { appealOf } : {}),
+    }));
     await adminDb.runTransaction(async (tx) => {
       const existing = await tx.get(disputeRef);
       if (existing.exists) throw Object.assign(new Error("A dispute of this category has already been submitted for this challenge."), { status: 409, code: "DUPLICATE_DISPUTE" });
