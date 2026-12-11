@@ -449,14 +449,15 @@ resultsRouter.post("/quizzes/:quizId/attempts/:attemptId/review", async (req, re
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
     if (!isQuizModerator(quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can review participant results.");
     if (!["COMPLETED", "RESULTS_FINALIZED"].includes(String(quiz.status))) return fail(res, 409, "COMPETITION_NOT_CLOSED", "Close the competition before reviewing results.");
+    const quizRef = adminDb.collection("quizzes").doc(quizId);
     const resultRef = adminDb.collection("quiz_results").doc(attemptId);
     const attemptRef = adminDb.collection("quiz_attempts").doc(attemptId);
     const profileRef = adminDb.collection("users").doc(uid);
     const fairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${attemptId}`);
     const finalizationJobRef = adminDb.collection("result_finalization_jobs").doc(quizId);
     const result = await adminDb.runTransaction(async (tx) => {
-      const [resultSnapshot, attemptSnapshot, profileSnapshot, fairPlaySnapshot, finalizationJob] = await Promise.all([
-        tx.get(resultRef), tx.get(attemptRef), tx.get(profileRef), tx.get(fairPlayRef), tx.get(finalizationJobRef),
+      const [currentQuiz, resultSnapshot, attemptSnapshot, profileSnapshot, fairPlaySnapshot, finalizationJob] = await Promise.all([
+        tx.get(quizRef), tx.get(resultRef), tx.get(attemptRef), tx.get(profileRef), tx.get(fairPlayRef), tx.get(finalizationJobRef),
       ]);
       if (!resultSnapshot.exists || !attemptSnapshot.exists || attemptSnapshot.data()?.quizId !== quizId || resultSnapshot.data()?.quizId !== quizId) {
         throw Object.assign(new Error("Participant result not found for this competition."), { status: 404, code: "RESULT_NOT_FOUND" });
@@ -467,9 +468,13 @@ resultsRouter.post("/quizzes/:quizId/attempts/:attemptId/review", async (req, re
       if (["PREPARING", "READY", "PROCESSING"].includes(String(finalizationJob.data()?.status ?? ""))) {
         throw Object.assign(new Error("Result review is locked while finalization is being prepared or processed."), { status: 409, code: "FINALIZATION_IN_PROGRESS" });
       }
+      if (!currentQuiz.exists || currentQuiz.data()?.status !== "COMPLETED") {
+        throw Object.assign(new Error("Competition state changed before the result review could be recorded."), { status: 409, code: "COMPETITION_STATE_CHANGED" });
+      }
       const status = decision === "CLEARED" ? "VERIFIED" : "DISQUALIFIED";
       tx.update(resultRef, { completionStatus: status, moderatorDecision: decision, moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       tx.update(attemptRef, { status: decision === "CLEARED" ? "VERIFIED" : "DISQUALIFIED", updatedAt: FieldValue.serverTimestamp() });
+      tx.update(quizRef, { resultReviewVersion: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
       if (fairPlaySnapshot.exists) {
         tx.update(fairPlayRef, {
           status: decision === "CLEARED" ? "CLEARED_BY_MODERATOR" : "DISQUALIFIED_BY_MODERATOR",
@@ -617,41 +622,56 @@ resultsRouter.post("/quizzes/:quizId/tie-break", async (req, res, next) => {
     const score = Number(req.body?.score);
     const attemptIds = req.body?.attemptIds;
     const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
-    if (!Number.isFinite(score) || !Array.isArray(attemptIds) || attemptIds.length < 2 || attemptIds.length > 20 || new Set(attemptIds).size !== attemptIds.length || attemptIds.some((id) => typeof id !== "string") || note.length < 8) {
+    if (!Number.isFinite(score) || !Array.isArray(attemptIds) || attemptIds.length < 2 || attemptIds.length > 200
+      || new Set(attemptIds).size !== attemptIds.length || attemptIds.some((id) => typeof id !== "string")
+      || note.length < 8) {
       return fail(res, 400, "INVALID_TIE_BREAK", "Provide the tied participants in final order and a review note of at least 8 characters.");
     }
     const { snapshot, quiz } = await loadQuiz(quizId);
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
     if (!isQuizModerator(quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can resolve standings ties.");
-    if (quiz.status !== "COMPLETED" || quiz.scoringConfig?.tieBreakerRule !== "MODERATOR_REVIEW") return fail(res, 409, "TIE_BREAK_UNAVAILABLE", "This competition is not awaiting a moderator tie-break.");
-    const refs = attemptIds.map((id: string) => adminDb.collection("quiz_results").doc(id));
+    if (quiz.status !== "COMPLETED" || quiz.scoringConfig?.tieBreakerRule !== "MODERATOR_REVIEW") {
+      return fail(res, 409, "TIE_BREAK_UNAVAILABLE", "This competition is not awaiting a moderator tie-break.");
+    }
     const quizRef = adminDb.collection("quizzes").doc(quizId);
+    const expectedReviewVersion = Number(quiz.resultReviewVersion ?? 0);
+    const allResults = await fetchQuizCollectionPages("quiz_results", quizId);
+    const completeTieGroup = allResults
+      .filter((doc) => Number(doc.data().score) === score && doc.data().completionStatus === "VERIFIED")
+      .map((doc) => doc.id)
+      .sort();
+    const suppliedTieGroup = [...attemptIds].sort();
+    if (completeTieGroup.length < 2 || completeTieGroup.length !== suppliedTieGroup.length
+      || completeTieGroup.some((id, index) => id !== suppliedTieGroup[index])) {
+      return fail(res, 409, "TIE_GROUP_MISMATCH", "The supplied participants must include every verified participant tied at this score.");
+    }
+    const refs = attemptIds.map((id: string) => adminDb.collection("quiz_results").doc(id));
     await adminDb.runTransaction(async (tx) => {
-      const allResultsQuery = adminDb.collection("quiz_results").where("quizId", "==", quizId).limit(451);
-      const [currentQuiz, allResults, ...docs] = await Promise.all([
-        tx.get(quizRef),
-        tx.get(allResultsQuery),
-        ...refs.map((ref) => tx.get(ref)),
+      const finalizationJobRef = adminDb.collection("result_finalization_jobs").doc(quizId);
+      const [currentQuiz, finalizationJob, ...docs] = await Promise.all([
+        tx.get(quizRef), tx.get(finalizationJobRef), ...refs.map((ref) => tx.get(ref)),
       ]);
-      if (!currentQuiz.exists || currentQuiz.data()?.status !== "COMPLETED") {
+      if (["PREPARING", "READY", "PROCESSING"].includes(String(finalizationJob.data()?.status ?? ""))) {
+        throw Object.assign(new Error("Tie-break decisions are locked while result finalization is being prepared or processed."), { status: 409, code: "FINALIZATION_IN_PROGRESS" });
+      }
+      if (!currentQuiz.exists || currentQuiz.data()?.status !== "COMPLETED"
+        || currentQuiz.data()?.scoringConfig?.tieBreakerRule !== "MODERATOR_REVIEW") {
         throw Object.assign(new Error("The competition has already been finalized or is no longer accepting tie-break decisions."), { status: 409, code: "RESULTS_LOCKED" });
       }
-      if (allResults.size > 450) {
-        throw Object.assign(new Error("This competition exceeds the safe tie-review limit. Contact operations."), { status: 409, code: "RESULT_LIMIT_REACHED" });
+      if (Number(currentQuiz.data()?.resultReviewVersion ?? 0) !== expectedReviewVersion) {
+        throw Object.assign(new Error("Participant reviews changed while this tie-break was being prepared. Refresh the results and try again."), {
+          status: 409, code: "TIE_BREAK_STATE_CHANGED",
+        });
       }
-      if (docs.some((doc) => !doc.exists || doc.data()?.finalized === true || doc.data()?.quizId !== quizId || Number(doc.data()?.score) !== score || doc.data()?.completionStatus !== "VERIFIED")) {
+      if (docs.some((doc) => !doc.exists || doc.data()?.finalized === true || doc.data()?.quizId !== quizId
+        || Number(doc.data()?.score) !== score || doc.data()?.completionStatus !== "VERIFIED")) {
         throw Object.assign(new Error("The supplied participants are not a valid verified tie group."), { status: 409, code: "TIE_GROUP_MISMATCH" });
       }
-      const completeTieGroup = allResults.docs
-        .filter((doc) => Number(doc.data().score) === score && doc.data().completionStatus === "VERIFIED")
-        .map((doc) => doc.id)
-        .sort();
-      const suppliedTieGroup = [...attemptIds].sort();
-      if (completeTieGroup.length < 2 || completeTieGroup.length !== suppliedTieGroup.length
-        || completeTieGroup.some((id, index) => id !== suppliedTieGroup[index])) {
-        throw Object.assign(new Error("The supplied participants must include every verified participant tied at this score."), { status: 409, code: "TIE_GROUP_MISMATCH" });
-      }
-      refs.forEach((ref, index) => tx.update(ref, { moderatorRank: index + 1, tieBreakNote: note, tieBrokenBy: uid, tieBrokenAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() }));
+      refs.forEach((ref, index) => tx.update(ref, {
+        moderatorRank: index + 1, tieBreakNote: note, tieBrokenBy: uid,
+        tieBrokenAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+      }));
+      tx.update(quizRef, { resultReviewVersion: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
       tx.create(adminDb.collection("audit_logs").doc(), {
         actorId: uid, actorName: String(req.firebaseUser?.name ?? "Competition Moderator"),
         action: "RESULT_TIE_BROKEN", targetId: quizId,
