@@ -42,6 +42,7 @@ export const Navbar: React.FC = () => {
   });
 
   const primaryNavItems = visibleNavItems.filter((item) => ['home', 'discover', 'results', 'dashboard'].includes(item.id));
+  const workspaceNavItems = visibleNavItems.filter((item) => ['create', 'review', 'admin'].includes(item.id));
 
   const handleNav = (view: AppView) => {
     navigate(view);
@@ -112,14 +113,14 @@ export const Navbar: React.FC = () => {
             onClick={() => setMobileOpen((o) => !o)}
             className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}<span className="hidden text-xs font-semibold xl:inline">Workspaces</span>
           </button>
         </div>
       </div>
 
       {mobileOpen && (
         <div className="border-t border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#0F1116]">
-          <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
+          <nav aria-label="Mobile navigation" className="flex flex-col gap-1 xl:hidden">
             {visibleNavItems.map((item) => {
               const isActive = activeView === item.id || (item.id === 'discover' && activeView === 'quiz-details');
               return (
@@ -162,6 +163,18 @@ export const Navbar: React.FC = () => {
               {currentUser ? `Profile · ${currentUser.displayName}` : 'Sign in / Register'}
             </button>
           </nav>
+          <div className="hidden xl:block">
+            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Role-based workspaces</p>
+            {workspaceNavItems.length > 0 ? (
+              <nav aria-label="Workspace navigation" className="grid gap-1 sm:grid-cols-2">
+                {workspaceNavItems.map((item) => {
+                  const isActive = activeView === item.id;
+                  return <button key={item.id} type="button" onClick={() => handleNav(item.id)} aria-current={isActive ? 'page' : undefined}
+                    className={`flex min-h-10 items-center rounded-lg px-3 text-left text-xs font-semibold transition-colors ${isActive ? 'bg-[#E8EEE8] text-[#172D29] dark:bg-white/10 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/5'}`}>{item.label}</button>;
+                })}
+              </nav>
+            ) : <p className="px-3 py-2 text-xs text-neutral-500">No additional workspaces are assigned to this account.</p>}
+          </div>
         </div>
       )}
     </header>
