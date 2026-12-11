@@ -929,9 +929,36 @@ resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
     const { snapshot, quiz } = await loadQuiz(quizId);
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
     if (quiz.status !== "RESULTS_FINALIZED") return fail(res, 409, "RESULTS_NOT_PUBLISHED", "The verified leaderboard has not been published yet.");
-    const board = await adminDb.collection("leaderboards").doc(quizId).get();
+    const boardRef = adminDb.collection("leaderboards").doc(quizId);
+    const board = await boardRef.get();
     if (!board.exists || board.data()?.status !== "FINALIZED") return fail(res, 404, "LEADERBOARD_NOT_FOUND", "Verified leaderboard not found.");
-    return res.json({ leaderboard: board.data()!.entries, participantCount: board.data()!.participantCount, prizePoolMinor: board.data()!.prizePoolMinor, currency: board.data()!.currency, finalizedAt: board.data()!.finalizedAt?.toDate?.().toISOString?.() ?? null });
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? "200"), 10);
+    const pageSize = Number.isFinite(requestedLimit) ? Math.min(200, Math.max(1, requestedLimit)) : 200;
+    const cursor = typeof req.query.cursor === "string" ? req.query.cursor.trim() : "";
+    const summary = board.data()!;
+    let leaderboard: unknown[];
+    let nextCursor: string | null = null;
+    if (Array.isArray(summary.entries)) {
+      const offset = cursor ? Number.parseInt(cursor, 10) : 0;
+      if (!Number.isSafeInteger(offset) || offset < 0) return fail(res, 400, "INVALID_LEADERBOARD_CURSOR", "The leaderboard cursor is invalid.");
+      leaderboard = summary.entries.slice(offset, offset + pageSize);
+      nextCursor = offset + leaderboard.length < summary.entries.length ? String(offset + leaderboard.length) : null;
+    } else {
+      if (cursor && !/^[A-Za-z0-9_-]{1,128}$/.test(cursor)) return fail(res, 400, "INVALID_LEADERBOARD_CURSOR", "The leaderboard cursor is invalid.");
+      let query = boardRef.collection("entries").orderBy(FieldPath.documentId()).limit(pageSize);
+      if (cursor) query = query.startAfter(cursor);
+      const page = await query.get();
+      leaderboard = page.docs.map((item) => item.data());
+      nextCursor = page.size === pageSize ? page.docs[page.docs.length - 1]?.id ?? null : null;
+    }
+    return res.json({
+      leaderboard,
+      participantCount: Number(summary.participantCount ?? 0),
+      prizePoolMinor: Number(summary.prizePoolMinor ?? 0),
+      currency: String(summary.currency ?? quiz.currency ?? "NGN"),
+      finalizedAt: summary.finalizedAt?.toDate?.().toISOString?.() ?? null,
+      nextCursor,
+    });
   } catch (error) { next(error); }
 });
 
