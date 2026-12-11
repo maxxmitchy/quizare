@@ -121,6 +121,8 @@ export const CreatorWorkspace: React.FC = () => {
   const [expandedQuestionIds, setExpandedQuestionIds] = useState<Set<string>>(() => new Set(questions[0] ? [questions[0].id] : []));
   const [questionSearch, setQuestionSearch] = useState('');
   const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [publishing, setPublishing] = useState(false);
+  const publishInFlightRef = useRef(false);
   const [csvImportErrors, setCsvImportErrors] = useState<string[]>([]);
   const [csvImportCount, setCsvImportCount] = useState(0);
   const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
@@ -551,6 +553,7 @@ export const CreatorWorkspace: React.FC = () => {
   };
 
   const handlePublishQuiz = async (submitImmediately: boolean) => {
+    if (publishInFlightRef.current) return;
     if (!currentUser) {
       setAuthModalOpen(true);
       return;
@@ -605,44 +608,53 @@ export const CreatorWorkspace: React.FC = () => {
     }
 
     setFormErrors([]);
-    const result = await createQuizWithQuestions({
-      quiz: {
-        title: title.trim(), description: description.trim(), categoryId: finalCategoryId,
-        categoryName: finalCategoryName, difficulty, visibility,
-        inviteCode: visibility === 'PRIVATE' ? inviteCode : undefined,
-        status: submitImmediately ? 'SUBMITTED_FOR_REVIEW' : 'DRAFT',
-        creatorId: currentUser.uid, creatorName: currentUser.displayName,
-        reviewerId, reviewerName: reviewer?.displayName || 'Independent Reviewer',
-        moderatorId, moderatorName: moderator?.displayName || 'Competition Moderator',
-        startTimeMs, registrationDeadlineMs: deadlineMs, questionTimerSeconds,
-        entryFeeMinor, currency: BRAND_CONFIG.defaultCurrency, questionCount: publicQuestions.length,
-        prizeSplit: effectivePrizeSplit,
-        challengeType,
-        ...(challengeType === 'REWARD' ? { rewardChallenge: {
-          amountMinor: rewardAmountMinor, currency: BRAND_CONFIG.defaultCurrency,
-          endsAtMs: rewardEndsAtMs, winnerRule: 'FIRST_PERFECT_SCORE' as const,
-        } } : {}),
-        scoringConfig: { pointsPerCorrect, negativeMarking: 0, tieBreakerRule: 'FASTEST_TOTAL_TIME' },
-        tags: [finalCategoryName.toLowerCase().split(' ')[0]],
-      },
-      questions: publicQuestions, answerKeys, submitImmediately,
-    });
+    publishInFlightRef.current = true;
+    setPublishing(true);
+    try {
+      const result = await createQuizWithQuestions({
+        quiz: {
+          title: title.trim(), description: description.trim(), categoryId: finalCategoryId,
+          categoryName: finalCategoryName, difficulty, visibility,
+          inviteCode: visibility === 'PRIVATE' ? inviteCode : undefined,
+          status: submitImmediately ? 'SUBMITTED_FOR_REVIEW' : 'DRAFT',
+          creatorId: currentUser.uid, creatorName: currentUser.displayName,
+          reviewerId, reviewerName: reviewer?.displayName || 'Independent Reviewer',
+          moderatorId, moderatorName: moderator?.displayName || 'Competition Moderator',
+          startTimeMs, registrationDeadlineMs: deadlineMs, questionTimerSeconds,
+          entryFeeMinor, currency: BRAND_CONFIG.defaultCurrency, questionCount: publicQuestions.length,
+          prizeSplit: effectivePrizeSplit,
+          challengeType,
+          ...(challengeType === 'REWARD' ? { rewardChallenge: {
+            amountMinor: rewardAmountMinor, currency: BRAND_CONFIG.defaultCurrency,
+            endsAtMs: rewardEndsAtMs, winnerRule: 'FIRST_PERFECT_SCORE' as const,
+          } } : {}),
+          scoringConfig: { pointsPerCorrect, negativeMarking: 0, tieBreakerRule: 'FASTEST_TOTAL_TIME' },
+          tags: [finalCategoryName.toLowerCase().split(' ')[0]],
+        },
+        questions: publicQuestions, answerKeys, submitImmediately,
+      });
 
-    if (result.ok) {
-      showToast(result.message, 'success');
-      changeTab('pipeline');
-      setWizardStep(1);
-      setTitle('');
-      setDescription('');
-      setChallengeType('STANDARD');
-      setRewardAmountNaira('');
-      setQuestions([{
-        id: `q_${Date.now().toString(36)}_1`, prompt: '', options: ['', '', '', ''],
-        correctOptionIndex: 0, explanation: '', sourceReference: '', difficulty: 'INTERMEDIATE',
-        timerSeconds: undefined, categoryTag: 'Core Concepts', includeInPool: true,
-      }]);
-    } else {
-      showToast(result.message, 'error');
+      if (result.ok) {
+        showToast(result.message, 'success');
+        changeTab('pipeline');
+        setWizardStep(1);
+        setTitle('');
+        setDescription('');
+        setChallengeType('STANDARD');
+        setRewardAmountNaira('');
+        setQuestions([{
+          id: `q_${Date.now().toString(36)}_1`, prompt: '', options: ['', '', '', ''],
+          correctOptionIndex: 0, explanation: '', sourceReference: '', difficulty: 'INTERMEDIATE',
+          timerSeconds: undefined, categoryTag: 'Core Concepts', includeInPool: true,
+        }]);
+      } else {
+        showToast(result.message, 'error');
+      }
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to save this challenge. Please retry.', 'error');
+    } finally {
+      publishInFlightRef.current = false;
+      setPublishing(false);
     }
   };
 
@@ -1083,7 +1095,7 @@ export const CreatorWorkspace: React.FC = () => {
                     {questions.some((item) => item.timerSeconds !== undefined) && <div className="mt-2 flex flex-wrap gap-2">{questions.map((item, index) => item.timerSeconds !== undefined ? <button key={item.id} type="button" onClick={() => { setQuestionSearch(''); setExpandedQuestionIds(new Set([item.id])); setWizardStep(3); }} className="rounded-lg border border-[#D9C6AB] bg-[#FBF5EC] px-2.5 py-1.5 text-[11px] font-semibold text-[#704A27] transition hover:bg-[#F3B76B]/20 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">Q{index + 1} · {item.timerSeconds}s</button> : null)}</div>}
                   </div></div>
                 </div>
-                <div className="mt-6 flex flex-col-reverse justify-between gap-3 border-t border-neutral-100 pt-5 dark:border-white/[0.07] sm:flex-row sm:items-center"><button type="button" onClick={previousStep} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/[0.05]"><ArrowLeft className="h-4 w-4" /> Back to people</button><div className="flex flex-col gap-2 sm:flex-row"><button type="button" onClick={() => handlePublishQuiz(false)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Save draft</button><button type="button" onClick={() => handlePublishQuiz(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-5 text-xs font-semibold text-white transition hover:bg-[#294A41] dark:bg-[#F3B76B] dark:text-[#172D29]"><Send className="h-4 w-4" /> Submit for review</button></div></div>
+                <div className="mt-6 flex flex-col-reverse justify-between gap-3 border-t border-neutral-100 pt-5 dark:border-white/[0.07] sm:flex-row sm:items-center"><button type="button" onClick={previousStep} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/[0.05]"><ArrowLeft className="h-4 w-4" /> Back to people</button><div className="flex flex-col gap-2 sm:flex-row"><button type="button" disabled={publishing} onClick={() => handlePublishQuiz(false)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Save draft</button><button type="button" disabled={publishing || finalReviewErrors.length > 0} onClick={() => handlePublishQuiz(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-5 text-xs font-semibold text-white transition hover:bg-[#294A41] dark:bg-[#F3B76B] dark:text-[#172D29]"><Send className="h-4 w-4" /> {publishing ? "Submitting…" : "Submit for review"}</button></div></div>
               </>}
             </section>
           </div>
