@@ -88,12 +88,13 @@ export const QuizDetailsView: React.FC = () => {
   const handleConfirmRegistration = async () => {
     if (registrationSubmitting) return;
     setRegistrationSubmitting(true);
-    const res = await registerForQuiz(quiz.id, inviteCodeInput);
-    setRegistrationSubmitting(false);
-    if (res.ok) {
-      showToast(res.message, 'success');
-    } else {
-      showToast(res.message, 'error');
+    try {
+      const res = await registerForQuiz(quiz.id, inviteCodeInput);
+      showToast(res.message, res.ok ? 'success' : 'error');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to confirm your registration.', 'error');
+    } finally {
+      setRegistrationSubmitting(false);
     }
   };
 
