@@ -712,6 +712,17 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
     const quizRef = adminDb.collection("quizzes").doc(quizId);
     const jobRef = adminDb.collection("result_finalization_jobs").doc(quizId);
     const leaderboardRef = adminDb.collection("leaderboards").doc(quizId);
+    const blockPreparation = async (reasonCode: string, reasonMessage: string) => {
+      await adminDb.runTransaction(async (tx) => {
+        const current = await tx.get(jobRef);
+        if (current.exists && current.data()?.status === "PREPARING" && current.data()?.preparedBy === uid) {
+          tx.update(jobRef, {
+            status: "BLOCKED", blockedReason: reasonCode, blockedMessage: reasonMessage.slice(0, 500),
+            blockedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+          });
+        }
+      });
+    };
     const initial = await loadQuiz(quizId);
     if (!initial.snapshot.exists || !initial.quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
     if (!isQuizModerator(initial.quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed competition moderator can finalize results.");
@@ -754,23 +765,39 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
         fetchQuizCollectionPages("quiz_results", quizId),
         fetchVerifiedTransactions(quizId),
       ]);
-      if (resultDocs.length === 0) return fail(res, 409, "NO_RESULTS", "There are no submitted participant results to finalize.");
+      if (resultDocs.length === 0) {
+        await blockPreparation("NO_RESULTS", "There are no submitted participant results to finalize.");
+        return fail(res, 409, "NO_RESULTS", "There are no submitted participant results to finalize.");
+      }
       if (resultDocs.length > FINALIZATION_MAX_RESULTS || attemptDocs.length > FINALIZATION_MAX_RESULTS || transactionDocs.length > FINALIZATION_MAX_RESULTS) {
-        return fail(res, 409, "RESULT_SET_TOO_LARGE", `This competition exceeds the current supported finalization size of ${FINALIZATION_MAX_RESULTS.toLocaleString()} records. Contact operations for a larger controlled run.`);
+        const message = `This competition exceeds the current supported finalization size of ${FINALIZATION_MAX_RESULTS.toLocaleString()} records. Contact operations for a larger controlled run.`;
+        await blockPreparation("RESULT_SET_TOO_LARGE", message);
+        return fail(res, 409, "RESULT_SET_TOO_LARGE", message);
       }
       const resultIds = new Set(resultDocs.map((item) => item.id));
       const scoredStatuses = new Set(["SUBMITTED", "VERIFIED", "DISQUALIFIED"]);
       const missingAttempts = attemptDocs.filter((item) =>
         scoredStatuses.has(String(item.data().status)) && !resultIds.has(item.id)
       );
-      if (missingAttempts.length) return fail(res, 409, "SUBMITTED_ATTEMPTS_MISSING_RESULTS",
-        `${missingAttempts.length} completed attempt(s) have no scored result record. Reconcile them before publishing standings.`);
+      if (missingAttempts.length) {
+        const message = `${missingAttempts.length} completed attempt(s) have no scored result record. Reconcile them before publishing standings.`;
+        await blockPreparation("SUBMITTED_ATTEMPTS_MISSING_RESULTS", message);
+        return fail(res, 409, "SUBMITTED_ATTEMPTS_MISSING_RESULTS", message);
+      }
       const candidates = resultDocs.map(toCandidate);
       const unresolved = candidates.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus));
-      if (unresolved.length) return fail(res, 409, "RESULTS_AWAITING_REVIEW", `${unresolved.length} participant result(s) still require moderator review.`);
+      if (unresolved.length) {
+        const message = `${unresolved.length} participant result(s) still require moderator review.`;
+        await blockPreparation("RESULTS_AWAITING_REVIEW", message);
+        return fail(res, 409, "RESULTS_AWAITING_REVIEW", message);
+      }
       const tieRule = initial.quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME";
       const unresolvedTies = unresolvedModeratorTies(candidates, tieRule);
-      if (unresolvedTies.length) return fail(res, 409, "TIES_AWAITING_REVIEW", `${unresolvedTies.length} score tie group(s) require an explicit moderator ordering.`);
+      if (unresolvedTies.length) {
+        const message = `${unresolvedTies.length} score tie group(s) require an explicit moderator ordering.`;
+        await blockPreparation("TIES_AWAITING_REVIEW", message);
+        return fail(res, 409, "TIES_AWAITING_REVIEW", message);
+      }
 
       const poolMinor = transactionDocs.reduce((sum, item) => sum + Math.max(0, Number(item.data().netPrizeContributionMinor ?? 0)), 0);
       const standings = buildFinalStandings(candidates, {
@@ -978,7 +1005,30 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
       prizePoolMinor: Number(latestJob.data()?.prizePoolMinor ?? 0),
       message: outcome.complete ? "Verified leaderboard published." : "Finalization batch committed. Continue to publish the leaderboard.",
     });
-  } catch (error) { next(error); }
+  } catch (error) {
+    try {
+      const uid = req.firebaseUser?.uid;
+      const quizId = String(req.params.quizId ?? "");
+      if (uid && quizId) {
+        const jobRef = adminDb.collection("result_finalization_jobs").doc(quizId);
+        await adminDb.runTransaction(async (tx) => {
+          const current = await tx.get(jobRef);
+          if (current.exists && current.data()?.status === "PREPARING" && current.data()?.preparedBy === uid) {
+            tx.update(jobRef, {
+              status: "BLOCKED",
+              blockedReason: "PREPARATION_INTERRUPTED",
+              blockedMessage: "Finalization preparation was interrupted. Retry to rebuild the snapshot safely.",
+              blockedAt: FieldValue.serverTimestamp(),
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+          }
+        });
+      }
+    } catch {
+      // Preserve the original error. Operators can inspect and recover a PREPARING job if the state write also fails.
+    }
+    next(error);
+  }
 });
 
 resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
