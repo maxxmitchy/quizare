@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { validateProfileInput } from "../domain/profile.js";
-import { collectAllQueryPages, normalizeCreatedItems, runIndexedQueryWithFallback } from "../domain/firestore-queries.js";
+import { collectAllQueryPages, isFirestoreIndexUnavailableError, normalizeCreatedItems } from "../domain/firestore-queries.js";
 
 export const meRouter = Router();
 meRouter.use(requireAuth);
@@ -43,26 +43,98 @@ meRouter.get("/", (req, res) => {
 meRouter.get("/activity", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const snapshot = await runIndexedQueryWithFallback(
-      () => adminDb.collection("audit_logs")
-        .where("actorId", "==", uid)
-        .orderBy("createdAt", "desc")
-        .limit(100)
-        .get(),
-      async () => {
-        const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
-          let query = adminDb.collection("audit_logs").where("actorId", "==", uid).limit(500);
-          if (cursor) query = query.startAfter(cursor);
-          const page = await query.get();
-          return {
-            items: page.docs,
-            nextCursor: page.size === 500 ? page.docs[page.docs.length - 1] ?? null : null,
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? "20"), 10);
+    const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 20;
+    const rawCursor = typeof req.query.cursor === "string" ? req.query.cursor : "";
+    let cursor: { mode: "indexed"; seconds: number; nanoseconds: number; id: string } | { mode: "fallback"; offset: number } | null = null;
+    if (rawCursor) {
+      try {
+        const decoded = JSON.parse(Buffer.from(rawCursor, "base64url").toString("utf8")) as Record<string, unknown>;
+        if (decoded.mode === "indexed"
+          && Number.isSafeInteger(decoded.seconds) && Number(decoded.seconds) >= 0
+          && Number.isInteger(decoded.nanoseconds) && Number(decoded.nanoseconds) >= 0 && Number(decoded.nanoseconds) < 1_000_000_000
+          && typeof decoded.id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(decoded.id)) {
+          cursor = {
+            mode: "indexed", seconds: Number(decoded.seconds),
+            nanoseconds: Number(decoded.nanoseconds), id: decoded.id,
           };
-        });
-        return { docs };
-      },
-    );
-    const entries = normalizeCreatedItems(snapshot.docs.map((doc) => {
+        } else if (decoded.mode === "fallback" && Number.isSafeInteger(decoded.offset) && Number(decoded.offset) >= 0 && Number(decoded.offset) <= 100_000) {
+          cursor = { mode: "fallback", offset: Number(decoded.offset) };
+        } else {
+          return res.status(400).json({ error: { code: "INVALID_ACTIVITY_CURSOR", message: "The activity cursor is invalid." } });
+        }
+      } catch {
+        return res.status(400).json({ error: { code: "INVALID_ACTIVITY_CURSOR", message: "The activity cursor is invalid." } });
+      }
+    }
+
+    const encodeCursor = (value: Record<string, unknown>) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    let pageDocs: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+    let nextCursor: string | null = null;
+    let useFallback = cursor?.mode === "fallback";
+
+    if (!useFallback) {
+      try {
+        let query = adminDb.collection("audit_logs")
+          .where("actorId", "==", uid)
+          .orderBy("createdAt", "desc")
+          .orderBy(FieldPath.documentId(), "asc")
+          .limit(pageSize + 1);
+        if (cursor?.mode === "indexed") {
+          query = query.startAfter(new Timestamp(cursor.seconds, cursor.nanoseconds), cursor.id);
+        }
+        const page = await query.get();
+        const visible = page.docs.slice(0, pageSize);
+        pageDocs = visible;
+        if (page.docs.length > pageSize && visible.length > 0) {
+          const last = visible[visible.length - 1]!;
+          const createdAt = last.data().createdAt;
+          if (!createdAt || !Number.isInteger(createdAt.seconds) || !Number.isInteger(createdAt.nanoseconds)) {
+            throw new Error("An activity record is missing its ordering timestamp.");
+          }
+          nextCursor = encodeCursor({
+            mode: "indexed", seconds: createdAt.seconds,
+            nanoseconds: createdAt.nanoseconds, id: last.id,
+          });
+        }
+      } catch (error) {
+        if (!isFirestoreIndexUnavailableError(error)) throw error;
+        useFallback = true;
+      }
+    }
+
+    if (useFallback) {
+      const documents = await collectAllQueryPages(async (after: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+        let query = adminDb.collection("audit_logs")
+          .where("actorId", "==", uid)
+          .orderBy(FieldPath.documentId())
+          .limit(500);
+        if (after) query = query.startAfter(after);
+        const page = await query.get();
+        return {
+          items: page.docs,
+          nextCursor: page.size === 500 ? page.docs[page.docs.length - 1] ?? null : null,
+        };
+      });
+      const sorted = normalizeCreatedItems(documents.map((doc) => ({
+        id: doc.id,
+        createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0,
+        doc,
+      })), documents.length);
+      let offset = 0;
+      if (cursor?.mode === "fallback") offset = cursor.offset;
+      else if (cursor?.mode === "indexed") {
+        const index = sorted.findIndex((item) => item.id === cursor!.id);
+        if (index < 0) return res.status(400).json({ error: { code: "INVALID_ACTIVITY_CURSOR", message: "The activity cursor is no longer valid. Refresh account activity." } });
+        offset = index + 1;
+      }
+      pageDocs = sorted.slice(offset, offset + pageSize).map((item) => item.doc);
+      if (offset + pageDocs.length < sorted.length) {
+        nextCursor = encodeCursor({ mode: "fallback", offset: offset + pageDocs.length });
+      }
+    }
+
+    const entries = pageDocs.map((doc) => {
       const data = doc.data();
       return {
         id: doc.id,
@@ -73,8 +145,8 @@ meRouter.get("/activity", async (req, res, next) => {
         summary: String(data.summary ?? "Account activity recorded."),
         createdAtMs: data.createdAt?.toMillis?.() ?? 0,
       };
-    }), 100);
-    return res.status(200).json({ entries });
+    });
+    return res.status(200).json({ entries, nextCursor });
   } catch (error) { next(error); }
 });
 
