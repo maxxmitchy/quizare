@@ -312,10 +312,30 @@ test('creator and reviewer complete publishing while platform moderation remains
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('SUBMITTED_FOR_REVIEW');
 
-    // Reviewer: independently approve the corrected question set.
+    // Verify the trusted reviewer workspace has the resubmitted revision before
+    // checking the browser UI. This distinguishes a backend assignment defect
+    // from the asynchronous client workspace hydration after a full reload.
+    const reviewerToken = await signInForApi(reviewer);
+    const reviewerWorkspaceResponse = await request.get('/v1/quizzes/mine', {
+      headers: { Authorization: `Bearer ${reviewerToken}` },
+    });
+    expect(reviewerWorkspaceResponse.status(), await reviewerWorkspaceResponse.text()).toBe(200);
+    const reviewerWorkspace = await reviewerWorkspaceResponse.json() as {
+      quizzes?: Array<{ id: string; status: string; reviewerId: string }>;
+    };
+    expect(reviewerWorkspace.quizzes?.find((quiz) => quiz.id === quizIdHolder.value)).toMatchObject({
+      id: quizIdHolder.value,
+      status: 'SUBMITTED_FOR_REVIEW',
+      reviewerId: reviewer.uid,
+    });
+
+    // Reviewer: independently approve the corrected question set. Reload only
+    // after the API confirms assignment, then wait for the async workspace data.
     await reviewerSession.page.reload();
     await navigate(reviewerSession.page, 'Review');
-    await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible();
+    await expect(reviewerSession.page.getByRole('button', { name: 'Reviewer (1)', exact: true }))
+      .toBeVisible({ timeout: 20_000 });
+    await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible({ timeout: 20_000 });
     await reviewerSession.page.getByRole('button', { name: /Approve question set/i }).click();
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('REGISTRATION_OPEN');
