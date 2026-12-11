@@ -597,13 +597,6 @@ resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next
 
       const disqualified = disqualifyRewardWinner(claim);
       if (!disqualified) throw Object.assign(new Error("The provisional winner could not be disqualified."), { status: 409, code: "REWARD_DISQUALIFICATION_FAILED" });
-      tx.update(resultRef, { completionStatus: "DISQUALIFIED", moderatorDecision: "DISQUALIFIED", moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-      tx.update(attemptRef, { status: "DISQUALIFIED", updatedAt: FieldValue.serverTimestamp() });
-      tx.update(candidateRef, { reviewStatus: "DISQUALIFIED", reviewedBy: uid, reviewNote: note, reviewedAt: FieldValue.serverTimestamp() });
-      if (fairPlaySnapshot.exists) tx.update(fairPlayRef, {
-        status: "DISQUALIFIED_BY_MODERATOR", moderatorDecisionNote: note,
-        resolvedBy: uid, resolvedAt: FieldValue.serverTimestamp(),
-      });
       // The claim is always reserved for the earliest accepted, non-disqualified
       // perfect score after all accepted submissions have been scored. Read only
       // the next ordinal rather than truncating the candidate history at 450.
@@ -613,6 +606,13 @@ resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next
       const nextCandidate = nextCandidatePage.docs[0]?.data() as RewardQualifier | undefined;
       const promoted = promoteNextRewardQualifier(disqualified, nextCandidate ? [nextCandidate] : [], [attemptId], now);
       if (!promoted) throw Object.assign(new Error("Unable to reopen the reward claim after disqualification."), { status: 409, code: "REWARD_REOPEN_FAILED" });
+      tx.update(resultRef, { completionStatus: "DISQUALIFIED", moderatorDecision: "DISQUALIFIED", moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      tx.update(attemptRef, { status: "DISQUALIFIED", updatedAt: FieldValue.serverTimestamp() });
+      tx.update(candidateRef, { reviewStatus: "DISQUALIFIED", reviewedBy: uid, reviewNote: note, reviewedAt: FieldValue.serverTimestamp() });
+      if (fairPlaySnapshot.exists) tx.update(fairPlayRef, {
+        status: "DISQUALIFIED_BY_MODERATOR", moderatorDecisionNote: note,
+        resolvedBy: uid, resolvedAt: FieldValue.serverTimestamp(),
+      });
       tx.update(claimRef, { ...promoted, reviewedBy: uid, reviewNote: note, updatedAt: FieldValue.serverTimestamp() });
       const rewardWindowClosed = now > Number(quiz.rewardChallenge?.endsAtMs ?? 0);
       tx.update(quizRef, {
