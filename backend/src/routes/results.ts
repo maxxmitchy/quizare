@@ -186,6 +186,10 @@ resultsRouter.post("/quizzes/:quizId/reconcile-missing-results", async (req, res
     if (!isQuizModerator(quiz, uid, req.firebaseUser!)) {
       return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed competition moderator can reconcile missing results.");
     }
+    const activeFinalization = await adminDb.collection("result_finalization_jobs").doc(quizId).get();
+    if (["PREPARING", "READY", "PROCESSING", "COMPLETE"].includes(String(activeFinalization.data()?.status ?? ""))) {
+      return fail(res, 409, "FINALIZATION_IN_PROGRESS", "Result reconciliation is locked while or after a finalization job is active.");
+    }
     if (quiz.challengeType === "REWARD") {
       return fail(res, 409, "REWARD_RECONCILIATION_SEPARATE", "Reward Challenge scoring must be reconciled through its dedicated accepted-submission and winner workflow.");
     }
@@ -301,9 +305,15 @@ resultsRouter.post("/quizzes/:quizId/reconcile-missing-results", async (req, res
         const profileRef = adminDb.collection("users").doc(candidate.userId);
         const fairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${candidate.attemptId}`);
         const outcome = await adminDb.runTransaction(async (tx) => {
-          const [freshQuiz, freshAttempt, freshResult, freshProfile, fairPlay] = await Promise.all([
-            tx.get(quizRef), tx.get(attemptRef), tx.get(resultRef), tx.get(profileRef), tx.get(fairPlayRef),
+          const finalizationJobRef = adminDb.collection("result_finalization_jobs").doc(quizId);
+          const [freshQuiz, freshAttempt, freshResult, freshProfile, fairPlay, finalizationJob] = await Promise.all([
+            tx.get(quizRef), tx.get(attemptRef), tx.get(resultRef), tx.get(profileRef), tx.get(fairPlayRef), tx.get(finalizationJobRef),
           ]);
+          if (["PREPARING", "READY", "PROCESSING", "COMPLETE"].includes(String(finalizationJob.data()?.status ?? ""))) {
+            throw Object.assign(new Error("Result reconciliation is locked while a finalization job is active."), {
+              status: 409, code: "FINALIZATION_IN_PROGRESS",
+            });
+          }
           if (freshResult.exists) return "DUPLICATE" as const;
           if (!freshQuiz.exists || freshQuiz.data()?.status !== "COMPLETED" || freshQuiz.data()?.challengeType === "REWARD"
             || !freshAttempt.exists || freshAttempt.data()?.quizId !== quizId
@@ -443,13 +453,19 @@ resultsRouter.post("/quizzes/:quizId/attempts/:attemptId/review", async (req, re
     const attemptRef = adminDb.collection("quiz_attempts").doc(attemptId);
     const profileRef = adminDb.collection("users").doc(uid);
     const fairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${attemptId}`);
+    const finalizationJobRef = adminDb.collection("result_finalization_jobs").doc(quizId);
     const result = await adminDb.runTransaction(async (tx) => {
-      const [resultSnapshot, attemptSnapshot, profileSnapshot, fairPlaySnapshot] = await Promise.all([tx.get(resultRef), tx.get(attemptRef), tx.get(profileRef), tx.get(fairPlayRef)]);
+      const [resultSnapshot, attemptSnapshot, profileSnapshot, fairPlaySnapshot, finalizationJob] = await Promise.all([
+        tx.get(resultRef), tx.get(attemptRef), tx.get(profileRef), tx.get(fairPlayRef), tx.get(finalizationJobRef),
+      ]);
       if (!resultSnapshot.exists || !attemptSnapshot.exists || attemptSnapshot.data()?.quizId !== quizId || resultSnapshot.data()?.quizId !== quizId) {
         throw Object.assign(new Error("Participant result not found for this competition."), { status: 404, code: "RESULT_NOT_FOUND" });
       }
       if (quiz.status === "RESULTS_FINALIZED" || resultSnapshot.data()?.finalized === true) {
         throw Object.assign(new Error("Finalized results cannot be changed."), { status: 409, code: "RESULTS_LOCKED" });
+      }
+      if (["PREPARING", "READY", "PROCESSING"].includes(String(finalizationJob.data()?.status ?? ""))) {
+        throw Object.assign(new Error("Result review is locked while finalization is being prepared or processed."), { status: 409, code: "FINALIZATION_IN_PROGRESS" });
       }
       const status = decision === "CLEARED" ? "VERIFIED" : "DISQUALIFIED";
       tx.update(resultRef, { completionStatus: status, moderatorDecision: decision, moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
