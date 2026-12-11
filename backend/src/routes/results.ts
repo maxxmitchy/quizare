@@ -854,7 +854,7 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
           participantCount: standings.length,
           disqualifiedCount,
           prizePoolMinor: poolMinor,
-          currency: String(initial.quiz.currency ?? "NGN"),
+          currency: String(initial.quiz?.currency ?? "NGN"),
           tieBreakerRule: tieRule,
           preparedBy: uid,
           winnerUserId: standings[0]?.userId ?? null,
