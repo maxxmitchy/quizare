@@ -153,8 +153,6 @@ test("complete free competition lifecycle is trusted, role-separated and publish
     tags: ["lifecycle"],
     reviewerId: reviewer.uid,
     reviewerName: "Lifecycle Reviewer",
-    moderatorId: moderator.uid,
-    moderatorName: "Lifecycle Moderator",
     questions: [{
       id: `lifecycle_question_${suffix}`,
       prompt: "Which option represents the correct lifecycle test answer?",
@@ -215,18 +213,14 @@ test("complete free competition lifecycle is trusted, role-separated and publish
     note: "Question accuracy, answer key and source reference verified.",
   });
   assert.equal(reviewed.status, 200);
-  assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "APPROVED");
-
-  const reviewerCannotModerate = await request(app).post(`/v1/quizzes/${quizId}/moderation`)
-    .set(auth(reviewer)).send({ decision: "APPROVED", note: "Reviewer cannot perform moderation." });
-  assert.equal(reviewerCannotModerate.status, 403);
-
-  const moderated = await request(app).post(`/v1/quizzes/${quizId}/moderation`).set(auth(moderator)).send({
-    decision: "APPROVED",
-    note: "Competition configuration and independent review verified.",
-  });
-  assert.equal(moderated.status, 200);
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "REGISTRATION_OPEN");
+
+  const legacySecondApproval = await request(app).post(`/v1/quizzes/${quizId}/moderation`)
+    .set(auth(moderator)).send({ decision: "APPROVED", note: "A second publishing approval is no longer part of the workflow." });
+  assert.equal(legacySecondApproval.status, 400);
+  const publishedQuiz = (await adminDb.collection("quizzes").doc(quizId).get()).data()!;
+  assert.equal(publishedQuiz.status, "REGISTRATION_OPEN");
+  assert.equal("moderatorId" in publishedQuiz, false);
 
   const registration = await request(app).post(`/v1/quizzes/${quizId}/register`).set(auth(participant)).send({});
   assert.equal(registration.status, 201);
@@ -504,7 +498,7 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const actions = new Set(auditSnapshots.flatMap((snapshot) => snapshot.docs.map((doc) => doc.data().action)));
   for (const action of [
     "QUIZ_DRAFT_SAVED", "QUIZ_SUBMITTED_FOR_REVIEW", "REVIEW_APPROVED",
-    "MODERATION_APPROVED", "REGISTRATION_CONFIRMED", "QUIZ_AUTO_STARTED",
+    "REGISTRATION_CONFIRMED", "QUIZ_AUTO_STARTED",
     "COMPETITION_CLOSED", "FAIRPLAY_APPEAL_SUBMITTED", "RESULT_CLEARED",
     "RESULT_DISQUALIFIED", "RESULTS_FINALIZED",
   ]) assert.ok(actions.has(action), `missing audit action: ${action}`);
