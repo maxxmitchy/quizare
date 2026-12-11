@@ -165,6 +165,19 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                 </div>
               )}
 
+              {(workspace.missingResultsCount > 0 || workspace.reviewCapacityExceeded) && (
+                <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900/60 dark:bg-red-950/20">
+                  <p className="text-sm font-semibold text-red-900 dark:text-red-200">
+                    {workspace.reviewCapacityExceeded ? "Result review capacity exceeded" : "Completed submissions need reconciliation"}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-red-800 dark:text-red-300">
+                    {workspace.reviewCapacityExceeded
+                      ? "This competition exceeds the safe result-review batch limit. Operations must reconcile the full participant set before publication."
+                      : `${workspace.missingResultsCount} completed attempt(s) have no matching scored result record. Their submissions must be reconciled before standings can be published.`}
+                  </p>
+                </div>
+              )}
+
               {workspace.fairPlayCases.length > 0 && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
                   <div className="flex items-center gap-2 text-sm font-semibold text-amber-950 dark:text-amber-200"><AlertTriangle className="h-4 w-4" />FairPlay review signals</div>
