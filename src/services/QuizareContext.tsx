@@ -584,11 +584,11 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return answerKeysByQuiz[quizId] ?? [];
   };
 
-  const refreshMyRegistrations = async () => {
+  const refreshMyRegistrations = useCallback(async () => {
     if (!firebaseUser) throw new Error('Sign in to refresh your registrations.');
     const remoteRegistrations = await fetchMyRegistrations();
     setRegistrations(Array.isArray(remoteRegistrations) ? remoteRegistrations : []);
-  };
+  }, [firebaseUser]);
 
   const refreshMyQuizWorkspace = async () => {
     if (!firebaseUser) throw new Error('Sign in to refresh your quiz workspace.');
