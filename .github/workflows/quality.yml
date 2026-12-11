@@ -17,7 +17,7 @@ concurrency:
 jobs:
   frontend:
     name: Frontend, rules and browser-domain checks
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -38,17 +38,19 @@ jobs:
         run: npm run test:rules
       - name: Production build
         env:
-          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
-          VITE_QUIZARE_API_URL: ${{ vars.VITE_QUIZARE_API_URL }}
+          # Non-secret demo values let CI validate the production bundle without
+          # requiring deployment credentials or exposing real Firebase settings.
+          VITE_FIREBASE_API_KEY: ci-build-placeholder-key
+          VITE_FIREBASE_AUTH_DOMAIN: quizare-prod.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: quizare-prod
+          VITE_FIREBASE_STORAGE_BUCKET: quizare-prod.firebasestorage.app
+          VITE_FIREBASE_APP_ID: ci-build-placeholder-app
+          VITE_QUIZARE_API_URL: ''
         run: npm run build
 
   backend:
     name: Trusted API typecheck, tests and build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:
