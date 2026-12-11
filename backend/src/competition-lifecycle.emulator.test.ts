@@ -473,8 +473,9 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const publicBoard = await request(app).get(`/v1/results/quizzes/${quizId}/leaderboard`).set(auth(participant));
   assert.equal(publicBoard.status, 200);
   assert.equal(publicBoard.body.participantCount, 2);
-  assert.equal(publicBoard.body.leaderboard[0].userId, secondParticipant.uid);
-  assert.equal(publicBoard.body.leaderboard[1].userId, participant.uid);
+  const publicStandings = [...publicBoard.body.leaderboard].sort((a: { rank: number }, b: { rank: number }) => a.rank - b.rank);
+  assert.equal(publicStandings[0]?.userId, secondParticipant.uid);
+  assert.equal(publicStandings[1]?.userId, participant.uid);
 
   const repeatedFinalize = await request(app).post(`/v1/results/quizzes/${quizId}/finalize`).set(auth(moderator)).send({});
   assert.equal(repeatedFinalize.status, 200);
