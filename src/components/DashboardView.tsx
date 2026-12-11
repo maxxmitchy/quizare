@@ -44,24 +44,9 @@ export const DashboardView: React.FC = () => {
       if (active) setRegistrationsLoading(false);
     });
     return () => { active = false; };
-  }, [currentUser?.uid, isFirebaseAuthenticated]);
-
-  useEffect(() => {
-    let active = true;
-    if (!currentUser || !isFirebaseAuthenticated) {
-      setRegistrationsLoading(false);
-      setRegistrationsError('');
-      return () => { active = false; };
-    }
-    setRegistrationsLoading(true);
-    setRegistrationsError('');
-    void refreshMyRegistrations().catch((error: unknown) => {
-      if (active) setRegistrationsError(error instanceof Error ? error.message : 'Unable to refresh your registrations.');
-    }).finally(() => {
-      if (active) setRegistrationsLoading(false);
-    });
-    return () => { active = false; };
   }, [currentUser?.uid, isFirebaseAuthenticated, refreshMyRegistrations]);
+
+
 
   useEffect(() => {
     let active = true;
@@ -151,9 +136,6 @@ export const DashboardView: React.FC = () => {
           )}
         </div>
       </div>
-
-      {registrationsLoading && <p role="status" className="text-xs text-neutral-500">Refreshing your registered challenges…</p>}
-      {registrationsError && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-300"><span>Your registration list may be out of date. {registrationsError}</span><button type="button" onClick={() => { setRegistrationsError(''); setRegistrationsLoading(true); void refreshMyRegistrations().catch((error: unknown) => setRegistrationsError(error instanceof Error ? error.message : 'Unable to refresh registrations.')).finally(() => setRegistrationsLoading(false)); }} className="font-semibold underline">Retry</button></div>}
 
       {registrationsLoading && <p role="status" className="text-xs text-neutral-500">Refreshing your registered challenges…</p>}
       {registrationsError && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-300"><span>Your registration list may be out of date. {registrationsError}</span><button type="button" onClick={() => { setRegistrationsError(''); setRegistrationsLoading(true); void refreshMyRegistrations().catch((error: unknown) => setRegistrationsError(error instanceof Error ? error.message : 'Unable to refresh registrations.')).finally(() => setRegistrationsLoading(false)); }} className="font-semibold underline">Retry</button></div>}
