@@ -367,17 +367,12 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
       ...(hasTimerChange ? { questionTimerSeconds: req.body.questionTimerSeconds } : {}),
       durationSeconds, endTimeMs,
       questionSetRevision: nextRevision, questionSetUpdatedAtMs: now,
-      ...(resubmittedForReview ? { status: "SUBMITTED_FOR_REVIEW", reviewerApproved: false, moderatorApproved: false, reviewNote: "", moderationNote: "", questionFlags: [] } : {}),
+      ...(resubmittedForReview ? { status: "SUBMITTED_FOR_REVIEW", reviewerApproved: false, reviewNote: "", questionFlags: [] } : {}),
       updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now,
     });
     if (resubmittedForReview) {
       tx.set(adminDb.collection("quiz_reviews").doc(quizId), {
         id: quizId, quizId, reviewerId: quiz.reviewerId, decision: "IN_PROGRESS", summaryNote: "",
-        questionSetRevision: nextRevision, updatedAt: FieldValue.serverTimestamp(),
-      }, { merge: true });
-      tx.set(adminDb.collection("quiz_moderation").doc(quizId), {
-        id: quizId, quizId, moderatorId: quiz.moderatorId, decision: "RESET_FOR_QUESTION_REVISION",
-        notes: "A new question-set revision requires fresh independent review and moderation.",
         questionSetRevision: nextRevision, updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
     }
@@ -391,17 +386,15 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
     return {
       questionCount: nextIds.length, questionSetRevision: nextRevision, durationSeconds, endTimeMs, resubmittedForReview,
       quizTitle: String(quiz.title ?? "your competition"), reviewerId: String(quiz.reviewerId ?? ""),
-      moderatorId: String(quiz.moderatorId ?? ""),
     };
   });
   if (updateResult.resubmittedForReview) {
     try {
       const recipients = new Map<string, { title: string; body: string }>();
-      const reviewMessage = "A new question-set revision for “" + updateResult.quizTitle + "” is ready. Fresh independent review and moderation are required before registration can reopen.";
+      const reviewMessage = "A new question-set revision for “" + updateResult.quizTitle + "” is ready. Fresh independent review is required before registration can reopen.";
       if (updateResult.reviewerId) recipients.set(updateResult.reviewerId, { title: "Question set needs review", body: reviewMessage });
-      if (updateResult.moderatorId) recipients.set(updateResult.moderatorId, { title: "Question set needs moderation", body: reviewMessage });
       const registrations = await adminDb.collection("quiz_registrations").where("quizId", "==", quizId).get();
-      const participantMessage = "The host updated the question set for “" + updateResult.quizTitle + "”. Your registration remains active while the revised questions go through independent review and moderation.";
+      const participantMessage = "The host updated the question set for “" + updateResult.quizTitle + "”. Your registration remains active while the revised questions go through independent review.";
       for (const registration of registrations.docs) {
         const userId = String(registration.data().userId ?? "");
         if (userId && !recipients.has(userId)) recipients.set(userId, { title: "Competition questions updated", body: participantMessage });
@@ -421,7 +414,7 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
   }
   return res.json({
     message: updateResult.resubmittedForReview
-      ? "Question changes saved. Previous approvals have been cleared, and the revised set has been resubmitted for independent review and moderation."
+      ? "Question changes saved. Previous approvals have been cleared, and the revised set has been resubmitted for independent review."
       : "Question changes saved.",
     questionCount: updateResult.questionCount, questionSetRevision: updateResult.questionSetRevision,
     resubmittedForReview: updateResult.resubmittedForReview,
@@ -545,9 +538,7 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       ...(resubmittedForReview ? {
         status: "SUBMITTED_FOR_REVIEW",
         reviewerApproved: false,
-        moderatorApproved: false,
         reviewNote: "",
-        moderationNote: "",
         questionFlags: [],
       } : {}),
       updatedAt: FieldValue.serverTimestamp(),
@@ -561,15 +552,6 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
         reviewerId: quiz.reviewerId,
         decision: "IN_PROGRESS",
         summaryNote: "",
-        questionSetRevision: nextRevision,
-        updatedAt: FieldValue.serverTimestamp(),
-      }, { merge: true });
-      tx.set(adminDb.collection("quiz_moderation").doc(quizId), {
-        id: quizId,
-        quizId,
-        moderatorId: quiz.moderatorId,
-        decision: "RESET_FOR_QUESTION_REVISION",
-        notes: "A new question-set revision requires fresh independent review and moderation.",
         questionSetRevision: nextRevision,
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
@@ -592,7 +574,6 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       staleAnswerKeyRefs,
       quizTitle: String(quiz.title ?? "your competition"),
       reviewerId: String(quiz.reviewerId ?? ""),
-      moderatorId: String(quiz.moderatorId ?? ""),
     };
   });
 
@@ -615,11 +596,10 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
   if (updateResult.resubmittedForReview) {
     try {
       const recipients = new Map<string, { title: string; body: string }>();
-      const reviewMessage = "A new question-set revision for “" + updateResult.quizTitle + "” is ready. Fresh independent review and moderation are required before registration can reopen.";
+      const reviewMessage = "A new question-set revision for “" + updateResult.quizTitle + "” is ready. Fresh independent review is required before registration can reopen.";
       if (updateResult.reviewerId) recipients.set(updateResult.reviewerId, { title: "Question set needs review", body: reviewMessage });
-      if (updateResult.moderatorId) recipients.set(updateResult.moderatorId, { title: "Question set needs moderation", body: reviewMessage });
       const registrations = await adminDb.collection("quiz_registrations").where("quizId", "==", quizId).get();
-      const participantMessage = "The host updated the question set for “" + updateResult.quizTitle + "”. Your registration remains active while the revised questions go through independent review and moderation.";
+      const participantMessage = "The host updated the question set for “" + updateResult.quizTitle + "”. Your registration remains active while the revised questions go through independent review.";
       for (const registration of registrations.docs) {
         const userId = String(registration.data().userId ?? "");
         if (userId && !recipients.has(userId)) {
@@ -649,7 +629,7 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
 
   return res.json({
     message: updateResult.resubmittedForReview
-      ? "Question set updated. Previous approvals have been cleared, and the revised set has been resubmitted for independent review and moderation."
+      ? "Question set updated. Previous approvals have been cleared, and the revised set has been resubmitted for independent review."
       : "Quiz question set updated.",
     questionCount: updateResult.questionCount,
     questionSetRevision: updateResult.questionSetRevision,
@@ -813,12 +793,13 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
     const registrationDeadlineMs = computeEnforcedRegistrationDeadline(startTimeMs, quiz.registrationDeadlineMs);
     // Standard challenges open registration after independent review.
     // Reward challenges remain gated until full funding is verified.
+    const rewardFundingVerified = quiz.challengeType === "REWARD" && quiz.rewardChallenge?.fundingStatus === "VERIFIED";
     const nextStatus = decision === "CHANGES_REQUESTED" ? "CHANGES_REQUESTED"
-      : quiz.challengeType === "REWARD" ? "APPROVED"
+      : quiz.challengeType === "REWARD" && !rewardFundingVerified ? "APPROVED"
       : registrationDeadlineMs <= nowMs ? "REGISTRATION_CLOSED" : "REGISTRATION_OPEN";
     tx.update(ref, {
       status: nextStatus, reviewerApproved: decision === "APPROVED",
-      ...(quiz.challengeType === "REWARD" ? { "rewardChallenge.status": decision === "APPROVED" ? "AWAITING_FUNDING" : "DRAFT" } : {}),
+      ...(quiz.challengeType === "REWARD" ? { "rewardChallenge.status": decision === "APPROVED" ? (rewardFundingVerified ? "LIVE" : "AWAITING_FUNDING") : "DRAFT" } : {}),
       reviewNote: note, questionFlags: flags, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs,
     });
     tx.set(adminDb.collection("quiz_reviews").doc(ref.id), {
