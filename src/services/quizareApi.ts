@@ -221,7 +221,7 @@ export interface ApiModerationResult {
 
 export interface ApiResultReviewWorkspace {
   quiz: {
-    id: string; title: string; status: QuizStatus; moderatorId: string;
+    id: string; title: string; status: QuizStatus; moderatorId?: string;
     questionCount: number; currency: string; tieBreakerRule: string;
   };
   rewardClaim: {
