@@ -26,6 +26,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [appealNotes, setAppealNotes] = useState<Record<string, string>>({});
   const [disputeType, setDisputeType] = useState<ApiDisputeType>("RESULT");
+  const [selectedDisputeAttemptId, setSelectedDisputeAttemptId] = useState("");
   const [disputeReason, setDisputeReason] = useState("");
   const [disputeEvidence, setDisputeEvidence] = useState("");
   const [tieNotes, setTieNotes] = useState<Record<number, string>>({});
@@ -273,18 +274,27 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                   {quiz?.challengeType === "REWARD" && <><option value="REWARD_WINNER">Winner selection</option><option value="PAYOUT">Reward payout</option><option value="REFUND">Reward refund</option></>}
                   {quiz?.creatorId === currentUser?.uid && <option value="CAMPAIGN">Campaign governance</option>}
                 </select>
+                {(disputeType === "RESULT" || disputeType === "FAIRPLAY") && myResults.length > 0 && (
+                  <label className="block space-y-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                    <span>Related attempt {myResults.length > 1 ? "(choose the attempt)" : ""}</span>
+                    <select value={selectedDisputeAttemptId} onChange={(event) => setSelectedDisputeAttemptId(event.target.value)} className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700">
+                      {myResults.length > 1 && <option value="">Select the attempt this dispute concerns</option>}
+                      {myResults.map((result) => <option key={result.attemptId} value={result.attemptId}>{new Date(result.completedAtMs).toLocaleString()} · {result.score} points · {result.completionStatus.replaceAll("_", " ")}</option>)}
+                    </select>
+                  </label>
+                )}
                 <textarea value={disputeReason} onChange={(event) => setDisputeReason(event.target.value)} rows={4} maxLength={2000} placeholder="Explain what you are disputing and what outcome you are requesting (minimum 20 characters)." className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" />
                 <div>
                   <input value={disputeEvidence} onChange={(event) => setDisputeEvidence(event.target.value)} placeholder="Evidence references, comma-separated (optional; maximum 5)" aria-describedby="dispute-evidence-count" className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" />
                   <p id="dispute-evidence-count" className={"mt-1 text-[10px] " + (disputeEvidenceReferences.length > 5 ? "text-red-600 dark:text-red-300" : "text-neutral-500")}>{disputeEvidenceReferences.length}/5 evidence references{disputeEvidenceReferences.length > 5 ? " · Remove the extras to submit." : ""}</p>
                 </div>
-                <div className="flex justify-end"><button type="button" disabled={busy || disputeReason.trim().length < 20 || disputeEvidenceReferences.length > 5} onClick={() => void perform(async () => {
+                <div className="flex justify-end"><button type="button" disabled={busy || disputeReason.trim().length < 20 || disputeEvidenceReferences.length > 5 || ((disputeType === "RESULT" || disputeType === "FAIRPLAY") && myResults.length > 1 && !selectedDisputeAttemptId)} onClick={() => void perform(async () => {
                   await submitChallengeDispute({
                     quizId: quiz!.id, type: disputeType, reason: disputeReason.trim(),
                     attemptId: myResults[0]?.attemptId,
                     evidenceReferences: disputeEvidenceReferences,
                   });
-                  setDisputeReason(""); setDisputeEvidence("");
+                  setDisputeReason(""); setDisputeEvidence(""); setSelectedDisputeAttemptId("");
                 }, "Your dispute has been recorded for independent review.")} className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Submit dispute</button></div>
               </div>
             </section>
@@ -298,7 +308,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                   <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-neutral-600 dark:text-neutral-300">{item.reason}</p>
                   {item.decision && <div className="mt-3 rounded-lg bg-neutral-50 p-3 text-xs dark:bg-neutral-900"><p className="font-semibold">{item.decision.outcome}</p><p className="mt-1 text-neutral-600 dark:text-neutral-300">{item.decision.note}</p></div>}
                   {item.appealOf && <p className="mt-2 text-[11px] text-neutral-500">Appeal submitted against case {item.appealOf}.</p>}
-                  {item.status === "DECIDED" && !item.appealSubmittedAtMs && !item.appealOf && <div className="mt-3 space-y-2"><textarea value={appealNotes[`dispute:${item.id}`] ?? ""} onChange={(event) => setAppealNotes((previous) => ({ ...previous, [`dispute:${item.id}`]: event.target.value }))} rows={2} maxLength={2000} placeholder="Explain why you are appealing this decision (minimum 20 characters)." className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700" /><button type="button" disabled={busy || (appealNotes[`dispute:${item.id}`] ?? "").trim().length < 20} onClick={() => void perform(() => submitChallengeDispute({ quizId: quiz!.id, type: item.type, reason: appealNotes[`dispute:${item.id}`] ?? "", attemptId: myResults[0]?.attemptId, appealOf: item.id }), "Your appeal has been submitted for independent review.")} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold disabled:opacity-40 dark:border-neutral-700">Appeal this decision</button></div>}
+                  {item.status === "DECIDED" && !item.appealSubmittedAtMs && !item.appealOf && <div className="mt-3 space-y-2"><textarea value={appealNotes[`dispute:${item.id}`] ?? ""} onChange={(event) => setAppealNotes((previous) => ({ ...previous, [`dispute:${item.id}`]: event.target.value }))} rows={2} maxLength={2000} placeholder="Explain why you are appealing this decision (minimum 20 characters)." className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700" /><button type="button" disabled={busy || (appealNotes[`dispute:${item.id}`] ?? "").trim().length < 20} onClick={() => void perform(() => submitChallengeDispute({ quizId: quiz!.id, type: item.type, reason: appealNotes[`dispute:${item.id}`] ?? "", appealOf: item.id }), "Your appeal has been submitted for independent review.")} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold disabled:opacity-40 dark:border-neutral-700">Appeal this decision</button></div>}
                 </article>)}
               </div>
             </section>
