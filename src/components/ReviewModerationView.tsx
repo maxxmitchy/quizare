@@ -398,7 +398,11 @@ export const ReviewModerationView: React.FC = () => {
       {/* Moderator Interface */}
       {workspaceTab === 'moderator' && (
         <section className="space-y-3 sm:space-y-4">
-          {moderationQueue.map((quiz) => (
+          {moderationQueue.length === 0 ? (
+            <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
+              No challenges are currently awaiting moderator action. Refresh this workspace if a newly approved challenge is missing.
+            </div>
+          ) : moderationQueue.map((quiz) => (
             <div
               key={quiz.id}
               className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] space-y-3 sm:p-5 sm:space-y-4"
