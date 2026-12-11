@@ -6,7 +6,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import {
-  calculateQuizDurationSeconds, canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, computeEnforcedRegistrationDeadline, createQuizDocument,
+  calculateQuizDurationSeconds, canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, computeEnforcedRegistrationDeadline, createQuizDocument, resolveQuizReviewTransition,
   validateCreateQuizInput, type ModerationDecision, type ReviewDecision,
 } from "../domain/quiz-lifecycle.js";
 import { MasterQuestionStore } from "../repositories/master-question-store.js";
@@ -788,20 +788,17 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
     const quiz = snap.data()!;
     if (!canReviewQuiz(quiz.status, quiz.reviewerId, user.uid)) throw Object.assign(new Error("Only the appointed independent reviewer can review this quiz."), { status: 403, code: "REVIEW_FORBIDDEN" });
     const nowMs = Date.now();
-    const startTimeMs = Number(quiz.startTimeMs);
-    if (decision === "APPROVED" && (!Number.isFinite(startTimeMs) || startTimeMs <= nowMs)) {
-      throw Object.assign(new Error("The competition start time has passed; it cannot be opened for registration."), { status: 409, code: "COMPETITION_ALREADY_STARTED" });
+    const transition = resolveQuizReviewTransition({
+      decision, challengeType: quiz.challengeType,
+      fundingStatus: quiz.rewardChallenge?.fundingStatus,
+      startTimeMs: quiz.startTimeMs, registrationDeadlineMs: quiz.registrationDeadlineMs, nowMs,
+    });
+    if (!transition.ok) {
+      throw Object.assign(new Error(transition.message), { status: 409, code: "COMPETITION_ALREADY_STARTED" });
     }
-    const registrationDeadlineMs = computeEnforcedRegistrationDeadline(startTimeMs, quiz.registrationDeadlineMs);
-    // Standard challenges open registration after independent review.
-    // Reward challenges remain gated until full funding is verified.
-    const rewardFundingVerified = quiz.challengeType === "REWARD" && quiz.rewardChallenge?.fundingStatus === "VERIFIED";
-    const nextStatus = decision === "CHANGES_REQUESTED" ? "CHANGES_REQUESTED"
-      : quiz.challengeType === "REWARD" && !rewardFundingVerified ? "APPROVED"
-      : registrationDeadlineMs <= nowMs ? "REGISTRATION_CLOSED" : "REGISTRATION_OPEN";
     tx.update(ref, {
-      status: nextStatus, reviewerApproved: decision === "APPROVED",
-      ...(quiz.challengeType === "REWARD" ? { "rewardChallenge.status": decision === "APPROVED" ? (rewardFundingVerified ? "LIVE" : "AWAITING_FUNDING") : "DRAFT" } : {}),
+      status: transition.value.status, reviewerApproved: decision === "APPROVED",
+      ...(transition.value.rewardStatus ? { "rewardChallenge.status": transition.value.rewardStatus } : {}),
       reviewNote: note, questionFlags: flags, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs,
     });
     tx.set(adminDb.collection("quiz_reviews").doc(ref.id), {
