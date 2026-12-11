@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Flag,
   Scale,
-  ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import { formatMinorCurrency } from '../config/brand';
