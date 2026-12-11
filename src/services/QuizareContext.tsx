@@ -34,11 +34,10 @@ import type {
   QuizAnswerKey,
   QuizQuestionPublic,
   QuizRegistration,
-  QuizStatus,
   UserProfile,
   UserRole,
 } from '../types/domain';
-import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitQuizModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
+import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitPlatformModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
 
 export type AppView =
   | 'home'
@@ -99,9 +98,9 @@ interface QuizareContextValue {
     note: string;
     flags: QuestionFlag[];
   }) => Promise<{ ok: boolean; message: string }>;
-  submitModeratorAction: (params: {
+  submitPlatformModerationAction: (params: {
     quizId: string;
-    targetStatus: QuizStatus;
+    decision: 'SUSPENDED' | 'ESCALATED';
     note: string;
   }) => Promise<{ ok: boolean; message: string }>;
   toastMessage: { text: string; tone: 'neutral' | 'success' | 'error' } | null;
@@ -661,18 +660,18 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const submitModeratorAction: QuizareContextValue['submitModeratorAction'] = async ({ quizId, targetStatus, note }) => {
-    if (!firebaseUser || !currentUser) return { ok: false, message: 'Sign in with your QUIZARE account to moderate quizzes.' };
+  const submitPlatformModerationAction: QuizareContextValue['submitPlatformModerationAction'] = async ({ quizId, decision, note }) => {
+    if (!firebaseUser || !currentUser) return { ok: false, message: 'Sign in with a platform moderator account.' };
     if (!quizzes.some((item) => item.id === quizId)) return { ok: false, message: 'Quiz not found.' };
-    const decision = targetStatus === 'SUSPENDED' ? 'SUSPENDED' : targetStatus === 'CHANGES_REQUESTED' ? 'REJECTED' : 'APPROVED';
     try {
-      const result = await submitQuizModeration({ quizId, decision, note });
-      const nextStatus: QuizStatus = decision === 'APPROVED' ? 'REGISTRATION_OPEN' : decision === 'SUSPENDED' ? 'SUSPENDED' : 'CHANGES_REQUESTED';
-      setQuizzes((previous) => (Array.isArray(previous) ? previous : []).map((item) => item.id === quizId ? { ...item, status: nextStatus, moderatorApproved: decision === 'APPROVED', moderationNote: note, updatedAtMs: Date.now() } : item));
-      appendAudit(`MODERATION_${decision}`, quizId, note);
+      const result = await submitPlatformModeration({ quizId, decision, note });
+      setQuizzes((previous) => (Array.isArray(previous) ? previous : []).map((item) => item.id === quizId
+        ? { ...item, ...(decision === 'SUSPENDED' ? { status: 'SUSPENDED' as const } : {}), moderationNote: note, updatedAtMs: Date.now() }
+        : item));
+      appendAudit(`PLATFORM_MODERATION_${decision}`, quizId, note);
       return { ok: true, message: result.message };
     } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : 'Unable to record moderation decision.' };
+      return { ok: false, message: error instanceof Error ? error.message : 'Unable to record platform moderation action.' };
     }
   };
 
@@ -713,7 +712,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         registerForQuiz,
         createQuizWithQuestions,
         submitReviewerAction,
-        submitModeratorAction,
+        submitPlatformModerationAction,
         toastMessage,
         showToast,
       }}
