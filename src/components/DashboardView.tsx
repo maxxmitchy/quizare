@@ -28,8 +28,6 @@ export const DashboardView: React.FC = () => {
   const [progressionError, setProgressionError] = useState('');
   const [registrationsLoading, setRegistrationsLoading] = useState(false);
   const [registrationsError, setRegistrationsError] = useState('');
-  const [registrationsLoading, setRegistrationsLoading] = useState(false);
-  const [registrationsError, setRegistrationsError] = useState('');
 
   useEffect(() => {
     let active = true;
