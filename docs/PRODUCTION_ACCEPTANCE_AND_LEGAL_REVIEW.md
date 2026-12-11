@@ -29,11 +29,11 @@ Live sign-off still requires new account registration, email delivery/link verif
 
 ## 2. Competition lifecycle acceptance
 
-The existing \`backend/src/competition-lifecycle.emulator.test.ts\` exercises independent creator/reviewer/moderator/participant actors, free registration and duplicate prevention, deterministic attempt reconnect, preserved question deadlines, premature-timeout rejection, server-enforced timeout scoring, moderator-only closure, advisory FairPlay appeal, moderator clearance and disqualification, unresolved-tie blocking, complete tie-group ordering, official leaderboard finalization, participant result visibility, idempotent repeat finalization and audit events.
+The existing \`backend/src/competition-lifecycle.emulator.test.ts\` exercises independent creator/reviewer/participant actors plus a separate platform moderator, free registration and duplicate prevention, deterministic attempt reconnect, preserved question deadlines, premature-timeout rejection, server-enforced timeout scoring, moderator-only closure, advisory FairPlay appeal, moderator clearance and disqualification, unresolved-tie blocking, complete tie-group ordering, official leaderboard finalization, participant result visibility, idempotent repeat finalization and audit events.
 
 **Known limitation:** the participant appeal is an explanation submitted while a FairPlay case is pending moderator review. It is not a second-stage appeal against a completed disqualification. The product does not implement an independent post-disqualification appeal workflow. Do not advertise that capability until designed, implemented and tested.
 
-A witnessed production rehearsal with four separate accounts is still required: creator submission/reviewer approval, moderator opening registration, free participant registration, start/answer/reconnect/timeout, FairPlay explanation and decision, disqualification, tie resolution, official result publication and repeat/refresh idempotency. Keep entry fees and real-money payouts disabled.
+A witnessed production rehearsal with four separate accounts is still required: creator submission/reviewer approval opening registration, free participant registration, start/answer/reconnect/timeout, FairPlay explanation and decision, disqualification, tie resolution, official result publication and repeat/refresh idempotency. Keep entry fees and real-money payouts disabled.
 
 ## 3. Backup and restore
 
