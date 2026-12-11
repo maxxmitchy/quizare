@@ -745,25 +745,25 @@ export const CreatorWorkspace: React.FC = () => {
   }
 
   return (
-    <main className="min-h-screen bg-[#F7F7F3] px-4 py-8 text-[#172D29] dark:bg-[#0B100E] dark:text-[#F4F1E9] sm:px-6 lg:py-12">
+    <main className="min-h-screen bg-[#F7F7F3] px-3 py-5 text-[#172D29] dark:bg-[#0B100E] dark:text-[#F4F1E9] sm:px-6 sm:py-7 lg:py-10">
       <div className="mx-auto max-w-[1120px]">
-        <header className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+        <header className="mb-5 flex flex-col justify-between gap-4 sm:mb-7 sm:flex-row sm:items-end">
           <div>
             <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">QUIZARE / CREATOR STUDIO</p>
             <h1 className="mt-2 type-page-title">{editingQuizId ? 'Edit question set' : 'Create a knowledge challenge'}</h1>
             <p className={editingQuizId ? 'mt-2 max-w-xl text-[12px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400' : 'mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400'}>Contribute your knowledge by creating a well-structured challenge. We'll guide you through each step.</p>
           </div>
-          {!editingQuizId && <div className="flex w-fit max-w-full flex-wrap items-center gap-1 rounded-xl border border-neutral-200 bg-white p-1 dark:border-white/10 dark:bg-[#111713]">
-            <button type="button" onClick={() => { setEditingQuizId(null); changeTab('wizard'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
-            <button type="button" onClick={() => { setEditingQuizId(null); changeTab('pipeline'); }} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'pipeline' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>My challenges <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
-            <button type="button" onClick={() => changeTab('store')} className={`rounded-lg px-4 py-2.5 text-xs font-semibold transition ${tab === 'store' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Question Store</button>
+          {!editingQuizId && <div className="grid w-full grid-cols-3 gap-1 rounded-xl border border-neutral-200 bg-white p-1 sm:flex sm:w-fit dark:border-white/10 dark:bg-[#111713]">
+            <button type="button" onClick={() => { setEditingQuizId(null); changeTab('wizard'); }} className={`rounded-lg px-2 py-2.5 text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
+            <button type="button" onClick={() => { setEditingQuizId(null); changeTab('pipeline'); }} className={`rounded-lg px-2 py-2.5 text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'pipeline' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>My challenges <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
+            <button type="button" onClick={() => changeTab('store')} className={`rounded-lg px-2 py-2.5 text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'store' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Question Store</button>
           </div>}
         </header>
 
         {tab === 'store' ? (
           <QuestionBankPanel categories={categories} isModerator={currentUser.roles.some((role) => role === 'MODERATOR' || role === 'ADMIN')} onImport={importBankQuestion} onAddMasterQuestions={addMasterQuestions} masterSelectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} showToast={showToast} />
         ) : tab === 'pipeline' ? (
-          <section className="space-y-3">
+          <section className="space-y-3 sm:space-y-4">
           {fundingNotice && (
             <div role="status" className="mb-5 rounded-2xl border border-[#B7834B]/30 bg-[#F3B76B]/10 p-4 dark:border-[#F3B76B]/20">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -839,7 +839,7 @@ export const CreatorWorkspace: React.FC = () => {
                 <button type="button" onClick={() => changeTab('wizard')} className="mt-5 rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Create your first challenge</button>
               </div>
             ) : myQuizzes.map((quiz) => (
-              <article key={quiz.id} className="flex flex-col justify-between gap-4 rounded-[20px] border border-neutral-200 bg-white p-5 dark:border-white/[0.08] dark:bg-[#111713] sm:flex-row sm:items-center">
+              <article key={quiz.id} className="flex flex-col justify-between gap-3 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#111713] sm:flex-row sm:items-center sm:gap-4 sm:p-5">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400"><span>{quiz.categoryName}</span>{quiz.challengeType === 'REWARD' && <span className="rounded-full bg-[#F3B76B]/20 px-2 py-0.5 text-[#704A27] dark:text-[#F3B76B]">Reward Challenge</span>}<span>·</span><span className="text-[#8A592A] dark:text-[#F3B76B]">{quiz.status.replace(/_/g, ' ')}</span>{quiz.visibility === 'PRIVATE' && <span>· Private</span>}</div>
                   <h2 className="mt-2 max-w-3xl break-words font-display text-base font-semibold leading-snug text-[#172D29] dark:text-white sm:text-lg">{quiz.title}</h2>
@@ -871,18 +871,18 @@ export const CreatorWorkspace: React.FC = () => {
             ))}
           </section>
         ) : (
-          <div className={editingQuizId ? 'grid gap-7 lg:grid-cols-1' : 'grid gap-7 lg:grid-cols-[280px_minmax(0,1fr)]'}>
-            {!editingQuizId && <aside className="h-fit rounded-[22px] border border-neutral-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#111713] lg:sticky lg:top-24">
+          <div className={editingQuizId ? 'grid gap-4 lg:grid-cols-1' : 'grid gap-4 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-6'}>
+            {!editingQuizId && <aside className="h-fit rounded-2xl border border-neutral-200 bg-white p-3 dark:border-white/[0.08] dark:bg-[#111713] sm:p-4 lg:sticky lg:top-24">
               <div className="mb-4 flex items-center justify-between px-2"><span className="type-eyebrow text-neutral-400">Your progress</span><span className="text-[11px] font-semibold tabular-nums text-[#8A592A] dark:text-[#F3B76B]">{wizardStep} of 6</span></div>
               <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="h-full rounded-full bg-[#F3B76B] transition-all" style={{ width: `${wizardStep / 6 * 100}%` }} /></div>
-              <nav aria-label="Challenge creation steps" className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
+              <nav aria-label="Challenge creation steps" className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:gap-1.5 lg:overflow-visible lg:pb-0">
                 {STEPS.map((step) => {
                   const Icon = step.icon;
                   const active = wizardStep === step.id;
                   const complete = wizardStep > step.id;
-                  return <button key={step.id} type="button" aria-current={active ? 'step' : undefined} onClick={() => { if (step.id <= wizardStep) { setWizardStep(step.id); setFormErrors([]); } }} disabled={step.id > wizardStep} className={`flex min-w-[76px] shrink-0 flex-col items-center gap-2 rounded-xl px-2 py-3 text-center transition sm:min-w-[88px] lg:w-full lg:min-w-0 lg:flex-row lg:gap-3 lg:px-3 lg:text-left ${active ? 'bg-[#EAF0EA] dark:bg-[#F3B76B]/10' : step.id > wizardStep ? 'cursor-not-allowed opacity-40' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.04]'}`}>
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${active ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : complete ? 'bg-[#E5F1E8] text-[#39745C] dark:bg-[#39745C]/20 dark:text-[#A8D6B6]' : 'bg-neutral-100 text-neutral-400 dark:bg-white/[0.06]'}`}>{complete ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}</span>
-                    <span className="min-w-0 flex-1"><span className={`block text-xs font-semibold ${active ? 'text-[#172D29] dark:text-[#F3B76B]' : 'text-neutral-700 dark:text-neutral-300'}`}>{step.title}</span><span className="mt-0.5 hidden text-xs text-neutral-400 lg:block">{step.subtitle}</span></span>
+                  return <button key={step.id} type="button" aria-current={active ? 'step' : undefined} onClick={() => { if (step.id <= wizardStep) { setWizardStep(step.id); setFormErrors([]); } }} disabled={step.id > wizardStep} className={`flex min-w-[64px] shrink-0 flex-col items-center gap-1 rounded-xl px-1.5 py-2 text-center transition sm:min-w-[76px] sm:gap-1.5 lg:w-full lg:min-w-0 lg:flex-row lg:gap-3 lg:px-3 lg:py-3 lg:text-left ${active ? 'bg-[#EAF0EA] dark:bg-[#F3B76B]/10' : step.id > wizardStep ? 'cursor-not-allowed opacity-40' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.04]'}`}>
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg sm:h-8 sm:w-8 lg:h-9 lg:w-9 lg:rounded-xl ${active ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : complete ? 'bg-[#E5F1E8] text-[#39745C] dark:bg-[#39745C]/20 dark:text-[#A8D6B6]' : 'bg-neutral-100 text-neutral-400 dark:bg-white/[0.06]'}`}>{complete ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}</span>
+                    <span className="min-w-0 flex-1"><span className={`block text-[10px] font-semibold leading-tight sm:text-[11px] lg:text-xs ${active ? 'text-[#172D29] dark:text-[#F3B76B]' : 'text-neutral-700 dark:text-neutral-300'}`}>{step.title}</span><span className="mt-0.5 hidden text-xs text-neutral-400 lg:block">{step.subtitle}</span></span>
                     {active && <ChevronRight className="hidden h-4 w-4 text-[#9A672F] dark:text-[#F3B76B] lg:block" />}
                   </button>;
                 })}
@@ -890,7 +890,7 @@ export const CreatorWorkspace: React.FC = () => {
               <div className="mt-3 hidden rounded-xl bg-[#F7F7F3] p-3 dark:bg-white/[0.04] lg:block"><div className="flex items-center gap-2 text-[11px] font-semibold text-[#8A592A] dark:text-[#F3B76B]"><Sparkles className="h-3.5 w-3.5" /> BUILT FOR FAIR PLAY</div><p className="mt-2 type-helper text-neutral-500">{challengeType === 'REWARD' ? 'An independent reviewer checks your questions. The reward must also be fully funded and verified before activation.' : 'An independent reviewer checks your questions. A separate moderator oversees the competition before registration opens.'}</p></div>
             </aside>}
 
-            <section className="min-w-0 rounded-[24px] border border-neutral-200 bg-white p-5 shadow-sm shadow-neutral-900/[0.02] dark:border-white/[0.08] dark:bg-[#111713] sm:p-8">
+            <section className="min-w-0 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm shadow-neutral-900/[0.02] dark:border-white/[0.08] dark:bg-[#111713] sm:rounded-[24px] sm:p-6 lg:p-8">
               {formErrors.length > 0 && <div role="alert" aria-live="assertive" className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900/50 dark:bg-red-950/20"><div className="flex items-center gap-2 text-xs font-semibold text-red-700 dark:text-red-300"><AlertCircle className="h-4 w-4" /> {formErrors.length} item{formErrors.length === 1 ? '' : 's'} need your attention</div><p className="mt-1 text-[11px] text-red-600 dark:text-red-300">Select an issue to open the section where you can correct it.</p><ul className="mt-2 space-y-1.5 text-xs text-red-700 dark:text-red-300">{formErrors.map((error, index) => <li key={index}><button type="button" onClick={() => focusValidationError(error)} className="w-full rounded-lg px-2 py-1 text-left underline decoration-red-300 underline-offset-2 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-400 dark:hover:bg-red-900/30">{error} <span aria-hidden="true">↗</span></button></li>)}</ul></div>}
 
               {wizardStep === 1 && <>
