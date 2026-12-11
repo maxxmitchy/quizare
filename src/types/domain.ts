@@ -174,8 +174,9 @@ export interface Quiz {
   creatorName: string;
   reviewerId: string;
   reviewerName: string;
-  moderatorId: string;
-  moderatorName: string;
+  /** Legacy assignment retained only when reading older competition documents. */
+  moderatorId?: string;
+  moderatorName?: string;
   startTimeMs: number;
   registrationDeadlineMs: number;
   /** Fixed total attempt window calculated from the scheduled start and question timers. */
@@ -191,7 +192,8 @@ export interface Quiz {
   scoringConfig: ScoringConfig;
   tags: string[];
   reviewerApproved: boolean;
-  moderatorApproved: boolean;
+  /** Legacy second-stage approval marker; new competitions do not use it. */
+  moderatorApproved?: boolean;
   reviewNote?: string;
   moderationNote?: string;
   questionFlags: QuestionFlag[];
