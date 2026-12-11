@@ -316,8 +316,13 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const inviteCodesByQuiz = workspace?.inviteCodesByQuiz && typeof workspace.inviteCodesByQuiz === 'object' && !Array.isArray(workspace.inviteCodesByQuiz) ? workspace.inviteCodesByQuiz : {};
         const safeEligibleMembers = Array.isArray(eligibleMembers) ? eligibleMembers : [];
         setQuizzes((previous) => {
-          const publicRemote = (Array.isArray(previous) ? previous : []).filter((quiz) => quiz.visibility === 'PUBLIC');
-          const merged = new Map(publicRemote.map((quiz) => [quiz.id, quiz]));
+          const existing = Array.isArray(previous) ? previous : [];
+          const actorUid = firebaseUser.uid;
+          const retainedAssignments = existing.filter((quiz) =>
+            quiz.visibility === 'PRIVATE' ||
+            [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(actorUid)
+          );
+          const merged = new Map(retainedAssignments.map((quiz) => [quiz.id, quiz]));
           workspaceQuizzes.forEach((quiz) => merged.set(quiz.id, {
             ...quiz,
             ...(inviteCodesByQuiz[quiz.id] ? { inviteCode: inviteCodesByQuiz[quiz.id] } : {}),
