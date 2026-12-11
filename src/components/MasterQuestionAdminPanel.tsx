@@ -78,7 +78,11 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
     try {
       const detail = await fetchMasterQuestionAdminDetail(row.id);
       setSelected(detail);
-      if (isAdmin && ((["DRAFT", "CHANGES_REQUESTED"].includes(detail.question.reviewState) && (detail.question.publicationState === "UNPUBLISHED" || (detail.question.publicationState === "PUBLISHED" && detail.question.publishedVersion != null && detail.question.publishedVersion < detail.question.version))) || (startNewRevision && detail.question.reviewState === "APPROVED" && detail.question.publicationState === "PUBLISHED" && detail.question.publishedVersion === detail.question.version))) {
+      if (reviewerOnly) {
+        setReviewNote("");
+        setReviewSelectedOptionIds([]);
+        setTab("review");
+      } else if (isAdmin && ((["DRAFT", "CHANGES_REQUESTED"].includes(detail.question.reviewState) && (detail.question.publicationState === "UNPUBLISHED" || (detail.question.publicationState === "PUBLISHED" && detail.question.publishedVersion != null && detail.question.publishedVersion < detail.question.version))) || (startNewRevision && detail.question.reviewState === "APPROVED" && detail.question.publicationState === "PUBLISHED" && detail.question.publishedVersion === detail.question.version))) {
         setEditingId(row.id);
         setDraft({
           ...detail.version.content, options: detail.version.content.options.map((o) => ({ ...o })),
@@ -88,10 +92,6 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
         setCorrectIds(detail.correctOptionIds ?? []);
         setChangeSummary("Editorial revision");
         setTab("author");
-      } else if (reviewerOnly) {
-        setReviewNote("");
-        setReviewSelectedOptionIds([]);
-        setTab("review");
       } else if (isAdmin) {
         setTab("library");
       }
