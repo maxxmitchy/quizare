@@ -1,4 +1,4 @@
-import { computeEnforcedRegistrationDeadline } from "../domain/quiz-lifecycle.js";
+import { resolveVerifiedRewardFundingTransition } from "../domain/quiz-lifecycle.js";
 import { createHash, randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { FieldValue } from "firebase-admin/firestore";
@@ -315,13 +315,16 @@ rewardFundingRouter.post("/quizzes/:quizId/reward-funding/attempts/:attemptId/ve
           updatedAt: FieldValue.serverTimestamp(),
         }, { merge: true });
         const freshQuizData = freshQuiz.data()!;
-        const startTimeMs = Number(freshQuizData.startTimeMs);
-        const registrationDeadlineMs = computeEnforcedRegistrationDeadline(startTimeMs, freshQuizData.registrationDeadlineMs);
+        const publication = resolveVerifiedRewardFundingTransition({
+          startTimeMs: freshQuizData.startTimeMs,
+          registrationDeadlineMs: freshQuizData.registrationDeadlineMs,
+          nowMs: Date.now(),
+        });
         tx.update(freshQuiz.ref, {
           "rewardChallenge.fundingStatus": "VERIFIED",
-          "rewardChallenge.status": "LIVE",
+          "rewardChallenge.status": publication.rewardStatus,
           "rewardChallenge.fundedAt": FieldValue.serverTimestamp(),
-          status: startTimeMs <= Date.now() || registrationDeadlineMs <= Date.now() ? "REGISTRATION_CLOSED" : "REGISTRATION_OPEN",
+          status: publication.status,
           updatedAt: FieldValue.serverTimestamp(),
         });
       } else if (resolved.status === "RECONCILIATION_REQUIRED") {
