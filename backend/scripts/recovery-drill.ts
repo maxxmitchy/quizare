@@ -18,6 +18,7 @@ const ids = {
   answer: `recovery_${drillId}`,
   fairplay: `fp_recovery_${drillId}`,
   audit: `recovery_${drillId}`,
+  finalizationJob: `recovery_${drillId}`,
 };
 
 if (mode === "seed") {
@@ -47,7 +48,27 @@ if (mode === "seed") {
   });
   batch.set(adminDb.collection("leaderboards").doc(ids.quiz), {
     id: ids.quiz, quizId: ids.quiz, status: "FINALIZED", participantCount: 1,
-    entries: [{ attemptId: ids.attempt, userId: ids.user, rank: 1, score: 10 }],
+    disqualifiedCount: 0, prizePoolMinor: 0, currency: "NGN",
+  });
+  batch.set(adminDb.collection("leaderboards").doc(ids.quiz).collection("entries").doc(ids.attempt), {
+    attemptId: ids.attempt, userId: ids.user, userName: "Synthetic recovery participant",
+    handle: "recovery_drill", rank: 1, score: 10, correctCount: 1,
+    totalQuestions: 1, totalResponseMs: 1000, completedAtMs: 1,
+    completionStatus: "VERIFIED", prizeAllocationMinor: 0,
+  });
+  batch.set(adminDb.collection("result_finalization_jobs").doc(ids.finalizationJob), {
+    quizId: ids.quiz, status: "COMPLETE", entryCount: 1, participantCount: 1,
+    disqualifiedCount: 0, processedCount: 1, lastAttemptId: ids.attempt,
+    prizePoolMinor: 0, currency: "NGN", winnerUserId: ids.user,
+  });
+  batch.set(adminDb.collection("result_finalization_jobs").doc(ids.finalizationJob).collection("entries").doc(ids.attempt), {
+    attemptId: ids.attempt, completionStatus: "VERIFIED",
+    leaderboardEntry: {
+      attemptId: ids.attempt, userId: ids.user, userName: "Synthetic recovery participant",
+      handle: "recovery_drill", rank: 1, score: 10, correctCount: 1,
+      totalQuestions: 1, totalResponseMs: 1000, completedAtMs: 1,
+      completionStatus: "VERIFIED", prizeAllocationMinor: 0,
+    },
   });
   batch.set(adminDb.collection("audit_logs").doc(ids.audit), {
     actorId: ids.user, action: "RESULTS_FINALIZED", targetId: ids.quiz,
@@ -56,7 +77,7 @@ if (mode === "seed") {
   await batch.commit();
   console.log(`SEEDED ${drillId}`);
 } else {
-  const [user, quiz, attempt, answer, result, fairplay, leaderboard, audit] = await Promise.all([
+  const [user, quiz, attempt, answer, result, fairplay, leaderboard, leaderboardEntry, finalizationJob, finalizationEntry, audit] = await Promise.all([
     adminDb.collection("users").doc(ids.user).get(),
     adminDb.collection("quizzes").doc(ids.quiz).get(),
     adminDb.collection("quiz_attempts").doc(ids.attempt).get(),
@@ -64,11 +85,16 @@ if (mode === "seed") {
     adminDb.collection("quiz_results").doc(ids.attempt).get(),
     adminDb.collection("fairplay_cases").doc(ids.fairplay).get(),
     adminDb.collection("leaderboards").doc(ids.quiz).get(),
+    adminDb.collection("leaderboards").doc(ids.quiz).collection("entries").doc(ids.attempt).get(),
+    adminDb.collection("result_finalization_jobs").doc(ids.finalizationJob).get(),
+    adminDb.collection("result_finalization_jobs").doc(ids.finalizationJob).collection("entries").doc(ids.attempt).get(),
     adminDb.collection("audit_logs").doc(ids.audit).get(),
   ]);
   for (const [label, snapshot] of [
     ["user", user], ["quiz", quiz], ["attempt", attempt], ["answer", answer],
-    ["result", result], ["FairPlay case", fairplay], ["leaderboard", leaderboard], ["audit", audit],
+    ["result", result], ["FairPlay case", fairplay], ["leaderboard", leaderboard],
+    ["leaderboard entry", leaderboardEntry], ["finalization job", finalizationJob],
+    ["finalization staging entry", finalizationEntry], ["audit", audit],
   ] as const) assert.equal(snapshot.exists, true, `Missing restored ${label} record.`);
   assert.equal(attempt.data()?.quizId, quiz.id);
   assert.equal(attempt.data()?.userId, user.id);
@@ -78,10 +104,16 @@ if (mode === "seed") {
   assert.equal(result.data()?.userId, user.id);
   assert.equal(result.data()?.finalized, true);
   assert.equal(fairplay.data()?.attemptId, attempt.id);
-  assert.equal(leaderboard.data()?.entries?.[0]?.attemptId, attempt.id);
-  assert.equal(leaderboard.data()?.entries?.[0]?.userId, user.id);
+  assert.equal(leaderboard.data()?.participantCount, 1);
+  assert.equal(leaderboardEntry.data()?.attemptId, attempt.id);
+  assert.equal(leaderboardEntry.data()?.userId, user.id);
+  assert.equal(leaderboardEntry.data()?.rank, 1);
+  assert.equal(finalizationJob.data()?.status, "COMPLETE");
+  assert.equal(finalizationJob.data()?.processedCount, 1);
+  assert.equal(finalizationEntry.data()?.attemptId, attempt.id);
+  assert.equal(finalizationEntry.data()?.leaderboardEntry?.userId, user.id);
   assert.equal(audit.data()?.targetId, quiz.id);
-  console.log(`VERIFIED ${drillId}: 8 documents restored and relationships intact.`);
+  console.log(`VERIFIED ${drillId}: 11 documents restored; chunked leaderboard and finalization job relationships intact.`);
 }
 
 await adminDb.terminate();
