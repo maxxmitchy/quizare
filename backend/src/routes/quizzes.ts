@@ -805,10 +805,21 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
     const quiz = snap.data()!;
     if (!canReviewQuiz(quiz.status, quiz.reviewerId, user.uid)) throw Object.assign(new Error("Only the appointed independent reviewer can review this quiz."), { status: 403, code: "REVIEW_FORBIDDEN" });
+    const nowMs = Date.now();
+    const startTimeMs = Number(quiz.startTimeMs);
+    if (decision === "APPROVED" && (!Number.isFinite(startTimeMs) || startTimeMs <= nowMs)) {
+      throw Object.assign(new Error("The competition start time has passed; it cannot be opened for registration."), { status: 409, code: "COMPETITION_ALREADY_STARTED" });
+    }
+    const registrationDeadlineMs = computeEnforcedRegistrationDeadline(startTimeMs, quiz.registrationDeadlineMs);
+    // Standard challenges open registration after independent review.
+    // Reward challenges remain gated until full funding is verified.
+    const nextStatus = decision === "CHANGES_REQUESTED" ? "CHANGES_REQUESTED"
+      : quiz.challengeType === "REWARD" ? "APPROVED"
+      : registrationDeadlineMs <= nowMs ? "REGISTRATION_CLOSED" : "REGISTRATION_OPEN";
     tx.update(ref, {
-      status: decision, reviewerApproved: decision === "APPROVED",
+      status: nextStatus, reviewerApproved: decision === "APPROVED",
       ...(quiz.challengeType === "REWARD" ? { "rewardChallenge.status": decision === "APPROVED" ? "AWAITING_FUNDING" : "DRAFT" } : {}),
-      reviewNote: note, questionFlags: flags, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now(),
+      reviewNote: note, questionFlags: flags, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs,
     });
     tx.set(adminDb.collection("quiz_reviews").doc(ref.id), {
       id: ref.id, quizId: ref.id, reviewerId: user.uid, decision,
