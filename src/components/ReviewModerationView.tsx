@@ -27,11 +27,11 @@ export const ReviewModerationView: React.FC = () => {
     refreshMyQuizWorkspace,
     getAnswerKeysForAuthorizedActor,
     submitReviewerAction,
-    submitModeratorAction,
+    submitPlatformModerationAction,
     showToast,
   } = useQuizare();
 
-  const [workspaceTab, setWorkspaceTab] = useState<'reviewer' | 'moderator' | 'fairplay'>('reviewer');
+  const [workspaceTab, setWorkspaceTab] = useState<'reviewer' | 'oversight' | 'fairplay'>('reviewer');
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [modNotes, setModNotes] = useState<Record<string, string>>({});
   const [flagReasons, setFlagReasons] = useState<Record<string, string>>({});
@@ -67,8 +67,9 @@ export const ReviewModerationView: React.FC = () => {
     q.reviewerId === currentUser?.uid && ['SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS'].includes(q.status)
   );
 
+  // Platform moderators retain safety and integrity powers, but do not approve routine publication.
   const moderationQueue = quizzes.filter((q) =>
-    (q.moderatorId === currentUser?.uid || isGlobalModerator) && ['APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE', 'COMPLETED'].includes(q.status)
+    isGlobalModerator && ['APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE', 'COMPLETED'].includes(q.status)
   );
   const completedModerationQuizIds = moderationQueue
     .filter((quiz) => ['COMPLETED'].includes(quiz.status))
@@ -155,7 +156,7 @@ export const ReviewModerationView: React.FC = () => {
 
   useEffect(() => {
     if (moderationQueue.length > 0 && !hasReviewerRole && reviewQueue.length === 0) {
-      setWorkspaceTab('moderator');
+      setWorkspaceTab('oversight');
     }
   }, [currentUser?.uid, hasReviewerRole, moderationQueue.length, reviewQueue.length]);
 
@@ -213,14 +214,14 @@ export const ReviewModerationView: React.FC = () => {
             Quality & Integrity Workbench
           </h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-5 text-neutral-500 sm:text-xs dark:text-neutral-400">
-            Separate responsibilities for question quality, challenge oversight and evidence-based FairPlay decisions.
+            Independent question review opens publication. Platform oversight remains responsible for safety actions and evidence-based FairPlay decisions.
           </p>
         </div>
 
         <div className="grid w-full grid-cols-3 gap-1 rounded-xl bg-neutral-100 p-1 sm:flex sm:w-fit sm:self-start dark:bg-neutral-900">
           {[
             { id: 'reviewer', label: `Reviewer (${reviewQueue.length})` },
-            { id: 'moderator', label: `Moderator (${moderationQueue.length})` },
+            { id: 'oversight', label: `Platform oversight (${moderationQueue.length})` },
             { id: 'fairplay', label: `FairPlay (${fairPlayQueue.length})` },
           ].map((t) => (
             <button
@@ -396,11 +397,11 @@ export const ReviewModerationView: React.FC = () => {
       )}
 
       {/* Moderator Interface */}
-      {workspaceTab === 'moderator' && (
+      {workspaceTab === 'oversight' && (
         <section className="space-y-3 sm:space-y-4">
           {moderationQueue.length === 0 ? (
             <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
-              No challenges are currently awaiting moderator action. Refresh this workspace if a newly approved challenge is missing.
+              No active challenges currently require platform oversight. Publication is opened directly by independent reviewer approval.
             </div>
           ) : moderationQueue.map((quiz) => (
             <div
@@ -410,7 +411,7 @@ export const ReviewModerationView: React.FC = () => {
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-xs text-neutral-500">
-                    Host: {quiz.creatorName} · Reviewer: {quiz.reviewerName} ({quiz.reviewerApproved ? 'Approved' : 'Pending'}) · Moderator: {quiz.moderatorName}
+                    Host: {quiz.creatorName} · Reviewer: {quiz.reviewerName}
                   </p>
                   <h2 className="mt-1 font-display text-base font-semibold text-neutral-950 dark:text-white">
                     {quiz.title}
@@ -536,42 +537,26 @@ export const ReviewModerationView: React.FC = () => {
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
-                  aria-label={`Moderator decision note for ${quiz.title}`}
+                  aria-label={`Platform moderation note for ${quiz.title}`}
                   value={modNotes[quiz.id] || ''}
                   onChange={(e) =>
                     setModNotes((prev) => ({ ...prev, [quiz.id]: e.target.value }))
                   }
-                  placeholder="Record the setup, eligibility and conflict-of-interest checks completed..."
+                  placeholder="Document a platform safety or integrity concern before taking action..."
                   className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
                 />
                 {quiz.status === 'APPROVED' && quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.fundingStatus !== 'VERIFIED' && (
                   <p className="self-center text-xs text-amber-700 dark:text-amber-300">Awaiting verified reward funding before registration can open.</p>
                 )}
-                {quiz.status === 'APPROVED' && (quiz.challengeType !== 'REWARD' || quiz.rewardChallenge?.fundingStatus === 'VERIFIED') && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const res = await submitModeratorAction({
-                        quizId: quiz.id,
-                        targetStatus: 'REGISTRATION_OPEN',
-                        note: modNotes[quiz.id] || 'Configuration and 24h cutoff verified.',
-                      });
-                      showToast(res.message, res.ok ? 'success' : 'error');
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 whitespace-nowrap shrink-0"
-                  >
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    Approve & open registration
-                  </button>
-                )}
+
                 {quiz.status !== 'SUSPENDED' && (
                   <button
                     type="button"
                     onClick={async () => {
-                      const res = await submitModeratorAction({
+                      const res = await submitPlatformModerationAction({
                         quizId: quiz.id,
-                        targetStatus: 'SUSPENDED',
-                        note: modNotes[quiz.id] || 'Suspended pending moderator audit.',
+                        decision: 'SUSPENDED',
+                        note: modNotes[quiz.id] || 'Suspended pending platform integrity review.',
                       });
                       showToast(res.message, res.ok ? 'neutral' : 'error');
                     }}
