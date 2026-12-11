@@ -98,7 +98,7 @@ async function openRolePage(
   return { context, page };
 }
 
-test('separate creator, reviewer, moderator and participant browser sessions complete the approval and registration journey', async ({
+test('creator and reviewer complete publishing while platform moderation remains separate', async ({
   browser, request,
 }, testInfo) => {
   test.setTimeout(180_000);
@@ -170,8 +170,6 @@ test('separate creator, reviewer, moderator and participant browser sessions com
         tags: ['role-acceptance'],
         reviewerId: reviewer.uid,
         reviewerName: reviewer.displayName,
-        moderatorId: moderator.uid,
-        moderatorName: moderator.displayName,
         questions: [{
           id: `role_question_${suffix}`,
           prompt: 'Which option is the verified answer for this role acceptance journey?',
