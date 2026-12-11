@@ -318,19 +318,14 @@ test('creator and reviewer complete publishing while platform moderation remains
     await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible();
     await reviewerSession.page.getByRole('button', { name: /Approve question set/i }).click();
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
-      .toBe('APPROVED');
+      .toBe('REGISTRATION_OPEN');
 
-    // Moderator: approve the independently reviewed competition and open registration.
+    // Platform moderator remains available for result integrity and FairPlay, not publication approval.
     const moderatorSession = await openRolePage(browser, moderator, viewport);
     contexts.push(moderatorSession.context);
     await navigate(moderatorSession.page, 'Review');
     await expect(moderatorSession.page.getByRole('heading', { name: 'Quality & Integrity Workbench' })).toBeVisible();
-    await moderatorSession.page.getByRole('button', { name: /Moderator \(/ }).click();
-    await expect(moderatorSession.page.getByRole('heading', { name: title })).toBeVisible();
-    await moderatorSession.page.getByRole('button', { name: /Approve & open registration/i }).click();
-    await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
-      .toBe('REGISTRATION_OPEN');
-
+    await moderatorSession.page.getByRole('button', { name: /Platform oversight \\(/ }).click();
     // Participant: discover the public challenge and register through the UI.
     const participantSession = await openRolePage(browser, participant, viewport);
     contexts.push(participantSession.context);
