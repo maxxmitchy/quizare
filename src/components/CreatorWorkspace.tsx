@@ -1060,7 +1060,7 @@ export const CreatorWorkspace: React.FC = () => {
 
               {wizardStep === 5 && <>
                 <StepHeading eyebrow="05 / Independent review" title="Choose an independent reviewer." description="One independent reviewer checks question accuracy, clarity, sources and fairness before registration opens." />
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid max-w-xl gap-4">
                   <label className={labelClass}><span className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-[#9A672F] dark:text-[#F3B76B]" /> Independent reviewer</span><select className={inputClass} value={reviewerId} onChange={(event) => setReviewerId(event.target.value)}><option value="">Select an independent reviewer</option>{eligibleReviewers.map((user) => <option key={user.uid} value={user.uid}>{user.displayName} (@{user.handle})</option>)}</select><span className="mt-1 block text-[11px] font-normal text-neutral-400">Reviews question accuracy, clarity, and source references.</span></label>
                 </div>
                 <div className="mt-6 rounded-xl border border-[#D9E8DC] bg-[#F1F7F2] p-4 dark:border-[#39745C]/30 dark:bg-[#39745C]/10"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#39745C] dark:text-[#A8D6B6]" /><div><p className="text-xs font-semibold text-[#28553E] dark:text-[#A8D6B6]">Independent approval is required</p><p className="mt-1 text-xs leading-relaxed text-[#557360] dark:text-neutral-400">Your challenge is submitted to its appointed independent reviewer. Approval opens registration for standard challenges; Reward Challenges also require verified funding.</p></div></div></div>
