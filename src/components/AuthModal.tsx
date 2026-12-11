@@ -89,7 +89,7 @@ export const AuthModal: React.FC = () => {
       aria-labelledby="auth-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
     >
-      <div className="relative w-full max-w-lg rounded-xl border border-neutral-200 bg-white p-6 shadow-xl dark:border-neutral-800 dark:bg-[#111318] max-h-[90vh] overflow-y-auto">
+      <div className="relative w-full max-w-md rounded-xl border border-neutral-200 bg-white p-4 shadow-xl sm:p-6 dark:border-neutral-800 dark:bg-[#111318] max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 border-b border-neutral-200 pb-4 dark:border-neutral-800">
           <div>
             <h2 id="auth-modal-title" className="font-display text-lg font-semibold text-neutral-950 dark:text-white">
@@ -285,6 +285,7 @@ export const AuthModal: React.FC = () => {
                 <input
                   id="auth-name"
                   type="text"
+                  autoComplete="name"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -321,6 +322,7 @@ export const AuthModal: React.FC = () => {
               <input
                 id="auth-email"
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -337,6 +339,7 @@ export const AuthModal: React.FC = () => {
                 <input
                   id="auth-password"
                   type="password"
+                  autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                   required
                   minLength={6}
                   value={password}

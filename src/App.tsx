@@ -45,7 +45,7 @@ const QuizareShell: React.FC = () => {
     <div className="min-h-screen flex w-full min-w-0 flex-col overflow-x-clip bg-[#FAFAFB] text-[#0F1115] dark:bg-[#090A0D] dark:text-[#F4F5F7]">
       <Navbar />
 
-      <Suspense fallback={<div className="flex min-h-[55vh] flex-1 items-center justify-center text-sm text-neutral-500 dark:text-neutral-400"><span className="inline-flex items-center gap-3"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />Loading QUIZARE…</span></div>}>
+      <Suspense fallback={<main aria-label="Loading page" className="mx-auto min-h-[55vh] w-full max-w-[1100px] flex-1 space-y-4 px-4 py-8 sm:px-6"><div className="h-5 w-32 animate-pulse rounded bg-neutral-200 dark:bg-neutral-800"/><div className="h-8 w-2/3 max-w-md animate-pulse rounded bg-neutral-200 dark:bg-neutral-800"/><div className="grid gap-3 sm:grid-cols-2"><div className="h-36 animate-pulse rounded-2xl bg-neutral-100 dark:bg-neutral-900"/><div className="h-36 animate-pulse rounded-2xl bg-neutral-100 dark:bg-neutral-900"/></div></main>}>
         <div className="min-w-0 w-full flex-1">
           {phoneCompletionRequired ? (
             <PlayerProfileView />

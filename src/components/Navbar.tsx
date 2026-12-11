@@ -41,6 +41,8 @@ export const Navbar: React.FC = () => {
     return true;
   });
 
+  const primaryNavItems = visibleNavItems.filter((item) => ['home', 'discover', 'results', 'dashboard'].includes(item.id));
+
   const handleNav = (view: AppView) => {
     navigate(view);
     setMobileOpen(false);
@@ -60,7 +62,7 @@ export const Navbar: React.FC = () => {
 
         {/* Zone 2: 5 concise single-line text navigation links */}
         <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-4 text-sm xl:gap-6">
-          {visibleNavItems.map((item) => {
+          {primaryNavItems.map((item) => {
             const isActive =
               activeView === item.id ||
               ((item.id === 'discover' && activeView === 'quiz-details') || (item.id === 'home' && activeView === 'home')) ||
@@ -108,7 +110,7 @@ export const Navbar: React.FC = () => {
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((o) => !o)}
-            className="inline-flex xl:hidden h-11 w-11 items-center justify-center rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -116,7 +118,7 @@ export const Navbar: React.FC = () => {
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#0F1116] xl:hidden">
+        <div className="border-t border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#0F1116]">
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
             {visibleNavItems.map((item) => {
               const isActive = activeView === item.id || (item.id === 'discover' && activeView === 'quiz-details');

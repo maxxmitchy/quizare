@@ -27,6 +27,7 @@ export const QuizDetailsView: React.FC = () => {
     registerForQuiz,
     navigate,
     showToast,
+    setAuthModalOpen,
   } = useQuizare();
 
   const [inviteCodeInput, setInviteCodeInput] = useState('');
@@ -344,11 +345,10 @@ export const QuizDetailsView: React.FC = () => {
                   {!isFirebaseAuthenticated && (
                     <button
                       type="button"
-                      onClick={() => navigate('live-arena', quiz.id)}
-                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-neutral-200 px-4 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-900"
+                      onClick={() => setAuthModalOpen(true)}
+                      className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-neutral-200 px-4 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-900"
                     >
-                      <Play className="h-3.5 w-3.5" />
-                      Preview challenge
+                      Sign in to register
                     </button>
                   )}
                 </>

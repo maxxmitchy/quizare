@@ -6,7 +6,7 @@ import { useQuizare } from '../services/QuizareContext';
 import { formatMinorCurrency } from '../config/brand';
 import type { DifficultyLevel, Quiz } from '../types/domain';
 
-type StatusFilter = 'ALL' | 'REGISTRATION_OPEN' | 'CLOSING_SOON' | 'LIVE' | 'RESULTS_FINALIZED' | 'REWARD_PENDING';
+type StatusFilter = 'ALL' | 'REGISTRATION_OPEN' | 'LIVE' | 'RESULTS_FINALIZED';
 
 const formatRemaining = (target: number, now: number) => {
   const remaining = target - now;
@@ -101,19 +101,18 @@ const FilterChip: React.FC<{ active: boolean; children: React.ReactNode; onClick
 );
 
 export const DiscoveryView: React.FC = () => {
-  const { quizzes, categories, registrations, currentUser, navigate } = useQuizare();
+  const { quizzes, categories, registrations, currentUser, navigate, quizDiscoveryStatus, setAuthModalOpen } = useQuizare();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(() => new URLSearchParams(window.location.search).get('category') || 'ALL');
   const [difficulty, setDifficulty] = useState<'ALL' | DifficultyLevel>('ALL');
-  const [fee, setFee] = useState<'ALL' | 'FREE' | 'PAID'>('ALL');
   const [status, setStatus] = useState<StatusFilter>('ALL');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const now = Date.now();
 
   const allPublicQuizzes = useMemo(() => quizzes.filter((quiz) =>
     quiz.visibility === 'PUBLIC' && (
-      ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE', 'COMPLETED', 'RESULTS_FINALIZED'].includes(quiz.status) ||
-      (quiz.status === 'APPROVED' && isRewardFundingPending(quiz))
+      ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE', 'COMPLETED', 'RESULTS_FINALIZED'].includes(quiz.status) &&
+      !isRewardFundingPending(quiz)
     )
   ), [quizzes]);
 
@@ -124,21 +123,14 @@ export const DiscoveryView: React.FC = () => {
   const filteredQuizzes = useMemo(() => allPublicQuizzes.filter((quiz) => {
     if (category !== 'ALL' && quiz.categoryId !== category) return false;
     if (difficulty !== 'ALL' && quiz.difficulty !== difficulty) return false;
-    if (fee === 'FREE' && quiz.entryFeeMinor > 0) return false;
-    if (fee === 'PAID' && quiz.entryFeeMinor === 0) return false;
     if (status === 'REGISTRATION_OPEN' && quiz.status !== 'REGISTRATION_OPEN') return false;
     if (status === 'LIVE' && quiz.status !== 'LIVE') return false;
     if (status === 'RESULTS_FINALIZED' && !['COMPLETED', 'RESULTS_FINALIZED'].includes(quiz.status)) return false;
-    if (status === 'REWARD_PENDING' && !isRewardFundingPending(quiz)) return false;
-    if (status === 'CLOSING_SOON') {
-      const remaining = quiz.registrationDeadlineMs - now;
-      if (quiz.status !== 'REGISTRATION_OPEN' || remaining <= 0 || remaining > 86_400_000) return false;
-    }
     const needle = search.trim().toLowerCase();
     return !needle || `${quiz.title} ${quiz.description} ${quiz.categoryName} ${quiz.creatorName} ${quiz.tags.join(' ')}`.toLowerCase().includes(needle);
   }), [allPublicQuizzes, category, difficulty, fee, status, search, now]);
 
-  const hasActiveFilters = Boolean(search.trim()) || category !== 'ALL' || difficulty !== 'ALL' || fee !== 'ALL' || status !== 'ALL';
+  const hasActiveFilters = Boolean(search.trim()) || category !== 'ALL' || difficulty !== 'ALL' || status !== 'ALL';
   const visibleQuizzes = !hasActiveFilters && featured
     ? filteredQuizzes.filter((quiz) => quiz.id !== featured.id)
     : filteredQuizzes;
@@ -166,7 +158,6 @@ export const DiscoveryView: React.FC = () => {
     setSearch('');
     selectCategory('ALL');
     setDifficulty('ALL');
-    setFee('ALL');
     setStatus('ALL');
     setFiltersOpen(false);
   };
@@ -174,10 +165,8 @@ export const DiscoveryView: React.FC = () => {
   const statusTabs: { value: StatusFilter; label: string }[] = [
     { value: 'ALL', label: 'All challenges' },
     { value: 'REGISTRATION_OPEN', label: 'Open' },
-    { value: 'CLOSING_SOON', label: 'Closing soon' },
     { value: 'LIVE', label: 'Live now' },
     { value: 'RESULTS_FINALIZED', label: 'Completed' },
-    { value: 'REWARD_PENDING', label: 'Reward funding pending' },
   ];
 
   return (
@@ -189,11 +178,11 @@ export const DiscoveryView: React.FC = () => {
             <h1 className="mt-2 type-page-title">Find a knowledge challenge.</h1>
             <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400 sm:text-sm">Explore professional knowledge challenges and find opportunities to take part.</p>
           </div>
-          <button type="button" onClick={() => navigate('create')} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-bold text-white shadow-lg shadow-[#172D29]/10 transition hover:bg-[#29483F] dark:bg-[#F3B76B] dark:text-[#172D29]"><Sparkles className="h-4 w-4" />Create challenge</button>
+          <button type="button" onClick={() => currentUser ? navigate('create') : setAuthModalOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-bold text-white shadow-lg shadow-[#172D29]/10 transition hover:bg-[#29483F] dark:bg-[#F3B76B] dark:text-[#172D29]"><Sparkles className="h-4 w-4" />{currentUser ? 'Create challenge' : 'Sign in to create'}</button>
         </header>
 
         {featured ? (
-          <section className="relative isolate overflow-hidden rounded-[23px] bg-[#172D29] p-5 text-white shadow-xl shadow-[#172D29]/10 dark:bg-[#17342B] sm:p-7 lg:p-8">
+          <section className="relative isolate overflow-hidden rounded-[20px] bg-[#172D29] p-4 text-white shadow-lg shadow-[#172D29]/10 dark:bg-[#17342B] sm:p-6 lg:p-7">
             <div className="absolute inset-0 -z-20 opacity-35"><QuizArtwork quiz={featured} /></div>
             <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#10211C] via-[#10211C]/95 to-[#10211C]/45" />
             <div className="absolute -right-20 -top-36 -z-10 h-[390px] w-[390px] rounded-full border border-white/10 shadow-[0_0_0_35px_rgba(255,255,255,0.025),0_0_0_70px_rgba(255,255,255,0.02)]" />
@@ -204,8 +193,8 @@ export const DiscoveryView: React.FC = () => {
                   {featured.reviewerApproved && featured.moderatorApproved && <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white/85">Reviewed challenge</span>}
                   <span className="text-[11px] font-semibold text-white/55">Featured knowledge challenge</span>
                 </div>
-                <p className="mt-5 type-eyebrow text-[#F3B76B]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p>
-                <h2 className="mt-2 max-w-2xl font-display text-[21px] font-semibold leading-[1.2] tracking-tight text-white sm:text-2xl">{featured.title}</h2>
+                <p className="mt-3 type-eyebrow text-[#F3B76B]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p>
+                <h2 className="mt-2 max-w-2xl font-display text-lg font-semibold leading-[1.25] tracking-tight text-white sm:text-xl">{featured.title}</h2>
                 {featured.description && <p className="mt-3 line-clamp-2 max-w-2xl text-xs leading-5 text-white/70 sm:text-sm">{featured.description}</p>}
                 <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3">
                   <div><p className="text-[11px] uppercase tracking-wider text-white/50">Questions</p><p className="mt-0.5 text-sm font-bold">{featured.questionCount}</p></div>
@@ -213,7 +202,7 @@ export const DiscoveryView: React.FC = () => {
                   <div><p className="text-[11px] uppercase tracking-wider text-white/50">Participants</p><p className="mt-0.5 text-sm font-bold">{featured.registeredCount.toLocaleString()}</p></div>
                   <div><p className="text-[11px] uppercase tracking-wider text-white/50">Entry status</p><p className="mt-0.5 text-sm font-bold">{featured.entryFeeMinor > 0 ? 'Paid entry unavailable' : 'Free participation'}</p></div>
                 </div>
-                <button type="button" onClick={() => navigate('quiz-details', featured.id)} className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#F3B76B] px-4 py-3 text-xs font-bold text-[#172D29] transition hover:bg-[#F7C987]">View challenge <ArrowRight className="h-4 w-4" /></button>
+                <button type="button" onClick={() => navigate('quiz-details', featured.id)} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#F3B76B] px-4 py-3 text-xs font-bold text-[#172D29] transition hover:bg-[#F7C987]">View challenge <ArrowRight className="h-4 w-4" /></button>
               </div>
               <div className="relative hidden h-[190px] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-white/[0.045] lg:flex">
                 <div className="absolute h-40 w-40 rounded-full border border-[#F3B76B]/35" />
@@ -223,6 +212,8 @@ export const DiscoveryView: React.FC = () => {
               </div>
             </div>
           </section>
+        ) : quizDiscoveryStatus === 'loading' ? (
+          <section aria-label="Loading featured challenge" className="animate-pulse rounded-[20px] bg-[#172D29] p-5 text-white dark:bg-[#17342B]"><div className="h-3 w-28 rounded bg-white/15"/><div className="mt-4 h-5 w-2/3 rounded bg-white/15"/><div className="mt-3 h-3 w-1/2 rounded bg-white/10"/></section>
         ) : (
           <section className="relative overflow-hidden rounded-[22px] bg-[#172D29] px-5 py-6 text-white sm:px-7 sm:py-7">
             <div className="absolute -right-12 -top-24 h-64 w-64 rounded-full border border-white/10" />
@@ -243,18 +234,17 @@ export const DiscoveryView: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
             {statusTabs.map((tab) => <FilterChip key={tab.value} active={status === tab.value} onClick={() => setStatus(tab.value)}>{tab.label}</FilterChip>)}
           </div>
 
-          <div className="flex flex-wrap gap-1.5 border-b border-[#172D29]/10 pb-4 dark:border-white/10">
+          <div className="-mx-4 flex flex-nowrap gap-1.5 overflow-x-auto border-b border-[#172D29]/10 px-4 pb-3 dark:border-white/10 sm:mx-0 sm:flex-wrap sm:px-0">
             <button type="button" onClick={() => selectCategory('ALL')} aria-pressed={category === 'ALL'} className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (category === 'ALL' ? 'bg-[#E5EDE8] text-[#172D29] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]' : 'text-neutral-500 hover:bg-white dark:hover:bg-white/5')}>All disciplines</button>
             {approvedCategories.map((item) => <button key={item.id} type="button" onClick={() => selectCategory(item.id)} aria-pressed={category === item.id} className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (category === item.id ? 'bg-[#E5EDE8] text-[#172D29] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]' : 'text-neutral-500 hover:bg-white dark:hover:bg-white/5')}>{item.name}</button>)}
           </div>
 
           {filtersOpen && <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713]">
             <label className="min-w-[180px] flex-1 type-field-label text-neutral-500">Difficulty<select value={difficulty} onChange={(event) => setDifficulty(event.target.value as typeof difficulty)} className="mt-1.5 h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs text-[#172D29] outline-none dark:border-white/10 dark:bg-[#0B100E] dark:text-white"><option value="ALL">All levels</option><option value="FOUNDATIONAL">Foundational</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option><option value="EXPERT">Expert</option></select></label>
-            <label className="min-w-[180px] flex-1 text-[11px] font-bold text-neutral-500">Entry configuration<select value={fee} onChange={(event) => setFee(event.target.value as typeof fee)} className="mt-1.5 h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs text-[#172D29] outline-none dark:border-white/10 dark:bg-[#0B100E] dark:text-white"><option value="ALL">All configurations</option><option value="FREE">Free participation</option><option value="PAID">Paid entry configured (unavailable)</option></select></label>
             <button type="button" onClick={resetFilters} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-[11px] font-bold text-[#9A672F] hover:bg-[#F3B76B]/10 dark:text-[#F3B76B]"><X className="h-3.5 w-3.5" />Reset filters</button>
           </div>}
 
@@ -263,7 +253,11 @@ export const DiscoveryView: React.FC = () => {
             <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Sorted by relevance</span>
           </div>
 
-          {visibleQuizzes.length > 0 ? (
+          {quizDiscoveryStatus === 'loading' ? (
+            <div aria-label="Loading challenges" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <div key={index} className="animate-pulse overflow-hidden rounded-[18px] border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713]"><div className="h-28 rounded-xl bg-neutral-100 dark:bg-white/5"/><div className="mt-4 h-3 w-1/3 rounded bg-neutral-100 dark:bg-white/5"/><div className="mt-3 h-4 w-4/5 rounded bg-neutral-100 dark:bg-white/5"/><div className="mt-2 h-3 w-full rounded bg-neutral-100 dark:bg-white/5"/></div>)}</div>
+          ) : quizDiscoveryStatus === 'error' ? (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-200"><p className="font-semibold">Challenges could not be loaded.</p><p className="mt-1 text-xs">Check your connection and reload to try again.</p><button type="button" onClick={() => window.location.reload()} className="mt-3 rounded-lg border border-current/20 px-3 py-2 text-xs font-semibold">Reload challenges</button></div>
+          ) : visibleQuizzes.length > 0 ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {visibleQuizzes.map((quiz) => <ChallengeCard key={quiz.id} quiz={quiz} now={now} onOpen={() => navigate('quiz-details', quiz.id)} />)}
             </div>
@@ -271,7 +265,7 @@ export const DiscoveryView: React.FC = () => {
             <div className="relative overflow-hidden rounded-[20px] border border-dashed border-[#172D29]/20 bg-white px-5 py-12 text-center dark:border-white/15 dark:bg-[#111713] sm:py-16">
               <div className="absolute -right-12 -top-16 h-48 w-48 rounded-full border border-[#172D29]/[0.05] dark:border-white/[0.04]" />
               <div className="relative mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#F3B76B]/20 text-[#A66C2D] dark:text-[#F3B76B]"><Trophy className="h-7 w-7" strokeWidth={1.5} /></div>
-              <h3 className="relative mt-4 font-display text-lg font-bold text-[#172D29] dark:text-white">{hasActiveFilters ? 'No challenges match those filters' : featured ? 'You’ve found the featured challenge' : 'No knowledge challenges just yet'}</h3>
+              <h3 className="relative mt-4 font-display text-base font-semibold text-[#172D29] dark:text-white">{hasActiveFilters ? 'No challenges match those filters' : featured ? 'You’ve found the featured challenge' : 'No knowledge challenges just yet'}</h3>
               <p className="relative mx-auto mt-1.5 max-w-sm text-xs leading-5 text-neutral-500">{hasActiveFilters ? 'Try another discipline or adjust your search to find a suitable challenge.' : featured ? 'That’s the current featured challenge. More opportunities will appear here as they open.' : 'New knowledge challenges will appear here as they open for participation.'}</p>
               {hasActiveFilters && <button type="button" onClick={resetFilters} className="relative mt-5 inline-flex items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-[11px] font-bold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Clear filters <ArrowRight className="h-3.5 w-3.5" /></button>}
             </div>
