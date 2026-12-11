@@ -72,6 +72,21 @@ async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Ra
   }
 }
 
+async function openDiscoveredChallenge(page: Page, title: string): Promise<void> {
+  // Discovery promotes one registration-open challenge into a featured hero.
+  // That hero uses "View challenge" rather than the card's "Open <title>" label.
+  // Prefer the matching featured section when present; otherwise use its result card.
+  const featuredSection = page.locator('section').filter({
+    has: page.getByRole('heading', { name: title, exact: true }),
+  }).filter({ has: page.getByRole('button', { name: 'View challenge', exact: true }) });
+  if (await featuredSection.count()) {
+    await featuredSection.getByRole('button', { name: 'View challenge', exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: `Open ${title}`, exact: true }).click();
+  }
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+}
+
 async function openRolePage(
   browser: Browser,
   actor: Actor,
@@ -323,8 +338,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     contexts.push(participantSession.context);
     await navigate(participantSession.page, 'Discover');
     await participantSession.page.getByLabel('Search challenges').fill(title);
-    await participantSession.page.getByRole('button', { name: `Open ${title}` }).click();
-    await expect(participantSession.page.getByRole('heading', { name: title })).toBeVisible();
+    await openDiscoveredChallenge(participantSession.page, title);
     await participantSession.page.getByRole('button', { name: 'Register for Free', exact: true }).click();
     await expect(participantSession.page.getByText('Registration confirmed', { exact: true })).toBeVisible();
     const registration = await db.collection('quiz_registrations')
@@ -386,7 +400,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     // Moderator: close the competition, verify the submitted result and publish.
     await navigate(moderatorSession.page, 'Discover');
     await moderatorSession.page.getByLabel('Search challenges').fill(title);
-    await moderatorSession.page.getByRole('button', { name: `Open ${title}` }).click();
+    await openDiscoveredChallenge(moderatorSession.page, title);
     await navigate(moderatorSession.page, 'Rankings');
     await expect(moderatorSession.page.getByRole('heading', { name: 'Result verification' })).toBeVisible();
     await moderatorSession.page.getByRole('button', { name: 'Close competition', exact: true }).click();
@@ -397,7 +411,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     await participantSession.page.getByRole('button', { name: 'Return to Discover', exact: true }).click();
     // Participant: submit context through the actual result appeal interface.
     await participantSession.page.getByLabel('Search challenges').fill(title);
-    await participantSession.page.getByRole('button', { name: `Open ${title}` }).click();
+    await openDiscoveredChallenge(participantSession.page, title);
     await navigate(participantSession.page, 'Rankings');
     await expect(participantSession.page.getByRole('heading', { name: 'Your competition result' })).toBeVisible();
     await expect(participantSession.page.getByText(/human FairPlay review/i)).toBeVisible();
@@ -443,7 +457,7 @@ test('separate creator, reviewer, moderator and participant browser sessions com
     contexts.push(adminPreviewSession.context);
     await navigate(adminPreviewSession.page, 'Discover');
     await adminPreviewSession.page.getByLabel('Search challenges').fill(title);
-    await adminPreviewSession.page.getByRole('button', { name: `Open ${title}` }).click();
+    await openDiscoveredChallenge(adminPreviewSession.page, title);
     await expect(adminPreviewSession.page.getByRole('button', { name: 'Preview as Participant', exact: true })).toBeVisible();
     const adminProfileRef = db.collection('users').doc(masterAdmin.uid);
     const adminProfileBefore = (await adminProfileRef.get()).data()!;
