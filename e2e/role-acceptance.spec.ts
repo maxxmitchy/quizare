@@ -325,7 +325,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     contexts.push(moderatorSession.context);
     await navigate(moderatorSession.page, 'Review');
     await expect(moderatorSession.page.getByRole('heading', { name: 'Quality & Integrity Workbench' })).toBeVisible();
-    await moderatorSession.page.getByRole('button', { name: /Platform oversight \\(/ }).click();
+    await moderatorSession.page.getByRole('button', { name: /Platform oversight \(/ }).click();
     // Participant: discover the public challenge and register through the UI.
     const participantSession = await openRolePage(browser, participant, viewport);
     contexts.push(participantSession.context);
