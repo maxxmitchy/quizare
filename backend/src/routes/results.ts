@@ -557,10 +557,8 @@ resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next
       const attemptRef = adminDb.collection("quiz_attempts").doc(attemptId);
       const candidateRef = claimRef.collection("candidates").doc(attemptId);
       const fairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${attemptId}`);
-      const [resultSnapshot, attemptSnapshot, candidateSnapshot, candidatesSnapshot, fairPlaySnapshot] = await Promise.all([
-        tx.get(resultRef), tx.get(attemptRef), tx.get(candidateRef),
-        tx.get(claimRef.collection("candidates").orderBy("acceptedOrdinal").limit(450)),
-        tx.get(fairPlayRef),
+      const [resultSnapshot, attemptSnapshot, candidateSnapshot, fairPlaySnapshot] = await Promise.all([
+        tx.get(resultRef), tx.get(attemptRef), tx.get(candidateRef), tx.get(fairPlayRef),
       ]);
       if (!resultSnapshot.exists || !attemptSnapshot.exists || !candidateSnapshot.exists
         || resultSnapshot.data()?.userId !== claim.provisionalWinnerUserId
@@ -606,10 +604,14 @@ resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next
         status: "DISQUALIFIED_BY_MODERATOR", moderatorDecisionNote: note,
         resolvedBy: uid, resolvedAt: FieldValue.serverTimestamp(),
       });
-      const candidates = candidatesSnapshot.docs
-        .filter((item) => item.data().reviewStatus !== "DISQUALIFIED")
-        .map((item) => item.data() as RewardQualifier);
-      const promoted = promoteNextRewardQualifier(disqualified, candidates, [attemptId], now);
+      // The claim is always reserved for the earliest accepted, non-disqualified
+      // perfect score after all accepted submissions have been scored. Read only
+      // the next ordinal rather than truncating the candidate history at 450.
+      const nextCandidatePage = await tx.get(
+        claimRef.collection("candidates").orderBy("acceptedOrdinal").startAfter(candidateSnapshot).limit(1),
+      );
+      const nextCandidate = nextCandidatePage.docs[0]?.data() as RewardQualifier | undefined;
+      const promoted = promoteNextRewardQualifier(disqualified, nextCandidate ? [nextCandidate] : [], [attemptId], now);
       if (!promoted) throw Object.assign(new Error("Unable to reopen the reward claim after disqualification."), { status: 409, code: "REWARD_REOPEN_FAILED" });
       tx.update(claimRef, { ...promoted, reviewedBy: uid, reviewNote: note, updatedAt: FieldValue.serverTimestamp() });
       const rewardWindowClosed = now > Number(quiz.rewardChallenge?.endsAtMs ?? 0);
