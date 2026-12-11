@@ -70,7 +70,7 @@ const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> =
             {quiz.visibility === 'PRIVATE' && <span className="inline-flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-[11px] font-bold text-white"><LockKeyhole className="h-3 w-3" />Invite only</span>}
           </div>
           <span className="absolute bottom-3 left-3 type-eyebrow text-white/85">{quiz.categoryName}</span>
-          {quiz.reviewerApproved && quiz.moderatorApproved && <span className="absolute bottom-3 right-3 rounded-full border border-white/25 bg-black/25 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white">Reviewed</span>}
+          {quiz.reviewerApproved && <span className="absolute bottom-3 right-3 rounded-full border border-white/25 bg-black/25 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white">Reviewed</span>}
         </div>
         <div className="p-4">
           <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-[#9A672F] dark:text-[#F3B76B]">
@@ -117,7 +117,7 @@ export const DiscoveryView: React.FC = () => {
   ), [quizzes]);
 
   const featured = allPublicQuizzes.find((quiz) => quiz.status === 'LIVE')
-    ?? allPublicQuizzes.find((quiz) => quiz.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved && quiz.moderatorApproved)
+    ?? allPublicQuizzes.find((quiz) => quiz.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved)
     ?? null;
 
   const filteredQuizzes = useMemo(() => allPublicQuizzes.filter((quiz) => {
@@ -190,7 +190,7 @@ export const DiscoveryView: React.FC = () => {
               <div className="max-w-3xl">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={'rounded-full px-3 py-1.5 type-eyebrow ' + (featured.status === 'LIVE' ? 'bg-[#FCE5E2] text-[#A9433B]' : 'bg-[#F3B76B] text-[#172D29]')}>{featured.status === 'LIVE' ? '● Live now' : 'Registration open'}</span>
-                  {featured.reviewerApproved && featured.moderatorApproved && <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white/85">Reviewed challenge</span>}
+                  {featured.reviewerApproved && <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white/85">Reviewed challenge</span>}
                   <span className="text-[11px] font-semibold text-white/55">Featured knowledge challenge</span>
                 </div>
                 <p className="mt-3 type-eyebrow text-[#F3B76B]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p>
