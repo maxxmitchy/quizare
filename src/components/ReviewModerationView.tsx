@@ -21,8 +21,10 @@ export const ReviewModerationView: React.FC = () => {
   const {
     currentUser,
     isFirebaseAuthenticated,
+    authReady,
     quizzes,
     questionsByQuiz,
+    refreshMyQuizWorkspace,
     getAnswerKeysForAuthorizedActor,
     submitReviewerAction,
     submitModeratorAction,
@@ -44,6 +46,19 @@ export const ReviewModerationView: React.FC = () => {
   const [rewardReviewBusy, setRewardReviewBusy] = useState<string | null>(null);
   const showToastRef = useRef(showToast);
   useEffect(() => { showToastRef.current = showToast; }, [showToast]);
+
+  // Private submissions and assigned moderation work are not part of the
+  // public discovery feed. Hydrate the trusted actor workspace on entry.
+  const reviewWorkspaceLoadedForUid = useRef<string | null>(null);
+  useEffect(() => {
+    const uid = currentUser?.uid;
+    if (!authReady || !isFirebaseAuthenticated || !uid || reviewWorkspaceLoadedForUid.current === uid) return;
+    reviewWorkspaceLoadedForUid.current = uid;
+    void refreshMyQuizWorkspace().catch((error: unknown) => {
+      if (reviewWorkspaceLoadedForUid.current === uid) reviewWorkspaceLoadedForUid.current = null;
+      showToastRef.current(error instanceof Error ? error.message : 'Your review workspace could not be loaded. Please refresh.', 'error');
+    });
+  }, [authReady, isFirebaseAuthenticated, currentUser?.uid, refreshMyQuizWorkspace]);
 
   const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
   const isGlobalModerator = isAdmin || (currentUser?.roles.includes('MODERATOR') ?? false);
