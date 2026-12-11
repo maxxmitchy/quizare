@@ -15,9 +15,9 @@ resultsRouter.use(requireAuth, requireVerifiedEmail);
 const fail = (res: import("express").Response, status: number, code: string, message: string) =>
   res.status(status).json({ error: { code, message } });
 
-function isQuizModerator(quiz: FirebaseFirestore.DocumentData, uid: string, user: NonNullable<Express.Request["firebaseUser"]>) {
+function isPlatformModerator(user: NonNullable<Express.Request["firebaseUser"]>) {
   const roles = Array.isArray(user.roles) ? user.roles : [];
-  return user.admin === true || roles.includes("ADMIN") || roles.includes("MODERATOR") || quiz.moderatorId === uid;
+  return user.admin === true || roles.includes("ADMIN") || roles.includes("MODERATOR");
 }
 
 const FINALIZATION_STAGE_PAGE_SIZE = 400;
@@ -90,7 +90,7 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     const uid = req.firebaseUser!.uid;
     const { snapshot, quiz } = await loadQuiz(String(req.params.quizId ?? ""));
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
-    if (!isQuizModerator(quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed competition moderator can review and finalize results.");
+    if (!isPlatformModerator(req.firebaseUser!)) return fail(res, 403, "PLATFORM_MODERATOR_REQUIRED", "Only a platform moderator or administrator can review and finalize results.");
     const requestedLimit = Number.parseInt(String(req.query.limit ?? "200"), 10);
     const resultPageSize = Number.isFinite(requestedLimit) ? Math.min(200, Math.max(1, requestedLimit)) : 200;
     const resultCursor = typeof req.query.cursor === "string" ? req.query.cursor.trim() : "";
@@ -205,8 +205,8 @@ resultsRouter.post("/quizzes/:quizId/reconcile-missing-results", async (req, res
     const quizSnapshot = await quizRef.get();
     if (!quizSnapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
     const quiz = quizSnapshot.data()!;
-    if (!isQuizModerator(quiz, uid, req.firebaseUser!)) {
-      return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed competition moderator can reconcile missing results.");
+    if (!isPlatformModerator(req.firebaseUser!)) {
+      return fail(res, 403, "PLATFORM_MODERATOR_REQUIRED", "Only a platform moderator or administrator can reconcile missing results.");
     }
     const activeFinalization = await adminDb.collection("result_finalization_jobs").doc(quizId).get();
     if (["PREPARING", "READY", "PROCESSING", "COMPLETE"].includes(String(activeFinalization.data()?.status ?? ""))) {
@@ -423,7 +423,7 @@ resultsRouter.post("/quizzes/:quizId/close", async (req, res, next) => {
         const [quizSnapshot, attemptSnapshots, profile] = await Promise.all([tx.get(quizRef), tx.get(activeQuery), tx.get(profileRef)]);
         if (!quizSnapshot.exists) throw Object.assign(new Error("Competition not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
         const quiz = quizSnapshot.data()!;
-        if (!isQuizModerator(quiz, uid, req.firebaseUser!)) throw Object.assign(new Error("Only the appointed moderator can close this competition."), { status: 403, code: "MODERATOR_REQUIRED" });
+        if (!isPlatformModerator(req.firebaseUser!)) throw Object.assign(new Error("Only a platform moderator or administrator can close this competition."), { status: 403, code: "PLATFORM_MODERATOR_REQUIRED" });
         if (quiz.status === "COMPLETED" || quiz.status === "RESULTS_FINALIZED") return { alreadyClosed: true, abandonedAttempts: 0 };
         if (quiz.status !== "LIVE") throw Object.assign(new Error("Only a live competition can be closed."), { status: 409, code: "COMPETITION_NOT_LIVE" });
         const activeDocs = useCompositeIndex
@@ -470,7 +470,7 @@ resultsRouter.post("/quizzes/:quizId/attempts/:attemptId/review", async (req, re
     if (!["CLEARED", "DISQUALIFIED"].includes(decision) || note.length < 8) return fail(res, 400, "INVALID_REVIEW", "Choose a valid decision and provide a review note of at least 8 characters.");
     const { snapshot, quiz } = await loadQuiz(quizId);
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
-    if (!isQuizModerator(quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can review participant results.");
+    if (!isPlatformModerator(req.firebaseUser!)) return fail(res, 403, "PLATFORM_MODERATOR_REQUIRED", "Only a platform moderator or administrator can review participant results.");
     if (!["COMPLETED", "RESULTS_FINALIZED"].includes(String(quiz.status))) return fail(res, 409, "COMPETITION_NOT_CLOSED", "Close the competition before reviewing results.");
     const quizRef = adminDb.collection("quizzes").doc(quizId);
     const resultRef = adminDb.collection("quiz_results").doc(attemptId);
@@ -539,8 +539,8 @@ resultsRouter.post("/quizzes/:quizId/reward-claim/review", async (req, res, next
         throw Object.assign(new Error("Reward Challenge not found."), { status: 404, code: "REWARD_CHALLENGE_NOT_FOUND" });
       }
       const quiz = quizSnapshot.data()!;
-      if (!isQuizModerator(quiz, uid, req.firebaseUser!)) {
-        throw Object.assign(new Error("Only the appointed moderator can verify a Reward Challenge winner."), { status: 403, code: "MODERATOR_REQUIRED" });
+      if (!isPlatformModerator(req.firebaseUser!)) {
+        throw Object.assign(new Error("Only a platform moderator or administrator can verify a Reward Challenge winner."), { status: 403, code: "PLATFORM_MODERATOR_REQUIRED" });
       }
       if (!claimSnapshot.exists) throw Object.assign(new Error("No provisional reward claim is available for review."), { status: 409, code: "REWARD_CLAIM_NOT_FOUND" });
       const claim = claimSnapshot.data() as RewardClaim;
@@ -652,7 +652,7 @@ resultsRouter.post("/quizzes/:quizId/tie-break", async (req, res, next) => {
     }
     const { snapshot, quiz } = await loadQuiz(quizId);
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
-    if (!isQuizModerator(quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed moderator can resolve standings ties.");
+    if (!isPlatformModerator(req.firebaseUser!)) return fail(res, 403, "PLATFORM_MODERATOR_REQUIRED", "Only a platform moderator or administrator can resolve standings ties.");
     if (quiz.status !== "COMPLETED" || quiz.scoringConfig?.tieBreakerRule !== "MODERATOR_REVIEW") {
       return fail(res, 409, "TIE_BREAK_UNAVAILABLE", "This competition is not awaiting a moderator tie-break.");
     }
@@ -726,7 +726,7 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
     };
     const initial = await loadQuiz(quizId);
     if (!initial.snapshot.exists || !initial.quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
-    if (!isQuizModerator(initial.quiz, uid, req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Only the appointed competition moderator can finalize results.");
+    if (!isPlatformModerator(req.firebaseUser!)) return fail(res, 403, "PLATFORM_MODERATOR_REQUIRED", "Only a platform moderator or administrator can finalize results.");
     if (initial.quiz.challengeType === "REWARD") return fail(res, 409, "REWARD_FINALIZATION_SEPARATE", "Reward Challenges use the dedicated single-winner verification workflow.");
     if (initial.quiz.status === "RESULTS_FINALIZED") {
       const existingBoard = await leaderboardRef.get();
