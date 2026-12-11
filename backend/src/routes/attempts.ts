@@ -242,6 +242,7 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
     const attemptSnapshot = await attemptRef.get();
     if (!attemptSnapshot.exists || attemptSnapshot.data()?.userId !== uid) return fail(res, 404, "ATTEMPT_NOT_FOUND", "Competition attempt not found.");
     const attempt = attemptSnapshot.data()!;
+    const quizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
     if (attempt.status !== "IN_PROGRESS") return res.json({ complete: true, status: attempt.status, quizEndsAtMs: attempt.quizEndsAtMs });
     const quizEndsAtMs = Number(attempt.quizEndsAtMs);
     if (Number.isFinite(quizEndsAtMs) && Date.now() >= quizEndsAtMs) {
@@ -263,7 +264,6 @@ attemptsRouter.get("/:attemptId/question", async (req, res, next) => {
     const questionId = order[index];
     if (!questionId) return fail(res, 409, "QUESTION_SEQUENCE_INVALID", "The competition question sequence is unavailable.");
 
-    const quizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
     const quizSnapshot = await quizRef.get();
     if (!quizSnapshot.exists || (!attempt.isAdminPreview && quizSnapshot.data()?.status !== "LIVE")) return fail(res, 409, "COMPETITION_NOT_LIVE", "This competition is no longer live.");
     if (!attempt.isAdminPreview && !isRewardParticipationOpen({
