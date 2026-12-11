@@ -42,7 +42,6 @@ export interface QuizDraftValidationInput {
   categoryId: string;
   creatorId: string;
   reviewerId: string;
-  moderatorId: string;
   startTimeMs: number;
   registrationDeadlineMs: number;
   questionTimerSeconds: number;
@@ -72,10 +71,6 @@ export function validateQuizDraft(input: QuizDraftValidationInput): ValidationRe
 
   if (!input.reviewerId || input.reviewerId === input.creatorId) {
     errors.push('An independent reviewer different from the creator must be appointed.');
-  }
-
-  if (!input.moderatorId || input.moderatorId === input.creatorId) {
-    errors.push('An independent moderator different from the creator must be appointed.');
   }
 
   if (
