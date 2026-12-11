@@ -518,7 +518,6 @@ test("result review, resumable finalization and leaderboard pagination support m
     status: "COMPLETED",
     visibility: "PUBLIC",
     creatorId: moderator.uid,
-    moderatorId: moderator.uid,
     reviewerId: "scale_reviewer",
     currency: "NGN",
     prizeSplit: { firstPercent: 60, secondPercent: 25, thirdPercent: 15 },
