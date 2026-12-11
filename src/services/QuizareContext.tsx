@@ -85,6 +85,7 @@ interface QuizareContextValue {
   auditLogs: AuditLogEntry[];
   getAnswerKeysForAuthorizedActor: (quizId: string) => QuizAnswerKey[];
   refreshMyQuizWorkspace: () => Promise<void>;
+  refreshMyRegistrations: () => Promise<void>;
   registerForQuiz: (quizId: string, inviteCode?: string) => Promise<{ ok: boolean; message: string }>;
   createQuizWithQuestions: (params: {
     quiz: QuizCreationInput;
@@ -583,6 +584,12 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return answerKeysByQuiz[quizId] ?? [];
   };
 
+  const refreshMyRegistrations = async () => {
+    if (!firebaseUser) throw new Error('Sign in to refresh your registrations.');
+    const remoteRegistrations = await fetchMyRegistrations();
+    setRegistrations(Array.isArray(remoteRegistrations) ? remoteRegistrations : []);
+  };
+
   const refreshMyQuizWorkspace = async () => {
     if (!firebaseUser) throw new Error('Sign in to refresh your quiz workspace.');
     const workspace = await fetchMyQuizWorkspace();
@@ -702,6 +709,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         auditLogs,
         getAnswerKeysForAuthorizedActor,
         refreshMyQuizWorkspace,
+        refreshMyRegistrations,
         registerForQuiz,
         createQuizWithQuestions,
         submitReviewerAction,
