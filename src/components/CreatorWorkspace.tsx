@@ -751,7 +751,7 @@ export const CreatorWorkspace: React.FC = () => {
           <div>
             <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">QUIZARE / CREATOR STUDIO</p>
             <h1 className="mt-2 type-page-title">{editingQuizId ? 'Edit question set' : 'Create a knowledge challenge'}</h1>
-            <p className={editingQuizId ? 'mt-2 max-w-xl text-[12px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400' : 'mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400'}>Contribute your knowledge by creating a well-structured challenge. We'll guide you through each step.</p>
+            <p className={editingQuizId ? 'mt-2 max-w-xl text-[12px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400' : 'mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400'}>Create a challenge, manage submissions, and track review progress from one workspace.</p>
           </div>
           {!editingQuizId && <div className="grid w-full grid-cols-3 gap-1 rounded-xl border border-neutral-200 bg-white p-1 sm:flex sm:w-fit dark:border-white/10 dark:bg-[#111713]">
             <button type="button" onClick={() => { setEditingQuizId(null); changeTab('wizard'); }} className={`rounded-lg px-2 py-2.5 text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
