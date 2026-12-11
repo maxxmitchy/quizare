@@ -45,9 +45,9 @@ const HomeChallengeCard: React.FC<{ quiz: Quiz; onOpen: () => void }> = ({ quiz,
         <span className="absolute bottom-2 left-2 whitespace-nowrap rounded-md bg-black/45 px-2 py-1 text-[8px] font-bold uppercase tracking-wider text-white">{live ? 'Live' : rewardStatusLabel ?? quiz.difficulty}</span>
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2 type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">
+        <div className="flex flex-wrap items-center gap-1.5 text-[8px] font-extrabold uppercase leading-[1.4] tracking-[0.12em] text-[#9A672F] dark:text-[#F3B76B]">
           <span>{quiz.categoryName}</span>
-          {quiz.reviewerApproved && quiz.moderatorApproved && <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400"><ShieldCheck className="h-3 w-3" />Verified</span>}
+          {quiz.reviewerApproved && quiz.moderatorApproved && <span className="inline-flex items-center gap-1 text-[7px] font-bold tracking-[0.1em] text-emerald-700 dark:text-emerald-400"><ShieldCheck className="h-2.5 w-2.5" />Verified</span>}
         </div>
         <h3 className="mt-2 line-clamp-2 type-card-title text-[#172D29] dark:text-white sm:text-lg">{quiz.title}</h3>
         <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">{quiz.questionCount} questions <span className="px-1">·</span> {quiz.questionTimerSeconds}s each <span className="px-1">·</span> {quiz.registeredCount.toLocaleString()} joined</p>
