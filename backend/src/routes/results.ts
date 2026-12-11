@@ -20,6 +20,45 @@ function isQuizModerator(quiz: FirebaseFirestore.DocumentData, uid: string, user
   return user.admin === true || roles.includes("ADMIN") || roles.includes("MODERATOR") || quiz.moderatorId === uid;
 }
 
+const FINALIZATION_STAGE_PAGE_SIZE = 400;
+const FINALIZATION_COMMIT_PAGE_SIZE = 200;
+const FINALIZATION_MAX_RESULTS = 20_000;
+
+async function fetchQuizCollectionPages(collectionName: string, quizId: string) {
+  return collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+    let query = adminDb.collection(collectionName)
+      .where("quizId", "==", quizId)
+      .orderBy(FieldPath.documentId())
+      .limit(FINALIZATION_STAGE_PAGE_SIZE);
+    if (cursor) query = query.startAfter(cursor);
+    const page = await query.get();
+    return {
+      items: page.docs,
+      nextCursor: page.size === FINALIZATION_STAGE_PAGE_SIZE ? page.docs[page.docs.length - 1] ?? null : null,
+    };
+  });
+}
+
+async function fetchVerifiedTransactions(quizId: string) {
+  return runIndexedQueryWithFallback(
+    () => collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+      let query = adminDb.collection("transactions")
+        .where("quizId", "==", quizId)
+        .where("status", "==", "VERIFIED")
+        .orderBy(FieldPath.documentId())
+        .limit(FINALIZATION_STAGE_PAGE_SIZE);
+      if (cursor) query = query.startAfter(cursor);
+      const page = await query.get();
+      return {
+        items: page.docs,
+        nextCursor: page.size === FINALIZATION_STAGE_PAGE_SIZE ? page.docs[page.docs.length - 1] ?? null : null,
+      };
+    }),
+    async () => (await fetchQuizCollectionPages("transactions", quizId))
+      .filter((item) => item.data().status === "VERIFIED"),
+  );
+}
+
 async function loadQuiz(quizId: string) {
   const ref = adminDb.collection("quizzes").doc(quizId);
   const snapshot = await ref.get();
