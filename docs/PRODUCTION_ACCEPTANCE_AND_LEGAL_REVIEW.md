@@ -29,7 +29,7 @@ Live sign-off still requires new account registration, email delivery/link verif
 
 ## 2. Competition lifecycle acceptance
 
-The existing \`backend/src/competition-lifecycle.emulator.test.ts\` exercises independent creator/reviewer/participant actors plus a separate platform moderator, free registration and duplicate prevention, deterministic attempt reconnect, preserved question deadlines, premature-timeout rejection, server-enforced timeout scoring, moderator-only closure, advisory FairPlay appeal, moderator clearance and disqualification, unresolved-tie blocking, complete tie-group ordering, official leaderboard finalization, participant result visibility, idempotent repeat finalization and audit events.
+The existing \`backend/src/competition-lifecycle.emulator.test.ts\` exercises independent creator/reviewer/participant actors plus a separate platform moderator, free registration and duplicate prevention, deterministic attempt reconnect, preserved question deadlines, premature-timeout rejection, server-enforced timeout scoring, moderator-only closure, advisory FairPlay appeal, moderator clearance and disqualification, unresolved-tie blocking, complete tie-group ordering, official leaderboard finalization, participant result visibility, idempotent repeat finalization, reward winner disqualification and next-candidate promotion beyond 450 candidates, and audit events.
 
 **Known limitation:** the participant appeal is an explanation submitted while a FairPlay case is pending moderator review. It is not a second-stage appeal against a completed disqualification. The product does not implement an independent post-disqualification appeal workflow. Do not advertise that capability until designed, implemented and tested.
 
