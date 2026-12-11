@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import request from "supertest";
+import type { Response } from "superagent";
 import { adminAuth, adminDb } from "./firebase.js";
 import { createApp } from "./app.js";
 
@@ -476,7 +477,7 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const publicStandings: Array<{ userId: string; rank: number }> = [];
   let publicCursor: string | null = null;
   do {
-    const leaderboardPageResponse = await request(app).get(`/v1/results/quizzes/${quizId}/leaderboard`)
+    const leaderboardPageResponse: Response = await request(app).get(`/v1/results/quizzes/${quizId}/leaderboard`)
       .query({ limit: 1, ...(publicCursor ? { cursor: publicCursor } : {}) }).set(auth(participant));
     const leaderboardPageBody = leaderboardPageResponse.body as {
       leaderboard: Array<{ userId: string; rank: number }>;
