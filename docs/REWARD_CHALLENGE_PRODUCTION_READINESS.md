@@ -8,7 +8,7 @@ This document is the operational release gate for QUIZARE Reward Challenges. It 
 
 The audit covers the full creator-funded lifecycle:
 
-1. Draft creation and independent reviewer/moderator approval.
+1. Draft creation and independent reviewer approval; verified reward funding is a separate activation gate.
 2. Funding checkout, idempotency and server-to-server verification.
 3. Participation window, server acceptance order and final scoring.
 4. First-perfect-score candidate selection and moderator verification.
@@ -22,7 +22,7 @@ The audit covers the full creator-funded lifecycle:
 ### Rollout and production kill switch
 
 - `QUIZARE_REWARD_CHALLENGES_ENABLED` defaults to `false`.
-- New Reward Challenge creation, new funding checkout and moderator activation require explicit opt-in.
+- New Reward Challenge creation and new funding checkout require explicit opt-in; platform moderators do not perform routine publication approval.
 - The opt-in is accepted only when `NODE_ENV` is `development`, `test` or `staging`; missing or unknown runtime environments fail closed.
 - `NODE_ENV=production` cannot create or activate new Reward Challenges, even if the opt-in is accidentally set to `true`.
 - Existing obligations can still be reconciled and settled through the protected administrative routes; disabling new rollout must not strand already funded obligations.
@@ -60,7 +60,7 @@ For controlled sandbox testing, set `QUIZARE_REWARD_CHALLENGES_ENABLED=true` onl
 | Area | Current state | Production decision |
 |---|---|---|
 | Reward domain and first-perfect-score rule | Implemented and covered by tests | Ready for continued staging validation |
-| Creator/reviewer/moderator flow | Implemented | New production activation blocked |
+| Creator/reviewer publishing and separate reward funding gate | Implemented | New production activation blocked |
 | TransactPay hosted checkout | Sandbox adapter only; response URL shape needs merchant confirmation | No-go |
 | Funding verification | Server-to-server lookup and exact matching | Sandbox only |
 | Winner selection and FairPlay review | Server ordinal, candidate retention, moderator decision | Staging validation required |
@@ -221,10 +221,10 @@ The Admin Console now provides a Campaign Oversight workspace backed by an authe
 
 Current signals include:
 
-- A campaign beyond draft/review stages without the required reviewer or moderator approval recorded.
-- Creator/reviewer or creator/moderator assignment conflicts.
-- Reviewer and moderator responsibilities assigned to the same account.
-- Missing reviewer/moderator assignments on campaigns that have progressed.
+- A campaign beyond draft/review stages without the required reviewer approval and (for Reward Challenges) verified funding.
+- Creator/reviewer assignment conflicts.
+- 
+- Missing independent reviewer assignments on campaigns that have progressed.
 - Reward configuration missing or containing an invalid amount/currency.
 - Reward state marked live/awarded without verified funding.
 - Missing funding ledger documents or disagreement between the challenge and funding ledger amount, currency or status.
@@ -238,7 +238,7 @@ The endpoint is read-only, returns at most 100 campaigns per page and exposes a 
 
 The application now supports structured challenge disputes for result, FairPlay, winner-selection, payout, refund and campaign concerns. Authenticated participants or campaign creators can submit a reason and up to five opaque evidence references. Participants can inspect their submitted cases and appeal a decided case once; the original decision remains preserved.
 
-The administrator dispute queue is cursor-paginated. Decisions are restricted to administrators who are not the submitter, campaign creator, assigned moderator or assigned reviewer. Each decision requires a reason, changes the case to a terminal decided state, creates an immutable decision-history document and appends an audit event. Firestore client access to dispute records and decision history is denied; the trusted API mediates access.
+The administrator dispute queue is cursor-paginated. Decisions are restricted to administrators who are not the submitter, campaign creator or assigned reviewer. Each decision requires a reason, changes the case to a terminal decided state, creates an immutable decision-history document and appends an audit event. Firestore client access to dispute records and decision history is denied; the trusted API mediates access.
 
 Evidence handling is reference-based in this implementation. The API rejects arbitrary URLs and file bytes, and it does not implement binary upload, malware scanning or a new evidence-storage bucket. Any referenced file must remain in an existing approved private storage system under its own retention/access controls. The dispute record retains the reference and decision history; this is not a claim that file retention or legal-hold controls have been provisioned.
 
@@ -273,7 +273,7 @@ The post-Phase-6 review covered the Reward Challenge lifecycle and its privilege
 - Payout requires a confirmed winner, verified full funding and verified beneficiary. Provider acceptance remains PROCESSING; only an exact provider requery can mark PAID. Unknown outcomes are not retried.
 - Refunds require the expiry/no-winner/scoring gates, one persisted refund intent and independent second-administrator evidence confirmation. Provider acknowledgement is not settlement.
 - Private beneficiary, payout, refund, dispute and decision-history collections are denied to browser Firestore clients.
-- New administration endpoints require verified authentication and administrator claims. Dispute decisions exclude the submitter, creator, moderator and reviewer.
+- New administration endpoints require verified authentication and administrator claims. Dispute decisions exclude the submitter, creator and reviewer.
 - Audit and operational dashboards are read-only; no provider retry, automatic settlement, account suspension or financial mutation is performed by the monitoring views.
 
 ### Additional regression coverage added
