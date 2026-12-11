@@ -311,6 +311,8 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   // Exercise a controlled orphan-result repair using only original answers and
   // protected answer keys. Preview must not mutate the attempt; applying the same
   // repair twice must be safe and must not double-count the participant.
+  const secondProfileRef = adminDb.collection("users").doc(secondParticipant.uid);
+  const playedCountBeforeRepair = Number((await secondProfileRef.get()).data()?.quizzesPlayed ?? 0);
   await adminDb.collection("quiz_results").doc(secondAttemptId).delete();
   await adminDb.collection("quiz_attempts").doc(secondAttemptId).update({ status: "SUBMITTED" });
   const recoveryPreview = await request(app).post(`/v1/results/quizzes/${quizId}/reconcile-missing-results`)
@@ -327,6 +329,7 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(recoveredSecondResult?.score, 10);
   assert.equal(recoveredSecondResult?.completionStatus, "PENDING_VERIFICATION");
   assert.equal(recoveredSecondResult?.reconciliation?.method, "ORIGINAL_ANSWERS_AND_PROTECTED_KEYS");
+  assert.equal(Number((await secondProfileRef.get()).data()?.quizzesPlayed ?? 0), playedCountBeforeRepair);
   const recoveryRetry = await request(app).post(`/v1/results/quizzes/${quizId}/reconcile-missing-results`)
     .set(auth(moderator)).send({ apply: true, note: "Retry after confirming the first repair completed." });
   assert.equal(recoveryRetry.status, 200, JSON.stringify(recoveryRetry.body));

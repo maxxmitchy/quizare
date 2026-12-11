@@ -266,6 +266,9 @@ resultsRouter.post("/quizzes/:quizId/reconcile-missing-results", async (req, res
               status: 409, code: "RECONCILIATION_STATE_CHANGED",
             });
           }
+          const existingAttemptSnapshot = freshAttempt.data()!;
+          const alreadyCountedAsSubmitted = typeof existingAttemptSnapshot.result === "object"
+            && existingAttemptSnapshot.result !== null;
           tx.create(resultRef, candidate.record);
           tx.update(attemptRef, {
             result: candidate.record,
@@ -274,7 +277,9 @@ resultsRouter.post("/quizzes/:quizId/reconcile-missing-results", async (req, res
             reconciledAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
           });
-          tx.update(profileRef, { quizzesPlayed: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
+          if (!alreadyCountedAsSubmitted) {
+            tx.update(profileRef, { quizzesPlayed: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
+          }
           tx.create(adminDb.collection("audit_logs").doc(), {
             actorId: uid,
             actorName: String(req.firebaseUser?.name ?? "QUIZARE moderator"),
