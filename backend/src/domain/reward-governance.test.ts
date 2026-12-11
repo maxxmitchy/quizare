@@ -17,12 +17,12 @@ describe("reward governance policies", () => {
     assert.notEqual(first, buildRewardDisputeDocumentId({ ...base, appealOf: first }));
   });
 
-  it("requires a reviewer independent from the submitter and campaign governance roles", () => {
+  it("requires a reviewer independent from the submitter, creator and assigned reviewer", () => {
     const base = { actorId: "admin_2", submittedBy: "member_1", creatorId: "creator_1", reviewerId: "reviewer_1" };
     assert.equal(isIndependentDisputeReviewer(base), true);
     assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "member_1" }), false);
     assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "creator_1" }), false);
-    assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "moderator_1" }), false);
+    assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "moderator_1" }), true);
     assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "reviewer_1" }), false);
   });
 
