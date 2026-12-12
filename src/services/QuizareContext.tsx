@@ -290,11 +290,16 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setQuizDiscoveryStatus('ready');
         setQuizzes((previous) => {
           const safePrevious = Array.isArray(previous) ? previous : [];
-          const privateWorkspace = firebaseUser
-            ? safePrevious.filter((quiz) => quiz.visibility === 'PRIVATE' && [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(firebaseUser.uid))
+          // Keep actor-assigned workspace records while the public Firestore
+          // listener refreshes. Submitted public quizzes may be intentionally
+          // absent from the public query under security rules until approved;
+          // dropping them here empties the independent review queue even though
+          // the trusted /v1/quizzes/mine response has already hydrated them.
+          const assignedWorkspace = firebaseUser
+            ? safePrevious.filter((quiz) => [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(firebaseUser.uid))
             : [];
           const merged = new Map(remoteQuizzes.map((quiz) => [quiz.id, quiz]));
-          privateWorkspace.forEach((quiz) => merged.set(quiz.id, quiz));
+          assignedWorkspace.forEach((quiz) => merged.set(quiz.id, quiz));
           return Array.from(merged.values());
         });
       },
