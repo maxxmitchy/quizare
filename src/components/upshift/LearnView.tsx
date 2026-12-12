@@ -489,9 +489,12 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
 
       {screen === "course" && (
         <div className="mx-auto max-w-[920px]">
-          <button type="button" onClick={() => { setScreen("library"); window.scrollTo({ top: 0, behavior: "instant" }); }} className="mb-5 inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 transition hover:text-[#172D29] dark:text-neutral-400 dark:hover:text-white">
-            <ArrowLeft className="h-4 w-4" /> Learning library
-          </button>
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            {teleportStack.length > 0 && <button type="button" onClick={returnFromTeleport} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#B7834B]/40 bg-[#F3B76B]/10 px-3 py-2 text-xs font-semibold text-[#8A592A] dark:text-[#F3B76B]"><CornerUpLeft className="h-3.5 w-3.5"/>Return to previous slide</button>}
+            <button type="button" onClick={() => { setScreen("library"); window.scrollTo({ top: 0, behavior: "instant" }); }} className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 transition hover:text-[#172D29] dark:text-neutral-400 dark:hover:text-white">
+              <ArrowLeft className="h-4 w-4" /> Learning library
+            </button>
+          </div>
           {courseLoading || !courseResponse ? (
             <div className="flex min-h-56 items-center justify-center gap-2 text-sm text-neutral-500"><LoaderCircle className="h-4 w-4 animate-spin" /> Loading course overview…</div>
           ) : (

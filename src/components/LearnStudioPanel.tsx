@@ -21,8 +21,6 @@ export const LearnStudioPanel: React.FC = () => {
   const [selectedLesson, setSelectedLesson] = useState<string>("");
   const [courseForm, setCourseForm] = useState<CourseForm>(blankCourse());
   const [lessonForm, setLessonForm] = useState(blankLesson());
-  const [moduleTitle, setModuleTitle] = useState("Course lessons");
-  const [modulePurpose, setModulePurpose] = useState("Lessons in this learning course.");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -44,7 +42,6 @@ export const LearnStudioPanel: React.FC = () => {
   const editCourse = (item: StudioCourse) => {
     setSelectedCourse(item.id); setCourseVersion(item.version);
     setCourseForm({ title: item.title, summary: item.summary, audience: item.audience, level: item.level, estimatedMinutes: item.estimatedMinutes, outcomes: item.outcomes, topicIds: item.topicIds, skillIds: item.skillIds, modules: item.modules });
-    const first = item.modules[0]; if (first) { setModuleTitle(first.title); setModulePurpose(first.purpose); }
     setMode("courses"); setMessage(""); setError("");
   };
   const editLesson = (item: StudioLesson) => {
@@ -52,7 +49,7 @@ export const LearnStudioPanel: React.FC = () => {
     setLessonForm({ title: item.title, summary: item.summary, objective: item.objective, estimatedMinutes: item.estimatedMinutes, slides: item.slides, exercise: item.exercise });
     setMode("lessons"); setMessage(""); setError("");
   };
-  const resetCourse = () => { setSelectedCourse(""); setCourseVersion(null); setCourseForm(blankCourse()); setModuleTitle("Course lessons"); setModulePurpose("Lessons in this learning course."); };
+  const resetCourse = () => { setSelectedCourse(""); setCourseVersion(null); setCourseForm(blankCourse()); };
   const resetLesson = () => { setSelectedLesson(""); setLessonVersion(null); setLessonForm(blankLesson()); };
 
   const saveCourse = async () => {
