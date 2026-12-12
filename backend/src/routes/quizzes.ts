@@ -35,11 +35,23 @@ const masterQuestionStore = new MasterQuestionStore(adminDb);
 
 async function validatePublishedLearnReferences(courseIds: string[], lessonIds: string[]): Promise<string | null> {
   const [courses, lessons] = await Promise.all([
-    Promise.all(courseIds.map(async (id) => { const doc = await adminDb.collection("learn_courses").doc(id).get(); return doc.exists ? doc.data()?.status === "PUBLISHED" : getPublishedCourse(id) !== null; })),
+    Promise.all(courseIds.map(async (id) => {
+      const doc = await adminDb.collection("learn_courses").doc(id).get();
+      if (doc.exists) {
+        const data = doc.data()!;
+        return { valid: data.status === "PUBLISHED", lessonIds: (data.modules ?? []).flatMap((module: { lessonIds?: string[] }) => Array.isArray(module.lessonIds) ? module.lessonIds : []) as string[] };
+      }
+      const legacy = getPublishedCourse(id);
+      return { valid: Boolean(legacy), lessonIds: legacy?.modules.flatMap((module) => module.lessonIds) ?? [] };
+    })),
     Promise.all(lessonIds.map(async (id) => { const doc = await adminDb.collection("learn_lessons").doc(id).get(); return doc.exists ? doc.data()?.status === "PUBLISHED" : isLearningLessonId(id); })),
   ]);
-  if (courses.some((valid) => !valid)) return "Course links must reference published courses.";
+  if (courses.some((course) => !course.valid)) return "Course links must reference published courses.";
   if (lessons.some((valid) => !valid)) return "Lesson links must reference published lessons.";
+  const includedLessonIds = new Set(courses.flatMap((course) => course.lessonIds));
+  if (lessonIds.some((id) => includedLessonIds.has(id))) {
+    return "A quiz cannot link a course and individual lessons contained in that same course. Link the course, or deselect it and link the lessons individually.";
+  }
   return null;
 }
 
