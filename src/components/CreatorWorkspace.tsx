@@ -1019,7 +1019,7 @@ export const CreatorWorkspace: React.FC = () => {
                     {learningCatalog.courses.map((course) => {
                       const courseLessonIds = [...new Set((course.modules ?? []).flatMap((module) => module.lessonIds))].filter((id) => learningLessons.some((lesson) => lesson.id === id));
                       const selectedCount = courseLessonIds.filter((id) => learningLessonIds.includes(id)).length;
-                      const allSelected = courseLessonIds.length > 0 && selectedCount === courseLessonIds.length;
+                      const courseLinked = learningCourseIds.includes(course.id);
                       return <details key={course.id} className="group rounded-xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#0D1410]">
                         <summary className="flex cursor-pointer list-none items-start gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
                           <input aria-label={`Link the entire course ${course.title} to this quiz`} type="checkbox" checked={learningCourseIds.includes(course.id)} disabled={!learningCourseIds.includes(course.id) && learningCourseIds.length >= 30} onChange={(event) => setLearningCourseIds((previous) => event.target.checked ? [...previous, course.id] : previous.filter((id) => id !== course.id))} onClick={(event) => event.stopPropagation()} className="mt-0.5 h-4 w-4 shrink-0 accent-[#172D29]" />
