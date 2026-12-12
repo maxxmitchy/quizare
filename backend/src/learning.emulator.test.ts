@@ -14,6 +14,7 @@ const app = createApp();
 const suffix = randomUUID().replace(/-/g, "").slice(0, 12);
 const createdUids: string[] = [];
 const progressCollection = "upshift_learning_progress";
+const feedbackCollection = "upshift_learning_feedback";
 
 type Actor = { uid: string; email: string; password: string; token: string };
 
@@ -47,7 +48,8 @@ const auth = (actor: Actor) => ({ Authorization: `Bearer ${actor.token}` });
 async function cleanup(): Promise<void> {
   for (const uid of createdUids) {
     const records = await adminDb.collection(progressCollection).where("uid", "==", uid).get();
-    for (const record of records.docs) await record.ref.delete();
+    const feedback = await adminDb.collection(feedbackCollection).where("uid", "==", uid).get();
+    for (const record of [...records.docs, ...feedback.docs]) await record.ref.delete();
     await adminAuth.deleteUser(uid).catch(() => {});
   }
 }
@@ -151,6 +153,15 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(completed.status, 200);
   assert.equal(completed.body.lesson.progress, "completed");
   assert.equal(typeof completed.body.lesson.completedAtMs, "number");
+
+  const feedback = await request(app).post("/v1/learn/lessons/find-a-real-problem/feedback").set(auth(owner)).send({ rating: "helpful", comment: "Clear and practical." });
+  assert.equal(feedback.status, 200);
+  assert.equal(feedback.body.feedback.rating, "helpful");
+  const storedFeedback = await adminDb.collection(feedbackCollection).doc(owner.uid + "_find-a-real-problem").get();
+  assert.equal(storedFeedback.data()?.uid, owner.uid);
+  assert.equal(storedFeedback.data()?.comment, "Clear and practical.");
+  const invalidFeedback = await request(app).post("/v1/learn/lessons/find-a-real-problem/feedback").set(auth(owner)).send({ rating: "maybe" });
+  assert.equal(invalidFeedback.status, 400);
 
   const unlockedNext = await request(app).post("/v1/learn/lessons/research-buyer-demand/start")
     .set(auth(owner)).send({});

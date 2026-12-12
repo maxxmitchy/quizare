@@ -510,6 +510,10 @@ export async function createQuizThroughApi(params: {
   });
 }
 
+export async function updateQuizLearningLinks(params: { quizId: string; expectedRevision: number; learningLessonIds: string[] }): Promise<{ message: string; learningLessonIds: string[] }> {
+  return apiRequest("/v1/quizzes/" + encodeURIComponent(params.quizId) + "/learning-links", { method: "PATCH", body: JSON.stringify({ expectedRevision: params.expectedRevision, learningLessonIds: params.learningLessonIds }) });
+}
+
 export async function updateQuizQuestionChanges(params: {
   quizId: string;
   expectedRevision: number;

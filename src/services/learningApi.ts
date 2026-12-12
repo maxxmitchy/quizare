@@ -28,7 +28,7 @@ async function request<T>(path: string, init: RequestInit = {}, retryTransient =
 export type LearningProgressStatus = "not_started" | "in_progress" | "completed";
 export interface LearningLesson {
   id: string; title: string; summary: string; estimatedMinutes: number; objective: string;
-  sections: Array<{ heading: string; body: string; takeaways: string[] }>;
+  sections: Array<{ heading: string; body: string; takeaways: string[]; images?: Array<{ url: string; alt: string; caption?: string }> }>;
   exercise: { prompt: string; deliverable: string };
   progress: LearningProgressStatus; startedAtMs: number | null; completedAtMs: number | null; currentSlideIndex: number; locked?: boolean;
 }
@@ -56,4 +56,8 @@ export async function saveLearningLessonSlide(lessonId: string, currentSlideInde
 }
 export async function completeLearningLesson(lessonId: string): Promise<LearningLesson> {
   return (await request<{ lesson: LearningLesson }>(`/v1/learn/lessons/${encodeURIComponent(lessonId)}/complete`, { method: "POST", body: "{}" }, true)).lesson;
+}
+
+export async function submitLearningLessonFeedback(lessonId: string, rating: "helpful" | "not_helpful", comment = ""): Promise<{ message: string }> {
+  return request<{ message: string }>(`/v1/learn/lessons/${encodeURIComponent(lessonId)}/feedback`, { method: "POST", body: JSON.stringify({ rating, comment }) });
 }

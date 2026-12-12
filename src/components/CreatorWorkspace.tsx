@@ -9,7 +9,7 @@ import { computeEnforcedRegistrationDeadline } from '../domain/registration';
 import { validateQuestionWithKey, validateQuizDraft } from '../domain/validation';
 import { useQuizare } from '../services/QuizareContext';
 import type { ChallengeType, DifficultyLevel, QuizAnswerKey, QuizQuestionPublic, QuizVisibility } from '../types/domain';
-import { ApiRequestError, fetchQuizQuestionSet, submitCategoryProposal, submitQuizForReview, updateQuizQuestionChanges, createRewardFundingCheckout, verifyRewardFundingAttempt } from '../services/quizareApi';
+import { ApiRequestError, fetchQuizQuestionSet, submitCategoryProposal, submitQuizForReview, updateQuizQuestionChanges, updateQuizLearningLinks, createRewardFundingCheckout, verifyRewardFundingAttempt } from '../services/quizareApi';
 import { QuestionBankPanel } from './QuestionBankPanel';
 import { MasterQuestionPicker } from './MasterQuestionPicker';
 import type { ApiMasterQuestion } from '../services/quizareApi';
@@ -109,6 +109,7 @@ export const CreatorWorkspace: React.FC = () => {
   const [learningCatalog, setLearningCatalog] = useState<LearningCatalog | null>(null);
   const [learningLessons, setLearningLessons] = useState<LearningLesson[]>([]);
   const [learningLessonIds, setLearningLessonIds] = useState<string[]>([]);
+  const [editingOriginalLearningLessonIds, setEditingOriginalLearningLessonIds] = useState<string[]>([]);
   const [learningCatalogLoading, setLearningCatalogLoading] = useState(false);
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-medical');
   const [customCategoryName, setCustomCategoryName] = useState('');
@@ -310,6 +311,8 @@ export const CreatorWorkspace: React.FC = () => {
       setQuestionTimerSeconds(quiz.questionTimerSeconds || BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
       setEditingOriginalTimerSeconds(quiz.questionTimerSeconds || BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
       setEditingRevision(quiz.questionSetRevision ?? 1);
+      setLearningLessonIds(Array.isArray(quiz.learningLessonIds) ? [...quiz.learningLessonIds] : []);
+      setEditingOriginalLearningLessonIds(Array.isArray(quiz.learningLessonIds) ? [...quiz.learningLessonIds] : []);
       setEditingQuizId(quizId);
       setViewingQuestionSetQuizId(null);
       setWizardStep(3);
@@ -324,6 +327,8 @@ export const CreatorWorkspace: React.FC = () => {
 
   const cancelQuestionSetEdit = () => {
     setEditingQuizId(null);
+    setLearningLessonIds([]);
+    setEditingOriginalLearningLessonIds([]);
     setEditConflict(false);
     setEditError('');
     setFormErrors([]);
@@ -418,18 +423,22 @@ export const CreatorWorkspace: React.FC = () => {
       const originalIds = editingOriginalQuestions.map((item) => item.id);
       const orderChanged = currentIds.length !== originalIds.length || currentIds.some((id, index) => id !== originalIds[index]);
       const timerChanged = questionTimerSeconds !== editingOriginalTimerSeconds;
-      if (!questionChanges.length && !removedQuestionIds.length && !timerChanged) {
+      const learningLinksChanged = JSON.stringify([...learningLessonIds].sort()) !== JSON.stringify([...editingOriginalLearningLessonIds].sort());
+      const questionSetChanged = questionChanges.length > 0 || removedQuestionIds.length > 0 || timerChanged || orderChanged;
+      if (!questionSetChanged && !learningLinksChanged) {
         showToast('There are no changes to save.', 'neutral');
         setEditingBusy(false);
         return;
       }
-      const result = await updateQuizQuestionChanges({
+      if (learningLinksChanged) await updateQuizLearningLinks({ quizId: editingQuizId, expectedRevision: editingRevision, learningLessonIds });
+      const result = questionSetChanged ? await updateQuizQuestionChanges({
         quizId: editingQuizId, expectedRevision: editingRevision, questionChanges,
         ...(removedQuestionIds.length ? { removedQuestionIds } : {}),
         ...(orderChanged ? { questionOrder: currentIds } : {}),
         ...(timerChanged ? { questionTimerSeconds } : {}),
-      });
-      setEditingRevision(result.questionSetRevision);
+      }) : null;
+      if (result) setEditingRevision(result.questionSetRevision);
+      setEditingOriginalLearningLessonIds([...learningLessonIds]);
       setEditingOriginalQuestions(questions.map((item) => ({ ...item, options: [...item.options] })));
       setEditingOriginalTimerSeconds(questionTimerSeconds);
       setEditingQuizId(null);
@@ -437,7 +446,7 @@ export const CreatorWorkspace: React.FC = () => {
       setEditConflict(false);
       setFormErrors([]);
       changeTab('pipeline');
-      showToast(result.message, 'success');
+      showToast(result?.message ?? 'Preparation lessons updated.', 'success');
       try {
         await refreshMyQuizWorkspace();
       } catch {
@@ -987,12 +996,12 @@ export const CreatorWorkspace: React.FC = () => {
                     <MasterQuestionPicker selectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} onAdd={addMasterQuestions} showToast={showToast} />
                   </>
                 )}
-                {!editingQuizId && <section aria-labelledby="learning-links-title" className="mb-6 rounded-2xl border border-[#D9C6AB] bg-[#FFFCF6] p-4 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/[0.04] sm:p-5">
+                <section aria-labelledby="learning-links-title" className="mb-6 rounded-2xl border border-[#D9C6AB] bg-[#FFFCF6] p-4 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/[0.04] sm:p-5">
                   <div className="flex items-start gap-3">
                     <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/20 text-[#8A592A] dark:text-[#F3B76B]"><BookOpen className="h-4 w-4" /></div>
                     <div className="min-w-0 flex-1">
                       <h3 id="learning-links-title" className="text-sm font-semibold text-[#172D29] dark:text-white">Link preparation lessons</h3>
-                      <p className="mt-1 text-[11px] leading-5 text-neutral-600 dark:text-neutral-400">Attach specific lessons from the Learn catalogue to this challenge. They can come from any course or subject area; choose the lessons that genuinely help participants prepare. Linked lessons will appear on the challenge page.</p>
+                      <p className="mt-1 text-[11px] leading-5 text-neutral-600 dark:text-neutral-400">Attach specific lessons from any Learn course or subject area. Choose material that genuinely helps participants prepare. These links can also be changed when editing this challenge.</p>
                       <p className="mt-2 text-[11px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">{learningLessonIds.length} lesson{learningLessonIds.length === 1 ? '' : 's'} linked · up to 30</p>
                     </div>
                   </div>
@@ -1006,7 +1015,7 @@ export const CreatorWorkspace: React.FC = () => {
                       </label>;
                     })}
                   </div>}
-                </section>}
+                </section>
                 <div className="mb-5 rounded-2xl border border-[#E7D6BE] bg-[#FFFCF6] p-4 dark:border-white/10 dark:bg-white/[0.03]">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><p className="text-xs font-semibold">Generate questions with AI</p><p className="mt-1 text-[11px] leading-relaxed text-neutral-500">Copy the prompt, customize it in your preferred AI tool, download its CSV response, then upload it here.</p></div>

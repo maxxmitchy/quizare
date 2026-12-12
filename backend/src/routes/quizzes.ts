@@ -11,6 +11,7 @@ import {
 } from "../domain/quiz-lifecycle.js";
 import { MasterQuestionStore } from "../repositories/master-question-store.js";
 import { canCreateOrActivateRewardChallenges } from "../domain/reward-challenges.js";
+import { isLearningLessonId } from "../domain/learning.js";
 
 export const quizzesRouter = Router();
 quizzesRouter.use(requireAuth, requireVerifiedEmail);
@@ -742,6 +743,32 @@ quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
   return res.json({ quiz, questions, answerKeys });
 }));
 
+quizzesRouter.patch("/:quizId/learning-links", asyncRoute(async (req, res) => {
+  const user = actor(req);
+  if (!user.uid || !user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email first.");
+  const quizId = String(req.params.quizId || "");
+  const rawIds = req.body && req.body.learningLessonIds;
+  const expectedRevision = req.body && req.body.expectedRevision;
+  if (!Array.isArray(rawIds) || rawIds.length > 30) return fail(res, 400, "INVALID_LEARNING_LINKS", "Invalid lesson links.");
+  if (new Set(rawIds).size !== rawIds.length || rawIds.some((id: unknown) => !isLearningLessonId(id))) return fail(res, 400, "INVALID_LEARNING_LINKS", "Lesson links must be unique published lessons.");
+  if (!Number.isSafeInteger(expectedRevision)) return fail(res, 400, "INVALID_LEARNING_LINKS", "A question-set revision is required.");
+  const ref = adminDb.collection("quizzes").doc(quizId);
+  const now = Date.now();
+  const result = await adminDb.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
+    const quiz = snap.data()!;
+    if (quiz.creatorId !== user.uid) throw Object.assign(new Error("Only the creator can edit learning links."), { status: 403, code: "LEARNING_LINKS_FORBIDDEN" });
+    if (Number(quiz.questionSetRevision || 1) !== expectedRevision) throw Object.assign(new Error("Reload the challenge before editing learning links."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
+    const attempts = await tx.get(adminDb.collection("quiz_attempts").where("quizId", "==", quizId).limit(1));
+    if (!canEditQuizQuestionSet(quiz.status, quiz.creatorId, user.uid, Number(quiz.startTimeMs), now, !attempts.empty)) throw Object.assign(new Error("Learning links are locked."), { status: 409, code: "QUESTION_SET_LOCKED" });
+    const learningLessonIds = rawIds as string[];
+    tx.update(ref, { learningLessonIds, learningLinksUpdatedAtMs: now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
+    tx.create(adminDb.collection("audit_logs").doc(), { actorId: user.uid, actorName: user.displayName, action: "QUIZ_LEARNING_LINKS_UPDATED", targetId: quizId, summary: "Updated challenge preparation lessons.", createdAt: FieldValue.serverTimestamp() });
+    return learningLessonIds;
+  });
+  return res.json({ learningLessonIds: result, message: "Preparation lessons updated." });
+}));
 quizzesRouter.post("/:quizId/submit", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before submitting a quiz.");

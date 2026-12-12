@@ -1,12 +1,14 @@
 export const LEARNING_PATH_VERSION = 1;
 
+export type LearningSectionImage = { url: string; alt: string; caption?: string };
+
 export type LearningLesson = {
   id: string;
   title: string;
   summary: string;
   estimatedMinutes: number;
   objective: string;
-  sections: Array<{ heading: string; body: string; takeaways: string[] }>;
+  sections: Array<{ heading: string; body: string; takeaways: string[]; images?: LearningSectionImage[] }>;
   exercise: { prompt: string; deliverable: string };
   sources?: Array<{ title: string; publisher: string; url: string; publishedAt?: string; accessedAt: string }>;
 };

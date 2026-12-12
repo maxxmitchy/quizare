@@ -19,6 +19,7 @@ import {
   fetchLearningCourse,
   saveLearningLessonSlide,
   startLearningLesson,
+  submitLearningLessonFeedback,
   type LearningCatalog,
   type LearningCourseDetail,
   type LearningCourseModule,
@@ -32,7 +33,7 @@ type CourseResponse = {
 };
 type Screen = "library" | "course" | "reader";
 type LessonSlide =
-  | { kind: "content"; heading: string; body: string; takeaways: string[] }
+  | { kind: "content"; heading: string; body: string; takeaways: string[]; images: Array<{ url: string; alt: string; caption?: string }> }
   | { kind: "practice"; heading: string; body: string; deliverable: string };
 
 const statusLabel = (status: LearningLesson["progress"]) => {
@@ -82,6 +83,10 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
   const [courseLoading, setCourseLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [feedbackRating, setFeedbackRating] = useState<"helpful" | "not_helpful" | null>(null);
+  const [feedbackComment, setFeedbackComment] = useState("");
+  const [feedbackSaving, setFeedbackSaving] = useState(false);
+  const [feedbackSaved, setFeedbackSaved] = useState(false);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -121,6 +126,7 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
         heading: section.heading,
         body: section.body,
         takeaways: section.takeaways,
+        images: section.images ?? [],
       })),
       {
         kind: "practice" as const,
@@ -133,6 +139,17 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
 
   const activeSlide = slides[slideIndex];
   const activeLessonNumber = Math.max(1, courseLessons.findIndex((lesson) => lesson.id === activeLessonId) + 1);
+
+  useEffect(() => { setFeedbackRating(null); setFeedbackComment(""); setFeedbackSaved(false); }, [activeLessonId]);
+
+  const sendLessonFeedback = async () => {
+    if (!activeLesson || !feedbackRating || feedbackSaving || feedbackSaved) return;
+    setFeedbackSaving(true);
+    try { await submitLearningLessonFeedback(activeLesson.id, feedbackRating, feedbackComment); setFeedbackSaved(true); }
+    catch (err) { setError(err instanceof Error ? err.message : "Your feedback could not be saved."); }
+    finally { setFeedbackSaving(false); }
+  };
+
 
   const applyLessonUpdate = (updated: LearningLesson) => {
     setCourseResponse((previous) => {
@@ -546,6 +563,16 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A672F] dark:text-[#F3B76B]">KEY IDEA · {String(slideIndex + 1).padStart(2, "0")}</p>
                 <h2 className="mt-3 text-lg font-semibold leading-6 text-[#172D29] dark:text-white sm:text-xl">{activeSlide.heading}</h2>
                 <p className="mt-3 text-sm leading-7 text-neutral-700 dark:text-neutral-200">{activeSlide.body}</p>
+                {activeSlide.images.length > 0 && <div className={"mt-5 grid gap-3 " + (activeSlide.images.length > 1 ? "sm:grid-cols-2" : "grid-cols-1")}>
+                  {activeSlide.images.map((image, index) => {
+                    let safeUrl = "";
+                    try { const parsed = new URL(image.url); if (parsed.protocol === "https:" && !parsed.username && !parsed.password) safeUrl = image.url; } catch { /* Invalid editorial image URLs are ignored. */ }
+                    return safeUrl ? <figure key={safeUrl + index} className="min-w-0 overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50 dark:border-white/10 dark:bg-[#0C120F]">
+                      <img src={safeUrl} alt={image.alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="max-h-[420px] w-full object-contain" />
+                      {image.caption && <figcaption className="px-3 py-2 text-[11px] leading-5 text-neutral-500 dark:text-neutral-400">{image.caption}</figcaption>}
+                    </figure> : null;
+                  })}
+                </div>}
                 <ul className="mt-5 space-y-3 border-t border-neutral-100 pt-4 dark:border-white/10">
                   {activeSlide.takeaways.map((takeaway) => (
                     <li key={takeaway} className="flex gap-2.5 text-sm leading-6 text-neutral-600 dark:text-neutral-300">
@@ -564,6 +591,17 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
                   <p className="mt-2 text-sm leading-6 text-neutral-700 dark:text-neutral-200">{activeSlide.deliverable}</p>
                 </div>
                 <p className="mt-5 text-xs leading-5 text-neutral-500 dark:text-neutral-400">You can return to this lesson at any time. Completing it records learning progress, not proof of mastery.</p>
+                {activeLesson.progress === "completed" && <section className="mt-6 border-t border-neutral-100 pt-5 dark:border-white/10" aria-label="Lesson feedback">
+                  <h3 className="text-sm font-semibold text-[#172D29] dark:text-white">Was this lesson helpful?</h3>
+                  {feedbackSaved ? <p role="status" className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">Thank you. Your feedback has been saved.</p> : <>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button type="button" aria-pressed={feedbackRating === "helpful"} onClick={() => setFeedbackRating("helpful")} className={"min-h-9 rounded-lg border px-3 text-xs font-semibold " + (feedbackRating === "helpful" ? "border-[#B7834B] bg-[#F3B76B]/15 text-[#8A592A]" : "border-neutral-200 text-neutral-600 dark:border-white/10 dark:text-neutral-300")}>Yes, helpful</button>
+                      <button type="button" aria-pressed={feedbackRating === "not_helpful"} onClick={() => setFeedbackRating("not_helpful")} className={"min-h-9 rounded-lg border px-3 text-xs font-semibold " + (feedbackRating === "not_helpful" ? "border-[#B7834B] bg-[#F3B76B]/15 text-[#8A592A]" : "border-neutral-200 text-neutral-600 dark:border-white/10 dark:text-neutral-300")}>Not quite</button>
+                    </div>
+                    <textarea value={feedbackComment} onChange={(event) => setFeedbackComment(event.target.value.slice(0, 500))} rows={2} maxLength={500} placeholder="What could be clearer or more useful? (optional)" className="mt-3 w-full resize-y rounded-xl border border-neutral-200 bg-white p-3 text-xs leading-5 text-neutral-700 outline-none focus:border-[#B7834B] dark:border-white/10 dark:bg-[#0C120F] dark:text-neutral-200" />
+                    <button type="button" disabled={!feedbackRating || feedbackSaving} onClick={() => void sendLessonFeedback()} className="mt-3 inline-flex min-h-10 items-center justify-center rounded-lg bg-[#172D29] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{feedbackSaving ? "Saving…" : "Send feedback"}</button>
+                  </>}
+                </section>}
               </>
             ) : (
               <div className="flex min-h-[30vh] items-center justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-neutral-400" /></div>
