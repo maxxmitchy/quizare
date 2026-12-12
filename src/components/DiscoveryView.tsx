@@ -234,7 +234,7 @@ export const DiscoveryView: React.FC = () => {
             </div>
           </div>
 
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+          <div className="hidden gap-2 sm:flex sm:flex-wrap">
             {statusTabs.map((tab) => <FilterChip key={tab.value} active={status === tab.value} onClick={() => setStatus(tab.value)}>{tab.label}</FilterChip>)}
           </div>
 
@@ -245,6 +245,12 @@ export const DiscoveryView: React.FC = () => {
 
           {filtersOpen && <div className="flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713] sm:flex-row sm:flex-wrap sm:items-end">
             <div className="sm:hidden">
+              <p className="type-field-label text-neutral-500">Challenge status</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {statusTabs.map((tab) => <FilterChip key={tab.value} active={status === tab.value} onClick={() => setStatus(tab.value)}>{tab.label}</FilterChip>)}
+              </div>
+            </div>
+            <div className="sm:hidden">
               <p className="type-field-label text-neutral-500">Discipline</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <button type="button" onClick={() => selectCategory('ALL')} aria-pressed={category === 'ALL'} className={'rounded-lg border px-3 py-2 text-[11px] font-bold transition ' + (category === 'ALL' ? 'border-[#F3B76B] bg-[#F3B76B]/15 text-[#9A672F] dark:text-[#F3B76B]' : 'border-neutral-200 text-neutral-600 dark:border-white/10 dark:text-neutral-300')}>All disciplines</button>
@@ -254,11 +260,6 @@ export const DiscoveryView: React.FC = () => {
             <label className="min-w-[180px] flex-1 type-field-label text-neutral-500">Difficulty<select value={difficulty} onChange={(event) => setDifficulty(event.target.value as typeof difficulty)} className="mt-1.5 h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs text-[#172D29] outline-none dark:border-white/10 dark:bg-[#0B100E] dark:text-white"><option value="ALL">All levels</option><option value="FOUNDATIONAL">Foundational</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option><option value="EXPERT">Expert</option></select></label>
             <button type="button" onClick={resetFilters} className="inline-flex h-10 items-center gap-1.5 self-start rounded-lg px-3 text-[11px] font-bold text-[#9A672F] hover:bg-[#F3B76B]/10 dark:text-[#F3B76B] sm:self-auto"><X className="h-3.5 w-3.5" />Reset filters</button>
           </div>}
-
-          <div className="flex items-center justify-between gap-3 pt-1">
-            <h3 className="font-display text-sm font-bold">{hasActiveFilters ? 'Matching challenges' : 'Available challenges'}</h3>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Sorted by relevance</span>
-          </div>
 
           {quizDiscoveryStatus === 'loading' ? (
             <div aria-label="Loading challenges" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <div key={index} className="animate-pulse overflow-hidden rounded-[18px] border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713]"><div className="h-28 rounded-xl bg-neutral-100 dark:bg-white/5"/><div className="mt-4 h-3 w-1/3 rounded bg-neutral-100 dark:bg-white/5"/><div className="mt-3 h-4 w-4/5 rounded bg-neutral-100 dark:bg-white/5"/><div className="mt-2 h-3 w-full rounded bg-neutral-100 dark:bg-white/5"/></div>)}</div>
