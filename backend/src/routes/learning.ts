@@ -111,7 +111,7 @@ learningRouter.get("/catalog", async (req, res, next) => {
         modules: course.modules ?? [] };
     }));
     const linkedLessonIds = new Set(courseDocs.docs.flatMap((doc) => (doc.data().modules ?? []).flatMap((module: { lessonIds: string[] }) => module.lessonIds)));
-    const dynamicLessons = (await Promise.all(dynamicLessonDocs.docs.map((doc) => projectDynamicLesson(uid, doc.id)))).filter(Boolean);
+    const dynamicLessons = (await Promise.all(dynamicLessonDocs.docs.map((doc) => projectDynamicLesson(uid, doc.id)))).filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson));
     const standaloneLessons = dynamicLessons.filter((lesson) => !linkedLessonIds.has(lesson.id));
     const courses = [...legacyCourses, ...dynamicCourses];
     return res.status(200).json({
