@@ -1,0 +1,149 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { BookOpen, Layers3, Plus, Save, Send, Archive, Trash2, ArrowUp, ArrowDown, Link2 } from "lucide-react";
+import {
+  archiveStudioContent, createStudioCourse, createStudioLesson, fetchLearnStudioContent, publishStudioCourse, publishStudioLesson,
+  updateStudioCourse, updateStudioLesson, type StudioCourse, type StudioLesson, type StudioSlide, type StudioModule, type StudioLink,
+} from "../services/learnStudioApi";
+
+type Mode = "courses" | "lessons";
+const blankSlide = (): StudioSlide => ({ heading: "", body: "", takeaways: [], images: [], links: [] });
+const blankLesson = () => ({ title: "", summary: "", objective: "", estimatedMinutes: 8, slides: [blankSlide()], exercise: { prompt: "", deliverable: "" } });
+const blankCourse = () => ({ title: "", summary: "", audience: "", level: "introductory" as const, estimatedMinutes: 30, outcomes: [""], topicIds: [] as string[], skillIds: [] as string[], modules: [] as StudioModule[] });
+const field = "w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs text-neutral-900 outline-none focus:border-[#B7834B] dark:border-neutral-700 dark:text-white";
+const label = "mb-1.5 block text-[11px] font-medium text-neutral-600 dark:text-neutral-300";
+
+export const LearnStudioPanel: React.FC = () => {
+  const [mode, setMode] = useState<Mode>("courses");
+  const [courses, setCourses] = useState<StudioCourse[]>([]);
+  const [lessons, setLessons] = useState<StudioLesson[]>([]);
+  const [selectedCourse, setSelectedCourse] = useState<string>("");
+  const [selectedLesson, setSelectedLesson] = useState<string>("");
+  const [courseForm, setCourseForm] = useState(blankCourse());
+  const [lessonForm, setLessonForm] = useState(blankLesson());
+  const [moduleTitle, setModuleTitle] = useState("Course lessons");
+  const [modulePurpose, setModulePurpose] = useState("Lessons in this learning course.");
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [courseVersion, setCourseVersion] = useState<number | null>(null);
+  const [lessonVersion, setLessonVersion] = useState<number | null>(null);
+
+  const refresh = async () => {
+    setLoading(true); setError("");
+    try { const data = await fetchLearnStudioContent(); setCourses(data.courses); setLessons(data.lessons); }
+    catch (e) { setError(e instanceof Error ? e.message : "Unable to load Learn content."); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { void refresh(); }, []);
+  const selectedCourseDoc = courses.find((item) => item.id === selectedCourse) ?? null;
+  const selectedLessonDoc = lessons.find((item) => item.id === selectedLesson) ?? null;
+  const allCourseLessons = useMemo(() => new Set(courses.flatMap((c) => c.modules.flatMap((m) => m.lessonIds))), [courses]);
+
+  const editCourse = (item: StudioCourse) => {
+    setSelectedCourse(item.id); setCourseVersion(item.version);
+    setCourseForm({ title: item.title, summary: item.summary, audience: item.audience, level: item.level, estimatedMinutes: item.estimatedMinutes, outcomes: item.outcomes, topicIds: item.topicIds, skillIds: item.skillIds, modules: item.modules });
+    const first = item.modules[0]; if (first) { setModuleTitle(first.title); setModulePurpose(first.purpose); }
+    setMode("courses"); setMessage(""); setError("");
+  };
+  const editLesson = (item: StudioLesson) => {
+    setSelectedLesson(item.id); setLessonVersion(item.version);
+    setLessonForm({ title: item.title, summary: item.summary, objective: item.objective, estimatedMinutes: item.estimatedMinutes, slides: item.slides, exercise: item.exercise });
+    setMode("lessons"); setMessage(""); setError("");
+  };
+  const resetCourse = () => { setSelectedCourse(""); setCourseVersion(null); setCourseForm(blankCourse()); setModuleTitle("Course lessons"); setModulePurpose("Lessons in this learning course."); };
+  const resetLesson = () => { setSelectedLesson(""); setLessonVersion(null); setLessonForm(blankLesson()); };
+
+  const saveCourse = async () => {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const data = { ...courseForm, outcomes: courseForm.outcomes.map((x) => x.trim()).filter(Boolean), modules: courseForm.modules };
+      if (selectedCourse && courseVersion !== null) await updateStudioCourse(selectedCourse, courseVersion, data);
+      else { const result = await createStudioCourse(data); setSelectedCourse(result.course.id); setCourseVersion(result.course.version); }
+      setMessage("Course draft saved to Firestore."); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to save course."); }
+    finally { setBusy(false); }
+  };
+  const saveLesson = async () => {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const data = { ...lessonForm, slides: lessonForm.slides.map((s) => ({ ...s, takeaways: s.takeaways.filter(Boolean) })) };
+      if (selectedLesson && lessonVersion !== null) await updateStudioLesson(selectedLesson, lessonVersion, data);
+      else { const result = await createStudioLesson(data); setSelectedLesson(result.lesson.id); setLessonVersion(result.lesson.version); }
+      setMessage("Lesson draft saved to Firestore."); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to save lesson."); }
+    finally { setBusy(false); }
+  };
+  const publishLesson = async () => {
+    if (!selectedLesson) return;
+    setBusy(true); setError(""); setMessage("");
+    try { await publishStudioLesson(selectedLesson); setMessage("Lesson published."); resetLesson(); await refresh(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Unable to publish lesson."); }
+    finally { setBusy(false); }
+  };
+  const publishCourse = async () => {
+    if (!selectedCourse) return;
+    setBusy(true); setError(""); setMessage("");
+    try { await publishStudioCourse(selectedCourse); setMessage("Course published."); resetCourse(); await refresh(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Unable to publish course."); }
+    finally { setBusy(false); }
+  };
+  const archive = async (kind: "courses" | "lessons", id: string) => {
+    if (!window.confirm("Archive this item? It will no longer be offered as published learning content.")) return;
+    setBusy(true); setError("");
+    try { await archiveStudioContent(kind, id); setMessage("Content archived."); if (kind === "courses") resetCourse(); else resetLesson(); await refresh(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Unable to archive content."); }
+    finally { setBusy(false); }
+  };
+  const addSlide = () => setLessonForm((p) => ({ ...p, slides: [...p.slides, blankSlide()] }));
+  const updateSlide = (index: number, patch: Partial<StudioSlide>) => setLessonForm((p) => ({ ...p, slides: p.slides.map((s, i) => i === index ? { ...s, ...patch } : s) }));
+  const moveSlide = (index: number, direction: -1 | 1) => setLessonForm((p) => { const next = [...p.slides], target = index + direction; if (target < 0 || target >= next.length) return p; [next[index], next[target]] = [next[target], next[index]]; return { ...p, slides: next }; });
+  const addLink = (index: number) => updateSlide(index, { links: [...lessonForm.slides[index].links, { label: "", targetType: "lesson" }] });
+  const updateLink = (slideIndex: number, linkIndex: number, patch: Partial<StudioLink>) => updateSlide(slideIndex, { links: lessonForm.slides[slideIndex].links.map((link, i) => i === linkIndex ? { ...link, ...patch } as StudioLink : link) });
+
+  return <section className="space-y-4">
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">CONTENT MANAGEMENT</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Learn Studio</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-neutral-500">Create reusable courses, standalone lessons and slide-based learning content. Drafts are private; published content becomes available to learners.</p></div><button type="button" onClick={() => void refresh()} className="rounded-lg border border-neutral-200 px-3 py-2 text-xs font-semibold dark:border-neutral-700">Refresh</button></div>
+    <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">Courses</p><p className="mt-1 text-xl font-semibold">{courses.length}</p></div><div className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">Lessons</p><p className="mt-1 text-xl font-semibold">{lessons.length}</p></div><div className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-[#111318]"><p className="text-[11px] text-neutral-500">Standalone lessons</p><p className="mt-1 text-xl font-semibold">{lessons.filter((l) => !allCourseLessons.has(l.id)).length}</p></div></div>
+    {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</p>}
+    {message && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">{message}</p>}
+    <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <aside className="space-y-3 rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-[#111318]">
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900"><button type="button" onClick={() => setMode("courses")} className={`rounded-md px-2 py-2 text-xs font-semibold ${mode === "courses" ? "bg-white shadow-sm dark:bg-neutral-800" : "text-neutral-500"}`}>Courses</button><button type="button" onClick={() => setMode("lessons")} className={`rounded-md px-2 py-2 text-xs font-semibold ${mode === "lessons" ? "bg-white shadow-sm dark:bg-neutral-800" : "text-neutral-500"}`}>Lessons</button></div>
+        <button type="button" onClick={() => mode === "courses" ? resetCourse() : resetLesson()} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#172D29] px-3 py-2.5 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Plus className="h-3.5 w-3.5"/>New {mode === "courses" ? "course" : "lesson"}</button>
+        {loading ? <p className="p-3 text-xs text-neutral-500">Loading content…</p> : <div className="max-h-[520px] space-y-1 overflow-y-auto">{(mode === "courses" ? courses : lessons).map((item) => <button key={item.id} type="button" onClick={() => mode === "courses" ? editCourse(item as StudioCourse) : editLesson(item as StudioLesson)} className={`w-full rounded-lg border p-3 text-left ${(mode === "courses" ? selectedCourse : selectedLesson) === item.id ? "border-[#B7834B] bg-[#F3B76B]/10" : "border-transparent hover:bg-neutral-50 dark:hover:bg-neutral-900"}`}><span className="block truncate text-xs font-semibold text-neutral-900 dark:text-white">{item.title}</span><span className="mt-1 block text-[10px] text-neutral-500">{item.status} · v{item.version}</span></button>)}</div>}
+      </aside>
+      {mode === "courses" ? <div className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:p-5">
+        <div className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-[#B7834B]"/><h3 className="text-sm font-semibold">{selectedCourseDoc ? "Edit course draft" : "Create a course"}</h3></div>
+        {selectedCourseDoc?.status !== "DRAFT" && selectedCourseDoc && <p className="text-xs text-amber-700">Published or archived courses are immutable. Duplicate/version editing can be added without changing the published version.</p>}
+        <div className="grid gap-3 sm:grid-cols-2"><label><span className={label}>Course title</span><input className={field} value={courseForm.title} onChange={(e) => setCourseForm((p) => ({...p,title:e.target.value}))}/></label><label><span className={label}>Audience</span><input className={field} value={courseForm.audience} onChange={(e) => setCourseForm((p) => ({...p,audience:e.target.value}))}/></label><label className="sm:col-span-2"><span className={label}>Summary</span><textarea rows={2} className={field} value={courseForm.summary} onChange={(e) => setCourseForm((p) => ({...p,summary:e.target.value}))}/></label><label><span className={label}>Level</span><select className={field} value={courseForm.level} onChange={(e) => setCourseForm((p) => ({...p,level:e.target.value as typeof p.level}))}><option value="introductory">Introductory</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label><span className={label}>Estimated minutes</span><input type="number" min={1} max={2000} className={field} value={courseForm.estimatedMinutes} onChange={(e) => setCourseForm((p) => ({...p,estimatedMinutes:Number(e.target.value)}))}/></label><label className="sm:col-span-2"><span className={label}>Learning outcomes (one per line)</span><textarea rows={3} className={field} value={courseForm.outcomes.join("\n")} onChange={(e) => setCourseForm((p) => ({...p,outcomes:e.target.value.split("\n")}))}/></label></div>
+        <div className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-700"><div className="flex items-center justify-between gap-2"><div><p className="text-xs font-semibold">Course structure</p><p className="mt-1 text-[10px] text-neutral-500">Lessons are reusable: a lesson can belong to multiple courses or remain standalone.</p></div><button type="button" onClick={() => setCourseForm((p) => ({...p,modules:[...p.modules,{id:crypto.randomUUID(),title:"New module",purpose:"",lessonIds:[]}]}))} className="rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold dark:border-neutral-700">Add module</button></div>
+          {courseForm.modules.map((module, mi) => <div key={module.id ?? mi} className="mt-3 rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><input className={field} value={module.title} placeholder="Module title" onChange={(e) => setCourseForm((p) => ({...p,modules:p.modules.map((m,i)=>i===mi?{...m,title:e.target.value}:m)}))}/><input className={field+" mt-2"} value={module.purpose} placeholder="What this module covers" onChange={(e) => setCourseForm((p) => ({...p,modules:p.modules.map((m,i)=>i===mi?{...m,purpose:e.target.value}:m)}))}/><div className="mt-2 grid gap-1 sm:grid-cols-2">{lessons.filter((l)=>l.status==="PUBLISHED"||l.status==="DRAFT").map((lesson)=><label key={lesson.id} className="flex items-start gap-2 rounded-md p-1.5 text-[10px]"><input type="checkbox" checked={module.lessonIds.includes(lesson.id)} onChange={(e)=>setCourseForm((p)=>({...p,modules:p.modules.map((m,i)=>i===mi?{...m,lessonIds:e.target.checked?[...m.lessonIds,lesson.id]:m.lessonIds.filter((id)=>id!==lesson.id)}:m)}))}/><span>{lesson.title} <span className="text-neutral-400">({lesson.status})</span></span></label>)}</div><button type="button" onClick={()=>setCourseForm((p)=>({...p,modules:p.modules.filter((_,i)=>i!==mi)}))} className="mt-2 text-[10px] text-red-600">Remove module</button></div>)}
+          {!courseForm.modules.length && <p className="mt-3 text-[11px] text-neutral-500">No modules yet. You can save the course as a draft, then add modules after creating lessons.</p>}
+        </div>
+        <div className="flex flex-wrap justify-between gap-2"><button type="button" disabled={!selectedCourse || busy || selectedCourseDoc?.status !== "DRAFT"} onClick={()=>void archive("courses",selectedCourse)} className="rounded-lg border border-red-200 px-3 py-2 text-xs text-red-700 disabled:opacity-40"><Archive className="mr-1 inline h-3 w-3"/>Archive</button><div className="flex gap-2"><button type="button" disabled={busy} onClick={()=>void saveCourse()} className="rounded-lg border px-4 py-2 text-xs font-semibold dark:border-neutral-700"><Save className="mr-1 inline h-3 w-3"/>{busy?"Saving…":"Save draft"}</button><button type="button" disabled={busy||!selectedCourse||!courseForm.modules.some(m=>m.lessonIds.length)} onClick={()=>void publishCourse()} className="rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><Send className="mr-1 inline h-3 w-3"/>Publish</button></div></div>
+      </div> : <div className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:p-5">
+        <div className="flex items-center gap-2"><Layers3 className="h-4 w-4 text-[#B7834B]"/><h3 className="text-sm font-semibold">{selectedLessonDoc ? "Edit lesson draft" : "Create a lesson"}</h3></div>
+        <p className="text-[11px] leading-5 text-neutral-500">Lessons are independent content units. They can stand alone, appear in several courses, or be linked to quizzes without being assigned to a course.</p>
+        <div className="grid gap-3 sm:grid-cols-2"><label><span className={label}>Lesson title</span><input className={field} value={lessonForm.title} onChange={(e)=>setLessonForm((p)=>({...p,title:e.target.value}))}/></label><label><span className={label}>Estimated minutes</span><input type="number" min={1} max={600} className={field} value={lessonForm.estimatedMinutes} onChange={(e)=>setLessonForm((p)=>({...p,estimatedMinutes:Number(e.target.value)}))}/></label><label className="sm:col-span-2"><span className={label}>Summary</span><textarea rows={2} className={field} value={lessonForm.summary} onChange={(e)=>setLessonForm((p)=>({...p,summary:e.target.value}))}/></label><label className="sm:col-span-2"><span className={label}>Learning objective</span><input className={field} value={lessonForm.objective} onChange={(e)=>setLessonForm((p)=>({...p,objective:e.target.value}))}/></label></div>
+        <div className="space-y-3"><div className="flex items-center justify-between"><h4 className="text-xs font-semibold">Slides ({lessonForm.slides.length})</h4><button type="button" onClick={addSlide} className="rounded-lg border px-3 py-1.5 text-[10px] font-semibold dark:border-neutral-700"><Plus className="mr-1 inline h-3 w-3"/>Add slide</button></div>
+          {lessonForm.slides.map((slide, index)=><article key={slide.id ?? index} className="space-y-3 rounded-xl border border-neutral-200 p-3 dark:border-neutral-700"><div className="flex items-center justify-between"><p className="text-[11px] font-semibold">Slide {index+1}</p><div className="flex gap-1"><button type="button" onClick={()=>moveSlide(index,-1)} disabled={!index} className="rounded border p-1 disabled:opacity-30 dark:border-neutral-700"><ArrowUp className="h-3 w-3"/></button><button type="button" onClick={()=>moveSlide(index,1)} disabled={index===lessonForm.slides.length-1} className="rounded border p-1 disabled:opacity-30 dark:border-neutral-700"><ArrowDown className="h-3 w-3"/></button><button type="button" onClick={()=>setLessonForm((p)=>({...p,slides:p.slides.filter((_,i)=>i!==index)}))} disabled={lessonForm.slides.length===1} className="rounded border p-1 text-red-600 disabled:opacity-30 dark:border-neutral-700"><Trash2 className="h-3 w-3"/></button></div></div>
+            <label><span className={label}>Slide heading</span><input className={field} value={slide.heading} onChange={(e)=>updateSlide(index,{heading:e.target.value})}/></label><label><span className={label}>Slide content</span><textarea rows={5} className={field} value={slide.body} onChange={(e)=>updateSlide(index,{body:e.target.value})}/></label><label><span className={label}>Key takeaways (one per line)</span><textarea rows={2} className={field} value={slide.takeaways.join("\n")} onChange={(e)=>updateSlide(index,{takeaways:e.target.value.split("\n")})}/></label>
+            <div className="grid gap-2 sm:grid-cols-2"><label><span className={label}>Image URL (HTTPS)</span><input className={field} value={slide.images[0]?.url??""} onChange={(e)=>updateSlide(index,{images:e.target.value?[{url:e.target.value,alt:slide.images[0]?.alt??"",caption:slide.images[0]?.caption??""}]:[]})}/></label><label><span className={label}>Image alt text</span><input className={field} value={slide.images[0]?.alt??""} onChange={(e)=>updateSlide(index,{images:slide.images.length?[{...slide.images[0],alt:e.target.value}]:[]})}/></label></div>
+            <div className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><div className="flex items-center justify-between"><p className="text-[11px] font-semibold"><Link2 className="mr-1 inline h-3 w-3"/>Slide links / teleport destinations</p><button type="button" onClick={()=>addLink(index)} className="text-[10px] font-semibold text-[#9A672B]">Add link</button></div>
+              {slide.links.map((link, li)=><div key={link.id??li} className="mt-2 grid gap-2 sm:grid-cols-2"><input className={field} placeholder="Link label" value={link.label} onChange={(e)=>updateLink(index,li,{label:e.target.value})}/><select className={field} value={link.targetType} onChange={(e)=>updateLink(index,li,{targetType:e.target.value as StudioLink["targetType"],courseId:undefined,lessonId:undefined,slideId:undefined,url:undefined})}><option value="course">Open course</option><option value="lesson">Open lesson</option><option value="slide">Open slide</option><option value="external">External HTTPS resource</option></select>
+                {link.targetType==="course"&&<select className={field+" sm:col-span-2"} value={link.courseId??""} onChange={(e)=>updateLink(index,li,{courseId:e.target.value})}><option value="">Choose a course</option>{courses.filter(c=>c.status==="PUBLISHED").map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select>}
+                {(link.targetType==="lesson"||link.targetType==="slide")&&<select className={field+" sm:col-span-2"} value={link.lessonId??""} onChange={(e)=>updateLink(index,li,{lessonId:e.target.value,slideId:undefined})}><option value="">Choose a lesson</option>{lessons.filter(l=>l.status==="PUBLISHED").map(l=><option key={l.id} value={l.id}>{l.title}</option>)}</select>}
+                {link.targetType==="slide"&&<select className={field+" sm:col-span-2"} value={link.slideId??""} onChange={(e)=>updateLink(index,li,{slideId:e.target.value})}><option value="">Choose a slide</option>{lessons.find(l=>l.id===link.lessonId)?.slides.map((s,i)=><option key={s.id} value={s.id}>Slide {i+1}: {s.heading}</option>)}</select>}
+                {link.targetType==="external"&&<input className={field+" sm:col-span-2"} placeholder="https://…" value={link.url??""} onChange={(e)=>updateLink(index,li,{url:e.target.value})}/>}
+                <button type="button" onClick={()=>updateSlide(index,{links:slide.links.filter((_,i)=>i!==li)})} className="text-left text-[10px] text-red-600">Remove link</button>
+              </div>)}
+              <p className="mt-2 text-[10px] leading-4 text-neutral-500">Internal links can point to unrelated published content. The learner's return position is preserved when teleport navigation is opened.</p>
+            </div>
+          </article>)}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2"><label><span className={label}>Lesson exercise / prompt</span><textarea rows={3} className={field} value={lessonForm.exercise.prompt} onChange={(e)=>setLessonForm((p)=>({...p,exercise:{...p.exercise,prompt:e.target.value}}))}/></label><label><span className={label}>Expected deliverable</span><textarea rows={3} className={field} value={lessonForm.exercise.deliverable} onChange={(e)=>setLessonForm((p)=>({...p,exercise:{...p.exercise,deliverable:e.target.value}}))}/></label></div>
+        <div className="flex flex-wrap justify-between gap-2"><button type="button" disabled={!selectedLesson||busy||selectedLessonDoc?.status!=="DRAFT"} onClick={()=>void archive("lessons",selectedLesson)} className="rounded-lg border border-red-200 px-3 py-2 text-xs text-red-700 disabled:opacity-40"><Archive className="mr-1 inline h-3 w-3"/>Archive</button><div className="flex gap-2"><button type="button" disabled={busy} onClick={()=>void saveLesson()} className="rounded-lg border px-4 py-2 text-xs font-semibold dark:border-neutral-700"><Save className="mr-1 inline h-3 w-3"/>{busy?"Saving…":"Save draft"}</button><button type="button" disabled={busy||!selectedLesson} onClick={()=>void publishLesson()} className="rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><Send className="mr-1 inline h-3 w-3"/>Publish</button></div></div>
+      </div>}
+    </div>
+  </section>;
+};

@@ -1,0 +1,26 @@
+import { auth, quizareApiBaseUrl } from "./firebase";
+
+const API_BASE = quizareApiBaseUrl;
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sign in with an administrator account to use Learn Studio.");
+  const token = await user.getIdToken();
+  const response = await fetch(API_BASE + path, { ...init, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", ...(init.headers ?? {}) } });
+  const payload = await response.json().catch(() => ({})) as { error?: { message?: string }; [key: string]: unknown };
+  if (!response.ok) throw new Error(payload.error?.message || "Learn Studio request failed (" + response.status + ").");
+  return payload as T;
+}
+export type StudioStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+export type StudioLink = { id?: string; label: string; targetType: "course" | "lesson" | "slide" | "external"; courseId?: string; lessonId?: string; slideId?: string; url?: string };
+export type StudioSlide = { id?: string; heading: string; body: string; takeaways: string[]; images: Array<{ url: string; alt: string; caption?: string }>; links: StudioLink[] };
+export type StudioLesson = { id: string; title: string; summary: string; objective: string; estimatedMinutes: number; slides: StudioSlide[]; exercise: { prompt: string; deliverable: string }; status: StudioStatus; version: number; createdAtMs: number; updatedAtMs: number };
+export type StudioModule = { id?: string; title: string; purpose: string; lessonIds: string[] };
+export type StudioCourse = { id: string; title: string; summary: string; audience: string; level: "introductory" | "intermediate" | "advanced"; estimatedMinutes: number; outcomes: string[]; topicIds: string[]; skillIds: string[]; modules: StudioModule[]; status: StudioStatus; version: number; createdAtMs: number; updatedAtMs: number };
+export async function fetchLearnStudioContent() { return request<{ courses: StudioCourse[]; lessons: StudioLesson[] }>("/v1/admin/learn/content"); }
+export async function createStudioLesson(data: Omit<StudioLesson, "id" | "status" | "version" | "createdAtMs" | "updatedAtMs">) { return request<{ lesson: StudioLesson }>("/v1/admin/learn/lessons", { method: "POST", body: JSON.stringify(data) }); }
+export async function updateStudioLesson(id: string, expectedVersion: number, data: Omit<StudioLesson, "id" | "status" | "version" | "createdAtMs" | "updatedAtMs">) { return request<{ content: StudioLesson }>("/v1/admin/learn/lessons/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ ...data, expectedVersion }) }); }
+export async function createStudioCourse(data: Omit<StudioCourse, "id" | "status" | "version" | "createdAtMs" | "updatedAtMs">) { return request<{ course: StudioCourse }>("/v1/admin/learn/courses", { method: "POST", body: JSON.stringify(data) }); }
+export async function updateStudioCourse(id: string, expectedVersion: number, data: Omit<StudioCourse, "id" | "status" | "version" | "createdAtMs" | "updatedAtMs">) { return request<{ content: StudioCourse }>("/v1/admin/learn/courses/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ ...data, expectedVersion }) }); }
+export async function publishStudioLesson(id: string) { return request<{ lesson: StudioLesson }>("/v1/admin/learn/lessons/" + encodeURIComponent(id) + "/publish", { method: "POST", body: "{}" }); }
+export async function publishStudioCourse(id: string) { return request<{ course: StudioCourse }>("/v1/admin/learn/courses/" + encodeURIComponent(id) + "/publish", { method: "POST", body: "{}" }); }
+export async function archiveStudioContent(kind: "courses" | "lessons", id: string) { return request<{ content: StudioCourse | StudioLesson }>("/v1/admin/learn/" + kind + "/" + encodeURIComponent(id) + "/archive", { method: "POST", body: "{}" }); }

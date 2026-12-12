@@ -50,7 +50,7 @@ function parseCourse(body: unknown) {
   const outcomes = list(body.outcomes, 12, 300), topicIds = list(body.topicIds ?? [], 30, 80), skillIds = list(body.skillIds ?? [], 30, 80), minutes = body.estimatedMinutes;
   if (!clean(body.title, 160) || !clean(body.summary, 800) || !clean(body.audience, 400) || !outcomes?.length || !topicIds || !skillIds || !["introductory", "intermediate", "advanced"].includes(String(body.level)) || !Number.isSafeInteger(minutes) || Number(minutes) < 1 || Number(minutes) > 2000 || !Array.isArray(body.modules) || body.modules.length > 40) return null;
   const modules = [];
-  for (const m of body.modules) { if (!obj(m)) return null; const lessonIds = list(m.lessonIds, 100, 128); if (!clean(m.title, 160) || !clean(m.purpose, 400) || !lessonIds?.length) return null; modules.push({ id: clean(m.id, 80) || randomUUID(), title: clean(m.title, 160), purpose: clean(m.purpose, 400), lessonIds }); }
+  for (const m of body.modules) { if (!obj(m)) return null; const lessonIds = list(m.lessonIds, 100, 128); if (!clean(m.title, 160) || !clean(m.purpose, 400) || !lessonIds) return null; modules.push({ id: clean(m.id, 80) || randomUUID(), title: clean(m.title, 160), purpose: clean(m.purpose, 400), lessonIds }); }
   const ids = modules.flatMap((m) => m.lessonIds);
   if (new Set(ids).size !== ids.length || new Set(modules.map((m) => m.id)).size !== modules.length) return null;
   return { title: clean(body.title, 160), summary: clean(body.summary, 800), audience: clean(body.audience, 400), outcomes, topicIds, skillIds, level: body.level, estimatedMinutes: Number(minutes), modules };
