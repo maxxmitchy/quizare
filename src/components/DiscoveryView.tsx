@@ -5,6 +5,7 @@ import {
 import { useQuizare } from '../services/QuizareContext';
 import { formatMinorCurrency } from '../config/brand';
 import type { DifficultyLevel, Quiz } from '../types/domain';
+import { computeEnforcedRegistrationDeadline } from '../domain/registration';
 
 type StatusFilter = 'ALL' | 'REGISTRATION_OPEN' | 'LIVE' | 'RESULTS_FINALIZED';
 
@@ -19,6 +20,10 @@ const formatRemaining = (target: number, now: number) => {
 };
 
 const isRewardFundingPending = (quiz: Quiz) => quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'AWAITING_FUNDING' && quiz.rewardChallenge.fundingStatus !== 'VERIFIED';
+
+const isRegistrationCurrentlyOpen = (quiz: Quiz, now: number) =>
+  quiz.status === 'REGISTRATION_OPEN'
+  && now < computeEnforcedRegistrationDeadline(quiz.startTimeMs, quiz.registrationDeadlineMs);
 
 const getStatusLabel = (quiz: Quiz, now: number) => {
   if (isRewardFundingPending(quiz)) return quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Reward funding needs attention' : 'Awaiting verified reward funding';
@@ -54,7 +59,7 @@ const QuizArtwork: React.FC<{ quiz: Quiz; compact?: boolean }> = ({ quiz, compac
 
 const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> = ({ quiz, now, onOpen }) => {
   const live = quiz.status === 'LIVE' && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && now <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
-  const open = quiz.status === 'REGISTRATION_OPEN' && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && now <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
+  const open = isRegistrationCurrentlyOpen(quiz, now) && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && now <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
   const rewardPending = isRewardFundingPending(quiz);
   const rewardStatus = quiz.challengeType === 'REWARD' ? quiz.rewardChallenge?.status : undefined;
   const completed = ['RESULTS_FINALIZED', 'COMPLETED'].includes(quiz.status);
@@ -123,7 +128,7 @@ export const DiscoveryView: React.FC = () => {
   const filteredQuizzes = useMemo(() => allPublicQuizzes.filter((quiz) => {
     if (category !== 'ALL' && quiz.categoryId !== category) return false;
     if (difficulty !== 'ALL' && quiz.difficulty !== difficulty) return false;
-    if (status === 'REGISTRATION_OPEN' && quiz.status !== 'REGISTRATION_OPEN') return false;
+    if (status === 'REGISTRATION_OPEN' && !isRegistrationCurrentlyOpen(quiz, now)) return false;
     if (status === 'LIVE' && quiz.status !== 'LIVE') return false;
     if (status === 'RESULTS_FINALIZED' && !['COMPLETED', 'RESULTS_FINALIZED'].includes(quiz.status)) return false;
     const needle = search.trim().toLowerCase();
@@ -196,8 +201,7 @@ export const DiscoveryView: React.FC = () => {
             <div className="grid items-center gap-6 lg:grid-cols-[1fr_230px]">
               <div className="max-w-3xl">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={'status-pill ' + (featured.status === 'LIVE' ? 'bg-[#FCE5E2] text-[#A9433B]' : 'bg-[#F3B76B] text-[#172D29]')}>{featured.status === 'LIVE' ? '● Live now' : 'Registration open'}</span>
-                  {featured.reviewerApproved && <span className="status-pill border border-white/20 bg-white/10 text-white/85">Reviewed challenge</span>}
+                  <span className={'status-pill ' + (featured.status === 'LIVE' ? 'bg-[#FCE5E2] text-[#A9433B]' : isRegistrationCurrentlyOpen(featured, now) ? 'bg-[#F3B76B] text-[#172D29]' : 'border border-white/20 bg-white/10 text-white/80')}>{featured.status === 'LIVE' ? '● Live now' : isRegistrationCurrentlyOpen(featured, now) ? 'Registration open' : 'Registration closed'}</span>
                   <span className="text-[10px] font-semibold text-white/55">Featured knowledge challenge</span>
                 </div>
                 <p className="mt-3 type-eyebrow text-[#F3B76B]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p>
