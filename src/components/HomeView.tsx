@@ -79,7 +79,7 @@ const FeaturedQuizCard: React.FC<{
           <Sparkles className="h-2.5 w-2.5 shrink-0" />
           <span>{quiz ? 'Featured challenge' : 'Challenge preview'}</span>
         </div>
-        <span className="max-w-[44%] shrink-0 whitespace-normal break-words rounded-full bg-white/10 px-2 py-1 text-center text-[7px] font-bold uppercase leading-[1.25] tracking-[0.08em] text-white/70 sm:max-w-[48%]">{quiz ? (isLive ? 'Live now' : isJoinable ? 'Registration open' : rewardStatusLabel ?? quiz.status.replace(/_/g, ' ')) : 'Coming soon'}</span>
+        <span className="status-pill max-w-[44%] shrink-0 overflow-hidden text-ellipsis bg-white/10 text-center text-white/70 sm:max-w-[48%]">{quiz ? (isLive ? 'Live now' : isJoinable ? 'Registration open' : rewardStatusLabel ?? quiz.status.replace(/_/g, ' ')) : 'Coming soon'}</span>
       </div>
       {quiz ? (
         <button type="button" onClick={() => onOpen(quiz.id)} className="mt-5 block w-full text-left sm:mt-6">
