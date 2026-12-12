@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Component, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
@@ -17,6 +17,20 @@ import { allocateTopThreePrizesMinor } from '../domain/scoring';
 import { useQuizare } from '../services/QuizareContext';
 import { PageBreadcrumb } from './PageBreadcrumb';
 import { LearnView } from './upshift/LearnView';
+
+class LearnSectionErrorBoundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: Error) { console.error("Quiz preparation content failed to render:", error); }
+  render() {
+    if (this.state.failed) return (
+      <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-4 text-amber-900 dark:border-amber-400/20 dark:bg-amber-950/20 dark:text-amber-200">
+        Preparation content is temporarily unavailable. The challenge details and registration remain available.
+      </div>
+    );
+    return this.props.children;
+  }
+}
 
 export const QuizDetailsView: React.FC = () => {
   const {
@@ -193,7 +207,9 @@ export const QuizDetailsView: React.FC = () => {
         </div>
       <section aria-label="Preparation for this challenge" className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713] sm:p-6">
         {((Array.isArray(quiz.learningCourseIds) && quiz.learningCourseIds.length > 0) || (Array.isArray(quiz.learningLessonIds) && quiz.learningLessonIds.length > 0)) ? (
-          <LearnView key={quiz.id} courseIds={quiz.learningCourseIds} lessonIds={quiz.learningLessonIds} title={`Prepare for ${quiz.title}`} description="Open the courses and individual lessons selected by the challenge creator. Slide links can take you to other learning content, and Return restores your previous position." />
+          <LearnSectionErrorBoundary key={quiz.id}>
+            <LearnView courseIds={quiz.learningCourseIds} lessonIds={quiz.learningLessonIds} title={`Prepare for ${quiz.title}`} description="Courses and lessons selected for this challenge." />
+          </LearnSectionErrorBoundary>
         ) : (
           <div className="flex items-start gap-3">
             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/15 text-[#8A592A] dark:text-[#F3B76B]"><BookOpen className="h-4 w-4" /></div>
