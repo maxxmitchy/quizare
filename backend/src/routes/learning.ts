@@ -9,6 +9,73 @@ export const learningRouter = Router();
 learningRouter.use(requireAuth);
 
 const store = new LearningStore(adminDb);
+async function getDynamicLesson(lessonId: string) {
+  const snapshot = await adminDb.collection("learn_lessons").doc(lessonId).get();
+  if (!snapshot.exists || snapshot.data()?.status !== "PUBLISHED") return null;
+  const data = snapshot.data()!;
+  return {
+    id: data.id, title: data.title, summary: data.summary, objective: data.objective,
+    estimatedMinutes: data.estimatedMinutes,
+    sections: (data.slides ?? []).map((slide: Record<string, unknown>) => ({
+      id: slide.id, heading: slide.heading, body: slide.body, takeaways: slide.takeaways ?? [],
+      images: slide.images ?? [], links: slide.links ?? [],
+    })),
+    exercise: data.exercise, contentVersion: data.version,
+  };
+}
+async function dynamicProgress(uid: string, lessonId: string) {
+  const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId);
+  const snapshot = await ref.get();
+  const data = snapshot.data();
+  if (!snapshot.exists || data?.uid !== uid || data?.lessonId !== lessonId) return { progress: "not_started" as const, startedAtMs: null, completedAtMs: null, currentSlideIndex: 0 };
+  if (data.status !== "in_progress" && data.status !== "completed") throw Object.assign(new Error("Learning progress is inconsistent."), { status: 503, code: "LEARN_PROGRESS_INCONSISTENT" });
+  return { progress: data.status, startedAtMs: data.startedAtMs ?? null, completedAtMs: data.completedAtMs ?? null, currentSlideIndex: Number.isSafeInteger(data.currentSlideIndex) ? data.currentSlideIndex : 0 };
+}
+async function projectDynamicLesson(uid: string, lessonId: string) {
+  const lesson = await getDynamicLesson(lessonId);
+  if (!lesson) return null;
+  return { ...lesson, ...(await dynamicProgress(uid, lessonId)), locked: false };
+}
+async function startDynamicLesson(uid: string, lessonId: string) {
+  const lesson = await getDynamicLesson(lessonId);
+  if (!lesson) return null;
+  const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
+  const progress = await adminDb.runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref), current = snapshot.data();
+    if (snapshot.exists) {
+      if (current?.uid !== uid || current?.lessonId !== lessonId || !["in_progress", "completed"].includes(String(current?.status))) throw Object.assign(new Error("Learning progress is inconsistent."), { status: 503, code: "LEARN_PROGRESS_INCONSISTENT" });
+      if (current.status === "completed") return current;
+      const next = { ...current, contentVersion: lesson.contentVersion, updatedAtMs: now }; tx.set(ref, next); return next;
+    }
+    const next = { id: ref.id, uid, lessonId, status: "in_progress", startedAtMs: now, completedAtMs: null, currentSlideIndex: 0, contentVersion: lesson.contentVersion, updatedAtMs: now };
+    tx.create(ref, next); return next;
+  });
+  return { ...lesson, progress: progress.status, startedAtMs: progress.startedAtMs, completedAtMs: progress.completedAtMs, currentSlideIndex: progress.currentSlideIndex ?? 0, locked: false };
+}
+async function updateDynamicSlide(uid: string, lessonId: string, currentSlideIndex: number) {
+  const lesson = await getDynamicLesson(lessonId);
+  if (!lesson) return null;
+  if (currentSlideIndex < 0 || currentSlideIndex > lesson.sections.length) throw Object.assign(new Error("Choose a valid slide."), { status: 400, code: "INVALID_LEARNING_SLIDE" });
+  const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
+  const progress = await adminDb.runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref), current = snapshot.data();
+    if (!snapshot.exists || current?.uid !== uid || current?.lessonId !== lessonId || !["in_progress", "completed"].includes(String(current?.status))) throw Object.assign(new Error("Start this lesson before saving slide progress."), { status: 409, code: "LESSON_NOT_STARTED" });
+    const next = { ...current, currentSlideIndex, contentVersion: lesson.contentVersion, updatedAtMs: now }; tx.set(ref, next); return next;
+  });
+  return { ...lesson, progress: progress.status, startedAtMs: progress.startedAtMs, completedAtMs: progress.completedAtMs, currentSlideIndex: progress.currentSlideIndex, locked: false };
+}
+async function completeDynamicLesson(uid: string, lessonId: string) {
+  const lesson = await getDynamicLesson(lessonId);
+  if (!lesson) return null;
+  const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
+  const progress = await adminDb.runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref), current = snapshot.data();
+    if (!snapshot.exists || current?.uid !== uid || current?.lessonId !== lessonId || !["in_progress", "completed"].includes(String(current?.status))) throw Object.assign(new Error("Start this lesson before completing it."), { status: 409, code: "LESSON_NOT_STARTED" });
+    const next = { ...current, status: "completed", completedAtMs: current.completedAtMs ?? now, currentSlideIndex: lesson.sections.length, contentVersion: lesson.contentVersion, updatedAtMs: now }; tx.set(ref, next); return next;
+  });
+  return { ...lesson, progress: progress.status, startedAtMs: progress.startedAtMs, completedAtMs: progress.completedAtMs, currentSlideIndex: progress.currentSlideIndex, locked: false };
+}
+
 
 function projectLessonAccess(lesson: LearningLessonWithProgress, progress: readonly LearningLessonWithProgress[]) {
   const previousLessonId = getPreviousLessonId(lesson.id);
@@ -25,15 +92,35 @@ function projectLessonAccess(lesson: LearningLessonWithProgress, progress: reado
 
 learningRouter.get("/catalog", async (req, res, next) => {
   try {
-    const lessons = await store.getPath(req.firebaseUser!.uid);
-    const courses = projectLearningCatalog(lessons);
+    const uid = req.firebaseUser!.uid;
+    const lessons = await store.getPath(uid);
+    const legacyCourses = projectLearningCatalog(lessons);
+    const [courseDocs, dynamicLessonDocs] = await Promise.all([
+      adminDb.collection("learn_courses").where("status", "==", "PUBLISHED").limit(300).get(),
+      adminDb.collection("learn_lessons").where("status", "==", "PUBLISHED").limit(500).get(),
+    ]);
+    const dynamicLessonIds = new Set(dynamicLessonDocs.docs.map((doc) => doc.id));
+    const dynamicCourses = await Promise.all(courseDocs.docs.map(async (doc) => {
+      const course = doc.data();
+      const moduleIds = (course.modules ?? []).flatMap((module: { lessonIds: string[] }) => module.lessonIds).filter((id: string) => dynamicLessonIds.has(id));
+      const projected = await Promise.all(moduleIds.map((id: string) => projectDynamicLesson(uid, id)));
+      const completed = projected.filter((item) => item?.progress === "completed").length;
+      const inProgress = projected.filter((item) => item?.progress === "in_progress").length;
+      return { ...course, prerequisiteCourseIds: [], relatedCourseIds: [], moduleCount: (course.modules ?? []).length, lessonCount: moduleIds.length,
+        progress: { totalLessons: moduleIds.length, completedLessons: completed, inProgressLessons: inProgress, percentComplete: moduleIds.length ? Math.round(completed / moduleIds.length * 100) : 0, nextLessonId: projected.find((item) => item && item.progress !== "completed")?.id ?? null },
+        modules: course.modules ?? [] };
+    }));
+    const linkedLessonIds = new Set(courseDocs.docs.flatMap((doc) => (doc.data().modules ?? []).flatMap((module: { lessonIds: string[] }) => module.lessonIds)));
+    const standaloneLessons = await Promise.all(dynamicLessonDocs.docs.filter((doc) => !linkedLessonIds.has(doc.id)).map((doc) => projectDynamicLesson(uid, doc.id)));
+    const courses = [...legacyCourses, ...dynamicCourses];
     return res.status(200).json({
       schemaVersion: CURRICULUM_SCHEMA_VERSION,
       courses,
+      standaloneLessons: standaloneLessons.filter(Boolean),
       summary: {
         publishedCourses: courses.length,
-        totalLessons: courses.reduce((total, course) => total + course.progress.totalLessons, 0),
-        completedLessons: courses.reduce((total, course) => total + course.progress.completedLessons, 0)
+        totalLessons: courses.reduce((total, course) => total + course.progress.totalLessons, 0) + standaloneLessons.filter(Boolean).length,
+        completedLessons: courses.reduce((total, course) => total + course.progress.completedLessons, 0) + standaloneLessons.filter((item) => item?.progress === "completed").length
       }
     });
   } catch (error) {
@@ -43,10 +130,17 @@ learningRouter.get("/catalog", async (req, res, next) => {
 
 learningRouter.get("/courses/:courseId", async (req, res, next) => {
   try {
-    const course = getPublishedCourse(req.params.courseId);
-    if (!course) {
-      return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
+    const dynamicCourseSnap = await adminDb.collection("learn_courses").doc(req.params.courseId).get();
+    if (dynamicCourseSnap.exists && dynamicCourseSnap.data()?.status === "PUBLISHED") {
+      const uid = req.firebaseUser!.uid, course = dynamicCourseSnap.data()!;
+      const modules = await Promise.all((course.modules ?? []).map(async (module: { lessonIds: string[] }) => ({
+        ...module,
+        lessons: (await Promise.all(module.lessonIds.map((id: string) => projectDynamicLesson(uid, id)))).filter(Boolean),
+      })));
+      return res.status(200).json({ schemaVersion: CURRICULUM_SCHEMA_VERSION, course: { ...course, prerequisiteCourseIds: [], relatedCourseIds: [], moduleCount: modules.length, lessonCount: modules.reduce((n, m) => n + m.lessons.length, 0), progress: { totalLessons: modules.reduce((n, m) => n + m.lessons.length, 0), completedLessons: modules.reduce((n, m) => n + m.lessons.filter((l) => l.progress === "completed").length, 0), inProgressLessons: modules.reduce((n, m) => n + m.lessons.filter((l) => l.progress === "in_progress").length, 0), percentComplete: 0, nextLessonId: modules.flatMap((m) => m.lessons).find((l) => l.progress !== "completed")?.id ?? null } }, modules });
     }
+    const course = getPublishedCourse(req.params.courseId);
+    if (!course) return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
     const lessons = await store.getPath(req.firebaseUser!.uid);
     return res.status(200).json({
       schemaVersion: CURRICULUM_SCHEMA_VERSION,
@@ -86,7 +180,8 @@ learningRouter.post("/lessons/:lessonId/start", async (req, res, next) => {
     if (req.body !== undefined && (req.body === null || typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length > 0)) {
       return res.status(400).json({ error: { code: "INVALID_LESSON_START", message: "Lesson start does not accept request fields." } });
     }
-    const lesson = await store.startLesson(req.firebaseUser!.uid, req.params.lessonId);
+    const dynamic = await startDynamicLesson(req.firebaseUser!.uid, req.params.lessonId);
+    const lesson = dynamic ?? await store.startLesson(req.firebaseUser!.uid, req.params.lessonId);
     return res.status(200).json({ lesson });
   } catch (error) {
     return next(error);
@@ -99,7 +194,8 @@ learningRouter.post("/lessons/:lessonId/slide", async (req, res, next) => {
         Object.keys(req.body).length !== 1 || !Number.isSafeInteger(req.body.currentSlideIndex)) {
       return res.status(400).json({ error: { code: "INVALID_LEARNING_SLIDE", message: "Provide one valid currentSlideIndex." } });
     }
-    const lesson = await store.updateSlide(req.firebaseUser!.uid, req.params.lessonId, req.body.currentSlideIndex as number);
+    const dynamic = await updateDynamicSlide(req.firebaseUser!.uid, req.params.lessonId, req.body.currentSlideIndex as number);
+    const lesson = dynamic ?? await store.updateSlide(req.firebaseUser!.uid, req.params.lessonId, req.body.currentSlideIndex as number);
     return res.status(200).json({ lesson });
   } catch (error) {
     return next(error);
@@ -128,7 +224,8 @@ learningRouter.post("/lessons/:lessonId/complete", async (req, res, next) => {
     if (req.body !== undefined && (typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length > 0)) {
       return res.status(400).json({ error: { code: "INVALID_LESSON_COMPLETION", message: "Lesson completion does not accept request fields." } });
     }
-    const lesson = await store.completeLesson(req.firebaseUser!.uid, req.params.lessonId);
+    const dynamic = await completeDynamicLesson(req.firebaseUser!.uid, req.params.lessonId);
+    const lesson = dynamic ?? await store.completeLesson(req.firebaseUser!.uid, req.params.lessonId);
     return res.status(200).json({ lesson });
   } catch (error) {
     return next(error);
