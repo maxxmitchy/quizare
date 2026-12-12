@@ -9,15 +9,15 @@ function getShortDisplayName(displayName: string): string {
   return firstNonHonorific || parts[0] || 'Account';
 }
 
-const NAV_ITEMS: { id: AppView; label: string }[] = [
+const NAV_ITEMS: { id: AppView; label: string; description?: string }[] = [
   { id: 'home', label: 'Home' },
   { id: 'discover', label: 'Discover' },
   { id: 'results', label: 'Results' },
-  { id: 'create', label: 'Contribute' },
-  { id: 'review', label: 'Quality & Review' },
-  { id: 'dashboard', label: 'My Activity' },
-  { id: 'learn-studio', label: 'Learn Studio' },
-  { id: 'admin', label: 'Governance' },
+  { id: 'create', label: 'Create a challenge', description: 'Build and manage your quizzes.' },
+  { id: 'review', label: 'Review challenges', description: 'Check questions and submissions.' },
+  { id: 'dashboard', label: 'My dashboard' },
+  { id: 'learn-studio', label: 'Learn Studio', description: 'Create courses, lessons and slides.' },
+  { id: 'admin', label: 'Admin & governance', description: 'Manage platform settings and oversight.' },
 ];
 
 export const Navbar: React.FC = () => {
@@ -154,7 +154,7 @@ export const Navbar: React.FC = () => {
                 <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Create, manage and review</p>
                 {workspaceNavItems.map((item) => (
                   <button key={item.id} type="button" onClick={() => handleNav(item.id)} aria-current={activeView === item.id ? 'page' : undefined}
-                    className={`flex min-h-[44px] w-full items-center rounded-lg px-3 text-left text-sm font-medium ${activeView === item.id ? 'bg-neutral-100 text-neutral-950 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-900'}`}>{item.label}</button>
+                    className={`flex min-h-[52px] w-full flex-col items-start justify-center rounded-lg px-3 py-2 text-left ${activeView === item.id ? 'bg-neutral-100 text-neutral-950 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-900'}`}><span className="text-sm font-semibold">{item.label}</span>{item.description && <span className="mt-0.5 text-[10px] font-normal text-neutral-400">{item.description}</span>}</button>
                 ))}
               </div>
             )}
@@ -184,13 +184,13 @@ export const Navbar: React.FC = () => {
             </button>
           </nav>
           <div className="hidden xl:block">
-            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Role-based workspaces</p>
+            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Create, manage and review</p>
             {workspaceNavItems.length > 0 ? (
               <nav aria-label="Workspace navigation" className="grid gap-1 sm:grid-cols-2">
                 {workspaceNavItems.map((item) => {
                   const isActive = activeView === item.id;
                   return <button key={item.id} type="button" onClick={() => handleNav(item.id)} aria-current={isActive ? 'page' : undefined}
-                    className={`flex min-h-10 items-center rounded-lg px-3 text-left text-xs font-semibold transition-colors ${isActive ? 'bg-[#E8EEE8] text-[#172D29] dark:bg-white/10 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/5'}`}>{item.label}</button>;
+                    className={`flex min-h-14 flex-col items-start justify-center rounded-lg px-3 py-2 text-left transition-colors ${isActive ? 'bg-[#E8EEE8] text-[#172D29] dark:bg-white/10 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/5'}`}><span className="text-xs font-semibold">{item.label}</span>{item.description && <span className="mt-0.5 text-[10px] font-normal opacity-70">{item.description}</span>}</button>;
                 })}
               </nav>
             ) : <p className="px-3 py-2 text-xs text-neutral-500">No additional workspaces are assigned to this account.</p>}
