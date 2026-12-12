@@ -117,7 +117,7 @@ export const DashboardView: React.FC = () => {
             Welcome back, {currentUser.displayName}
           </h1>
           <p className="mt-1 text-xs text-white/60">@{currentUser.handle}</p>
-          <p className="mt-2 max-w-xl text-[11px] leading-5 text-white/75">Your personal overview: see the challenges you have joined, upcoming activities, verified results and achievements. To create a quiz, open Create a challenge from the main menu.</p>
+          <p className="mt-1 max-w-xl text-[10px] leading-4 text-white/65">Your joined challenges, upcoming activities and results.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
