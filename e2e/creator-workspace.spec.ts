@@ -72,13 +72,13 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     // The mobile menu is the authenticated-state signal at narrow viewports.
     await expect(mobileNavigation.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
-    await mobileNavigation.getByRole('button', { name: 'Create a challenge', exact: true }).click();
+    await mobileNavigation.getByRole('button', { name: /Create a challenge/ }).click();
   } else {
     // Wait for the auth listener and profile hydration, which may outlast the sign-in request.
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     const workspaceNavigation = page.getByRole('navigation', { name: 'Workspace navigation' });
-    const createAction = workspaceNavigation.getByRole('button', { name: 'Create a challenge', exact: true });
+    const createAction = workspaceNavigation.getByRole('button', { name: /Create a challenge/ });
     await expect(createAction).toBeVisible({ timeout: 20_000 });
     await createAction.click();
   }
@@ -102,10 +102,10 @@ test('Creator Studio keeps a 100-question import compact and usable', async ({ p
     if (isMobile) {
       await page.getByRole('button', { name: 'Open navigation menu' }).click();
       mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
-      await mobileNavigation.getByRole('button', { name: 'Create a challenge', exact: true }).click();
+      await mobileNavigation.getByRole('button', { name: /Create a challenge/ }).click();
     } else {
       await page.getByRole('button', { name: 'Open navigation menu' }).click();
-      await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: 'Create a challenge', exact: true }).click();
+      await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('button', { name: /Create a challenge/ }).click();
     }
   }
   const competitionStep = stepsNavigation.getByRole('button', { name: /^Format/ });
