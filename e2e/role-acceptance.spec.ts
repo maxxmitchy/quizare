@@ -396,14 +396,18 @@ test('creator and reviewer complete publishing while platform moderation remains
     const firstQuestionPrompt = await participantSession.page.getByRole('heading', {
       name: /Which option is the verified answer for this role acceptance journey|Which question verifies automatic timeout handling/,
     }).innerText();
-    // The trusted API randomizes question order. Keep the timeout fixture
-    // unanswered regardless of its position, then answer the verified fixture.
-    if (firstQuestionPrompt.includes('automatic timeout')) {
-      await expect(participantSession.page.getByRole('heading', {
-        name: /Which option is the verified answer for this role acceptance journey/,
-      })).toBeVisible({ timeout: 20_000 });
-    }
-    await participantSession.page.getByRole('button', { name: 'Option B', exact: true }).click();
+    // The trusted API randomizes question order. Answer the first question
+    // correctly, whichever fixture appears first, then let the other question
+    // time out. This preserves both scoring and timeout coverage without
+    // spending the competition's fixed overall time window waiting for a
+    // randomly ordered first-question timeout.
+    const firstQuestionIsTimeoutFixture = firstQuestionPrompt.includes('automatic timeout');
+    const firstQuestionCorrectOption = firstQuestionIsTimeoutFixture ? 'Option C' : 'Option B';
+    const answeredQuestionId = firstQuestionIsTimeoutFixture
+      ? `role_timeout_question_${suffix}`
+      : `role_question_${suffix}`;
+    const firstQuestionCorrectOptionIndex = firstQuestionIsTimeoutFixture ? 2 : 1;
+    await participantSession.page.getByRole('button', { name: firstQuestionCorrectOption, exact: true }).click();
     // The second question has a hard 10-second server timer. On slower tablet
     // runs it can time out before Playwright paints its heading, so assert the
     // durable timeout record after the arena reaches its completed state.
@@ -417,7 +421,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     const attemptId = attempts.docs[0].id;
     const savedAnswers = await db.collection('quiz_answers').where('attemptId', '==', attemptId).get();
     expect(savedAnswers.size).toBe(2);
-    expect(savedAnswers.docs.some((doc) => doc.data().questionId === `role_question_${suffix}` && doc.data().selectedOptionIndex === 1 && doc.data().timedOut === false)).toBe(true);
+    expect(savedAnswers.docs.some((doc) => doc.data().questionId === answeredQuestionId && doc.data().selectedOptionIndex === firstQuestionCorrectOptionIndex && doc.data().timedOut === false)).toBe(true);
     expect(savedAnswers.docs.some((doc) => doc.data().selectedOptionIndex === -1 && doc.data().timedOut === true)).toBe(true);
     const savedResult = await db.collection('quiz_results').doc(attemptId).get();
     expect(savedResult.exists).toBe(true);
