@@ -58,7 +58,20 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
   const { currentUser, authReady, setAuthModalOpen } = useQuizare();
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
   const linkedLessonIds = useMemo(() => new Set(lessonIds), [lessonIds]);
-  const visibleCourses = useMemo(() => catalog?.courses.filter((course) => course.modules?.some((module) => module.lessonIds.some((id) => linkedLessonIds.has(id)))) ?? [], [catalog, linkedLessonIds]);
+  const linkedCourseIds = useMemo(() => new Set((catalog?.courses ?? []).filter((course) => course.modules?.some((module) => module.lessonIds.some((id) => linkedLessonIds.has(id)))).map((course) => course.id)), [catalog, linkedLessonIds]);
+  const visibleCourseIds = useMemo(() => {
+    const courses = catalog?.courses ?? [];
+    const ids = new Set(linkedCourseIds);
+    const pending = [...ids];
+    while (pending.length) {
+      const course = courses.find((item) => item.id === pending.pop());
+      for (const prerequisiteId of course?.prerequisiteCourseIds ?? []) {
+        if (!ids.has(prerequisiteId)) { ids.add(prerequisiteId); pending.push(prerequisiteId); }
+      }
+    }
+    return ids;
+  }, [catalog, linkedCourseIds]);
+  const visibleCourses = useMemo(() => catalog?.courses.filter((course) => visibleCourseIds.has(course.id)) ?? [], [catalog, visibleCourseIds]);
   const [courseResponse, setCourseResponse] = useState<CourseResponse | null>(null);
   const [screen, setScreen] = useState<Screen>("library");
   const [activeCourseId, setActiveCourseId] = useState("");
@@ -338,8 +351,8 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
           ) : visibleCourses.length ? (
             <section className="mt-7">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Courses linked to this challenge</h2>
-                <span className="text-xs text-neutral-500 dark:text-neutral-400">{visibleCourses.length} linked</span>
+                <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Preparation pathway</h2>
+                <span className="text-xs text-neutral-500 dark:text-neutral-400">{linkedCourseIds.size} linked · {visibleCourses.length - linkedCourseIds.size} prerequisites</span>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 {visibleCourses.map((course) => (
@@ -347,6 +360,7 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
                     <div className="p-5 sm:p-6">
                       <div className="flex items-center justify-between gap-3">
                         <span className="rounded-full bg-[#F5F0E8] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">{course.level}</span>
+                        <span className="rounded-full bg-[#EAF0EA] px-2.5 py-1 text-[9px] font-semibold text-[#31584D] dark:bg-[#31584D]/20 dark:text-[#A8D6B6]">{linkedCourseIds.has(course.id) ? "Linked to this challenge" : "Required prerequisite"}</span>
                         <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{course.estimatedMinutes} min</span>
                       </div>
                       <h2 className="mt-4 text-lg font-semibold leading-6 tracking-tight text-[#172D29] dark:text-white">{course.title}</h2>
