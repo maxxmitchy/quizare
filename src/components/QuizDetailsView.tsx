@@ -365,6 +365,12 @@ export const QuizDetailsView: React.FC = () => {
                       && !rewardFundingPending
                       && !rewardRegistrationUnavailable
                       && !isHostOwnQuiz;
+                    // Do not render a registration CTA after the server-enforced
+                    // 24-hour cutoff or once the competition leaves the open state.
+                    // The eligibility message below remains visible to explain why.
+                    if (!registrationIsOpen && !isHostOwnQuiz && !rewardFundingPending) {
+                      return null;
+                    }
                     // A signed-out visitor cannot register yet. Make sign-in the
                     // single primary action rather than showing a disabled
                     // registration action alongside a second sign-in button.
