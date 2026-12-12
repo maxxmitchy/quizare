@@ -418,7 +418,9 @@ export const QuizDetailsView: React.FC = () => {
                   })()}
                   {rewardFundingPending && <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400"><AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Registration remains closed until the funding issue is resolved.' : 'Registration will open only after the reward is fully funded and verified.'}</p>}
                   {!rewardFundingPending && rewardRegistrationUnavailable && <p className="flex items-start gap-1.5 text-xs text-neutral-500"><AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />This Reward Challenge is not yet open for registration.</p>}
-                  {!rewardRegistrationUnavailable && !eligibility.allowed && eligibility.reason && !(\n                    !isFirebaseAuthenticated && eligibility.reason === 'Sign in with a verified account to register.'\n                  ) && (
+                  {!rewardRegistrationUnavailable && !eligibility.allowed && eligibility.reason && !(
+                    !isFirebaseAuthenticated && eligibility.reason === 'Sign in with a verified account to register.'
+                  ) && (
                     <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
                       <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                       {eligibility.reason}
