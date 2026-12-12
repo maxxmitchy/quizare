@@ -74,12 +74,12 @@ const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> =
             <span className={'status-pill ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : open ? 'bg-[#F3B76B] text-[#172D29]' : 'bg-white/90 text-[#172D29]')}>{live ? 'Live now' : open ? 'Registration open' : rewardPending ? (quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Funding needs attention' : 'Reward funding pending') : rewardStatus === 'WINNER_PENDING_VERIFICATION' ? 'Winner verification' : rewardStatus === 'EXPIRED' ? 'No perfect score' : rewardStatus === 'REFUND_PENDING' ? 'Refund pending' : rewardStatus === 'REFUNDED' ? 'Reward refunded' : rewardStatus === 'AWARDED' ? 'Winner verified' : rewardStatus === 'PAID' ? 'Reward paid' : completed ? 'Results published' : 'Challenge details'}</span>
             {quiz.visibility === 'PRIVATE' && <span className="inline-flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-[11px] font-bold text-white"><LockKeyhole className="h-3 w-3" />Invite only</span>}
           </div>
-          <span className="absolute bottom-3 left-3 type-eyebrow text-white/85">{quiz.categoryName}</span>
+          <span className="absolute bottom-3 left-3 text-[10px] font-semibold text-white/85">{quiz.categoryName}</span>
           {quiz.reviewerApproved && <span className="status-pill absolute bottom-3 right-3 border border-white/25 bg-black/25 text-white">Reviewed</span>}
         </div>
         <div className="p-4">
           <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-[#9A672F] dark:text-[#F3B76B]">
-            <span>{quiz.difficulty.toLowerCase()}</span>
+            <span className="text-[10px]">{quiz.difficulty.toLowerCase()}</span>
             <span className="inline-flex items-center gap-1 text-neutral-400"><Clock3 className="h-3 w-3" />{quiz.questionTimerSeconds}s per question</span>
           </div>
           <h3 className="mt-2 line-clamp-2 min-h-[42px] font-display text-[16px] font-bold leading-[1.3] tracking-tight text-[#172D29] group-hover:text-[#8A592A] dark:text-white dark:group-hover:text-[#F3B76B]">{quiz.title}</h3>
