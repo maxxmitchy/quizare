@@ -396,13 +396,14 @@ test('creator and reviewer complete publishing while platform moderation remains
     const firstQuestionPrompt = await participantSession.page.getByRole('heading', {
       name: /Which option is the verified answer for this role acceptance journey|Which question verifies automatic timeout handling/,
     }).innerText();
-    // The trusted API randomizes question order. Select the fixture's correct
-    // answer for whichever question actually appears first; the other question
-    // is intentionally allowed to time out.
-    const firstQuestionCorrectOption = firstQuestionPrompt.includes('automatic timeout')
-      ? 'Option C'
-      : 'Option B';
-    await participantSession.page.getByRole('button', { name: firstQuestionCorrectOption, exact: true }).click();
+    // The trusted API randomizes question order. Keep the timeout fixture
+    // unanswered regardless of its position, then answer the verified fixture.
+    if (firstQuestionPrompt.includes('automatic timeout')) {
+      await expect(participantSession.page.getByRole('heading', {
+        name: /Which option is the verified answer for this role acceptance journey/,
+      })).toBeVisible({ timeout: 20_000 });
+    }
+    await participantSession.page.getByRole('button', { name: 'Option B', exact: true }).click();
     // The second question has a hard 10-second server timer. On slower tablet
     // runs it can time out before Playwright paints its heading, so assert the
     // durable timeout record after the arena reaches its completed state.
