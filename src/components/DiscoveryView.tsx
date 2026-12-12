@@ -204,7 +204,7 @@ export const DiscoveryView: React.FC = () => {
                   <span className={'status-pill ' + (featured.status === 'LIVE' ? 'bg-[#FCE5E2] text-[#A9433B]' : isRegistrationCurrentlyOpen(featured, now) ? 'bg-[#F3B76B] text-[#172D29]' : 'border border-white/20 bg-white/10 text-white/80')}>{featured.status === 'LIVE' ? '● Live now' : isRegistrationCurrentlyOpen(featured, now) ? 'Registration open' : 'Registration closed'}</span>
                   <span className="text-[10px] font-semibold text-white/55">Featured knowledge challenge</span>
                 </div>
-                <p className="mt-3 type-eyebrow text-[#F3B76B]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p>
+                <p className="mt-3 text-[10px] font-semibold text-[#F3B76B]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p>
                 <h2 className="mt-2 max-w-2xl font-display text-lg font-semibold leading-[1.25] tracking-tight text-white sm:text-xl">{featured.title}</h2>
                 {featured.description && <p className="mt-3 line-clamp-2 max-w-2xl text-xs leading-5 text-white/70 sm:text-sm">{featured.description}</p>}
                 <div className="mt-5 flex flex-wrap gap-x-6 gap-y-3">
