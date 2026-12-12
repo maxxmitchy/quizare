@@ -114,6 +114,20 @@ export const CreatorWorkspace: React.FC = () => {
   const [editingOriginalLearningLessonIds, setEditingOriginalLearningLessonIds] = useState<string[]>([]);
   const [learningCatalogLoading, setLearningCatalogLoading] = useState(false);
   const [learningLinksOnly, setLearningLinksOnly] = useState(false);
+  const selectedCourseLessonIds = useMemo(() => new Set(
+    (learningCatalog?.courses ?? [])
+      .filter((course) => learningCourseIds.includes(course.id))
+      .flatMap((course) => (course.modules ?? []).flatMap((module) => module.lessonIds ?? [])),
+  ), [learningCatalog, learningCourseIds]);
+  const toggleLearningCourse = (courseId: string, checked: boolean) => {
+    const course = learningCatalog?.courses.find((item) => item.id === courseId);
+    const includedLessonIds = new Set((course?.modules ?? []).flatMap((module) => module.lessonIds ?? []));
+    setLearningCourseIds((previous) => checked
+      ? (previous.includes(courseId) || previous.length >= 30 ? previous : [...previous, courseId])
+      : previous.filter((id) => id !== courseId));
+    if (checked) setLearningLessonIds((previous) => previous.filter((id) => !includedLessonIds.has(id)));
+  };
+
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-medical');
   const [customCategoryName, setCustomCategoryName] = useState('');
   const [customCategoryDesc, setCustomCategoryDesc] = useState('');
@@ -1041,10 +1055,11 @@ export const CreatorWorkspace: React.FC = () => {
                       const courseLessonIds = [...new Set((course.modules ?? []).flatMap((module) => module.lessonIds))].filter((id) => learningLessons.some((lesson) => lesson.id === id));
                       const selectedCount = courseLessonIds.filter((id) => learningLessonIds.includes(id)).length;
                       const courseLinked = learningCourseIds.includes(course.id);
+                      const courseHasSelectedLessons = courseLessonIds.some((id) => learningLessonIds.includes(id));
                       return <details key={course.id} className="group rounded-xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#0D1410]">
                         <summary className="flex cursor-pointer list-none items-start gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
-                          <input aria-label={`Link the entire course ${course.title} to this quiz`} type="checkbox" checked={learningCourseIds.includes(course.id)} disabled={!learningCourseIds.includes(course.id) && learningCourseIds.length >= 30} onChange={(event) => setLearningCourseIds((previous) => event.target.checked ? [...previous, course.id] : previous.filter((id) => id !== course.id))} onClick={(event) => event.stopPropagation()} className="mt-0.5 h-4 w-4 shrink-0 accent-[#172D29]" />
-                          <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-[#172D29] dark:text-white">{course.title}</span><span className="mt-1 block text-[10px] leading-4 text-neutral-500">{course.summary}</span><span className="mt-2 block text-[10px] font-medium text-[#8A592A] dark:text-[#F3B76B]">{courseLinked ? "Entire course linked" : "Course not linked"} · {selectedCount} individual lessons selected · {course.estimatedMinutes} min</span></span>
+                          <input aria-label={`Link the entire course ${course.title} to this quiz`} type="checkbox" checked={learningCourseIds.includes(course.id)} disabled={!learningCourseIds.includes(course.id) && learningCourseIds.length >= 30} onChange={(event) => toggleLearningCourse(course.id, event.target.checked)} onClick={(event) => event.stopPropagation()} className="mt-0.5 h-4 w-4 shrink-0 accent-[#172D29]" />
+                          <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-[#172D29] dark:text-white">{course.title}</span><span className="mt-1 block text-[10px] leading-4 text-neutral-500">{course.summary}</span><span className="mt-2 block text-[10px] font-medium text-[#8A592A] dark:text-[#F3B76B]">{courseLinked ? "Entire course linked" : "Course not linked"} · {selectedCount} individual lessons selected · {course.estimatedMinutes} min</span>{courseLinked && <span className="mt-1 block text-[10px] leading-4 text-neutral-500">The course already includes its lessons. Deselect the course to link lessons individually.</span>}{!courseLinked && courseHasSelectedLessons && <span className="mt-1 block text-[10px] leading-4 text-amber-700 dark:text-amber-300">Some lessons are selected individually. Selecting this course will replace those lesson links.</span>}</span>
                           <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-neutral-400 transition-transform group-open:rotate-180" />
                         </summary>
                         <div className="space-y-3 border-t border-neutral-100 px-3.5 py-3 dark:border-white/10">
@@ -1057,8 +1072,8 @@ export const CreatorWorkspace: React.FC = () => {
                                 {moduleLessons.map((lesson) => {
                                   const checked = learningLessonIds.includes(lesson.id);
                                   return <label key={lesson.id} className={`flex min-w-0 cursor-pointer items-start gap-2 rounded-lg border p-2.5 transition ${checked ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}>
-                                    <input type="checkbox" checked={checked} onChange={(event) => setLearningLessonIds((previous) => event.target.checked ? (previous.length < 30 ? [...previous, lesson.id] : previous) : previous.filter((id) => id !== lesson.id))} disabled={!checked && learningLessonIds.length >= 30} className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#172D29]" />
-                                    <span className="min-w-0"><span className="block text-[11px] font-semibold text-[#172D29] dark:text-white">{lesson.title}</span><span className="mt-1 block text-[10px] leading-4 text-neutral-500">{lesson.sections.length} slides · {lesson.estimatedMinutes} min</span></span>
+                                    <input type="checkbox" checked={checked} onChange={(event) => setLearningLessonIds((previous) => event.target.checked ? (previous.length < 30 ? [...previous, lesson.id] : previous) : previous.filter((id) => id !== lesson.id))} disabled={selectedCourseLessonIds.has(lesson.id) || (!checked && learningLessonIds.length >= 30)} className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#172D29]" />
+                                    <span className="min-w-0"><span className="block text-[11px] font-semibold text-[#172D29] dark:text-white">{lesson.title}</span><span className="mt-1 block text-[10px] leading-4 text-neutral-500">{selectedCourseLessonIds.has(lesson.id) ? "Included in selected course" : lesson.sections.length + " slides · " + lesson.estimatedMinutes + " min"}</span></span>
                                   </label>;
                                 })}
                               </div>
