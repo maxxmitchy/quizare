@@ -24,3 +24,8 @@ export async function updateStudioCourse(id: string, expectedVersion: number, da
 export async function publishStudioLesson(id: string) { return request<{ lesson: StudioLesson }>("/v1/admin/learn/lessons/" + encodeURIComponent(id) + "/publish", { method: "POST", body: "{}" }); }
 export async function publishStudioCourse(id: string) { return request<{ course: StudioCourse }>("/v1/admin/learn/courses/" + encodeURIComponent(id) + "/publish", { method: "POST", body: "{}" }); }
 export async function archiveStudioContent(kind: "courses" | "lessons", id: string) { return request<{ content: StudioCourse | StudioLesson }>("/v1/admin/learn/" + kind + "/" + encodeURIComponent(id) + "/archive", { method: "POST", body: "{}" }); }
+
+export async function importLegacyLearnContent() { return request<{ importedCourses: number; importedLessons: number; message: string }>("/v1/admin/learn/import-legacy", { method: "POST", body: "{}" }); }
+export async function duplicateStudioContent(kind: "courses" | "lessons", id: string) {
+  return request<{ course?: StudioCourse; lesson?: StudioLesson }>("/v1/admin/learn/" + kind + "/" + encodeURIComponent(id) + "/duplicate", { method: "POST", body: "{}" });
+}
