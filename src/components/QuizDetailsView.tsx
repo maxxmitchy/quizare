@@ -191,6 +191,16 @@ export const QuizDetailsView: React.FC = () => {
             </dl>
           </details>
         </div>
+      <section aria-label="Preparation for this challenge" className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713] sm:p-6">
+        {Array.isArray(quiz.learningLessonIds) && quiz.learningLessonIds.length > 0 ? (
+          <LearnView lessonIds={quiz.learningLessonIds} title={`Prepare for ${quiz.title}`} description="Work through the lessons selected by the challenge creator. Your slide position and lesson progress are saved as you learn." />
+        ) : (
+          <div className="flex items-start gap-3">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/15 text-[#8A592A] dark:text-[#F3B76B]"><BookOpen className="h-4 w-4" /></div>
+            <div><h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Prepare for this challenge</h2><p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">Preparation lessons are being curated for this challenge. Check back before quiz day.</p></div>
+          </div>
+        )}
+      </section>
       </div>
 
         {/* Registration & Transparent Prize Pool Panel */}
@@ -444,16 +454,7 @@ export const QuizDetailsView: React.FC = () => {
         </aside>
       </section>
 
-      <section aria-label="Preparation for this challenge" className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713] sm:p-6">
-        {Array.isArray(quiz.learningLessonIds) && quiz.learningLessonIds.length > 0 ? (
-          <LearnView lessonIds={quiz.learningLessonIds} title={`Prepare for ${quiz.title}`} description="Work through the lessons selected by the challenge creator. Your slide position and lesson progress are saved as you learn." />
-        ) : (
-          <div className="flex items-start gap-3">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/15 text-[#8A592A] dark:text-[#F3B76B]"><BookOpen className="h-4 w-4" /></div>
-            <div><h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Prepare for this challenge</h2><p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">Preparation lessons are being curated for this challenge. Check back before quiz day.</p></div>
-          </div>
-        )}
-      </section>
+
 
     </main>
   );

@@ -1,5 +1,3 @@
-import type { LearningFeedback } from "./learning-feedback.js";
-
 export const LEARNING_PATH_VERSION = 1;
 
 export type LearningLesson = {
@@ -264,7 +262,6 @@ export type LearningProgressRecord = {
   completedAtMs: number | null;
   currentSlideIndex?: number;
   updatedAtMs: number;
-  feedback?: LearningFeedback;
   courseId?: string;
   contentVersion?: number;
   contentHash?: string;

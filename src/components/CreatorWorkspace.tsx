@@ -78,7 +78,7 @@ export const CreatorWorkspace: React.FC = () => {
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
 
   useEffect(() => {
-    if (!authReady || !currentUser) { setLearningCatalog(null); setLearningLessons([]); return; }
+    if (!authReady || !currentUser) { setLearningCatalog(null); setLearningLessons([]); setLearningCatalogLoading(false); return; }
     let active = true;
     setLearningCatalogLoading(true);
     Promise.all([fetchLearningCatalog(), fetchLearningPath()]).then(([catalog, path]) => {

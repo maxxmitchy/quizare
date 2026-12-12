@@ -277,7 +277,7 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
         className="mx-auto w-full max-w-[1180px] px-4 pb-12 pt-8 sm:px-6 sm:pt-10"
       >
         <header className="max-w-3xl">
-          <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · LEARN</p>
+          <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">QUIZARE · LEARN</p>
           <div className="mt-3 h-8 w-3/4 max-w-[360px] animate-pulse rounded-lg bg-neutral-200 dark:bg-white/10" />
           <div className="mt-3 h-4 w-full max-w-[520px] animate-pulse rounded bg-neutral-100 dark:bg-white/5" />
           <div className="mt-2 h-4 w-2/3 max-w-[360px] animate-pulse rounded bg-neutral-100 dark:bg-white/5" />
@@ -338,7 +338,7 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
           ) : visibleCourses.length ? (
             <section className="mt-7">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Courses to explore</h2>
+                <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Courses linked to this challenge</h2>
                 <span className="text-xs text-neutral-500 dark:text-neutral-400">{visibleCourses.length} linked</span>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -449,7 +449,7 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
                                       : String(lessonIndex + 1).padStart(2, "0")}
                                 </span>
                                 <span className="min-w-0 flex-1">
-                                  <span className="block text-sm font-semibold leading-5 text-[#172D29] dark:text-white">{lesson.title}</span>
+                                  <span className="flex flex-wrap items-center gap-2 text-sm font-semibold leading-5 text-[#172D29] dark:text-white"><span>{lesson.title}</span>{linkedLessonIds.has(lesson.id) && <span className="rounded-full bg-[#F3B76B]/20 px-2 py-0.5 text-[9px] font-bold text-[#8A592A] dark:text-[#F3B76B]">Linked to this challenge</span>}</span>
                                   <span className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">
                                     {isLocked ? "Locked · Complete the previous lesson first" : statusLabel(lesson.progress) + " · " + lesson.estimatedMinutes + " min"}
                                   </span>
