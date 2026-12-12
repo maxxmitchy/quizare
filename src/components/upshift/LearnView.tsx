@@ -74,9 +74,9 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     }
     return ids;
   }, [catalog, linkedCourseIds]);
-  const visibleCourses = useMemo(() => catalog?.courses.filter((course) => visibleCourseIds.has(course.id)) ?? [], [catalog, visibleCourseIds]);
-  const linkedCourseLessonIds = useMemo(() => new Set((catalog?.courses ?? []).filter((course) => visibleCourseIds.has(course.id)).flatMap((course) => (course.modules ?? []).flatMap((module) => module.lessonIds))), [catalog, visibleCourseIds]);
-  const individualLessons = useMemo(() => (catalog?.lessons ?? catalog?.standaloneLessons ?? []).filter((lesson) => linkedLessonIds.has(lesson.id) && !linkedCourseLessonIds.has(lesson.id)), [catalog, linkedLessonIds, linkedCourseLessonIds]);
+  const visibleCourses = useMemo(() => (Array.isArray(catalog?.courses) ? catalog.courses : []).filter((course) => course && typeof course.id === "string" && visibleCourseIds.has(course.id)), [catalog, visibleCourseIds]);
+  const linkedCourseLessonIds = useMemo(() => new Set((catalog?.courses ?? []).filter((course) => visibleCourseIds.has(course.id)).flatMap((course) => (Array.isArray(course.modules) ? course.modules : []).flatMap((module) => Array.isArray(module.lessonIds) ? module.lessonIds : []))), [catalog, visibleCourseIds]);
+  const individualLessons = useMemo(() => (Array.isArray(catalog?.lessons) ? catalog.lessons : Array.isArray(catalog?.standaloneLessons) ? catalog.standaloneLessons : []).filter((lesson) => lesson && typeof lesson.id === "string" && linkedLessonIds.has(lesson.id) && !linkedCourseLessonIds.has(lesson.id)), [catalog, linkedLessonIds, linkedCourseLessonIds]);
   const [courseResponse, setCourseResponse] = useState<CourseResponse | null>(null);
   const [screen, setScreen] = useState<Screen>("library");
   const [activeCourseId, setActiveCourseId] = useState("");
