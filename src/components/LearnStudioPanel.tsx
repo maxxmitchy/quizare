@@ -166,11 +166,8 @@ export const LearnStudioPanel: React.FC = () => {
       setError(e instanceof Error ? e.message : "Unable to upload slide image.");
     } finally { setUploadingSlideIndex(null); }
   };
-  const removeSlideImage = async (index: number) => {
-    const image = lessonForm.slides[index]?.images[0];
-    if (image?.storagePath) {
-      try { await deleteObject(storageRef(storage, image.storagePath)); } catch { /* Metadata and slide are still removed locally; orphan cleanup is handled separately. */ }
-    }
+  const removeSlideImage = (index: number) => {
+    // Detaching an image from a draft must not destroy an asset that may be reused by another lesson.
     updateSlide(index, { images: [] });
   };
   const addSlide = () => setLessonForm((p) => ({ ...p, slides: [...p.slides, blankSlide()] }));
