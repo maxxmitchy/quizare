@@ -501,15 +501,15 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             <div className="flex min-h-56 items-center justify-center gap-2 text-sm text-neutral-500"><LoaderCircle className="h-4 w-4 animate-spin" /> Loading course overview…</div>
           ) : (
             <>
-              <section className="overflow-hidden rounded-2xl border border-[#2B3A30] bg-gradient-to-br from-[#17251D] to-[#101713] p-5 text-white sm:p-7">
+              <section className="overflow-hidden rounded-2xl border border-[#2B3A30] bg-gradient-to-br from-[#17251D] to-[#101713] p-4 text-white sm:p-7">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#F3B76B]">Course overview · {courseResponse.course.level}</span>
-                  <span className="inline-flex items-center gap-1.5 text-xs text-white/65"><Clock3 className="h-3.5 w-3.5" /> {courseResponse.course.estimatedMinutes} min</span>
+                  <span className="type-eyebrow text-[#F3B76B]">Course overview · {courseResponse.course.level}</span>
+                  <span className="inline-flex items-center gap-1.5 type-helper text-white/65"><Clock3 className="h-3.5 w-3.5" /> {courseResponse.course.estimatedMinutes} min</span>
                 </div>
-                <h1 className="mt-3 max-w-2xl text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{courseResponse.course.title}</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-white/70">{courseResponse.course.summary}</p>
-                <p className="mt-2 text-xs leading-5 text-white/55">Designed for {courseResponse.course.audience}</p>
-                <div className="mt-5 flex flex-wrap gap-4 text-xs text-white/70">
+                <h1 className="mt-3 max-w-2xl type-page-title text-white">{courseResponse.course.title}</h1>
+                <p className="mt-2 max-w-2xl type-field-label leading-6 text-white/70">{courseResponse.course.summary}</p>
+                <p className="mt-2 type-helper leading-5 text-white/55">Designed for {courseResponse.course.audience}</p>
+                <div className="mt-4 flex flex-wrap gap-4 type-helper text-white/70">
                   <span>{courseResponse.course.progress.totalLessons} lessons</span>
                   <span>{courseResponse.modules.length} modules</span>
                   <span>{courseResponse.course.progress.completedLessons} completed</span>
@@ -522,19 +522,19 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
               <section className="mt-7">
                 <div className="mb-3 flex items-end justify-between gap-3">
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A672F] dark:text-[#F3B76B]">Your study plan</p>
-                    <h2 className="mt-1 text-lg font-semibold text-[#172D29] dark:text-white">Course lessons</h2>
+                    <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">Your study plan</p>
+                    <h2 className="mt-1 type-section-title text-[#172D29] dark:text-white">Course lessons</h2>
                   </div>
-                  <span className="text-xs text-neutral-500 dark:text-neutral-400">{courseResponse.course.progress.completedLessons}/{courseResponse.course.progress.totalLessons} complete</span>
+                  <span className="type-helper text-neutral-500 dark:text-neutral-400">{courseResponse.course.progress.completedLessons}/{courseResponse.course.progress.totalLessons} complete</span>
                 </div>
                 <div className="space-y-4">
                   {courseResponse.modules.map((module, moduleIndex) => (
-                    <section key={module.id} className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713] sm:p-5">
+                    <section key={module.id} className="rounded-2xl border border-neutral-200 bg-white p-3.5 dark:border-white/10 dark:bg-[#111713] sm:p-5">
                       <div className="mb-3 flex items-start gap-3">
                         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#F5F0E8] text-xs font-bold text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">{String(moduleIndex + 1).padStart(2, "0")}</span>
                         <div className="min-w-0">
-                          <h3 className="text-sm font-semibold text-[#172D29] dark:text-white">{module.title}</h3>
-                          <p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">{module.purpose}</p>
+                          <h3 className="type-card-title text-[#172D29] dark:text-white">{module.title}</h3>
+                          <p className="mt-1 type-helper leading-5 text-neutral-500 dark:text-neutral-400">{module.purpose}</p>
                         </div>
                       </div>
                       <ol className="space-y-1">
@@ -549,7 +549,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                                 disabled={saving || isLocked}
                                 aria-label={isLocked ? lesson.title + ", locked. Complete the previous lesson first" : undefined}
                                 onClick={() => void openLesson(lesson)}
-                                className="flex min-h-[66px] w-full items-center gap-3 rounded-xl border border-transparent px-3 py-3 text-left transition enabled:hover:border-neutral-200 enabled:hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-55 dark:enabled:hover:border-white/10 dark:enabled:hover:bg-white/5"
+                                className="flex min-h-[60px] w-full items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left transition enabled:hover:border-neutral-200 enabled:hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-55 dark:enabled:hover:border-white/10 dark:enabled:hover:bg-white/5"
                               >
                                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-neutral-200 text-[11px] font-semibold text-neutral-500 dark:border-white/15 dark:text-neutral-400">
                                   {isLocked
@@ -559,8 +559,8 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                                       : String(lessonIndex + 1).padStart(2, "0")}
                                 </span>
                                 <span className="min-w-0 flex-1">
-                                  <span className="flex flex-wrap items-center gap-2 text-sm font-semibold leading-5 text-[#172D29] dark:text-white"><span>{lesson.title}</span>{linkedLessonIds.has(lesson.id) && <span className="rounded-full bg-[#F3B76B]/20 px-2 py-0.5 text-[9px] font-bold text-[#8A592A] dark:text-[#F3B76B]">Linked to this challenge</span>}</span>
-                                  <span className="mt-1 block text-xs text-neutral-500 dark:text-neutral-400">
+                                  <span className="flex flex-wrap items-center gap-2 type-card-title leading-5 text-[#172D29] dark:text-white"><span>{lesson.title}</span>{linkedLessonIds.has(lesson.id) && <span className="rounded-full bg-[#F3B76B]/20 px-2 py-0.5 text-[8px] font-bold leading-3 text-[#8A592A] dark:text-[#F3B76B]">Linked to this challenge</span>}</span>
+                                  <span className="mt-1 block type-helper text-neutral-500 dark:text-neutral-400">
                                     {isLocked ? "Locked · Complete the previous lesson first" : statusLabel(lesson.progress) + " · " + lesson.estimatedMinutes + " min"}
                                   </span>
                                 </span>
@@ -574,9 +574,9 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                   ))}
                 </div>
               </section>
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7F8F6] p-4 dark:bg-[#111713]">
-                <p className="text-xs leading-5 text-neutral-600 dark:text-neutral-400">Pick up where you left off. Your lesson and slide progress follows your account.</p>
-                <button type="button" onClick={continueCourse} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7F8F6] p-3.5 dark:bg-[#111713] sm:p-4">
+                <p className="type-helper leading-5 text-neutral-600 dark:text-neutral-400">Pick up where you left off. Your lesson and slide progress follows your account.</p>
+                <button type="button" onClick={continueCourse} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#172D29] px-3.5 py-2 type-helper font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">
                   {courseResponse.course.progress.completedLessons === courseResponse.course.progress.totalLessons ? "Review lessons" : "Continue learning"} <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -592,24 +592,24 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             aria-modal="true"
             aria-labelledby="lesson-intro-title"
             aria-describedby="lesson-intro-summary"
-            className="my-auto w-full max-w-[560px] rounded-3xl border border-white/10 bg-[#111713] p-5 text-white shadow-2xl shadow-black/40 sm:p-7"
+            className="my-auto w-full max-w-[560px] rounded-3xl border border-white/10 bg-[#111713] p-4 text-white shadow-2xl shadow-black/40 sm:p-7"
           >
-            <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#F3B76B]">
+            <div className="flex flex-wrap items-center gap-2 type-eyebrow text-[#F3B76B]">
               <span>{activeLesson.estimatedMinutes} min lesson</span>
               <span aria-hidden="true">·</span>
               <span>{statusLabel(activeLesson.progress)}</span>
             </div>
-            <h1 id="lesson-intro-title" className="mt-4 text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{activeLesson.title}</h1>
-            <p id="lesson-intro-summary" className="mt-3 text-sm leading-6 text-white/65 sm:text-base">{activeLesson.summary}</p>
+            <h1 id="lesson-intro-title" className="mt-3 type-page-title text-white">{activeLesson.title}</h1>
+            <p id="lesson-intro-summary" className="mt-2 type-field-label leading-6 text-white/65">{activeLesson.summary}</p>
             <div className="mt-5 border-l-2 border-[#B77A3E] pl-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-[#F3B76B]">By the end of this lesson</p>
-              <p className="mt-2 text-sm leading-6 text-white/85">{activeLesson.objective}</p>
+              <p className="type-eyebrow text-[#F3B76B]">By the end of this lesson</p>
+              <p className="mt-2 type-field-label leading-6 text-white/85">{activeLesson.objective}</p>
             </div>
             <button
               type="button"
               autoFocus
               onClick={() => setLessonIntroOpen(false)}
-              className="mt-7 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-bold text-[#172D29] transition hover:bg-[#F6C98F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F3B76B]"
+              className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#F3B76B] px-5 py-3 type-field-label font-bold text-[#172D29] transition hover:bg-[#F6C98F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F3B76B]"
             >
               Start lesson <ArrowRight className="h-4 w-4" />
             </button>
