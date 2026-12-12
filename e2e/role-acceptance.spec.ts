@@ -52,19 +52,19 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   }
 }
 
-async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Rankings' | 'Governance'): Promise<void> {
+async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Rankings' | 'Admin & governance'): Promise<void> {
   if ((page.viewportSize()?.width ?? 1440) < 1280) {
     const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
     if (await openMenu.isVisible()) await openMenu.click();
     await page.getByRole('navigation', { name: 'Mobile navigation' })
-      .getByRole('button', { name: view === 'Create' ? 'Contribute' : view === 'Review' ? 'Quality & Review' : view, exact: true }).click();
+      .getByRole('button', { name: view === 'Create' ? 'Create a challenge' : view === 'Review' ? 'Review challenges' : view, exact: true }).click();
   } else {
-    const isWorkspace = view === 'Create' || view === 'Review' || view === 'Governance';
+    const isWorkspace = view === 'Create' || view === 'Review' || view === 'Admin & governance';
     if (isWorkspace) {
       const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
       if (await openMenu.isVisible()) await openMenu.click();
       await page.getByRole('navigation', { name: 'Workspace navigation' })
-        .getByRole('button', { name: view === 'Create' ? 'Contribute' : view === 'Review' ? 'Quality & Review' : 'Governance', exact: true }).click();
+        .getByRole('button', { name: view === 'Create' ? 'Create a challenge' : view === 'Review' ? 'Review challenges' : 'Admin & governance', exact: true }).click();
     } else {
       await page.getByRole('navigation', { name: 'Primary navigation' })
         .getByRole('button', { name: view, exact: true }).click();
@@ -249,7 +249,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     });
     expect(masterSubmitted.status(), await masterSubmitted.text()).toBe(200);
 
-    // Reviewer: exercise canonical master-question review from Governance.
+    // Reviewer: exercise canonical master-question review from Admin & governance.
     const reviewerSession = await openRolePage(browser, reviewer, viewport);
     contexts.push(reviewerSession.context);
     // Sign-out visibility only proves Firebase authentication. Wait for the
@@ -258,13 +258,13 @@ test('creator and reviewer complete publishing while platform moderation remains
       const mobileMenu = reviewerSession.page.getByRole('button', { name: 'Open navigation menu' });
       if (await mobileMenu.isVisible()) await mobileMenu.click();
       await expect(reviewerSession.page.getByRole('navigation', { name: 'Mobile navigation' })
-        .getByRole('button', { name: 'Governance', exact: true })).toBeVisible({ timeout: 20_000 });
+        .getByRole('button', { name: 'Admin & governance', exact: true })).toBeVisible({ timeout: 20_000 });
     } else {
       await reviewerSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
       await expect(reviewerSession.page.getByRole('navigation', { name: 'Workspace navigation' })
-        .getByRole('button', { name: 'Governance', exact: true })).toBeVisible({ timeout: 20_000 });
+        .getByRole('button', { name: 'Admin & governance', exact: true })).toBeVisible({ timeout: 20_000 });
     }
-    await navigate(reviewerSession.page, 'Governance');
+    await navigate(reviewerSession.page, 'Admin & governance');
     await expect(reviewerSession.page.getByRole('heading', { name: 'Canonical question operations' })).toBeVisible();
     await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
     await reviewerSession.page.getByRole('button', { name: 'Open review', exact: true }).first().click();
