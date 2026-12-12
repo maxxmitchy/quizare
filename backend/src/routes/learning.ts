@@ -40,7 +40,7 @@ async function startDynamicLesson(uid: string, lessonId: string) {
   const lesson = await getDynamicLesson(lessonId);
   if (!lesson) return null;
   const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
-  const progress = await adminDb.runTransaction(async (tx) => {
+  const progress: Record<string, any> = await adminDb.runTransaction(async (tx) => {
     const snapshot = await tx.get(ref), current = snapshot.data() as Record<string, any> | undefined;
     if (snapshot.exists) {
       if (current?.uid !== uid || current?.lessonId !== lessonId || !["in_progress", "completed"].includes(String(current?.status))) throw Object.assign(new Error("Learning progress is inconsistent."), { status: 503, code: "LEARN_PROGRESS_INCONSISTENT" });
@@ -57,7 +57,7 @@ async function updateDynamicSlide(uid: string, lessonId: string, currentSlideInd
   if (!lesson) return null;
   if (currentSlideIndex < 0 || currentSlideIndex > lesson.sections.length) throw Object.assign(new Error("Choose a valid slide."), { status: 400, code: "INVALID_LEARNING_SLIDE" });
   const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
-  const progress = await adminDb.runTransaction(async (tx) => {
+  const progress: Record<string, any> = await adminDb.runTransaction(async (tx) => {
     const snapshot = await tx.get(ref), current = snapshot.data();
     if (!snapshot.exists || current?.uid !== uid || current?.lessonId !== lessonId || !["in_progress", "completed"].includes(String(current?.status))) throw Object.assign(new Error("Start this lesson before saving slide progress."), { status: 409, code: "LESSON_NOT_STARTED" });
     const next = { ...current, currentSlideIndex, contentVersion: lesson.contentVersion, updatedAtMs: now }; tx.set(ref, next); return next;
@@ -68,7 +68,7 @@ async function completeDynamicLesson(uid: string, lessonId: string) {
   const lesson = await getDynamicLesson(lessonId);
   if (!lesson) return null;
   const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
-  const progress = await adminDb.runTransaction(async (tx) => {
+  const progress: Record<string, any> = await adminDb.runTransaction(async (tx) => {
     const snapshot = await tx.get(ref), current = snapshot.data();
     if (!snapshot.exists || current?.uid !== uid || current?.lessonId !== lessonId || !["in_progress", "completed"].includes(String(current?.status))) throw Object.assign(new Error("Start this lesson before completing it."), { status: 409, code: "LESSON_NOT_STARTED" });
     const next = { ...current, status: "completed", completedAtMs: current.completedAtMs ?? now, currentSlideIndex: lesson.sections.length, contentVersion: lesson.contentVersion, updatedAtMs: now }; tx.set(ref, next); return next;
