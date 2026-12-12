@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowRight, ArrowUpRight, Clock3, Filter, LockKeyhole, Search, Sparkles, Trophy, Users, X,
+  ArrowRight, ArrowUpRight, Clock3, Filter, LockKeyhole, Search, Trophy, Users, X,
 } from 'lucide-react';
 import { useQuizare } from '../services/QuizareContext';
 import { formatMinorCurrency } from '../config/brand';
@@ -101,7 +101,7 @@ const FilterChip: React.FC<{ active: boolean; children: React.ReactNode; onClick
 );
 
 export const DiscoveryView: React.FC = () => {
-  const { quizzes, categories, registrations, currentUser, navigate, quizDiscoveryStatus, setAuthModalOpen } = useQuizare();
+  const { quizzes, categories, registrations, currentUser, navigate, quizDiscoveryStatus } = useQuizare();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(() => new URLSearchParams(window.location.search).get('category') || 'ALL');
   const [difficulty, setDifficulty] = useState<'ALL' | DifficultyLevel>('ALL');
@@ -178,7 +178,7 @@ export const DiscoveryView: React.FC = () => {
             <h1 className="mt-2 type-page-title">Find a knowledge challenge.</h1>
             <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400 sm:text-sm">Explore professional knowledge challenges and find opportunities to take part.</p>
           </div>
-          <button type="button" onClick={() => currentUser ? navigate('create') : setAuthModalOpen(true)} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-bold text-white shadow-lg shadow-[#172D29]/10 transition hover:bg-[#29483F] dark:bg-[#F3B76B] dark:text-[#172D29]"><Sparkles className="h-4 w-4" />{currentUser ? 'Create challenge' : 'Sign in to create'}</button>
+
         </header>
 
         {featured ? (
@@ -188,10 +188,10 @@ export const DiscoveryView: React.FC = () => {
             <div className="absolute -right-20 -top-36 -z-10 h-[390px] w-[390px] rounded-full border border-white/10 shadow-[0_0_0_35px_rgba(255,255,255,0.025),0_0_0_70px_rgba(255,255,255,0.02)]" />
             <div className="grid items-center gap-6 lg:grid-cols-[1fr_230px]">
               <div className="max-w-3xl">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={'rounded-full px-3 py-1.5 type-eyebrow ' + (featured.status === 'LIVE' ? 'bg-[#FCE5E2] text-[#A9433B]' : 'bg-[#F3B76B] text-[#172D29]')}>{featured.status === 'LIVE' ? '● Live now' : 'Registration open'}</span>
-                  {featured.reviewerApproved && <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-white/85">Reviewed challenge</span>}
-                  <span className="text-[11px] font-semibold text-white/55">Featured knowledge challenge</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className={'inline-flex items-center rounded-full px-2.5 py-1 text-[9px] font-bold uppercase leading-none tracking-[0.12em] ' + (featured.status === 'LIVE' ? 'bg-[#FCE5E2] text-[#A9433B]' : 'bg-[#F3B76B] text-[#172D29]')}>{featured.status === 'LIVE' ? '● Live now' : 'Registration open'}</span>
+                  {featured.reviewerApproved && <span className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[9px] font-bold uppercase leading-none tracking-[0.12em] text-white/85">Reviewed challenge</span>}
+                  <span className="text-[10px] font-semibold text-white/55">Featured knowledge challenge</span>
                 </div>
                 <p className="mt-3 type-eyebrow text-[#F3B76B]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p>
                 <h2 className="mt-2 max-w-2xl font-display text-lg font-semibold leading-[1.25] tracking-tight text-white sm:text-xl">{featured.title}</h2>
