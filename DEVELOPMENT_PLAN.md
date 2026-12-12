@@ -218,19 +218,19 @@ QUIZARE is a professional quiz and assessment platform where anyone can host ver
 
 The backend is the authorization authority. Firebase custom claims are the source of global privileged roles; quiz documents supply the explicitly assigned independent reviewer relationship. Legacy `moderatorId` fields are read-only compatibility metadata for older records and do not gate new publishing. Email verification is required for competition and administration workflows. Account suspension is enforced by Firebase Auth account disablement/token revocation and the trusted API profile check.
 
-| Capability | Participant | Reviewer claim | Moderator claim | Admin claim | Assigned reviewer | Assigned moderator |
-|---|---:|---:|---:|---:|---:|---:|
-| Submit a category proposal | Yes | Yes | Yes | Yes | Yes | Yes |
-| View moderation proposal queue / decide categories | No | No | Yes | Yes | No, unless also moderator | No, unless also moderator |
-| View admin users, ledger and audit history | No | No | No | Yes | No | No |
-| View global report queue / resolve reports | No | No | No | Yes | No | No |
-| Review assigned quiz questions | No | No | No | No, unless assigned | Yes | No, unless also reviewer |
-| Moderate assigned quiz after reviewer approval | Only if appointed moderator | No, unless also appointed moderator | Yes, global | Yes, global | No, unless also appointed moderator | Yes |
-| Review competition results | No | No | Yes, global | Yes, global | No | Yes, when appointed |
-| Read private quiz metadata | No | No | Yes, global | Yes | Yes, when appointed | Yes, when appointed |
-| Read private quiz question set / answer keys | No | No | No, unless also creator/reviewer | Yes | Yes, when appointed | No, unless also creator/reviewer |
+| Capability | Participant | Reviewer claim | Moderator claim | Admin claim | Assigned reviewer |
+|---|---:|---:|---:|---:|---:|
+| Submit a category proposal | Yes | Yes | Yes | Yes | Yes |
+| View moderation proposal queue / decide categories | No | No | Yes | Yes | No, unless also moderator |
+| View admin users, ledger and audit history | No | No | No | Yes | No |
+| View global report queue / resolve reports | No | No | No | Yes | No |
+| Review assigned quiz questions | No | No | No | No, unless assigned | Yes |
+| Suspend or escalate a competition for platform safety | No | No | Yes, global | Yes, global | No |
+| Review competition results / resolve FairPlay cases | No | No | Yes, global | Yes, global | No |
+| Read private quiz metadata | No | No | Yes, global | Yes | Yes, when assigned |
+| Read private quiz question set / answer keys | No | No | No, unless also creator/reviewer | Yes | Yes, when assigned |
 
-Important separation: a global REVIEWER claim does not grant access to every quiz; review authority is assignment-specific. A global MODERATOR claim grants global moderation authority and access to private quiz metadata needed for that work, but never to question sets or answer keys. An ordinary participant may act as moderator only for a quiz to which they were appointed. A reviewer does not gain result-finalization authority merely by being appointed to review questions. Administrators can inspect protected quiz material but do not replace the independent reviewer decision.
+Important separation: a global REVIEWER claim does not grant access to every quiz; review authority is assignment-specific. A global MODERATOR claim grants platform-wide moderation authority and access to private quiz metadata needed for that work, but never to question sets or answer keys. Competition-level moderator appointment is not part of the publishing or governance model. Reviewers do not gain FairPlay, result-finalization, platform safety, or financial-governance authority. Administrators can inspect protected quiz material but do not replace the independent reviewer decision.
 
 ## Session Change Log
 
@@ -331,7 +331,7 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - 5–10 second per-question timers.
 - Registration closes 24 hours before the scheduled start.
 - Top three reward positions with transparent prize allocation.
-- Independent reviewer and moderator; creator cannot approve their own quiz.
+- One independent reviewer; creator cannot approve their own quiz. Platform moderation is global and separate.
 - Public quizzes and competitions and private invite-only challenges.
 - Question Store remain useful to learning and competition, without exposing live answer keys.
 
