@@ -370,6 +370,10 @@ test('creator and reviewer complete publishing while platform moderation remains
       .toBe('LIVE');
     await expect(participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true })).toBeVisible();
     await participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true }).click();
+    // The details-page action opens the live-arena entry gate. The participant
+    // explicitly confirms there before the trusted API creates/resumes an attempt.
+    await expect(participantSession.page.getByTestId('trusted-live-arena-start-gate')).toBeVisible();
+    await participantSession.page.getByRole('button', { name: 'Start challenge', exact: true }).click();
     // Entry loads the first server-timed question directly; the "Get ready." transition
     // is shown only between questions after an answer has been submitted.
     // The trusted API deliberately shuffles the question order per attempt.
