@@ -4,6 +4,7 @@ import {
   archiveStudioContent, createStudioCourse, createStudioLesson, fetchLearnStudioContent, publishStudioCourse, publishStudioLesson, importLegacyLearnContent, duplicateStudioContent,
   updateStudioCourse, updateStudioLesson, type StudioCourse, type StudioLesson, type StudioSlide, type StudioModule, type StudioLink,
 } from "../services/learnStudioApi";
+import { uploadLearnSlideImage } from "../services/learnAssetStorage";
 
 type Mode = "courses" | "lessons";
 const blankSlide = (): StudioSlide => ({ heading: "", body: "", takeaways: [], images: [], links: [] });
@@ -26,7 +27,8 @@ export const LearnStudioPanel: React.FC = () => {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [courseVersion, setCourseVersion] = useState<number | null>(null);
-  const [lessonVersion, setLessonVersion] = useState<number | null>(null);\n  const [uploadingSlideIndex, setUploadingSlideIndex] = useState<number | null>(null);
+  const [lessonVersion, setLessonVersion] = useState<number | null>(null);
+  const [uploadingSlideIndex, setUploadingSlideIndex] = useState<number | null>(null);
 
   const refresh = async () => {
     setLoading(true); setError("");
