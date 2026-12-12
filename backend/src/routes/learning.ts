@@ -41,7 +41,7 @@ async function startDynamicLesson(uid: string, lessonId: string) {
   if (!lesson) return null;
   const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
   const progress = await adminDb.runTransaction(async (tx) => {
-    const snapshot = await tx.get(ref), current = snapshot.data();
+    const snapshot = await tx.get(ref), current = snapshot.data() as Record<string, any> | undefined;
     if (snapshot.exists) {
       if (current?.uid !== uid || current?.lessonId !== lessonId || !["in_progress", "completed"].includes(String(current?.status))) throw Object.assign(new Error("Learning progress is inconsistent."), { status: 503, code: "LEARN_PROGRESS_INCONSISTENT" });
       if (current.status === "completed") return current;
@@ -133,11 +133,11 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
     const dynamicCourseSnap = await adminDb.collection("learn_courses").doc(req.params.courseId).get();
     if (dynamicCourseSnap.exists && dynamicCourseSnap.data()?.status === "PUBLISHED") {
       const uid = req.firebaseUser!.uid, course = dynamicCourseSnap.data()!;
-      const modules = await Promise.all((course.modules ?? []).map(async (module: { lessonIds: string[] }) => ({
+      const modules: Array<{ lessons: any[]; [key: string]: any }> = await Promise.all((course.modules ?? []).map(async (module: { lessonIds: string[] }) => ({
         ...module,
         lessons: (await Promise.all(module.lessonIds.map((id: string) => projectDynamicLesson(uid, id)))).filter(Boolean),
       })));
-      return res.status(200).json({ schemaVersion: CURRICULUM_SCHEMA_VERSION, course: { ...course, prerequisiteCourseIds: [], relatedCourseIds: [], moduleCount: modules.length, lessonCount: modules.reduce((n, m) => n + m.lessons.length, 0), progress: { totalLessons: modules.reduce((n, m) => n + m.lessons.length, 0), completedLessons: modules.reduce((n, m) => n + m.lessons.filter((l) => l.progress === "completed").length, 0), inProgressLessons: modules.reduce((n, m) => n + m.lessons.filter((l) => l.progress === "in_progress").length, 0), percentComplete: 0, nextLessonId: modules.flatMap((m) => m.lessons).find((l) => l.progress !== "completed")?.id ?? null } }, modules });
+      return res.status(200).json({ schemaVersion: CURRICULUM_SCHEMA_VERSION, course: { ...course, prerequisiteCourseIds: [], relatedCourseIds: [], moduleCount: modules.length, lessonCount: modules.reduce((n, m) => n + m.lessons.length, 0), progress: { totalLessons: modules.reduce((n, m) => n + m.lessons.length, 0), completedLessons: modules.reduce((n, m) => n + m.lessons.filter((l: any) => l.progress === "completed").length, 0), inProgressLessons: modules.reduce((n, m) => n + m.lessons.filter((l: any) => l.progress === "in_progress").length, 0), percentComplete: 0, nextLessonId: modules.flatMap((m: { lessons: any[] }) => m.lessons).find((l) => l.progress !== "completed")?.id ?? null } }, modules });
     }
     const course = getPublishedCourse(req.params.courseId);
     if (!course) return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });

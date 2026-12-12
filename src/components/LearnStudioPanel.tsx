@@ -8,7 +8,8 @@ import {
 type Mode = "courses" | "lessons";
 const blankSlide = (): StudioSlide => ({ heading: "", body: "", takeaways: [], images: [], links: [] });
 const blankLesson = () => ({ title: "", summary: "", objective: "", estimatedMinutes: 8, slides: [blankSlide()], exercise: { prompt: "", deliverable: "" } });
-const blankCourse = () => ({ title: "", summary: "", audience: "", level: "introductory" as const, estimatedMinutes: 30, outcomes: [""], topicIds: [] as string[], skillIds: [] as string[], modules: [] as StudioModule[] });
+type CourseForm = { title: string; summary: string; audience: string; level: "introductory" | "intermediate" | "advanced"; estimatedMinutes: number; outcomes: string[]; topicIds: string[]; skillIds: string[]; modules: StudioModule[] };
+const blankCourse = (): CourseForm => ({ title: "", summary: "", audience: "", level: "introductory", estimatedMinutes: 30, outcomes: [""], topicIds: [] as string[], skillIds: [] as string[], modules: [] as StudioModule[] });
 const field = "w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs text-neutral-900 outline-none focus:border-[#B7834B] dark:border-neutral-700 dark:text-white";
 const label = "mb-1.5 block text-[11px] font-medium text-neutral-600 dark:text-neutral-300";
 
