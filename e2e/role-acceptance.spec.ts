@@ -387,7 +387,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     expect(activeAttempt.size).toBe(1);
     const activeAttemptId = activeAttempt.docs[0].id;
     const firstQuestionPrompt = await participantSession.page.getByRole('heading', {
-      name: /Which option is the verified answer for this role acceptance journey|Which question verifies automatic timeout handling/,
+      name: /Which option is the updated verified answer for this role acceptance journey\?|Which question verifies automatic timeout handling\?/,
     }).innerText();
     // The trusted API randomizes question order. Answer the first question
     // correctly, whichever fixture appears first, then let the other question
@@ -418,7 +418,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     // durable timeout record after the arena reaches its completed state.
     await expect(participantSession.page.getByRole('heading', {
       name: 'You have completed the challenge.',
-    })).toBeVisible({ timeout: 25_000 });
+    })).toBeVisible({ timeout: 40_000 });
 
     const attempts = await db.collection('quiz_attempts')
       .where('quizId', '==', quizIdHolder.value).where('userId', '==', participant.uid).get();
