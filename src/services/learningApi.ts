@@ -40,7 +40,7 @@ export interface LearningCourseSummary {
   modules?: Array<{ id: string; title: string; purpose: string; lessonIds: string[] }>;
   progress: { totalLessons: number; completedLessons: number; inProgressLessons: number; percentComplete: number; nextLessonId: string | null };
 }
-export interface LearningCatalog { schemaVersion: number; courses: LearningCourseSummary[]; lessons?: LearningLesson[]; standaloneLessons?: LearningLesson[]; summary: { publishedCourses: number; totalLessons: number; completedLessons: number }; }
+export interface LearningCatalog { schemaVersion: number; courses: LearningCourseSummary[]; lessons?: LearningLesson[]; standaloneLessons?: LearningLesson[]; archivedLessonIds?: string[]; summary: { publishedCourses: number; totalLessons: number; completedLessons: number }; }
 export type LearningCourseDetail = Omit<LearningCourseSummary, "moduleCount" | "lessonCount">;
 export interface LearningCourseModule { id: string; title: string; purpose: string; lessonIds: string[]; lessons: LearningLesson[]; }
 export async function fetchLearningCatalog(): Promise<LearningCatalog> { return request<LearningCatalog>("/v1/learn/catalog"); }

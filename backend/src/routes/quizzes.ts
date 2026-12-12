@@ -35,8 +35,8 @@ const masterQuestionStore = new MasterQuestionStore(adminDb);
 
 async function validatePublishedLearnReferences(courseIds: string[], lessonIds: string[]): Promise<string | null> {
   const [courses, lessons] = await Promise.all([
-    Promise.all(courseIds.map(async (id) => getPublishedCourse(id) !== null || (await adminDb.collection("learn_courses").doc(id).get()).data()?.status === "PUBLISHED")),
-    Promise.all(lessonIds.map(async (id) => isLearningLessonId(id) || (await adminDb.collection("learn_lessons").doc(id).get()).data()?.status === "PUBLISHED")),
+    Promise.all(courseIds.map(async (id) => { const doc = await adminDb.collection("learn_courses").doc(id).get(); return doc.exists ? doc.data()?.status === "PUBLISHED" : getPublishedCourse(id) !== null; })),
+    Promise.all(lessonIds.map(async (id) => { const doc = await adminDb.collection("learn_lessons").doc(id).get(); return doc.exists ? doc.data()?.status === "PUBLISHED" : isLearningLessonId(id); })),
   ]);
   if (courses.some((valid) => !valid)) return "Course links must reference published courses.";
   if (lessons.some((valid) => !valid)) return "Lesson links must reference published lessons.";

@@ -101,11 +101,12 @@ learningRouter.get("/catalog", async (req, res, next) => {
     const uid = req.firebaseUser!.uid;
     const lessons = await store.getPath(uid);
     const legacyCourses = projectLearningCatalog(lessons);
-    const [courseDocs, dynamicLessonDocs] = await Promise.all([
-      adminDb.collection("learn_courses").where("status", "==", "PUBLISHED").limit(300).get(),
-      adminDb.collection("learn_lessons").where("status", "==", "PUBLISHED").limit(500).get(),
-    ]);
-    const dynamicLessonIds = new Set(dynamicLessonDocs.docs.map((doc) => doc.id));
+    const [allCourseDocs, allLessonDocs] = await Promise.all([adminDb.collection("learn_courses").limit(300).get(), adminDb.collection("learn_lessons").limit(500).get()]);
+    const courseDocs = { docs: allCourseDocs.docs.filter((doc) => doc.data().status === "PUBLISHED") };
+    const dynamicLessonDocs = { docs: allLessonDocs.docs.filter((doc) => doc.data().status === "PUBLISHED") };
+    const dynamicLessonIds = new Set(allLessonDocs.docs.map((doc) => doc.id));
+    const archivedLessonIds = allLessonDocs.docs.filter((doc) => doc.data().status === "ARCHIVED").map((doc) => doc.id);
+    const dynamicCourseIds = new Set(allCourseDocs.docs.map((doc) => doc.id));
     const dynamicCourses = await Promise.all(courseDocs.docs.map(async (doc) => {
       const course = doc.data();
       const moduleIds = (course.modules ?? []).flatMap((module: { lessonIds: string[] }) => module.lessonIds).filter((id: string) => dynamicLessonIds.has(id));
@@ -124,7 +125,8 @@ learningRouter.get("/catalog", async (req, res, next) => {
     return res.status(200).json({
       schemaVersion: CURRICULUM_SCHEMA_VERSION,
       courses,
-      lessons: [...lessons, ...dynamicLessons],
+      lessons: [...lessons.filter((lesson) => !dynamicLessonIds.has(lesson.id)), ...dynamicLessons],
+      archivedLessonIds,
       standaloneLessons,
       summary: {
         publishedCourses: courses.length,
@@ -140,6 +142,7 @@ learningRouter.get("/catalog", async (req, res, next) => {
 learningRouter.get("/courses/:courseId", async (req, res, next) => {
   try {
     const dynamicCourseSnap = await adminDb.collection("learn_courses").doc(req.params.courseId).get();
+    if (dynamicCourseSnap.exists && dynamicCourseSnap.data()?.status !== "PUBLISHED") return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
     if (dynamicCourseSnap.exists && dynamicCourseSnap.data()?.status === "PUBLISHED") {
       const uid = req.firebaseUser!.uid, course = dynamicCourseSnap.data()!;
       const modules: Array<{ lessons: any[]; [key: string]: any }> = await Promise.all((course.modules ?? []).map(async (module: { lessonIds: string[] }) => ({
@@ -187,8 +190,10 @@ learningRouter.get("/path", async (req, res, next) => {
 learningRouter.get("/lessons/:lessonId", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
+    const dynamicDoc = await adminDb.collection("learn_lessons").doc(req.params.lessonId).get();
     const dynamic = await projectDynamicLesson(uid, req.params.lessonId);
     if (dynamic) return res.status(200).json({ lesson: dynamic });
+    if (dynamicDoc.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
     const lesson = (await store.getPath(uid)).find((item) => item.id === req.params.lessonId);
     if (!lesson) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
     return res.status(200).json({ lesson });
@@ -201,6 +206,8 @@ learningRouter.post("/lessons/:lessonId/start", async (req, res, next) => {
       return res.status(400).json({ error: { code: "INVALID_LESSON_START", message: "Lesson start does not accept request fields." } });
     }
     const dynamic = await startDynamicLesson(req.firebaseUser!.uid, req.params.lessonId);
+    const dynamicDoc = dynamic ? null : await adminDb.collection("learn_lessons").doc(req.params.lessonId).get();
+    if (!dynamic && dynamicDoc?.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
     const lesson = dynamic ?? await store.startLesson(req.firebaseUser!.uid, req.params.lessonId);
     return res.status(200).json({ lesson });
   } catch (error) {
@@ -215,6 +222,8 @@ learningRouter.post("/lessons/:lessonId/slide", async (req, res, next) => {
       return res.status(400).json({ error: { code: "INVALID_LEARNING_SLIDE", message: "Provide one valid currentSlideIndex." } });
     }
     const dynamic = await updateDynamicSlide(req.firebaseUser!.uid, req.params.lessonId, req.body.currentSlideIndex as number);
+    const dynamicDoc = dynamic ? null : await adminDb.collection("learn_lessons").doc(req.params.lessonId).get();
+    if (!dynamic && dynamicDoc?.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
     const lesson = dynamic ?? await store.updateSlide(req.firebaseUser!.uid, req.params.lessonId, req.body.currentSlideIndex as number);
     return res.status(200).json({ lesson });
   } catch (error) {
@@ -246,6 +255,8 @@ learningRouter.post("/lessons/:lessonId/complete", async (req, res, next) => {
       return res.status(400).json({ error: { code: "INVALID_LESSON_COMPLETION", message: "Lesson completion does not accept request fields." } });
     }
     const dynamic = await completeDynamicLesson(req.firebaseUser!.uid, req.params.lessonId);
+    const dynamicDoc = dynamic ? null : await adminDb.collection("learn_lessons").doc(req.params.lessonId).get();
+    if (!dynamic && dynamicDoc?.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
     const lesson = dynamic ?? await store.completeLesson(req.firebaseUser!.uid, req.params.lessonId);
     return res.status(200).json({ lesson });
   } catch (error) {
