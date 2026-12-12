@@ -49,7 +49,8 @@ export type AppView =
   | 'review'
   | 'dashboard'
   | 'profile'
-  | 'admin';
+  | 'admin'
+  | 'learn-studio';
 
 export type ThemeMode = 'light' | 'dark';
 
