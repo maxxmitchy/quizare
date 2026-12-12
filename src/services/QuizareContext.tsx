@@ -120,6 +120,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [activeView, setActiveView] = useState<AppView>(() => typeof window === 'undefined' ? 'home' : readRouteFromLocation(window.location).view);
   const [selectedQuizId, setSelectedQuizId] = useState<string>(() => typeof window === 'undefined' ? '' : readRouteFromLocation(window.location).quizId);
+  const allowArenaExitRef = useRef(false);
   // The first Firebase callback resolves the persisted session; it must not
   // undo public navigation that a visitor makes while that check is pending.
   const hasResolvedInitialAuthState = useRef(false);
@@ -127,12 +128,26 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     const syncFromBrowserHistory = () => {
       const route = readRouteFromLocation(window.location);
+      if (activeView === 'live-arena' && route.view !== 'live-arena' && !allowArenaExitRef.current) {
+        // Restore the arena URL while the participant decides whether to leave.
+        window.history.pushState({ quizare: true }, '', buildRoute('live-arena', selectedQuizId));
+        window.dispatchEvent(new CustomEvent('quizare:attempt-exit-requested', {
+          detail: {
+            confirm: () => {
+              allowArenaExitRef.current = true;
+              window.history.back();
+            },
+          },
+        }));
+        return;
+      }
+      allowArenaExitRef.current = false;
       setActiveView(route.view);
       setSelectedQuizId(route.quizId);
     };
     window.addEventListener('popstate', syncFromBrowserHistory);
     return () => window.removeEventListener('popstate', syncFromBrowserHistory);
-  }, []);
+  }, [activeView, selectedQuizId]);
 
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -398,6 +413,18 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
 
   const navigate = (view: AppView, quizId?: string) => {
+    if (activeView === 'live-arena' && view !== 'live-arena' && !allowArenaExitRef.current) {
+      window.dispatchEvent(new CustomEvent('quizare:attempt-exit-requested', {
+        detail: {
+          confirm: () => {
+            allowArenaExitRef.current = true;
+            navigate(view, quizId);
+            allowArenaExitRef.current = false;
+          },
+        },
+      }));
+      return;
+    }
     const protectedViews = ['create', 'review', 'dashboard', 'profile', 'admin', 'live-arena'] as const;
     if ((protectedViews as readonly string[]).includes(view)) {
       if (!authReady) {
