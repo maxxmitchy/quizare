@@ -1,6 +1,7 @@
 import { getApps, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import { getValidatedFirebaseClientConfig } from '../config/firebaseEnv';
 
 const validatedConfig = getValidatedFirebaseClientConfig(
@@ -24,6 +25,7 @@ export const db =
     ? getFirestore(app)
     : getFirestore(app, firestoreDatabaseId);
 export const auth = getAuth(app);
+export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
 
 if (validatedConfig.useEmulators) {
@@ -31,6 +33,7 @@ if (validatedConfig.useEmulators) {
   // are both present; production configuration cannot select this project.
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  connectStorageEmulator(storage, '127.0.0.1', 9199);
 }
 
 export enum OperationType {
