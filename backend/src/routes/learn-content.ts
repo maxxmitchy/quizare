@@ -26,7 +26,9 @@ function parseSlides(value: unknown) {
     const images = item.images ?? [], links = item.links ?? [];
     if (!heading || (!body && (!Array.isArray(images) || !images.length)) || !takeaways || !Array.isArray(images) || images.length > 8 || !Array.isArray(links) || links.length > 12) return null;
     const safeImages = [];
-    for (const image of images) { if (!obj(image) || !https(image.url) || !clean(image.alt, 240)) return null; safeImages.push({ url: clean(image.url, 2048), alt: clean(image.alt, 240), caption: clean(image.caption, 300) }); }
+    for (const image of images) { if (!obj(image) || !https(image.url) || !clean(image.alt, 240)) return null; const assetId = clean(image.assetId, 80), storagePath = clean(image.storagePath, 500), provider = image.provider;
+      if (assetId && (!/^[a-f0-9-]{36}$/i.test(assetId) || !storagePath.startsWith("learn-assets/") || !["FIREBASE", "R2"].includes(String(provider)))) return null;
+      safeImages.push({ ...(assetId ? { assetId, storagePath, provider } : {}), url: clean(image.url, 2048), alt: clean(image.alt, 240), caption: clean(image.caption, 300) }); }
     const safeLinks = [];
     for (const link of links) {
       if (!obj(link) || !clean(link.label, 100) || !["course", "lesson", "slide", "external"].includes(String(link.targetType))) return null;
