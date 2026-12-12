@@ -29,3 +29,8 @@ export async function importLegacyLearnContent() { return request<{ importedCour
 export async function duplicateStudioContent(kind: "courses" | "lessons", id: string) {
   return request<{ course?: StudioCourse; lesson?: StudioLesson }>("/v1/admin/learn/" + kind + "/" + encodeURIComponent(id) + "/duplicate", { method: "POST", body: "{}" });
 }
+
+export type LearnAsset = { id: string; provider: "FIREBASE" | "R2"; storagePath: string; downloadUrl: string; contentType: string; sizeBytes: number; fileName: string; createdAtMs: number };
+export async function registerLearnAsset(input: { id: string; storagePath: string; downloadUrl: string; contentType: string; sizeBytes: number; fileName: string }) {
+  return request<{ asset: LearnAsset }>("/v1/admin/learn/assets", { method: "POST", body: JSON.stringify(input) });
+}
