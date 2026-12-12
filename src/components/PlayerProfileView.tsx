@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Award, Copy, Edit3, KeyRound, ShieldCheck, Trophy, UserRound } from "lucide-react";
+import { Award, CalendarDays, Copy, Edit3, KeyRound, ShieldCheck, Trophy, UserRound } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
 import { PageBreadcrumb } from "./PageBreadcrumb";
 import { auth } from "../services/firebase";
