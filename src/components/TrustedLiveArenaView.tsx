@@ -295,46 +295,47 @@ export const TrustedLiveArenaView: React.FC = () => {
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#F3B76B]/15 text-[#F3B76B]">
             <Play className="h-5 w-5 fill-current" />
           </div>
-          <p className="type-eyebrow mt-5 text-center text-[#F3B76B]">
+          <p className="mt-5 text-center text-[10px] font-bold uppercase tracking-[0.12em] text-[#F3B76B]">
             {isAdminUser ? "Administrator preview · Not ranked" : "Challenge entry"}
           </p>
           <h1 id="arena-start-title" className="mt-2 text-center font-display text-xl font-semibold tracking-tight sm:text-2xl">
-            Ready to participate?
+            {isAdminUser ? "Ready to preview?" : "Ready to participate?"}
           </h1>
           <p className="mx-auto mt-2 max-w-md text-center text-[13px] leading-5 text-white/65">
-            Review the session details before starting the live challenge.
+            {isAdminUser ? "Review the challenge details before starting your preview." : "Review the session details before starting the live challenge."}
           </p>
           <div className="mt-5 rounded-xl border border-white/10 bg-black/15 p-4">
-            <p className="type-eyebrow text-[#F3B76B]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>
+            <p className="text-[10px] font-semibold uppercase leading-4 tracking-[0.12em] text-[#F3B76B]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>
             <h2 className="mt-2 font-display text-base font-semibold leading-snug text-white">{quiz.title}</h2>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div>
-                <p className="text-[11px] text-white/45">Questions</p>
-                <p className="mt-0.5 text-[13px] font-semibold text-white">{quiz.questionCount}</p>
+                <p className="text-[10px] text-white/45">Questions</p>
+                <p className="mt-0.5 text-[12px] font-semibold text-white">{quiz.questionCount}</p>
               </div>
               <div>
-                <p className="text-[11px] text-white/45">Time per question</p>
-                <p className="mt-0.5 text-[13px] font-semibold text-white">{quiz.questionTimerSeconds} seconds</p>
+                <p className="text-[10px] text-white/45">Time per question</p>
+                <p className="mt-0.5 text-[12px] font-semibold text-white">{quiz.questionTimerSeconds} seconds</p>
               </div>
               <div>
-                <p className="text-[11px] text-white/45">Overall time limit</p>
-                <p className="mt-0.5 text-[13px] font-semibold text-white">{typeof quiz.durationSeconds === "number" ? formatTimeRemaining(quiz.durationSeconds * 1000) : "Calculated on entry"}</p>
+                <p className="text-[10px] text-white/45">Overall time limit</p>
+                <p className="mt-0.5 text-[12px] font-semibold text-white">{typeof quiz.durationSeconds === "number" ? formatTimeRemaining(quiz.durationSeconds * 1000) : "Calculated on entry"}</p>
               </div>
-              <div>
-                <p className="text-[11px] text-white/45">{isAdminUser ? "Preview deadline" : "Scheduled end"}</p>
-                <p className="mt-0.5 text-[13px] font-semibold text-white">{isAdminUser ? "Starts when preview begins" : quiz.endTimeMs ? new Date(quiz.endTimeMs).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Confirmed when session starts"}</p>
-              </div>
+              {!isAdminUser && (
+                <div>
+                  <p className="text-[10px] text-white/45">Scheduled end</p>
+                  <p className="mt-0.5 text-[12px] font-semibold text-white">{quiz.endTimeMs ? new Date(quiz.endTimeMs).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Confirmed when session starts"}</p>
+                </div>
+              )}
             </div>
           </div>
-          <p className="mt-3 rounded-xl bg-white/[0.04] px-4 py-3 text-[11px] leading-[1.45rem] text-white/60">
-            {isAdminUser
-              ? "This is a private participant preview. It will not create an official score, ranking or challenge statistic."
-              : "On a new attempt, the timer begins when the first question loads. If you are returning to an active attempt, its official server timer continues while this screen is open; select Start challenge to resume your saved position."}
-          </p>
-          <p className="mt-3 text-center text-[11px] leading-5 text-white/45">The overall time limit is fixed. Refreshing or reopening the challenge will not reset or extend it.</p>
+          {!isAdminUser && (
+            <p className="mt-3 rounded-xl bg-white/[0.04] px-4 py-3 text-[10px] leading-5 text-white/60">
+              New attempts start when the first question loads. Returning attempts resume saved progress; the official timer continues while you are away.
+            </p>
+          )}
           <button type="button" onClick={() => void beginQuiz()} className="mt-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#F3B76B] px-5 py-2.5 text-[13px] font-bold text-[#172D29] transition hover:bg-[#F8C987] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#13251E] focus-visible:ring-[#F3B76B]">
             <Play className="h-4 w-4 fill-current" />
-            Start challenge
+            {isAdminUser ? "Start preview" : "Start challenge"}
           </button>
           <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="mt-2 flex min-h-10 w-full items-center justify-center rounded-xl px-4 py-2 text-[13px] font-semibold text-white/65 transition hover:bg-white/[0.05] hover:text-white">
             Not now
