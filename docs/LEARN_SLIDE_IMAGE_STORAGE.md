@@ -29,7 +29,7 @@ For local development, the Storage emulator listens on port 9199. Configure the 
 
 ## R2 provision (future provider)
 
-The asset metadata and slide schema include a provider discriminator (`FIREBASE` or `R2`) and a stable asset ID. The editor and lesson content contract should depend on a storage-provider interface, not on Firebase URL construction.
+The asset metadata and slide schema include a provider discriminator (`FIREBASE` or `R2`) and a stable asset ID. The editor now depends on the `LearnAssetStorageProvider` contract in `src/services/learnAssetStorage.ts`, not Firebase URL construction. The Firebase adapter is active; an R2 adapter can implement the same `upload(file)` contract.
 
 Future R2 adapter responsibilities:
 
