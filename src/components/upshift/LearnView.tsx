@@ -422,7 +422,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
         <>
           <header className="max-w-3xl">
             <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">LEARN</p>
-            <h1 className="mt-2 text-[13px] font-semibold leading-[1.3] tracking-tight text-[#172D29] dark:text-white sm:type-page-title">{title ?? "Your learning library."}</h1>
+            <h1 className="mt-2 text-[13px] font-semibold leading-[1.3] tracking-tight text-[#172D29] dark:text-white sm:text-2xl">{title ?? "Your learning library."}</h1>
             <p className="mt-1.5 max-w-2xl text-[10px] leading-[1.55] text-neutral-600 dark:text-neutral-400 sm:text-sm sm:leading-6">{description ?? "Practical courses to help you build capability and move meaningful work forward."}</p>
           </header>
 
