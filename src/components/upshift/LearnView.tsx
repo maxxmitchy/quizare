@@ -395,7 +395,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     return (
       <div className="mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 sm:py-10">
         <header className="max-w-3xl">
-          <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · LEARN</p>
+          <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">LEARN</p>
           <h1 className="mt-3 type-page-title text-[#172D29] dark:text-white">{title ?? "Learn what moves your work forward."}</h1>
           <p className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{description ?? "Short, practical courses connected to real professional work."}</p>
         </header>
@@ -421,9 +421,9 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       {screen === "library" && (
         <>
           <header className="max-w-3xl">
-            <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">UPSHIFT · LEARN</p>
-            <h1 className="mt-2 type-page-title text-[#172D29] dark:text-white">{title ?? "Your learning library."}</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-neutral-600 dark:text-neutral-400">{description ?? "Practical courses to help you build capability and move meaningful work forward."}</p>
+            <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">LEARN</p>
+            <h1 className="mt-2 text-[13px] font-semibold leading-[1.3] tracking-tight text-[#172D29] dark:text-white sm:type-page-title">{title ?? "Your learning library."}</h1>
+            <p className="mt-1.5 max-w-2xl text-[10px] leading-[1.55] text-neutral-600 dark:text-neutral-400 sm:text-sm sm:leading-6">{description ?? "Practical courses to help you build capability and move meaningful work forward."}</p>
           </header>
 
           {loading ? (
@@ -431,12 +431,12 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
               <LoaderCircle className="h-4 w-4 animate-spin" /> Loading your learning library…
             </div>
           ) : visibleCourses.length || individualLessons.length > 0 ? (
-            <section className="mt-7">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Preparation pathway</h2>
-                <span className="text-xs text-neutral-500 dark:text-neutral-400">{linkedCourseIds.size} linked · {visibleCourses.length - linkedCourseIds.size} prerequisites</span>
+            <section className="mt-6 sm:mt-7">
+              <div className="mb-2.5 flex items-center justify-between">
+                <h2 className="text-[11px] font-semibold text-[#172D29] dark:text-white sm:text-sm">Preparation pathway</h2>
+                <span className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-xs">{linkedCourseIds.size} linked · {visibleCourses.length - linkedCourseIds.size} prerequisites</span>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
               {individualLessons.map((lesson) => (
                 <article key={lesson.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#111713]">
                   <div className="p-5 sm:p-6">
