@@ -1101,25 +1101,56 @@ resultsRouter.post("/attempts/:attemptId/appeal", async (req, res, next) => {
     const fairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${attemptId}`);
     const profileRef = adminDb.collection("users").doc(uid);
     await adminDb.runTransaction(async (tx) => {
-      const [resultSnapshot, fairPlaySnapshot, profileSnapshot] = await Promise.all([tx.get(resultRef), tx.get(fairPlayRef), tx.get(profileRef)]);
-      if (!resultSnapshot.exists || resultSnapshot.data()?.userId !== uid || !fairPlaySnapshot.exists) {
+      const quizId = String((await tx.get(resultRef)).data()?.quizId ?? "");
+      if (!quizId) {
         throw Object.assign(new Error("No appealable FairPlay review was found for this attempt."), { status: 404, code: "APPEAL_NOT_FOUND" });
       }
-      if (resultSnapshot.data()?.finalized === true || fairPlaySnapshot.data()?.status !== "FLAGGED_FOR_REVIEW") {
-        throw Object.assign(new Error("This review is no longer accepting appeals."), { status: 409, code: "APPEAL_CLOSED" });
+      const quizRef = adminDb.collection("quizzes").doc(quizId);
+      const finalizationJobRef = adminDb.collection("result_finalization_jobs").doc(quizId);
+      const [resultSnapshot, fairPlaySnapshot, profileSnapshot, quizSnapshot, finalizationJob] = await Promise.all([
+        tx.get(resultRef), tx.get(fairPlayRef), tx.get(profileRef), tx.get(quizRef), tx.get(finalizationJobRef),
+      ]);
+      if (!resultSnapshot.exists || resultSnapshot.data()?.userId !== uid || !fairPlaySnapshot.exists
+        || fairPlaySnapshot.data()?.attemptId !== attemptId
+        || fairPlaySnapshot.data()?.quizId !== quizId
+        || fairPlaySnapshot.data()?.userId !== uid) {
+        throw Object.assign(new Error("No appealable FairPlay review was found for this attempt."), { status: 404, code: "APPEAL_NOT_FOUND" });
       }
-      tx.update(fairPlayRef, { status: "APPEAL_SUBMITTED", appealNote: reason, appealedAt: FieldValue.serverTimestamp() });
+
+      const result = resultSnapshot.data()!;
+      const fairPlay = fairPlaySnapshot.data()!;
+      const fairPlayStatus = String(fairPlay.status ?? "");
+      const advisoryAppeal = fairPlayStatus === "FLAGGED_FOR_REVIEW";
+      const disqualificationAppeal = fairPlayStatus === "DISQUALIFIED_BY_MODERATOR"
+        && result.completionStatus === "DISQUALIFIED"
+        && result.moderatorDecision === "DISQUALIFIED";
+      if (result.finalized === true || quizSnapshot.data()?.status === "RESULTS_FINALIZED"
+        || ["PREPARING", "READY", "PROCESSING", "COMPLETE"].includes(String(finalizationJob.data()?.status ?? ""))) {
+        throw Object.assign(new Error("Finalized or finalizing results cannot be appealed."), { status: 409, code: "APPEAL_CLOSED" });
+      }
+      if (!advisoryAppeal && !disqualificationAppeal) {
+        throw Object.assign(new Error("This FairPlay decision is not accepting another appeal."), { status: 409, code: "APPEAL_CLOSED" });
+      }
+
+      tx.update(fairPlayRef, {
+        status: "APPEAL_SUBMITTED",
+        appealNote: reason,
+        appealSubmittedFromStatus: fairPlayStatus,
+        appealedAt: FieldValue.serverTimestamp(),
+      });
       tx.update(resultRef, { appealNote: reason, updatedAt: FieldValue.serverTimestamp() });
       tx.create(adminDb.collection("audit_logs").doc(), {
         actorId: uid,
         actorName: String(profileSnapshot.data()?.displayName ?? "QUIZARE member"),
         action: "FAIRPLAY_APPEAL_SUBMITTED",
         targetId: attemptId,
-        summary: "Participant submitted an appeal against an advisory FairPlay review.",
+        summary: disqualificationAppeal
+          ? "Participant appealed a moderator disqualification. The original decision remains in force pending independent platform review."
+          : "Participant submitted an appeal against an advisory FairPlay review.",
         createdAt: FieldValue.serverTimestamp(),
       });
     });
-    return res.json({ message: "Your appeal has been sent to the competition moderator." });
+    return res.json({ message: "Your appeal has been sent to the platform moderation team." });
   } catch (error) { next(error); }
 });
 
