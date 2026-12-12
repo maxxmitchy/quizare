@@ -10,6 +10,20 @@
     text-transform: uppercase;
   }
 
+  /* Shared compact status treatment for lifecycle and review badges. */
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 9999px;
+    padding: 0.25rem 0.625rem;
+    font-size: 0.5625rem;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
   /* Compact, consistent hierarchy: page, section, card, then supporting text. */
   .type-page-title { font-family: var(--font-display); font-size: 1.375rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.03em; text-wrap: balance; }
   .type-section-title { font-family: var(--font-display); font-size: 1.125rem; line-height: 1.3; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
