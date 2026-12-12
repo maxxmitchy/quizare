@@ -108,6 +108,8 @@ export const CreatorWorkspace: React.FC = () => {
   const [description, setDescription] = useState('');
   const [learningCatalog, setLearningCatalog] = useState<LearningCatalog | null>(null);
   const [learningLessons, setLearningLessons] = useState<LearningLesson[]>([]);
+  const [learningCourseIds, setLearningCourseIds] = useState<string[]>([]);
+  const [editingOriginalLearningCourseIds, setEditingOriginalLearningCourseIds] = useState<string[]>([]);
   const [learningLessonIds, setLearningLessonIds] = useState<string[]>([]);
   const [editingOriginalLearningLessonIds, setEditingOriginalLearningLessonIds] = useState<string[]>([]);
   const [learningCatalogLoading, setLearningCatalogLoading] = useState(false);
@@ -311,6 +313,8 @@ export const CreatorWorkspace: React.FC = () => {
       setQuestionTimerSeconds(quiz.questionTimerSeconds || BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
       setEditingOriginalTimerSeconds(quiz.questionTimerSeconds || BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
       setEditingRevision(quiz.questionSetRevision ?? 1);
+      setLearningCourseIds(Array.isArray(quiz.learningCourseIds) ? [...quiz.learningCourseIds] : []);
+      setEditingOriginalLearningCourseIds(Array.isArray(quiz.learningCourseIds) ? [...quiz.learningCourseIds] : []);
       setLearningLessonIds(Array.isArray(quiz.learningLessonIds) ? [...quiz.learningLessonIds] : []);
       setEditingOriginalLearningLessonIds(Array.isArray(quiz.learningLessonIds) ? [...quiz.learningLessonIds] : []);
       setEditingQuizId(quizId);
@@ -327,6 +331,8 @@ export const CreatorWorkspace: React.FC = () => {
 
   const cancelQuestionSetEdit = () => {
     setEditingQuizId(null);
+    setLearningCourseIds([]);
+    setEditingOriginalLearningCourseIds([]);
     setLearningLessonIds([]);
     setEditingOriginalLearningLessonIds([]);
     setEditConflict(false);
@@ -423,14 +429,14 @@ export const CreatorWorkspace: React.FC = () => {
       const originalIds = editingOriginalQuestions.map((item) => item.id);
       const orderChanged = currentIds.length !== originalIds.length || currentIds.some((id, index) => id !== originalIds[index]);
       const timerChanged = questionTimerSeconds !== editingOriginalTimerSeconds;
-      const learningLinksChanged = JSON.stringify([...learningLessonIds].sort()) !== JSON.stringify([...editingOriginalLearningLessonIds].sort());
+      const learningLinksChanged = JSON.stringify([...learningLessonIds].sort()) !== JSON.stringify([...editingOriginalLearningLessonIds].sort()) || JSON.stringify([...learningCourseIds].sort()) !== JSON.stringify([...editingOriginalLearningCourseIds].sort());
       const questionSetChanged = questionChanges.length > 0 || removedQuestionIds.length > 0 || timerChanged || orderChanged;
       if (!questionSetChanged && !learningLinksChanged) {
         showToast('There are no changes to save.', 'neutral');
         setEditingBusy(false);
         return;
       }
-      if (learningLinksChanged) await updateQuizLearningLinks({ quizId: editingQuizId, expectedRevision: editingRevision, learningLessonIds });
+      if (learningLinksChanged) await updateQuizLearningLinks({ quizId: editingQuizId, expectedRevision: editingRevision, learningCourseIds, learningLessonIds });
       const result = questionSetChanged ? await updateQuizQuestionChanges({
         quizId: editingQuizId, expectedRevision: editingRevision, questionChanges,
         ...(removedQuestionIds.length ? { removedQuestionIds } : {}),
@@ -438,6 +444,7 @@ export const CreatorWorkspace: React.FC = () => {
         ...(timerChanged ? { questionTimerSeconds } : {}),
       }) : null;
       if (result) setEditingRevision(result.questionSetRevision);
+      setEditingOriginalLearningCourseIds([...learningCourseIds]);
       setEditingOriginalLearningLessonIds([...learningLessonIds]);
       setEditingOriginalQuestions(questions.map((item) => ({ ...item, options: [...item.options] })));
       setEditingOriginalTimerSeconds(questionTimerSeconds);
@@ -648,6 +655,7 @@ export const CreatorWorkspace: React.FC = () => {
           } } : {}),
           scoringConfig: { pointsPerCorrect, negativeMarking: 0, tieBreakerRule: 'FASTEST_TOTAL_TIME' },
           tags: [finalCategoryName.toLowerCase().split(' ')[0]],
+          learningCourseIds,
           learningLessonIds,
         },
         questions: publicQuestions, answerKeys, submitImmediately,
@@ -659,6 +667,7 @@ export const CreatorWorkspace: React.FC = () => {
         setWizardStep(1);
         setTitle('');
         setDescription('');
+        setLearningCourseIds([]);
         setLearningLessonIds([]);
         setChallengeType('STANDARD');
         setRewardAmountNaira('');
@@ -1013,8 +1022,8 @@ export const CreatorWorkspace: React.FC = () => {
                       const allSelected = courseLessonIds.length > 0 && selectedCount === courseLessonIds.length;
                       return <details key={course.id} className="group rounded-xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#0D1410]">
                         <summary className="flex cursor-pointer list-none items-start gap-3 p-3.5 [&::-webkit-details-marker]:hidden">
-                          <input aria-label={`Add all lessons from ${course.title}`} type="checkbox" checked={allSelected} disabled={!courseLessonIds.length || (!allSelected && learningLessonIds.length + courseLessonIds.length - selectedCount > 30)} onChange={(event) => setLearningLessonIds((previous) => event.target.checked ? [...new Set([...previous, ...courseLessonIds])].slice(0, 30) : previous.filter((id) => !courseLessonIds.includes(id)))} onClick={(event) => event.stopPropagation()} className="mt-0.5 h-4 w-4 shrink-0 accent-[#172D29]" />
-                          <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-[#172D29] dark:text-white">{course.title}</span><span className="mt-1 block text-[10px] leading-4 text-neutral-500">{course.summary}</span><span className="mt-2 block text-[10px] font-medium text-[#8A592A] dark:text-[#F3B76B]">{selectedCount} of {courseLessonIds.length} lessons selected · {course.estimatedMinutes} min</span></span>
+                          <input aria-label={`Link the entire course ${course.title} to this quiz`} type="checkbox" checked={learningCourseIds.includes(course.id)} disabled={!learningCourseIds.includes(course.id) && learningCourseIds.length >= 30} onChange={(event) => setLearningCourseIds((previous) => event.target.checked ? [...previous, course.id] : previous.filter((id) => id !== course.id))} onClick={(event) => event.stopPropagation()} className="mt-0.5 h-4 w-4 shrink-0 accent-[#172D29]" />
+                          <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-[#172D29] dark:text-white">{course.title}</span><span className="mt-1 block text-[10px] leading-4 text-neutral-500">{course.summary}</span><span className="mt-2 block text-[10px] font-medium text-[#8A592A] dark:text-[#F3B76B]">{courseLinked ? "Entire course linked" : "Course not linked"} · {selectedCount} individual lessons selected · {course.estimatedMinutes} min</span></span>
                           <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-neutral-400 transition-transform group-open:rotate-180" />
                         </summary>
                         <div className="space-y-3 border-t border-neutral-100 px-3.5 py-3 dark:border-white/10">

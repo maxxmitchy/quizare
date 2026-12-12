@@ -57,11 +57,11 @@ const progressForModules = (modules: LearningCourseModule[]) => {
   };
 };
 
-export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; description?: string }> = ({ lessonIds = [], title, description }) => {
+export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; title?: string; description?: string }> = ({ courseIds, lessonIds = [], title, description }) => {
   const { currentUser, authReady, setAuthModalOpen } = useQuizare();
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
   const linkedLessonIds = useMemo(() => new Set(lessonIds), [lessonIds]);
-  const linkedCourseIds = useMemo(() => new Set((catalog?.courses ?? []).filter((course) => course.modules?.some((module) => module.lessonIds.some((id) => linkedLessonIds.has(id)))).map((course) => course.id)), [catalog, linkedLessonIds]);
+  const linkedCourseIds = useMemo(() => new Set(courseIds ?? (catalog?.courses ?? []).filter((course) => { const ids = (course.modules ?? []).flatMap((module) => module.lessonIds); return ids.length > 0 && ids.every((id) => linkedLessonIds.has(id)); }).map((course) => course.id)), [catalog, courseIds, linkedLessonIds]);
   const visibleCourseIds = useMemo(() => {
     const courses = catalog?.courses ?? [];
     const ids = new Set(linkedCourseIds);
@@ -75,6 +75,7 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
     return ids;
   }, [catalog, linkedCourseIds]);
   const visibleCourses = useMemo(() => catalog?.courses.filter((course) => visibleCourseIds.has(course.id)) ?? [], [catalog, visibleCourseIds]);
+  const individualLessons = useMemo(() => (catalog?.lessons ?? catalog?.standaloneLessons ?? []).filter((lesson) => linkedLessonIds.has(lesson.id) && !visibleCourseIds.has(lesson.id)), [catalog, linkedLessonIds, visibleCourseIds]);
   const [courseResponse, setCourseResponse] = useState<CourseResponse | null>(null);
   const [screen, setScreen] = useState<Screen>("library");
   const [activeCourseId, setActiveCourseId] = useState("");
@@ -428,14 +429,14 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
             <div className="mt-8 flex min-h-48 items-center justify-center gap-2 text-sm text-neutral-500">
               <LoaderCircle className="h-4 w-4 animate-spin" /> Loading your learning library…
             </div>
-          ) : visibleCourses.length || (catalog?.standaloneLessons?.some((lesson) => linkedLessonIds.has(lesson.id)) ?? false) ? (
+          ) : visibleCourses.length || individualLessons.length > 0 ? (
             <section className="mt-7">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Preparation pathway</h2>
                 <span className="text-xs text-neutral-500 dark:text-neutral-400">{linkedCourseIds.size} linked · {visibleCourses.length - linkedCourseIds.size} prerequisites</span>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
-              {catalog?.standaloneLessons?.filter((lesson) => linkedLessonIds.has(lesson.id)).map((lesson) => (
+              {individualLessons.map((lesson) => (
                 <article key={lesson.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#111713]">
                   <div className="p-5 sm:p-6">
                     <span className="rounded-full bg-[#F5F0E8] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">Standalone lesson</span>
