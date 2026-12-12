@@ -750,7 +750,13 @@ quizzesRouter.patch("/:quizId/learning-links", asyncRoute(async (req, res) => {
   const rawIds = req.body && req.body.learningLessonIds;
   const expectedRevision = req.body && req.body.expectedRevision;
   if (!Array.isArray(rawIds) || rawIds.length > 30) return fail(res, 400, "INVALID_LEARNING_LINKS", "Invalid lesson links.");
-  if (new Set(rawIds).size !== rawIds.length || rawIds.some((id: unknown) => !isLearningLessonId(id))) return fail(res, 400, "INVALID_LEARNING_LINKS", "Lesson links must be unique published lessons.");
+  if (rawIds.some((id: unknown) => typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) || new Set(rawIds).size !== rawIds.length) return fail(res, 400, "INVALID_LEARNING_LINKS", "Lesson links must be unique valid lesson IDs.");
+  const linkValidity = await Promise.all((rawIds as string[]).map(async (id) => {
+    if (isLearningLessonId(id)) return true;
+    const dynamic = await adminDb.collection("learn_lessons").doc(id).get();
+    return dynamic.exists && dynamic.data()?.status === "PUBLISHED";
+  }));
+  if (linkValidity.some((valid) => !valid)) return fail(res, 400, "INVALID_LEARNING_LINKS", "Lesson links must reference published lessons.");
   if (!Number.isSafeInteger(expectedRevision)) return fail(res, 400, "INVALID_LEARNING_LINKS", "A question-set revision is required.");
   const ref = adminDb.collection("quizzes").doc(quizId);
   const now = Date.now();

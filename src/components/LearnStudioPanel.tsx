@@ -19,7 +19,7 @@ export const LearnStudioPanel: React.FC = () => {
   const [lessons, setLessons] = useState<StudioLesson[]>([]);
   const [selectedCourse, setSelectedCourse] = useState<string>("");
   const [selectedLesson, setSelectedLesson] = useState<string>("");
-  const [courseForm, setCourseForm] = useState(blankCourse());
+  const [courseForm, setCourseForm] = useState<CourseForm>(blankCourse());
   const [lessonForm, setLessonForm] = useState(blankLesson());
   const [moduleTitle, setModuleTitle] = useState("Course lessons");
   const [modulePurpose, setModulePurpose] = useState("Lessons in this learning course.");

@@ -111,12 +111,14 @@ learningRouter.get("/catalog", async (req, res, next) => {
         modules: course.modules ?? [] };
     }));
     const linkedLessonIds = new Set(courseDocs.docs.flatMap((doc) => (doc.data().modules ?? []).flatMap((module: { lessonIds: string[] }) => module.lessonIds)));
-    const standaloneLessons = await Promise.all(dynamicLessonDocs.docs.filter((doc) => !linkedLessonIds.has(doc.id)).map((doc) => projectDynamicLesson(uid, doc.id)));
+    const dynamicLessons = (await Promise.all(dynamicLessonDocs.docs.map((doc) => projectDynamicLesson(uid, doc.id)))).filter(Boolean);
+    const standaloneLessons = dynamicLessons.filter((lesson) => !linkedLessonIds.has(lesson.id));
     const courses = [...legacyCourses, ...dynamicCourses];
     return res.status(200).json({
       schemaVersion: CURRICULUM_SCHEMA_VERSION,
       courses,
-      standaloneLessons: standaloneLessons.filter(Boolean),
+      lessons: [...lessons, ...dynamicLessons],
+      standaloneLessons,
       summary: {
         publishedCourses: courses.length,
         totalLessons: courses.reduce((total, course) => total + course.progress.totalLessons, 0) + standaloneLessons.filter(Boolean).length,
@@ -137,7 +139,7 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
         ...module,
         lessons: (await Promise.all(module.lessonIds.map((id: string) => projectDynamicLesson(uid, id)))).filter(Boolean),
       })));
-      return res.status(200).json({ schemaVersion: CURRICULUM_SCHEMA_VERSION, course: { ...course, prerequisiteCourseIds: [], relatedCourseIds: [], moduleCount: modules.length, lessonCount: modules.reduce((n, m) => n + m.lessons.length, 0), progress: { totalLessons: modules.reduce((n, m) => n + m.lessons.length, 0), completedLessons: modules.reduce((n, m) => n + m.lessons.filter((l: any) => l.progress === "completed").length, 0), inProgressLessons: modules.reduce((n, m) => n + m.lessons.filter((l: any) => l.progress === "in_progress").length, 0), percentComplete: 0, nextLessonId: modules.flatMap((m: { lessons: any[] }) => m.lessons).find((l) => l.progress !== "completed")?.id ?? null } }, modules });
+      return res.status(200).json({ schemaVersion: CURRICULUM_SCHEMA_VERSION, course: { ...course, prerequisiteCourseIds: [], relatedCourseIds: [], moduleCount: modules.length, lessonCount: modules.reduce((n, m) => n + m.lessons.length, 0), progress: { totalLessons: modules.reduce((n, m) => n + m.lessons.length, 0), completedLessons: modules.reduce((n, m) => n + m.lessons.filter((l: any) => l.progress === "completed").length, 0), inProgressLessons: modules.reduce((n, m) => n + m.lessons.filter((l: any) => l.progress === "in_progress").length, 0), percentComplete: modules.reduce((n, m) => n + m.lessons.filter((l) => l.progress === "completed").length, 0) ? Math.round(modules.reduce((n, m) => n + m.lessons.filter((l) => l.progress === "completed").length, 0) / Math.max(1, modules.reduce((n, m) => n + m.lessons.length, 0)) * 100) : 0, nextLessonId: modules.flatMap((m: { lessons: any[] }) => m.lessons).find((l) => l.progress !== "completed")?.id ?? null } }, modules });
     }
     const course = getPublishedCourse(req.params.courseId);
     if (!course) return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
