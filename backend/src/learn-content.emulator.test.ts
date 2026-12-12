@@ -39,6 +39,7 @@ async function cleanup() {
   for (const id of lessonIds) await removeVersions("learn_lessons", id);
   for (const id of courseIds) await removeVersions("learn_courses", id);
   for (const uid of uidList) {
+    for (const lessonId of lessonIds) await adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId).delete().catch(() => {});
     const progress = await adminDb.collection("learn_content_progress").where("uid", "==", uid).get();
     for (const doc of progress.docs) await doc.ref.delete();
     const feedback = await adminDb.collection("upshift_learning_feedback").where("uid", "==", uid).get();
@@ -90,8 +91,16 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   const publishedCourse = await request(app).post("/v1/admin/learn/courses/" + courseId + "/publish").set(headers(owner)).send({});
   assert.equal(publishedCourse.status, 200);
 
+  // A malformed per-user progress document must not break the entire linked
+  // course catalogue or prevent the quiz detail page from rendering.
+  await adminDb.collection("learn_content_progress").doc(learner.uid + "_" + destinationId).set({
+    id: learner.uid + "_" + destinationId, uid: "mismatched-owner", lessonId: destinationId,
+    status: "completed", startedAtMs: 1, completedAtMs: 2, currentSlideIndex: 1,
+  });
   const catalog = await request(app).get("/v1/learn/catalog").set(headers(learner));
   assert.equal(catalog.status, 200);
+  const safeCourse = catalog.body.courses.find((item: { id: string }) => item.id === courseId);
+  assert.equal(safeCourse.progress.completedLessons, 0);
   assert.ok(catalog.body.courses.some((item: { id: string }) => item.id === courseId));
   assert.ok(catalog.body.lessons.some((item: { id: string }) => item.id === sourceId));
   assert.ok(catalog.body.standaloneLessons.some((item: { id: string }) => item.id === sourceId));
