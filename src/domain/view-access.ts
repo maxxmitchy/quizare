@@ -6,6 +6,7 @@ export type ProtectedAppView =
   | "dashboard"
   | "profile"
   | "admin"
+  | "learn-studio"
   | "live-arena";
 
 export type AppViewAccess =
@@ -52,6 +53,10 @@ export function canAccessProtectedView(
   // and administrators get the full console. Backend endpoints still enforce
   // each capability independently.
   const governanceRoles = new Set<UserRole>(["REVIEWER", "MODERATOR", "ADMIN"]);
+  if (view === "learn-studio" && !actor.roles.includes("ADMIN")) {
+    return { allowed: false, reason: "ROLE_REQUIRED" };
+  }
+
   if (view === "admin" && !actor.roles.some((role) => governanceRoles.has(role))) {
     return { allowed: false, reason: "ROLE_REQUIRED" };
   }
