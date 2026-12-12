@@ -419,8 +419,9 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   const navigate = (view: AppView, quizId?: string) => {
-    if (allowArenaExitRef.current) allowArenaExitRef.current = false;
-    if (activeView === 'live-arena' && view !== 'live-arena' && !allowArenaExitRef.current) {
+    const skipArenaExitConfirmation = allowArenaExitRef.current;
+    allowArenaExitRef.current = false;
+    if (activeView === 'live-arena' && view !== 'live-arena' && !skipArenaExitConfirmation) {
       window.dispatchEvent(new CustomEvent('quizare:attempt-exit-requested', {
         detail: {
           confirm: () => {
