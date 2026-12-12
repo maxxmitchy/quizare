@@ -28,7 +28,7 @@ async function request<T>(path: string, init: RequestInit = {}, retryTransient =
 export type LearningProgressStatus = "not_started" | "in_progress" | "completed";
 export interface LearningLesson {
   id: string; title: string; summary: string; estimatedMinutes: number; objective: string;
-  sections: Array<{ heading: string; body: string; takeaways: string[]; images?: Array<{ url: string; alt: string; caption?: string }> }>;
+  sections: Array<{ id?: string; heading: string; body: string; takeaways: string[]; images?: Array<{ url: string; alt: string; caption?: string }>; links?: Array<{ id: string; label: string; targetType: "course" | "lesson" | "slide" | "external"; courseId?: string; lessonId?: string; slideId?: string; url?: string }> }>;
   exercise: { prompt: string; deliverable: string };
   progress: LearningProgressStatus; startedAtMs: number | null; completedAtMs: number | null; currentSlideIndex: number; locked?: boolean;
 }
@@ -40,7 +40,7 @@ export interface LearningCourseSummary {
   modules?: Array<{ id: string; title: string; purpose: string; lessonIds: string[] }>;
   progress: { totalLessons: number; completedLessons: number; inProgressLessons: number; percentComplete: number; nextLessonId: string | null };
 }
-export interface LearningCatalog { schemaVersion: number; courses: LearningCourseSummary[]; summary: { publishedCourses: number; totalLessons: number; completedLessons: number }; }
+export interface LearningCatalog { schemaVersion: number; courses: LearningCourseSummary[]; standaloneLessons?: LearningLesson[]; summary: { publishedCourses: number; totalLessons: number; completedLessons: number }; }
 export type LearningCourseDetail = Omit<LearningCourseSummary, "moduleCount" | "lessonCount">;
 export interface LearningCourseModule { id: string; title: string; purpose: string; lessonIds: string[]; lessons: LearningLesson[]; }
 export async function fetchLearningCatalog(): Promise<LearningCatalog> { return request<LearningCatalog>("/v1/learn/catalog"); }
@@ -48,6 +48,7 @@ export async function fetchLearningPath(): Promise<LearningPath> { return reques
 export async function fetchLearningCourse(courseId: string): Promise<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }> {
   return request<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }>(`/v1/learn/courses/${encodeURIComponent(courseId)}`);
 }
+export async function fetchLearningLesson(lessonId: string): Promise<LearningLesson> { return (await request<{ lesson: LearningLesson }>(`/v1/learn/lessons/${encodeURIComponent(lessonId)}`)).lesson; }
 export async function startLearningLesson(lessonId: string): Promise<LearningLesson> {
   return (await request<{ lesson: LearningLesson }>(`/v1/learn/lessons/${encodeURIComponent(lessonId)}/start`, { method: "POST", body: "{}" }, true)).lesson;
 }

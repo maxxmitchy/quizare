@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  CornerUpLeft,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -17,6 +18,7 @@ import {
   completeLearningLesson,
   fetchLearningCatalog,
   fetchLearningCourse,
+  fetchLearningLesson,
   saveLearningLessonSlide,
   startLearningLesson,
   submitLearningLessonFeedback,
@@ -33,7 +35,7 @@ type CourseResponse = {
 };
 type Screen = "library" | "course" | "reader";
 type LessonSlide =
-  | { kind: "content"; heading: string; body: string; takeaways: string[]; images: Array<{ url: string; alt: string; caption?: string }> }
+  | { kind: "content"; heading: string; body: string; takeaways: string[]; images: Array<{ url: string; alt: string; caption?: string }>; links: NonNullable<LearningLesson["sections"][number]["links"]> }
   | { kind: "practice"; heading: string; body: string; deliverable: string };
 
 const statusLabel = (status: LearningLesson["progress"]) => {
@@ -87,6 +89,7 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
   const [feedbackComment, setFeedbackComment] = useState("");
   const [feedbackSaving, setFeedbackSaving] = useState(false);
   const [feedbackSaved, setFeedbackSaved] = useState(false);
+  const [teleportStack, setTeleportStack] = useState<Array<{ courseResponse: CourseResponse | null; screen: Screen; activeCourseId: string; activeLessonId: string; slideIndex: number; lessonIntroOpen: boolean }>>([]);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -127,6 +130,7 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
         body: section.body,
         takeaways: section.takeaways,
         images: section.images ?? [],
+        links: section.links ?? [],
       })),
       {
         kind: "practice" as const,
@@ -210,6 +214,17 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
     }
   };
 
+  const openStandaloneLesson = async (lessonId: string) => {
+    setCourseLoading(true); setError("");
+    try {
+      let lesson = await fetchLearningLesson(lessonId);
+      if (lesson.progress === "not_started") lesson = await startLearningLesson(lessonId);
+      setCourseResponse({ schemaVersion: 1, course: { id: "", title: "Standalone learning", summary: lesson.summary, audience: "", outcomes: [], level: "introductory", estimatedMinutes: lesson.estimatedMinutes, topicIds: [], skillIds: [], prerequisiteCourseIds: [], relatedCourseIds: [], version: 1, progress: { totalLessons: 1, completedLessons: lesson.progress === "completed" ? 1 : 0, inProgressLessons: lesson.progress === "in_progress" ? 1 : 0, percentComplete: lesson.progress === "completed" ? 100 : 0, nextLessonId: lesson.progress === "completed" ? null : lesson.id } }, modules: [{ id: "standalone", title: "Standalone lesson", purpose: "", lessonIds: [lesson.id], lessons: [lesson] }] });
+      setActiveCourseId(""); setActiveLessonId(lesson.id); setSlideIndex(lesson.currentSlideIndex ?? 0); setLessonIntroOpen(true); setScreen("reader");
+    } catch (err) { setError(err instanceof Error ? err.message : "This lesson could not be opened."); }
+    finally { setCourseLoading(false); }
+  };
+
   const openLesson = async (lesson: LearningLesson) => {
     setSaving(true);
     setError("");
@@ -243,6 +258,54 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
     } finally {
       setSaving(false);
     }
+  };
+
+  const returnFromTeleport = () => {
+    const previous = teleportStack[teleportStack.length - 1];
+    if (!previous) return;
+    setTeleportStack((stack) => stack.slice(0, -1));
+    setCourseResponse(previous.courseResponse);
+    setScreen(previous.screen);
+    setActiveCourseId(previous.activeCourseId);
+    setActiveLessonId(previous.activeLessonId);
+    setSlideIndex(previous.slideIndex);
+    setLessonIntroOpen(previous.lessonIntroOpen);
+    setError("");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
+  const teleportTo = async (link: NonNullable<LearningLesson["sections"][number]["links"]>[number]) => {
+    if (saving) return;
+    if (link.targetType === "external" && link.url) {
+      let url: URL;
+      try { url = new URL(link.url); } catch { setError("This external learning link is invalid."); return; }
+      if (url.protocol !== "https:") { setError("Only secure HTTPS links can be opened."); return; }
+      window.open(url.toString(), "_blank", "noopener,noreferrer");
+      return;
+    }
+    setTeleportStack((stack) => [...stack, { courseResponse, screen, activeCourseId, activeLessonId, slideIndex, lessonIntroOpen }]);
+    setError("");
+    setSaving(true);
+    try {
+      if (link.targetType === "course" && link.courseId) {
+        await openCourse(link.courseId);
+        return;
+      }
+      if ((link.targetType === "lesson" || link.targetType === "slide") && link.lessonId) {
+        let destination = await fetchLearningLesson(link.lessonId);
+        if (destination.progress === "not_started") destination = await startLearningLesson(link.lessonId);
+        setCourseResponse({ schemaVersion: 1, course: { id: "", title: "Linked learning content", summary: destination.summary, audience: "", outcomes: [], level: "introductory", estimatedMinutes: destination.estimatedMinutes, topicIds: [], skillIds: [], prerequisiteCourseIds: [], relatedCourseIds: [], version: 1, progress: { totalLessons: 1, completedLessons: destination.progress === "completed" ? 1 : 0, inProgressLessons: destination.progress === "in_progress" ? 1 : 0, percentComplete: destination.progress === "completed" ? 100 : 0, nextLessonId: destination.progress === "completed" ? null : destination.id } }, modules: [{ id: "linked-content", title: "Linked lesson", purpose: "Opened from a slide link.", lessonIds: [destination.id], lessons: [destination] }] });
+        setActiveCourseId("");
+        setActiveLessonId(destination.id);
+        setSlideIndex(link.targetType === "slide" ? Math.max(0, destination.sections.findIndex((section) => section.id === link.slideId)) : 0);
+        setLessonIntroOpen(link.targetType !== "slide");
+        setScreen("reader");
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    } catch (err) {
+      setTeleportStack((stack) => stack.slice(0, -1));
+      setError(err instanceof Error ? err.message : "The linked learning destination could not be opened.");
+    } finally { setSaving(false); }
   };
 
   const completeCurrentLesson = async () => {
@@ -365,13 +428,24 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
             <div className="mt-8 flex min-h-48 items-center justify-center gap-2 text-sm text-neutral-500">
               <LoaderCircle className="h-4 w-4 animate-spin" /> Loading your learning library…
             </div>
-          ) : visibleCourses.length ? (
+          ) : visibleCourses.length || (catalog?.standaloneLessons?.some((lesson) => linkedLessonIds.has(lesson.id)) ?? false) ? (
             <section className="mt-7">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Preparation pathway</h2>
                 <span className="text-xs text-neutral-500 dark:text-neutral-400">{linkedCourseIds.size} linked · {visibleCourses.length - linkedCourseIds.size} prerequisites</span>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
+              {catalog?.standaloneLessons?.filter((lesson) => linkedLessonIds.has(lesson.id)).map((lesson) => (
+                <article key={lesson.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#111713]">
+                  <div className="p-5 sm:p-6">
+                    <span className="rounded-full bg-[#F5F0E8] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">Standalone lesson</span>
+                    <h2 className="mt-4 text-lg font-semibold text-[#172D29] dark:text-white">{lesson.title}</h2>
+                    <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{lesson.summary}</p>
+                    <p className="mt-4 text-xs text-neutral-500">{lesson.estimatedMinutes} min · {lesson.sections.length} slides</p>
+                    <button type="button" onClick={() => void openStandaloneLesson(lesson.id)} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Open lesson <ArrowRight className="h-4 w-4"/></button>
+                  </div>
+                </article>
+              ))}
                 {visibleCourses.map((course) => (
                   <article key={course.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#111713]">
                     <div className="p-5 sm:p-6">
@@ -573,6 +647,7 @@ export const LearnView: React.FC<{ lessonIds?: string[]; title?: string; descrip
                     </figure> : null;
                   })}
                 </div>}
+                {activeSlide.links.length > 0 && <section className="mt-6 border-t border-neutral-100 pt-5 dark:border-white/10"><p className="text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500">Continue learning</p><div className="mt-3 flex flex-wrap gap-2">{activeSlide.links.map((link) => <button key={link.id} type="button" disabled={saving} onClick={() => void teleportTo(link)} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#B7834B]/40 bg-[#F3B76B]/10 px-3 py-2 text-xs font-semibold text-[#805426] disabled:opacity-50 dark:text-[#F3B76B]">{link.label}<ArrowRight className="h-3.5 w-3.5"/></button>)}</div><p className="mt-2 text-[10px] text-neutral-500">Opening a destination preserves this slide. Use Return to teleport back.</p></section>}
                 <ul className="mt-5 space-y-3 border-t border-neutral-100 pt-4 dark:border-white/10">
                   {activeSlide.takeaways.map((takeaway) => (
                     <li key={takeaway} className="flex gap-2.5 text-sm leading-6 text-neutral-600 dark:text-neutral-300">
