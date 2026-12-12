@@ -16,7 +16,7 @@ const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
   "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_fingerprints", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods", "account_security_states", "account_security_operations",
-  "quizzes", "leaderboards", "result_finalization_jobs", "quiz_reviews", "quiz_moderation", "quiz_results", "quiz_registrations", "quiz_attempts", "reward_challenge_claims", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "reward_disputes",
+  "quizzes", "leaderboards", "result_finalization_jobs", "quiz_reviews", "quiz_moderation", "quiz_results", "quiz_registrations", "quiz_attempts", "fairplay_cases", "reward_challenge_claims", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "reward_disputes",
 ];
 
 type Actor = { uid: string; email: string; password: string; token: string };
@@ -1933,4 +1933,83 @@ test("Reward Challenge disputes enforce participant access, independent decision
     const allowed = await request(app).get(path).set(auth(independentAdministrator));
     assert.equal(allowed.status, 200, path + ": " + JSON.stringify(allowed.body));
   }
+});
+
+
+test("FairPlay appeals allow one post-disqualification appeal before finalization and preserve advisory appeals", async () => {
+  const participant = await createActor("fairplay_appeal_participant");
+  const otherParticipant = await createActor("fairplay_appeal_other");
+  const quizId = `fairplay_appeal_quiz_${suffix}`;
+  await adminDb.collection("quizzes").doc(quizId).set({
+    id: quizId, title: "FairPlay appeal lifecycle fixture", status: "COMPLETED",
+  });
+
+  const seedCase = async (attemptId: string, userId: string, status: string, completionStatus: string, finalized = false) => {
+    await Promise.all([
+      adminDb.collection("quiz_results").doc(attemptId).set({
+        attemptId, quizId, userId, completionStatus,
+        moderatorDecision: completionStatus === "DISQUALIFIED" ? "DISQUALIFIED" : null,
+        finalized, score: 50, completedAtMs: Date.now(),
+      }),
+      adminDb.collection("fairplay_cases").doc(`fp_${attemptId}`).set({
+        id: `fp_${attemptId}`, attemptId, quizId, userId, status,
+      }),
+    ]);
+  };
+
+  const disqualifiedAttempt = `fairplay_disqualified_${suffix}`;
+  await seedCase(disqualifiedAttempt, participant.uid, "DISQUALIFIED_BY_MODERATOR", "DISQUALIFIED");
+  const disqualificationAppeal = await request(app)
+    .post(`/v1/results/attempts/${disqualifiedAttempt}/appeal`)
+    .set(auth(participant))
+    .send({ reason: "I dispute the evidence used for my disqualification." });
+  assert.equal(disqualificationAppeal.status, 200, JSON.stringify(disqualificationAppeal.body));
+  const appealedCase = (await adminDb.collection("fairplay_cases").doc(`fp_${disqualifiedAttempt}`).get()).data();
+  assert.equal(appealedCase?.status, "APPEAL_SUBMITTED");
+  assert.equal(appealedCase?.appealSubmittedFromStatus, "DISQUALIFIED_BY_MODERATOR");
+  assert.equal(appealedCase?.userId, participant.uid);
+
+  const repeatedAppeal = await request(app)
+    .post(`/v1/results/attempts/${disqualifiedAttempt}/appeal`)
+    .set(auth(participant))
+    .send({ reason: "I am trying to submit a second appeal." });
+  assert.equal(repeatedAppeal.status, 409);
+  assert.equal(repeatedAppeal.body.error.code, "APPEAL_CLOSED");
+
+  const advisoryAttempt = `fairplay_advisory_${suffix}`;
+  await seedCase(advisoryAttempt, participant.uid, "FLAGGED_FOR_REVIEW", "UNDER_REVIEW");
+  const advisoryAppeal = await request(app)
+    .post(`/v1/results/attempts/${advisoryAttempt}/appeal`)
+    .set(auth(participant))
+    .send({ reason: "Please review the advisory flag on my attempt." });
+  assert.equal(advisoryAppeal.status, 200, JSON.stringify(advisoryAppeal.body));
+  const advisoryCase = (await adminDb.collection("fairplay_cases").doc(`fp_${advisoryAttempt}`).get()).data();
+  assert.equal(advisoryCase?.appealSubmittedFromStatus, "FLAGGED_FOR_REVIEW");
+
+  const finalizedAttempt = `fairplay_finalized_${suffix}`;
+  await seedCase(finalizedAttempt, participant.uid, "DISQUALIFIED_BY_MODERATOR", "DISQUALIFIED", true);
+  const finalizedAppeal = await request(app)
+    .post(`/v1/results/attempts/${finalizedAttempt}/appeal`)
+    .set(auth(participant))
+    .send({ reason: "I dispute this finalized disqualification." });
+  assert.equal(finalizedAppeal.status, 409);
+  assert.equal(finalizedAppeal.body.error.code, "APPEAL_CLOSED");
+
+  const foreignAttempt = `fairplay_foreign_${suffix}`;
+  await seedCase(foreignAttempt, participant.uid, "DISQUALIFIED_BY_MODERATOR", "DISQUALIFIED");
+  const foreignAppeal = await request(app)
+    .post(`/v1/results/attempts/${foreignAttempt}/appeal`)
+    .set(auth(otherParticipant))
+    .send({ reason: "I am attempting to appeal another participant's case." });
+  assert.equal(foreignAppeal.status, 404);
+  assert.equal(foreignAppeal.body.error.code, "APPEAL_NOT_FOUND");
+
+  const ineligibleAttempt = `fairplay_cleared_${suffix}`;
+  await seedCase(ineligibleAttempt, participant.uid, "CLEARED_BY_MODERATOR", "VERIFIED");
+  const ineligibleAppeal = await request(app)
+    .post(`/v1/results/attempts/${ineligibleAttempt}/appeal`)
+    .set(auth(participant))
+    .send({ reason: "I would like to appeal a cleared case." });
+  assert.equal(ineligibleAppeal.status, 409);
+  assert.equal(ineligibleAppeal.body.error.code, "APPEAL_CLOSED");
 });
