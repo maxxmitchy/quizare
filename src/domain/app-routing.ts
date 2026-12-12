@@ -13,6 +13,7 @@ const STATIC_ROUTES: Record<string, AppView> = {
   "/dashboard": "dashboard",
   "/profile": "profile",
   "/admin": "admin",
+  "/learn-studio": "learn-studio",
 };
 
 export function resolveRoute(pathname: string): RouteLocation {
@@ -39,6 +40,7 @@ export function buildRoute(view: AppView, quizId = ""): string {
     case "dashboard": return "/dashboard";
     case "profile": return "/profile";
     case "admin": return "/admin";
+    case "learn-studio": return "/learn-studio";
     case "quiz-details": return quizId ? `/quizzes/${encodeURIComponent(quizId)}` : "/discover";
     case "live-arena": return quizId ? `/quizzes/${encodeURIComponent(quizId)}/live` : "/discover";
     case "results": return quizId ? `/quizzes/${encodeURIComponent(quizId)}/results` : "/discover";
