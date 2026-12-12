@@ -238,14 +238,21 @@ export const DiscoveryView: React.FC = () => {
             {statusTabs.map((tab) => <FilterChip key={tab.value} active={status === tab.value} onClick={() => setStatus(tab.value)}>{tab.label}</FilterChip>)}
           </div>
 
-          <div className="-mx-4 flex flex-nowrap gap-1.5 overflow-x-auto border-b border-[#172D29]/10 px-4 pb-3 dark:border-white/10 sm:mx-0 sm:flex-wrap sm:px-0">
+          <div className="hidden flex-nowrap gap-1.5 border-b border-[#172D29]/10 pb-3 dark:border-white/10 sm:flex sm:flex-wrap">
             <button type="button" onClick={() => selectCategory('ALL')} aria-pressed={category === 'ALL'} className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (category === 'ALL' ? 'bg-[#E5EDE8] text-[#172D29] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]' : 'text-neutral-500 hover:bg-white dark:hover:bg-white/5')}>All disciplines</button>
             {approvedCategories.map((item) => <button key={item.id} type="button" onClick={() => selectCategory(item.id)} aria-pressed={category === item.id} className={'rounded-lg px-3 py-2 text-[11px] font-bold transition ' + (category === item.id ? 'bg-[#E5EDE8] text-[#172D29] dark:bg-[#F3B76B]/15 dark:text-[#F3B76B]' : 'text-neutral-500 hover:bg-white dark:hover:bg-white/5')}>{item.name}</button>)}
           </div>
 
-          {filtersOpen && <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713]">
+          {filtersOpen && <div className="flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713] sm:flex-row sm:flex-wrap sm:items-end">
+            <div className="sm:hidden">
+              <p className="type-field-label text-neutral-500">Discipline</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" onClick={() => selectCategory('ALL')} aria-pressed={category === 'ALL'} className={'rounded-lg border px-3 py-2 text-[11px] font-bold transition ' + (category === 'ALL' ? 'border-[#F3B76B] bg-[#F3B76B]/15 text-[#9A672F] dark:text-[#F3B76B]' : 'border-neutral-200 text-neutral-600 dark:border-white/10 dark:text-neutral-300')}>All disciplines</button>
+                {approvedCategories.map((item) => <button key={item.id} type="button" onClick={() => selectCategory(item.id)} aria-pressed={category === item.id} className={'rounded-lg border px-3 py-2 text-[11px] font-bold transition ' + (category === item.id ? 'border-[#F3B76B] bg-[#F3B76B]/15 text-[#9A672F] dark:text-[#F3B76B]' : 'border-neutral-200 text-neutral-600 dark:border-white/10 dark:text-neutral-300')}>{item.name}</button>)}
+              </div>
+            </div>
             <label className="min-w-[180px] flex-1 type-field-label text-neutral-500">Difficulty<select value={difficulty} onChange={(event) => setDifficulty(event.target.value as typeof difficulty)} className="mt-1.5 h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs text-[#172D29] outline-none dark:border-white/10 dark:bg-[#0B100E] dark:text-white"><option value="ALL">All levels</option><option value="FOUNDATIONAL">Foundational</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option><option value="EXPERT">Expert</option></select></label>
-            <button type="button" onClick={resetFilters} className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-[11px] font-bold text-[#9A672F] hover:bg-[#F3B76B]/10 dark:text-[#F3B76B]"><X className="h-3.5 w-3.5" />Reset filters</button>
+            <button type="button" onClick={resetFilters} className="inline-flex h-10 items-center gap-1.5 self-start rounded-lg px-3 text-[11px] font-bold text-[#9A672F] hover:bg-[#F3B76B]/10 dark:text-[#F3B76B] sm:self-auto"><X className="h-3.5 w-3.5" />Reset filters</button>
           </div>}
 
           <div className="flex items-center justify-between gap-3 pt-1">
