@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { isLearningLessonId } from "./learning.js";
 
 export const QUIZ_STATUSES = [
   "DRAFT", "SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS", "CHANGES_REQUESTED",
@@ -45,6 +46,7 @@ export interface CreateQuizInput {
   reviewerName: string;
   inviteCode?: string;
   questions: QuizQuestionInput[];
+  learningLessonIds?: string[];
   submitImmediately?: boolean;
   challengeType?: "STANDARD" | "REWARD";
   rewardChallenge?: { amountMinor: number; currency: string; endsAtMs: number; winnerRule: "FIRST_PERFECT_SCORE" };
@@ -147,6 +149,7 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
   if (split !== 100 || q.prizeSplit.firstPercent < q.prizeSplit.secondPercent || q.prizeSplit.secondPercent < q.prizeSplit.thirdPercent) return { ok: false, message: "Prize split must total 100% and descend from first to third place." };
   if (!isRecord(q.scoringConfig) || !isInt(q.scoringConfig.pointsPerCorrect, 1, 1000) || !isInt(q.scoringConfig.negativeMarking, 0, 1000) || !(["FASTEST_TOTAL_TIME", "EARLIEST_SUBMISSION", "MODERATOR_REVIEW"] as string[]).includes(String(q.scoringConfig.tieBreakerRule))) return { ok: false, message: "Invalid scoring configuration." };
   if (!Array.isArray(q.tags) || q.tags.length > 20 || !q.tags.every((tag) => isText(tag, 1, 40))) return { ok: false, message: "Quiz tags are invalid." };
+  if (q.learningLessonIds !== undefined && (!Array.isArray(q.learningLessonIds) || q.learningLessonIds.length > 30 || !q.learningLessonIds.every(isLearningLessonId) || new Set(q.learningLessonIds).size !== q.learningLessonIds.length)) return { ok: false, message: "Learning links must contain up to 30 unique published lesson IDs." };
   if (!Array.isArray(q.questions) || q.questions.length < 1 || q.questions.length > 200) return { ok: false, message: "A quiz must contain between 1 and 200 questions." };
   const suppliedQuestionIds = new Set<string>();
   const suppliedMasterQuestionRefs = new Set<string>();
@@ -225,7 +228,7 @@ export function createQuizDocument(input: CreateQuizInput, creator: { uid: strin
     questionTimerSeconds: input.questionTimerSeconds, entryFeeMinor: input.entryFeeMinor,
     currency: input.currency.toUpperCase(), questionCount: questions.length,
     registeredCount: 0, prizeSplit: input.prizeSplit, scoringConfig: input.scoringConfig,
-    tags: input.tags.map((tag) => tag.trim()), reviewerApproved: false,
+    tags: input.tags.map((tag) => tag.trim()), learningLessonIds: [...(input.learningLessonIds ?? [])], reviewerApproved: false,
     questionFlags: [], createdAtMs: now, updatedAtMs: now,
   };
   const inviteCode = input.visibility === "PRIVATE" ? randomBytes(9).toString("base64url").slice(0, 12).toUpperCase() : undefined;

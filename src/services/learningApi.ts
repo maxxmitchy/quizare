@@ -1,0 +1,59 @@
+import { auth, quizareApiBaseUrl } from "./firebase";
+
+const API_BASE = quizareApiBaseUrl;
+export class LearningApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string) { super(message); this.name = "LearningApiError"; }
+}
+async function request<T>(path: string, init: RequestInit = {}, retryTransient = false): Promise<T> {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sign in to access your saved learning progress.");
+  const token = await user.getIdToken();
+  const method = (init.method ?? "GET").toUpperCase();
+  const canRetry = method === "GET" || retryTransient;
+  let response: Response | undefined;
+  for (let attempt = 0; attempt < (canRetry ? 2 : 1); attempt += 1) {
+    try {
+      response = await fetch(`${API_BASE}${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
+    } catch {
+      if (attempt + 1 < (canRetry ? 2 : 1)) continue;
+      throw new Error("The learning service could not be reached. Check your connection and try again.");
+    }
+    if (![502, 503, 504].includes(response.status) || attempt + 1 >= (canRetry ? 2 : 1)) break;
+  }
+  if (!response) throw new Error("The learning service could not be reached. Check your connection and try again.");
+  const payload = await response.json().catch(() => ({})) as { error?: { message?: string; code?: string }; [key: string]: unknown };
+  if (!response.ok) throw new LearningApiError(payload.error?.message || `Request failed (${response.status}).`, response.status, payload.error?.code);
+  return payload as T;
+}
+export type LearningProgressStatus = "not_started" | "in_progress" | "completed";
+export interface LearningLesson {
+  id: string; title: string; summary: string; estimatedMinutes: number; objective: string;
+  sections: Array<{ heading: string; body: string; takeaways: string[] }>;
+  exercise: { prompt: string; deliverable: string };
+  progress: LearningProgressStatus; startedAtMs: number | null; completedAtMs: number | null; currentSlideIndex: number; locked?: boolean;
+}
+export interface LearningPath { pathVersion: number; lessons: LearningLesson[]; summary: { total: number; completed: number; inProgress: number }; }
+export interface LearningCourseSummary {
+  id: string; title: string; summary: string; audience: string; outcomes: string[];
+  level: "introductory" | "intermediate" | "advanced"; estimatedMinutes: number; topicIds: string[]; skillIds: string[];
+  prerequisiteCourseIds: string[]; relatedCourseIds: string[]; version: number; moduleCount: number; lessonCount: number;
+  modules?: Array<{ id: string; title: string; purpose: string; lessonIds: string[] }>;
+  progress: { totalLessons: number; completedLessons: number; inProgressLessons: number; percentComplete: number; nextLessonId: string | null };
+}
+export interface LearningCatalog { schemaVersion: number; courses: LearningCourseSummary[]; summary: { publishedCourses: number; totalLessons: number; completedLessons: number }; }
+export type LearningCourseDetail = Omit<LearningCourseSummary, "moduleCount" | "lessonCount">;
+export interface LearningCourseModule { id: string; title: string; purpose: string; lessonIds: string[]; lessons: LearningLesson[]; }
+export async function fetchLearningCatalog(): Promise<LearningCatalog> { return request<LearningCatalog>("/v1/learn/catalog"); }
+export async function fetchLearningPath(): Promise<LearningPath> { return request<LearningPath>("/v1/learn/path"); }
+export async function fetchLearningCourse(courseId: string): Promise<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }> {
+  return request<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }>(`/v1/learn/courses/${encodeURIComponent(courseId)}`);
+}
+export async function startLearningLesson(lessonId: string): Promise<LearningLesson> {
+  return (await request<{ lesson: LearningLesson }>(`/v1/learn/lessons/${encodeURIComponent(lessonId)}/start`, { method: "POST", body: "{}" }, true)).lesson;
+}
+export async function saveLearningLessonSlide(lessonId: string, currentSlideIndex: number): Promise<LearningLesson> {
+  return (await request<{ lesson: LearningLesson }>(`/v1/learn/lessons/${encodeURIComponent(lessonId)}/slide`, { method: "POST", body: JSON.stringify({ currentSlideIndex }) }, true)).lesson;
+}
+export async function completeLearningLesson(lessonId: string): Promise<LearningLesson> {
+  return (await request<{ lesson: LearningLesson }>(`/v1/learn/lessons/${encodeURIComponent(lessonId)}/complete`, { method: "POST", body: "{}" }, true)).lesson;
+}

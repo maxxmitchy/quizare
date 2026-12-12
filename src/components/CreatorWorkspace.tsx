@@ -14,6 +14,7 @@ import { QuestionBankPanel } from './QuestionBankPanel';
 import { MasterQuestionPicker } from './MasterQuestionPicker';
 import type { ApiMasterQuestion } from '../services/quizareApi';
 import { parseQuestionCsv, QUESTION_AI_PROMPT } from '../domain/questionCsv';
+import { fetchLearningCatalog, fetchLearningPath, type LearningCatalog, type LearningLesson } from '../services/learningApi';
 
 interface EditableQuestionItem {
   id: string;
@@ -76,6 +77,20 @@ export const CreatorWorkspace: React.FC = () => {
   }, []);
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
 
+  useEffect(() => {
+    if (!authReady || !currentUser) { setLearningCatalog(null); setLearningLessons([]); return; }
+    let active = true;
+    setLearningCatalogLoading(true);
+    Promise.all([fetchLearningCatalog(), fetchLearningPath()]).then(([catalog, path]) => {
+      if (!active) return;
+      setLearningCatalog(catalog);
+      setLearningLessons(path.lessons);
+    }).catch((error: unknown) => {
+      if (active) showToast(error instanceof Error ? error.message : 'The learning catalogue could not be loaded.', 'error');
+    }).finally(() => { if (active) setLearningCatalogLoading(false); });
+    return () => { active = false; };
+  }, [authReady, currentUser?.uid, showToast]);
+
   // Hydrate the creator's trusted API workspace when this screen mounts. Public
   // discovery snapshots intentionally omit private/draft records, so relying
   // only on the public quiz subscription leaves "My challenges" empty.
@@ -91,6 +106,10 @@ export const CreatorWorkspace: React.FC = () => {
   }, [authReady, currentUser?.uid, refreshMyQuizWorkspace, showToast]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [learningCatalog, setLearningCatalog] = useState<LearningCatalog | null>(null);
+  const [learningLessons, setLearningLessons] = useState<LearningLesson[]>([]);
+  const [learningLessonIds, setLearningLessonIds] = useState<string[]>([]);
+  const [learningCatalogLoading, setLearningCatalogLoading] = useState(false);
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-medical');
   const [customCategoryName, setCustomCategoryName] = useState('');
   const [customCategoryDesc, setCustomCategoryDesc] = useState('');
@@ -620,6 +639,7 @@ export const CreatorWorkspace: React.FC = () => {
           } } : {}),
           scoringConfig: { pointsPerCorrect, negativeMarking: 0, tieBreakerRule: 'FASTEST_TOTAL_TIME' },
           tags: [finalCategoryName.toLowerCase().split(' ')[0]],
+          learningLessonIds,
         },
         questions: publicQuestions, answerKeys, submitImmediately,
       });
@@ -630,6 +650,7 @@ export const CreatorWorkspace: React.FC = () => {
         setWizardStep(1);
         setTitle('');
         setDescription('');
+        setLearningLessonIds([]);
         setChallengeType('STANDARD');
         setRewardAmountNaira('');
         setQuestions([{
@@ -966,6 +987,26 @@ export const CreatorWorkspace: React.FC = () => {
                     <MasterQuestionPicker selectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} onAdd={addMasterQuestions} showToast={showToast} />
                   </>
                 )}
+                {!editingQuizId && <section aria-labelledby="learning-links-title" className="mb-6 rounded-2xl border border-[#D9C6AB] bg-[#FFFCF6] p-4 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/[0.04] sm:p-5">
+                  <div className="flex items-start gap-3">
+                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/20 text-[#8A592A] dark:text-[#F3B76B]"><BookOpen className="h-4 w-4" /></div>
+                    <div className="min-w-0 flex-1">
+                      <h3 id="learning-links-title" className="text-sm font-semibold text-[#172D29] dark:text-white">Link preparation lessons</h3>
+                      <p className="mt-1 text-[11px] leading-5 text-neutral-600 dark:text-neutral-400">Attach specific lessons from the Learn catalogue to this challenge. They can come from any course or subject area; choose the lessons that genuinely help participants prepare. Linked lessons will appear on the challenge page.</p>
+                      <p className="mt-2 text-[11px] font-semibold text-[#8A592A] dark:text-[#F3B76B]">{learningLessonIds.length} lesson{learningLessonIds.length === 1 ? '' : 's'} linked · up to 30</p>
+                    </div>
+                  </div>
+                  {learningCatalogLoading ? <p className="mt-4 text-xs text-neutral-500">Loading published lessons…</p> : learningLessons.length === 0 ? <p className="mt-4 text-xs text-neutral-500">No published lessons are available yet.</p> : <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                    {learningLessons.map((lesson) => {
+                      const course = learningCatalog?.courses.find((item) => item.modules?.some((module) => module.lessonIds.includes(lesson.id)));
+                      const checked = learningLessonIds.includes(lesson.id);
+                      return <label key={lesson.id} className={`flex min-w-0 cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition ${checked ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 bg-white dark:border-white/10 dark:bg-[#0D1410]'}`}>
+                        <input type="checkbox" checked={checked} onChange={(event) => setLearningLessonIds((previous) => event.target.checked ? (previous.length < 30 ? [...previous, lesson.id] : previous) : previous.filter((id) => id !== lesson.id))} disabled={!checked && learningLessonIds.length >= 30} className="mt-0.5 h-4 w-4 shrink-0 accent-[#172D29]" />
+                        <span className="min-w-0"><span className="block text-xs font-semibold text-[#172D29] dark:text-white">{lesson.title}</span><span className="mt-1 block text-[10px] leading-4 text-neutral-500">{course?.title ?? 'Learn catalogue'} · {lesson.estimatedMinutes} min</span></span>
+                      </label>;
+                    })}
+                  </div>}
+                </section>}
                 <div className="mb-5 rounded-2xl border border-[#E7D6BE] bg-[#FFFCF6] p-4 dark:border-white/10 dark:bg-white/[0.03]">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><p className="text-xs font-semibold">Generate questions with AI</p><p className="mt-1 text-[11px] leading-relaxed text-neutral-500">Copy the prompt, customize it in your preferred AI tool, download its CSV response, then upload it here.</p></div>

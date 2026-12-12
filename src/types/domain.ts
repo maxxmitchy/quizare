@@ -191,6 +191,8 @@ export interface Quiz {
   prizeSplit: PrizeSplit;
   scoringConfig: ScoringConfig;
   tags: string[];
+  /** Published Learn lesson IDs explicitly linked by the quiz creator. */
+  learningLessonIds?: string[];
   reviewerApproved: boolean;
   /** Legacy second-stage approval marker; new competitions do not use it. */
   moderatorApproved?: boolean;

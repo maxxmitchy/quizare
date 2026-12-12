@@ -303,3 +303,27 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(canReviewQuiz("APPROVED", "reviewer-1", "reviewer-1"), false);
   });
 });
+
+
+describe("quiz preparation lesson links", () => {
+  it("accepts published lesson links and persists them on the quiz", () => {
+    const input = validInput();
+    input.learningLessonIds = ["find-a-real-problem", "present-findings-clearly"];
+    const validation = validateCreateQuizInput(input, "creator-1");
+    assert.equal(validation.ok, true);
+    if (!validation.ok) return;
+    const created = createQuizDocument(validation.value, { uid: "creator-1", displayName: "Creator" }, Date.now());
+    assert.deepEqual(created.quiz.learningLessonIds, input.learningLessonIds);
+  });
+
+  it("rejects unknown and duplicate lesson links", () => {
+    const unknown = validInput();
+    unknown.learningLessonIds = ["not-a-published-lesson"];
+    const unknownResult = validateCreateQuizInput(unknown, "creator-1");
+    assert.equal(unknownResult.ok, false);
+    const duplicate = validInput();
+    duplicate.learningLessonIds = ["find-a-real-problem", "find-a-real-problem"];
+    const duplicateResult = validateCreateQuizInput(duplicate, "creator-1");
+    assert.equal(duplicateResult.ok, false);
+  });
+});
