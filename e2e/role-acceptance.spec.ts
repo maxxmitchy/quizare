@@ -398,7 +398,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     // runs it can time out before Playwright paints its heading, so assert the
     // durable timeout record after the arena reaches its completed state.
     await expect(participantSession.page.getByRole('heading', {
-      name: 'You have completed the test.',
+      name: 'You have completed the challenge.',
     })).toBeVisible({ timeout: 25_000 });
 
     const attempts = await db.collection('quiz_attempts')
