@@ -12,7 +12,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 export type StudioStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 export type StudioLink = { id?: string; label: string; targetType: "course" | "lesson" | "slide" | "external"; courseId?: string; lessonId?: string; slideId?: string; url?: string };
-export type StudioSlide = { id?: string; heading: string; body: string; takeaways: string[]; images: Array<{ url: string; alt: string; caption?: string }>; links: StudioLink[] };
+export type StudioSlide = { id?: string; heading: string; body: string; takeaways: string[]; images: Array<{ assetId?: string; storagePath?: string; provider?: "FIREBASE" | "R2"; url: string; alt: string; caption?: string }>; links: StudioLink[] };
 export type StudioLesson = { id: string; title: string; summary: string; objective: string; estimatedMinutes: number; slides: StudioSlide[]; exercise: { prompt: string; deliverable: string }; status: StudioStatus; version: number; createdAtMs: number; updatedAtMs: number };
 export type StudioModule = { id?: string; title: string; purpose: string; lessonIds: string[] };
 export type StudioCourse = { id: string; title: string; summary: string; audience: string; level: "introductory" | "intermediate" | "advanced"; estimatedMinutes: number; outcomes: string[]; topicIds: string[]; skillIds: string[]; modules: StudioModule[]; status: StudioStatus; version: number; createdAtMs: number; updatedAtMs: number };
