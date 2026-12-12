@@ -113,6 +113,7 @@ export const CreatorWorkspace: React.FC = () => {
   const [learningLessonIds, setLearningLessonIds] = useState<string[]>([]);
   const [editingOriginalLearningLessonIds, setEditingOriginalLearningLessonIds] = useState<string[]>([]);
   const [learningCatalogLoading, setLearningCatalogLoading] = useState(false);
+  const [learningLinksOnly, setLearningLinksOnly] = useState(false);
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-medical');
   const [customCategoryName, setCustomCategoryName] = useState('');
   const [customCategoryDesc, setCustomCategoryDesc] = useState('');
@@ -296,7 +297,7 @@ export const CreatorWorkspace: React.FC = () => {
     void openQuestionSetViewer(requestedQuizId);
   }, [authReady, currentUser?.uid, openQuestionSetViewer]);
 
-  const beginQuestionSetEdit = async (quizId: string) => {
+  const beginQuestionSetEdit = async (quizId: string, linksOnly = false) => {
     setEditingBusy(true);
     setEditError('');
     setEditConflict(false);
@@ -318,6 +319,7 @@ export const CreatorWorkspace: React.FC = () => {
       setLearningLessonIds(Array.isArray(quiz.learningLessonIds) ? [...quiz.learningLessonIds] : []);
       setEditingOriginalLearningLessonIds(Array.isArray(quiz.learningLessonIds) ? [...quiz.learningLessonIds] : []);
       setEditingQuizId(quizId);
+      setLearningLinksOnly(linksOnly);
       setViewingQuestionSetQuizId(null);
       setWizardStep(3);
       setFormErrors([]);
@@ -331,6 +333,7 @@ export const CreatorWorkspace: React.FC = () => {
 
   const cancelQuestionSetEdit = () => {
     setEditingQuizId(null);
+    setLearningLinksOnly(false);
     setLearningCourseIds([]);
     setEditingOriginalLearningCourseIds([]);
     setLearningLessonIds([]);
@@ -379,6 +382,21 @@ export const CreatorWorkspace: React.FC = () => {
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Unable to submit this updated draft for review.', 'error');
     } finally { setResubmittingQuizId(null); }
+  };
+
+  const saveLearningLinksOnly = async () => {
+    if (!editingQuizId || !learningLinksOnly) return;
+    setEditingBusy(true); setEditError('');
+    try {
+      const result = await updateQuizLearningLinks({ quizId: editingQuizId, expectedRevision: editingRevision, learningCourseIds, learningLessonIds });
+      setEditingOriginalLearningCourseIds([...learningCourseIds]);
+      setEditingOriginalLearningLessonIds([...learningLessonIds]);
+      showToast(result.message || 'Learn links saved to this quiz.', 'success');
+      await refreshMyQuizWorkspace();
+      cancelQuestionSetEdit();
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : 'Unable to save Learn links.');
+    } finally { setEditingBusy(false); }
   };
 
   const saveQuestionSetEdits = async () => {
@@ -916,6 +934,7 @@ export const CreatorWorkspace: React.FC = () => {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" onClick={() => void openQuestionSetViewer(quiz.id)} disabled={viewingQuestionSetBusyId !== null} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold text-neutral-700 disabled:opacity-50 dark:border-white/10 dark:text-neutral-200">{viewingQuestionSetBusyId === quiz.id ? 'Loading questions…' : 'View questions'}</button>
+                  {QUESTION_EDITABLE_STATUSES.has(String(quiz.status)) && quiz.startTimeMs - Date.now() > QUESTION_EDIT_CUTOFF_MS && <button type="button" onClick={() => void beginQuestionSetEdit(quiz.id, true)} disabled={editingBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#B7834B]/50 px-4 text-xs font-semibold text-[#704A27] disabled:opacity-50 dark:border-[#F3B76B]/30 dark:text-[#F3B76B]">Manage Learn links</button>}
                   {QUESTION_EDITABLE_STATUSES.has(String(quiz.status)) && quiz.startTimeMs - Date.now() > QUESTION_EDIT_CUTOFF_MS && <button type="button" onClick={() => void beginQuestionSetEdit(quiz.id)} disabled={editingBusy} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{editingBusy ? 'Loading…' : 'Edit questions'}</button>}
                   {['DRAFT', 'CHANGES_REQUESTED'].includes(quiz.status) && <button type="button" onClick={() => void resubmitUpdatedDraft(quiz.id)} disabled={resubmittingQuizId !== null} className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-[#B7834B] px-4 text-xs font-semibold text-[#704A27] disabled:opacity-50 dark:border-[#F3B76B]/40 dark:text-[#F3B76B]">{resubmittingQuizId === quiz.id ? 'Submitting…' : 'Submit for review'}</button>}
                   <button type="button" onClick={() => navigate('quiz-details', quiz.id)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-neutral-200 px-4 text-xs font-semibold transition hover:bg-neutral-50 dark:border-white/10 dark:hover:bg-white/[0.05]">Open challenge <ChevronRight className="h-4 w-4" /></button>
@@ -984,7 +1003,7 @@ export const CreatorWorkspace: React.FC = () => {
               {wizardStep === 3 && <>
                 {editConflict && <div role="alert" className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"><p className="font-semibold">This draft changed elsewhere</p><p className="mt-1 leading-relaxed">{editError || 'A newer revision exists. Your unsaved edits remain on screen but cannot overwrite it.'}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => void reloadLatestQuestionSet()} disabled={editingBusy} className="min-h-9 rounded-lg bg-[#172D29] px-3 font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">Reload latest saved version</button><button type="button" onClick={cancelQuestionSetEdit} className="min-h-9 rounded-lg border border-amber-400/60 px-3 font-semibold">Discard my edits</button></div></div>}
                 {editingQuizId && editError && !editConflict && <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300">{editError}</div>}
-                {editingQuizId ? (
+                {!learningLinksOnly && (<>{editingQuizId ? (
                   <details className="group mb-5">
                     <summary className="flex cursor-pointer list-none items-start gap-3 pb-4 [&::-webkit-details-marker]:hidden">
                       <div className="min-w-0 flex-1">
@@ -1005,6 +1024,7 @@ export const CreatorWorkspace: React.FC = () => {
                     <MasterQuestionPicker selectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} onAdd={addMasterQuestions} showToast={showToast} />
                   </>
                 )}
+                </>)}
                 <section aria-labelledby="learning-links-title" className="mb-6 scroll-mt-6 rounded-2xl border border-[#D9C6AB] bg-[#FFFCF6] p-4 dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/[0.04] sm:p-5">
                   <div className="flex items-start gap-3">
                     <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/20 text-[#8A592A] dark:text-[#F3B76B]"><BookOpen className="h-4 w-4" /></div>
@@ -1073,7 +1093,7 @@ export const CreatorWorkspace: React.FC = () => {
                   </div>}
                   <p className="mt-3 text-[10px] leading-4 text-neutral-500">You can select up to 30 lessons across courses. Course selection links its lessons; slides remain grouped inside each lesson. Changes are saved with the quiz.</p>
                 </section>
-                <div className="mb-5 rounded-2xl border border-[#E7D6BE] bg-[#FFFCF6] p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                {!learningLinksOnly && (<><div className="mb-5 rounded-2xl border border-[#E7D6BE] bg-[#FFFCF6] p-4 dark:border-white/10 dark:bg-white/[0.03]">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><p className="text-xs font-semibold">Generate questions with AI</p><p className="mt-1 text-[11px] leading-relaxed text-neutral-500">Copy the prompt, customize it in your preferred AI tool, download its CSV response, then upload it here.</p></div>
                     <button type="button" onClick={async () => { try { if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.'); await navigator.clipboard.writeText(QUESTION_AI_PROMPT); showToast('AI question-generation prompt copied.', 'success'); } catch { showToast('Could not access the clipboard. Open the prompt below and copy it manually.', 'error'); } }} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#172D29] px-3 text-[11px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]"><Copy className="h-3.5 w-3.5" /> Copy AI prompt</button>
@@ -1135,7 +1155,7 @@ export const CreatorWorkspace: React.FC = () => {
                     </div>}
                   </article>)}
                 </div>
-                {editingQuizId ? <div className="mt-8 flex flex-col-reverse justify-between gap-3 border-t border-neutral-100 pt-5 dark:border-white/[0.07] sm:flex-row sm:items-center"><button type="button" onClick={cancelQuestionSetEdit} disabled={editingBusy} className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-xs font-semibold text-neutral-500 hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-white/[0.05]">Cancel</button><button type="button" onClick={() => void saveQuestionSetEdits()} disabled={editingBusy || editConflict} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">{editingBusy ? 'Saving…' : 'Save question changes'}</button></div> : <StepFooter nextLabel="Continue to rewards" />}
+                {learningLinksOnly ? <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-5 dark:border-white/[0.07]"><button type="button" onClick={cancelQuestionSetEdit} disabled={editingBusy} className="inline-flex min-h-11 items-center rounded-xl px-3 text-xs font-semibold text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/[0.05]">Cancel</button><button type="button" onClick={() => void saveLearningLinksOnly()} disabled={editingBusy} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#172D29] px-5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">{editingBusy ? 'Saving…' : 'Save Learn links'}</button></div> : {editingQuizId ? <div className="mt-8 flex flex-col-reverse justify-between gap-3 border-t border-neutral-100 pt-5 dark:border-white/[0.07] sm:flex-row sm:items-center"><button type="button" onClick={cancelQuestionSetEdit} disabled={editingBusy} className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-xs font-semibold text-neutral-500 hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-white/[0.05]">Cancel</button><button type="button" onClick={() => void saveQuestionSetEdits()} disabled={editingBusy || editConflict} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">{editingBusy ? 'Saving…' : 'Save question changes'}</button></div> : <StepFooter nextLabel="Continue to rewards" />}}</>)}
               </>}
 
               {wizardStep === 4 && <>
