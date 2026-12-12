@@ -149,7 +149,7 @@ export const LearnStudioPanel: React.FC = () => {
       setError("Choose a JPEG, PNG, WebP or GIF image no larger than 10 MB.");
       return;
     }
-    const user = (await import("firebase/auth")).getAuth().currentUser;
+    const user = auth.currentUser;
     if (!user) { setError("Sign in again before uploading an image."); return; }
     const id = crypto.randomUUID();
     const path = `learn-assets/${user.uid}/${id}`;
