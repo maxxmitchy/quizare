@@ -145,24 +145,12 @@ export const LearnStudioPanel: React.FC = () => {
   };
   const uploadSlideImage = async (index: number, file?: File) => {
     if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) || file.size < 1 || file.size > 10 * 1024 * 1024) {
-      setError("Choose a JPEG, PNG, WebP or GIF image no larger than 10 MB.");
-      return;
-    }
-    const user = auth.currentUser;
-    if (!user) { setError("Sign in again before uploading an image."); return; }
-    const id = crypto.randomUUID();
-    const path = `learn-assets/${user.uid}/${id}`;
-    const objectRef = storageRef(storage, path);
     setUploadingSlideIndex(index); setError(""); setMessage("");
     try {
-      await uploadBytes(objectRef, file, { contentType: file.type, customMetadata: { assetId: id, uploadedBy: user.uid } });
-      const downloadUrl = await getDownloadURL(objectRef);
-      const registered = await registerLearnAsset({ id, storagePath: path, downloadUrl, contentType: file.type, sizeBytes: file.size, fileName: file.name });
-      updateSlide(index, { images: [{ assetId: registered.asset.id, storagePath: registered.asset.storagePath, provider: registered.asset.provider, url: registered.asset.downloadUrl, alt: lessonForm.slides[index]?.images[0]?.alt ?? "", caption: lessonForm.slides[index]?.images[0]?.caption ?? "" }] });
+      const image = await uploadLearnSlideImage(file);
+      updateSlide(index, { images: [{ ...image, alt: lessonForm.slides[index]?.images[0]?.alt ?? "", caption: lessonForm.slides[index]?.images[0]?.caption ?? "" }] });
       setMessage("Slide image uploaded.");
     } catch (e) {
-      try { await deleteObject(objectRef); } catch { /* Keep the original upload error; cleanup is best-effort. */ }
       setError(e instanceof Error ? e.message : "Unable to upload slide image.");
     } finally { setUploadingSlideIndex(null); }
   };
