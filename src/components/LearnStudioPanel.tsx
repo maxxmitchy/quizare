@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { BookOpen, Layers3, Plus, Save, Send, Archive, Trash2, ArrowUp, ArrowDown, Link2 } from "lucide-react";
+import { BookOpen, Layers3, Plus, Save, Send, Archive, Trash2, ArrowUp, ArrowDown, Link2, ImagePlus, X } from "lucide-react";
 import {
   archiveStudioContent, createStudioCourse, createStudioLesson, fetchLearnStudioContent, publishStudioCourse, publishStudioLesson, importLegacyLearnContent, duplicateStudioContent,
   updateStudioCourse, updateStudioLesson, type StudioCourse, type StudioLesson, type StudioSlide, type StudioModule, type StudioLink,
@@ -26,7 +26,7 @@ export const LearnStudioPanel: React.FC = () => {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [courseVersion, setCourseVersion] = useState<number | null>(null);
-  const [lessonVersion, setLessonVersion] = useState<number | null>(null);
+  const [lessonVersion, setLessonVersion] = useState<number | null>(null);\n  const [uploadingSlideIndex, setUploadingSlideIndex] = useState<number | null>(null);
 
   const refresh = async () => {
     setLoading(true); setError("");
@@ -143,6 +143,36 @@ export const LearnStudioPanel: React.FC = () => {
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to duplicate content."); }
     finally { setBusy(false); }
   };
+  const uploadSlideImage = async (index: number, file?: File) => {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) || file.size < 1 || file.size > 10 * 1024 * 1024) {
+      setError("Choose a JPEG, PNG, WebP or GIF image no larger than 10 MB.");
+      return;
+    }
+    const user = (await import("firebase/auth")).getAuth().currentUser;
+    if (!user) { setError("Sign in again before uploading an image."); return; }
+    const id = crypto.randomUUID();
+    const path = `learn-assets/${user.uid}/${id}`;
+    const objectRef = storageRef(storage, path);
+    setUploadingSlideIndex(index); setError(""); setMessage("");
+    try {
+      await uploadBytes(objectRef, file, { contentType: file.type, customMetadata: { assetId: id, uploadedBy: user.uid } });
+      const downloadUrl = await getDownloadURL(objectRef);
+      const registered = await registerLearnAsset({ id, storagePath: path, downloadUrl, contentType: file.type, sizeBytes: file.size, fileName: file.name });
+      updateSlide(index, { images: [{ assetId: registered.asset.id, storagePath: registered.asset.storagePath, provider: registered.asset.provider, url: registered.asset.downloadUrl, alt: lessonForm.slides[index]?.images[0]?.alt ?? "", caption: lessonForm.slides[index]?.images[0]?.caption ?? "" }] });
+      setMessage("Slide image uploaded.");
+    } catch (e) {
+      try { await deleteObject(objectRef); } catch { /* Keep the original upload error; cleanup is best-effort. */ }
+      setError(e instanceof Error ? e.message : "Unable to upload slide image.");
+    } finally { setUploadingSlideIndex(null); }
+  };
+  const removeSlideImage = async (index: number) => {
+    const image = lessonForm.slides[index]?.images[0];
+    if (image?.storagePath) {
+      try { await deleteObject(storageRef(storage, image.storagePath)); } catch { /* Metadata and slide are still removed locally; orphan cleanup is handled separately. */ }
+    }
+    updateSlide(index, { images: [] });
+  };
   const addSlide = () => setLessonForm((p) => ({ ...p, slides: [...p.slides, blankSlide()] }));
   const updateSlide = (index: number, patch: Partial<StudioSlide>) => setLessonForm((p) => ({ ...p, slides: p.slides.map((s, i) => i === index ? { ...s, ...patch } : s) }));
   const moveSlide = (index: number, direction: -1 | 1) => setLessonForm((p) => { const next = [...p.slides], target = index + direction; if (target < 0 || target >= next.length) return p; [next[index], next[target]] = [next[target], next[index]]; return { ...p, slides: next }; });
@@ -176,7 +206,11 @@ export const LearnStudioPanel: React.FC = () => {
         <div className="space-y-3"><div className="flex items-center justify-between"><h4 className="text-xs font-semibold">Slides ({lessonForm.slides.length})</h4><button type="button" onClick={addSlide} className="rounded-lg border px-3 py-1.5 text-[10px] font-semibold dark:border-neutral-700"><Plus className="mr-1 inline h-3 w-3"/>Add slide</button></div>
           {lessonForm.slides.map((slide, index)=><article key={slide.id ?? index} className="space-y-3 rounded-xl border border-neutral-200 p-3 dark:border-neutral-700"><div className="flex items-center justify-between"><p className="text-[11px] font-semibold">Slide {index+1}</p><div className="flex gap-1"><button type="button" onClick={()=>moveSlide(index,-1)} disabled={!index} className="rounded border p-1 disabled:opacity-30 dark:border-neutral-700"><ArrowUp className="h-3 w-3"/></button><button type="button" onClick={()=>moveSlide(index,1)} disabled={index===lessonForm.slides.length-1} className="rounded border p-1 disabled:opacity-30 dark:border-neutral-700"><ArrowDown className="h-3 w-3"/></button><button type="button" onClick={()=>setLessonForm((p)=>({...p,slides:p.slides.filter((_,i)=>i!==index)}))} disabled={lessonForm.slides.length===1} className="rounded border p-1 text-red-600 disabled:opacity-30 dark:border-neutral-700"><Trash2 className="h-3 w-3"/></button></div></div>
             <label><span className={label}>Slide heading</span><input className={field} value={slide.heading} onChange={(e)=>updateSlide(index,{heading:e.target.value})}/></label><label><span className={label}>Slide content</span><textarea rows={5} className={field} value={slide.body} onChange={(e)=>updateSlide(index,{body:e.target.value})}/></label><label><span className={label}>Key takeaways (one per line)</span><textarea rows={2} className={field} value={slide.takeaways.join("\n")} onChange={(e)=>updateSlide(index,{takeaways:e.target.value.split("\n")})}/></label>
-            <div className="grid gap-2 sm:grid-cols-2"><label><span className={label}>Image URL (HTTPS)</span><input className={field} value={slide.images[0]?.url??""} onChange={(e)=>updateSlide(index,{images:e.target.value?[{url:e.target.value,alt:slide.images[0]?.alt??"",caption:slide.images[0]?.caption??""}]:[]})}/></label><label><span className={label}>Image alt text</span><input className={field} value={slide.images[0]?.alt??""} onChange={(e)=>updateSlide(index,{images:slide.images.length?[{...slide.images[0],alt:e.target.value}]:[]})}/></label></div>
+            <div className="space-y-2 rounded-lg border border-neutral-200 p-3 dark:border-neutral-700">
+              <div className="flex items-center justify-between gap-2"><span className={label + " mb-0"}>Slide image</span><span className="text-[10px] text-neutral-500">JPEG · PNG · WebP · GIF · up to 10 MB</span></div>
+              {slide.images[0]?.url ? <div className="flex items-center gap-3"><img src={slide.images[0].url} alt={slide.images[0].alt || "Slide image preview"} className="h-20 w-28 rounded-lg border border-neutral-200 object-cover dark:border-neutral-700"/><div className="min-w-0 flex-1"><p className="truncate text-[11px] font-semibold">{slide.images[0].storagePath?.split("/").pop() || "Uploaded image"}</p><p className="text-[10px] text-emerald-700 dark:text-emerald-400">Uploaded to QUIZARE storage</p></div><button type="button" onClick={()=>void removeSlideImage(index)} className="rounded-lg border p-2 text-red-600 dark:border-neutral-700" aria-label="Remove slide image"><X className="h-3.5 w-3.5"/></button></div> : <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-neutral-300 px-3 py-5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-900"><ImagePlus className="h-4 w-4"/>{uploadingSlideIndex === index ? "Uploading image…" : "Choose image from device"}<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={busy || uploadingSlideIndex !== null} onChange={(e)=>{const file=e.target.files?.[0];void uploadSlideImage(index,file);e.currentTarget.value="";}}/></label>}
+              <label><span className={label}>Image alt text</span><input className={field} value={slide.images[0]?.alt??""} onChange={(e)=>updateSlide(index,{images:slide.images.length?[{...slide.images[0],alt:e.target.value}]:[]})}/></label>
+            </div>
             <div className="rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><div className="flex items-center justify-between"><p className="text-[11px] font-semibold"><Link2 className="mr-1 inline h-3 w-3"/>Slide links / teleport destinations</p><button type="button" onClick={()=>addLink(index)} className="text-[10px] font-semibold text-[#9A672B]">Add link</button></div>
               {slide.links.map((link, li)=><div key={link.id??li} className="mt-2 grid gap-2 sm:grid-cols-2"><input className={field} placeholder="Link label" value={link.label} onChange={(e)=>updateLink(index,li,{label:e.target.value})}/><select className={field} value={link.targetType} onChange={(e)=>updateLink(index,li,{targetType:e.target.value as StudioLink["targetType"],courseId:undefined,lessonId:undefined,slideId:undefined,url:undefined})}><option value="course">Open course</option><option value="lesson">Open lesson</option><option value="slide">Open slide</option><option value="external">External HTTPS resource</option></select>
                 {link.targetType==="course"&&<select className={field+" sm:col-span-2"} value={link.courseId??""} onChange={(e)=>updateLink(index,li,{courseId:e.target.value})}><option value="">Choose a course</option>{courses.filter(c=>c.status==="PUBLISHED").map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select>}
