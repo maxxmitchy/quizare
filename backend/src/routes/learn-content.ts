@@ -58,6 +58,29 @@ function parseCourse(body: unknown) {
   return { title: clean(body.title, 160), summary: clean(body.summary, 800), audience: clean(body.audience, 400), outcomes, topicIds, skillIds, level: body.level, estimatedMinutes: Number(minutes), modules };
 }
 learnContentRouter.use((req, res, next) => isAdmin(req) ? next() : fail(res, 403, "ADMIN_REQUIRED", "Learn Studio requires administrator access."));
+learnContentRouter.post("/assets", async (req, res, next) => {
+  try {
+    const id = clean(req.body?.id, 80);
+    const storagePath = clean(req.body?.storagePath, 500);
+    const downloadUrl = clean(req.body?.downloadUrl, 2048);
+    const contentType = clean(req.body?.contentType, 80);
+    const fileName = clean(req.body?.fileName, 180);
+    const sizeBytes = req.body?.sizeBytes;
+    let parsedUrl: URL | null = null;
+    try { parsedUrl = new URL(downloadUrl); } catch { parsedUrl = null; }
+    if (!/^[a-f0-9-]{36}$/i.test(id) || storagePath !== `learn-assets/${req.firebaseUser!.uid}/${id}`
+      || !parsedUrl || parsedUrl.protocol !== "https:" || !["firebasestorage.googleapis.com", "storage.googleapis.com"].includes(parsedUrl.hostname)
+      || !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(contentType)
+      || !Number.isSafeInteger(sizeBytes) || Number(sizeBytes) < 1 || Number(sizeBytes) > 10 * 1024 * 1024 || !fileName) {
+      return fail(res, 400, "INVALID_LEARN_ASSET", "Upload a supported image (maximum 10 MB) and provide valid asset metadata.");
+    }
+    const ref = adminDb.collection("learn_assets").doc(id);
+    const asset = { id, provider: "FIREBASE", storagePath, downloadUrl, contentType, sizeBytes: Number(sizeBytes), fileName, createdBy: req.firebaseUser!.uid, createdAtMs: Date.now() };
+    await ref.create(asset);
+    await audit(req.firebaseUser!, "LEARN_ASSET_UPLOADED", id, "Uploaded slide image " + fileName + ".");
+    return res.status(201).json({ asset });
+  } catch (error) { return next(error); }
+});
 learnContentRouter.get("/content", async (_req, res, next) => { try { const [courses, lessons] = await Promise.all([adminDb.collection("learn_courses").orderBy("updatedAtMs", "desc").limit(300).get(), adminDb.collection("learn_lessons").orderBy("updatedAtMs", "desc").limit(500).get()]); return res.json({ courses: courses.docs.map((d) => d.data()), lessons: lessons.docs.map((d) => d.data()) }); } catch (e) { return next(e); } });
 learnContentRouter.post("/courses", async (req, res, next) => { try { const data = parseCourse(req.body); if (!data) return fail(res, 400, "INVALID_LEARN_COURSE", "Complete course details and add at least one module with lessons."); const now = Date.now(), id = makeId(data.title), course = { ...data, id, status: "DRAFT", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: req.firebaseUser!.uid, updatedBy: req.firebaseUser!.uid, publishedAtMs: null }; const ref = adminDb.collection("learn_courses").doc(id); await ref.create(course); await ref.collection("versions").doc("1").create({ ...course, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_COURSE_CREATED", id, "Created draft course " + course.title + "."); return res.status(201).json({ course }); } catch (e) { return next(e); } });
 learnContentRouter.post("/lessons", async (req, res, next) => { try { const data = parseLesson(req.body); if (!data) return fail(res, 400, "INVALID_LEARN_LESSON", "Add a title, summary, objective, slides and exercise."); const now = Date.now(), id = makeId(data.title), lesson = { ...data, id, status: "DRAFT", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: req.firebaseUser!.uid, updatedBy: req.firebaseUser!.uid, publishedAtMs: null }; const ref = adminDb.collection("learn_lessons").doc(id); await ref.create(lesson); await ref.collection("versions").doc("1").create({ ...lesson, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_LESSON_CREATED", id, "Created draft lesson " + lesson.title + "."); return res.status(201).json({ lesson }); } catch (e) { return next(e); } });
