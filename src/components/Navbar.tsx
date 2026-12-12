@@ -13,11 +13,11 @@ const NAV_ITEMS: { id: AppView; label: string; description?: string }[] = [
   { id: 'home', label: 'Home' },
   { id: 'discover', label: 'Discover' },
   { id: 'results', label: 'Results' },
-  { id: 'create', label: 'Create a challenge', description: 'Build and manage your quizzes.' },
-  { id: 'review', label: 'Review challenges', description: 'Check questions and submissions.' },
+  { id: 'create', label: 'Create a challenge', description: 'Build and manage quizzes.' },
+  { id: 'review', label: 'Review challenges', description: 'Review questions and entries.' },
   { id: 'dashboard', label: 'My dashboard' },
-  { id: 'learn-studio', label: 'Learn Studio', description: 'Create courses, lessons and slides.' },
-  { id: 'admin', label: 'Admin & governance', description: 'Manage platform settings and oversight.' },
+  { id: 'learn-studio', label: 'Learn Studio', description: 'Create courses and lessons.' },
+  { id: 'admin', label: 'Admin & governance', description: 'Platform controls and oversight.' },
 ];
 
 export const Navbar: React.FC = () => {
@@ -154,7 +154,7 @@ export const Navbar: React.FC = () => {
                 <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Create, manage and review</p>
                 {workspaceNavItems.map((item) => (
                   <button key={item.id} type="button" onClick={() => handleNav(item.id)} aria-current={activeView === item.id ? 'page' : undefined}
-                    className={`flex min-h-[52px] w-full flex-col items-start justify-center rounded-lg px-3 py-2 text-left ${activeView === item.id ? 'bg-neutral-100 text-neutral-950 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-900'}`}><span className="text-sm font-semibold">{item.label}</span>{item.description && <span className="mt-0.5 text-[10px] font-normal text-neutral-400">{item.description}</span>}</button>
+                    className={`flex min-h-[44px] w-full flex-col items-start justify-center rounded-lg px-3 py-1.5 text-left ${activeView === item.id ? 'bg-neutral-100 text-neutral-950 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-900'}`}><span className="text-sm font-semibold">{item.label}</span>{item.description && <span className="text-[9px] leading-3 font-normal text-neutral-400">{item.description}</span>}</button>
                 ))}
               </div>
             )}
