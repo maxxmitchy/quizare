@@ -16,6 +16,7 @@ const NAV_ITEMS: { id: AppView; label: string }[] = [
   { id: 'create', label: 'Contribute' },
   { id: 'review', label: 'Quality & Review' },
   { id: 'dashboard', label: 'My Activity' },
+  { id: 'learn-studio', label: 'Learn Studio' },
   { id: 'admin', label: 'Governance' },
 ];
 
@@ -47,11 +48,12 @@ export const Navbar: React.FC = () => {
     if (item.id === 'review') return canReview;
     if (item.id === 'dashboard') return Boolean(currentUser);
     if (item.id === 'admin') return canGovern;
+    if (item.id === 'learn-studio') return Boolean(currentUser?.roles.includes('ADMIN'));
     return true;
   });
 
   const primaryNavItems = visibleNavItems.filter((item) => ['home', 'discover', 'results', 'dashboard'].includes(item.id));
-  const workspaceNavItems = visibleNavItems.filter((item) => ['create', 'review', 'admin'].includes(item.id));
+  const workspaceNavItems = visibleNavItems.filter((item) => ['create', 'learn-studio', 'review', 'admin'].includes(item.id));
 
   const handleNav = (view: AppView) => {
     navigate(view);
@@ -149,7 +151,7 @@ export const Navbar: React.FC = () => {
             })}
             {workspaceNavItems.length > 0 && (
               <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-                <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Workspaces</p>
+                <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Create, manage and review</p>
                 {workspaceNavItems.map((item) => (
                   <button key={item.id} type="button" onClick={() => handleNav(item.id)} aria-current={activeView === item.id ? 'page' : undefined}
                     className={`flex min-h-[44px] w-full items-center rounded-lg px-3 text-left text-sm font-medium ${activeView === item.id ? 'bg-neutral-100 text-neutral-950 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-900'}`}>{item.label}</button>
