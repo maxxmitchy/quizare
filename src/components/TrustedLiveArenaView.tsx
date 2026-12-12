@@ -337,7 +337,7 @@ export const TrustedLiveArenaView: React.FC = () => {
             <Play className="h-4 w-4 fill-current" />
             {isAdminUser ? "Start preview" : "Start challenge"}
           </button>
-          <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="mt-2 flex min-h-10 w-full items-center justify-center rounded-xl px-4 py-2 text-[13px] font-semibold text-white/65 transition hover:bg-white/[0.05] hover:text-white">
+          <button type="button" onClick={() => { window.dispatchEvent(new Event("quizare:skip-arena-exit-confirmation")); navigate("quiz-details", quiz.id); }} className="mt-2 flex min-h-10 w-full items-center justify-center rounded-xl px-4 py-2 text-[13px] font-semibold text-white/65 transition hover:bg-white/[0.05] hover:text-white">
             Not now
           </button>
         </section>
