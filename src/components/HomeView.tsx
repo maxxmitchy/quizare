@@ -145,9 +145,9 @@ export const HomeView: React.FC = () => {
               <button type="button" onClick={() => currentUser ? navigate('dashboard') : setAuthModalOpen(true)} className="inline-flex h-13 items-center rounded-xl border border-white/20 px-5 text-sm font-bold text-white transition hover:bg-white/10">{currentUser ? 'My Activity' : 'Join QUIZARE'}</button>
             </div>
             <div className="mt-7 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-5">
-              <div><p className="font-display text-xl font-bold tabular-nums">{liveCount}</p><p className="mt-0.5 type-eyebrow text-white/45">Live now</p></div>
-              <div><p className="font-display text-2xl font-bold tabular-nums">{openCount}</p><p className="mt-0.5 type-eyebrow text-white/45">Open to join</p></div>
-              <div><p className="font-display text-2xl font-bold tabular-nums">{approvedCategories.length}</p><p className="mt-0.5 type-eyebrow text-white/45">Knowledge areas</p></div>
+              <div><p className="font-display text-lg font-bold tabular-nums sm:text-xl">{liveCount}</p><p className="mt-0.5 text-[8px] font-semibold uppercase leading-tight tracking-[0.14em] text-white/45 sm:type-eyebrow">Live now</p></div>
+              <div><p className="font-display text-lg font-bold tabular-nums sm:text-xl">{openCount}</p><p className="mt-0.5 text-[8px] font-semibold uppercase leading-tight tracking-[0.14em] text-white/45 sm:type-eyebrow">Open to join</p></div>
+              <div><p className="font-display text-lg font-bold tabular-nums sm:text-xl">{approvedCategories.length}</p><p className="mt-0.5 text-[8px] font-semibold uppercase leading-tight tracking-[0.14em] text-white/45 sm:type-eyebrow">Knowledge areas</p></div>
             </div>
           </div>
           <div className="relative mx-auto w-full max-w-[480px] lg:ml-auto">
