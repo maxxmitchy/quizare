@@ -412,7 +412,14 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
 
+  useEffect(() => {
+    const allowStartGateExit = () => { allowArenaExitRef.current = true; };
+    window.addEventListener("quizare:skip-arena-exit-confirmation", allowStartGateExit);
+    return () => window.removeEventListener("quizare:skip-arena-exit-confirmation", allowStartGateExit);
+  }, []);
+
   const navigate = (view: AppView, quizId?: string) => {
+    if (allowArenaExitRef.current) allowArenaExitRef.current = false;
     if (activeView === 'live-arena' && view !== 'live-arena' && !allowArenaExitRef.current) {
       window.dispatchEvent(new CustomEvent('quizare:attempt-exit-requested', {
         detail: {
