@@ -33,8 +33,12 @@ async function dynamicProgress(uid: string, lessonId: string) {
     if (legacy.exists && old?.uid === uid && old?.lessonId === lessonId && (old.status === "in_progress" || old.status === "completed")) return { progress: old.status, startedAtMs: old.startedAtMs ?? null, completedAtMs: old.completedAtMs ?? null, currentSlideIndex: Number.isSafeInteger(old.currentSlideIndex) ? old.currentSlideIndex : 0 };
     return { progress: "not_started" as const, startedAtMs: null, completedAtMs: null, currentSlideIndex: 0 };
   }
-  if (data?.uid !== uid || data?.lessonId !== lessonId) throw Object.assign(new Error("Learning progress is inconsistent."), { status: 503, code: "LEARN_PROGRESS_INCONSISTENT" });
-  if (data.status !== "in_progress" && data.status !== "completed") throw Object.assign(new Error("Learning progress is inconsistent."), { status: 503, code: "LEARN_PROGRESS_INCONSISTENT" });
+  // A malformed private progress record must not take down the entire public
+  // learning catalogue (and therefore the challenge detail page). Treat it as
+  // unstarted for read projection; write transitions remain strict.
+  if (data?.uid !== uid || data?.lessonId !== lessonId || (data.status !== "in_progress" && data.status !== "completed")) {
+    return { progress: "not_started" as const, startedAtMs: null, completedAtMs: null, currentSlideIndex: 0 };
+  }
   return { progress: data.status, startedAtMs: data.startedAtMs ?? null, completedAtMs: data.completedAtMs ?? null, currentSlideIndex: Number.isSafeInteger(data.currentSlideIndex) ? data.currentSlideIndex : 0 };
 }
 async function projectDynamicLesson(uid: string, lessonId: string) {
