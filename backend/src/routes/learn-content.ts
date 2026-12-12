@@ -4,6 +4,8 @@ import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+import { UPSHIFT_LESSONS } from "../domain/learning.js";
+import { UPSHIFT_COURSES } from "../domain/curriculum.js";
 
 export const learnContentRouter = Router();
 learnContentRouter.use(requireAuth, requireVerifiedEmail);
@@ -71,4 +73,48 @@ learnContentRouter.patch("/courses/:id", async (req, res, next) => { try { retur
 learnContentRouter.patch("/lessons/:id", async (req, res, next) => { try { return await updateDraft(req, res, "lessons"); } catch (e) { return next(e); } });
 learnContentRouter.post("/lessons/:id/publish", async (req, res, next) => { try { const id = clean(req.params.id, 128), ref = adminDb.collection("learn_lessons").doc(id), snap = await ref.get(); if (!snap.exists) return fail(res, 404, "LEARN_CONTENT_NOT_FOUND", "Lesson not found."); const old = snap.data()!; if (old.status !== "DRAFT") return fail(res, 409, "LEARN_CONTENT_NOT_DRAFT", "Only draft lessons can be published."); for (const slide of old.slides ?? []) for (const link of slide.links ?? []) { if (link.targetType === "external") continue; const col = link.targetType === "course" ? "learn_courses" : "learn_lessons", targetId = link.targetType === "course" ? link.courseId : link.lessonId, target = await adminDb.collection(col).doc(targetId).get(); if (!target.exists || target.data()?.status !== "PUBLISHED") return fail(res, 422, "LEARN_LINK_TARGET_UNAVAILABLE", "Internal links must point to published content."); if (link.targetType === "slide" && !(target.data()?.slides ?? []).some((s: { id: string }) => s.id === link.slideId)) return fail(res, 422, "LEARN_LINK_TARGET_UNAVAILABLE", "A linked slide no longer exists."); } const now = Date.now(), next = { ...old, title: String(old.title ?? ""), status: "PUBLISHED", version: Number(old.version) + 1, updatedAtMs: now, updatedBy: req.firebaseUser!.uid, publishedAtMs: now }; await ref.set(next); await ref.collection("versions").doc(String(next.version)).create({ ...next, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_LESSON_PUBLISHED", id, "Published lesson " + next.title + "."); return res.json({ lesson: next }); } catch (e) { return next(e); } });
 learnContentRouter.post("/courses/:id/publish", async (req, res, next) => { try { const id = clean(req.params.id, 128), ref = adminDb.collection("learn_courses").doc(id), snap = await ref.get(); if (!snap.exists) return fail(res, 404, "LEARN_CONTENT_NOT_FOUND", "Course not found."); const old = snap.data()!; if (old.status !== "DRAFT") return fail(res, 409, "LEARN_CONTENT_NOT_DRAFT", "Only draft courses can be published."); const ids = (old.modules ?? []).flatMap((m: { lessonIds: string[] }) => m.lessonIds); if (!ids.length) return fail(res, 422, "LEARN_COURSE_EMPTY", "Add lessons before publishing."); const docs = await Promise.all(ids.map((id: string) => adminDb.collection("learn_lessons").doc(id).get())); if (docs.some((d) => !d.exists || d.data()?.status !== "PUBLISHED")) return fail(res, 422, "LEARN_COURSE_LESSONS_UNAVAILABLE", "Publish every lesson before publishing this course."); const now = Date.now(), next = { ...old, title: String(old.title ?? ""), status: "PUBLISHED", version: Number(old.version) + 1, updatedAtMs: now, updatedBy: req.firebaseUser!.uid, publishedAtMs: now }; await ref.set(next); await ref.collection("versions").doc(String(next.version)).create({ ...next, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_COURSE_PUBLISHED", id, "Published course " + next.title + "."); return res.json({ course: next }); } catch (e) { return next(e); } });
+
+learnContentRouter.post("/import-legacy", async (req, res, next) => {
+  try {
+    const now = Date.now(), batch = adminDb.batch();
+    let importedLessons = 0, importedCourses = 0;
+    const lessonSnapshots = await Promise.all(UPSHIFT_LESSONS.map((lesson) => adminDb.collection("learn_lessons").doc(lesson.id).get()));
+    for (let i = 0; i < UPSHIFT_LESSONS.length; i += 1) {
+      const source = UPSHIFT_LESSONS[i]!, snapshot = lessonSnapshots[i]!;
+      if (snapshot.exists) continue;
+      const slides = source.sections.map((section, index) => ({ id: source.id + "-slide-" + (index + 1), heading: section.heading, body: section.body, takeaways: [...section.takeaways], images: (section.images ?? []).map((image) => ({ ...image })), links: [] }));
+      const lesson = { id: source.id, title: source.title, summary: source.summary, objective: source.objective, estimatedMinutes: source.estimatedMinutes, slides, exercise: { ...source.exercise }, sources: source.sources ?? [], status: "PUBLISHED", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: "system:legacy-import", updatedBy: req.firebaseUser!.uid, publishedAtMs: now };
+      const ref = adminDb.collection("learn_lessons").doc(source.id);
+      batch.create(ref, lesson); batch.create(ref.collection("versions").doc("1"), { ...lesson, savedAt: FieldValue.serverTimestamp() }); importedLessons += 1;
+    }
+    const courseSnapshots = await Promise.all(UPSHIFT_COURSES.map((course) => adminDb.collection("learn_courses").doc(course.id).get()));
+    for (let i = 0; i < UPSHIFT_COURSES.length; i += 1) {
+      const source = UPSHIFT_COURSES[i]!, snapshot = courseSnapshots[i]!;
+      if (snapshot.exists) continue;
+      const course = { ...source, status: "PUBLISHED", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: "system:legacy-import", updatedBy: req.firebaseUser!.uid, publishedAtMs: now };
+      const ref = adminDb.collection("learn_courses").doc(source.id);
+      batch.create(ref, course); batch.create(ref.collection("versions").doc("1"), { ...course, savedAt: FieldValue.serverTimestamp() }); importedCourses += 1;
+    }
+    await batch.commit();
+    await audit(req.firebaseUser!, "LEARN_LEGACY_CONTENT_IMPORTED", "legacy-library", "Imported " + importedCourses + " courses and " + importedLessons + " lessons into Firestore.");
+    return res.json({ importedCourses, importedLessons, message: "Existing Learn library imported into Firestore. Existing content IDs are preserved." });
+  } catch (error) { return next(error); }
+});
+
+learnContentRouter.post("/:kind/:id/duplicate", async (req, res, next) => {
+  try {
+    const kind = req.params.kind;
+    if (kind !== "courses" && kind !== "lessons") return fail(res, 404, "LEARN_CONTENT_NOT_FOUND", "Content type not found.");
+    const collection = kind === "courses" ? "learn_courses" : "learn_lessons";
+    const sourceId = clean(req.params.id, 128), sourceRef = adminDb.collection(collection).doc(sourceId), snapshot = await sourceRef.get();
+    if (!snapshot.exists) return fail(res, 404, "LEARN_CONTENT_NOT_FOUND", "Content not found.");
+    const old = snapshot.data()!, now = Date.now(), id = makeId(clean(old.title, 150) + " draft");
+    const copy = { ...old, id, title: clean(old.title, 145) + " (draft copy)", status: "DRAFT", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: req.firebaseUser!.uid, updatedBy: req.firebaseUser!.uid, publishedAtMs: null };
+    const ref = adminDb.collection(collection).doc(id);
+    await ref.create(copy); await ref.collection("versions").doc("1").create({ ...copy, savedAt: FieldValue.serverTimestamp() });
+    await audit(req.firebaseUser!, kind === "courses" ? "LEARN_COURSE_DUPLICATED" : "LEARN_LESSON_DUPLICATED", id, "Created a draft copy of " + clean(old.title, 160) + ".");
+    return res.status(201).json(kind === "courses" ? { course: copy } : { lesson: copy });
+  } catch (error) { return next(error); }
+});
+
 learnContentRouter.post("/:kind/:id/archive", async (req, res, next) => { try { const kind = req.params.kind, collection = kind === "courses" ? "learn_courses" : kind === "lessons" ? "learn_lessons" : ""; if (!collection) return fail(res, 404, "LEARN_CONTENT_NOT_FOUND", "Content type not found."); const id = clean(req.params.id, 128), ref = adminDb.collection(collection).doc(id), snap = await ref.get(); if (!snap.exists) return fail(res, 404, "LEARN_CONTENT_NOT_FOUND", "Content not found."); const old = snap.data()!, next = { ...old, title: String(old.title ?? ""), status: "ARCHIVED", version: Number(old.version) + 1, updatedAtMs: Date.now(), updatedBy: req.firebaseUser!.uid }; await ref.set(next); await ref.collection("versions").doc(String(next.version)).create({ ...next, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_CONTENT_ARCHIVED", id, "Archived Learn content " + clean(old.title, 160) + "."); return res.json({ content: next }); } catch (e) { return next(e); } });
