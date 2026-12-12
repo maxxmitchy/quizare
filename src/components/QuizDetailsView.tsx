@@ -143,7 +143,7 @@ export const QuizDetailsView: React.FC = () => {
             <span
               title={breadcrumbStatusLabel}
               aria-label={`Challenge status: ${breadcrumbStatusLabel}`}
-              className="inline-flex max-w-[42vw] min-w-0 items-center rounded-full border border-[#31584D]/10 bg-[#E6EDE7] px-2.5 py-1 text-[9px] font-bold uppercase leading-3 tracking-[0.07em] text-[#31584D] dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/10 dark:text-[#F3B76B] sm:max-w-none sm:text-[10px]"
+              className="status-pill max-w-[42vw] min-w-0 overflow-hidden border border-[#31584D]/10 bg-[#E6EDE7] text-[#31584D] dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/10 dark:text-[#F3B76B] sm:max-w-none"
             >
               <span className="truncate whitespace-nowrap">{breadcrumbStatusLabel}</span>
             </span>
@@ -171,7 +171,7 @@ export const QuizDetailsView: React.FC = () => {
             <span className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-700 dark:bg-[#111713] dark:text-neutral-200">{quiz.questionCount} questions</span>
             <span className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-700 dark:bg-[#111713] dark:text-neutral-200">{quiz.questionTimerSeconds}s each</span>
             <span className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-700 dark:bg-[#111713] dark:text-neutral-200">{quiz.scoringConfig.pointsPerCorrect} pts / correct</span>
-            {quiz.reviewerApproved && <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" />Reviewed & approved</span>}
+            {quiz.reviewerApproved && <span className="status-pill gap-1 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" />Reviewed & approved</span>}
           </div>
         </div>
         <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713]">
