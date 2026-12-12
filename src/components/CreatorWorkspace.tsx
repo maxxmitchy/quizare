@@ -127,6 +127,10 @@ export const CreatorWorkspace: React.FC = () => {
       : previous.filter((id) => id !== courseId));
     if (checked) setLearningLessonIds((previous) => previous.filter((id) => !includedLessonIds.has(id)));
   };
+  useEffect(() => {
+    if (!learningCatalog || selectedCourseLessonIds.size === 0) return;
+    setLearningLessonIds((previous) => previous.filter((id) => !selectedCourseLessonIds.has(id)));
+  }, [learningCatalog, selectedCourseLessonIds]);
 
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-medical');
   const [customCategoryName, setCustomCategoryName] = useState('');
