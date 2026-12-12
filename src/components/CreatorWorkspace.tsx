@@ -820,9 +820,10 @@ export const CreatorWorkspace: React.FC = () => {
       <div className="mx-auto max-w-[1120px]">
         <header className="mb-5 flex flex-col justify-between gap-4 sm:mb-7 sm:flex-row sm:items-end">
           <div>
-            <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">QUIZARE / CREATOR STUDIO</p>
-            <h1 className="mt-2 type-page-title">{editingQuizId ? 'Edit question set' : 'Create a knowledge challenge'}</h1>
-            <p className={editingQuizId ? 'mt-2 max-w-xl text-[12px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400' : 'mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400'}>Create a challenge, manage submissions, and track review progress from one workspace.</p>
+            <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">QUIZARE / CHALLENGE CREATOR</p>
+            <h1 className="mt-2 type-page-title">{editingQuizId ? (learningLinksOnly ? 'Manage challenge learning' : 'Edit question set') : 'Create and manage challenges'}</h1>
+            <p className={editingQuizId ? 'mt-2 max-w-xl text-[12px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400' : 'mt-2 max-w-xl text-sm leading-6 text-neutral-500 dark:text-neutral-400'}>Create quizzes, manage your existing challenges, and follow their review progress. Use Create for a new quiz, My challenges to manage one, and Question bank to reuse reviewed questions.</p>
+            {!editingQuizId && currentUser?.roles.includes('ADMIN') && <button type="button" onClick={() => navigate('learn-studio')} className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#B7834B]/50 px-3 text-[11px] font-semibold text-[#704A27] dark:border-[#F3B76B]/30 dark:text-[#F3B76B]"><BookOpen className="h-3.5 w-3.5"/>Open Learn Studio</button>}
           </div>
           {!editingQuizId && <div className="grid w-full grid-cols-3 gap-1 rounded-xl border border-neutral-200 bg-white p-1 sm:flex sm:w-fit dark:border-white/10 dark:bg-[#111713]">
             <button type="button" onClick={() => { setEditingQuizId(null); changeTab('wizard'); }} className={`rounded-lg px-2 py-2.5 text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'wizard' ? 'bg-[#172D29] text-white dark:bg-[#F3B76B] dark:text-[#172D29]' : 'text-neutral-500'}`}>Create</button>
