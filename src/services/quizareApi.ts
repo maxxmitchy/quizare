@@ -511,7 +511,7 @@ export async function createQuizThroughApi(params: {
 }
 
 export async function updateQuizLearningLinks(params: { quizId: string; expectedRevision: number; learningCourseIds: string[]; learningLessonIds: string[] }): Promise<{ message: string; learningCourseIds: string[]; learningLessonIds: string[] }> {
-  return apiRequest("/v1/quizzes/" + encodeURIComponent(params.quizId) + "/learning-links", { method: "PATCH", body: JSON.stringify({ expectedRevision: params.expectedRevision, learningLessonIds: params.learningLessonIds }) });
+  return apiRequest("/v1/quizzes/" + encodeURIComponent(params.quizId) + "/learning-links", { method: "PATCH", body: JSON.stringify({ expectedRevision: params.expectedRevision, learningCourseIds: params.learningCourseIds, learningLessonIds: params.learningLessonIds }) });
 }
 
 export async function updateQuizQuestionChanges(params: {

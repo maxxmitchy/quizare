@@ -234,7 +234,9 @@ learningRouter.post("/lessons/:lessonId/feedback", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
     const lessonId = req.params.lessonId;
-    const dynamicLesson = await getDynamicLesson(lessonId); if (!getLearningLesson(lessonId) && !dynamicLesson) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
+    const dynamicDoc = await adminDb.collection("learn_lessons").doc(lessonId).get();
+    const dynamicLesson = await getDynamicLesson(lessonId);
+    if ((dynamicDoc.exists && !dynamicLesson) || (!getLearningLesson(lessonId) && !dynamicLesson)) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     const body = req.body;
     if (body === null || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((key) => !["rating", "comment"].includes(key)) || (body.rating !== "helpful" && body.rating !== "not_helpful") || (body.comment !== undefined && (typeof body.comment !== "string" || body.comment.trim().length > 500))) return res.status(400).json({ error: { code: "INVALID_LEARNING_FEEDBACK", message: "Choose helpful or not helpful and optionally add a comment of up to 500 characters." } });
     const progressCollection = dynamicLesson ? "learn_content_progress" : "upshift_learning_progress";
