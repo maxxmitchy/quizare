@@ -13,6 +13,24 @@ type Question = {
 };
 const panel = "rounded-2xl border border-white/10 bg-[#13251E]";
 
+const ExitConfirmationModal: React.FC<{ onContinue: () => void; onLeave: () => void }> = ({ onContinue, onLeave }) => (
+  <div className="fixed inset-0 z-[100] grid place-items-center bg-black/75 px-4 py-6 backdrop-blur-sm">
+    <section role="dialog" aria-modal="true" aria-labelledby="arena-exit-title" className="w-full max-w-md rounded-2xl border border-white/10 bg-[#13251E] p-6 text-white shadow-2xl sm:p-7">
+      <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-amber-400/15 text-[#F3B76B]">
+        <Clock3 className="h-5 w-5" />
+      </div>
+      <h2 id="arena-exit-title" className="mt-4 text-center font-display text-lg font-semibold">Leave this challenge?</h2>
+      <p className="mt-2 text-center text-[13px] leading-6 text-white/70">
+        If you leave, the official timer will keep running. Submitted answers are saved, but your current unanswered response may be lost. You can return to continue only while the challenge is still live and its fixed end time has not passed.
+      </p>
+      <div className="mt-5 grid gap-2 sm:grid-cols-2">
+        <button type="button" onClick={onContinue} className="min-h-11 rounded-xl bg-[#F3B76B] px-4 py-2.5 text-[13px] font-bold text-[#172D29]">Continue challenge</button>
+        <button type="button" onClick={onLeave} className="min-h-11 rounded-xl border border-white/15 px-4 py-2.5 text-[13px] font-semibold text-white/80 transition hover:bg-white/5">Leave challenge</button>
+      </div>
+    </section>
+  </div>
+);
+
 const getPreviewSessionId = (quizId: string): string => {
   const fallback = () => `preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
   if (typeof window === "undefined") return fallback();
@@ -371,19 +389,22 @@ export const TrustedLiveArenaView: React.FC = () => {
           <p className="mt-2 text-sm text-white/60">Next question</p>
           <div aria-live="off" data-testid="arena-transition-timer" className="mx-auto mt-6 grid h-24 w-24 place-items-center rounded-full border-4 border-[#F3B76B] bg-[#15251E] font-mono text-4xl font-bold tabular-nums text-[#F3B76B]">{seconds}</div>
         </section>
+        {exitConfirmationOpen && <ExitConfirmationModal onContinue={() => setExitConfirmationOpen(false)} onLeave={() => { const confirmExit = pendingExitRef.current; pendingExitRef.current = null; setExitConfirmationOpen(false); confirmExit?.(); }} />}
       </main>
     );
   }
 
   if (phase === "loading") return (
-    <main className="grid min-h-screen place-items-center bg-[#0B1511] p-6 text-white">
+    <main className="relative grid min-h-screen place-items-center bg-[#0B1511] p-6 text-white">
       <div className="text-center"><div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-[#F3B76B] border-r-transparent" /><p className="mt-6 text-xs font-bold uppercase tracking-[0.2em] text-neutral-500">CHALLENGE</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Preparing your challenge</h1><p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Your secure challenge session is being loaded from the server.</p></div>
+      {exitConfirmationOpen && <ExitConfirmationModal onContinue={() => setExitConfirmationOpen(false)} onLeave={() => { const confirmExit = pendingExitRef.current; pendingExitRef.current = null; setExitConfirmationOpen(false); confirmExit?.(); }} />}
     </main>
   );
 
   if (phase === "error") return (
     <main className="grid min-h-screen place-items-center bg-[#FBFAF6] p-6 dark:bg-[#090A0D]">
       <section className={`w-full max-w-md p-6 sm:p-8 ${panel}`}><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9A672B]">Session connection</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Unable to continue</h1><p role="alert" className="mt-3 text-sm leading-6 text-red-300">{error}</p><button type="button" onClick={() => void beginQuiz()} className="mt-6 w-full rounded-xl bg-[#172D29] px-4 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Reconnect to challenge</button><PageBreadcrumb label="Challenge details" mobileLabel="Challenge" onBack={() => navigate("quiz-details", quiz.id)} tone="dark" className="mt-3 justify-start" /></section>
+      {exitConfirmationOpen && <ExitConfirmationModal onContinue={() => setExitConfirmationOpen(false)} onLeave={() => { const confirmExit = pendingExitRef.current; pendingExitRef.current = null; setExitConfirmationOpen(false); confirmExit?.(); }} />}
     </main>
   );
 
@@ -416,28 +437,15 @@ export const TrustedLiveArenaView: React.FC = () => {
         <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-[10px] text-white/45 sm:mt-7 sm:text-[11px]"><span className="inline-flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5" />{isAdminPreview ? "ADMIN PREVIEW · NOT RANKED" : "FAIRPLAY ACTIVE"}</span><span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" />Question {question.questionIndex + 1} of {question.questionCount}</span></footer>
       </div>
       {exitConfirmationOpen && (
-        <div className="fixed inset-0 z-[100] grid place-items-center bg-black/75 px-4 py-6 backdrop-blur-sm" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setExitConfirmationOpen(false);
-        }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="arena-exit-title" className="w-full max-w-md rounded-2xl border border-white/10 bg-[#13251E] p-6 text-white shadow-2xl sm:p-7">
-            <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-amber-400/15 text-[#F3B76B]">
-              <Clock3 className="h-5 w-5" />
-            </div>
-            <h2 id="arena-exit-title" className="mt-4 text-center font-display text-lg font-semibold">Leave this challenge?</h2>
-            <p className="mt-2 text-center text-[13px] leading-6 text-white/70">
-              If you leave, the official timer will keep running. Submitted answers are saved, but your current unanswered response may be lost. You can return to continue only while the challenge is still live and its fixed end time has not passed.
-            </p>
-            <div className="mt-5 grid gap-2 sm:grid-cols-2">
-              <button type="button" onClick={() => setExitConfirmationOpen(false)} className="min-h-11 rounded-xl bg-[#F3B76B] px-4 py-2.5 text-[13px] font-bold text-[#172D29]">Continue challenge</button>
-              <button type="button" onClick={() => {
-                const confirmExit = pendingExitRef.current;
-                pendingExitRef.current = null;
-                setExitConfirmationOpen(false);
-                confirmExit?.();
-              }} className="min-h-11 rounded-xl border border-white/15 px-4 py-2.5 text-[13px] font-semibold text-white/80 transition hover:bg-white/5">Leave challenge</button>
-            </div>
-          </section>
-        </div>
+        <ExitConfirmationModal
+          onContinue={() => setExitConfirmationOpen(false)}
+          onLeave={() => {
+            const confirmExit = pendingExitRef.current;
+            pendingExitRef.current = null;
+            setExitConfirmationOpen(false);
+            confirmExit?.();
+          }}
+        />
       )}
     </main>
   );
