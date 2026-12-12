@@ -162,7 +162,7 @@ test('creator and reviewer complete publishing while platform moderation remains
         difficulty: 'INTERMEDIATE',
         visibility: 'PUBLIC',
         startTimeMs: Date.now() + 48 * 60 * 60 * 1000,
-        questionTimerSeconds: 10,
+        questionTimerSeconds: 30,
         entryFeeMinor: 0,
         currency: 'NGN',
         prizeSplit: { firstPercent: 60, secondPercent: 30, thirdPercent: 10 },
@@ -175,7 +175,7 @@ test('creator and reviewer complete publishing while platform moderation remains
           prompt: 'Which option is the verified answer for this role acceptance journey?',
           options: ['Option A', 'Option B', 'Option C', 'Option D'],
           difficulty: 'INTERMEDIATE',
-          timerSeconds: 10,
+          timerSeconds: 30,
           correctOptionIndex: 1,
           explanation: 'Option B is the verified answer for this test.',
           sourceReference: 'QUIZARE role acceptance fixture',
@@ -186,7 +186,7 @@ test('creator and reviewer complete publishing while platform moderation remains
           prompt: 'Which question verifies automatic timeout handling?',
           options: ['Option A', 'Option B', 'Option C', 'Option D'],
           difficulty: 'INTERMEDIATE',
-          timerSeconds: 10,
+          timerSeconds: 30,
           correctOptionIndex: 2,
           explanation: 'This question is intentionally left unanswered by the browser test.',
           sourceReference: 'QUIZARE role acceptance timeout fixture',
@@ -408,7 +408,7 @@ test('creator and reviewer complete publishing while platform moderation remains
       : `role_question_${suffix}`;
     const firstQuestionCorrectOptionIndex = firstQuestionIsTimeoutFixture ? 2 : 1;
     await participantSession.page.getByRole('button', { name: firstQuestionCorrectOption, exact: true }).click();
-    // The second question has a hard 10-second server timer. On slower tablet
+    // The second question has a hard 30-second server timer. On slower tablet
     // runs it can time out before Playwright paints its heading, so assert the
     // durable timeout record after the arena reaches its completed state.
     await expect(participantSession.page.getByRole('heading', {
