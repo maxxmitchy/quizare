@@ -7,6 +7,7 @@ import { adminDb, credentialMode } from "./firebase.js";
 import { createHealthRouter, type FirestoreReadinessProbe } from "./routes/health.js";
 import { meRouter } from "./routes/me.js";
 import { learningRouter } from "./routes/learning.js";
+import { learnContentRouter } from "./routes/learn-content.js";
 import { quizzesRouter } from "./routes/quizzes.js";
 import { usersRouter } from "./routes/users.js";
 import { registrationsRouter } from "./routes/registrations.js";
@@ -156,6 +157,7 @@ export function mountQuizareApi(
   app.use("/v1/attempts", attemptsRouter);
   app.use("/v1/results", resultsRouter);
   app.use("/v1/admin", adminRouter);
+  app.use("/v1/admin/learn", learnContentRouter);
   app.use("/v1/progression", progressionRouter);
   app.use("/v1/question-bank", questionBankRouter);
   app.use("/v1/question-taxonomy", questionTaxonomyRouter);
