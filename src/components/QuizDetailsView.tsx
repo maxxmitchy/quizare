@@ -368,6 +368,9 @@ export const QuizDetailsView: React.FC = () => {
                     // Do not render a registration CTA after the server-enforced
                     // 24-hour cutoff or once the competition leaves the open state.
                     // The eligibility message below remains visible to explain why.
+                    if (!isHostOwnQuiz && eligibility.msRemaining <= 0) {
+                      return null;
+                    }
                     if (!registrationIsOpen && !isHostOwnQuiz && !rewardFundingPending) {
                       return null;
                     }
