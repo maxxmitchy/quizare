@@ -427,7 +427,7 @@ export const QuizDetailsView: React.FC = () => {
           </div>
 
         </aside>
-      <section aria-label="Preparation for this challenge" className="rounded-2xl border border-neutral-200 bg-white p-0 dark:border-neutral-800 dark:bg-[#111713]">
+      <section aria-label="Preparation for this challenge" className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713] sm:p-5">
         {((Array.isArray(quiz.learningCourseIds) && quiz.learningCourseIds.length > 0) || (Array.isArray(quiz.learningLessonIds) && quiz.learningLessonIds.length > 0)) ? (
           <LearnSectionErrorBoundary key={quiz.id}>
             <LearnView courseIds={quiz.learningCourseIds} lessonIds={quiz.learningLessonIds} title={`Prepare for ${quiz.title}`} description="Courses and lessons selected for this challenge." embedded />
