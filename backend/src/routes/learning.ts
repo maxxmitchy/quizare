@@ -109,13 +109,17 @@ learningRouter.get("/catalog", async (req, res, next) => {
     const dynamicCourseIds = new Set(allCourseDocs.docs.map((doc) => doc.id));
     const dynamicCourses = await Promise.all(courseDocs.docs.map(async (doc) => {
       const course = doc.data();
-      const moduleIds = (Array.isArray(course.modules) ? course.modules : []).flatMap((module: { lessonIds?: string[] }) => Array.isArray(module.lessonIds) ? module.lessonIds : []).filter((id: string) => dynamicLessonIds.has(id));
+      const courseModules = (Array.isArray(course.modules) ? course.modules : []).map((module: Record<string, unknown>) => ({
+        ...module,
+        lessonIds: Array.isArray(module.lessonIds) ? module.lessonIds.filter((id): id is string => typeof id === "string") : [],
+      }));
+      const moduleIds = courseModules.flatMap((module) => module.lessonIds).filter((id: string) => dynamicLessonIds.has(id));
       const projected = await Promise.all(moduleIds.map((id: string) => projectDynamicLesson(uid, id)));
       const completed = projected.filter((item) => item?.progress === "completed").length;
       const inProgress = projected.filter((item) => item?.progress === "in_progress").length;
       return { ...course, prerequisiteCourseIds: [], relatedCourseIds: [], moduleCount: (course.modules ?? []).length, lessonCount: moduleIds.length,
         progress: { totalLessons: moduleIds.length, completedLessons: completed, inProgressLessons: inProgress, percentComplete: moduleIds.length ? Math.round(completed / moduleIds.length * 100) : 0, nextLessonId: projected.find((item) => item && item.progress !== "completed")?.id ?? null },
-        modules: course.modules ?? [] };
+        modules: courseModules };
     }));
     const linkedLessonIds = new Set(courseDocs.docs.flatMap((doc) => (Array.isArray(doc.data().modules) ? doc.data().modules : []).flatMap((module: { lessonIds?: string[] }) => Array.isArray(module.lessonIds) ? module.lessonIds : [])));
     const dynamicLessons = (await Promise.all(dynamicLessonDocs.docs.map((doc) => projectDynamicLesson(uid, doc.id)))).filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson));
