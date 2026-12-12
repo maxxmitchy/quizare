@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowRight, ArrowUpRight, Clock3, Filter, LockKeyhole, Search, Trophy, Users, X,
+  ArrowRight, ArrowUpRight, ChevronRight, Clock3, Filter, LockKeyhole, Search, Trophy, Users, X,
 } from 'lucide-react';
 import { useQuizare } from '../services/QuizareContext';
 import { formatMinorCurrency } from '../config/brand';
@@ -172,6 +172,13 @@ export const DiscoveryView: React.FC = () => {
   return (
     <main className="min-h-screen bg-[#F6F6F1] px-4 pb-14 pt-6 text-[#172D29] dark:bg-[#0B100E] dark:text-[#F4F1E9] sm:px-6 sm:pt-8">
       <div className="mx-auto max-w-[1240px] space-y-7">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
+          <button type="button" onClick={() => navigate('home')} className="rounded-md py-1 transition hover:text-[#172D29] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7834B]/50 dark:hover:text-white">
+            Home
+          </button>
+          <ChevronRight aria-hidden="true" className="h-3 w-3 shrink-0 text-neutral-400" />
+          <span aria-current="page" className="text-[#172D29] dark:text-white">Discover knowledge</span>
+        </nav>
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="flex items-center gap-2 type-eyebrow text-[#A66C2D] dark:text-[#F3B76B]"><span className="h-px w-5 bg-[#D99B4D]" />DISCOVER KNOWLEDGE</p>
