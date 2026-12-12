@@ -192,6 +192,8 @@ export interface Quiz {
   scoringConfig: ScoringConfig;
   tags: string[];
   /** Published Learn lesson IDs explicitly linked by the quiz creator. */
+  /** Published course IDs explicitly linked by the quiz creator. */
+  learningCourseIds?: string[];
   learningLessonIds?: string[];
   reviewerApproved: boolean;
   /** Legacy second-stage approval marker; new competitions do not use it. */
