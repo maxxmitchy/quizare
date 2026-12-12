@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, test } from "node:test";
+import request from "supertest";
+import { adminAuth, adminDb } from "./firebase.js";
+import { createApp } from "./app.js";
+
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+if (!authHost || !process.env.FIRESTORE_EMULATOR_HOST) throw new Error("Auth and Firestore emulators are required. Run through npm run test:authz.");
+const app = createApp();
+const suffix = randomUUID().replace(/-/g, "").slice(0, 12);
+const uidList: string[] = [];
+const lessonIds: string[] = [];
+const courseIds: string[] = [];
+type Actor = { uid: string; token: string };
+async function tokenFor(email: string, password: string) {
+  const response = await fetch("http://" + authHost + "/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password, returnSecureToken: true }),
+  });
+  const data = await response.json() as { idToken?: string; error?: { message?: string } };
+  if (!response.ok || !data.idToken) throw new Error(data.error?.message ?? "Auth emulator sign-in failed.");
+  return data.idToken;
+}
+async function actor(admin: boolean): Promise<Actor> {
+  const email = (admin ? "learn_admin_" : "learn_member_") + suffix + "@example.test";
+  const password = randomUUID() + "Aa9!";
+  const user = await adminAuth.createUser({ email, password, emailVerified: true });
+  uidList.push(user.uid);
+  await adminAuth.setCustomUserClaims(user.uid, { admin, roles: admin ? ["ADMIN"] : [] });
+  return { uid: user.uid, token: await tokenFor(email, password) };
+}
+const headers = (value: Actor) => ({ Authorization: "Bearer " + value.token });
+async function removeVersions(collection: string, id: string) {
+  const versions = await adminDb.collection(collection).doc(id).collection("versions").get();
+  for (const version of versions.docs) await version.ref.delete();
+  await adminDb.collection(collection).doc(id).delete().catch(() => {});
+}
+async function cleanup() {
+  for (const id of lessonIds) await removeVersions("learn_lessons", id);
+  for (const id of courseIds) await removeVersions("learn_courses", id);
+  for (const uid of uidList) {
+    const progress = await adminDb.collection("learn_content_progress").where("uid", "==", uid).get();
+    for (const doc of progress.docs) await doc.ref.delete();
+    const feedback = await adminDb.collection("upshift_learning_feedback").where("uid", "==", uid).get();
+    for (const doc of feedback.docs) await doc.ref.delete();
+    await adminAuth.deleteUser(uid).catch(() => {});
+  }
+  const audit = await adminDb.collection("audit_logs").where("targetId", "in", [...lessonIds, ...courseIds]).get().catch(() => null);
+  if (audit) for (const doc of audit.docs) await doc.ref.delete();
+}
+after(cleanup);
+
+test("Learn Studio saves Firestore courses, standalone lessons, slide links and private learner progress", async () => {
+  const owner = await actor(true);
+  const learner = await actor(false);
+  const forbidden = await request(app).get("/v1/admin/learn/content").set(headers(learner));
+  assert.equal(forbidden.status, 403);
+
+  const lessonResponse = await request(app).post("/v1/admin/learn/lessons").set(headers(owner)).send({
+    title: "Teleport destination " + suffix, summary: "A published standalone lesson.", objective: "Understand the destination.",
+    estimatedMinutes: 5, slides: [{ heading: "Destination slide", body: "This is the destination content.", takeaways: ["A clear takeaway."], images: [], links: [] }],
+    exercise: { prompt: "Explain the idea.", deliverable: "A short explanation." },
+  });
+  assert.equal(lessonResponse.status, 201);
+  const destinationId = lessonResponse.body.lesson.id as string;
+  lessonIds.push(destinationId);
+  assert.equal(lessonResponse.body.lesson.status, "DRAFT");
+  const publishedDestination = await request(app).post("/v1/admin/learn/lessons/" + destinationId + "/publish").set(headers(owner)).send({});
+  assert.equal(publishedDestination.status, 200);
+
+  const sourceResponse = await request(app).post("/v1/admin/learn/lessons").set(headers(owner)).send({
+    title: "Standalone source " + suffix, summary: "This lesson is not assigned to a course.", objective: "Use a cross-content link.",
+    estimatedMinutes: 6, slides: [{ heading: "Source slide", body: "Open another learning resource from here.", takeaways: [], images: [], links: [{ label: "Jump to destination", targetType: "slide", lessonId: destinationId, slideId: publishedDestination.body.lesson.slides[0].id }] }],
+    exercise: { prompt: "Reflect on the link.", deliverable: "A reflection." },
+  });
+  assert.equal(sourceResponse.status, 201);
+  const sourceId = sourceResponse.body.lesson.id as string;
+  lessonIds.push(sourceId);
+  const publishedSource = await request(app).post("/v1/admin/learn/lessons/" + sourceId + "/publish").set(headers(owner)).send({});
+  assert.equal(publishedSource.status, 200);
+
+  const courseResponse = await request(app).post("/v1/admin/learn/courses").set(headers(owner)).send({
+    title: "A course " + suffix, summary: "A course containing reusable lessons.", audience: "All learners.", level: "introductory",
+    estimatedMinutes: 12, outcomes: ["Understand the structure."], topicIds: [], skillIds: [],
+    modules: [{ title: "First module", purpose: "A module with a published lesson.", lessonIds: [destinationId] }],
+  });
+  assert.equal(courseResponse.status, 201);
+  const courseId = courseResponse.body.course.id as string;
+  courseIds.push(courseId);
+  const publishedCourse = await request(app).post("/v1/admin/learn/courses/" + courseId + "/publish").set(headers(owner)).send({});
+  assert.equal(publishedCourse.status, 200);
+
+  const catalog = await request(app).get("/v1/learn/catalog").set(headers(learner));
+  assert.equal(catalog.status, 200);
+  assert.ok(catalog.body.courses.some((item: { id: string }) => item.id === courseId));
+  assert.ok(catalog.body.lessons.some((item: { id: string }) => item.id === sourceId));
+  assert.ok(catalog.body.standaloneLessons.some((item: { id: string }) => item.id === sourceId));
+
+  const sourceLesson = await request(app).get("/v1/learn/lessons/" + sourceId).set(headers(learner));
+  assert.equal(sourceLesson.status, 200);
+  assert.equal(sourceLesson.body.lesson.sections[0].links[0].lessonId, destinationId);
+  const started = await request(app).post("/v1/learn/lessons/" + sourceId + "/start").set(headers(learner)).send({});
+  assert.equal(started.status, 200);
+  const completed = await request(app).post("/v1/learn/lessons/" + sourceId + "/complete").set(headers(learner)).send({});
+  assert.equal(completed.status, 200);
+  assert.equal(completed.body.lesson.progress, "completed");
+  const other = await actor(false);
+  const privateProgress = await request(app).get("/v1/learn/lessons/" + sourceId).set(headers(other));
+  assert.equal(privateProgress.status, 200);
+  assert.equal(privateProgress.body.lesson.progress, "not_started");
+});

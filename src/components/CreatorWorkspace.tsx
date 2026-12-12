@@ -1050,6 +1050,18 @@ export const CreatorWorkspace: React.FC = () => {
                       })}
                     </div>
                   </div>}
+                  {learningLessons.filter((lesson) => !learningCatalog?.courses.some((course) => course.modules?.some((module) => module.lessonIds.includes(lesson.id)))).length > 0 && <div className="mt-4 border-t border-neutral-200 pt-3 dark:border-white/10">
+                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">Standalone lessons · not assigned to a course</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {learningLessons.filter((lesson) => !learningCatalog?.courses.some((course) => course.modules?.some((module) => module.lessonIds.includes(lesson.id)))).map((lesson) => {
+                        const checked = learningLessonIds.includes(lesson.id);
+                        return <label key={lesson.id} className={`flex min-w-0 cursor-pointer items-start gap-2 rounded-lg border p-2.5 ${checked ? 'border-[#B7834B] bg-[#F3B76B]/10' : 'border-neutral-200 dark:border-white/10'}`}>
+                          <input type="checkbox" checked={checked} onChange={(event) => setLearningLessonIds((previous) => event.target.checked ? (previous.length < 30 ? [...previous, lesson.id] : previous) : previous.filter((id) => id !== lesson.id))} disabled={!checked && learningLessonIds.length >= 30} className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#172D29]" />
+                          <span className="min-w-0"><span className="block text-[11px] font-semibold text-[#172D29] dark:text-white">{lesson.title}</span><span className="mt-1 block text-[10px] text-neutral-500">{lesson.sections.length} slides · {lesson.estimatedMinutes} min · standalone</span></span>
+                        </label>;
+                      })}
+                    </div>
+                  </div>}
                   <p className="mt-3 text-[10px] leading-4 text-neutral-500">You can select up to 30 lessons across courses. Course selection links its lessons; slides remain grouped inside each lesson. Changes are saved with the quiz.</p>
                 </section>
                 <div className="mb-5 rounded-2xl border border-[#E7D6BE] bg-[#FFFCF6] p-4 dark:border-white/10 dark:bg-white/[0.03]">
