@@ -360,6 +360,31 @@ export const QuizDetailsView: React.FC = () => {
                 <>
                   {(() => {
                     const isHostOwnQuiz = Boolean(currentUser && quiz.creatorId === currentUser.uid);
+                    const registrationIsOpen = quiz.status === 'REGISTRATION_OPEN'
+                      && eligibility.msRemaining > 0
+                      && !rewardFundingPending
+                      && !rewardRegistrationUnavailable
+                      && !isHostOwnQuiz;
+                    // A signed-out visitor cannot register yet. Make sign-in the
+                    // single primary action rather than showing a disabled
+                    // registration action alongside a second sign-in button.
+                    if (!isFirebaseAuthenticated && registrationIsOpen && quiz.entryFeeMinor === 0) {
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setAuthModalOpen(true)}
+                            className="flex w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200"
+                          >
+                            Sign in to register
+                          </button>
+                          <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            Sign in with a verified account to register.
+                          </p>
+                        </>
+                      );
+                    }
                     return (
                       <button
                         type="button"
@@ -386,8 +411,8 @@ export const QuizDetailsView: React.FC = () => {
                             : rewardRegistrationUnavailable
                               ? 'Registration not open yet'
                               : quiz.entryFeeMinor === 0
-                            ? (registrationSubmitting ? 'Confirming Registration…' : 'Register for Free')
-                            : 'Paid Entry Coming Soon'}
+                                ? (registrationSubmitting ? 'Confirming Registration…' : 'Register for Free')
+                                : 'Paid Entry Coming Soon'}
                       </button>
                     );
                   })()}
@@ -398,15 +423,6 @@ export const QuizDetailsView: React.FC = () => {
                       <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                       {eligibility.reason}
                     </p>
-                  )}
-                  {!isFirebaseAuthenticated && (
-                    <button
-                      type="button"
-                      onClick={() => setAuthModalOpen(true)}
-                      className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-neutral-200 px-4 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-900"
-                    >
-                      Sign in to register
-                    </button>
                   )}
                 </>
               )}
