@@ -316,9 +316,9 @@ describe("quiz preparation lesson links", () => {
     assert.deepEqual(created.quiz.learningLessonIds, input.learningLessonIds);
   });
 
-  it("rejects unknown and duplicate lesson links", () => {
+  it("rejects malformed and duplicate lesson links before trusted publication lookup", () => {
     const unknown = validInput();
-    unknown.learningLessonIds = ["not-a-published-lesson"];
+    unknown.learningLessonIds = ["invalid/lesson/id"];
     const unknownResult = validateCreateQuizInput(unknown, "creator-1");
     assert.equal(unknownResult.ok, false);
     const duplicate = validInput();
