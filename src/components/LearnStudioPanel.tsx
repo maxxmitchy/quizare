@@ -52,38 +52,67 @@ export const LearnStudioPanel: React.FC = () => {
   const resetCourse = () => { setSelectedCourse(""); setCourseVersion(null); setCourseForm(blankCourse()); };
   const resetLesson = () => { setSelectedLesson(""); setLessonVersion(null); setLessonForm(blankLesson()); };
 
+  const coursePayload = () => ({ ...courseForm, outcomes: courseForm.outcomes.map((x) => x.trim()).filter(Boolean), modules: courseForm.modules.map((module) => ({ ...module, title: module.title.trim(), purpose: module.purpose.trim(), lessonIds: [...new Set(module.lessonIds)] })) });
+  const lessonPayload = () => ({ ...lessonForm, slides: lessonForm.slides.map((slide) => ({ ...slide, heading: slide.heading.trim(), body: slide.body.trim(), takeaways: slide.takeaways.map((x) => x.trim()).filter(Boolean) })) });
+  const persistCourseDraft = async () => {
+    const data = coursePayload();
+    if (selectedCourse && courseVersion !== null) {
+      const result = await updateStudioCourse(selectedCourse, courseVersion, data);
+      setCourseVersion(result.content.version);
+      return selectedCourse;
+    }
+    const result = await createStudioCourse(data);
+    setSelectedCourse(result.course.id); setCourseVersion(result.course.version);
+    return result.course.id;
+  };
+  const persistLessonDraft = async () => {
+    const data = lessonPayload();
+    if (selectedLesson && lessonVersion !== null) {
+      const result = await updateStudioLesson(selectedLesson, lessonVersion, data);
+      setLessonVersion(result.content.version);
+      return selectedLesson;
+    }
+    const result = await createStudioLesson(data);
+    setSelectedLesson(result.lesson.id); setLessonVersion(result.lesson.version);
+    return result.lesson.id;
+  };
+  const lessonReady = Boolean(lessonForm.title.trim() && lessonForm.summary.trim() && lessonForm.objective.trim() && lessonForm.slides.length && lessonForm.slides.every((slide) => slide.heading.trim() && (slide.body.trim() || slide.images.length)) && lessonForm.exercise.prompt.trim() && lessonForm.exercise.deliverable.trim());
+  const selectedModuleLessons = courseForm.modules.flatMap((module) => module.lessonIds).map((id) => lessons.find((lesson) => lesson.id === id)).filter((lesson): lesson is StudioLesson => Boolean(lesson));
+  const courseHasLessons = courseForm.modules.some((module) => module.lessonIds.length > 0);
+  const courseLessonsPublished = courseHasLessons && selectedModuleLessons.length === courseForm.modules.reduce((total, module) => total + module.lessonIds.length, 0) && selectedModuleLessons.every((lesson) => lesson.status === "PUBLISHED");
+  const courseReady = Boolean(courseForm.title.trim() && courseForm.summary.trim() && courseForm.audience.trim() && courseForm.outcomes.some((outcome) => outcome.trim()) && courseForm.modules.length && courseForm.modules.every((module) => module.title.trim() && module.purpose.trim() && module.lessonIds.length));
   const saveCourse = async () => {
     setBusy(true); setError(""); setMessage("");
-    try {
-      const data = { ...courseForm, outcomes: courseForm.outcomes.map((x) => x.trim()).filter(Boolean), modules: courseForm.modules };
-      if (selectedCourse && courseVersion !== null) await updateStudioCourse(selectedCourse, courseVersion, data);
-      else { const result = await createStudioCourse(data); setSelectedCourse(result.course.id); setCourseVersion(result.course.version); }
-      setMessage("Course draft saved to Firestore."); await refresh();
-    } catch (e) { setError(e instanceof Error ? e.message : "Unable to save course."); }
+    try { await persistCourseDraft(); setMessage("Course draft saved."); await refresh(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Unable to save course."); }
     finally { setBusy(false); }
   };
   const saveLesson = async () => {
     setBusy(true); setError(""); setMessage("");
-    try {
-      const data = { ...lessonForm, slides: lessonForm.slides.map((s) => ({ ...s, takeaways: s.takeaways.filter(Boolean) })) };
-      if (selectedLesson && lessonVersion !== null) await updateStudioLesson(selectedLesson, lessonVersion, data);
-      else { const result = await createStudioLesson(data); setSelectedLesson(result.lesson.id); setLessonVersion(result.lesson.version); }
-      setMessage("Lesson draft saved to Firestore."); await refresh();
-    } catch (e) { setError(e instanceof Error ? e.message : "Unable to save lesson."); }
+    try { await persistLessonDraft(); setMessage("Lesson draft saved."); await refresh(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Unable to save lesson."); }
     finally { setBusy(false); }
   };
   const publishLesson = async () => {
-    if (!selectedLesson) return;
+    if (!lessonReady || (selectedLessonDoc && selectedLessonDoc.status !== "DRAFT")) return;
     setBusy(true); setError(""); setMessage("");
-    try { await publishStudioLesson(selectedLesson); setMessage("Lesson published."); resetLesson(); await refresh(); }
-    catch (e) { setError(e instanceof Error ? e.message : "Unable to publish lesson."); }
+    try {
+      const id = await persistLessonDraft();
+      await publishStudioLesson(id);
+      setMessage("Lesson published successfully. It is now available to add to courses and quizzes.");
+      resetLesson(); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to publish lesson."); }
     finally { setBusy(false); }
   };
   const publishCourse = async () => {
-    if (!selectedCourse) return;
+    if (!courseReady || !courseLessonsPublished || (selectedCourseDoc && selectedCourseDoc.status !== "DRAFT")) return;
     setBusy(true); setError(""); setMessage("");
-    try { await publishStudioCourse(selectedCourse); setMessage("Course published."); resetCourse(); await refresh(); }
-    catch (e) { setError(e instanceof Error ? e.message : "Unable to publish course."); }
+    try {
+      const id = await persistCourseDraft();
+      await publishStudioCourse(id);
+      setMessage("Course published successfully.");
+      resetCourse(); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to publish course."); }
     finally { setBusy(false); }
   };
   const archive = async (kind: "courses" | "lessons", id: string) => {
@@ -134,10 +163,10 @@ export const LearnStudioPanel: React.FC = () => {
         {selectedCourseDoc?.status !== "DRAFT" && selectedCourseDoc && <p className="text-xs text-amber-700">Published or archived courses are immutable. Duplicate/version editing can be added without changing the published version.</p>}
         <div className="grid gap-3 sm:grid-cols-2"><label><span className={label}>Course title</span><input className={field} value={courseForm.title} onChange={(e) => setCourseForm((p) => ({...p,title:e.target.value}))}/></label><label><span className={label}>Audience</span><input className={field} value={courseForm.audience} onChange={(e) => setCourseForm((p) => ({...p,audience:e.target.value}))}/></label><label className="sm:col-span-2"><span className={label}>Summary</span><textarea rows={2} className={field} value={courseForm.summary} onChange={(e) => setCourseForm((p) => ({...p,summary:e.target.value}))}/></label><label><span className={label}>Level</span><select className={field} value={courseForm.level} onChange={(e) => setCourseForm((p) => ({...p,level:e.target.value as typeof p.level}))}><option value="introductory">Introductory</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label><span className={label}>Estimated minutes</span><input type="number" min={1} max={2000} className={field} value={courseForm.estimatedMinutes} onChange={(e) => setCourseForm((p) => ({...p,estimatedMinutes:Number(e.target.value)}))}/></label><label className="sm:col-span-2"><span className={label}>Learning outcomes (one per line)</span><textarea rows={3} className={field} value={courseForm.outcomes.join("\n")} onChange={(e) => setCourseForm((p) => ({...p,outcomes:e.target.value.split("\n")}))}/></label></div>
         <div className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-700"><div className="flex items-center justify-between gap-2"><div><p className="text-xs font-semibold">Course structure</p><p className="mt-1 text-[10px] text-neutral-500">Lessons are reusable: a lesson can belong to multiple courses or remain standalone.</p></div><button type="button" onClick={() => setCourseForm((p) => ({...p,modules:[...p.modules,{id:crypto.randomUUID(),title:"New module",purpose:"",lessonIds:[]}]}))} className="rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold dark:border-neutral-700">Add module</button></div>
-          {courseForm.modules.map((module, mi) => <div key={module.id ?? mi} className="mt-3 rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><input className={field} value={module.title} placeholder="Module title" onChange={(e) => setCourseForm((p) => ({...p,modules:p.modules.map((m,i)=>i===mi?{...m,title:e.target.value}:m)}))}/><input className={field+" mt-2"} value={module.purpose} placeholder="What this module covers" onChange={(e) => setCourseForm((p) => ({...p,modules:p.modules.map((m,i)=>i===mi?{...m,purpose:e.target.value}:m)}))}/><div className="mt-2 grid gap-1 sm:grid-cols-2">{lessons.filter((l)=>l.status==="PUBLISHED"||l.status==="DRAFT").map((lesson)=><label key={lesson.id} className="flex items-start gap-2 rounded-md p-1.5 text-[10px]"><input type="checkbox" checked={module.lessonIds.includes(lesson.id)} onChange={(e)=>setCourseForm((p)=>({...p,modules:p.modules.map((m,i)=>i===mi?{...m,lessonIds:e.target.checked?[...m.lessonIds,lesson.id]:m.lessonIds.filter((id)=>id!==lesson.id)}:m)}))}/><span>{lesson.title} <span className="text-neutral-400">({lesson.status})</span></span></label>)}</div><button type="button" onClick={()=>setCourseForm((p)=>({...p,modules:p.modules.filter((_,i)=>i!==mi)}))} className="mt-2 text-[10px] text-red-600">Remove module</button></div>)}
+          {courseForm.modules.map((module, mi) => <div key={module.id ?? mi} className="mt-3 rounded-lg bg-neutral-50 p-3 dark:bg-neutral-900"><input className={field} value={module.title} placeholder="Module title" onChange={(e) => setCourseForm((p) => ({...p,modules:p.modules.map((m,i)=>i===mi?{...m,title:e.target.value}:m)}))}/><input className={field+" mt-2"} value={module.purpose} placeholder="What this module covers" onChange={(e) => setCourseForm((p) => ({...p,modules:p.modules.map((m,i)=>i===mi?{...m,purpose:e.target.value}:m)}))}/><div className="mt-2 rounded-lg border border-dashed border-neutral-200 p-2 dark:border-neutral-700"><p className="mb-2 text-[10px] font-semibold text-neutral-600 dark:text-neutral-300">{module.lessonIds.length} lesson{module.lessonIds.length===1?"":"s"} selected in this module</p>{lessons.filter((l)=>l.status==="PUBLISHED"||l.status==="DRAFT").length ? <div className="grid gap-1 sm:grid-cols-2">{lessons.filter((l)=>l.status==="PUBLISHED"||l.status==="DRAFT").map((lesson)=><label key={lesson.id} className="flex min-w-0 items-start gap-2 rounded-md p-1.5 text-[10px]"><input type="checkbox" checked={module.lessonIds.includes(lesson.id)} onChange={(e)=>setCourseForm((p)=>({...p,modules:p.modules.map((m,i)=>i===mi?{...m,lessonIds:e.target.checked?[...new Set([...m.lessonIds,lesson.id])]:m.lessonIds.filter((id)=>id!==lesson.id)}:m)}))}/><span className="min-w-0">{lesson.title} <span className="text-neutral-400">({lesson.status})</span></span></label>)}</div> : <div className="text-[10px] leading-4 text-neutral-500">No lessons have been created yet. This module needs at least one published lesson before its course can be published. <button type="button" onClick={()=>{resetLesson();setMode("lessons");}} className="ml-1 font-semibold text-[#8A592A] underline dark:text-[#F3B76B]">Create your first lesson</button></div>}{module.lessonIds.length>0 && selectedModuleLessons.some((lesson)=>lesson.status!=="PUBLISHED") && <p className="mt-2 text-[10px] text-amber-700">Publish the selected draft lesson{selectedModuleLessons.filter((lesson)=>lesson.status!=="PUBLISHED").length===1?"":"s"} before publishing this course.</p>}</div><button type="button" onClick={()=>setCourseForm((p)=>({...p,modules:p.modules.filter((_,i)=>i!==mi)}))} className="mt-2 text-[10px] text-red-600">Remove module</button></div>)}
           {!courseForm.modules.length && <p className="mt-3 text-[11px] text-neutral-500">No modules yet. You can save the course as a draft, then add modules after creating lessons.</p>}
         </div>
-        <div className="flex flex-wrap justify-between gap-2"><button type="button" disabled={!selectedCourse || busy || selectedCourseDoc?.status !== "DRAFT"} onClick={()=>void archive("courses",selectedCourse)} className="rounded-lg border border-red-200 px-3 py-2 text-xs text-red-700 disabled:opacity-40"><Archive className="mr-1 inline h-3 w-3"/>Archive</button><div className="flex gap-2">{selectedCourseDoc && selectedCourseDoc.status !== "DRAFT" && <button type="button" disabled={busy} onClick={()=>void duplicateSelected("courses")} className="rounded-lg border px-3 py-2 text-xs font-semibold dark:border-neutral-700">Create draft copy</button>}<button type="button" disabled={busy || Boolean(selectedCourseDoc && selectedCourseDoc.status !== "DRAFT")} onClick={()=>void saveCourse()} className="rounded-lg border px-4 py-2 text-xs font-semibold dark:border-neutral-700"><Save className="mr-1 inline h-3 w-3"/>{busy?"Saving…":"Save draft"}</button><button type="button" disabled={busy||!selectedCourse||!courseForm.modules.some(m=>m.lessonIds.length)} onClick={()=>void publishCourse()} className="rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><Send className="mr-1 inline h-3 w-3"/>Publish</button></div></div>
+        <p className="text-[10px] leading-4 text-neutral-500">{!courseHasLessons ? "This course cannot be published yet: add at least one lesson to a module." : !courseLessonsPublished ? "Your selected lessons must all be published before this course can be published." : "All required lessons are published. Publishing will save your latest course structure automatically."}</p><div className="flex flex-wrap justify-between gap-2"><button type="button" disabled={!selectedCourse || busy || selectedCourseDoc?.status !== "DRAFT"} onClick={()=>void archive("courses",selectedCourse)} className="rounded-lg border border-red-200 px-3 py-2 text-xs text-red-700 disabled:opacity-40"><Archive className="mr-1 inline h-3 w-3"/>Archive</button><div className="flex gap-2">{selectedCourseDoc && selectedCourseDoc.status !== "DRAFT" && <button type="button" disabled={busy} onClick={()=>void duplicateSelected("courses")} className="rounded-lg border px-3 py-2 text-xs font-semibold dark:border-neutral-700">Create draft copy</button>}<button type="button" disabled={busy || Boolean(selectedCourseDoc && selectedCourseDoc.status !== "DRAFT")} onClick={()=>void saveCourse()} className="rounded-lg border px-4 py-2 text-xs font-semibold dark:border-neutral-700"><Save className="mr-1 inline h-3 w-3"/>{busy?"Saving…":"Save draft"}</button><button type="button" disabled={busy||!courseReady||!courseLessonsPublished||Boolean(selectedCourseDoc && selectedCourseDoc.status!=="DRAFT")} onClick={()=>void publishCourse()} className="rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><Send className="mr-1 inline h-3 w-3"/>Publish</button></div></div>
       </div> : <div className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:p-5">
         <div className="flex items-center gap-2"><Layers3 className="h-4 w-4 text-[#B7834B]"/><h3 className="text-sm font-semibold">{selectedLessonDoc ? "Edit lesson draft" : "Create a lesson"}</h3></div>
         <p className="text-[11px] leading-5 text-neutral-500">Lessons are independent content units. They can stand alone, appear in several courses, or be linked to quizzes without being assigned to a course.</p>
@@ -159,7 +188,7 @@ export const LearnStudioPanel: React.FC = () => {
           </article>)}
         </div>
         <div className="grid gap-3 sm:grid-cols-2"><label><span className={label}>Lesson exercise / prompt</span><textarea rows={3} className={field} value={lessonForm.exercise.prompt} onChange={(e)=>setLessonForm((p)=>({...p,exercise:{...p.exercise,prompt:e.target.value}}))}/></label><label><span className={label}>Expected deliverable</span><textarea rows={3} className={field} value={lessonForm.exercise.deliverable} onChange={(e)=>setLessonForm((p)=>({...p,exercise:{...p.exercise,deliverable:e.target.value}}))}/></label></div>
-        <div className="flex flex-wrap justify-between gap-2"><button type="button" disabled={!selectedLesson||busy||selectedLessonDoc?.status!=="DRAFT"} onClick={()=>void archive("lessons",selectedLesson)} className="rounded-lg border border-red-200 px-3 py-2 text-xs text-red-700 disabled:opacity-40"><Archive className="mr-1 inline h-3 w-3"/>Archive</button><div className="flex gap-2">{selectedLessonDoc && selectedLessonDoc.status !== "DRAFT" && <button type="button" disabled={busy} onClick={()=>void duplicateSelected("lessons")} className="rounded-lg border px-3 py-2 text-xs font-semibold dark:border-neutral-700">Create draft copy</button>}<button type="button" disabled={busy || Boolean(selectedLessonDoc && selectedLessonDoc.status !== "DRAFT")} onClick={()=>void saveLesson()} className="rounded-lg border px-4 py-2 text-xs font-semibold dark:border-neutral-700"><Save className="mr-1 inline h-3 w-3"/>{busy?"Saving…":"Save draft"}</button><button type="button" disabled={busy||!selectedLesson} onClick={()=>void publishLesson()} className="rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><Send className="mr-1 inline h-3 w-3"/>Publish</button></div></div>
+        <p className="text-[10px] leading-4 text-neutral-500">{!lessonReady ? "Complete the lesson title, summary, objective, slide heading and content, plus the exercise prompt and expected deliverable. You can publish directly; a separate Save draft step is not required." : "Lesson is ready to publish. Publishing will save your latest edits automatically."}</p><div className="flex flex-wrap justify-between gap-2"><button type="button" disabled={!selectedLesson||busy||selectedLessonDoc?.status!=="DRAFT"} onClick={()=>void archive("lessons",selectedLesson)} className="rounded-lg border border-red-200 px-3 py-2 text-xs text-red-700 disabled:opacity-40"><Archive className="mr-1 inline h-3 w-3"/>Archive</button><div className="flex gap-2">{selectedLessonDoc && selectedLessonDoc.status !== "DRAFT" && <button type="button" disabled={busy} onClick={()=>void duplicateSelected("lessons")} className="rounded-lg border px-3 py-2 text-xs font-semibold dark:border-neutral-700">Create draft copy</button>}<button type="button" disabled={busy || Boolean(selectedLessonDoc && selectedLessonDoc.status !== "DRAFT")} onClick={()=>void saveLesson()} className="rounded-lg border px-4 py-2 text-xs font-semibold dark:border-neutral-700"><Save className="mr-1 inline h-3 w-3"/>{busy?"Saving…":"Save draft"}</button><button type="button" disabled={busy||!lessonReady||Boolean(selectedLessonDoc && selectedLessonDoc.status!=="DRAFT")} onClick={()=>void publishLesson()} className="rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><Send className="mr-1 inline h-3 w-3"/>Publish</button></div></div>
       </div>}
     </div>
   </section>;
