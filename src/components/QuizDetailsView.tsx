@@ -202,19 +202,19 @@ export const QuizDetailsView: React.FC = () => {
 
         {/* Registration & Transparent Prize Pool Panel */}
         <aside className="min-w-0 space-y-5">
-          <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-[#111318] sm:p-5 space-y-4">
-            <div className="flex items-baseline justify-between border-b border-neutral-100 pb-4 dark:border-neutral-800">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-[#111318] sm:p-5 space-y-3">
+            <div className="flex items-start justify-between gap-3 border-b border-neutral-100 pb-3 dark:border-neutral-800">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400">Entry fee</span>
-                <p className="mt-1 font-display text-[26px] font-bold leading-none tracking-[-0.045em] text-neutral-950 dark:text-white tabular-nums sm:text-3xl">
+                <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Entry fee</span>
+                <p className="mt-1 font-display text-xl font-bold leading-tight tracking-[-0.04em] text-neutral-950 dark:text-white tabular-nums sm:text-2xl">
                   {quiz.entryFeeMinor === 0
                     ? 'Free Entry'
                     : formatMinorCurrency(quiz.entryFeeMinor, quiz.currency)}
                 </p>
               </div>
               <div className="text-right tabular-nums">
-                <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400">Participants</span>
-                <p className="mt-1 inline-flex w-full items-center justify-end gap-1.5 font-display text-xl font-bold leading-none tracking-[-0.035em] text-neutral-950 dark:text-white tabular-nums sm:text-2xl">
+                <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Participants</span>
+                <p className="mt-1 inline-flex w-full items-center justify-end gap-1.5 font-display text-lg font-bold leading-tight tracking-[-0.035em] text-neutral-950 dark:text-white tabular-nums sm:text-xl">
                   <Users className="h-4 w-4 text-neutral-400" />
                   {quiz.registeredCount}
                 </p>
@@ -222,9 +222,9 @@ export const QuizDetailsView: React.FC = () => {
             </div>
 
             {isRewardChallenge && quiz.rewardChallenge ? <>
-              <div className="rounded-xl bg-[#F3B76B]/15 px-3 py-3 dark:bg-[#F3B76B]/10">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-[#68451F] dark:text-[#F3B76B]">Full reward · one winner</p>
-                <strong className="mt-1 block font-display text-2xl text-[#172D29] dark:text-white">{formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)}</strong>
+              <div className="rounded-xl bg-[#F3B76B]/15 px-3 py-2.5 dark:bg-[#F3B76B]/10">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#68451F] dark:text-[#F3B76B] sm:text-[11px]">Full reward · one winner</p>
+                <strong className="mt-1 block font-display text-lg font-bold leading-tight tracking-[-0.03em] text-[#172D29] dark:text-white sm:text-xl">{formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)}</strong>
                 <p className="mt-1 text-[11px] text-neutral-600 dark:text-neutral-300">First eligible perfect score wins the entire reward, subject to integrity review.</p>
               </div>
               <div className="rounded-xl border border-neutral-200 px-3 py-3 dark:border-neutral-800">
@@ -234,12 +234,12 @@ export const QuizDetailsView: React.FC = () => {
               {rewardFundingPending && <p className="rounded-lg border border-[#D9C6AB] bg-[#FBF5EC] px-3 py-2.5 text-[11px] leading-5 text-[#704A27] dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">{quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Reward funding has not been verified. Registration and participation remain unavailable until the funding issue is resolved.' : 'This challenge is awaiting verified funding. Registration and participation are not yet available.'}</p>}
             </> : <>
               <div className="flex items-center justify-between rounded-xl bg-[#F3B76B]/15 px-3 py-2.5 dark:bg-[#F3B76B]/10">
-                <span className="text-xs font-semibold text-[#68451F] dark:text-[#F3B76B]">Prize pool</span>
-                <strong className="font-display text-lg text-[#172D29] dark:text-white">{formatMinorCurrency(netPoolMinor, quiz.currency)}</strong>
+                <span className="text-[11px] font-semibold text-[#68451F] dark:text-[#F3B76B] sm:text-xs">Prize pool</span>
+                <strong className="font-display text-base font-bold leading-tight tracking-[-0.02em] text-[#172D29] dark:text-white sm:text-lg">{formatMinorCurrency(netPoolMinor, quiz.currency)}</strong>
               </div>
               {quiz.entryFeeMinor > 0 && <p className="text-[11px] leading-4 text-amber-700 dark:text-amber-400">Illustrative only. Paid entry is not enabled; no payments are collected.</p>}
               <details className="border-t border-neutral-100 pt-3 dark:border-neutral-800">
-                <summary className="cursor-pointer text-xs font-bold text-neutral-500">Prize split & fee details</summary>
+                <summary className="cursor-pointer text-[11px] font-semibold text-neutral-500 sm:text-xs">Prize split &amp; fee details</summary>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[11px]">
                   <div className="rounded-lg bg-neutral-50 p-2 dark:bg-neutral-900"><span className="block text-neutral-400">1st</span><strong>{formatMinorCurrency(firstPrize, quiz.currency)}</strong></div>
                   <div className="rounded-lg bg-neutral-50 p-2 dark:bg-neutral-900"><span className="block text-neutral-400">2nd</span><strong>{formatMinorCurrency(secondPrize, quiz.currency)}</strong></div>
