@@ -394,7 +394,7 @@ test('creator and reviewer complete publishing while platform moderation remains
       expect(focusLoss.status(), await focusLoss.text()).toBe(204);
     }
     const firstQuestionPrompt = await participantSession.page.getByRole('heading', {
-      name: /Which option is the verified answer for this role acceptance journey\\?|Which question verifies automatic timeout handling\\?/,
+      name: /Which option is the verified answer for this role acceptance journey|Which question verifies automatic timeout handling/,
     }).innerText();
     // The trusted API randomizes question order. Select the fixture's correct
     // answer for whichever question actually appears first; the other question
@@ -416,7 +416,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     const attemptId = attempts.docs[0].id;
     const savedAnswers = await db.collection('quiz_answers').where('attemptId', '==', attemptId).get();
     expect(savedAnswers.size).toBe(2);
-    expect(savedAnswers.docs.some((doc) => doc.data().selectedOptionIndex === 1 && doc.data().timedOut === false)).toBe(true);
+    expect(savedAnswers.docs.some((doc) => doc.data().questionId === `role_question_${suffix}` && doc.data().selectedOptionIndex === 1 && doc.data().timedOut === false)).toBe(true);
     expect(savedAnswers.docs.some((doc) => doc.data().selectedOptionIndex === -1 && doc.data().timedOut === true)).toBe(true);
     const savedResult = await db.collection('quiz_results').doc(attemptId).get();
     expect(savedResult.exists).toBe(true);
