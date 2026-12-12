@@ -4,6 +4,7 @@ import { BRAND_CONFIG } from './config/brand';
 import { QuizareProvider, useQuizare } from './services/QuizareContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
+import { LearnStudioPanel } from './components/LearnStudioPanel';
 import { AuthModal } from './components/AuthModal';
 import { canAccessProtectedView } from './domain/view-access';
 const HomeView = React.lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
@@ -20,7 +21,7 @@ const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView'
 const QuizareShell: React.FC = () => {
   const { activeView, theme, toggleTheme, toastMessage, authReady, isFirebaseAuthenticated, currentUser, quizzes, registrations, selectedQuizId, setAuthModalOpen, navigate } = useQuizare();
 
-  const protectedViews = ['create', 'review', 'dashboard', 'profile', 'admin', 'live-arena'] as const;
+  const protectedViews = ['create', 'review', 'dashboard', 'profile', 'admin', 'learn-studio', 'live-arena'] as const;
   const isProtectedView = (protectedViews as readonly string[]).includes(activeView);
   const phoneCompletionRequired = authReady && isFirebaseAuthenticated && Boolean(currentUser) && !currentUser?.phoneNumber;
   const access = isProtectedView && authReady
@@ -105,6 +106,7 @@ const QuizareShell: React.FC = () => {
           {activeView === 'dashboard' && <DashboardView />}
           {activeView === 'profile' && <PlayerProfileView />}
           {activeView === 'admin' && <AdminConsoleView />}
+          {activeView === 'learn-studio' && <main className="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6 sm:py-8"><LearnStudioPanel /></main>}
             </>
           )}
         </div>
