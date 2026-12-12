@@ -66,11 +66,11 @@ const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> =
           <QuizArtwork quiz={quiz} />
           <div className="absolute inset-0 bg-gradient-to-t from-[#101D19]/65 via-transparent to-transparent" />
           <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-            <span className={'rounded-full px-2.5 py-1 type-eyebrow ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : open ? 'bg-[#F3B76B] text-[#172D29]' : 'bg-white/90 text-[#172D29]')}>{live ? 'Live now' : open ? 'Registration open' : rewardPending ? (quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Funding needs attention' : 'Reward funding pending') : rewardStatus === 'WINNER_PENDING_VERIFICATION' ? 'Winner verification' : rewardStatus === 'EXPIRED' ? 'No perfect score' : rewardStatus === 'REFUND_PENDING' ? 'Refund pending' : rewardStatus === 'REFUNDED' ? 'Reward refunded' : rewardStatus === 'AWARDED' ? 'Winner verified' : rewardStatus === 'PAID' ? 'Reward paid' : completed ? 'Results published' : 'Challenge details'}</span>
+            <span className={'status-pill ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : open ? 'bg-[#F3B76B] text-[#172D29]' : 'bg-white/90 text-[#172D29]')}>{live ? 'Live now' : open ? 'Registration open' : rewardPending ? (quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Funding needs attention' : 'Reward funding pending') : rewardStatus === 'WINNER_PENDING_VERIFICATION' ? 'Winner verification' : rewardStatus === 'EXPIRED' ? 'No perfect score' : rewardStatus === 'REFUND_PENDING' ? 'Refund pending' : rewardStatus === 'REFUNDED' ? 'Reward refunded' : rewardStatus === 'AWARDED' ? 'Winner verified' : rewardStatus === 'PAID' ? 'Reward paid' : completed ? 'Results published' : 'Challenge details'}</span>
             {quiz.visibility === 'PRIVATE' && <span className="inline-flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-[11px] font-bold text-white"><LockKeyhole className="h-3 w-3" />Invite only</span>}
           </div>
           <span className="absolute bottom-3 left-3 type-eyebrow text-white/85">{quiz.categoryName}</span>
-          {quiz.reviewerApproved && <span className="absolute bottom-3 right-3 rounded-full border border-white/25 bg-black/25 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white">Reviewed</span>}
+          {quiz.reviewerApproved && <span className="status-pill absolute bottom-3 right-3 border border-white/25 bg-black/25 text-white">Reviewed</span>}
         </div>
         <div className="p-4">
           <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-[#9A672F] dark:text-[#F3B76B]">
@@ -189,8 +189,8 @@ export const DiscoveryView: React.FC = () => {
             <div className="grid items-center gap-6 lg:grid-cols-[1fr_230px]">
               <div className="max-w-3xl">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={'inline-flex items-center rounded-full px-2.5 py-1 text-[9px] font-bold uppercase leading-none tracking-[0.12em] ' + (featured.status === 'LIVE' ? 'bg-[#FCE5E2] text-[#A9433B]' : 'bg-[#F3B76B] text-[#172D29]')}>{featured.status === 'LIVE' ? '● Live now' : 'Registration open'}</span>
-                  {featured.reviewerApproved && <span className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[9px] font-bold uppercase leading-none tracking-[0.12em] text-white/85">Reviewed challenge</span>}
+                  <span className={'status-pill ' + (featured.status === 'LIVE' ? 'bg-[#FCE5E2] text-[#A9433B]' : 'bg-[#F3B76B] text-[#172D29]')}>{featured.status === 'LIVE' ? '● Live now' : 'Registration open'}</span>
+                  {featured.reviewerApproved && <span className="status-pill border border-white/20 bg-white/10 text-white/85">Reviewed challenge</span>}
                   <span className="text-[10px] font-semibold text-white/55">Featured knowledge challenge</span>
                 </div>
                 <p className="mt-3 type-eyebrow text-[#F3B76B]">{featured.categoryName} · {featured.difficulty.toLowerCase()}</p>
