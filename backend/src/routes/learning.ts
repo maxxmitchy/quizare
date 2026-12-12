@@ -27,7 +27,13 @@ async function dynamicProgress(uid: string, lessonId: string) {
   const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId);
   const snapshot = await ref.get();
   const data = snapshot.data();
-  if (!snapshot.exists || data?.uid !== uid || data?.lessonId !== lessonId) return { progress: "not_started" as const, startedAtMs: null, completedAtMs: null, currentSlideIndex: 0 };
+  if (!snapshot.exists) {
+    const legacy = await adminDb.collection("upshift_learning_progress").doc(uid + "_" + lessonId).get();
+    const old = legacy.data();
+    if (legacy.exists && old?.uid === uid && old?.lessonId === lessonId && (old.status === "in_progress" || old.status === "completed")) return { progress: old.status, startedAtMs: old.startedAtMs ?? null, completedAtMs: old.completedAtMs ?? null, currentSlideIndex: Number.isSafeInteger(old.currentSlideIndex) ? old.currentSlideIndex : 0 };
+    return { progress: "not_started" as const, startedAtMs: null, completedAtMs: null, currentSlideIndex: 0 };
+  }
+  if (data?.uid !== uid || data?.lessonId !== lessonId) throw Object.assign(new Error("Learning progress is inconsistent."), { status: 503, code: "LEARN_PROGRESS_INCONSISTENT" });
   if (data.status !== "in_progress" && data.status !== "completed") throw Object.assign(new Error("Learning progress is inconsistent."), { status: 503, code: "LEARN_PROGRESS_INCONSISTENT" });
   return { progress: data.status, startedAtMs: data.startedAtMs ?? null, completedAtMs: data.completedAtMs ?? null, currentSlideIndex: Number.isSafeInteger(data.currentSlideIndex) ? data.currentSlideIndex : 0 };
 }
@@ -113,7 +119,8 @@ learningRouter.get("/catalog", async (req, res, next) => {
     const linkedLessonIds = new Set(courseDocs.docs.flatMap((doc) => (doc.data().modules ?? []).flatMap((module: { lessonIds: string[] }) => module.lessonIds)));
     const dynamicLessons = (await Promise.all(dynamicLessonDocs.docs.map((doc) => projectDynamicLesson(uid, doc.id)))).filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson));
     const standaloneLessons = dynamicLessons.filter((lesson) => !linkedLessonIds.has(lesson.id));
-    const courses = [...legacyCourses, ...dynamicCourses];
+    const dynamicCourseIds = new Set(courseDocs.docs.map((doc) => doc.id));
+    const courses = [...legacyCourses.filter((course) => !dynamicCourseIds.has(course.id)), ...dynamicCourses];
     return res.status(200).json({
       schemaVersion: CURRICULUM_SCHEMA_VERSION,
       courses,

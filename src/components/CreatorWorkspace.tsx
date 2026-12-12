@@ -84,7 +84,7 @@ export const CreatorWorkspace: React.FC = () => {
     Promise.all([fetchLearningCatalog(), fetchLearningPath()]).then(([catalog, path]) => {
       if (!active) return;
       setLearningCatalog(catalog);
-      setLearningLessons([...path.lessons, ...(catalog.lessons ?? []).filter((lesson) => !path.lessons.some((existing) => existing.id === lesson.id))]);
+      setLearningLessons([...(catalog.lessons ?? []), ...path.lessons.filter((lesson) => !(catalog.lessons ?? []).some((existing) => existing.id === lesson.id))]);
     }).catch((error: unknown) => {
       if (active) showToast(error instanceof Error ? error.message : 'The learning catalogue could not be loaded.', 'error');
     }).finally(() => { if (active) setLearningCatalogLoading(false); });
