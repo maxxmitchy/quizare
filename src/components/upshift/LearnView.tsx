@@ -439,12 +439,12 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
               <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
               {individualLessons.map((lesson) => (
                 <article key={lesson.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#111713]">
-                  <div className="p-5 sm:p-6">
-                    <span className="rounded-full bg-[#F5F0E8] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">Standalone lesson</span>
-                    <h2 className="mt-4 text-lg font-semibold text-[#172D29] dark:text-white">{lesson.title}</h2>
-                    <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{lesson.summary}</p>
-                    <p className="mt-4 text-xs text-neutral-500">{lesson.estimatedMinutes} min · {lesson.sections.length} slides</p>
-                    <button type="button" onClick={() => void openStandaloneLesson(lesson.id)} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Open lesson <ArrowRight className="h-4 w-4"/></button>
+                  <div className="p-3.5 sm:p-6">
+                    <span className="inline-flex rounded-full bg-[#F5F0E8] px-1.5 py-[2px] text-[7px] font-semibold uppercase leading-none tracking-[0.09em] text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B] sm:px-2 sm:py-0.5 sm:text-[9px]">Standalone lesson</span>
+                    <h2 className="mt-2.5 text-[13px] font-semibold leading-[1.3] tracking-tight text-[#172D29] dark:text-white sm:mt-4 sm:text-lg sm:leading-6">{lesson.title}</h2>
+                    <p className="mt-1.5 text-[10px] leading-[1.55] text-neutral-600 dark:text-neutral-400 sm:mt-2 sm:text-sm sm:leading-6">{lesson.summary}</p>
+                    <p className="mt-2.5 text-[9px] leading-4 text-neutral-500 dark:text-neutral-400 sm:mt-4 sm:text-xs">{lesson.estimatedMinutes} min · {lesson.sections.length} slides</p>
+                    <button type="button" onClick={() => void openStandaloneLesson(lesson.id)} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29] sm:mt-5 sm:min-h-11 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">Open lesson <ArrowRight className="h-3 w-3 sm:h-4 sm:w-4"/></button>
                   </div>
                 </article>
               ))}
