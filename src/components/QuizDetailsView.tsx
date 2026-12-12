@@ -206,35 +206,24 @@ export const QuizDetailsView: React.FC = () => {
             </dl>
           </details>
         </div>
-      <section aria-label="Preparation for this challenge" className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713] sm:p-6">
-        {((Array.isArray(quiz.learningCourseIds) && quiz.learningCourseIds.length > 0) || (Array.isArray(quiz.learningLessonIds) && quiz.learningLessonIds.length > 0)) ? (
-          <LearnSectionErrorBoundary key={quiz.id}>
-            <LearnView courseIds={quiz.learningCourseIds} lessonIds={quiz.learningLessonIds} title={`Prepare for ${quiz.title}`} description="Courses and lessons selected for this challenge." />
-          </LearnSectionErrorBoundary>
-        ) : (
-          <div className="flex items-start gap-3">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/15 text-[#8A592A] dark:text-[#F3B76B]"><BookOpen className="h-4 w-4" /></div>
-            <div><h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Prepare for this challenge</h2><p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">Preparation lessons are being curated for this challenge. Check back before quiz day.</p></div>
-          </div>
-        )}
-      </section>
       </div>
+
 
         {/* Registration & Transparent Prize Pool Panel */}
         <aside className="min-w-0 space-y-5">
           <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-[#111318] sm:p-5 space-y-4">
             <div className="flex items-baseline justify-between border-b border-neutral-100 pb-4 dark:border-neutral-800">
               <div>
-                <span className="text-xs text-neutral-500 dark:text-neutral-400">Entry fee</span>
-                <p className="font-display text-2xl font-semibold text-neutral-950 dark:text-white tabular-nums">
+                <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400">Entry fee</span>
+                <p className="mt-1 font-display text-[26px] font-bold leading-none tracking-[-0.045em] text-neutral-950 dark:text-white tabular-nums sm:text-3xl">
                   {quiz.entryFeeMinor === 0
                     ? 'Free Entry'
                     : formatMinorCurrency(quiz.entryFeeMinor, quiz.currency)}
                 </p>
               </div>
               <div className="text-right tabular-nums">
-                <span className="text-xs text-neutral-500 dark:text-neutral-400">Participants</span>
-                <p className="inline-flex items-center justify-end gap-1.5 font-display text-lg font-semibold text-neutral-950 dark:text-white w-full">
+                <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400">Participants</span>
+                <p className="mt-1 inline-flex w-full items-center justify-end gap-1.5 font-display text-xl font-bold leading-none tracking-[-0.035em] text-neutral-950 dark:text-white tabular-nums sm:text-2xl">
                   <Users className="h-4 w-4 text-neutral-400" />
                   {quiz.registeredCount}
                 </p>
@@ -349,7 +338,7 @@ export const QuizDetailsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('results', quiz.id)}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-neutral-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200"
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-[#23443D] dark:bg-[#F3B76B] dark:text-[#172D29] dark:hover:bg-[#F6C98F]"
                 >
                   <Trophy className="h-4 w-4" />
                   View verified results
@@ -469,6 +458,18 @@ export const QuizDetailsView: React.FC = () => {
           </div>
 
         </aside>
+      <section aria-label="Preparation for this challenge" className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713] sm:p-6">
+        {((Array.isArray(quiz.learningCourseIds) && quiz.learningCourseIds.length > 0) || (Array.isArray(quiz.learningLessonIds) && quiz.learningLessonIds.length > 0)) ? (
+          <LearnSectionErrorBoundary key={quiz.id}>
+            <LearnView courseIds={quiz.learningCourseIds} lessonIds={quiz.learningLessonIds} title={`Prepare for ${quiz.title}`} description="Courses and lessons selected for this challenge." embedded />
+          </LearnSectionErrorBoundary>
+        ) : (
+          <div className="flex items-start gap-3">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/15 text-[#8A592A] dark:text-[#F3B76B]"><BookOpen className="h-4 w-4" /></div>
+            <div><h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Prepare for this challenge</h2><p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">Preparation lessons are being curated for this challenge. Check back before quiz day.</p></div>
+          </div>
+        )}
+      </section>
       </section>
 
 
