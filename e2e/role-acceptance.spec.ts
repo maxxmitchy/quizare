@@ -386,13 +386,6 @@ test('creator and reviewer complete publishing while platform moderation remains
       .where('quizId', '==', quizIdHolder.value).where('userId', '==', participant.uid).get();
     expect(activeAttempt.size).toBe(1);
     const activeAttemptId = activeAttempt.docs[0].id;
-    const participantToken = await signInForApi(participant);
-    for (let index = 0; index < 3; index += 1) {
-      const focusLoss = await request.post(`/v1/attempts/${activeAttemptId}/focus-loss`, {
-        headers: { Authorization: `Bearer ${participantToken}` },
-      });
-      expect(focusLoss.status(), await focusLoss.text()).toBe(204);
-    }
     const firstQuestionPrompt = await participantSession.page.getByRole('heading', {
       name: /Which option is the verified answer for this role acceptance journey|Which question verifies automatic timeout handling/,
     }).innerText();
@@ -408,6 +401,18 @@ test('creator and reviewer complete publishing while platform moderation remains
       : `role_question_${suffix}`;
     const firstQuestionCorrectOptionIndex = firstQuestionIsTimeoutFixture ? 2 : 1;
     await participantSession.page.getByRole('button', { name: firstQuestionCorrectOption, exact: true }).click();
+
+    // Record the three authenticated focus-loss signals while the second
+    // question is active. Doing this before the first answer would consume
+    // its server-authoritative timer while the test performs API setup.
+    const participantToken = await signInForApi(participant);
+    for (let index = 0; index < 3; index += 1) {
+      const focusLoss = await request.post(`/v1/attempts/${activeAttemptId}/focus-loss`, {
+        headers: { Authorization: `Bearer ${participantToken}` },
+      });
+      expect(focusLoss.status(), await focusLoss.text()).toBe(204);
+    }
+
     // The second question has a hard 30-second server timer. On slower tablet
     // runs it can time out before Playwright paints its heading, so assert the
     // durable timeout record after the arena reaches its completed state.
