@@ -260,11 +260,12 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 - Public discovery now uses a trusted API with bounded page sizes, stable document cursors, server-side search/category/difficulty/status filters, and a separate featured-challenge lookup.
 - Public challenge deep links resolve independently of the first feed page. Private previews require a verified member and a valid invitation; participant responses do not include question sets or answer keys.
 - Emulator acceptance covers anonymous discovery, cursor continuity, filter correctness, private metadata protection, host/suspended/unverified restrictions, invalid invitations, expired deadlines, paid-entry disablement, duplicate registration and exactly-once registration counts.
-- The Quality Gate passed on `4f34249` (run `49173488254`). The full CI non-browser job also passed on the same commit; the browser job is still running and the three known reviewer-navigation failures remain user-deferred.
+- The Quality Gate passed on `4f34249` (run `49173488254`). The user confirmed the production discovery failure was resolved by deploying the committed Firestore indexes with `firebase deploy --only firestore:indexes --project quizare-prod`. Index configuration changes must be accompanied by an explicit production index-deployment step; a successful application build does not deploy indexes.
+
 
 ### Phase 4 — Live arena and attempt reliability
 
-**Status:** NEXT — begin after this Phase 3 handoff.
+**Status:** IN PROGRESS — first reliability slice merged directly into `main` as `1170cb7`. Quality Gate passed on this commit; full CI is running.
 
 **Scope**
 - Start/resume, server question delivery, timer synchronization, answer submission, timeout, completion, exit confirmation and network recovery.
@@ -278,6 +279,13 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 - Focus-loss remains advisory evidence, never an automatic ban.
 - Browser journeys cover normal completion, timeout, reload, offline/reconnect and explicit exit.
 - Measure p50/p95 API latency and Firestore reads per attempt under representative test load.
+
+**Implementation evidence**
+- Added authenticated owner-only recovery for submitted attempts whose result-scoring transaction did not complete, and made finalization idempotent without overwriting an existing reviewed/finalized result or double-counting member progression.
+- Participant resume and uncertain answer-response recovery now retry submitted-attempt finalization.
+- Client clock offset uses request midpoint estimation; stale overlapping question fetches are ignored; network reconnection retries the current server-authoritative question state.
+- Emulator coverage now checks concurrent starts converge on one deterministic attempt, repeated finalization preserves results and counters, and other members cannot finalize an attempt.
+- Commit `1170cb7`: Quality Gate passed (run `49179977747`); full CI run `49179977706` is still running. The three known reviewer-navigation Playwright failures remain deferred by owner instruction.
 
 ### Phase 5 — Results, FairPlay, disputes and appeals
 
