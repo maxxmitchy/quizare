@@ -45,6 +45,7 @@ async function createActor(label: string, roles: string[] = []): Promise<Actor> 
   const user = await adminAuth.createUser({ email, password, emailVerified: true, displayName: label });
   createdUids.push(user.uid);
   await adminAuth.setCustomUserClaims(user.uid, { roles, admin: roles.includes("ADMIN") });
+  await adminDb.collection("role_assignments").doc(user.uid).set({ uid: user.uid, roles });
   await adminDb.collection("users").doc(user.uid).set({
     uid: user.uid,
     displayName: label,
@@ -122,6 +123,7 @@ async function cleanup(): Promise<void> {
   }
   await Promise.all(createdUids.map(async (uid) => {
     await adminDb.collection("users").doc(uid).delete().catch(() => {});
+    await adminDb.collection("role_assignments").doc(uid).delete().catch(() => {});
     await adminAuth.deleteUser(uid).catch(() => {});
   }));
 }
@@ -130,7 +132,7 @@ after(async () => { await cleanup(); });
 
 test("complete free competition lifecycle is trusted, role-separated and publishes verified results", async () => {
   const creator = await createActor("lifecycle_creator");
-  const reviewer = await createActor("lifecycle_reviewer");
+  const reviewer = await createActor("lifecycle_reviewer", ["REVIEWER"]);
   const moderator = await createActor("lifecycle_moderator", ["MODERATOR"]);
   const participant = await createActor("lifecycle_participant");
   const secondParticipant = await createActor("lifecycle_second_participant");
@@ -213,14 +215,35 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "SUBMITTED_FOR_REVIEW");
 
   const creatorCannotReviewOwnQuiz = await request(app).post(`/v1/quizzes/${quizId}/review`)
-    .set(auth(creator)).send({ decision: "APPROVED", note: "Creator must not review this quiz." });
+    .set(auth(creator)).send({ decision: "APPROVED", note: "Creator must not review this quiz.", expectedRevision: 3 });
   assert.equal(creatorCannotReviewOwnQuiz.status, 403);
+
+  const staleReview = await request(app).post(`/v1/quizzes/${quizId}/review`).set(auth(reviewer)).send({
+    decision: "APPROVED",
+    note: "This decision was opened against an outdated question set.",
+    expectedRevision: 2,
+  });
+  assert.equal(staleReview.status, 409);
+  assert.equal(staleReview.body.error.code, "QUESTION_SET_REVISION_CONFLICT");
+  assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "SUBMITTED_FOR_REVIEW");
+
+  const invalidFlagReview = await request(app).post(`/v1/quizzes/${quizId}/review`).set(auth(reviewer)).send({
+    decision: "CHANGES_REQUESTED",
+    note: "A flag outside the submitted question set must be rejected.",
+    expectedRevision: 3,
+    flags: [{ questionId: "not_in_this_revision", reason: "Invalid reference." }],
+  });
+  assert.equal(invalidFlagReview.status, 400);
+  assert.equal(invalidFlagReview.body.error.code, "INVALID_REVIEW_FLAGS");
+  assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "SUBMITTED_FOR_REVIEW");
 
   const reviewed = await request(app).post(`/v1/quizzes/${quizId}/review`).set(auth(reviewer)).send({
     decision: "APPROVED",
     note: "Question accuracy, answer key and source reference verified.",
+    expectedRevision: 3,
   });
   assert.equal(reviewed.status, 200);
+  assert.equal((await adminDb.collection("quiz_reviews").doc(quizId).get()).data()?.questionSetRevision, 3);
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "REGISTRATION_OPEN");
 
   const legacySecondApproval = await request(app).post(`/v1/quizzes/${quizId}/moderation`)
