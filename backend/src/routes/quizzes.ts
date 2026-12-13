@@ -758,7 +758,13 @@ quizzesRouter.get("/:quizId", asyncRoute(async (req, res) => {
   if (!snapshot.exists) return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
   const quiz = quizFromDoc(snapshot.data()!);
   if (quiz.visibility === "PRIVATE" && ![quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(user.uid) && !user.isAdmin && !user.isModerator) {
-    return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
+    const inviteCode = typeof req.query.inviteCode === "string" ? req.query.inviteCode.trim().toUpperCase() : "";
+    const invitation = inviteCode
+      ? await adminDb.collection("quiz_invitations").doc(snapshot.id).get()
+      : null;
+    if (!inviteCode || !invitation?.exists || invitation.data()?.inviteCode !== inviteCode) {
+      return fail(res, 404, "QUIZ_NOT_FOUND", "Quiz not found.");
+    }
   }
   const currentQuestionIds = activeQuestionDocumentIds(quiz);
   const canReadQuestionSet = [quiz.creatorId, quiz.reviewerId].includes(user.uid) || user.isAdmin;

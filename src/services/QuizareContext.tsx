@@ -31,7 +31,7 @@ import type {
   UserProfile,
   UserRole,
 } from '../types/domain';
-import { ApiRequestError, createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchPublicChallenge, fetchPublicChallenges, fetchVerifiedLeaderboard, registerForCompetition, submitPlatformModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
+import { ApiRequestError, createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchPrivateChallenge, fetchPublicChallenge, fetchPublicChallenges, fetchVerifiedLeaderboard, registerForCompetition, submitPlatformModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
 
 export type AppView =
   | 'home'
@@ -76,6 +76,7 @@ interface QuizareContextValue {
   loadMorePublicQuizzes: (filters?: import('./quizareApi').PublicChallengeFilters) => Promise<void>;
   searchPublicQuizzes: (filters?: import('./quizareApi').PublicChallengeFilters) => Promise<void>;
   loadPublicChallenge: (quizId: string) => Promise<Quiz>;
+  loadPrivateChallenge: (quizId: string, inviteCode: string) => Promise<Quiz>;
   questionsByQuiz: Record<string, QuizQuestionPublic[]>;
   registrations: QuizRegistration[];
   transactions: PaymentTransaction[];
@@ -378,6 +379,16 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const loadPublicChallenge = useCallback(async (quizId: string) => {
     const quiz = await fetchPublicChallenge(quizId);
+    setQuizzes((previous) => {
+      const merged = new Map((Array.isArray(previous) ? previous : []).map((item) => [item.id, item]));
+      merged.set(quiz.id, quiz);
+      return Array.from(merged.values());
+    });
+    return quiz;
+  }, []);
+
+  const loadPrivateChallenge = useCallback(async (quizId: string, inviteCode: string) => {
+    const quiz = await fetchPrivateChallenge(quizId, inviteCode);
     setQuizzes((previous) => {
       const merged = new Map((Array.isArray(previous) ? previous : []).map((item) => [item.id, item]));
       merged.set(quiz.id, quiz);
@@ -828,6 +839,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         loadMorePublicQuizzes,
         searchPublicQuizzes,
         loadPublicChallenge,
+        loadPrivateChallenge,
         questionsByQuiz,
         registrations,
         transactions,

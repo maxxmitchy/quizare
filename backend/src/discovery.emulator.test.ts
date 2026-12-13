@@ -5,8 +5,8 @@ import request from "supertest";
 import { adminDb } from "./firebase.js";
 import { createApp } from "./app.js";
 
-if (!process.env.FIRESTORE_EMULATOR_HOST) {
-  throw new Error("Firestore emulator is required. Run through npm run test:authz.");
+if (!process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error("Auth and Firestore emulators are required. Run through npm run test:authz.");
 }
 
 const app = createApp();

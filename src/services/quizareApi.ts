@@ -68,6 +68,13 @@ export async function fetchPublicChallenge(quizId: string): Promise<Quiz> {
   return response.quiz;
 }
 
+export async function fetchPrivateChallenge(quizId: string, inviteCode: string): Promise<Quiz> {
+  const response = await apiRequest<{ quiz: Quiz }>(
+    `/v1/quizzes/${encodeURIComponent(quizId)}?inviteCode=${encodeURIComponent(inviteCode.trim().toUpperCase())}`
+  );
+  return response.quiz;
+}
+
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const user = auth.currentUser;
   if (!user) throw new Error("Sign in with a QUIZARE account to continue.");

@@ -39,6 +39,7 @@ export const QuizDetailsView: React.FC = () => {
     quizzes,
     quizDiscoveryStatus,
     loadPublicChallenge,
+    loadPrivateChallenge,
     registrations,
     currentUser,
     isFirebaseAuthenticated,
@@ -51,6 +52,7 @@ export const QuizDetailsView: React.FC = () => {
   const [inviteCodeInput, setInviteCodeInput] = useState('');
   const [registrationSubmitting, setRegistrationSubmitting] = useState(false);
   const [detailLookupStatus, setDetailLookupStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [privatePreviewError, setPrivatePreviewError] = useState('');
 
   const quiz = selectedQuizId ? quizzes.find((q) => q.id === selectedQuizId) : quizzes[0];
   useEffect(() => {
@@ -66,6 +68,22 @@ export const QuizDetailsView: React.FC = () => {
     return () => { active = false; };
   }, [selectedQuizId, Boolean(quiz), loadPublicChallenge]);
 
+  const handlePrivateChallengePreview = async () => {
+    if (!selectedQuizId || !inviteCodeInput.trim() || !isFirebaseAuthenticated) {
+      if (!isFirebaseAuthenticated) setAuthModalOpen(true);
+      return;
+    }
+    setDetailLookupStatus('loading');
+    setPrivatePreviewError('');
+    try {
+      await loadPrivateChallenge(selectedQuizId, inviteCodeInput);
+      setDetailLookupStatus('idle');
+    } catch (error) {
+      setDetailLookupStatus('error');
+      setPrivatePreviewError(error instanceof Error ? error.message : 'The invitation could not be verified.');
+    }
+  };
+
   if (!quiz && (quizDiscoveryStatus === 'loading' || detailLookupStatus === 'loading')) return <QuizDetailsSkeleton />;
 
   if (!quiz) return (
@@ -80,6 +98,22 @@ export const QuizDetailsView: React.FC = () => {
           ? 'The challenge catalogue could not be loaded. Check your connection and try again.'
           : 'This link does not match a challenge available in the current environment. It may have been removed or may belong to another environment.'}
       </p>
+      {selectedQuizId && (
+        <div className="mt-6 w-full max-w-sm rounded-2xl border border-neutral-200 bg-white p-4 text-left dark:border-white/10 dark:bg-[#111713]">
+          <p className="text-xs font-semibold text-[#172D29] dark:text-white">Have a private invitation?</p>
+          <p className="mt-1 text-[11px] leading-5 text-neutral-500 dark:text-neutral-400">Sign in and enter the invitation code to securely preview this challenge.</p>
+          {isFirebaseAuthenticated ? (
+            <form onSubmit={(event) => { event.preventDefault(); void handlePrivateChallengePreview(); }} className="mt-3 space-y-2">
+              <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-300" htmlFor="private-challenge-invite-code">Invitation code</label>
+              <input id="private-challenge-invite-code" value={inviteCodeInput} onChange={(event) => { setInviteCodeInput(event.target.value.toUpperCase()); setPrivatePreviewError(''); }} autoComplete="off" className="h-11 w-full rounded-xl border border-neutral-200 bg-transparent px-3 text-xs outline-none focus:border-[#B7834B] dark:border-white/15" placeholder="Enter your invitation code" />
+              {privatePreviewError && <p role="alert" className="text-[11px] text-red-600 dark:text-red-400">{privatePreviewError}</p>}
+              <button type="submit" disabled={!inviteCodeInput.trim() || detailLookupStatus === 'loading'} className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-[#172D29] px-4 text-xs font-bold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{detailLookupStatus === 'loading' ? 'Verifying invitation…' : 'Preview private challenge'}</button>
+            </form>
+          ) : (
+            <button type="button" onClick={() => setAuthModalOpen(true)} className="mt-3 h-10 w-full rounded-xl bg-[#172D29] px-4 text-xs font-bold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in to continue</button>
+          )}
+        </div>
+      )}
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <button type="button" onClick={() => navigate('discover')} className="rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Browse challenges</button>
         <button type="button" onClick={() => window.location.reload()} className="rounded-xl border border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">Reload catalogue</button>
