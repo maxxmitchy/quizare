@@ -151,16 +151,23 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
   let reviewerProfile: FirebaseFirestore.DocumentData | undefined;
   let categoryData: FirebaseFirestore.DocumentData | undefined;
   try {
-    const [creatorSnapshot, reviewerSnapshot, categorySnapshot, reviewerAuth] = await Promise.all([
+    const [creatorSnapshot, reviewerSnapshot, categorySnapshot, reviewerAuth, reviewerRoleAssignment] = await Promise.all([
       adminDb.collection("users").doc(user.uid).get(),
       adminDb.collection("users").doc(input.reviewerId).get(),
       adminDb.collection("categories").doc(input.categoryId).get(),
       adminAuth.getUser(input.reviewerId),
+      adminDb.collection("role_assignments").doc(input.reviewerId).get(),
     ]);
     if (!creatorSnapshot.exists) return fail(res, 422, "CREATOR_PROFILE_MISSING", "Complete your QUIZARE profile before creating a competition.");
     if (creatorSnapshot.data()?.suspended === true) return fail(res, 403, "ACCOUNT_SUSPENDED", "Suspended accounts cannot create competitions.");
     if (!reviewerSnapshot.exists) return fail(res, 422, "REVIEWER_NOT_FOUND", "The independent reviewer must be a registered QUIZARE member.");
-    if (reviewerAuth.disabled || !reviewerAuth.emailVerified) return fail(res, 422, "REVIEWER_NOT_ELIGIBLE", "The reviewer account must be active and email-verified.");
+    const assignedRoles = reviewerRoleAssignment.data()?.roles;
+    const authRoles = reviewerAuth.customClaims?.roles;
+    if (reviewerAuth.disabled || !reviewerAuth.emailVerified
+      || !Array.isArray(assignedRoles) || !assignedRoles.includes("REVIEWER")
+      || !Array.isArray(authRoles) || !authRoles.includes("REVIEWER")) {
+      return fail(res, 422, "REVIEWER_NOT_ELIGIBLE", "Choose an active, email-verified member with the platform REVIEWER role.");
+    }
     reviewerProfile = reviewerSnapshot.data();
     if (reviewerProfile?.suspended === true) return fail(res, 422, "REVIEWER_SUSPENDED", "Suspended members cannot be appointed as reviewers.");
     if (!categorySnapshot.exists || categorySnapshot.data()?.moderationStatus !== "APPROVED") return fail(res, 422, "CATEGORY_NOT_APPROVED", "Choose an approved category before saving this quiz.");
@@ -197,7 +204,7 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
   if (input.submitImmediately) {
     batch.create(adminDb.collection("quiz_reviews").doc(quiz.id), {
       id: quiz.id, quizId: quiz.id, reviewerId: input.reviewerId,
-      decision: "IN_PROGRESS", summaryNote: "", updatedAt: FieldValue.serverTimestamp(),
+      decision: "IN_PROGRESS", summaryNote: "", questionSetRevision: 1, updatedAt: FieldValue.serverTimestamp(),
     });
   }
   await batch.commit();
@@ -819,7 +826,7 @@ quizzesRouter.post("/:quizId/submit", asyncRoute(async (req, res) => {
     tx.update(ref, { status: "SUBMITTED_FOR_REVIEW", ...(quiz.challengeType === "REWARD" ? { "rewardChallenge.status": "AWAITING_REVIEW" } : {}), updatedAt: FieldValue.serverTimestamp(), updatedAtMs: Date.now() });
     tx.set(adminDb.collection("quiz_reviews").doc(ref.id), {
       id: ref.id, quizId: ref.id, reviewerId: quiz.reviewerId,
-      decision: "IN_PROGRESS", summaryNote: "", updatedAt: FieldValue.serverTimestamp(),
+      decision: "IN_PROGRESS", summaryNote: "", questionSetRevision: Number(quiz.questionSetRevision ?? 1), updatedAt: FieldValue.serverTimestamp(),
     });
     tx.create(adminDb.collection("audit_logs").doc(), {
       actorId: user.uid, actorName: user.displayName, action: "QUIZ_SUBMITTED_FOR_REVIEW",
@@ -833,16 +840,35 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before reviewing a competition.");
   const decision = req.body?.decision as ReviewDecision;
+  const expectedRevision = req.body?.expectedRevision;
   const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
   const flags = Array.isArray(req.body?.flags) ? req.body.flags.slice(0, 200).filter((flag: unknown) => typeof flag === "object" && flag !== null && typeof (flag as Record<string, unknown>).questionId === "string" && typeof (flag as Record<string, unknown>).reason === "string").map((flag: Record<string, unknown>) => ({ questionId: String(flag.questionId).slice(0, 128), flaggedBy: user.uid, reason: String(flag.reason).slice(0, 500), ...(typeof flag.suggestedEdit === "string" ? { suggestedEdit: flag.suggestedEdit.slice(0, 500) } : {}), resolved: flag.resolved === true })) : [];
   if (!["APPROVED", "CHANGES_REQUESTED"].includes(decision)) return fail(res, 400, "INVALID_REVIEW_DECISION", "Choose APPROVED or CHANGES_REQUESTED.");
+  if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return fail(res, 400, "INVALID_REVIEW_REVISION", "Reload the assigned question set before submitting a review decision.");
   if (!note && decision === "CHANGES_REQUESTED") return fail(res, 400, "REVIEW_NOTE_REQUIRED", "Explain the changes required.");
   const ref = adminDb.collection("quizzes").doc(String(req.params.quizId ?? ""));
+  const reviewRef = adminDb.collection("quiz_reviews").doc(ref.id);
   await adminDb.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
     const quiz = snap.data()!;
-    if (!canReviewQuiz(quiz.status, quiz.reviewerId, user.uid)) throw Object.assign(new Error("Only the appointed independent reviewer can review this quiz."), { status: 403, code: "REVIEW_FORBIDDEN" });
+    if (!canReviewQuiz(quiz.status, quiz.reviewerId, user.uid)) throw Object.assign(new Error("Only the assigned independent reviewer can review this question set."), { status: 403, code: "REVIEW_FORBIDDEN" });
+    const liveRevision = Number(quiz.questionSetRevision ?? 1);
+    if (expectedRevision !== liveRevision) {
+      throw Object.assign(new Error("The question set changed after it was opened. Reload the latest revision before deciding."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
+    }
+    const reviewSnapshot = await tx.get(reviewRef);
+    const recordedRevision = Number(reviewSnapshot.data()?.questionSetRevision ?? liveRevision);
+    if (recordedRevision !== liveRevision) {
+      throw Object.assign(new Error("The assigned review is for an older question-set revision. Reload the latest submission."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
+    }
+    if (flags.length) {
+      const activeIds = activeQuestionDocumentIds(quiz);
+      const availableIds = activeIds ?? new Set((await tx.get(ref.collection("questions"))).docs.map((question) => question.id));
+      if (flags.some((flag) => !availableIds.has(flag.questionId))) {
+        throw Object.assign(new Error("A review flag references a question outside the current submitted revision."), { status: 400, code: "INVALID_REVIEW_FLAGS" });
+      }
+    }
     const nowMs = Date.now();
     const transition = resolveQuizReviewTransition({
       decision, challengeType: quiz.challengeType,
@@ -859,11 +885,12 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
     });
     tx.set(adminDb.collection("quiz_reviews").doc(ref.id), {
       id: ref.id, quizId: ref.id, reviewerId: user.uid, decision,
-      summaryNote: note, updatedAt: FieldValue.serverTimestamp(),
+      summaryNote: note, questionSetRevision: liveRevision, updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
     tx.create(adminDb.collection("audit_logs").doc(), {
       actorId: user.uid, actorName: user.displayName, action: `REVIEW_${decision}`,
-      targetId: ref.id, summary: note || `Reviewer decision: ${decision}.`, createdAt: FieldValue.serverTimestamp(),
+      targetId: ref.id, questionSetRevision: liveRevision,
+      summary: note || `Reviewer decision: ${decision}.`, createdAt: FieldValue.serverTimestamp(),
     });
   });
   return res.json({ message: `Review decision recorded: ${decision}.` });

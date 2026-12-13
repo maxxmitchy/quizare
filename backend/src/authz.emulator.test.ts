@@ -49,6 +49,7 @@ async function createActor(label: string, roles: string[] = [], extraClaims: Rec
     roles,
     admin: roles.includes("ADMIN"),
   });
+  await adminDb.collection("role_assignments").doc(user.uid).set({ uid: user.uid, roles });
   await adminDb.collection("users").doc(user.uid).set({
     uid: user.uid, displayName: label, handle: `${label.toLowerCase()}_${suffix}`,
     bio: "", quizzesPlayed: 0, quizzesWon: 0, suspended: false,
@@ -253,6 +254,11 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const secondAdmin = await createActor("secondadministrator", ["ADMIN"]);
   const assignedReviewer = await createActor("assignedreviewer");
   const assignedModerator = await createActor("assignedmoderator");
+  const eligibleReviewerDirectory = await request(app).get("/v1/users/eligible").set(auth(participant));
+  assert.equal(eligibleReviewerDirectory.status, 200);
+  assert.ok(eligibleReviewerDirectory.body.users.some((member: { uid: string }) => member.uid === reviewer.uid));
+  assert.equal(eligibleReviewerDirectory.body.users.some((member: { uid: string }) => member.uid === assignedReviewer.uid), false);
+  assert.equal(eligibleReviewerDirectory.body.users.some((member: { uid: string }) => member.uid === participant.uid), false);
   const target = await createActor("targetmember", ["LEGACY"], { betaTester: true });
 
   // A profile can outlive its Auth account after interrupted cleanup or account repair.

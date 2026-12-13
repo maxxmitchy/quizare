@@ -122,6 +122,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     // This actor is also the independent canonical-question reviewer; grant the
     // platform REVIEWER claim before its browser session is created.
     await adminAuth.setCustomUserClaims(reviewer.uid, { roles: ['REVIEWER'], admin: false });
+    await db.collection('role_assignments').doc(reviewer.uid).set({ uid: reviewer.uid, roles: ['REVIEWER'] });
     const moderator = await createActor(adminAuth, db, suffix, 'RoleModerator');
     // Moderator actions are authorised exclusively by trusted Firebase claims.
     await adminAuth.setCustomUserClaims(moderator.uid, { roles: ['MODERATOR'], admin: false });
@@ -332,13 +333,23 @@ test('creator and reviewer complete publishing while platform moderation remains
     });
     expect(reviewerWorkspaceResponse.status(), await reviewerWorkspaceResponse.text()).toBe(200);
     const reviewerWorkspace = await reviewerWorkspaceResponse.json() as {
-      quizzes?: Array<{ id: string; status: string; reviewerId: string }>;
+      quizzes?: Array<{ id: string; status: string; reviewerId: string; questionSetRevision?: number }>;
     };
     expect(reviewerWorkspace.quizzes?.find((quiz) => quiz.id === quizIdHolder.value)).toMatchObject({
       id: quizIdHolder.value,
       status: 'SUBMITTED_FOR_REVIEW',
       reviewerId: reviewer.uid,
+      questionSetRevision: 2,
     });
+    const staleReviewerDecision = await request.post(`/v1/quizzes/${quizIdHolder.value}/review`, {
+      headers: { Authorization: `Bearer ${reviewerToken}` },
+      data: { decision: 'APPROVED', note: 'Must not approve a revision that was not reviewed.', expectedRevision: 1 },
+    });
+    expect(staleReviewerDecision.status(), await staleReviewerDecision.text()).toBe(409);
+    expect((await staleReviewerDecision.json() as { error: { code: string } }).error.code)
+      .toBe('QUESTION_SET_REVISION_CONFLICT');
+    expect((await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
+      .toBe('SUBMITTED_FOR_REVIEW');
 
     // Reviewer: independently approve the corrected question set. Reload only
     // after the API confirms assignment, then wait for the async workspace data.

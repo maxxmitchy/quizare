@@ -45,6 +45,7 @@ async function createActor(label: string, roles: string[] = []): Promise<Actor> 
   const user = await adminAuth.createUser({ email, password, emailVerified: true, displayName: label });
   createdUids.push(user.uid);
   await adminAuth.setCustomUserClaims(user.uid, { roles, admin: roles.includes("ADMIN") });
+  await adminDb.collection("role_assignments").doc(user.uid).set({ uid: user.uid, roles });
   await adminDb.collection("users").doc(user.uid).set({
     uid: user.uid,
     displayName: label,
@@ -213,14 +214,25 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "SUBMITTED_FOR_REVIEW");
 
   const creatorCannotReviewOwnQuiz = await request(app).post(`/v1/quizzes/${quizId}/review`)
-    .set(auth(creator)).send({ decision: "APPROVED", note: "Creator must not review this quiz." });
+    .set(auth(creator)).send({ decision: "APPROVED", note: "Creator must not review this quiz.", expectedRevision: 3 });
   assert.equal(creatorCannotReviewOwnQuiz.status, 403);
+
+  const staleReview = await request(app).post(`/v1/quizzes/${quizId}/review`).set(auth(reviewer)).send({
+    decision: "APPROVED",
+    note: "This decision was opened against an outdated question set.",
+    expectedRevision: 2,
+  });
+  assert.equal(staleReview.status, 409);
+  assert.equal(staleReview.body.error.code, "QUESTION_SET_REVISION_CONFLICT");
+  assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "SUBMITTED_FOR_REVIEW");
 
   const reviewed = await request(app).post(`/v1/quizzes/${quizId}/review`).set(auth(reviewer)).send({
     decision: "APPROVED",
     note: "Question accuracy, answer key and source reference verified.",
+    expectedRevision: 3,
   });
   assert.equal(reviewed.status, 200);
+  assert.equal((await adminDb.collection("quiz_reviews").doc(quizId).get()).data()?.questionSetRevision, 3);
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "REGISTRATION_OPEN");
 
   const legacySecondApproval = await request(app).post(`/v1/quizzes/${quizId}/moderation`)
