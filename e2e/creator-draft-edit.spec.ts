@@ -19,7 +19,7 @@ async function enterCreatorStudio(page: Page): Promise<void> {
     await page.getByRole('navigation', { name: 'Workspace navigation' })
       .getByRole('button', { name: /Create a challenge/ }).click();
   }
-  await expect(page.getByRole('heading', { name: 'Create a knowledge challenge' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Create and manage challenges', exact: true })).toBeVisible();
 }
 
 test('Creator Studio reopens, saves and reloads an existing question-set revision', async ({ page }) => {
