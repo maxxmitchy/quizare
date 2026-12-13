@@ -88,7 +88,7 @@ const FeaturedQuizCard: React.FC<{
           <h2 className="mt-2 max-w-xl break-words font-display text-xl font-semibold leading-tight text-white sm:text-2xl">{quiz.title}</h2>
           <p className="mt-2 line-clamp-2 max-w-xl text-xs leading-5 text-white/65">{quiz.description || 'A focused professional knowledge challenge. Explore the details and take part.'}</p>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-white/65">
-            <span>{quiz.questionCount} questions</span><span>{quiz.registeredCount.toLocaleString()} joined</span><span>{quiz.challengeType === 'REWARD' && quiz.rewardChallenge ? `Full reward ${formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)}` : quiz.entryFeeMinor === 0 ? 'Free participation' : 'Paid entry unavailable'}</span>
+            <span>{quiz.questionCount} questions</span><span>{quiz.registeredCount.toLocaleString()} joined</span><span>{quiz.challengeType === 'REWARD' && quiz.rewardChallenge ? `Configured reward · illustrative ${formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)}` : quiz.entryFeeMinor === 0 ? 'Free participation' : 'Paid entry unavailable'}</span>
           </div>
         </button>
       ) : (
