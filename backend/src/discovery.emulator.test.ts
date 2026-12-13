@@ -146,7 +146,7 @@ test("private challenge preview and registration require a verified member and v
     categoryId, categoryName: "Discovery", difficulty: "INTERMEDIATE",
     visibility: "PRIVATE", status: "REGISTRATION_OPEN", creatorId: host.uid,
     creatorName: "Private Creator", reviewerId: "private_reviewer", reviewerName: "Private Reviewer",
-    startTimeMs: now + 60 * 60 * 1000, registrationDeadlineMs: now + 30 * 60 * 1000,
+    startTimeMs: now + 48 * 60 * 60 * 1000, registrationDeadlineMs: now + 30 * 60 * 1000,
     questionTimerSeconds: 20, entryFeeMinor: 0, currency: "NGN", questionCount: 0,
     registeredCount: 0, prizeSplit: { firstPercent: 60, secondPercent: 30, thirdPercent: 10 },
     scoringConfig: { pointsPerCorrect: 10, negativeMarking: 0, tieBreakerRule: "FASTEST_TOTAL_TIME" },
@@ -211,4 +211,5 @@ test("private challenge preview and registration require a verified member and v
     .set({ Authorization: `Bearer ${participant.token}` }).send({ inviteCode });
   assert.equal(duplicate.status, 200);
   assert.equal(duplicate.body.alreadyRegistered, true);
+  assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.registeredCount, 1);
 });
