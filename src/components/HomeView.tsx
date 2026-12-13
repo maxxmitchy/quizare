@@ -69,7 +69,7 @@ const FeaturedQuizCard: React.FC<{
   onBrowse: () => void;
   compact?: boolean;
 }> = ({ quiz, onOpen, onBrowse, compact = false }) => {
-  const isJoinable = Boolean(quiz && isPubliclyJoinableChallenge(quiz)) && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && Date.now() <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
+  const isJoinable = quiz !== null && quiz !== undefined && isPubliclyJoinableChallenge(quiz) && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && Date.now() <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
   const isLive = quiz?.status === 'LIVE' && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && Date.now() <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
   const rewardStatusLabel = getRewardChallengeStatusLabel(quiz);
 
