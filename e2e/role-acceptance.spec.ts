@@ -442,7 +442,9 @@ test('creator and reviewer complete publishing while platform moderation remains
       ? `role_timeout_question_${suffix}`
       : `role_question_${suffix}`;
     const firstQuestionCorrectOptionIndex = firstQuestionIsTimeoutFixture ? 2 : 1;
-    await participantSession.page.getByRole('button', { name: firstQuestionCorrectOption, exact: true }).click();
+    const correctAnswerButton = participantSession.page.getByRole('button', { name: firstQuestionCorrectOption, exact: true });
+    await expect(correctAnswerButton).toHaveAccessibleName(firstQuestionCorrectOption);
+    await correctAnswerButton.click();
 
     // Record the three authenticated focus-loss signals while the second
     // question is active. Doing this before the first answer would consume
