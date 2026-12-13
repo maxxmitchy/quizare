@@ -191,6 +191,8 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 **Priority:** Immediate / P0
 
+**Status:** Deferred by owner instruction. The three known reviewer-navigation Playwright failures are intentionally not a blocker for subsequent implementation. Keep the assertions intact; do not weaken or hide the failures.
+
 **Scope**
 - Resolve the current reviewer navigation failure in `e2e/role-acceptance.spec.ts`.
 - Verify claims, profile hydration, nav semantics and route guard behavior.
@@ -222,6 +224,8 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 ### Phase 2 — Creator and independent publishing workflow
 
+**Status:** COMPLETE — PR #24 merged into `main` as `82d0135`. Creator/reviewer separation, revision-bound decisions and authoritative publication transitions are implemented.
+
 **Scope**
 - New challenge creation, question editor, CSV import, saved drafts, draft editing, revision conflicts, reviewer assignment and resubmission.
 - Reviewer queue, source/answer-key inspection, flags, notes, approval and changes requested.
@@ -238,10 +242,12 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 ### Phase 3 — Discovery, challenge details and registration
 
+**Status:** COMPLETE — implemented directly on `main`, final implementation commit `4f34249`.
+
 **Scope**
-- Homepage/featured content, category browsing, search and filters, challenge cards/details, private invitations and registration.
+- Homepage/featured content, category browsing, server-backed search and filters, challenge cards/details, private invitations and registration.
 - Correct status labels, registration cutoff calculations, free/paid-entry disclosure, configured rewards and funding status.
-- Replace unbounded public catalogue hydration with a scalable server-backed feed while preserving live updates where useful.
+- Replace unbounded public catalogue hydration with bounded server-backed cursor pagination. Revalidate on search/filter changes and page reload; do not restore an unbounded per-user Firestore subscription.
 
 **Acceptance**
 - Search/filter results match the selected criteria and current authoritative state.
@@ -250,7 +256,15 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 - A successful free registration is idempotent and updates the count exactly once.
 - Loading, empty, offline, error and unavailable states are clear and recoverable.
 
+**Implementation evidence**
+- Public discovery now uses a trusted API with bounded page sizes, stable document cursors, server-side search/category/difficulty/status filters, and a separate featured-challenge lookup.
+- Public challenge deep links resolve independently of the first feed page. Private previews require a verified member and a valid invitation; participant responses do not include question sets or answer keys.
+- Emulator acceptance covers anonymous discovery, cursor continuity, filter correctness, private metadata protection, host/suspended/unverified restrictions, invalid invitations, expired deadlines, paid-entry disablement, duplicate registration and exactly-once registration counts.
+- The Quality Gate passed on `4f34249` (run `49173488254`). The full CI non-browser job also passed on the same commit; the browser job is still running and the three known reviewer-navigation failures remain user-deferred.
+
 ### Phase 4 — Live arena and attempt reliability
+
+**Status:** NEXT — begin after this Phase 3 handoff.
 
 **Scope**
 - Start/resume, server question delivery, timer synchronization, answer submission, timeout, completion, exit confirmation and network recovery.
@@ -415,7 +429,7 @@ Every scheduled CI-watch run is an implementation cycle, not a status-only repor
 
 ## 8. Immediate starting point
 
-Start implementation from **Phase 0**: diagnose and fix the reviewer navigation browser failure. Keep the current role acceptance assertions intact. Once all three browser projects pass, continue with the highest-value uncovered access/session case, then the performance work identified in Phase 11—starting with public discovery and learning catalogue query behavior.
+Start **Phase 4 — Live arena and attempt reliability**. Prioritize server-authoritative start/resume, timer synchronization, answer submission, timeout and reconnect recovery. The three known reviewer-navigation Playwright failures are deferred by owner instruction; retain their assertions, monitor them, but do not let them block Phase 4.
 
 The next phases should be driven by verified defects and measured user impact, not by a desire to rewrite working screens or exhaustively refactor files without a product benefit.
 
@@ -427,11 +441,11 @@ Update this document as work proceeds:
 
 | Field | Value |
 |---|---|
-| Current implementation phase | Phase 0 — CI / reviewer access |
-| Current baseline SHA | `121051fc59403124f2898f683c2ccd24e09a888a` |
-| Latest Quality Gate | Passed — run `49144650855` |
-| Latest CI | Failed — run `49144650928` |
-| Current blocking failure | Reviewer navigation entry absent to Playwright on desktop/tablet/mobile |
+| Current implementation phase | Phase 4 — Live arena and attempt reliability |
+| Current baseline SHA | `4f34249aca689a38681dfaeecf544dc681a725a8` |
+| Latest Quality Gate | Passed — run `49173488254` |
+| Latest CI | Non-browser job passed; Playwright job in progress — run `49173488309` |
+| Current blocking failure | Three known reviewer-navigation Playwright failures are user-deferred and do not block implementation |
 | Visual audit | Not yet completed |
 | Load/capacity audit | Source risks identified; measurements outstanding |
 | Production readiness | NO-GO pending live runtime and operational evidence |
