@@ -30,17 +30,27 @@ export const createRequireAuth = (verifyToken: TokenVerifier = defaultVerifier, 
 
     try {
       req.firebaseUser = await verifyToken(token);
-      if (enforceActiveAccount) {
+    } catch {
+      res.status(401).json({ error: { code: "INVALID_TOKEN", message: "The supplied identity token is invalid or expired." } });
+      return;
+    }
+
+    if (enforceActiveAccount) {
+      try {
         const profile = await adminDb.collection("users").doc(req.firebaseUser.uid).get();
         if (profile.data()?.suspended === true) {
           res.status(403).json({ error: { code: "ACCOUNT_SUSPENDED", message: "This account is suspended. Contact QUIZARE support for assistance." } });
           return;
         }
+      } catch (error) {
+        // A temporary Firestore failure is an availability error, not proof
+        // that the caller's Firebase identity token is invalid.
+        next(error);
+        return;
       }
-      next();
-    } catch {
-      res.status(401).json({ error: { code: "INVALID_TOKEN", message: "The supplied identity token is invalid or expired." } });
     }
+
+    next();
   };
 
 export const requireAuth = createRequireAuth();

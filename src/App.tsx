@@ -19,7 +19,7 @@ const PlayerProfileView = React.lazy(() => import('./components/PlayerProfileVie
 const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView').then((module) => ({ default: module.AdminConsoleView })));
 
 const QuizareShell: React.FC = () => {
-  const { activeView, theme, toggleTheme, toastMessage, authReady, isFirebaseAuthenticated, currentUser, quizzes, registrations, selectedQuizId, setAuthModalOpen, navigate } = useQuizare();
+  const { activeView, theme, toggleTheme, toastMessage, authReady, accountSuspended, isFirebaseAuthenticated, currentUser, quizzes, registrations, selectedQuizId, setAuthModalOpen, navigate, signOutUser } = useQuizare();
 
   const isProtectedView = PROTECTED_APP_VIEWS.includes(activeView as ProtectedAppView);
   const phoneCompletionRequired = authReady && isFirebaseAuthenticated && Boolean(currentUser) && !currentUser?.phoneNumber;
@@ -43,11 +43,17 @@ const QuizareShell: React.FC = () => {
 
   return (
     <div className="min-h-screen flex w-full min-w-0 flex-col overflow-x-clip bg-[#FAFAFB] text-[#0F1115] dark:bg-[#090A0D] dark:text-[#F4F5F7]">
-      <Navbar />
+      {!accountSuspended && <Navbar />}
 
       <Suspense fallback={<main aria-label="Loading page" className="mx-auto min-h-[55vh] w-full max-w-[1100px] flex-1 space-y-4 px-4 py-8 sm:px-6"><div className="h-5 w-32 animate-pulse rounded bg-neutral-200 dark:bg-neutral-800"/><div className="h-8 w-2/3 max-w-md animate-pulse rounded bg-neutral-200 dark:bg-neutral-800"/><div className="grid gap-3 sm:grid-cols-2"><div className="h-36 animate-pulse rounded-2xl bg-neutral-100 dark:bg-neutral-900"/><div className="h-36 animate-pulse rounded-2xl bg-neutral-100 dark:bg-neutral-900"/></div></main>}>
         <div className="min-w-0 w-full flex-1">
-          {phoneCompletionRequired ? (
+          {accountSuspended ? (
+            <main role="alert" className="mx-auto flex min-h-[48vh] max-w-[720px] flex-col items-center justify-center px-5 py-12 text-center">
+              <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-[#172D29] dark:text-white">Account access is restricted</h1>
+              <p className="mt-2 max-w-md text-sm leading-6 text-neutral-500 dark:text-neutral-400">This account is currently suspended. Contact QUIZARE support for assistance.</p>
+              <button type="button" onClick={() => void signOutUser()} className="mt-6 rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign out</button>
+            </main>
+          ) : phoneCompletionRequired ? (
             <PlayerProfileView />
           ) : blockedView ? (
             !authReady ? (

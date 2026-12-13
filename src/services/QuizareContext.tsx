@@ -37,7 +37,7 @@ import type {
   UserProfile,
   UserRole,
 } from '../types/domain';
-import { createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitPlatformModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
+import { ApiRequestError, createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitPlatformModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
 
 export type AppView =
   | 'home'
@@ -63,6 +63,7 @@ interface QuizareContextValue {
   currentUser: UserProfile | null;
   isFirebaseAuthenticated: boolean;
   authReady: boolean;
+  accountSuspended: boolean;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
   signInWithGoogle: () => Promise<void>;
@@ -153,6 +154,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [accountSuspended, setAccountSuspended] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   // Production state is empty until authoritative Firebase/API records arrive.
@@ -193,6 +195,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const isInitialAuthState = !hasResolvedInitialAuthState.current;
       hasResolvedInitialAuthState.current = true;
       setAuthReady(false);
+      setAccountSuspended(false);
       setFirebaseUser(fbUser);
       if (!fbUser) {
         setUsers([]);
@@ -272,6 +275,9 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
           roles,
           totalEarningsMinor: persisted.totalEarningsMinor ?? 0 }]);
       } catch (error) {
+        if (error instanceof ApiRequestError && error.code === 'ACCOUNT_SUSPENDED') {
+          setAccountSuspended(true);
+        }
         console.warn('Trusted member profile could not be loaded:', error);
         if (!active || authEventVersionRef.current !== authEventVersion) return;
         setUsers([fallbackProfile]);
@@ -570,9 +576,10 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ? { ...user, emailVerified: firebaseUser.emailVerified }
       : user));
     if (firebaseUser.emailVerified) {
+      // Keep the route that prompted verification. The protected view now
+      // becomes available in place instead of unexpectedly redirecting away.
       setAuthModalOpen(false);
-      navigate('dashboard');
-      showToast('Email verified. Welcome to your QUIZARE profile.', 'success');
+      showToast('Email verified. You can continue where you left off.', 'success');
       return;
     }
     showToast('We have not received email verification yet.', 'neutral');
@@ -743,6 +750,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         currentUser,
         isFirebaseAuthenticated: Boolean(firebaseUser),
         authReady,
+        accountSuspended,
         authModalOpen,
         setAuthModalOpen,
         signInWithGoogle,

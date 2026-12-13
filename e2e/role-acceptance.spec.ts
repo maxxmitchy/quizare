@@ -269,9 +269,10 @@ test('creator and reviewer complete publishing while platform moderation remains
       await expect(governanceEntry).toHaveAccessibleDescription('Platform controls and oversight.');
     }
     await navigate(reviewerSession.page, 'Admin & governance');
-    await expect(reviewerSession.page.getByRole('button', { name: /Assigned reviews/ })).toBeVisible();
-    await expect(reviewerSession.page.getByRole('button', { name: /Platform oversight/ })).toHaveCount(0);
-    await expect(reviewerSession.page.getByRole('button', { name: /FairPlay/ })).toHaveCount(0);
+    await expect(reviewerSession.page.getByRole('button', { name: 'Master question review', exact: true })).toBeVisible();
+    await expect(reviewerSession.page.getByRole('button', { name: 'Master question pool', exact: true })).toHaveCount(0);
+    await expect(reviewerSession.page.getByRole('button', { name: /Users \\(/ })).toHaveCount(0);
+    await expect(reviewerSession.page.getByRole('button', { name: /Reward overview/ })).toHaveCount(0);
     await expect(reviewerSession.page.getByRole('heading', { name: 'Canonical question operations' })).toBeVisible();
     await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
     await reviewerSession.page.getByRole('button', { name: 'Open review', exact: true }).first().click();
@@ -296,6 +297,9 @@ test('creator and reviewer complete publishing while platform moderation remains
     expect(masterSearchBody.questions!.some((item) => item.id === masterQuestionId)).toBe(true);
     await navigate(reviewerSession.page, 'Review');
     await expect(reviewerSession.page.getByRole('heading', { name: 'Quality & Integrity Workbench' })).toBeVisible();
+    await expect(reviewerSession.page.getByRole('button', { name: /Assigned reviews \\(/ })).toBeVisible();
+    await expect(reviewerSession.page.getByRole('button', { name: /Platform oversight/ })).toHaveCount(0);
+    await expect(reviewerSession.page.getByRole('button', { name: /FairPlay/ })).toHaveCount(0);
     await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible();
     await reviewerSession.page.getByRole('button', { name: 'Request Changes', exact: true }).click();
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
@@ -340,7 +344,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     // after the API confirms assignment, then wait for the async workspace data.
     await reviewerSession.page.reload();
     await navigate(reviewerSession.page, 'Review');
-    await expect(reviewerSession.page.getByRole('button', { name: 'Reviewer (1)', exact: true }))
+    await expect(reviewerSession.page.getByRole('button', { name: 'Assigned reviews (1)', exact: true }))
       .toBeVisible({ timeout: 20_000 });
     await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible({ timeout: 20_000 });
     await reviewerSession.page.getByRole('button', { name: /Approve question set/i }).click();
@@ -353,12 +357,16 @@ test('creator and reviewer complete publishing while platform moderation remains
     });
     expect(revokeReviewer.status(), await revokeReviewer.text()).toBe(200);
     await reviewerSession.page.reload();
+    await signIn(reviewerSession.page, reviewer);
     if ((viewport.width ?? 1440) < 1280) {
-      await reviewerSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
-      await expect(reviewerSession.page.getByRole('navigation', { name: 'Mobile navigation' })
-        .getByRole('button', { name: 'Sign in / Register', exact: true })).toBeVisible({ timeout: 20_000 });
+      const navigation = reviewerSession.page.getByRole('navigation', { name: 'Mobile navigation' });
+      await expect(navigation.getByRole('button', { name: 'Review challenges', exact: true })).toBeVisible();
+      await expect(navigation.getByRole('button', { name: 'Admin & governance', exact: true })).toHaveCount(0);
     } else {
-      await expect(reviewerSession.page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible({ timeout: 20_000 });
+      await reviewerSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
+      const navigation = reviewerSession.page.getByRole('navigation', { name: 'Workspace navigation' });
+      await expect(navigation.getByRole('button', { name: 'Review challenges', exact: true })).toBeVisible();
+      await expect(navigation.getByRole('button', { name: 'Admin & governance', exact: true })).toHaveCount(0);
     }
 
     // Platform moderator remains available for result integrity and FairPlay, not publication approval.
@@ -606,19 +614,17 @@ test('creator and reviewer complete publishing while platform moderation remains
       .where('targetId', '==', quizIdHolder.value).where('actorId', '==', masterAdmin.uid).get();
     expect(adminAuditAfter.size).toBe(adminAuditBefore.size);
 
+    await db.collection('users').doc(participant.uid).update({ suspended: true });
+    await participantSession.page.reload();
+    await expect(participantSession.page.getByRole('heading', { name: 'Account access is restricted' })).toBeVisible({ timeout: 20_000 });
+    await expect(participantSession.page.getByText('This account is currently suspended. Contact QUIZARE support for assistance.')).toBeVisible();
+    await participantSession.page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(participantSession.page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible({ timeout: 20_000 });
     const suspendParticipant = await request.patch(`/v1/admin/users/${participant.uid}/suspension`, {
       headers: { Authorization: `Bearer ${masterAdminToken}` },
       data: { suspended: true, reason: 'Browser acceptance suspension lifecycle.' },
     });
     expect(suspendParticipant.status(), await suspendParticipant.text()).toBe(200);
-    await participantSession.page.reload();
-    if ((viewport.width ?? 1440) < 1280) {
-      await participantSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
-      await expect(participantSession.page.getByRole('navigation', { name: 'Mobile navigation' })
-        .getByRole('button', { name: 'Sign in / Register', exact: true })).toBeVisible({ timeout: 20_000 });
-    } else {
-      await expect(participantSession.page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible({ timeout: 20_000 });
-    }
     await openAuth(participantSession.page);
     await participantSession.page.getByLabel('Email Address').fill(participant.email);
     await participantSession.page.getByLabel('Password').fill(participant.password);
@@ -650,6 +656,9 @@ test('creator and reviewer complete publishing while platform moderation remains
     await db.collection('categories').doc(categoryId).delete().catch(() => {});
     await Promise.all(actors.map(async (actor) => {
       await db.collection('users').doc(actor.uid).delete().catch(() => {});
+      await db.collection('role_assignments').doc(actor.uid).delete().catch(() => {});
+      const actorAudit = await db.collection('audit_logs').where('targetId', '==', actor.uid).get();
+      await Promise.all(actorAudit.docs.map((doc) => doc.ref.delete()));
       await db.collection('account_security_states').doc(actor.uid).delete().catch(() => {});
       const securityOperations = await db.collection('account_security_operations').where('uid', '==', actor.uid).get();
       await Promise.all(securityOperations.docs.map((doc) => doc.ref.delete()));

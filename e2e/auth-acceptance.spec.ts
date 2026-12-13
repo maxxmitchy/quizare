@@ -136,7 +136,7 @@ test("email registration, verification gate, login and password recovery complet
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expectSignedIn(page);
 
-  await page.goto("/create");
+  await page.goto("/creator");
   await expect(page.getByRole("heading", { name: "Verify your email to continue" })).toBeVisible();
 
   // Registration must not silently grant access to verified-only workflows.
@@ -156,6 +156,12 @@ test("email registration, verification gate, login and password recovery complet
 
   const verificationCode = await waitForOobCode(page, email, "VERIFY_EMAIL");
   await applyOobLink(page, verificationCode);
+  await page.getByRole("button", { name: "Verify email", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "I've verified — refresh", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/\\/creator$/);
+  await expect(page.getByRole("heading", { name: "Verify your email to continue" })).toHaveCount(0);
   await signOut(page);
   await signInWithPassword(page, email, initialPassword);
   const verifiedLogin = await page.request.post(
@@ -190,8 +196,7 @@ test("email registration, verification gate, login and password recovery complet
 });
 
 test("Google sign-in completes through the Firebase Auth emulator mock OAuth provider", async ({ page }) => {
-  test.skip((page.viewportSize()?.width ?? 1440) < 1280, "Google OAuth popup acceptance runs in the desktop browser project.");
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
 
   await openAuth(page);
   const popupPromise = page.waitForEvent("popup");
@@ -218,5 +223,5 @@ test("Google sign-in completes through the Firebase Auth emulator mock OAuth pro
   await popupClose;
 
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 20_000 });
-  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible({ timeout: 20_000 });
+  await expectSignedIn(page);
 });
