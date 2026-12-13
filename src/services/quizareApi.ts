@@ -701,14 +701,13 @@ export async function submitQuizForReview(quizId: string): Promise<{ message: st
 
 export async function submitQuizReview(params: {
   quizId: string;
-  expectedRevision: number;
   decision: "APPROVED" | "CHANGES_REQUESTED";
   note: string;
   flags: QuestionFlag[];
 }): Promise<{ message: string }> {
   return apiRequest(`/v1/quizzes/${encodeURIComponent(params.quizId)}/review`, {
     method: "POST",
-    body: JSON.stringify({ expectedRevision: params.expectedRevision, decision: params.decision, note: params.note, flags: params.flags }),
+    body: JSON.stringify({ decision: params.decision, note: params.note, flags: params.flags }),
   });
 }
 

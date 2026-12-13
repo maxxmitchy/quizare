@@ -131,7 +131,7 @@ after(async () => { await cleanup(); });
 
 test("complete free competition lifecycle is trusted, role-separated and publishes verified results", async () => {
   const creator = await createActor("lifecycle_creator");
-  const reviewer = await createActor("lifecycle_reviewer");
+  const reviewer = await createActor("lifecycle_reviewer", ["REVIEWER"]);
   const moderator = await createActor("lifecycle_moderator", ["MODERATOR"]);
   const participant = await createActor("lifecycle_participant");
   const secondParticipant = await createActor("lifecycle_second_participant");
@@ -224,6 +224,16 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   });
   assert.equal(staleReview.status, 409);
   assert.equal(staleReview.body.error.code, "QUESTION_SET_REVISION_CONFLICT");
+  assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "SUBMITTED_FOR_REVIEW");
+
+  const invalidFlagReview = await request(app).post(`/v1/quizzes/${quizId}/review`).set(auth(reviewer)).send({
+    decision: "CHANGES_REQUESTED",
+    note: "A flag outside the submitted question set must be rejected.",
+    expectedRevision: 3,
+    flags: [{ questionId: "not_in_this_revision", reason: "Invalid reference." }],
+  });
+  assert.equal(invalidFlagReview.status, 400);
+  assert.equal(invalidFlagReview.body.error.code, "INVALID_REVIEW_FLAGS");
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "SUBMITTED_FOR_REVIEW");
 
   const reviewed = await request(app).post(`/v1/quizzes/${quizId}/review`).set(auth(reviewer)).send({
