@@ -323,8 +323,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
           (firebaseUser && [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(firebaseUser.uid))
         );
         const merged = new Map(retained.map((quiz) => [quiz.id, quiz]));
-        page.items.forEach((quiz) => merged.set(quiz.id, quiz));
-        if (page.featured) merged.set(page.featured.id, page.featured);
+        (Array.isArray(page.items) ? page.items : []).forEach((quiz) => merged.set(quiz.id, quiz));
+        if (page.featured && typeof page.featured.id === 'string') merged.set(page.featured.id, page.featured);
         return Array.from(merged.values());
       });
     }).catch((error: unknown) => {
@@ -351,8 +351,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setQuizDiscoveryHasMore(Boolean(page.nextCursor));
       setQuizzes((previous) => {
         const merged = new Map((Array.isArray(previous) ? previous : []).map((quiz) => [quiz.id, quiz]));
-        page.items.forEach((quiz) => merged.set(quiz.id, quiz));
-        if (page.featured) merged.set(page.featured.id, page.featured);
+        (Array.isArray(page.items) ? page.items : []).forEach((quiz) => merged.set(quiz.id, quiz));
+        if (page.featured && typeof page.featured.id === 'string') merged.set(page.featured.id, page.featured);
         return Array.from(merged.values());
       });
       setQuizDiscoveryStatus('ready');
@@ -379,7 +379,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setQuizDiscoveryHasMore(Boolean(page.nextCursor));
       setQuizzes((previous) => {
         const merged = new Map((Array.isArray(previous) ? previous : []).map((quiz) => [quiz.id, quiz]));
-        page.items.forEach((quiz) => merged.set(quiz.id, quiz));
+        (Array.isArray(page.items) ? page.items : []).forEach((quiz) => merged.set(quiz.id, quiz));
         return Array.from(merged.values());
       });
     } finally {
