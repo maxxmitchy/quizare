@@ -218,6 +218,13 @@ test("complete free competition lifecycle is trusted, role-separated and publish
     .set(auth(creator)).send({ decision: "APPROVED", note: "Creator must not review this quiz.", expectedRevision: 3 });
   assert.equal(creatorCannotReviewOwnQuiz.status, 403);
 
+  const quizRef = adminDb.collection("quizzes").doc(quizId);
+  await quizRef.update({ reviewerId: participant.uid });
+  const unprivilegedAssignedReviewer = await request(app).post(`/v1/quizzes/${quizId}/review`)
+    .set(auth(participant)).send({ decision: "APPROVED", note: "Assignment alone must not grant reviewer authority.", expectedRevision: 3 });
+  assert.equal(unprivilegedAssignedReviewer.status, 403);
+  await quizRef.update({ reviewerId: reviewer.uid });
+
   const staleReview = await request(app).post(`/v1/quizzes/${quizId}/review`).set(auth(reviewer)).send({
     decision: "APPROVED",
     note: "This decision was opened against an outdated question set.",

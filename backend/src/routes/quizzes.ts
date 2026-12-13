@@ -29,6 +29,7 @@ const actor = (req: { firebaseUser?: { uid: string; name?: string; email?: strin
   emailVerified: req.firebaseUser?.email_verified === true,
   isAdmin: req.firebaseUser?.admin === true || (Array.isArray(req.firebaseUser?.roles) && req.firebaseUser.roles.includes("ADMIN")),
   isModerator: req.firebaseUser?.admin === true || (Array.isArray(req.firebaseUser?.roles) && (req.firebaseUser.roles.includes("ADMIN") || req.firebaseUser.roles.includes("MODERATOR"))),
+  isReviewer: Array.isArray(req.firebaseUser?.roles) && req.firebaseUser.roles.includes("REVIEWER"),
 });
 
 const masterQuestionStore = new MasterQuestionStore(adminDb);
@@ -852,7 +853,9 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
     const quiz = snap.data()!;
-    if (!canReviewQuiz(quiz.status, quiz.reviewerId, user.uid)) throw Object.assign(new Error("Only the assigned independent reviewer can review this question set."), { status: 403, code: "REVIEW_FORBIDDEN" });
+    if (!user.isReviewer || !canReviewQuiz(quiz.status, quiz.reviewerId, user.uid)) {
+      throw Object.assign(new Error("Only the assigned platform-authorized independent reviewer can review this question set."), { status: 403, code: "REVIEW_FORBIDDEN" });
+    }
     const liveRevision = Number(quiz.questionSetRevision ?? 1);
     if (expectedRevision !== liveRevision) {
       throw Object.assign(new Error("The question set changed after it was opened. Reload the latest revision before deciding."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
