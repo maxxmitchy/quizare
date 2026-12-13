@@ -807,7 +807,7 @@ quizzesRouter.post("/:quizId/submit", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.emailVerified) return fail(res, 403, "EMAIL_VERIFICATION_REQUIRED", "Verify your email before submitting a quiz.");
   const ref = adminDb.collection("quizzes").doc(String(req.params.quizId ?? ""));
-  await adminDb.runTransaction(async (tx) => {
+  const transitionResult = await adminDb.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
     const quiz = snap.data()!;
@@ -899,8 +899,13 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
       targetId: ref.id, questionSetRevision: liveRevision,
       summary: note || `Reviewer decision: ${decision}.`, createdAt: FieldValue.serverTimestamp(),
     });
+    return {
+      status: transition.value.status,
+      ...(transition.value.rewardStatus ? { rewardStatus: transition.value.rewardStatus } : {}),
+      questionSetRevision: liveRevision,
+    };
   });
-  return res.json({ message: `Review decision recorded: ${decision}.` });
+  return res.json({ message: `Review decision recorded: ${decision}.`, ...transitionResult });
 }));
 
 quizzesRouter.post("/:quizId/moderation", asyncRoute(async (req, res) => {

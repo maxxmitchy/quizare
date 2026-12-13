@@ -705,7 +705,7 @@ export async function submitQuizReview(params: {
   decision: "APPROVED" | "CHANGES_REQUESTED";
   note: string;
   flags: QuestionFlag[];
-}): Promise<{ message: string }> {
+}): Promise<{ message: string; status: QuizStatus; rewardStatus?: "DRAFT" | "AWAITING_FUNDING" | "LIVE"; questionSetRevision: number }> {
   return apiRequest(`/v1/quizzes/${encodeURIComponent(params.quizId)}/review`, {
     method: "POST",
     body: JSON.stringify({ expectedRevision: params.expectedRevision, decision: params.decision, note: params.note, flags: params.flags }),

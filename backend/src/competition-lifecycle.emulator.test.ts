@@ -288,6 +288,8 @@ test("complete free competition lifecycle is trusted, role-separated and publish
     expectedRevision: 3,
   });
   assert.equal(reviewed.status, 200);
+  assert.equal(reviewed.body.status, "REGISTRATION_OPEN");
+  assert.equal(reviewed.body.questionSetRevision, 3);
   assert.equal((await adminDb.collection("quiz_reviews").doc(quizId).get()).data()?.questionSetRevision, 3);
   const reviewAuditEntries = await adminDb.collection("audit_logs").where("targetId", "==", quizId).get();
   const approvalAudit = reviewAuditEntries.docs.find((entry) => entry.data().action === "REVIEW_APPROVED");

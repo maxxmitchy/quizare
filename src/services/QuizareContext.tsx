@@ -713,9 +713,13 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const result = await submitQuizReview({ quizId, expectedRevision: assignedQuiz.questionSetRevision ?? 1, decision, note, flags });
       setQuizzes((previous) => (Array.isArray(previous) ? previous : []).map((item) => item.id === quizId ? {
         ...item,
-        status: decision === 'CHANGES_REQUESTED' ? 'CHANGES_REQUESTED' : item.challengeType === 'REWARD' && item.rewardChallenge?.fundingStatus !== 'VERIFIED' ? 'APPROVED' : item.registrationDeadlineMs <= Date.now() ? 'REGISTRATION_CLOSED' : 'REGISTRATION_OPEN',
+        // The trusted API owns publication timing and Reward Challenge funding
+        // gates. Reflect its committed transition instead of re-deriving it here.
+        status: result.status,
         reviewerApproved: decision === 'APPROVED',
-        ...(item.challengeType === 'REWARD' ? { rewardChallenge: { ...item.rewardChallenge!, status: decision === 'APPROVED' ? item.rewardChallenge?.fundingStatus === 'VERIFIED' ? 'LIVE' : 'AWAITING_FUNDING' : 'DRAFT' } } : {}),
+        ...(item.challengeType === 'REWARD' && item.rewardChallenge ? {
+          rewardChallenge: { ...item.rewardChallenge, status: result.rewardStatus ?? item.rewardChallenge.status },
+        } : {}),
         reviewNote: note, questionFlags: flags, updatedAtMs: Date.now(),
       } : item));
       appendAudit(`REVIEW_${decision}`, quizId, note);
