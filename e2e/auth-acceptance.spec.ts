@@ -136,6 +136,9 @@ test("email registration, verification gate, login and password recovery complet
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expectSignedIn(page);
 
+  await page.goto("/create");
+  await expect(page.getByRole("heading", { name: "Verify your email to continue" })).toBeVisible();
+
   // Registration must not silently grant access to verified-only workflows.
   const signInResponse = await page.request.post(
     `${authEmulator}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`,

@@ -347,6 +347,20 @@ test('creator and reviewer complete publishing while platform moderation remains
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('REGISTRATION_OPEN');
 
+    const revokeReviewer = await request.patch(`/v1/admin/users/${reviewer.uid}/roles`, {
+      headers: { Authorization: `Bearer ${masterAdminToken}` },
+      data: { roles: [] },
+    });
+    expect(revokeReviewer.status(), await revokeReviewer.text()).toBe(200);
+    await reviewerSession.page.reload();
+    if ((viewport.width ?? 1440) < 1280) {
+      await reviewerSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
+      await expect(reviewerSession.page.getByRole('navigation', { name: 'Mobile navigation' })
+        .getByRole('button', { name: 'Sign in / Register', exact: true })).toBeVisible({ timeout: 20_000 });
+    } else {
+      await expect(reviewerSession.page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible({ timeout: 20_000 });
+    }
+
     // Platform moderator remains available for result integrity and FairPlay, not publication approval.
     const moderatorSession = await openRolePage(browser, moderator, viewport);
     contexts.push(moderatorSession.context);
@@ -591,6 +605,27 @@ test('creator and reviewer complete publishing while platform moderation remains
     const adminAuditAfter = await db.collection('audit_logs')
       .where('targetId', '==', quizIdHolder.value).where('actorId', '==', masterAdmin.uid).get();
     expect(adminAuditAfter.size).toBe(adminAuditBefore.size);
+
+    const suspendParticipant = await request.patch(`/v1/admin/users/${participant.uid}/suspension`, {
+      headers: { Authorization: `Bearer ${masterAdminToken}` },
+      data: { suspended: true, reason: 'Browser acceptance suspension lifecycle.' },
+    });
+    expect(suspendParticipant.status(), await suspendParticipant.text()).toBe(200);
+    await participantSession.page.reload();
+    if ((viewport.width ?? 1440) < 1280) {
+      await participantSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
+      await expect(participantSession.page.getByRole('navigation', { name: 'Mobile navigation' })
+        .getByRole('button', { name: 'Sign in / Register', exact: true })).toBeVisible({ timeout: 20_000 });
+    } else {
+      await expect(participantSession.page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible({ timeout: 20_000 });
+    }
+    await openAuth(participantSession.page);
+    await participantSession.page.getByLabel('Email Address').fill(participant.email);
+    await participantSession.page.getByLabel('Password').fill(participant.password);
+    await participantSession.page.getByRole('button', { name: 'Sign in with Email' }).click();
+    await expect(participantSession.page.getByText(
+      'This account is currently suspended or disabled. Contact QUIZARE support for assistance.'
+    )).toBeVisible();
   } finally {
     await Promise.all(contexts.map((context) => context.close().catch(() => {})));
     const quizId = quizIdHolder.value;
@@ -615,6 +650,9 @@ test('creator and reviewer complete publishing while platform moderation remains
     await db.collection('categories').doc(categoryId).delete().catch(() => {});
     await Promise.all(actors.map(async (actor) => {
       await db.collection('users').doc(actor.uid).delete().catch(() => {});
+      await db.collection('account_security_states').doc(actor.uid).delete().catch(() => {});
+      const securityOperations = await db.collection('account_security_operations').where('uid', '==', actor.uid).get();
+      await Promise.all(securityOperations.docs.map((doc) => doc.ref.delete()));
       await adminAuth.deleteUser(actor.uid).catch(() => {});
     }));
     await deleteApp(adminApp);

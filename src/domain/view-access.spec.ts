@@ -53,6 +53,25 @@ describe("protected app view access", () => {
     });
   });
 
+  it("requires a verified account for assigned reviewer and platform roles", () => {
+    const unverifiedReviewer = {
+      ...participant,
+      emailVerified: false,
+      roles: ["PARTICIPANT", "REVIEWER"] as UserRole[],
+    };
+    expect(canAccessProtectedView("review", unverifiedReviewer)).toEqual({
+      allowed: false,
+      reason: "EMAIL_VERIFICATION_REQUIRED",
+    });
+    expect(canAccessProtectedView("admin", {
+      ...unverifiedReviewer,
+      roles: ["PARTICIPANT", "ADMIN"],
+    })).toEqual({
+      allowed: false,
+      reason: "EMAIL_VERIFICATION_REQUIRED",
+    });
+  });
+
   it("allows an authenticated participant to view their own player profile", () => {
     expect(canAccessProtectedView("profile", participant)).toEqual({ allowed: true });
   });

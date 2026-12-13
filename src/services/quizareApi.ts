@@ -1,3 +1,4 @@
+import { signOut } from "firebase/auth";
 import { auth, quizareApiBaseUrl } from "./firebase";
 import type { QuestionFlag, Quiz, QuizCreationInput, QuizAnswerKey, QuizQuestionPublic, QuizRegistration, QuizStatus, UserProfile, AuditLogEntry } from "../types/domain";
 
@@ -52,12 +53,20 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
     error?: { message?: string; code?: string; attemptId?: string };
     message?: string;
   };
-  if (!response.ok) throw new ApiRequestError(
-    payload.error?.message || payload.message || `Request failed (${response.status}).`,
-    response.status,
-    payload.error?.code,
-    payload.error?.attemptId ? { attemptId: payload.error.attemptId } : undefined,
-  );
+  if (!response.ok) {
+    const error = new ApiRequestError(
+      payload.error?.message || payload.message || `Request failed (${response.status}).`,
+      response.status,
+      payload.error?.code,
+      payload.error?.attemptId ? { attemptId: payload.error.attemptId } : undefined,
+    );
+    if (response.status === 401 && payload.error?.code === "INVALID_TOKEN") {
+      // The trusted API checks token revocation. Clear the local session too,
+      // so stale client-side roles never survive a server-side role change.
+      await signOut(auth).catch(() => undefined);
+    }
+    throw error;
+  }
   return payload as T;
 }
 

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { LogOut, Menu, X } from 'lucide-react';
 import { BRAND_CONFIG } from '../config/brand';
 import { useQuizare, type AppView } from '../services/QuizareContext';
-import { canAccessGovernanceWorkspace } from '../domain/view-access';
+import { canAccessProtectedView } from '../domain/view-access';
 
 function getShortDisplayName(displayName: string): string {
   const parts = displayName.trim().split(/\s+/).filter(Boolean);
@@ -43,17 +43,21 @@ export const Navbar: React.FC = () => {
     return null;
   }
 
-  const canReview = Boolean(currentUser?.emailVerified && (
-    canAccessGovernanceWorkspace(currentUser.roles) ||
-    quizzes.some((quiz) => quiz.reviewerId === currentUser.uid || quiz.moderatorId === currentUser.uid)
-  ));
-  const canGovern = Boolean(currentUser?.emailVerified && canAccessGovernanceWorkspace(currentUser.roles));
+  const accessActor = {
+    authenticated: Boolean(currentUser),
+    emailVerified: Boolean(currentUser?.emailVerified),
+    uid: currentUser?.uid ?? null,
+    roles: currentUser?.roles ?? [],
+    quizzes,
+  };
+  const canAccess = (view: 'create' | 'review' | 'admin' | 'learn-studio') =>
+    canAccessProtectedView(view, accessActor).allowed;
   const visibleNavItems = NAV_ITEMS.filter((item) => {
-    if (item.id === 'create') return Boolean(currentUser);
-    if (item.id === 'review') return canReview;
+    if (item.id === 'create') return canAccess('create');
+    if (item.id === 'review') return canAccess('review');
     if (item.id === 'dashboard') return Boolean(currentUser);
-    if (item.id === 'admin') return canGovern;
-    if (item.id === 'learn-studio') return Boolean(currentUser?.emailVerified && currentUser.roles.includes('ADMIN'));
+    if (item.id === 'admin') return canAccess('admin');
+    if (item.id === 'learn-studio') return canAccess('learn-studio');
     return true;
   });
 

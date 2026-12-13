@@ -93,7 +93,10 @@ export const AuthModal: React.FC = () => {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes('operation-not-allowed')) {
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : '';
+      if (code === 'auth/user-disabled' || msg.includes('auth/user-disabled')) {
+        setStatusError('This account is currently suspended or disabled. Contact QUIZARE support for assistance.');
+      } else if (msg.includes('operation-not-allowed')) {
         setStatusError(
           'Email sign-in is temporarily unavailable. Please use Google sign-in or try again later.'
         );
@@ -111,7 +114,10 @@ export const AuthModal: React.FC = () => {
     try {
       await signInWithGoogle();
     } catch (err) {
-      setStatusError(err instanceof Error ? err.message : 'Google sign-in could not complete.');
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : '';
+      setStatusError(code === 'auth/user-disabled'
+        ? 'This account is currently suspended or disabled. Contact QUIZARE support for assistance.'
+        : err instanceof Error ? err.message : 'Google sign-in could not complete.');
     } finally {
       setSubmitting(false);
     }

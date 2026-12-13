@@ -20,7 +20,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db, firebaseProjectId, firestoreDatabase, googleProvider } from './firebase';
 import { OFFICIAL_CATEGORIES } from '../data/categories';
-import { canAccessProtectedView } from '../domain/view-access';
+import { canAccessProtectedView, PROTECTED_APP_VIEWS, type ProtectedAppView } from '../domain/view-access';
 import { buildRoute, readRouteFromLocation } from '../domain/app-routing';
 import type {
   AchievementRecord,
@@ -232,6 +232,13 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
           ...(claims.admin === true ? ['ADMIN' as UserRole] : []),
         ])];
       } catch (error) {
+        const code = typeof error === 'object' && error !== null && 'code' in error
+          ? String(error.code)
+          : '';
+        if (['auth/user-disabled', 'auth/user-token-expired', 'auth/invalid-user-token'].includes(code)) {
+          await signOut(auth).catch(() => undefined);
+          return;
+        }
         console.warn('Unable to read trusted QUIZARE role claims:', error);
       }
 
@@ -438,13 +445,12 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }));
       return;
     }
-    const protectedViews = ['create', 'review', 'dashboard', 'profile', 'admin', 'learn-studio', 'live-arena'] as const;
-    if ((protectedViews as readonly string[]).includes(view)) {
+    if (PROTECTED_APP_VIEWS.includes(view as ProtectedAppView)) {
       if (!authReady) {
         showToast('Checking your account access. Please try again in a moment.', 'neutral');
         return;
       }
-      const access = canAccessProtectedView(view as (typeof protectedViews)[number], {
+      const access = canAccessProtectedView(view as ProtectedAppView, {
         authenticated: Boolean(firebaseUser),
         emailVerified: Boolean(firebaseUser?.emailVerified),
         uid: currentUser?.uid ?? null,

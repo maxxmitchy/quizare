@@ -1,13 +1,10 @@
 import type { UserRole } from "../types/domain";
 
-export type ProtectedAppView =
-  | "create"
-  | "review"
-  | "dashboard"
-  | "profile"
-  | "admin"
-  | "learn-studio"
-  | "live-arena";
+export const PROTECTED_APP_VIEWS = [
+  "create", "review", "dashboard", "profile", "admin", "learn-studio", "live-arena",
+] as const;
+
+export type ProtectedAppView = (typeof PROTECTED_APP_VIEWS)[number];
 
 export type AppViewAccess =
   | { allowed: true }

@@ -6,7 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
 import { LearnStudioPanel } from './components/LearnStudioPanel';
 import { AuthModal } from './components/AuthModal';
-import { canAccessProtectedView } from './domain/view-access';
+import { canAccessProtectedView, PROTECTED_APP_VIEWS, type ProtectedAppView } from './domain/view-access';
 const HomeView = React.lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
 const DiscoveryView = React.lazy(() => import('./components/DiscoveryView').then((module) => ({ default: module.DiscoveryView })));
 const QuizDetailsView = React.lazy(() => import('./components/QuizDetailsView').then((module) => ({ default: module.QuizDetailsView })));
@@ -21,11 +21,10 @@ const AdminConsoleView = React.lazy(() => import('./components/AdminConsoleView'
 const QuizareShell: React.FC = () => {
   const { activeView, theme, toggleTheme, toastMessage, authReady, isFirebaseAuthenticated, currentUser, quizzes, registrations, selectedQuizId, setAuthModalOpen, navigate } = useQuizare();
 
-  const protectedViews = ['create', 'review', 'dashboard', 'profile', 'admin', 'learn-studio', 'live-arena'] as const;
-  const isProtectedView = (protectedViews as readonly string[]).includes(activeView);
+  const isProtectedView = PROTECTED_APP_VIEWS.includes(activeView as ProtectedAppView);
   const phoneCompletionRequired = authReady && isFirebaseAuthenticated && Boolean(currentUser) && !currentUser?.phoneNumber;
   const access = isProtectedView && authReady
-    ? canAccessProtectedView(activeView as (typeof protectedViews)[number], {
+    ? canAccessProtectedView(activeView as ProtectedAppView, {
         authenticated: isFirebaseAuthenticated,
         emailVerified: Boolean(currentUser?.emailVerified),
         uid: currentUser?.uid ?? null,
