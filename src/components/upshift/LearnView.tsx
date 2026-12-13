@@ -12,6 +12,7 @@ import {
   LoaderCircle,
   LockKeyhole,
   RefreshCw,
+  X,
 } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
 import {
@@ -85,6 +86,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const [lessonIntroOpen, setLessonIntroOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [courseLoading, setCourseLoading] = useState(false);
+  const [openingLessonId, setOpeningLessonId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [feedbackRating, setFeedbackRating] = useState<"helpful" | "not_helpful" | null>(null);
@@ -240,6 +242,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
   const openStandaloneLesson = async (lessonId: string) => {
     if (embedded) embeddedScrollPosition.current = window.scrollY;
+    setOpeningLessonId(lessonId);
     setCourseLoading(true); setError("");
     try {
       let lesson = await fetchLearningLesson(lessonId);
@@ -248,7 +251,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       setActiveCourseId(""); setActiveLessonId(lesson.id); setSlideIndex(lesson.currentSlideIndex ?? 0); setLessonIntroOpen(true); setScreen("reader");
       window.scrollTo({ top: 0, behavior: "instant" });
     } catch (err) { setError(err instanceof Error ? err.message : "This lesson could not be opened."); }
-    finally { setCourseLoading(false); }
+    finally { setCourseLoading(false); setOpeningLessonId(null); }
   };
 
   const openLesson = async (lesson: LearningLesson) => {
@@ -483,7 +486,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                     <h2 className="mt-2.5 text-[13px] font-semibold leading-[1.3] tracking-tight text-[#172D29] dark:text-white sm:mt-4 sm:text-lg sm:leading-6">{lesson.title}</h2>
                     <p className="mt-1.5 text-[10px] leading-[1.55] text-neutral-600 dark:text-neutral-400 sm:mt-2 sm:text-sm sm:leading-6">{lesson.summary}</p>
                     <p className="mt-2.5 text-[9px] leading-4 text-neutral-500 dark:text-neutral-400 sm:mt-4 sm:text-xs">{lesson.estimatedMinutes} min · {lesson.sections.length} slides</p>
-                    <button type="button" onClick={() => void openStandaloneLesson(lesson.id)} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29] sm:mt-5 sm:min-h-11 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">Open lesson <ArrowRight className="h-3 w-3 sm:h-4 sm:w-4"/></button>
+                    <button type="button" disabled={courseLoading} aria-busy={openingLessonId === lesson.id} onClick={() => void openStandaloneLesson(lesson.id)} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white disabled:cursor-wait disabled:opacity-70 dark:bg-[#F3B76B] dark:text-[#172D29] sm:mt-5 sm:min-h-11 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">{openingLessonId === lesson.id ? <><LoaderCircle className="h-3 w-3 animate-spin sm:h-4 sm:w-4" /> Opening lesson…</> : <>Open lesson <ArrowRight className="h-3 w-3 sm:h-4 sm:w-4"/></>}</button>
                   </div>
                 </article>
               ))}
@@ -625,7 +628,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       )}
 
       {screen === "reader" && activeLesson && lessonIntroOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 px-4 py-6 backdrop-blur-sm" >
+        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/75 px-4 py-6 backdrop-blur-sm" >
           <section
             role="dialog"
             aria-modal="true"
@@ -633,10 +636,18 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             aria-describedby="lesson-intro-summary"
             className="my-auto w-full max-w-[560px] rounded-3xl border border-white/10 bg-[#111713] p-4 text-white shadow-2xl shadow-black/40 sm:p-7"
           >
-            <div className="flex flex-wrap items-center gap-2 type-eyebrow text-[#F3B76B]">
-              <span>{activeLesson.estimatedMinutes} min lesson</span>
-              <span aria-hidden="true">·</span>
-              <span>{statusLabel(activeLesson.progress)}</span>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 type-eyebrow text-[#F3B76B]">
+                <span>{activeLesson.estimatedMinutes} min lesson</span>
+                <span aria-hidden="true">·</span>
+                <span>{statusLabel(activeLesson.progress)}</span>
+              </div>
+              <button type="button" aria-label="Close lesson introduction" onClick={() => {
+                setLessonIntroOpen(false);
+                setScreen(embedded && !activeCourseId ? "library" : "course");
+              }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/75 transition hover:bg-white/10 hover:text-white">
+                <X className="h-4 w-4" />
+              </button>
             </div>
             <h1 id="lesson-intro-title" className="mt-3 type-page-title text-white">{activeLesson.title}</h1>
             <p id="lesson-intro-summary" className="mt-2 type-field-label leading-6 text-white/65">{activeLesson.summary}</p>
@@ -657,6 +668,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       )}
 
       {screen === "reader" && activeLesson && (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-[#F8F8F5] px-4 pb-[calc(env(safe-area-inset-bottom)+112px)] pt-[calc(env(safe-area-inset-top)+16px)] dark:bg-[#090A0D]">
         <div className="mx-auto max-w-[780px]">
           <div className="mb-4 flex items-center justify-between gap-3">
             <button type="button" onClick={() => {
@@ -734,7 +746,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       )}
 
       {screen === "reader" && activeLesson && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-200 bg-white/95 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur-xl dark:border-white/10 dark:bg-[#090A0D]/95 sm:static sm:mx-auto sm:mt-5 sm:max-w-[780px] sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+        <div className="fixed inset-x-0 bottom-0 z-50 border-t border-neutral-200 bg-white/95 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur-xl dark:border-white/10 dark:bg-[#090A0D]/95 sm:static sm:mx-auto sm:mt-5 sm:max-w-[780px] sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
           <div className="mx-auto flex max-w-[780px] items-center gap-2">
             <button type="button" disabled={saving || slideIndex === 0} onClick={() => void changeSlide(slideIndex - 1)} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-neutral-200 px-3 text-xs font-semibold text-[#172D29] disabled:opacity-40 dark:border-white/10 dark:text-white">
               <ChevronLeft className="h-4 w-4" /><span className="hidden xs:inline">Previous</span>
