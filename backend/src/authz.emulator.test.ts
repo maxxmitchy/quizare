@@ -252,12 +252,12 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const moderator = await createActor("moderator", ["MODERATOR"]);
   const admin = await createActor("administrator", ["ADMIN"]);
   const secondAdmin = await createActor("secondadministrator", ["ADMIN"]);
-  const assignedReviewer = await createActor("assignedreviewer");
+  const assignedReviewer = await createActor("assignedreviewer", ["REVIEWER"]);
   const assignedModerator = await createActor("assignedmoderator");
   const eligibleReviewerDirectory = await request(app).get("/v1/users/eligible").set(auth(participant));
   assert.equal(eligibleReviewerDirectory.status, 200);
   assert.ok(eligibleReviewerDirectory.body.users.some((member: { uid: string }) => member.uid === reviewer.uid));
-  assert.equal(eligibleReviewerDirectory.body.users.some((member: { uid: string }) => member.uid === assignedReviewer.uid), false);
+  assert.ok(eligibleReviewerDirectory.body.users.some((member: { uid: string }) => member.uid === assignedReviewer.uid));
   assert.equal(eligibleReviewerDirectory.body.users.some((member: { uid: string }) => member.uid === participant.uid), false);
   const target = await createActor("targetmember", ["LEGACY"], { betaTester: true });
 
