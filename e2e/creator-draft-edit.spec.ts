@@ -63,7 +63,9 @@ test('Creator Studio reopens, saves and reloads an existing question-set revisio
         displayName: `E2E ${role}`,
       });
       createdUids.push(assigned.uid);
-      await adminAuth.setCustomUserClaims(assigned.uid, { roles: [], admin: false });
+      const roles = role === 'reviewer' ? ['REVIEWER'] : ['MODERATOR'];
+      await adminAuth.setCustomUserClaims(assigned.uid, { roles, admin: false });
+      await db.collection('role_assignments').doc(assigned.uid).set({ uid: assigned.uid, roles });
       await db.collection('users').doc(assigned.uid).set({
         uid: assigned.uid,
         displayName: `E2E ${role}`,
@@ -182,6 +184,7 @@ test('Creator Studio reopens, saves and reloads an existing question-set revisio
     await db.collection('categories').doc(categoryId).delete().catch(() => {});
     await Promise.all(createdUids.map(async (uid) => {
       await db.collection('users').doc(uid).delete().catch(() => {});
+      await db.collection('role_assignments').doc(uid).delete().catch(() => {});
       await adminAuth.deleteUser(uid).catch(() => {});
     }));
     await deleteApp(adminApp);
