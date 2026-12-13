@@ -131,8 +131,8 @@ export const QuizDetailsView: React.FC = () => {
       : quiz.rewardChallenge?.status === 'EXPIRED' ? 'Expired — no winner'
         : quiz.rewardChallenge?.status === 'REFUND_PENDING' ? 'Refund pending'
           : quiz.rewardChallenge?.status === 'REFUNDED' ? 'Reward refunded'
-            : quiz.rewardChallenge?.status === 'AWARDED' ? 'Winner verified · payout pending'
-              : quiz.rewardChallenge?.status === 'PAID' ? 'Reward paid'
+            : quiz.rewardChallenge?.status === 'AWARDED' ? 'Winner verified · payout unavailable'
+              : quiz.rewardChallenge?.status === 'PAID' ? 'Payout record · disbursement inactive'
                 : isRewardChallenge && quiz.status !== 'SUSPENDED' && quiz.rewardChallenge?.status === 'LIVE' && Date.now() > Number(quiz.rewardChallenge?.endsAtMs ?? 0) ? 'Window closed · expiry review'
                   : isRewardChallenge && quiz.status === 'APPROVED' ? 'Awaiting activation'
                     : quiz.status === 'LIVE' ? 'Live now'
@@ -223,9 +223,9 @@ export const QuizDetailsView: React.FC = () => {
 
             {isRewardChallenge && quiz.rewardChallenge ? <>
               <div className="rounded-xl bg-[#F3B76B]/15 px-3 py-2.5 dark:bg-[#F3B76B]/10">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#68451F] dark:text-[#F3B76B] sm:text-[11px]">Full reward · one winner</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#68451F] dark:text-[#F3B76B] sm:text-[11px]">Configured reward · illustrative</p>
                 <strong className="mt-1 block font-display text-lg font-bold leading-tight tracking-[-0.03em] text-[#172D29] dark:text-white sm:text-xl">{formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)}</strong>
-                <p className="mt-1 text-[11px] text-neutral-600 dark:text-neutral-300">First eligible perfect score wins the entire reward, subject to integrity review.</p>
+                <p className="mt-1 text-[11px] text-neutral-600 dark:text-neutral-300">Displayed amount is illustrative. Real payments and prize disbursement are not active.</p>
               </div>
               <div className="rounded-xl border border-neutral-200 px-3 py-3 dark:border-neutral-800">
                 <div className="flex items-center justify-between gap-2"><span className="text-xs text-neutral-500">Reward funding</span><strong className="text-xs">{quiz.rewardChallenge.fundingStatus === 'VERIFIED' ? (quiz.rewardChallenge.status === 'EXPIRED' ? 'Verified · awaiting refund review' : 'Verified') : quiz.rewardChallenge.fundingStatus === 'REFUND_PENDING' ? 'Refund pending' : quiz.rewardChallenge.fundingStatus === 'REFUNDED' ? 'Refunded' : ['FAILED', 'RECONCILIATION_REQUIRED'].includes(quiz.rewardChallenge.fundingStatus) ? 'Needs attention' : 'Pending verification'}</strong></div>

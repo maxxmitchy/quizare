@@ -42,7 +42,7 @@ Discover is the current challenge-discovery experience.
 
 **Payment truthfulness**
 - Real payments and prize disbursement are disabled in the current application.
-- Never present configured entry fees as payable amounts or calculated prize pools as available rewards.
+- Never present configured entry fees as payable amounts or configured reward amounts as guaranteed or available payouts.
 - If a challenge has a non-zero entry configuration, clearly state that paid entry is unavailable.
 - Free participation may be labelled as such when the challenge is configured with no entry fee.
 - Preserve existing configuration and filtering behavior unless a separate product decision changes it.
@@ -123,7 +123,7 @@ Do not expose private account information, private challenge participation or mo
 
 Retain the current creator workflow, fields, validation and review gates. Explain contribution as creating a quality knowledge challenge and question set.
 
-- Keep independent question review and moderation explicit.
+- Keep the creator-to-assigned-independent-reviewer approval path explicit. Platform-wide moderation remains separate for safety, FairPlay, appeals and governance; there is no competition-level moderator approval.
 - Preserve the current lifecycle and submission requirements.
 - Do not imply that creating a challenge bypasses review.
 - Paid-entry and prize configuration must remain clearly marked as unavailable for real transactions while payments are disabled.

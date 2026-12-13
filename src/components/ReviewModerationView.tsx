@@ -10,6 +10,7 @@ import { formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
 import { fetchResultReviewWorkspace, reviewParticipantResult, reviewRewardChallengeWinner, type ApiResultReviewWorkspace } from '../services/quizareApi';
 import type { QuestionFlag } from '../types/domain';
+import { canAccessPlatformOversight } from '../domain/view-access';
 
 type FairPlayQueueItem = {
   quizId: string; attemptId: string; userName: string; riskScore: number;
@@ -59,8 +60,7 @@ export const ReviewModerationView: React.FC = () => {
     });
   }, [authReady, isFirebaseAuthenticated, currentUser?.uid, refreshMyQuizWorkspace]);
 
-  const isAdmin = currentUser?.roles.includes('ADMIN') ?? false;
-  const isGlobalModerator = isAdmin || (currentUser?.roles.includes('MODERATOR') ?? false);
+  const isGlobalModerator = canAccessPlatformOversight(currentUser?.roles ?? []);
   const hasReviewerRole = currentUser?.roles.includes('REVIEWER') ?? false;
   const reviewQueue = quizzes.filter((q) =>
     q.reviewerId === currentUser?.uid && ['SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS'].includes(q.status)
@@ -154,10 +154,14 @@ export const ReviewModerationView: React.FC = () => {
   };
 
   useEffect(() => {
+    if (!isGlobalModerator) {
+      setWorkspaceTab('reviewer');
+      return;
+    }
     if (moderationQueue.length > 0 && !hasReviewerRole && reviewQueue.length === 0) {
       setWorkspaceTab('oversight');
     }
-  }, [currentUser?.uid, hasReviewerRole, moderationQueue.length, reviewQueue.length]);
+  }, [currentUser?.uid, hasReviewerRole, isGlobalModerator, moderationQueue.length, reviewQueue.length]);
 
   const handleFairPlayDecision = async (
     item: FairPlayQueueItem,
@@ -217,11 +221,13 @@ export const ReviewModerationView: React.FC = () => {
           </p>
         </div>
 
-        <div className="grid w-full grid-cols-3 gap-1 rounded-xl bg-neutral-100 p-1 sm:flex sm:w-fit sm:self-start dark:bg-neutral-900">
+        <div className={`grid w-full gap-1 rounded-xl bg-neutral-100 p-1 sm:flex sm:w-fit sm:self-start dark:bg-neutral-900 ${isGlobalModerator ? 'grid-cols-3' : 'grid-cols-1'}`}>
           {[
-            { id: 'reviewer', label: `Reviewer (${reviewQueue.length})` },
-            { id: 'oversight', label: `Platform oversight (${moderationQueue.length})` },
-            { id: 'fairplay', label: `FairPlay (${fairPlayQueue.length})` },
+            ...(hasReviewerRole || reviewQueue.length > 0 ? [{ id: 'reviewer' as const, label: `Assigned reviews (${reviewQueue.length})` }] : []),
+            ...(isGlobalModerator ? [
+              { id: 'oversight' as const, label: `Platform oversight (${moderationQueue.length})` },
+              { id: 'fairplay' as const, label: `FairPlay (${fairPlayQueue.length})` },
+            ] : []),
           ].map((t) => (
             <button
               key={t.id}
@@ -262,7 +268,7 @@ export const ReviewModerationView: React.FC = () => {
                   <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-100 pb-4 dark:border-neutral-800">
                     <div>
                       <p className="text-xs text-neutral-500">
-                        {quiz.categoryName} · Contributor: {quiz.creatorName} · Appointed Reviewer: {quiz.reviewerName}
+                        {quiz.categoryName} · Contributor: {quiz.creatorName} · Assigned independent reviewer: {quiz.reviewerName}
                       </p>
                       <h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">
                         {quiz.title}
@@ -275,7 +281,7 @@ export const ReviewModerationView: React.FC = () => {
 
                   {isCreator && (
                     <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
-                      Separation of duties: You contributed this challenge. Switch to the appointed Reviewer account ({quiz.reviewerName}) to assess or flag its questions.
+                      Separation of duties: You contributed this challenge. Switch to the assigned independent reviewer account ({quiz.reviewerName}) to assess or flag its questions.
                     </p>
                   )}
 
@@ -396,7 +402,7 @@ export const ReviewModerationView: React.FC = () => {
       )}
 
       {/* Moderator Interface */}
-      {workspaceTab === 'oversight' && (
+      {isGlobalModerator && workspaceTab === 'oversight' && (
         <section className="space-y-3 sm:space-y-4">
           {moderationQueue.length === 0 ? (
             <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
@@ -572,7 +578,7 @@ export const ReviewModerationView: React.FC = () => {
       )}
 
       {/* FairPlay Evidence & Appeal Queue */}
-      {workspaceTab === 'fairplay' && (
+      {isGlobalModerator && workspaceTab === 'fairplay' && (
         <section className="space-y-4">
           <div className="rounded-xl border border-neutral-200 bg-white p-4 text-xs text-neutral-600 dark:border-neutral-800 dark:bg-[#111318] dark:text-neutral-400 flex items-start gap-2.5">
             <Scale className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />

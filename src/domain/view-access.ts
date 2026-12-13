@@ -19,6 +19,10 @@ type QuizAssignment = {
   moderatorId?: string;
 };
 
+export function canAccessPlatformOversight(roles: UserRole[]): boolean {
+  return roles.includes("MODERATOR") || roles.includes("ADMIN");
+}
+
 export function canAccessProtectedView(
   view: ProtectedAppView,
   actor: {

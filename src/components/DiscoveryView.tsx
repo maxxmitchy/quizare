@@ -32,8 +32,8 @@ const getStatusLabel = (quiz: Quiz, now: number) => {
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'EXPIRED') return 'No perfect score · refund review';
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'REFUND_PENDING') return 'Reward refund pending';
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'REFUNDED') return 'Reward refunded';
-  if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'AWARDED') return 'Winner verified · payout pending';
-  if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'PAID') return 'Reward paid';
+  if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'AWARDED') return 'Winner verified · payout unavailable';
+  if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'PAID') return 'Payout record · disbursement inactive';
   if (quiz.status === 'REGISTRATION_OPEN') return formatRemaining(quiz.registrationDeadlineMs, now);
   if (quiz.status === 'RESULTS_FINALIZED') return 'Results published';
   if (quiz.status === 'COMPLETED') return 'Challenge completed';
@@ -71,7 +71,7 @@ const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> =
           <QuizArtwork quiz={quiz} />
           <div className="absolute inset-0 bg-gradient-to-t from-[#101D19]/65 via-transparent to-transparent" />
           <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-            <span className={'status-pill ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : open ? 'bg-[#F3B76B] text-[#172D29]' : 'bg-white/90 text-[#172D29]')}>{live ? 'Live now' : open ? 'Registration open' : rewardPending ? (quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Funding needs attention' : 'Reward funding pending') : rewardStatus === 'WINNER_PENDING_VERIFICATION' ? 'Winner verification' : rewardStatus === 'EXPIRED' ? 'No perfect score' : rewardStatus === 'REFUND_PENDING' ? 'Refund pending' : rewardStatus === 'REFUNDED' ? 'Reward refunded' : rewardStatus === 'AWARDED' ? 'Winner verified' : rewardStatus === 'PAID' ? 'Reward paid' : completed ? 'Results published' : 'Challenge details'}</span>
+            <span className={'status-pill ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : open ? 'bg-[#F3B76B] text-[#172D29]' : 'bg-white/90 text-[#172D29]')}>{live ? 'Live now' : open ? 'Registration open' : rewardPending ? (quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Funding needs attention' : 'Reward funding pending') : rewardStatus === 'WINNER_PENDING_VERIFICATION' ? 'Winner verification' : rewardStatus === 'EXPIRED' ? 'No perfect score' : rewardStatus === 'REFUND_PENDING' ? 'Refund pending' : rewardStatus === 'REFUNDED' ? 'Reward refunded' : rewardStatus === 'AWARDED' ? 'Winner verified · payout unavailable' : rewardStatus === 'PAID' ? 'Reward paid' : completed ? 'Results published' : 'Challenge details'}</span>
             {quiz.visibility === 'PRIVATE' && <span className="inline-flex items-center gap-1 rounded-full bg-black/40 px-2 py-1 text-[11px] font-bold text-white"><LockKeyhole className="h-3 w-3" />Invite only</span>}
           </div>
           <span className="absolute bottom-3 left-3 text-[10px] font-semibold text-white/85">{quiz.categoryName}</span>
@@ -89,7 +89,7 @@ const ChallengeCard: React.FC<{ quiz: Quiz; now: number; onOpen: () => void }> =
             <div><p className="text-[11px] uppercase tracking-wider text-neutral-400">Participants</p><p className="mt-0.5 inline-flex items-center gap-1 text-sm font-bold tabular-nums text-[#172D29] dark:text-white"><Users className="h-3 w-3 text-neutral-400" />{quiz.registeredCount.toLocaleString()}</p></div>
           </div>
           <div className="flex items-center justify-between gap-2 pt-3">
-            <div className="min-w-0"><p className="text-[11px] uppercase tracking-wider text-neutral-400">{quiz.challengeType === 'REWARD' && quiz.rewardChallenge ? 'Single-winner reward' : 'Entry status'}</p><p className="mt-0.5 truncate text-xs font-bold text-[#172D29] dark:text-white">{quiz.challengeType === 'REWARD' && quiz.rewardChallenge ? formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency) : feeLabel}</p></div>
+            <div className="min-w-0"><p className="text-[11px] uppercase tracking-wider text-neutral-400">{quiz.challengeType === 'REWARD' && quiz.rewardChallenge ? 'Configured reward · illustrative' : 'Entry status'}</p><p className="mt-0.5 truncate text-xs font-bold text-[#172D29] dark:text-white">{quiz.challengeType === 'REWARD' && quiz.rewardChallenge ? formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency) : feeLabel}</p></div>
             <span className={'inline-flex shrink-0 items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold transition ' + (live ? 'bg-[#FCE5E2] text-[#A9433B]' : 'bg-[#172D29] text-white group-hover:bg-[#29483F] dark:bg-[#F3B76B] dark:text-[#172D29]')}>{completed ? 'View results' : live ? 'Enter challenge' : 'View details'}<ArrowUpRight className="h-3 w-3" /></span>
           </div>
           <p className="mt-2 text-[11px] font-semibold text-neutral-400">{getStatusLabel(quiz, now)}</p>

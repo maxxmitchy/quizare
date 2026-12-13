@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAccessProtectedView } from "./view-access";
+import { canAccessPlatformOversight, canAccessProtectedView } from "./view-access";
 import type { UserRole } from "../types/domain";
 
 const participant = {
@@ -11,6 +11,14 @@ const participant = {
 };
 
 describe("protected app view access", () => {
+  it("keeps platform oversight exclusive to moderators and administrators", () => {
+    expect(canAccessPlatformOversight(["REVIEWER"])).toBe(false);
+    expect(canAccessPlatformOversight(["PARTICIPANT", "REVIEWER"])).toBe(false);
+    expect(canAccessPlatformOversight(["MODERATOR"])).toBe(true);
+    expect(canAccessPlatformOversight(["ADMIN"])).toBe(true);
+    expect(canAccessPlatformOversight(["REVIEWER", "MODERATOR"])).toBe(true);
+  });
+
   it("blocks anonymous visitors from creator and member workspaces", () => {
     expect(canAccessProtectedView("create", { ...participant, authenticated: false }).allowed).toBe(false);
     expect(canAccessProtectedView("dashboard", { ...participant, authenticated: false }).allowed).toBe(false);
