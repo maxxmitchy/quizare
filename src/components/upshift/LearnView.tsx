@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -92,6 +92,14 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const [feedbackSaving, setFeedbackSaving] = useState(false);
   const [feedbackSaved, setFeedbackSaved] = useState(false);
   const [teleportStack, setTeleportStack] = useState<Array<{ courseResponse: CourseResponse | null; screen: Screen; activeCourseId: string; activeLessonId: string; slideIndex: number; lessonIntroOpen: boolean }>>([]);
+  const embeddedScrollPosition = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (screen !== "library" || !embedded || embeddedScrollPosition.current === null) return;
+    const restorePosition = embeddedScrollPosition.current;
+    embeddedScrollPosition.current = null;
+    window.scrollTo({ top: restorePosition, behavior: "instant" });
+  }, [screen, embedded]);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -216,18 +224,35 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     }
   };
 
+  const makeStandaloneCourseResponse = (lesson: LearningLesson): CourseResponse => ({
+    schemaVersion: 1,
+    course: {
+      id: "", title: "Standalone learning", summary: lesson.summary, audience: "", outcomes: [],
+      level: "introductory", estimatedMinutes: lesson.estimatedMinutes, topicIds: [], skillIds: [],
+      prerequisiteCourseIds: [], relatedCourseIds: [], version: 1,
+      progress: { totalLessons: 1, completedLessons: lesson.progress === "completed" ? 1 : 0,
+        inProgressLessons: lesson.progress === "in_progress" ? 1 : 0,
+        percentComplete: lesson.progress === "completed" ? 100 : 0,
+        nextLessonId: lesson.progress === "completed" ? null : lesson.id },
+    },
+    modules: [{ id: "standalone", title: "Standalone lesson", purpose: "", lessonIds: [lesson.id], lessons: [lesson] }],
+  });
+
   const openStandaloneLesson = async (lessonId: string) => {
+    if (embedded) embeddedScrollPosition.current = window.scrollY;
     setCourseLoading(true); setError("");
     try {
       let lesson = await fetchLearningLesson(lessonId);
       if (lesson.progress === "not_started") lesson = await startLearningLesson(lessonId);
-      setCourseResponse({ schemaVersion: 1, course: { id: "", title: "Standalone learning", summary: lesson.summary, audience: "", outcomes: [], level: "introductory", estimatedMinutes: lesson.estimatedMinutes, topicIds: [], skillIds: [], prerequisiteCourseIds: [], relatedCourseIds: [], version: 1, progress: { totalLessons: 1, completedLessons: lesson.progress === "completed" ? 1 : 0, inProgressLessons: lesson.progress === "in_progress" ? 1 : 0, percentComplete: lesson.progress === "completed" ? 100 : 0, nextLessonId: lesson.progress === "completed" ? null : lesson.id } }, modules: [{ id: "standalone", title: "Standalone lesson", purpose: "", lessonIds: [lesson.id], lessons: [lesson] }] });
+      setCourseResponse(makeStandaloneCourseResponse(lesson));
       setActiveCourseId(""); setActiveLessonId(lesson.id); setSlideIndex(lesson.currentSlideIndex ?? 0); setLessonIntroOpen(true); setScreen("reader");
+      window.scrollTo({ top: 0, behavior: "instant" });
     } catch (err) { setError(err instanceof Error ? err.message : "This lesson could not be opened."); }
     finally { setCourseLoading(false); }
   };
 
   const openLesson = async (lesson: LearningLesson) => {
+    if (embedded) embeddedScrollPosition.current = window.scrollY;
     setSaving(true);
     setError("");
     try {
@@ -319,15 +344,22 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       applyLessonUpdate(updated);
 
       const currentIndex = courseLessons.findIndex((lesson) => lesson.id === activeLesson.id);
-      const nextLesson = currentIndex >= 0 ? courseLessons[currentIndex + 1] : undefined;
+      const courseNextLesson = currentIndex >= 0 ? courseLessons[currentIndex + 1] : undefined;
+      const standaloneIndex = individualLessons.findIndex((lesson) => lesson.id === activeLesson.id);
+      const standaloneNextLesson = !activeCourseId && standaloneIndex >= 0 ? individualLessons[standaloneIndex + 1] : undefined;
+      const nextLesson = courseNextLesson ?? standaloneNextLesson;
 
       if (nextLesson) {
         try {
           // The backend independently checks the prerequisite completion before allowing this start.
           // Always ask the server for the next lesson after the prerequisite completes.
           // This also restores full lesson content for legacy in-progress records that were previously visible.
-          const readyNextLesson = await startLearningLesson(nextLesson.id);
-          applyLessonUpdate(readyNextLesson);
+          const fetchedNextLesson = await fetchLearningLesson(nextLesson.id);
+          const readyNextLesson = fetchedNextLesson.progress === "not_started"
+            ? await startLearningLesson(nextLesson.id)
+            : fetchedNextLesson;
+          if (activeCourseId) applyLessonUpdate(readyNextLesson);
+          else setCourseResponse(makeStandaloneCourseResponse(readyNextLesson));
           setActiveLessonId(readyNextLesson.id);
           setSlideIndex(readyNextLesson.currentSlideIndex ?? 0);
           setLessonIntroOpen(true);
@@ -343,8 +375,8 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
         }
       } else {
         setLessonIntroOpen(false);
-        setScreen("course");
-        window.scrollTo({ top: 0, behavior: "instant" });
+        setScreen(!activeCourseId && embedded ? "library" : "course");
+        if (activeCourseId || !embedded) window.scrollTo({ top: 0, behavior: "instant" });
         void loadCatalog();
       }
     } catch (err) {
@@ -440,7 +472,14 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
               {individualLessons.map((lesson) => (
                 <article key={lesson.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#111713]">
                   <div className="p-3.5 sm:p-6">
-                    <span className="inline-flex rounded-full bg-[#F5F0E8] px-1.5 py-[2px] text-[7px] font-semibold uppercase leading-none tracking-[0.09em] text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B] sm:px-2 sm:py-0.5 sm:text-[9px]">Standalone lesson</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex rounded-full bg-[#F5F0E8] px-1.5 py-[2px] text-[7px] font-semibold uppercase leading-none tracking-[0.09em] text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B] sm:px-2 sm:py-0.5 sm:text-[9px]">Standalone lesson</span>
+                      {lesson.progress === "completed" ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[8px] font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300 sm:text-[10px]"><CheckCircle2 className="h-3 w-3" /> Completed</span>
+                      ) : lesson.progress === "in_progress" ? (
+                        <span className="rounded-full bg-amber-50 px-2 py-1 text-[8px] font-semibold text-amber-700 dark:bg-amber-950/30 dark:text-amber-300 sm:text-[10px]">In progress</span>
+                      ) : null}
+                    </div>
                     <h2 className="mt-2.5 text-[13px] font-semibold leading-[1.3] tracking-tight text-[#172D29] dark:text-white sm:mt-4 sm:text-lg sm:leading-6">{lesson.title}</h2>
                     <p className="mt-1.5 text-[10px] leading-[1.55] text-neutral-600 dark:text-neutral-400 sm:mt-2 sm:text-sm sm:leading-6">{lesson.summary}</p>
                     <p className="mt-2.5 text-[9px] leading-4 text-neutral-500 dark:text-neutral-400 sm:mt-4 sm:text-xs">{lesson.estimatedMinutes} min · {lesson.sections.length} slides</p>
@@ -620,8 +659,12 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       {screen === "reader" && activeLesson && (
         <div className="mx-auto max-w-[780px]">
           <div className="mb-4 flex items-center justify-between gap-3">
-            <button type="button" onClick={() => { setScreen("course"); window.scrollTo({ top: 0, behavior: "instant" }); }} className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#172D29] dark:border-white/10 dark:bg-[#111713] dark:text-white">
-              <ArrowLeft className="h-3.5 w-3.5" /> Course overview
+            <button type="button" onClick={() => {
+              const returnToLibrary = embedded && !activeCourseId;
+              setScreen(returnToLibrary ? "library" : "course");
+              if (!returnToLibrary) window.scrollTo({ top: 0, behavior: "instant" });
+            }} className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#172D29] dark:border-white/10 dark:bg-[#111713] dark:text-white">
+              <ArrowLeft className="h-3.5 w-3.5" /> {embedded && !activeCourseId ? "Back to challenge" : "Course overview"}
             </button>
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400">Lesson {activeLessonNumber} of {courseResponse?.course.progress.totalLessons}</span>
           </div>
