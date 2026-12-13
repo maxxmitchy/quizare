@@ -225,6 +225,16 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(unprivilegedAssignedReviewer.status, 403);
   await quizRef.update({ reviewerId: reviewer.uid });
 
+  const reviewerRoleRef = adminDb.collection("role_assignments").doc(reviewer.uid);
+  await reviewerRoleRef.update({ roles: [] });
+  const revokedReviewerDecision = await request(app).post(`/v1/quizzes/${quizId}/review`).set(auth(reviewer)).send({
+    decision: "APPROVED",
+    note: "A stale platform role assignment must not authorize publication.",
+    expectedRevision: 3,
+  });
+  assert.equal(revokedReviewerDecision.status, 403);
+  await reviewerRoleRef.update({ roles: ["REVIEWER"] });
+
   const staleReview = await request(app).post(`/v1/quizzes/${quizId}/review`).set(auth(reviewer)).send({
     decision: "APPROVED",
     note: "This decision was opened against an outdated question set.",

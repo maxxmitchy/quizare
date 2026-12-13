@@ -860,7 +860,14 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
     if (expectedRevision !== liveRevision) {
       throw Object.assign(new Error("The question set changed after it was opened. Reload the latest revision before deciding."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
     }
-    const reviewSnapshot = await tx.get(reviewRef);
+    const [reviewSnapshot, reviewerRoleAssignment] = await Promise.all([
+      tx.get(reviewRef),
+      tx.get(adminDb.collection("role_assignments").doc(user.uid)),
+    ]);
+    const reviewerRoles = reviewerRoleAssignment.data()?.roles;
+    if (!Array.isArray(reviewerRoles) || !reviewerRoles.includes("REVIEWER")) {
+      throw Object.assign(new Error("Your platform reviewer authorization is no longer active."), { status: 403, code: "REVIEW_FORBIDDEN" });
+    }
     const recordedRevision = Number(reviewSnapshot.data()?.questionSetRevision ?? liveRevision);
     if (recordedRevision !== liveRevision) {
       throw Object.assign(new Error("The assigned review is for an older question-set revision. Reload the latest submission."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
