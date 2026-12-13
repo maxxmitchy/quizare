@@ -12,13 +12,7 @@ import {
   updateProfile,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import {
-  collection,
-  onSnapshot,
-  query,
-  where,
-} from 'firebase/firestore';
-import { auth, db, firebaseProjectId, firestoreDatabase, googleProvider } from './firebase';
+import { auth, googleProvider } from './firebase';
 import { OFFICIAL_CATEGORIES } from '../data/categories';
 import { canAccessProtectedView, PROTECTED_APP_VIEWS, type ProtectedAppView } from '../domain/view-access';
 import { buildRoute, readRouteFromLocation } from '../domain/app-routing';
@@ -37,7 +31,7 @@ import type {
   UserProfile,
   UserRole,
 } from '../types/domain';
-import { ApiRequestError, createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchVerifiedLeaderboard, registerForCompetition, submitPlatformModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
+import { ApiRequestError, createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchPublicChallenge, fetchPublicChallenges, fetchVerifiedLeaderboard, registerForCompetition, submitPlatformModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
 
 export type AppView =
   | 'home'
@@ -78,6 +72,9 @@ interface QuizareContextValue {
   categories: Category[];
   quizzes: Quiz[];
   quizDiscoveryStatus: 'loading' | 'ready' | 'error';
+  quizDiscoveryHasMore: boolean;
+  loadMorePublicQuizzes: () => Promise<void>;
+  loadPublicChallenge: (quizId: string) => Promise<Quiz>;
   questionsByQuiz: Record<string, QuizQuestionPublic[]>;
   registrations: QuizRegistration[];
   transactions: PaymentTransaction[];
@@ -162,6 +159,10 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [categories] = useState<Category[]>(OFFICIAL_CATEGORIES);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [quizDiscoveryStatus, setQuizDiscoveryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [quizDiscoveryHasMore, setQuizDiscoveryHasMore] = useState(false);
+  const publicDiscoveryCursorRef = useRef<string | null>(null);
+  const publicDiscoveryHasMoreRef = useRef(false);
+  const publicDiscoveryLoadingRef = useRef(false);
   const [questionsByQuiz, setQuestionsByQuiz] = useState<Record<string, QuizQuestionPublic[]>>({});
   const [answerKeysByQuiz, setAnswerKeysByQuiz] = useState<Record<string, QuizAnswerKey[]>>({});
   const [registrations, setRegistrations] = useState<QuizRegistration[]>([]);
@@ -290,47 +291,71 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   }, []);
 
-  // Public published quizzes are discoverable without signing in.
+  // Public discovery uses a bounded trusted-API page instead of subscribing
+  // every visitor to the entire public Firestore collection.
   useEffect(() => {
     if (!authReady) return;
-
+    let active = true;
+    publicDiscoveryCursorRef.current = null;
+    publicDiscoveryHasMoreRef.current = false;
+    setQuizDiscoveryHasMore(false);
     setQuizDiscoveryStatus('loading');
-    const publicQuizzesQuery = query(collection(db, 'quizzes'), where('visibility', '==', 'PUBLIC'));
-    const unsubQuizzes = onSnapshot(
-      publicQuizzesQuery,
-      (snapshot) => {
-        const remoteQuizzes: Quiz[] = snapshot.docs.map((d) => d.data() as Quiz).filter((quiz) => quiz.id && quiz.title);
-        setQuizDiscoveryStatus('ready');
-        setQuizzes((previous) => {
-          const safePrevious = Array.isArray(previous) ? previous : [];
-          // Keep actor-assigned workspace records while the public Firestore
-          // listener refreshes. Submitted public quizzes may be intentionally
-          // absent from the public query under security rules until approved;
-          // dropping them here empties the independent review queue even though
-          // the trusted /v1/quizzes/mine response has already hydrated them.
-          const assignedWorkspace = firebaseUser
-            ? safePrevious.filter((quiz) => [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(firebaseUser.uid))
-            : [];
-          const merged = new Map(remoteQuizzes.map((quiz) => [quiz.id, quiz]));
-          assignedWorkspace.forEach((quiz) => merged.set(quiz.id, quiz));
-          return Array.from(merged.values());
-        });
-      },
-      (err) => {
-        setQuizDiscoveryStatus('error');
-        console.error('Public quiz discovery failed. Check that this preview is connected to the intended Firebase project and that its deployed Firestore rules match the repository.', {
-          projectId: firebaseProjectId,
-          databaseId: firestoreDatabase,
-          operationType: 'list',
-          path: 'quizzes',
-          authState: !firebaseUser ? 'signed-out' : firebaseUser.emailVerified ? 'verified' : 'unverified',
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    );
-
-    return () => unsubQuizzes();
+    void fetchPublicChallenges({ limit: 24 }).then((page) => {
+      if (!active) return;
+      publicDiscoveryCursorRef.current = page.nextCursor;
+      publicDiscoveryHasMoreRef.current = Boolean(page.nextCursor);
+      setQuizDiscoveryHasMore(Boolean(page.nextCursor));
+      setQuizDiscoveryStatus('ready');
+      setQuizzes((previous) => {
+        const safePrevious = Array.isArray(previous) ? previous : [];
+        // Retain private and actor-assigned workspace records while replacing
+        // only the public catalogue page.
+        const retained = safePrevious.filter((quiz) =>
+          quiz.visibility !== 'PUBLIC' ||
+          (firebaseUser && [quiz.creatorId, quiz.reviewerId, quiz.moderatorId].includes(firebaseUser.uid))
+        );
+        const merged = new Map(retained.map((quiz) => [quiz.id, quiz]));
+        page.items.forEach((quiz) => merged.set(quiz.id, quiz));
+        if (page.featured) merged.set(page.featured.id, page.featured);
+        return Array.from(merged.values());
+      });
+    }).catch((error: unknown) => {
+      if (!active) return;
+      setQuizDiscoveryStatus('error');
+      console.error('Public challenge discovery failed:', error);
+    });
+    return () => { active = false; };
   }, [authReady, firebaseUser]);
+
+  const loadMorePublicQuizzes = useCallback(async () => {
+    const cursor = publicDiscoveryCursorRef.current;
+    if (!cursor || !publicDiscoveryHasMoreRef.current || publicDiscoveryLoadingRef.current) return;
+    publicDiscoveryLoadingRef.current = true;
+    try {
+      const page = await fetchPublicChallenges({ cursor, limit: 24 });
+      publicDiscoveryCursorRef.current = page.nextCursor;
+      publicDiscoveryHasMoreRef.current = Boolean(page.nextCursor);
+      setQuizDiscoveryHasMore(Boolean(page.nextCursor));
+      setQuizzes((previous) => {
+        const merged = new Map((Array.isArray(previous) ? previous : []).map((quiz) => [quiz.id, quiz]));
+        page.items.forEach((quiz) => merged.set(quiz.id, quiz));
+        if (page.featured) merged.set(page.featured.id, page.featured);
+        return Array.from(merged.values());
+      });
+    } finally {
+      publicDiscoveryLoadingRef.current = false;
+    }
+  }, []);
+
+  const loadPublicChallenge = useCallback(async (quizId: string) => {
+    const quiz = await fetchPublicChallenge(quizId);
+    setQuizzes((previous) => {
+      const merged = new Map((Array.isArray(previous) ? previous : []).map((item) => [item.id, item]));
+      merged.set(quiz.id, quiz);
+      return Array.from(merged.values());
+    });
+    return quiz;
+  }, []);
 
   // Load the authenticated member's private and assigned quiz workspace from the trusted API.
   useEffect(() => {
@@ -770,6 +795,9 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         categories,
         quizzes,
         quizDiscoveryStatus,
+        quizDiscoveryHasMore,
+        loadMorePublicQuizzes,
+        loadPublicChallenge,
         questionsByQuiz,
         registrations,
         transactions,

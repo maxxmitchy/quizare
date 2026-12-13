@@ -9,6 +9,7 @@ import { meRouter } from "./routes/me.js";
 import { learningRouter } from "./routes/learning.js";
 import { learnContentRouter } from "./routes/learn-content.js";
 import { quizzesRouter } from "./routes/quizzes.js";
+import { discoveryRouter } from "./routes/discovery.js";
 import { usersRouter } from "./routes/users.js";
 import { registrationsRouter } from "./routes/registrations.js";
 import { attemptsRouter } from "./routes/attempts.js";
@@ -151,6 +152,7 @@ export function mountQuizareApi(
   }));
   app.use("/v1/me", meRouter);
   app.use("/v1/learn", learningRouter);
+  app.use("/v1/discovery", discoveryRouter);
   app.use("/v1/quizzes", quizzesRouter);
   app.use("/v1/users", usersRouter);
   app.use("/v1/registrations", registrationsRouter);

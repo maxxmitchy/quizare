@@ -19,6 +19,52 @@ export class ApiRequestError extends Error {
   }
 }
 
+export interface PublicChallengePage {
+  items: Quiz[];
+  featured: Quiz | null;
+  nextCursor: string | null;
+}
+
+async function publicApiRequest<T>(path: string): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, { headers: { Accept: "application/json" } });
+  } catch {
+    throw new Error("The public challenge catalogue could not be reached. Check your connection and try again.");
+  }
+  const payload = await response.json().catch(() => ({})) as {
+    error?: { message?: string; code?: string };
+    message?: string;
+  };
+  if (!response.ok) {
+    throw new ApiRequestError(payload.error?.message || payload.message || `Request failed (${response.status}).`, response.status, payload.error?.code);
+  }
+  return payload as T;
+}
+
+export async function fetchPublicChallenges(params: {
+  cursor?: string | null;
+  limit?: number;
+  categoryId?: string;
+  difficulty?: string;
+  status?: string;
+  search?: string;
+} = {}): Promise<PublicChallengePage> {
+  const query = new URLSearchParams();
+  if (params.cursor) query.set("cursor", params.cursor);
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.categoryId && params.categoryId !== "ALL") query.set("categoryId", params.categoryId);
+  if (params.difficulty && params.difficulty !== "ALL") query.set("difficulty", params.difficulty);
+  if (params.status && params.status !== "ALL") query.set("status", params.status);
+  if (params.search?.trim()) query.set("q", params.search.trim());
+  return publicApiRequest<PublicChallengePage>(`/v1/discovery/challenges?${query.toString()}`);
+}
+
+export async function fetchPublicChallenge(quizId: string): Promise<Quiz> {
+  const response = await publicApiRequest<{ quiz: Quiz }>(`/v1/discovery/challenges/${encodeURIComponent(quizId)}`);
+  return response.quiz;
+}
+
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const user = auth.currentUser;
   if (!user) throw new Error("Sign in with a QUIZARE account to continue.");

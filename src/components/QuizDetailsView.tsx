@@ -1,4 +1,4 @@
-import React, { Component, useState } from 'react';
+import React, { Component, useEffect, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
@@ -38,6 +38,7 @@ export const QuizDetailsView: React.FC = () => {
     selectedQuizId,
     quizzes,
     quizDiscoveryStatus,
+    loadPublicChallenge,
     registrations,
     currentUser,
     isFirebaseAuthenticated,
@@ -49,19 +50,33 @@ export const QuizDetailsView: React.FC = () => {
 
   const [inviteCodeInput, setInviteCodeInput] = useState('');
   const [registrationSubmitting, setRegistrationSubmitting] = useState(false);
+  const [detailLookupStatus, setDetailLookupStatus] = useState<'idle' | 'loading' | 'error'>('idle');
 
   const quiz = selectedQuizId ? quizzes.find((q) => q.id === selectedQuizId) : quizzes[0];
-  if (!quiz && quizDiscoveryStatus === 'loading') return <QuizDetailsSkeleton />;
+  useEffect(() => {
+    if (!selectedQuizId || quiz) {
+      setDetailLookupStatus('idle');
+      return;
+    }
+    let active = true;
+    setDetailLookupStatus('loading');
+    void loadPublicChallenge(selectedQuizId)
+      .then(() => { if (active) setDetailLookupStatus('idle'); })
+      .catch(() => { if (active) setDetailLookupStatus('error'); });
+    return () => { active = false; };
+  }, [selectedQuizId, Boolean(quiz), loadPublicChallenge]);
+
+  if (!quiz && (quizDiscoveryStatus === 'loading' || detailLookupStatus === 'loading')) return <QuizDetailsSkeleton />;
 
   if (!quiz) return (
     <main className="mx-auto flex min-h-[60vh] max-w-[720px] flex-col items-center justify-center px-5 py-16 text-center">
       <div className="grid h-12 w-12 place-items-center rounded-2xl border border-[#F3B76B]/40 bg-[#F3B76B]/15 text-[#8A592A] dark:text-[#F3B76B]"><AlertCircle className="h-5 w-5" /></div>
       <p className="mt-5 type-eyebrow text-[#8A592A] dark:text-[#F3B76B]">Challenge details</p>
       <h1 className="mt-2 font-display text-xl font-semibold text-neutral-950 dark:text-white">
-        {quizDiscoveryStatus === 'error' ? 'Challenge data is unavailable' : 'This challenge could not be found'}
+        {quizDiscoveryStatus === 'error' || detailLookupStatus === 'error' ? 'Challenge data is unavailable' : 'This challenge could not be found'}
       </h1>
       <p className="mt-2 max-w-md text-sm leading-6 text-neutral-500 dark:text-neutral-400">
-        {quizDiscoveryStatus === 'error'
+        {quizDiscoveryStatus === 'error' || detailLookupStatus === 'error'
           ? 'The challenge catalogue could not be loaded. Check your connection and try again.'
           : 'This link does not match a challenge available in the current environment. It may have been removed or may belong to another environment.'}
       </p>

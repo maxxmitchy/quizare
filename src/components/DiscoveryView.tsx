@@ -106,12 +106,14 @@ const FilterChip: React.FC<{ active: boolean; children: React.ReactNode; onClick
 );
 
 export const DiscoveryView: React.FC = () => {
-  const { quizzes, categories, registrations, currentUser, navigate, quizDiscoveryStatus } = useQuizare();
+  const { quizzes, categories, registrations, currentUser, navigate, quizDiscoveryStatus, quizDiscoveryHasMore, loadMorePublicQuizzes } = useQuizare();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(() => new URLSearchParams(window.location.search).get('category') || 'ALL');
   const [difficulty, setDifficulty] = useState<'ALL' | DifficultyLevel>('ALL');
   const [status, setStatus] = useState<StatusFilter>('ALL');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState('');
   const now = Date.now();
 
   const allPublicQuizzes = useMemo(() => quizzes.filter((quiz) =>
@@ -290,6 +292,26 @@ export const DiscoveryView: React.FC = () => {
             </div>
           )}
         </section>
+
+        {quizDiscoveryHasMore && quizDiscoveryStatus === 'ready' && (
+          <div className="flex flex-col items-center gap-2">
+            {loadMoreError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{loadMoreError}</p>}
+            <button
+              type="button"
+              disabled={loadingMore}
+              onClick={async () => {
+                setLoadingMore(true);
+                setLoadMoreError('');
+                try { await loadMorePublicQuizzes(); }
+                catch (error) { setLoadMoreError(error instanceof Error ? error.message : 'More challenges could not be loaded. Please try again.'); }
+                finally { setLoadingMore(false); }
+              }}
+              className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#172D29]/15 bg-white px-5 py-2.5 text-xs font-bold text-[#172D29] transition hover:border-[#B7834B]/60 disabled:cursor-wait disabled:opacity-60 dark:border-white/15 dark:bg-[#111713] dark:text-white"
+            >
+              {loadingMore ? 'Loading challenges…' : 'Load more challenges'}
+            </button>
+          </div>
+        )}
 
         {currentUser && privateQuizzes.length > 0 && (
           <section className="space-y-3">
