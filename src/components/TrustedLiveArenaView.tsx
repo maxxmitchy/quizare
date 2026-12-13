@@ -3,7 +3,7 @@ import { Check, Clock3, Play, ShieldCheck, Wifi } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
 import { PageBreadcrumb } from "./PageBreadcrumb";
 import {
-  fetchAttemptQuestion, recordAttemptFocusLoss,
+  fetchAttemptQuestion, finalizeAttemptResult, recordAttemptFocusLoss,
   startCompetitionAttempt, submitAttemptAnswer,
 } from "../services/quizareApi";
 
@@ -89,12 +89,19 @@ export const TrustedLiveArenaView: React.FC = () => {
   const isAdminUser = Boolean(currentUser?.roles.includes("ADMIN"));
   const previewSessionIdRef = useRef<string | null>(null);
   const expiryCheckRef = useRef(false);
+  const questionRequestVersionRef = useRef(0);
   if (!previewSessionIdRef.current) previewSessionIdRef.current = getPreviewSessionId(quiz?.id ?? "unknown");
 
   const loadQuestion = useCallback(async (id: string) => {
+    const requestVersion = ++questionRequestVersionRef.current;
+    const requestStartedAtMs = Date.now();
     const response = await fetchAttemptQuestion(id);
+    const responseReceivedAtMs = Date.now();
+    if (requestVersion !== questionRequestVersionRef.current) return;
     if (response.complete) {
       if (typeof response.quizEndsAtMs === "number") setQuizEndsAtMs(response.quizEndsAtMs);
+      if (response.status === "SUBMITTED" && !isAdminPreview) await finalizeAttemptResult(id);
+      if (requestVersion !== questionRequestVersionRef.current) return;
       setPhase(response.status === "EXPIRED" ? "expired" : "complete");
       return;
     }
@@ -103,7 +110,8 @@ export const TrustedLiveArenaView: React.FC = () => {
     setQuestion(response.question);
     setSelectedChoice(null);
     setExpiresAtMs(response.expiresAtMs);
-    const offset = typeof response.serverNowMs === "number" ? response.serverNowMs - Date.now() : 0;
+    const clientMidpointMs = requestStartedAtMs + (responseReceivedAtMs - requestStartedAtMs) / 2;
+    const offset = typeof response.serverNowMs === "number" ? response.serverNowMs - clientMidpointMs : 0;
     setServerClockOffsetMs(offset);
     setRemainingMs(Math.max(0, response.expiresAtMs - (Date.now() + offset)));
     setError(null);
@@ -112,6 +120,7 @@ export const TrustedLiveArenaView: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    questionRequestVersionRef.current += 1;
     setAttemptId(null);
     setIsAdminPreview(false);
     setQuestion(null);
@@ -143,6 +152,7 @@ export const TrustedLiveArenaView: React.FC = () => {
       const startClockOffset = typeof started.serverNowMs === "number" ? started.serverNowMs - Date.now() : 0;
       setServerClockOffsetMs(startClockOffset);
       if (started.status === "SUBMITTED") {
+        if (!started.isAdminPreview) await finalizeAttemptResult(started.attemptId);
         setPhase("complete");
       } else if (started.status === "EXPIRED") {
         setPhase("expired");
@@ -257,14 +267,24 @@ export const TrustedLiveArenaView: React.FC = () => {
   }, [attemptId, quizEndsAtMs, serverClockOffsetMs, phase, loadQuestion]);
 
   useEffect(() => {
-    const updateOnline = () => setIsOnline(navigator.onLine);
+    const updateOnline = () => {
+      const online = navigator.onLine;
+      setIsOnline(online);
+      if (online && attemptId && phase === "error") {
+        setPhase("loading");
+        void loadQuestion(attemptId).catch((cause: unknown) => {
+          setError(cause instanceof Error ? cause.message : "Unable to restore your challenge session.");
+          setPhase("error");
+        });
+      }
+    };
     window.addEventListener("online", updateOnline);
     window.addEventListener("offline", updateOnline);
     return () => {
       window.removeEventListener("online", updateOnline);
       window.removeEventListener("offline", updateOnline);
     };
-  }, []);
+  }, [attemptId, phase, loadQuestion]);
 
   useEffect(() => {
     const onExitRequested = (event: Event) => {

@@ -210,6 +210,13 @@ export async function startCompetitionAttempt(quizId: string, previewSessionId?:
   });
 }
 
+export async function finalizeAttemptResult(attemptId: string): Promise<{ complete: boolean; message: string }> {
+  return apiRequest(`/v1/attempts/${encodeURIComponent(attemptId)}/finalize`, {
+    method: "POST",
+    body: "{}",
+  });
+}
+
 export async function fetchAttemptQuestion(attemptId: string): Promise<{
   complete: boolean;
   status?: string;

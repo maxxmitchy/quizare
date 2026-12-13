@@ -337,6 +337,14 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(started.body.status, "IN_PROGRESS");
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "LIVE");
 
+  const concurrentStarts = await Promise.all([
+    request(app).post(`/v1/attempts/quizzes/${quizId}/start`).set(auth(participant)).send({}),
+    request(app).post(`/v1/attempts/quizzes/${quizId}/start`).set(auth(participant)).send({}),
+  ]);
+  assert.ok(concurrentStarts.every((response) => response.status === 200));
+  assert.ok(concurrentStarts.every((response) => response.body.attemptId === attemptId));
+  assert.equal((await adminDb.collection("quiz_attempts").where("quizId", "==", quizId).where("userId", "==", participant.uid).get()).size, 1);
+
   // Re-entering the same competition must recover the deterministic attempt,
   // not create a second attempt or reset the participant's active question timer.
   const resumed = await request(app).post(`/v1/attempts/quizzes/${quizId}/start`).set(auth(participant)).send({});
