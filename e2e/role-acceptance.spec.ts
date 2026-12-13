@@ -619,7 +619,13 @@ test('creator and reviewer complete publishing while platform moderation remains
     await expect(participantSession.page.getByRole('heading', { name: 'Account access is restricted' })).toBeVisible({ timeout: 20_000 });
     await expect(participantSession.page.getByText('This account is currently suspended. Contact QUIZARE support for assistance.')).toBeVisible();
     await participantSession.page.getByRole('button', { name: 'Sign out', exact: true }).click();
-    await expect(participantSession.page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible({ timeout: 20_000 });
+    if ((viewport.width ?? 1440) < 1280) {
+      await participantSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
+      await expect(participantSession.page.getByRole('navigation', { name: 'Mobile navigation' })
+        .getByRole('button', { name: 'Sign in / Register', exact: true })).toBeVisible({ timeout: 20_000 });
+    } else {
+      await expect(participantSession.page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible({ timeout: 20_000 });
+    }
     const suspendParticipant = await request.patch(`/v1/admin/users/${participant.uid}/suspension`, {
       headers: { Authorization: `Bearer ${masterAdminToken}` },
       data: { suspended: true, reason: 'Browser acceptance suspension lifecycle.' },
