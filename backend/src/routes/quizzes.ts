@@ -29,7 +29,6 @@ const actor = (req: { firebaseUser?: { uid: string; name?: string; email?: strin
   emailVerified: req.firebaseUser?.email_verified === true,
   isAdmin: req.firebaseUser?.admin === true || (Array.isArray(req.firebaseUser?.roles) && req.firebaseUser.roles.includes("ADMIN")),
   isModerator: req.firebaseUser?.admin === true || (Array.isArray(req.firebaseUser?.roles) && (req.firebaseUser.roles.includes("ADMIN") || req.firebaseUser.roles.includes("MODERATOR"))),
-  isReviewer: Array.isArray(req.firebaseUser?.roles) && req.firebaseUser.roles.includes("REVIEWER"),
 });
 
 const masterQuestionStore = new MasterQuestionStore(adminDb);
@@ -852,8 +851,11 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
     const quiz = snap.data()!;
-    if (!user.isReviewer || !canReviewQuiz(quiz.status, quiz.reviewerId, user.uid)) {
-      throw Object.assign(new Error("Only the assigned platform-authorized independent reviewer can review this question set."), { status: 403, code: "REVIEW_FORBIDDEN" });
+    // A platform REVIEWER role is required when creating a new assignment, but
+    // an existing per-competition assignment remains valid if that global role
+    // is later revoked. This prevents role cleanup from orphaning live reviews.
+    if (!canReviewQuiz(quiz.status, quiz.reviewerId, user.uid)) {
+      throw Object.assign(new Error("Only the assigned independent reviewer can review this question set."), { status: 403, code: "REVIEW_FORBIDDEN" });
     }
     if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
       throw Object.assign(new Error("Reload the assigned question set before submitting a review decision."), { status: 400, code: "INVALID_REVIEW_REVISION" });
@@ -862,14 +864,7 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
     if (expectedRevision !== liveRevision) {
       throw Object.assign(new Error("The question set changed after it was opened. Reload the latest revision before deciding."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
     }
-    const [reviewSnapshot, reviewerRoleAssignment] = await Promise.all([
-      tx.get(reviewRef),
-      tx.get(adminDb.collection("role_assignments").doc(user.uid)),
-    ]);
-    const reviewerRoles = reviewerRoleAssignment.data()?.roles;
-    if (!Array.isArray(reviewerRoles) || !reviewerRoles.includes("REVIEWER")) {
-      throw Object.assign(new Error("Your platform reviewer authorization is no longer active."), { status: 403, code: "REVIEW_FORBIDDEN" });
-    }
+    const reviewSnapshot = await tx.get(reviewRef);
     const recordedRevision = Number(reviewSnapshot.data()?.questionSetRevision ?? liveRevision);
     if (recordedRevision !== liveRevision) {
       throw Object.assign(new Error("The assigned review is for an older question-set revision. Reload the latest submission."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
