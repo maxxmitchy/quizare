@@ -257,12 +257,16 @@ test('creator and reviewer complete publishing while platform moderation remains
     if ((viewport.width ?? 1440) < 1280) {
       const mobileMenu = reviewerSession.page.getByRole('button', { name: 'Open navigation menu' });
       if (await mobileMenu.isVisible()) await mobileMenu.click();
-      await expect(reviewerSession.page.getByRole('navigation', { name: 'Mobile navigation' })
-        .getByRole('button', { name: 'Admin & governance', exact: true })).toBeVisible({ timeout: 20_000 });
+      const governanceEntry = reviewerSession.page.getByRole('navigation', { name: 'Mobile navigation' })
+        .getByRole('button', { name: 'Admin & governance', exact: true });
+      await expect(governanceEntry).toBeVisible({ timeout: 20_000 });
+      await expect(governanceEntry).toHaveAccessibleDescription('Platform controls and oversight.');
     } else {
       await reviewerSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
-      await expect(reviewerSession.page.getByRole('navigation', { name: 'Workspace navigation' })
-        .getByRole('button', { name: 'Admin & governance', exact: true })).toBeVisible({ timeout: 20_000 });
+      const governanceEntry = reviewerSession.page.getByRole('navigation', { name: 'Workspace navigation' })
+        .getByRole('button', { name: 'Admin & governance', exact: true });
+      await expect(governanceEntry).toBeVisible({ timeout: 20_000 });
+      await expect(governanceEntry).toHaveAccessibleDescription('Platform controls and oversight.');
     }
     await navigate(reviewerSession.page, 'Admin & governance');
     await expect(reviewerSession.page.getByRole('button', { name: /Assigned reviews/ })).toBeVisible();
@@ -352,6 +356,19 @@ test('creator and reviewer complete publishing while platform moderation remains
     // Participant: discover the public challenge and register through the UI.
     const participantSession = await openRolePage(browser, participant, viewport);
     contexts.push(participantSession.context);
+    if ((viewport.width ?? 1440) < 1280) {
+      const mobileNavigation = participantSession.page.getByRole('navigation', { name: 'Mobile navigation' });
+      if (!(await mobileNavigation.isVisible())) {
+        await participantSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
+      }
+      await expect(mobileNavigation.getByRole('button', { name: 'Review challenges' })).toHaveCount(0);
+      await expect(mobileNavigation.getByRole('button', { name: 'Admin & governance' })).toHaveCount(0);
+    } else {
+      await participantSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
+      const workspaceNavigation = participantSession.page.getByRole('navigation', { name: 'Workspace navigation' });
+      await expect(workspaceNavigation.getByRole('button', { name: 'Review challenges' })).toHaveCount(0);
+      await expect(workspaceNavigation.getByRole('button', { name: 'Admin & governance' })).toHaveCount(0);
+    }
     await navigate(participantSession.page, 'Discover');
     await participantSession.page.getByLabel('Search challenges').fill(title);
     await openDiscoveredChallenge(participantSession.page, title);

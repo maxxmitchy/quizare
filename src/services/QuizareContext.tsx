@@ -125,6 +125,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // The first Firebase callback resolves the persisted session; it must not
   // undo public navigation that a visitor makes while that check is pending.
   const hasResolvedInitialAuthState = useRef(false);
+  const authEventVersionRef = useRef(0);
 
   useEffect(() => {
     const syncFromBrowserHistory = () => {
@@ -188,6 +189,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     let active = true;
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       if (!active) return;
+      const authEventVersion = ++authEventVersionRef.current;
       const isInitialAuthState = !hasResolvedInitialAuthState.current;
       hasResolvedInitialAuthState.current = true;
       setAuthReady(false);
@@ -233,7 +235,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         console.warn('Unable to read trusted QUIZARE role claims:', error);
       }
 
-      if (!active) return;
+      if (!active || authEventVersionRef.current !== authEventVersion) return;
       const fallbackProfile: UserProfile = {
         uid: fbUser.uid,
         displayName: fbUser.displayName || fbUser.email?.split('@')[0] || 'Competitor',
@@ -254,25 +256,20 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       try {
         const persisted = await fetchMyProfile();
-        if (!active) return;
+        if (!active || authEventVersionRef.current !== authEventVersion) return;
         setUsers([{ ...fallbackProfile, ...persisted, email: persisted.email || fbUser.email || '',
-          // Firebase Authentication is authoritative for email verification.
-          // The persisted application profile may contain an older/stale value.
+          // Firebase Authentication and its verified custom claims are the
+          // authorization source; profile fields cannot add privileged roles.
           emailVerified: fbUser.emailVerified,
           phoneNumber: persisted.phoneNumber ?? undefined,
-          roles: [...new Set<UserRole>([
-            ...roles,
-            ...(Array.isArray(persisted.roles) ? persisted.roles.filter((role): role is UserRole =>
-              ['PARTICIPANT', 'CREATOR', 'REVIEWER', 'MODERATOR', 'ADMIN'].includes(String(role))
-            ) : []),
-          ])],
+          roles,
           totalEarningsMinor: persisted.totalEarningsMinor ?? 0 }]);
       } catch (error) {
         console.warn('Trusted member profile could not be loaded:', error);
-        if (!active) return;
+        if (!active || authEventVersionRef.current !== authEventVersion) return;
         setUsers([fallbackProfile]);
       }
-      if (active) setAuthReady(true);
+      if (active && authEventVersionRef.current === authEventVersion) setAuthReady(true);
     });
     return () => {
       active = false;
@@ -441,7 +438,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }));
       return;
     }
-    const protectedViews = ['create', 'review', 'dashboard', 'profile', 'admin', 'live-arena'] as const;
+    const protectedViews = ['create', 'review', 'dashboard', 'profile', 'admin', 'learn-studio', 'live-arena'] as const;
     if ((protectedViews as readonly string[]).includes(view)) {
       if (!authReady) {
         showToast('Checking your account access. Please try again in a moment.', 'neutral');

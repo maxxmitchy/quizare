@@ -119,6 +119,7 @@ export const AuthModal: React.FC = () => {
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
@@ -144,7 +145,7 @@ export const AuthModal: React.FC = () => {
           </button>
         </div>
 
-        {/* Theme & Quick Admin Switch */}
+        {/* Account appearance preferences */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-4 dark:border-neutral-800">
           <button
             type="button"

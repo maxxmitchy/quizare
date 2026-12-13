@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const authEmulator = "http://127.0.0.1:9099";
 const projectId = "demo-quizare";
@@ -86,6 +86,39 @@ async function signInWithPassword(page: Page, email: string, password: string): 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expectSignedIn(page);
 }
+
+test("account dialog traps keyboard focus and restores its opener", async ({ page }) => {
+  await page.goto("/");
+  let returnFocus: Locator;
+  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+    const menuButton = page.getByRole("button", { name: "Open navigation menu" });
+    await menuButton.click();
+    await page.getByRole("navigation", { name: "Mobile navigation" })
+      .getByRole("button", { name: "Sign in / Register", exact: true }).click();
+    returnFocus = menuButton;
+  } else {
+    returnFocus = page.getByRole("button", { name: "Sign in", exact: true });
+    await returnFocus.click();
+  }
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  const closeButton = dialog.getByRole("button", { name: "Close account modal" });
+  await expect(closeButton).toBeFocused();
+
+  const focusable = page.locator(
+    '[role="dialog"] button:not([disabled]):visible, [role="dialog"] input:not([disabled]):visible, [role="dialog"] select:not([disabled]):visible, [role="dialog"] textarea:not([disabled]):visible, [role="dialog"] a[href]:visible, [role="dialog"] [tabindex]:not([tabindex="-1"]):visible'
+  );
+  await expect(focusable.last()).toBeVisible();
+  await page.keyboard.press("Shift+Tab");
+  await expect(focusable.last()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(closeButton).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(returnFocus).toBeFocused();
+});
 
 test("email registration, verification gate, login and password recovery complete end to end", async ({ page, request }, testInfo) => {
   test.setTimeout(90_000);

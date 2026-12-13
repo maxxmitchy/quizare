@@ -32,10 +32,24 @@ describe("protected app view access", () => {
     expect(canAccessProtectedView("profile", { ...participant, authenticated: false }).allowed).toBe(false);
   });
 
-  it("requires verified email before opening the creator wizard", () => {
-    expect(canAccessProtectedView("create", { ...participant, emailVerified: false })).toEqual({
+  it("requires verified email before opening server-protected workspaces", () => {
+    const unverified = { ...participant, emailVerified: false };
+    for (const view of ["create", "review", "admin", "learn-studio", "live-arena"] as const) {
+      expect(canAccessProtectedView(view, unverified)).toEqual({
+        allowed: false,
+        reason: "EMAIL_VERIFICATION_REQUIRED",
+      });
+    }
+  });
+
+  it("keeps Learn Studio administrator-only", () => {
+    expect(canAccessProtectedView("learn-studio", {
+      ...participant,
+      roles: ["PARTICIPANT", "ADMIN"],
+    })).toEqual({ allowed: true });
+    expect(canAccessProtectedView("learn-studio", participant)).toEqual({
       allowed: false,
-      reason: "EMAIL_VERIFICATION_REQUIRED",
+      reason: "ROLE_REQUIRED",
     });
   });
 

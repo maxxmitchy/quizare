@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { LogOut, Menu, X } from 'lucide-react';
 import { BRAND_CONFIG } from '../config/brand';
 import { useQuizare, type AppView } from '../services/QuizareContext';
@@ -24,11 +24,15 @@ const NAV_ITEMS: { id: AppView; label: string; description?: string }[] = [
 export const Navbar: React.FC = () => {
   const { activeView, navigate, currentUser, quizzes, setAuthModalOpen, signOutUser } = useQuizare();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!mobileOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileOpen(false);
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+        menuButtonRef.current?.focus();
+      }
     };
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
@@ -39,17 +43,17 @@ export const Navbar: React.FC = () => {
     return null;
   }
 
-  const canReview = Boolean(currentUser && (
+  const canReview = Boolean(currentUser?.emailVerified && (
     canAccessGovernanceWorkspace(currentUser.roles) ||
     quizzes.some((quiz) => quiz.reviewerId === currentUser.uid || quiz.moderatorId === currentUser.uid)
   ));
-  const canGovern = Boolean(currentUser && canAccessGovernanceWorkspace(currentUser.roles));
+  const canGovern = Boolean(currentUser?.emailVerified && canAccessGovernanceWorkspace(currentUser.roles));
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (item.id === 'create') return Boolean(currentUser);
     if (item.id === 'review') return canReview;
     if (item.id === 'dashboard') return Boolean(currentUser);
     if (item.id === 'admin') return canGovern;
-    if (item.id === 'learn-studio') return Boolean(currentUser?.roles.includes('ADMIN'));
+    if (item.id === 'learn-studio') return Boolean(currentUser?.emailVerified && currentUser.roles.includes('ADMIN'));
     return true;
   });
 
@@ -57,6 +61,7 @@ export const Navbar: React.FC = () => {
   const workspaceNavItems = visibleNavItems.filter((item) => ['create', 'learn-studio', 'review', 'admin'].includes(item.id));
 
   const handleNav = (view: AppView) => {
+    if (mobileOpen) menuButtonRef.current?.focus();
     navigate(view);
     setMobileOpen(false);
   };
@@ -120,6 +125,7 @@ export const Navbar: React.FC = () => {
 
           <button
             type="button"
+            ref={menuButtonRef}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((o) => !o)}
@@ -154,8 +160,18 @@ export const Navbar: React.FC = () => {
               <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
                 <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Create, manage and review</p>
                 {workspaceNavItems.map((item) => (
-                  <button key={item.id} type="button" onClick={() => handleNav(item.id)} aria-current={activeView === item.id ? 'page' : undefined}
-                    className={`flex min-h-[44px] w-full flex-col items-start justify-center rounded-lg px-3 py-1.5 text-left ${activeView === item.id ? 'bg-neutral-100 text-neutral-950 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-900'}`}><span className="text-sm font-semibold">{item.label}</span>{item.description && <span className="text-[9px] leading-3 font-normal text-neutral-400">{item.description}</span>}</button>
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNav(item.id)}
+                    aria-label={item.label}
+                    aria-describedby={item.description ? `mobile-workspace-${item.id}-description` : undefined}
+                    aria-current={activeView === item.id ? 'page' : undefined}
+                    className={`flex min-h-[44px] w-full flex-col items-start justify-center rounded-lg px-3 py-1.5 text-left ${activeView === item.id ? 'bg-neutral-100 text-neutral-950 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-900'}`}
+                  >
+                    <span className="text-sm font-semibold">{item.label}</span>
+                    {item.description && <span id={`mobile-workspace-${item.id}-description`} className="text-[9px] leading-3 font-normal text-neutral-400">{item.description}</span>}
+                  </button>
                 ))}
               </div>
             )}
@@ -175,9 +191,14 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                setMobileOpen(false);
-                if (currentUser) navigate('profile');
-                else setAuthModalOpen(true);
+                if (currentUser) {
+                  setMobileOpen(false);
+                  navigate('profile');
+                } else {
+                  menuButtonRef.current?.focus();
+                  setMobileOpen(false);
+                  setAuthModalOpen(true);
+                }
               }}
               className="mt-2 flex min-h-[44px] items-center justify-center rounded-lg bg-neutral-950 px-4 text-sm font-medium text-white dark:bg-white dark:text-neutral-950"
             >
@@ -190,8 +211,20 @@ export const Navbar: React.FC = () => {
               <nav aria-label="Workspace navigation" className="grid gap-1 sm:grid-cols-2">
                 {workspaceNavItems.map((item) => {
                   const isActive = activeView === item.id;
-                  return <button key={item.id} type="button" onClick={() => handleNav(item.id)} aria-current={isActive ? 'page' : undefined}
-                    className={`flex min-h-14 flex-col items-start justify-center rounded-lg px-3 py-2 text-left transition-colors ${isActive ? 'bg-[#E8EEE8] text-[#172D29] dark:bg-white/10 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/5'}`}><span className="text-xs font-semibold">{item.label}</span>{item.description && <span className="mt-0.5 text-[10px] font-normal opacity-70">{item.description}</span>}</button>;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleNav(item.id)}
+                      aria-label={item.label}
+                      aria-describedby={item.description ? `desktop-workspace-${item.id}-description` : undefined}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`flex min-h-14 flex-col items-start justify-center rounded-lg px-3 py-2 text-left transition-colors ${isActive ? 'bg-[#E8EEE8] text-[#172D29] dark:bg-white/10 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/5'}`}
+                    >
+                      <span className="text-xs font-semibold">{item.label}</span>
+                      {item.description && <span id={`desktop-workspace-${item.id}-description`} className="mt-0.5 text-[10px] font-normal opacity-70">{item.description}</span>}
+                    </button>
+                  );
                 })}
               </nav>
             ) : <p className="px-3 py-2 text-xs text-neutral-500">No additional workspaces are assigned to this account.</p>}

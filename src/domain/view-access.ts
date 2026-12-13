@@ -41,7 +41,10 @@ export function canAccessProtectedView(
     return { allowed: false, reason: "AUTH_REQUIRED" };
   }
 
-  if (view === "create" && !actor.emailVerified) {
+  if (
+    (view === "create" || view === "review" || view === "admin" || view === "learn-studio" || view === "live-arena") &&
+    !actor.emailVerified
+  ) {
     return { allowed: false, reason: "EMAIL_VERIFICATION_REQUIRED" };
   }
 
