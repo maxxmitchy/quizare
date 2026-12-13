@@ -275,11 +275,11 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
           roles,
           totalEarningsMinor: persisted.totalEarningsMinor ?? 0 }]);
       } catch (error) {
+        if (!active || authEventVersionRef.current !== authEventVersion) return;
         if (error instanceof ApiRequestError && error.code === 'ACCOUNT_SUSPENDED') {
           setAccountSuspended(true);
         }
         console.warn('Trusted member profile could not be loaded:', error);
-        if (!active || authEventVersionRef.current !== authEventVersion) return;
         setUsers([fallbackProfile]);
       }
       if (active && authEventVersionRef.current === authEventVersion) setAuthReady(true);

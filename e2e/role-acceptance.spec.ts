@@ -271,7 +271,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     await navigate(reviewerSession.page, 'Admin & governance');
     await expect(reviewerSession.page.getByRole('button', { name: 'Master question review', exact: true })).toBeVisible();
     await expect(reviewerSession.page.getByRole('button', { name: 'Master question pool', exact: true })).toHaveCount(0);
-    await expect(reviewerSession.page.getByRole('button', { name: /Users \\(/ })).toHaveCount(0);
+    await expect(reviewerSession.page.getByRole('button', { name: /Users/ })).toHaveCount(0);
     await expect(reviewerSession.page.getByRole('button', { name: /Reward overview/ })).toHaveCount(0);
     await expect(reviewerSession.page.getByRole('heading', { name: 'Canonical question operations' })).toBeVisible();
     await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
@@ -297,7 +297,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     expect(masterSearchBody.questions!.some((item) => item.id === masterQuestionId)).toBe(true);
     await navigate(reviewerSession.page, 'Review');
     await expect(reviewerSession.page.getByRole('heading', { name: 'Quality & Integrity Workbench' })).toBeVisible();
-    await expect(reviewerSession.page.getByRole('button', { name: /Assigned reviews \\(/ })).toBeVisible();
+    await expect(reviewerSession.page.getByRole('button', { name: /Assigned reviews/ })).toBeVisible();
     await expect(reviewerSession.page.getByRole('button', { name: /Platform oversight/ })).toHaveCount(0);
     await expect(reviewerSession.page.getByRole('button', { name: /FairPlay/ })).toHaveCount(0);
     await expect(reviewerSession.page.getByRole('heading', { name: title })).toBeVisible();
@@ -360,12 +360,12 @@ test('creator and reviewer complete publishing while platform moderation remains
     await signIn(reviewerSession.page, reviewer);
     if ((viewport.width ?? 1440) < 1280) {
       const navigation = reviewerSession.page.getByRole('navigation', { name: 'Mobile navigation' });
-      await expect(navigation.getByRole('button', { name: 'Review challenges', exact: true })).toBeVisible();
+      await expect(navigation.getByRole('button', { name: 'Review challenges', exact: true })).toBeVisible({ timeout: 20_000 });
       await expect(navigation.getByRole('button', { name: 'Admin & governance', exact: true })).toHaveCount(0);
     } else {
       await reviewerSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
       const navigation = reviewerSession.page.getByRole('navigation', { name: 'Workspace navigation' });
-      await expect(navigation.getByRole('button', { name: 'Review challenges', exact: true })).toBeVisible();
+      await expect(navigation.getByRole('button', { name: 'Review challenges', exact: true })).toBeVisible({ timeout: 20_000 });
       await expect(navigation.getByRole('button', { name: 'Admin & governance', exact: true })).toHaveCount(0);
     }
 

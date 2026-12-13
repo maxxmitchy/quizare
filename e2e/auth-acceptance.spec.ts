@@ -160,7 +160,7 @@ test("email registration, verification gate, login and password recovery complet
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "I've verified — refresh", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page).toHaveURL(/\\/creator$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/creator");
   await expect(page.getByRole("heading", { name: "Verify your email to continue" })).toHaveCount(0);
   await signOut(page);
   await signInWithPassword(page, email, initialPassword);
