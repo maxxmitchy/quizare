@@ -1,0 +1,437 @@
+# QUIZARE — Full Product Audit & Structured Implementation Plan
+
+**Status:** Active source of truth for implementation  
+**Audit baseline:** `main` — `121051fc59403124f2898f683c2ccd24e09a888a`  
+**Audit date:** 13 December 2026  
+**Scope:** All tracked product functionality, frontend UI/UX, trusted API, domain logic, Firebase data/security, tests, performance, deployment and operations.
+
+> This plan supersedes the sequencing in the older `DEVELOPMENT_PLAN.md` and the historical snapshot in `PROFESSIONAL_READINESS_AUDIT.md`. It is not a numbered batch programme. Work moves through the implementation phases below in priority order, and priorities may be adjusted only when new evidence justifies it.
+
+---
+
+## 1. Executive assessment
+
+QUIZARE has a substantial, functioning product foundation: authenticated member accounts, public challenge discovery, creator drafts and question editing, independent question review, free registration, a server-authoritative timed arena, server-side scoring and results, FairPlay review, appeals/disputes, learning content, a master-question library, progression, and extensive administrative and reward-governance code.
+
+The strongest architectural decision is the trusted API boundary. Competition lifecycle changes, protected answer keys, attempt timing, scoring, results, roles and financial records are handled on the server rather than trusted to browser state. Firestore rules default-deny client access to sensitive records. Several financial workflows have idempotency, reconciliation and release-gate controls.
+
+**Overall decision: continue implementation; do not treat the repository as production-ready.** The source tree and green non-browser tests do not prove a deployed runtime, live authentication acceptance, backup restoration, monitoring delivery, legal readiness or a complete end-to-end pilot rehearsal. The existing production verification and reward release-gate documents remain controlling for those external decisions.
+
+The immediate engineering blocker is a reproducible browser CI failure in the reviewer navigation journey. The next important internal risk is data-loading cost and scale: several collection reads are unbounded, capped without pagination, or fan out into per-record reads.
+
+## 2. Audit method and evidence boundary
+
+The review used the current GitHub `main` tree and source files across the frontend, backend, domain modules, Firestore rules, Storage rules, indexes, CI workflows, Playwright tests and product/operations documentation.
+
+- 258 tracked files at the audit baseline.
+- 61 frontend source files.
+- 91 backend source files.
+- 23 focused product and operations documents.
+- Six Playwright acceptance specs.
+- Reviewed the main application shell, navigation, auth/profile context, primary screens, learning studio/reader, result and review interfaces, trusted API routes, domain logic, security rules, indexes and CI definitions.
+
+### Current CI evidence
+
+| Workflow | Run | Result | Evidence |
+|---|---:|---|---|
+| QUIZARE Quality Gate | [49144650855](https://github.com/maxxmitchy/quizare/actions/runs/49144650855) | **Passed** | Frontend checks, unit tests, Firestore rules, backend typecheck/tests and builds passed. |
+| QUIZARE CI | [49144650928](https://github.com/maxxmitchy/quizare/actions/runs/49144650928) | **Failed** | TypeScript, unit, rules, authz, recovery-drill and build job passed; Playwright job failed. |
+
+Playwright reported **37 passed, 2 skipped and 3 failed**. All three failures are the same creator/reviewer publishing journey on desktop, tablet and mobile. The failure is at `e2e/role-acceptance.spec.ts:261`: the test cannot find the expected `Admin & governance` button in the reviewer navigation. The retries reproduced it. The exact cause is not yet established; do not weaken the assertion or declare the browser suite green. [Browser report artifact](https://github.com/maxxmitchy/quizare/actions/runs/49144650928/artifacts/16689300993).
+
+### Verification limitations
+
+- This was a repository/source and CI-evidence audit, not a production penetration test, legal review, load test or independent financial-controls audit.
+- No live production runtime or deployed Firebase configuration was inspected in this audit.
+- A full visual screenshot review across devices and both themes has not yet been completed. Playwright diagnostics exist, but their presence is not equivalent to a deliberate visual QA pass.
+- The two skipped browser cases must be identified and justified; skips must not become a way to conceal missing acceptance.
+- Performance risks below are source-evidenced candidates for measurement and remediation. No production latency or capacity numbers are claimed.
+
+---
+
+## 3. Product invariants — must survive every phase
+
+1. **Two ordinary publishing actors only:** creator prepares and submits; one assigned independent reviewer approves or requests changes. Reviewer approval opens registration directly when scheduling and funding rules permit.
+2. **No per-competition moderator approval:** platform-wide moderator/admin oversight remains separate for safety, FairPlay, appeals, security and financial governance. Legacy moderator fields may remain readable for old records, but new flows must not depend on them.
+3. **Trusted server is authoritative:** client navigation and validation improve UX; they never replace API authorization, Firebase claims, Firestore rules or server-side lifecycle checks.
+4. **Answer keys stay protected:** no participant-facing public query or response may expose correct answers before the permitted result/review state.
+5. **Competition integrity:** server timestamps, attempt ownership, one accepted answer per question, timeout handling, scoring, tie resolution and finalization remain deterministic and auditable.
+6. **Financial integrity:** use integer minor currency units, persist intent before external calls, preserve idempotency and reconciliation, and never equate a provider acknowledgement with settlement.
+7. **Payments and prize disbursement remain disabled for public production use** until every gate in `docs/REWARD_CHALLENGE_PRODUCTION_RELEASE_GATE.md` is evidenced and separately approved.
+8. **Mobile-first product quality:** compact hierarchical typography, consistent spacing, responsive layouts, clear feedback, keyboard accessibility, readable contrast and reduced-motion support.
+9. **Simplify continuously:** remove redundant code, duplicated logic, unnecessary state, steps and UI. Prefer the smallest coherent solution that preserves all domain rules, security, accessibility and user value.
+10. **No invented scope:** do not introduce forums, subscriptions, CPD accreditation, paid entry, live payouts or other future concepts merely because old documentation mentions them.
+
+---
+
+## 4. Product surface inventory
+
+The following inventory defines what the audit and implementation plan cover. It does not imply that every future capability is currently released.
+
+| Product area | Current source-backed capability | Audit focus |
+|---|---|---|
+| Public entry and homepage | Home, featured challenge, categories and challenge previews | Content hierarchy, trust labels, useful primary actions, empty/error states and feed scale |
+| Discovery | Public challenge feed, search/filter controls, status and eligibility display | Correct filtering, status freshness, pagination, query cost, empty/error recovery |
+| Authentication | Email/password, Google sign-in, registration, verification, reset and sign-out | Claim refresh/revocation, session lifecycle, accessible modal, return routing, error recovery |
+| Member profile | Required Nigerian phone, profile editing, results, progression and payout status | Validation, PII handling, onboarding friction, data consistency and mobile form usability |
+| Creator workspace | Challenge creation, question authoring/import, saved drafts, editing, learning links and submission | End-to-end creation, conflict handling, question quality, reviewer assignment, save/recovery and concise workflow |
+| Independent review | Assigned reviewer queue, question/source inspection, flags, notes, approval and change requests | Correct assigned scope, reviewer navigation, clear decisions, revision handling and notification |
+| Challenge details and registration | Rules, schedule, registration deadline, private invitation and free registration | Accurate eligibility, deadline display, clear fees/rewards, idempotency and confirmation |
+| Live arena | Trusted attempt creation/resume, one-question delivery, timer, answer submission and focus telemetry | Network interruption, resume, timeout, duplicate actions, accessibility, timing and performance |
+| Results and leaderboard | Personal results, published standings, moderation, tie resolution and finalization | Visibility rules, result correctness, pagination, dispute flow and understandable statuses |
+| FairPlay and disputes | Risk signals, human review, appeals, disputes and reward-related concerns | Proportionate signals, privacy, case ownership, independent decisions and auditability |
+| Learning / Learn Studio | Courses, modules, lessons, slides, progress, exercises and challenge-linked preparation | Anonymous/member access expectations, navigation, progress correctness, content versioning and authoring UX |
+| Slide image storage | Firebase Storage upload with validation and asset registration; provider interface allows replacement | Upload lifecycle, authorization, cleanup, alt text, file limits and R2 readiness (R2 itself is not implemented) |
+| Question Bank / Master Question Library | Question contribution, taxonomy, duplicate detection, review, immutable versions, imports and protected keys | Editorial workflow, provenance, search quality, bulk import, access control and large-library performance |
+| Progression | Rulesets, accounts, ledger, awards, adjustments and reversals | Deterministic calculations, idempotency, admin controls and member explanations |
+| Administration | Member roles/suspension, categories, audit history, progression, question governance and oversight | Least privilege, dangerous-action confirmation, search/pagination, audit history and role-specific UI |
+| Reward governance | Funding, winner review, beneficiary, payout/refund queues and reconciliation | State-machine correctness, private financial data, independent review and production release gates |
+| Operations | Health checks, Cloud Run/Firebase setup, Terraform monitoring/backup modules and runbooks | Actual runtime selection, deployment proof, restore drills, alert delivery, capacity and incident ownership |
+
+**Not evidenced as active product surfaces in the current source inventory:** community discussion/forum workflows and a production R2 storage adapter. Treat those as out of scope unless explicitly added later; do not describe them as working features.
+
+---
+
+## 5. Findings and priority
+
+### P0 — Current CI blocker
+
+**Reviewer navigation acceptance fails across all three browser projects.**
+
+The current source has a shared `canAccessGovernanceWorkspace` helper that includes REVIEWER, MODERATOR and ADMIN, and Navbar uses it. The current Playwright test still cannot locate the reviewer’s Admin & governance entry. This means the intended permission and the browser-observed result are not aligned, or the test is querying a different navigation state than the one rendered.
+
+Required work:
+- Reproduce with the exact separate reviewer account and current emulator setup.
+- Inspect role claims before and after sign-in, token refresh, trusted profile hydration and route render.
+- Inspect the actual accessible DOM and mobile/desktop navigation state.
+- Fix the real cause while retaining reviewer access and moderator/admin separation.
+- Keep the current test assertion meaningful; add direct role-policy and browser assertions for reviewer, moderator, admin and unassigned participant.
+- Re-run all three browser projects. Do not accept a one-viewport-only fix.
+
+### P1 — Scale and data-loading risks
+
+These are visible in current source and should be addressed before meaningful growth:
+
+- **Public discovery subscription:** `src/services/QuizareContext.tsx` subscribes to every public quiz with a Firestore `onSnapshot` query and no explicit limit, pagination or server-side search boundary. This makes every client’s initial data and realtime update cost grow with the whole public catalogue.
+- **Learning catalogue fan-out:** `backend/src/routes/learning.ts` reads up to 300 courses and 500 lessons, then loads lesson/progress documents per course and per lesson. The hard caps can silently omit content; the per-item reads multiply as the catalogue grows.
+- **Result-review workspace:** `backend/src/routes/results.ts` collects all attempts, results and FairPlay cases for a challenge before deriving a result page. Finalization is explicitly capped at 20,000 records, but the review read path still does substantial full-set work for paginated UI.
+- **Workspace hydration:** `backend/src/routes/quizzes.ts` loads creator/reviewer/legacy-assignee quiz sets with fixed limits and then fetches question and answer-key subcollections per quiz. Review whether the caps and fan-out can omit older work or become expensive.
+- **Admin lists:** `backend/src/routes/admin.ts` uses fixed first-page limits for users, transactions, proposals and audit records. The UI needs explicit pagination/search or clearly bounded recent views instead of silent truncation.
+- **Reviewer selection:** `backend/src/routes/users.ts` returns only the first 100 eligible members. This can make valid reviewers undiscoverable as membership grows.
+- **Leaderboard and profile hydration:** authenticated context fetches boards for every finalized quiz in parallel. Bound concurrency and fetch on demand where possible.
+- **No measured capacity baseline:** no evidenced load test for simultaneous registrations, live attempts, question reads/submissions, result finalization or admin review. Do not claim a target concurrency until it is tested.
+
+Required approach: establish query/read budgets and representative measurements first; then add cursor-based pagination, bounded concurrency, indexed query paths and appropriate server-side filtering. Never trade correctness for fewer reads.
+
+### P1 — Production and security evidence gaps
+
+The repository already documents these as outstanding; they are not code-only tasks:
+
+- The owner must choose one supported production topology: same-origin full-stack runtime or Firebase Hosting plus a separately deployed Cloud Run API. Do not operate a partially configured hybrid.
+- Verify live Firebase project/database/region, auth providers/domains, backend identity, CORS, deployed rules/indexes and smoke tests.
+- Verify backup configuration and perform an isolated restore rehearsal. Terraform declarations alone do not prove backup or monitoring resources are deployed.
+- Verify monitoring and alert delivery to a named operator, scheduler identity, incident ownership and rollback.
+- Complete legal/privacy/participant terms and support arrangements before inviting external users.
+- Keep paid registration, production payment collection and real prize payout disabled. Reward production release remains NO-GO.
+
+### P1 — Browser journey coverage
+
+Current browser coverage concentrates on authentication, navigation, responsive homepage/discovery, creator workspace/draft editing and the role-publishing journey. The highest-risk workflows still need broader browser-level evidence:
+
+- reviewer requests changes → creator edits/resubmits → reviewer approves → registration opens;
+- participant registers → starts/resumes arena → submits answers → timeout/expiry → sees only permitted results;
+- network loss/reconnect during a live attempt;
+- FairPlay flag → human decision → appeal → dispute → independent resolution;
+- tie resolution and official result publication;
+- Learn course/lesson navigation, progress persistence and challenge-linked preparation;
+- Master Question Library search/select/import and version conflict;
+- profile completion and sign-out from protected views;
+- role revocation/suspension during an active session.
+
+Emulator integration tests remain valuable, but do not substitute for user-visible journey acceptance.
+
+### P2 — UI, UX and accessibility
+
+The repository has a compact typography scale, shared status treatment, reduced-motion CSS, responsive containment, and several intentional loading/error/empty states. Preserve those improvements. The remaining audit work is consistency and complete interaction coverage, not another broad redesign.
+
+- Conduct deliberate visual review at 320, 360/375, 390, 768, 1024, 1280 and 1440px, in light and dark themes.
+- Review each screen for one primary task, clear next action, concise copy, sensible defaults, progressive disclosure and consistent spacing.
+- Check long titles, identifiers, large question sets, empty collections, slow API responses and permission-denied states.
+- Audit every custom modal/dialog. The AuthModal implements Escape, focus trapping and focus restoration; the live-arena exit dialog currently declares `role="dialog"` and `aria-modal` but does not implement the same keyboard/focus lifecycle.
+- Check keyboard order, visible focus, accessible names, form labels, error announcements, touch targets and WCAG 2.2 AA contrast.
+- Check image alternative text and decorative-image semantics. Slide images need meaningful alt text; challenge artwork should remain decorative where appropriate.
+- Verify mobile navigation, workspace entry points, sticky actions and modal scrolling on small devices.
+- Audit all status/reward copy for clear distinctions between configured, illustrative, funded, verified, awarded, paid, refunded and unavailable states.
+- Remove stale labels/comments such as the AuthModal “Quick Admin Switch” comment where no such switch exists, and use “assigned independent reviewer” consistently rather than “appointed reviewer”.
+
+### P2 — Learning and storage boundary
+
+- Slide image upload currently uses Firebase Storage and registers metadata through the trusted API. The provider interface is an extension point; there is no implemented Cloudflare R2 adapter or R2 lifecycle yet.
+- Verify failed upload cleanup, orphan metadata cleanup, delete/archive behavior, file type/size enforcement, storage rules, asset ownership and alt-text validation.
+- Review whether public challenge visitors should be able to read linked preparation content without first authenticating; the current learning API router requires authentication. Make the access rule explicit and test it rather than allowing a generic load failure.
+- Confirm course/lesson version updates do not invalidate learner progress or challenge-linked content unexpectedly.
+- Keep legacy Learn/UpShift compatibility until migration evidence confirms it can be removed safely.
+
+### P2 — Documentation and maintainability drift
+
+- `DEVELOPMENT_PLAN.md` is a long historical roadmap and contains older product/role/payment descriptions that can conflict with the current product contract.
+- `ARCHITECTURE.md` includes older descriptions of a client/demo architecture that no longer fully reflect the trusted API implementation.
+- Some code comments and error messages still say “appointed reviewer”.
+- The AuthModal comment refers to a Quick Admin Switch that is not present.
+- Large screens such as AdminConsoleView, TrustedResultsLeaderboardView, LearnView and CreatorWorkspace have accumulated substantial responsibility/state. Do not split them mechanically; extract only cohesive responsibilities when it improves testing, performance or comprehension.
+- Keep this audit plan as the single implementation sequence and reconcile older docs incrementally.
+
+---
+
+## 6. Structured implementation phases
+
+Phases are ordered by dependency and user impact. A phase is complete only when its acceptance criteria are met and evidence is recorded. Do not treat the list as batches or force a phase boundary when a coherent fix spans adjacent areas.
+
+### Phase 0 — Restore reliable CI and reviewer access
+
+**Priority:** Immediate / P0
+
+**Scope**
+- Resolve the current reviewer navigation failure in `e2e/role-acceptance.spec.ts`.
+- Verify claims, profile hydration, nav semantics and route guard behavior.
+- Inspect the two skipped Playwright cases and decide whether they should run, be replaced, or remain skipped with an explicit documented reason.
+- Keep the two-actor publishing contract intact.
+
+**Acceptance**
+- Reviewer sees the assigned review entry on desktop, tablet and mobile.
+- Reviewer sees assigned review work only; platform oversight/FairPlay remain moderator/admin capabilities.
+- Moderator and admin journeys still pass.
+- Unassigned participants cannot see or enter protected workspaces.
+- All browser projects pass without weakened assertions or unexplained skips.
+- Both CI workflows pass on the same commit SHA.
+
+### Phase 1 — Identity, session and route access
+
+**Scope**
+- Email/password and Google auth, verification, password reset, profile creation and required Nigerian phone onboarding.
+- Claim refresh, role assignment/revocation, suspension and sign-out.
+- Return-to-route behavior and protected route loading/denial.
+- Centralize role decisions and eliminate duplicated client-side role checks where safe.
+
+**Acceptance**
+- Anonymous, unverified, verified participant, creator, assigned reviewer, unassigned reviewer, moderator, admin and suspended-account cases are tested.
+- Revoked roles and sign-out remove privileged access without stale UI.
+- API and Firestore authorization remain authoritative.
+- No protected content flashes while auth/profile state is unresolved.
+- Auth and account dialogs are fully keyboard accessible.
+
+### Phase 2 — Creator and independent publishing workflow
+
+**Scope**
+- New challenge creation, question editor, CSV import, saved drafts, draft editing, revision conflicts, reviewer assignment and resubmission.
+- Reviewer queue, source/answer-key inspection, flags, notes, approval and changes requested.
+- Direct registration opening after eligible reviewer approval; funding/schedule/deadline checks remain.
+- Preserve legacy moderator fields for old documents only; remove new-flow dependencies and stale terminology.
+
+**Acceptance**
+- Creator cannot self-review or self-approve.
+- Exactly one independent reviewer is assigned and authorized.
+- No competition-level moderator assignment or second publishing approval is required.
+- Stale revisions fail safely; accepted edits are auditable and answer keys stay private.
+- Reviewer approval transitions to the correct next state for ordinary and Reward Challenges.
+- Browser coverage proves creator and reviewer actions in separate authenticated sessions.
+
+### Phase 3 — Discovery, challenge details and registration
+
+**Scope**
+- Homepage/featured content, category browsing, search and filters, challenge cards/details, private invitations and registration.
+- Correct status labels, registration cutoff calculations, free/paid-entry disclosure, configured rewards and funding status.
+- Replace unbounded public catalogue hydration with a scalable server-backed feed while preserving live updates where useful.
+
+**Acceptance**
+- Search/filter results match the selected criteria and current authoritative state.
+- Anonymous public discovery works; private challenge metadata and invitation details remain protected.
+- Registration rejects hosts, duplicates, suspended/unverified accounts, expired deadlines, invalid invitations and paid entry while disabled.
+- A successful free registration is idempotent and updates the count exactly once.
+- Loading, empty, offline, error and unavailable states are clear and recoverable.
+
+### Phase 4 — Live arena and attempt reliability
+
+**Scope**
+- Start/resume, server question delivery, timer synchronization, answer submission, timeout, completion, exit confirmation and network recovery.
+- Protect against duplicate submissions, stale attempts, clock drift and concurrent sessions.
+- Improve arena accessibility and reduce unnecessary per-question requests/reads only where server integrity is preserved.
+
+**Acceptance**
+- Server remains the source of truth for time, attempt state, question order, accepted answers and completion.
+- Refresh/reconnect resumes the correct attempt and never grants extra time or duplicate credit.
+- Expired attempts cannot submit.
+- Focus-loss remains advisory evidence, never an automatic ban.
+- Browser journeys cover normal completion, timeout, reload, offline/reconnect and explicit exit.
+- Measure p50/p95 API latency and Firestore reads per attempt under representative test load.
+
+### Phase 5 — Results, FairPlay, disputes and appeals
+
+**Scope**
+- Personal results, public finalized leaderboard, result review, tie handling, FairPlay queue, appeals, disputes and independent decisions.
+- Finalization staging/recovery and large-result handling.
+- Correct status language and result visibility.
+
+**Acceptance**
+- Participants see only their own eligible results until public finalization rules permit broader visibility.
+- Scores are recalculated server-side from protected keys.
+- Ties, disqualification, appeals and result corrections preserve a complete audit trail.
+- Disputes link to the correct participant attempt and appeals link to the original decided dispute.
+- Pagination is cursor-based and does not require loading the entire result set for each page.
+- Finalization remains idempotent, resumable and bounded; over-limit cases fail safely rather than partially publishing.
+
+### Phase 6 — Learn experience and slide asset lifecycle
+
+**Scope**
+- Course catalogue, course/module/lesson navigation, slide reader, exercises, progress, feedback and challenge-linked preparation.
+- Learn Studio authoring, publishing, editing, version conflicts, archive/duplicate and image upload.
+- Firebase Storage provider hardening and an explicit future R2 adapter contract only if/when approved.
+
+**Acceptance**
+- Course and lesson access rules are explicit for anonymous and signed-in visitors.
+- Learner progress survives reloads and content revisions predictably.
+- Navigation, completion state and slide position remain consistent on mobile.
+- Uploads validate type/size/ownership, register metadata safely and clean up failed uploads.
+- Storage rules prevent unauthorized writes and private asset exposure.
+- R2 is never described as active until a working adapter and deployment configuration are tested.
+
+### Phase 7 — Question Bank and Master Question Library
+
+**Scope**
+- Taxonomy, contribution, duplicate detection, editorial review, source/provenance, immutable versions, protected answer keys, search, import and creator selection.
+- Large library query/index efficiency and bulk import recovery.
+
+**Acceptance**
+- Only approved published versions can be selected for a quiz.
+- Question content and answer keys are server-resolved; client edits cannot replace canonical library truth.
+- Duplicate detection, reviewer decisions, version history and import outcomes are auditable.
+- Search/filter pagination works on large datasets without silent truncation.
+- Bulk import is restartable and reports row-level validation outcomes.
+- Copyright/provenance requirements remain enforced.
+
+### Phase 8 — Profile, dashboard and progression
+
+**Scope**
+- Profile editing, account activity, personal results, achievements/progression, progression rulesets and member-facing explanations.
+- Reduce parallel fan-out and ensure the dashboard loads only what the current view needs.
+
+**Acceptance**
+- Member data is scoped to the authenticated UID.
+- Profile and phone validation are consistent across registration and editing.
+- Progression is deterministic, ledger-backed, idempotent and reversible only through authorized audited actions.
+- Loading/error/empty states are distinct.
+- Sensitive beneficiary and payout information is never exposed in general profile responses.
+
+### Phase 9 — Administration, governance and financial controls
+
+**Scope**
+- Role grants/revocation, suspension, categories, master-question oversight, FairPlay, result moderation, audit history, progression administration and campaign oversight.
+- Reward funding, winner confirmation, beneficiary verification, payout/refund queues and reconciliation.
+
+**Acceptance**
+- Reviewer, moderator and admin views/actions are strictly separated.
+- Every privileged action is server-authorized, reasoned where required, auditable and protected against duplicate execution.
+- Lists are searchable and paginated; destructive/financial actions require clear confirmation.
+- Private PII and financial records are isolated.
+- Sandbox provider calls and uncertain outcomes are reconciled safely.
+- Production payment/payout flags remain disabled until the separate release gate is approved with evidence.
+
+### Phase 10 — Product-wide UI/UX and accessibility
+
+**Scope**
+- Full visual pass across all listed product surfaces, roles, viewport widths and light/dark themes.
+- Shared typography, spacing, buttons, inputs, cards, status pills, dialogs, toasts, tables, loading skeletons, empty states and error recovery.
+- Remove redundant UI and unnecessary steps without reducing capability.
+
+**Acceptance**
+- Every screen has a clear primary task and next action.
+- No dead controls, misleading status, fabricated counts or confusing payment/reward language.
+- WCAG 2.2 AA checks cover keyboard, focus, labels, announcements, contrast and touch targets.
+- Every custom dialog has correct focus entry/trap/restoration and Escape behavior where appropriate.
+- Reduced-motion preferences are respected.
+- Screenshots are reviewed at 320, 360/375, 390, 768, 1024, 1280 and 1440px in both themes.
+- No regressions to the already completed compact typography, mobile spacing or responsive overflow work.
+
+### Phase 11 — Performance, scalability and cost control
+
+**Scope**
+- Public discovery query/pagination, user workspace pagination, eligible-member search, learning catalogue fan-out, admin list pagination, result review and leaderboard reads.
+- Firestore indexes, bounded parallelism, caching/revalidation and payload size.
+- Backend rate limits, cold starts, request timing, memory, logging volume and Firestore read/write budgets.
+- Representative concurrency testing.
+
+**Acceptance**
+- No user-facing collection is silently truncated by a fixed first-page limit.
+- Large lists use stable cursor pagination.
+- No unbounded per-document Promise fan-out remains on hot paths.
+- Query/index plans are documented and tested; fallbacks are bounded and observable.
+- Define and measure p50/p95 latency, error rate, Firestore reads/writes and memory for discovery, registration, arena, results and admin workflows.
+- Load tests exercise realistic concurrent users and burst patterns before any capacity claim.
+- Optimize for the owner’s stated cost ceiling; do not add paid infrastructure or services without explicit approval.
+
+### Phase 12 — Runtime, observability, recovery and release readiness
+
+**Scope**
+- Select and verify one production topology.
+- Verify Firebase/Auth/API identity, domains, CORS, rules/indexes, deployment and rollback.
+- Backup/restore, health/readiness, alert delivery, scheduler identity, incident/support process and legal/privacy readiness.
+- Controlled free-entry pilot rehearsal.
+
+**Acceptance**
+- Live environment evidence is dated and tied to an immutable commit.
+- Readiness checks verify required dependencies, not only process liveness.
+- Backup restoration is rehearsed in an isolated target and documented.
+- Monitoring alerts reach a named operator.
+- Auth, role, registration, arena, result and recovery journeys pass on the actual pilot domain.
+- Legal, privacy, support and participant-protection documents are approved.
+- External pilot remains NO-GO until every required gate is evidenced and the owner explicitly authorizes it.
+
+---
+
+## 7. Cross-phase engineering rules
+
+### Every CI watch must implement
+
+Every scheduled CI-watch run is an implementation cycle, not a status-only report:
+
+1. Fetch the latest `main` SHA and inspect both CI workflows on that exact SHA.
+2. If a CI failure exists, investigate the real cause and prioritize fixing it.
+3. Select at least one meaningful, safe implementation task from this plan and make a real code, test, performance, accessibility or reliability improvement.
+4. Run the strongest available local checks, then verify the resulting commit and both CI workflows on the same SHA.
+5. Continue to the next highest-priority task on later watches. Do not repeat completed work or create cosmetic/no-op commits merely to show activity.
+6. Never skip/disable tests, weaken assertions, hide failures or claim green status without evidence.
+7. If a hard external dependency or missing execution capability makes a safe implementation impossible, state the exact blocker and do not manufacture a change. Otherwise, every watch must leave the repository better than it found it.
+
+### Implementation quality
+
+- Prefer coherent end-to-end increments over isolated visual patches.
+- Reuse domain policies and service boundaries instead of duplicating rules in components.
+- Keep client state derived where possible; avoid parallel sources of truth.
+- Preserve backwards compatibility only where existing data requires it; do not let legacy metadata dictate new product flows.
+- Add regression tests for every corrected defect, especially lifecycle, authorization, data visibility, financial and concurrency behavior.
+- Test failure paths and recovery, not just happy paths.
+- Keep docs synchronized with actual behavior. Do not mark an external operational gate complete based on source code alone.
+- Report only evidence actually obtained. Separate source inspection, automated tests, browser acceptance, visual review, load testing and production verification.
+
+## 8. Immediate starting point
+
+Start implementation from **Phase 0**: diagnose and fix the reviewer navigation browser failure. Keep the current role acceptance assertions intact. Once all three browser projects pass, continue with the highest-value uncovered access/session case, then the performance work identified in Phase 11—starting with public discovery and learning catalogue query behavior.
+
+The next phases should be driven by verified defects and measured user impact, not by a desire to rewrite working screens or exhaustively refactor files without a product benefit.
+
+---
+
+## 9. Audit maintenance record
+
+Update this document as work proceeds:
+
+| Field | Value |
+|---|---|
+| Current implementation phase | Phase 0 — CI / reviewer access |
+| Current baseline SHA | `121051fc59403124f2898f683c2ccd24e09a888a` |
+| Latest Quality Gate | Passed — run `49144650855` |
+| Latest CI | Failed — run `49144650928` |
+| Current blocking failure | Reviewer navigation entry absent to Playwright on desktop/tablet/mobile |
+| Visual audit | Not yet completed |
+| Load/capacity audit | Source risks identified; measurements outstanding |
+| Production readiness | NO-GO pending live runtime and operational evidence |
