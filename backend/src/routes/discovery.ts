@@ -89,7 +89,7 @@ discoveryRouter.get("/challenges", asyncRoute(async (req, res) => {
     if (scanCursor) pageQuery = pageQuery.startAfter(scanCursor.createdAtMs, scanCursor.id);
     const page = await pageQuery.get();
     for (let index = 0; index < page.docs.length; index += 1) {
-      const document = page.docs[index];
+      const document = page.docs[index]!;
       const quiz = toPublicQuiz(document);
       if (matchesSearch(quiz, needle)) items.push(document);
       scanCursor = { createdAtMs: Number(quiz.createdAtMs), id: document.id };
@@ -98,10 +98,7 @@ discoveryRouter.get("/challenges", asyncRoute(async (req, res) => {
         break;
       }
     }
-    if (items.length === rawLimit) {
-      hasMore = true;
-      break;
-    }
+    if (items.length === rawLimit) break;
     if (page.docs.length < scanSize) {
       hasMore = false;
       break;
