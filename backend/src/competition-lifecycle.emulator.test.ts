@@ -123,6 +123,7 @@ async function cleanup(): Promise<void> {
   }
   await Promise.all(createdUids.map(async (uid) => {
     await adminDb.collection("users").doc(uid).delete().catch(() => {});
+    await adminDb.collection("role_assignments").doc(uid).delete().catch(() => {});
     await adminAuth.deleteUser(uid).catch(() => {});
   }));
 }
