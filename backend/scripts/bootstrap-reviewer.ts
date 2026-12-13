@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { applicationDefault, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 
 // This allowlist intentionally limits production reviewer provisioning to the
 // separately designated reviewer identity approved for the current workflow.
@@ -20,6 +21,7 @@ const app = getApps()[0] ?? initializeApp({
   projectId,
 });
 const auth = getAuth(app);
+const db = getFirestore(app);
 
 const user = await auth.getUserByEmail(requestedEmail);
 if (user.disabled) {
@@ -40,11 +42,20 @@ if (existingRoles.includes("MODERATOR")) {
   throw new Error("The reviewer identity must not have the MODERATOR role.");
 }
 
+const nextRoles = [...new Set([...existingRoles, "REVIEWER"])];
 await auth.setCustomUserClaims(user.uid, {
   ...existingClaims,
   admin: false,
-  roles: [...new Set([...existingRoles, "REVIEWER"])],
+  roles: nextRoles,
 });
+// Keep the trusted reviewer directory and Firebase authorization claim in sync.
+// Both must be present before a member can be assigned to a competition.
+await db.collection("role_assignments").doc(user.uid).set({
+  uid: user.uid,
+  roles: nextRoles,
+  updatedBy: "bootstrap-reviewer",
+  updatedAt: FieldValue.serverTimestamp(),
+}, { merge: true });
 
-console.log(`Reviewer claim granted to ${requestedEmail} (uid: ${user.uid}) in project ${projectId}.`);
+console.log(`Reviewer claim and role assignment granted to ${requestedEmail} (uid: ${user.uid}) in project ${projectId}.`);
 console.log("The user must sign out and sign in again, or force-refresh their Firebase ID token, before the new claim appears.");
