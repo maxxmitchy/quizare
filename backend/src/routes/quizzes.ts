@@ -845,7 +845,6 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
   const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 1000) : "";
   const flags: Array<{ questionId: string; flaggedBy: string; reason: string; suggestedEdit?: string; resolved: boolean }> = Array.isArray(req.body?.flags) ? req.body.flags.slice(0, 200).filter((flag: unknown) => typeof flag === "object" && flag !== null && typeof (flag as Record<string, unknown>).questionId === "string" && typeof (flag as Record<string, unknown>).reason === "string").map((flag: Record<string, unknown>) => ({ questionId: String(flag.questionId).slice(0, 128), flaggedBy: user.uid, reason: String(flag.reason).slice(0, 500), ...(typeof flag.suggestedEdit === "string" ? { suggestedEdit: flag.suggestedEdit.slice(0, 500) } : {}), resolved: flag.resolved === true })) : [];
   if (!["APPROVED", "CHANGES_REQUESTED"].includes(decision)) return fail(res, 400, "INVALID_REVIEW_DECISION", "Choose APPROVED or CHANGES_REQUESTED.");
-  if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) return fail(res, 400, "INVALID_REVIEW_REVISION", "Reload the assigned question set before submitting a review decision.");
   if (!note && decision === "CHANGES_REQUESTED") return fail(res, 400, "REVIEW_NOTE_REQUIRED", "Explain the changes required.");
   const ref = adminDb.collection("quizzes").doc(String(req.params.quizId ?? ""));
   const reviewRef = adminDb.collection("quiz_reviews").doc(ref.id);
@@ -855,6 +854,9 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
     const quiz = snap.data()!;
     if (!user.isReviewer || !canReviewQuiz(quiz.status, quiz.reviewerId, user.uid)) {
       throw Object.assign(new Error("Only the assigned platform-authorized independent reviewer can review this question set."), { status: 403, code: "REVIEW_FORBIDDEN" });
+    }
+    if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 1) {
+      throw Object.assign(new Error("Reload the assigned question set before submitting a review decision."), { status: 400, code: "INVALID_REVIEW_REVISION" });
     }
     const liveRevision = Number(quiz.questionSetRevision ?? 1);
     if (expectedRevision !== liveRevision) {

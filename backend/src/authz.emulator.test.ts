@@ -493,11 +493,11 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
 
   await seedQuiz(`quiz_review_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "SUBMITTED_FOR_REVIEW");
   const reviewMatrix = await Promise.all([
-    request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(participant)).send({ decision: "APPROVED", note: "Reviewed for role matrix." }),
-    request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(reviewer)).send({ decision: "APPROVED", note: "Reviewed for role matrix." }),
-    request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(moderator)).send({ decision: "APPROVED", note: "Reviewed for role matrix." }),
+    request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(participant)).send({ decision: "APPROVED", note: "Reviewed for role matrix.", expectedRevision: 1 }),
+    request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(reviewer)).send({ decision: "APPROVED", note: "Reviewed for role matrix.", expectedRevision: 1 }),
+    request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(moderator)).send({ decision: "APPROVED", note: "Reviewed for role matrix.", expectedRevision: 1 }),
     request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(admin)).send({ decision: "APPROVED", note: "Admin cannot replace independent review." }),
-    request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(assignedReviewer)).send({ decision: "APPROVED", note: "Reviewed for role matrix." }),
+    request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(assignedReviewer)).send({ decision: "APPROVED", note: "Reviewed for role matrix.", expectedRevision: 1 }),
   ]);
   assert.deepEqual(reviewMatrix.map((response) => response.status), [403, 403, 403, 403, 200]);
 
