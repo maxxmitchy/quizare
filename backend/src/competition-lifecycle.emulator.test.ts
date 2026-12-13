@@ -182,6 +182,51 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(created.body.quiz.status, "DRAFT");
   assert.equal(created.body.quiz.questionSetRevision, 1);
 
+  const invalidReviewerPayload = {
+    title: "Reviewer eligibility must be server enforced",
+    description: "A valid challenge payload used to verify reviewer assignment authorization.",
+    categoryId,
+    categoryName: "Lifecycle test category",
+    difficulty: "INTERMEDIATE",
+    visibility: "PUBLIC",
+    startTimeMs: Date.now() + 72 * 60 * 60 * 1000,
+    questionTimerSeconds: 10,
+    entryFeeMinor: 0,
+    currency: "NGN",
+    prizeSplit: { firstPercent: 60, secondPercent: 30, thirdPercent: 10 },
+    scoringConfig: { pointsPerCorrect: 10, negativeMarking: 0, tieBreakerRule: "FASTEST_TOTAL_TIME" },
+    tags: ["reviewer-eligibility"],
+    questions: [{
+      id: `eligibility_question_${suffix}`,
+      prompt: "Which option is valid for this reviewer authorization fixture?",
+      options: ["Option A", "Option B", "Option C", "Option D"],
+      difficulty: "INTERMEDIATE",
+      correctOptionIndex: 1,
+      explanation: "Option B is the fixture answer.",
+      sourceReference: "QUIZARE reviewer eligibility emulator fixture",
+      categoryTag: "Integration",
+      includeInPool: true,
+    }],
+    submitImmediately: false,
+  };
+  const reviewerRoleRef = adminDb.collection("role_assignments").doc(reviewer.uid);
+  await reviewerRoleRef.delete();
+  const missingAssignment = await request(app).post("/v1/quizzes").set(auth(creator)).send({
+    ...invalidReviewerPayload, reviewerId: reviewer.uid, reviewerName: "Lifecycle Reviewer",
+  });
+  assert.equal(missingAssignment.status, 422);
+  assert.equal(missingAssignment.body.error.code, "REVIEWER_NOT_ELIGIBLE");
+  await reviewerRoleRef.set({ uid: reviewer.uid, roles: ["REVIEWER"] });
+
+  const participantRoleRef = adminDb.collection("role_assignments").doc(participant.uid);
+  await participantRoleRef.set({ uid: participant.uid, roles: ["REVIEWER"] });
+  const missingClaim = await request(app).post("/v1/quizzes").set(auth(creator)).send({
+    ...invalidReviewerPayload, reviewerId: participant.uid, reviewerName: "Unprivileged Participant",
+  });
+  assert.equal(missingClaim.status, 422);
+  assert.equal(missingClaim.body.error.code, "REVIEWER_NOT_ELIGIBLE");
+  await participantRoleRef.set({ uid: participant.uid, roles: [] });
+
   const questionRef = adminDb.collection("quizzes").doc(quizId).collection("questions").doc(`lifecycle_question_${suffix}`);
   const answerKeyRef = adminDb.collection("quizzes").doc(quizId).collection("answer_keys").doc(`lifecycle_question_${suffix}`);
   const [savedQuestion, savedAnswerKey] = await Promise.all([questionRef.get(), answerKeyRef.get()]);
@@ -261,6 +306,9 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   });
   assert.equal(reviewed.status, 200);
   assert.equal((await adminDb.collection("quiz_reviews").doc(quizId).get()).data()?.questionSetRevision, 3);
+  const reviewAuditEntries = await adminDb.collection("audit_logs").where("targetId", "==", quizId).get();
+  const approvalAudit = reviewAuditEntries.docs.find((entry) => entry.data().action === "REVIEW_APPROVED");
+  assert.equal(approvalAudit?.data().questionSetRevision, 3);
   assert.equal((await adminDb.collection("quizzes").doc(quizId).get()).data()?.status, "REGISTRATION_OPEN");
 
   const legacySecondApproval = await request(app).post(`/v1/quizzes/${quizId}/moderation`)
