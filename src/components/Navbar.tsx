@@ -40,7 +40,7 @@ export const Navbar: React.FC = () => {
   }
 
   const canReview = Boolean(currentUser && (
-    currentUser.roles.some((role) => role === 'REVIEWER' || role === 'MODERATOR' || role === 'ADMIN') ||
+    canAccessGovernanceWorkspace(currentUser.roles) ||
     quizzes.some((quiz) => quiz.reviewerId === currentUser.uid || quiz.moderatorId === currentUser.uid)
   ));
   const canGovern = Boolean(currentUser && canAccessGovernanceWorkspace(currentUser.roles));

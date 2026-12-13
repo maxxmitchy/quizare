@@ -46,8 +46,7 @@ export function canAccessProtectedView(
   }
 
   if (view === "review") {
-    const globalReviewRoles = new Set<UserRole>(["REVIEWER", "MODERATOR", "ADMIN"]);
-    const hasGlobalRole = actor.roles.some((role) => globalReviewRoles.has(role));
+    const hasGlobalRole = canAccessGovernanceWorkspace(actor.roles);
     const hasAssignment = actor.quizzes.some(
       (quiz) => quiz.reviewerId === actor.uid || quiz.moderatorId === actor.uid,
     );
