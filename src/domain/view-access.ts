@@ -19,6 +19,10 @@ type QuizAssignment = {
   moderatorId?: string;
 };
 
+export function canAccessGovernanceWorkspace(roles: UserRole[]): boolean {
+  return roles.some((role) => role === "REVIEWER" || role === "MODERATOR" || role === "ADMIN");
+}
+
 export function canAccessPlatformOversight(roles: UserRole[]): boolean {
   return roles.includes("MODERATOR") || roles.includes("ADMIN");
 }
@@ -56,12 +60,12 @@ export function canAccessProtectedView(
   // independent master-question review queue, moderators get category review,
   // and administrators get the full console. Backend endpoints still enforce
   // each capability independently.
-  const governanceRoles = new Set<UserRole>(["REVIEWER", "MODERATOR", "ADMIN"]);
+
   if (view === "learn-studio" && !actor.roles.includes("ADMIN")) {
     return { allowed: false, reason: "ROLE_REQUIRED" };
   }
 
-  if (view === "admin" && !actor.roles.some((role) => governanceRoles.has(role))) {
+  if (view === "admin" && !canAccessGovernanceWorkspace(actor.roles)) {
     return { allowed: false, reason: "ROLE_REQUIRED" };
   }
 

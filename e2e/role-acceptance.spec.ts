@@ -265,6 +265,9 @@ test('creator and reviewer complete publishing while platform moderation remains
         .getByRole('button', { name: 'Admin & governance', exact: true })).toBeVisible({ timeout: 20_000 });
     }
     await navigate(reviewerSession.page, 'Admin & governance');
+    await expect(reviewerSession.page.getByRole('button', { name: /Assigned reviews/ })).toBeVisible();
+    await expect(reviewerSession.page.getByRole('button', { name: /Platform oversight/ })).toHaveCount(0);
+    await expect(reviewerSession.page.getByRole('button', { name: /FairPlay/ })).toHaveCount(0);
     await expect(reviewerSession.page.getByRole('heading', { name: 'Canonical question operations' })).toBeVisible();
     await expect(reviewerSession.page.getByText(masterQuestionStem, { exact: true })).toBeVisible();
     await reviewerSession.page.getByRole('button', { name: 'Open review', exact: true }).first().click();

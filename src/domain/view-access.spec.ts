@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAccessPlatformOversight, canAccessProtectedView } from "./view-access";
+import { canAccessGovernanceWorkspace, canAccessPlatformOversight, canAccessProtectedView } from "./view-access";
 import type { UserRole } from "../types/domain";
 
 const participant = {
@@ -11,6 +11,13 @@ const participant = {
 };
 
 describe("protected app view access", () => {
+  it("keeps the governance entry point available to reviewers without granting oversight", () => {
+    expect(canAccessGovernanceWorkspace(["REVIEWER"])).toBe(true);
+    expect(canAccessGovernanceWorkspace(["MODERATOR"])).toBe(true);
+    expect(canAccessGovernanceWorkspace(["ADMIN"])).toBe(true);
+    expect(canAccessGovernanceWorkspace(["PARTICIPANT"])).toBe(false);
+  });
+
   it("keeps platform oversight exclusive to moderators and administrators", () => {
     expect(canAccessPlatformOversight(["REVIEWER"])).toBe(false);
     expect(canAccessPlatformOversight(["PARTICIPANT", "REVIEWER"])).toBe(false);

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { LogOut, Menu, X } from 'lucide-react';
 import { BRAND_CONFIG } from '../config/brand';
 import { useQuizare, type AppView } from '../services/QuizareContext';
+import { canAccessGovernanceWorkspace } from '../domain/view-access';
 
 function getShortDisplayName(displayName: string): string {
   const parts = displayName.trim().split(/\s+/).filter(Boolean);
@@ -42,7 +43,7 @@ export const Navbar: React.FC = () => {
     currentUser.roles.some((role) => role === 'REVIEWER' || role === 'MODERATOR' || role === 'ADMIN') ||
     quizzes.some((quiz) => quiz.reviewerId === currentUser.uid || quiz.moderatorId === currentUser.uid)
   ));
-  const canGovern = Boolean(currentUser?.roles.some((role) => role === 'REVIEWER' || role === 'MODERATOR' || role === 'ADMIN'));
+  const canGovern = Boolean(currentUser && canAccessGovernanceWorkspace(currentUser.roles));
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (item.id === 'create') return Boolean(currentUser);
     if (item.id === 'review') return canReview;
