@@ -707,9 +707,10 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const submitReviewerAction: QuizareContextValue['submitReviewerAction'] = async ({ quizId, decision, note, flags }) => {
     if (!firebaseUser || !currentUser) return { ok: false, message: 'Sign in with your QUIZARE account to review quizzes.' };
-    if (!quizzes.some((item) => item.id === quizId)) return { ok: false, message: 'Quiz not found.' };
+    const assignedQuiz = quizzes.find((item) => item.id === quizId);
+    if (!assignedQuiz) return { ok: false, message: 'Quiz not found.' };
     try {
-      const result = await submitQuizReview({ quizId, decision, note, flags });
+      const result = await submitQuizReview({ quizId, expectedRevision: assignedQuiz.questionSetRevision ?? 1, decision, note, flags });
       setQuizzes((previous) => (Array.isArray(previous) ? previous : []).map((item) => item.id === quizId ? {
         ...item,
         status: decision === 'CHANGES_REQUESTED' ? 'CHANGES_REQUESTED' : item.challengeType === 'REWARD' && item.rewardChallenge?.fundingStatus !== 'VERIFIED' ? 'APPROVED' : item.registrationDeadlineMs <= Date.now() ? 'REGISTRATION_CLOSED' : 'REGISTRATION_OPEN',
