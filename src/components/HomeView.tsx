@@ -3,6 +3,7 @@ import { ArrowRight, ArrowUpRight, Clock3, Play, ShieldCheck, Sparkles, Trophy, 
 import { useQuizare } from '../services/QuizareContext';
 import { formatMinorCurrency } from '../config/brand';
 import type { Quiz } from '../types/domain';
+import { hasIndependentReviewerApproval, isPubliclyJoinableChallenge } from '../domain/public-challenge';
 
 const ChallengeArt: React.FC<{ quiz?: Quiz }> = ({ quiz }) => {
   if (quiz?.coverImage) {
@@ -47,7 +48,7 @@ const HomeChallengeCard: React.FC<{ quiz: Quiz; onOpen: () => void }> = ({ quiz,
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5 text-[8px] font-extrabold uppercase leading-[1.4] tracking-[0.12em] text-[#9A672F] dark:text-[#F3B76B]">
           <span>{quiz.categoryName}</span>
-          {quiz.reviewerApproved && quiz.moderatorApproved && <span className="inline-flex items-center gap-1 text-[7px] font-bold tracking-[0.1em] text-emerald-700 dark:text-emerald-400"><ShieldCheck className="h-2.5 w-2.5" />Verified</span>}
+          {hasIndependentReviewerApproval(quiz) && <span className="inline-flex items-center gap-1 text-[7px] font-bold tracking-[0.1em] text-emerald-700 dark:text-emerald-400"><ShieldCheck className="h-2.5 w-2.5" />Verified</span>}
         </div>
         <h3 className="mt-2 line-clamp-2 type-card-title text-[#172D29] dark:text-white sm:text-lg">{quiz.title}</h3>
         <p className="mt-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">{quiz.questionCount} questions <span className="px-1">·</span> {quiz.questionTimerSeconds}s each <span className="px-1">·</span> {quiz.registeredCount.toLocaleString()} joined</p>
@@ -68,7 +69,7 @@ const FeaturedQuizCard: React.FC<{
   onBrowse: () => void;
   compact?: boolean;
 }> = ({ quiz, onOpen, onBrowse, compact = false }) => {
-  const isJoinable = quiz?.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved && quiz.moderatorApproved && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && Date.now() <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
+  const isJoinable = Boolean(quiz && isPubliclyJoinableChallenge(quiz)) && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && Date.now() <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
   const isLive = quiz?.status === 'LIVE' && (quiz.challengeType !== 'REWARD' || (['LIVE', 'WINNER_PENDING_VERIFICATION'].includes(String(quiz.rewardChallenge?.status)) && Date.now() <= Number(quiz.rewardChallenge?.endsAtMs ?? 0)));
   const rewardStatusLabel = getRewardChallengeStatusLabel(quiz);
 
@@ -111,12 +112,12 @@ export const HomeView: React.FC = () => {
     !['DRAFT', 'SUSPENDED', 'SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS', 'CHANGES_REQUESTED', 'APPROVED', 'PUBLISHED'].includes(quiz.status)
   ), [quizzes]);
   const liveQuizzes = publicQuizzes.filter((quiz) => quiz.status === 'LIVE');
-  const openQuizzes = publicQuizzes.filter((quiz) => quiz.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved && quiz.moderatorApproved);
+  const openQuizzes = publicQuizzes.filter(isPubliclyJoinableChallenge);
   const previewQuizzes = [...publicQuizzes].sort((a, b) => {
-    const priority = (quiz: Quiz) => quiz.status === 'LIVE' ? 0 : quiz.status === 'REGISTRATION_OPEN' && quiz.reviewerApproved && quiz.moderatorApproved ? 1 : quiz.status === 'PUBLISHED' || quiz.status === 'APPROVED' ? 2 : 3;
+    const priority = (quiz: Quiz) => quiz.status === 'LIVE' ? 0 : isPubliclyJoinableChallenge(quiz) ? 1 : quiz.status === 'PUBLISHED' || quiz.status === 'APPROVED' ? 2 : 3;
     return priority(a) - priority(b) || b.updatedAtMs - a.updatedAtMs;
   });
-  const featured = publicQuizzes.find((quiz) => quiz.featuredOnHome && quiz.reviewerApproved && quiz.moderatorApproved) ?? liveQuizzes[0] ?? openQuizzes[0] ?? previewQuizzes[0] ?? null;
+  const featured = publicQuizzes.find((quiz) => quiz.featuredOnHome && hasIndependentReviewerApproval(quiz)) ?? liveQuizzes[0] ?? openQuizzes[0] ?? previewQuizzes[0] ?? null;
   const challenges = [...liveQuizzes, ...openQuizzes].filter((quiz, index, rows) => rows.findIndex((item) => item.id === quiz.id) === index && quiz.id !== featured?.id).slice(0, 4);
   const approvedCategories = categories.filter((category) => category.moderationStatus === 'APPROVED');
   const latestFinalizedQuiz = quizzes
