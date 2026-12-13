@@ -743,6 +743,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             )}
           </article>
         </div>
+        </div>
       )}
 
       {screen === "reader" && activeLesson && (
