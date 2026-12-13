@@ -847,7 +847,7 @@ quizzesRouter.post("/:quizId/review", asyncRoute(async (req, res) => {
   if (!note && decision === "CHANGES_REQUESTED") return fail(res, 400, "REVIEW_NOTE_REQUIRED", "Explain the changes required.");
   const ref = adminDb.collection("quizzes").doc(String(req.params.quizId ?? ""));
   const reviewRef = adminDb.collection("quiz_reviews").doc(ref.id);
-  await adminDb.runTransaction(async (tx) => {
+  const transitionResult = await adminDb.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw Object.assign(new Error("Quiz not found."), { status: 404, code: "QUIZ_NOT_FOUND" });
     const quiz = snap.data()!;
