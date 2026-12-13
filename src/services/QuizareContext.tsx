@@ -73,7 +73,8 @@ interface QuizareContextValue {
   quizzes: Quiz[];
   quizDiscoveryStatus: 'loading' | 'ready' | 'error';
   quizDiscoveryHasMore: boolean;
-  loadMorePublicQuizzes: () => Promise<void>;
+  loadMorePublicQuizzes: (filters?: import('./quizareApi').PublicChallengeFilters) => Promise<void>;
+  searchPublicQuizzes: (filters?: import('./quizareApi').PublicChallengeFilters) => Promise<void>;
   loadPublicChallenge: (quizId: string) => Promise<Quiz>;
   questionsByQuiz: Record<string, QuizQuestionPublic[]>;
   registrations: QuizRegistration[];
@@ -163,6 +164,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const publicDiscoveryCursorRef = useRef<string | null>(null);
   const publicDiscoveryHasMoreRef = useRef(false);
   const publicDiscoveryLoadingRef = useRef(false);
+  const publicDiscoveryRequestVersionRef = useRef(0);
   const [questionsByQuiz, setQuestionsByQuiz] = useState<Record<string, QuizQuestionPublic[]>>({});
   const [answerKeysByQuiz, setAnswerKeysByQuiz] = useState<Record<string, QuizAnswerKey[]>>({});
   const [registrations, setRegistrations] = useState<QuizRegistration[]>([]);
@@ -296,12 +298,13 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     if (!authReady) return;
     let active = true;
+    const requestVersion = ++publicDiscoveryRequestVersionRef.current;
     publicDiscoveryCursorRef.current = null;
     publicDiscoveryHasMoreRef.current = false;
     setQuizDiscoveryHasMore(false);
     setQuizDiscoveryStatus('loading');
     void fetchPublicChallenges({ limit: 24 }).then((page) => {
-      if (!active) return;
+      if (!active || requestVersion !== publicDiscoveryRequestVersionRef.current) return;
       publicDiscoveryCursorRef.current = page.nextCursor;
       publicDiscoveryHasMoreRef.current = Boolean(page.nextCursor);
       setQuizDiscoveryHasMore(Boolean(page.nextCursor));
@@ -320,19 +323,22 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         return Array.from(merged.values());
       });
     }).catch((error: unknown) => {
-      if (!active) return;
+      if (!active || requestVersion !== publicDiscoveryRequestVersionRef.current) return;
       setQuizDiscoveryStatus('error');
       console.error('Public challenge discovery failed:', error);
     });
     return () => { active = false; };
   }, [authReady, firebaseUser]);
 
-  const loadMorePublicQuizzes = useCallback(async () => {
-    const cursor = publicDiscoveryCursorRef.current;
-    if (!cursor || !publicDiscoveryHasMoreRef.current || publicDiscoveryLoadingRef.current) return;
-    publicDiscoveryLoadingRef.current = true;
+  const searchPublicQuizzes = useCallback(async (filters: import('./quizareApi').PublicChallengeFilters = {}) => {
+    const requestVersion = ++publicDiscoveryRequestVersionRef.current;
+    publicDiscoveryCursorRef.current = null;
+    publicDiscoveryHasMoreRef.current = false;
+    setQuizDiscoveryHasMore(false);
+    setQuizDiscoveryStatus('loading');
     try {
-      const page = await fetchPublicChallenges({ cursor, limit: 24 });
+      const page = await fetchPublicChallenges({ limit: 24, ...filters });
+      if (requestVersion !== publicDiscoveryRequestVersionRef.current) return;
       publicDiscoveryCursorRef.current = page.nextCursor;
       publicDiscoveryHasMoreRef.current = Boolean(page.nextCursor);
       setQuizDiscoveryHasMore(Boolean(page.nextCursor));
@@ -340,6 +346,29 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const merged = new Map((Array.isArray(previous) ? previous : []).map((quiz) => [quiz.id, quiz]));
         page.items.forEach((quiz) => merged.set(quiz.id, quiz));
         if (page.featured) merged.set(page.featured.id, page.featured);
+        return Array.from(merged.values());
+      });
+      setQuizDiscoveryStatus('ready');
+    } catch (error) {
+      if (requestVersion === publicDiscoveryRequestVersionRef.current) setQuizDiscoveryStatus('error');
+      throw error;
+    }
+  }, []);
+
+  const loadMorePublicQuizzes = useCallback(async (filters: import('./quizareApi').PublicChallengeFilters = {}) => {
+    const cursor = publicDiscoveryCursorRef.current;
+    const requestVersion = publicDiscoveryRequestVersionRef.current;
+    if (!cursor || !publicDiscoveryHasMoreRef.current || publicDiscoveryLoadingRef.current) return;
+    publicDiscoveryLoadingRef.current = true;
+    try {
+      const page = await fetchPublicChallenges({ cursor, limit: 24, ...filters });
+      if (requestVersion !== publicDiscoveryRequestVersionRef.current) return;
+      publicDiscoveryCursorRef.current = page.nextCursor;
+      publicDiscoveryHasMoreRef.current = Boolean(page.nextCursor);
+      setQuizDiscoveryHasMore(Boolean(page.nextCursor));
+      setQuizzes((previous) => {
+        const merged = new Map((Array.isArray(previous) ? previous : []).map((quiz) => [quiz.id, quiz]));
+        page.items.forEach((quiz) => merged.set(quiz.id, quiz));
         return Array.from(merged.values());
       });
     } finally {
@@ -797,6 +826,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         quizDiscoveryStatus,
         quizDiscoveryHasMore,
         loadMorePublicQuizzes,
+        searchPublicQuizzes,
         loadPublicChallenge,
         questionsByQuiz,
         registrations,

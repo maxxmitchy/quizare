@@ -71,9 +71,12 @@ discoveryRouter.get("/challenges", asyncRoute(async (req, res) => {
     return res.status(400).json({ error: { code: "INVALID_DISCOVERY_CURSOR", message: "The challenge page cursor is invalid. Refresh the catalogue." } });
   }
 
+  const requestedStatuses = status === "RESULTS_FINALIZED"
+    ? ["COMPLETED", "RESULTS_FINALIZED"]
+    : status ? [status] : [...PUBLIC_STATUSES];
   let baseQuery: FirebaseFirestore.Query = adminDb.collection("quizzes")
     .where("visibility", "==", "PUBLIC")
-    .where("status", "in", status ? [status] : [...PUBLIC_STATUSES]);
+    .where("status", "in", requestedStatuses);
   if (categoryId) baseQuery = baseQuery.where("categoryId", "==", categoryId);
   if (difficulty) baseQuery = baseQuery.where("difficulty", "==", difficulty);
   baseQuery = baseQuery.orderBy("createdAtMs", "desc").orderBy(FieldPath.documentId(), "desc");
@@ -112,14 +115,14 @@ discoveryRouter.get("/challenges", asyncRoute(async (req, res) => {
     ? encodeCursor({ createdAtMs: Number(toPublicQuiz(lastSelected).createdAtMs), id: lastSelected.id })
     : null;
 
-  const featuredSnapshot = await adminDb.collection("quizzes")
+  const featuredSnapshot = cursor ? null : await adminDb.collection("quizzes")
     .where("visibility", "==", "PUBLIC")
     .where("featuredOnHome", "==", true)
     .where("status", "in", [...PUBLIC_STATUSES])
     .orderBy("createdAtMs", "desc")
     .limit(1)
     .get();
-  const featured = featuredSnapshot.empty ? null : toPublicQuiz(featuredSnapshot.docs[0]!);
+  const featured = !featuredSnapshot || featuredSnapshot.empty ? null : toPublicQuiz(featuredSnapshot.docs[0]!);
 
   return res.json({
     items: selected.map(toPublicQuiz),

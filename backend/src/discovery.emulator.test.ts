@@ -33,7 +33,7 @@ test("public discovery is anonymous, paginated and excludes private or unpublish
       categoryName: "Discovery",
       difficulty: "INTERMEDIATE",
       visibility: "PUBLIC",
-      status: "REGISTRATION_OPEN",
+      status: index === 0 ? "COMPLETED" : "REGISTRATION_OPEN",
       creatorName: "Test Creator",
       creatorId: "creator",
       reviewerId: "reviewer",
@@ -64,6 +64,14 @@ test("public discovery is anonymous, paginated and excludes private or unpublish
   assert.equal(first.body.featured.id, `discovery_public_${suffix}_27`);
   assert.equal(first.body.items.some((item: { visibility: string }) => item.visibility !== "PUBLIC"), false);
   assert.equal(first.body.items.some((item: { status: string }) => item.status === "DRAFT"), false);
+
+  const search = await request(app).get(`/v1/discovery/challenges?q=public%20challenge%2027&categoryId=cat_discovery_test&difficulty=INTERMEDIATE&status=REGISTRATION_OPEN`);
+  assert.equal(search.status, 200);
+  assert.deepEqual(search.body.items.map((item: { id: string }) => item.id), [`discovery_public_${suffix}_27`]);
+
+  const completed = await request(app).get("/v1/discovery/challenges?status=RESULTS_FINALIZED");
+  assert.equal(completed.status, 200);
+  assert.ok(completed.body.items.some((item: { status: string }) => item.status === "COMPLETED"));
 
   const directPublic = await request(app).get(`/v1/discovery/challenges/discovery_public_${suffix}_27`);
   const directPrivate = await request(app).get(`/v1/discovery/challenges/${privateId}`);

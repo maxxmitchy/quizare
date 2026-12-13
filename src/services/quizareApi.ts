@@ -19,6 +19,13 @@ export class ApiRequestError extends Error {
   }
 }
 
+export interface PublicChallengeFilters {
+  categoryId?: string;
+  difficulty?: string;
+  status?: string;
+  search?: string;
+}
+
 export interface PublicChallengePage {
   items: Quiz[];
   featured: Quiz | null;
@@ -42,13 +49,9 @@ async function publicApiRequest<T>(path: string): Promise<T> {
   return payload as T;
 }
 
-export async function fetchPublicChallenges(params: {
+export async function fetchPublicChallenges(params: PublicChallengeFilters & {
   cursor?: string | null;
   limit?: number;
-  categoryId?: string;
-  difficulty?: string;
-  status?: string;
-  search?: string;
 } = {}): Promise<PublicChallengePage> {
   const query = new URLSearchParams();
   if (params.cursor) query.set("cursor", params.cursor);

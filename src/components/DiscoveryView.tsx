@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, ArrowUpRight, ChevronRight, Clock3, Filter, LockKeyhole, Search, Trophy, Users, X,
 } from 'lucide-react';
@@ -34,7 +34,7 @@ const getStatusLabel = (quiz: Quiz, now: number) => {
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'REFUNDED') return 'Reward refunded';
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'AWARDED') return 'Winner verified · payout unavailable';
   if (quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.status === 'PAID') return 'Payout record · disbursement inactive';
-  if (quiz.status === 'REGISTRATION_OPEN') return formatRemaining(quiz.registrationDeadlineMs, now);
+  if (quiz.status === 'REGISTRATION_OPEN') return formatRemaining(computeEnforcedRegistrationDeadline(quiz.startTimeMs, quiz.registrationDeadlineMs), now);
   if (quiz.status === 'RESULTS_FINALIZED') return 'Results published';
   if (quiz.status === 'COMPLETED') return 'Challenge completed';
   if (quiz.status === 'LIVE') return 'Live now';
@@ -106,7 +106,7 @@ const FilterChip: React.FC<{ active: boolean; children: React.ReactNode; onClick
 );
 
 export const DiscoveryView: React.FC = () => {
-  const { quizzes, categories, registrations, currentUser, navigate, quizDiscoveryStatus, quizDiscoveryHasMore, loadMorePublicQuizzes } = useQuizare();
+  const { quizzes, categories, registrations, currentUser, navigate, quizDiscoveryStatus, quizDiscoveryHasMore, loadMorePublicQuizzes, searchPublicQuizzes } = useQuizare();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(() => new URLSearchParams(window.location.search).get('category') || 'ALL');
   const [difficulty, setDifficulty] = useState<'ALL' | DifficultyLevel>('ALL');
@@ -114,6 +114,24 @@ export const DiscoveryView: React.FC = () => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState('');
+  const initialFilterRequest = useRef(true);
+
+  useEffect(() => {
+    const filters = {
+      categoryId: category,
+      difficulty,
+      status,
+      search,
+    };
+    if (initialFilterRequest.current) {
+      initialFilterRequest.current = false;
+      if (category === 'ALL' && difficulty === 'ALL' && status === 'ALL' && !search.trim()) return;
+    }
+    const timer = window.setTimeout(() => {
+      void searchPublicQuizzes(filters).catch(() => undefined);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [category, difficulty, status, search, searchPublicQuizzes]);
   const now = Date.now();
 
   const allPublicQuizzes = useMemo(() => quizzes.filter((quiz) =>
@@ -302,7 +320,7 @@ export const DiscoveryView: React.FC = () => {
               onClick={async () => {
                 setLoadingMore(true);
                 setLoadMoreError('');
-                try { await loadMorePublicQuizzes(); }
+                try { await loadMorePublicQuizzes({ categoryId: category, difficulty, status, search }); }
                 catch (error) { setLoadMoreError(error instanceof Error ? error.message : 'More challenges could not be loaded. Please try again.'); }
                 finally { setLoadingMore(false); }
               }}
