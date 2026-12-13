@@ -106,7 +106,7 @@ const FilterChip: React.FC<{ active: boolean; children: React.ReactNode; onClick
 );
 
 export const DiscoveryView: React.FC = () => {
-  const { quizzes, categories, registrations, currentUser, navigate, quizDiscoveryStatus, quizDiscoveryHasMore, loadMorePublicQuizzes, searchPublicQuizzes } = useQuizare();
+  const { quizzes, categories, registrations, currentUser, navigate, quizDiscoveryStatus, quizDiscoveryError, quizDiscoveryHasMore, loadMorePublicQuizzes, searchPublicQuizzes } = useQuizare();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState(() => new URLSearchParams(window.location.search).get('category') || 'ALL');
   const [difficulty, setDifficulty] = useState<'ALL' | DifficultyLevel>('ALL');
@@ -295,7 +295,7 @@ export const DiscoveryView: React.FC = () => {
           {quizDiscoveryStatus === 'loading' ? (
             <div aria-label="Loading challenges" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <div key={index} className="animate-pulse overflow-hidden rounded-[18px] border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[#111713]"><div className="h-28 rounded-xl bg-neutral-100 dark:bg-white/5"/><div className="mt-4 h-3 w-1/3 rounded bg-neutral-100 dark:bg-white/5"/><div className="mt-3 h-4 w-4/5 rounded bg-neutral-100 dark:bg-white/5"/><div className="mt-2 h-3 w-full rounded bg-neutral-100 dark:bg-white/5"/></div>)}</div>
           ) : quizDiscoveryStatus === 'error' ? (
-            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-200"><p className="font-semibold">Challenges could not be loaded.</p><p className="mt-1 text-xs">Check your connection and reload to try again.</p><button type="button" onClick={() => window.location.reload()} className="mt-3 rounded-lg border border-current/20 px-3 py-2 text-xs font-semibold">Reload challenges</button></div>
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-200"><p className="font-semibold">Challenges could not be loaded.</p><p className="mt-1 text-xs">{quizDiscoveryError || 'The discovery service is temporarily unavailable. Please try again.'}</p><button type="button" onClick={() => void searchPublicQuizzes({ categoryId: category, difficulty, status, search })} className="mt-3 rounded-lg border border-current/20 px-3 py-2 text-xs font-semibold">Retry loading challenges</button></div>
           ) : visibleQuizzes.length > 0 ? (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {visibleQuizzes.map((quiz) => <ChallengeCard key={quiz.id} quiz={quiz} now={now} onOpen={() => navigate('quiz-details', quiz.id)} />)}

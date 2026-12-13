@@ -72,6 +72,7 @@ interface QuizareContextValue {
   categories: Category[];
   quizzes: Quiz[];
   quizDiscoveryStatus: 'loading' | 'ready' | 'error';
+  quizDiscoveryError: string | null;
   quizDiscoveryHasMore: boolean;
   loadMorePublicQuizzes: (filters?: import('./quizareApi').PublicChallengeFilters) => Promise<void>;
   searchPublicQuizzes: (filters?: import('./quizareApi').PublicChallengeFilters) => Promise<void>;
@@ -161,6 +162,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [categories] = useState<Category[]>(OFFICIAL_CATEGORIES);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [quizDiscoveryStatus, setQuizDiscoveryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [quizDiscoveryError, setQuizDiscoveryError] = useState<string | null>(null);
   const [quizDiscoveryHasMore, setQuizDiscoveryHasMore] = useState(false);
   const publicDiscoveryCursorRef = useRef<string | null>(null);
   const publicDiscoveryHasMoreRef = useRef(false);
@@ -304,12 +306,14 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     publicDiscoveryHasMoreRef.current = false;
     setQuizDiscoveryHasMore(false);
     setQuizDiscoveryStatus('loading');
+    setQuizDiscoveryError(null);
     void fetchPublicChallenges({ limit: 24 }).then((page) => {
       if (!active || requestVersion !== publicDiscoveryRequestVersionRef.current) return;
       publicDiscoveryCursorRef.current = page.nextCursor;
       publicDiscoveryHasMoreRef.current = Boolean(page.nextCursor);
       setQuizDiscoveryHasMore(Boolean(page.nextCursor));
       setQuizDiscoveryStatus('ready');
+      setQuizDiscoveryError(null);
       setQuizzes((previous) => {
         const safePrevious = Array.isArray(previous) ? previous : [];
         // Retain private and actor-assigned workspace records while replacing
@@ -326,6 +330,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }).catch((error: unknown) => {
       if (!active || requestVersion !== publicDiscoveryRequestVersionRef.current) return;
       setQuizDiscoveryStatus('error');
+      setQuizDiscoveryError(error instanceof Error ? error.message : 'The discovery service returned an unexpected error.');
       console.error('Public challenge discovery failed:', error);
     });
     return () => { active = false; };
@@ -337,6 +342,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     publicDiscoveryHasMoreRef.current = false;
     setQuizDiscoveryHasMore(false);
     setQuizDiscoveryStatus('loading');
+    setQuizDiscoveryError(null);
     try {
       const page = await fetchPublicChallenges({ limit: 24, ...filters });
       if (requestVersion !== publicDiscoveryRequestVersionRef.current) return;
@@ -350,8 +356,12 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         return Array.from(merged.values());
       });
       setQuizDiscoveryStatus('ready');
+      setQuizDiscoveryError(null);
     } catch (error) {
-      if (requestVersion === publicDiscoveryRequestVersionRef.current) setQuizDiscoveryStatus('error');
+      if (requestVersion === publicDiscoveryRequestVersionRef.current) {
+        setQuizDiscoveryStatus('error');
+        setQuizDiscoveryError(error instanceof Error ? error.message : 'The discovery service returned an unexpected error.');
+      }
       throw error;
     }
   }, []);
@@ -835,6 +845,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         categories,
         quizzes,
         quizDiscoveryStatus,
+        quizDiscoveryError,
         quizDiscoveryHasMore,
         loadMorePublicQuizzes,
         searchPublicQuizzes,
