@@ -1970,6 +1970,33 @@ test("Reward Challenge disputes enforce participant access, independent decision
   const appealDecisionHistory = await adminDb.collection("reward_disputes").doc(appealCaseId).collection("decisions").get();
   assert.equal(appealDecisionHistory.size, 1);
   assert.equal(appealDecisionHistory.docs[0]?.data().reviewedBy, appealAdministrator.uid);
+  const resultDispute = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
+    .set(auth(participant)).send({
+      type: "RESULT", attemptId: disputeAttemptId,
+      reason: "The published score does not reflect the answer evidence for this attempt.",
+    });
+  assert.equal(resultDispute.status, 201, JSON.stringify(resultDispute.body));
+  const resultDisputeId = resultDispute.body.dispute.id as string;
+  const resultDisputeDecision = await request(app).patch(`/v1/admin/disputes/${resultDisputeId}/decision`)
+    .set(auth(independentAdministrator)).send({
+      outcome: "UPHELD", note: "The published result matches the verified attempt evidence.",
+    });
+  assert.equal(resultDisputeDecision.status, 200, JSON.stringify(resultDisputeDecision.body));
+
+  // The appeal inherits the original attempt link; the participant must not
+  // need to resubmit an attempt ID or still hold a current registration.
+  await adminDb.collection("quiz_registrations").doc(`reg_${quizId}_${participant.uid}`).delete();
+  const resultAppeal = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
+    .set(auth(participant)).send({
+      type: "RESULT", appealOf: resultDisputeId,
+      reason: "I am appealing the result decision because the answer evidence was not fully considered.",
+    });
+  assert.equal(resultAppeal.status, 201, JSON.stringify(resultAppeal.body));
+  const resultAppealId = resultAppeal.body.dispute.id as string;
+  const resultAppealRecord = (await adminDb.collection("reward_disputes").doc(resultAppealId).get()).data();
+  assert.equal(resultAppealRecord?.attemptId, disputeAttemptId);
+  assert.equal(resultAppealRecord?.appealOf, resultDisputeId);
+
   const repeatedAppeal = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
     .set(auth(participant)).send({
       type: "PAYOUT", appealOf: disputeId,

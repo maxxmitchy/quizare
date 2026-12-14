@@ -68,7 +68,7 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
       return fail(res, 400, "INVALID_DISPUTE", "Choose a valid challenge and dispute category.");
     }
     if (reason.length < 20) return fail(res, 400, "DISPUTE_REASON_REQUIRED", "Explain the dispute in at least 20 characters.");
-    if (["RESULT", "FAIRPLAY"].includes(type) && !attemptId) {
+    if (!appealOf && ["RESULT", "FAIRPLAY"].includes(type) && !attemptId) {
       return fail(res, 400, "ATTEMPT_REQUIRED_FOR_DISPUTE", "Select the participant attempt this result or FairPlay dispute concerns.");
     }
     if (Array.isArray(req.body?.evidenceReferences)
@@ -85,9 +85,13 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
     if (!quizSnapshot.exists) return fail(res, 404, "CHALLENGE_NOT_FOUND", "Challenge not found.");
     const quiz = quizSnapshot.data()!;
     const ownsAttempt = Boolean(attemptSnapshot?.exists && attemptSnapshot.data()?.quizId === quizId && attemptSnapshot.data()?.userId === uid);
+    const ownsParentDispute = Boolean(parentSnapshot?.exists
+      && parentSnapshot.data()?.submittedBy === uid
+      && parentSnapshot.data()?.quizId === quizId
+      && parentSnapshot.data()?.type === type);
     const hasConfirmedRegistration = registrationSnapshot.exists
       && ["FREE_CONFIRMED", "VERIFIED_PAID"].includes(String(registrationSnapshot.data()?.paymentStatus));
-    if (!hasConfirmedRegistration && !ownsAttempt && quiz.creatorId !== uid) {
+    if (!hasConfirmedRegistration && !ownsAttempt && !ownsParentDispute && quiz.creatorId !== uid) {
       return fail(res, 403, "DISPUTE_PARTICIPATION_REQUIRED", "Only a challenge participant or its creator can submit a dispute.");
     }
     if (attemptId && !ownsAttempt) return fail(res, 404, "ATTEMPT_NOT_FOUND", "The supplied attempt does not belong to this account and challenge.");
@@ -110,6 +114,7 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
       if (parentRef) {
         const freshParent = await tx.get(parentRef);
         if (!freshParent.exists || freshParent.data()?.submittedBy !== uid
+          || freshParent.data()?.quizId !== quizId
           || freshParent.data()?.status !== "DECIDED" || freshParent.data()?.type !== type
           || freshParent.data()?.appealOf || freshParent.data()?.appealSubmittedAt) {
           throw Object.assign(new Error("The original decision is no longer eligible for appeal."), { status: 409, code: "APPEAL_NOT_AVAILABLE" });
