@@ -41,6 +41,7 @@ test("R2 upload URLs are short-lived, content-type bound and cannot overwrite an
   assert.equal(url.pathname, "/learn-assets/user_123/" + assetId);
   assert.equal(url.searchParams.get("X-Amz-Expires"), "300");
   assert.equal(url.searchParams.get("X-Amz-Algorithm"), "AWS4-HMAC-SHA256");
+  assert.equal(url.searchParams.get("X-Amz-Content-Sha256"), "UNSIGNED-PAYLOAD");
   assert.equal(url.searchParams.get("X-Amz-SignedHeaders"), "content-type;host;if-none-match");
   assert.match(url.searchParams.get("X-Amz-Signature") ?? "", /^[a-f0-9]{64}$/);
   assert.deepEqual(signed.headers, { "Content-Type": "image/png", "If-None-Match": "*" });
