@@ -854,6 +854,8 @@ test('participant result disputes and appeals retain attempt linkage in the brow
         userName: isParticipant ? participant.displayName : `Phase 5 Participant ${rank}`,
         handle: isParticipant ? `phase5_participant_${suffix}` : `phase5_user_${rank}_${suffix}`,
         score: 100 - rank,
+        correctCount: isParticipant ? 1 : 0,
+        totalQuestions: 1,
         rank,
         completionStatus: 'VERIFIED',
         completedAtMs: now - rank * 1000,
