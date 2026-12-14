@@ -1071,27 +1071,47 @@ resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
     const boardRef = adminDb.collection("leaderboards").doc(quizId);
     const board = await boardRef.get();
     if (!board.exists || board.data()?.status !== "FINALIZED") return fail(res, 404, "LEADERBOARD_NOT_FOUND", "Verified leaderboard not found.");
-    const requestedLimit = Number.parseInt(String(req.query.limit ?? "200"), 10);
-    const pageSize = Number.isFinite(requestedLimit) ? Math.min(200, Math.max(1, requestedLimit)) : 200;
-    const cursor = typeof req.query.cursor === "string" ? req.query.cursor.trim() : "";
-    const summary = board.data()!;
-    let leaderboard: unknown[];
-    let nextCursor: string | null = null;
-    if (Array.isArray(summary.entries)) {
-      const offset = cursor ? Number.parseInt(cursor, 10) : 0;
-      if (!Number.isSafeInteger(offset) || offset < 0) return fail(res, 400, "INVALID_LEADERBOARD_CURSOR", "The leaderboard cursor is invalid.");
-      leaderboard = summary.entries.slice(offset, offset + pageSize);
-      nextCursor = offset + leaderboard.length < summary.entries.length ? String(offset + leaderboard.length) : null;
-    } else {
-      if (cursor && !/^[A-Za-z0-9_-]{1,128}$/.test(cursor)) return fail(res, 400, "INVALID_LEADERBOARD_CURSOR", "The leaderboard cursor is invalid.");
-      let query = boardRef.collection("entries").orderBy(FieldPath.documentId()).limit(pageSize);
-      if (cursor) query = query.startAfter(cursor);
-      const page = await query.get();
-      leaderboard = page.docs.map((item) => item.data());
-      nextCursor = page.size === pageSize ? page.docs[page.docs.length - 1]?.id ?? null : null;
+
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? "50"), 10);
+    const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+    const cursorValue = typeof req.query.cursor === "string" ? req.query.cursor.trim() : "";
+    if (req.query.cursor !== undefined && typeof req.query.cursor !== "string") {
+      return fail(res, 400, "INVALID_LEADERBOARD_CURSOR", "The leaderboard cursor is invalid.");
     }
+    const cursorRank = parseLeaderboardRankCursor(cursorValue);
+    if (cursorRank === undefined) return fail(res, 400, "INVALID_LEADERBOARD_CURSOR", "The leaderboard cursor is invalid.");
+
+    const summary = board.data()!;
+    const entriesRef = boardRef.collection("entries");
+    const [page, myEntrySnapshot] = await Promise.all([
+      (async () => {
+        let query = entriesRef.orderBy("rank", "asc").limit(pageSize + 1);
+        if (cursorRank !== null) query = query.startAfter(cursorRank);
+        return query.get();
+      })(),
+      entriesRef.where("userId", "==", req.firebaseUser!.uid).limit(1).get(),
+    ]);
+    const hasMore = page.size > pageSize;
+    const visibleDocs = hasMore ? page.docs.slice(0, pageSize) : page.docs;
+    const legacyEntries = Array.isArray(summary.entries) ? summary.entries as Record<string, unknown>[] : null;
+    const useLegacyEntries = page.empty && cursorRank === null && Boolean(legacyEntries?.length);
+    const legacyPage = useLegacyEntries
+      ? [...legacyEntries!]
+          .sort((a, b) => Number(a.rank ?? 0) - Number(b.rank ?? 0))
+          .slice(0, pageSize + 1)
+      : [];
+    const legacyHasMore = legacyPage.length > pageSize;
+    const legacyVisible = legacyHasMore ? legacyPage.slice(0, pageSize) : legacyPage;
+    const leaderboard = useLegacyEntries ? legacyVisible : visibleDocs.map((item) => item.data());
+    const nextCursor = useLegacyEntries
+      ? (legacyHasMore ? String(legacyVisible[legacyVisible.length - 1]?.rank ?? "") : null)
+      : (hasMore ? String(visibleDocs[visibleDocs.length - 1]?.data().rank ?? "") : null);
+    const myEntry = myEntrySnapshot.empty
+      ? (legacyEntries?.find((entry) => String(entry.userId ?? "") === req.firebaseUser!.uid) ?? null)
+      : myEntrySnapshot.docs[0].data();
     return res.json({
       leaderboard,
+      myEntry,
       participantCount: Number(summary.participantCount ?? 0),
       prizePoolMinor: Number(summary.prizePoolMinor ?? 0),
       currency: String(summary.currency ?? quiz.currency ?? "NGN"),
