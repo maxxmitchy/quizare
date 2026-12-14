@@ -78,7 +78,7 @@ export const LearnStudioPanel: React.FC = () => {
     setSelectedLesson(result.lesson.id); setLessonVersion(result.lesson.version);
     return { id: result.lesson.id, version: result.lesson.version };
   };
-  const lessonReady = Boolean(lessonForm.title.trim() && lessonForm.summary.trim() && lessonForm.objective.trim() && lessonForm.slides.length && lessonForm.slides.every((slide) => slide.heading.trim() && (slide.body.trim() || slide.images.length)) && lessonForm.exercise.prompt.trim() && lessonForm.exercise.deliverable.trim());
+  const lessonReady = Boolean(lessonForm.title.trim() && lessonForm.summary.trim() && lessonForm.objective.trim() && lessonForm.slides.length && lessonForm.slides.every((slide) => slide.heading.trim() && (slide.body.trim() || slide.images.length) && slide.images.every((image) => image.alt.trim())) && lessonForm.exercise.prompt.trim() && lessonForm.exercise.deliverable.trim());
   const selectedModuleLessons = courseForm.modules.flatMap((module) => module.lessonIds).map((id) => lessons.find((lesson) => lesson.id === id)).filter((lesson): lesson is StudioLesson => Boolean(lesson));
   const courseHasLessons = courseForm.modules.some((module) => module.lessonIds.length > 0);
   const courseDetailsReady = Boolean(courseForm.title.trim() && courseForm.summary.trim() && courseForm.audience.trim() && courseForm.outcomes.some((outcome) => outcome.trim()));
