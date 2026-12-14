@@ -12,6 +12,7 @@ import {
   getBytes,
   ref,
   uploadBytes,
+  updateMetadata,
   type FirebaseStorage,
 } from "firebase/storage";
 
@@ -72,7 +73,7 @@ test("Learn assets are readable only by signed-in users and cannot be overwritte
 
   const memberStorage = storageFor("learner");
   await assertSucceeds(getBytes(ref(memberStorage, path.fullPath)));
-  await assertFails(upload(adminStorage, "learn_admin", assetId));
+  await assertFails(updateMetadata(path, { customMetadata: { assetId, uploadedBy: "learner" } }));
 
   const anonymousStorage = env.unauthenticatedContext().storage() as unknown as FirebaseStorage;
   await assertFails(getBytes(ref(anonymousStorage, path.fullPath)));
