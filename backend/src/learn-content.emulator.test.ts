@@ -145,4 +145,25 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   const privateProgress = await request(app).get("/v1/learn/lessons/" + sourceId).set(headers(other));
   assert.equal(privateProgress.status, 200);
   assert.equal(privateProgress.body.lesson.progress, "not_started");
+
+  const blockedLessonArchive = await request(app).post("/v1/admin/learn/lessons/" + destinationId + "/archive")
+    .set(headers(owner)).send({ expectedVersion: 2 });
+  assert.equal(blockedLessonArchive.status, 409);
+  assert.equal(blockedLessonArchive.body.error.code, "LEARN_LESSON_IN_PUBLISHED_COURSE");
+
+  const staleCourseArchive = await request(app).post("/v1/admin/learn/courses/" + courseId + "/archive")
+    .set(headers(owner)).send({ expectedVersion: 1 });
+  assert.equal(staleCourseArchive.status, 409);
+  assert.equal(staleCourseArchive.body.error.code, "LEARN_CONTENT_VERSION_CONFLICT");
+  const archivedCourse = await request(app).post("/v1/admin/learn/courses/" + courseId + "/archive")
+    .set(headers(owner)).send({ expectedVersion: 2 });
+  assert.equal(archivedCourse.status, 200);
+  assert.equal(archivedCourse.body.content.status, "ARCHIVED");
+
+  const archivedSource = await request(app).post("/v1/admin/learn/lessons/" + sourceId + "/archive")
+    .set(headers(owner)).send({ expectedVersion: 2 });
+  assert.equal(archivedSource.status, 200);
+  const archivedDestination = await request(app).post("/v1/admin/learn/lessons/" + destinationId + "/archive")
+    .set(headers(owner)).send({ expectedVersion: 2 });
+  assert.equal(archivedDestination.status, 200);
 });
