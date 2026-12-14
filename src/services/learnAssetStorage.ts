@@ -1,12 +1,12 @@
-import { auth, storage } from "./firebase";
-import { registerLearnAsset, type StudioSlide } from "./learnStudioApi";
-import { getDownloadURL, ref as storageRef, uploadBytes, deleteObject } from "firebase/storage";
+import { auth } from "./firebase";
+import {
+  beginLearnAssetUpload,
+  cancelLearnAssetUpload,
+  completeLearnAssetUpload,
+  type StudioSlide,
+} from "./learnStudioApi";
 
 export type UploadedLearnImage = StudioSlide["images"][number];
-
-export interface LearnAssetStorageProvider {
-  upload(file: File): Promise<UploadedLearnImage>;
-}
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
@@ -23,7 +23,11 @@ async function hasExpectedImageSignature(file: File): Promise<boolean> {
   }
 }
 
-const firebaseProvider: LearnAssetStorageProvider = {
+export interface LearnAssetStorageProvider {
+  upload(file: File): Promise<UploadedLearnImage>;
+}
+
+const r2Provider: LearnAssetStorageProvider = {
   async upload(file) {
     if (!ALLOWED_IMAGE_TYPES.has(file.type) || file.size < 1 || file.size > MAX_IMAGE_BYTES) {
       throw new Error("Choose a JPEG, PNG, WebP or GIF image no larger than 10 MB.");
@@ -31,26 +35,44 @@ const firebaseProvider: LearnAssetStorageProvider = {
     if (!(await hasExpectedImageSignature(file))) {
       throw new Error("The selected file does not match its declared image format.");
     }
-    const user = auth.currentUser;
-    if (!user) throw new Error("Sign in again before uploading an image.");
-    const id = crypto.randomUUID();
-    const storagePath = `learn-assets/${user.uid}/${id}`;
-    const objectRef = storageRef(storage, storagePath);
-    await uploadBytes(objectRef, file, { contentType: file.type, customMetadata: { assetId: id, uploadedBy: user.uid } });
+    if (!auth.currentUser) throw new Error("Sign in again before uploading an image.");
+
+    const { upload } = await beginLearnAssetUpload({
+      contentType: file.type,
+      sizeBytes: file.size,
+      fileName: file.name,
+    });
     try {
-      const downloadUrl = await getDownloadURL(objectRef);
-      const registered = await registerLearnAsset({ id, storagePath, downloadUrl, contentType: file.type, sizeBytes: file.size, fileName: file.name });
-      return { assetId: registered.asset.id, storagePath: registered.asset.storagePath, provider: registered.asset.provider, url: registered.asset.downloadUrl, alt: "", caption: "" };
+      const response = await fetch(upload.uploadUrl, {
+        method: "PUT",
+        headers: upload.headers,
+        body: file,
+      });
+      if (!response.ok) {
+        throw new Error(response.status === 412
+          ? "This upload URL has already been used. Choose the image again."
+          : "Cloudflare R2 rejected the image upload (" + response.status + ").");
+      }
+      const registered = await completeLearnAssetUpload(upload.assetId);
+      return {
+        assetId: registered.asset.id,
+        storagePath: registered.asset.storagePath,
+        provider: "R2",
+        url: registered.asset.downloadUrl,
+        alt: "",
+        caption: "",
+      };
     } catch (error) {
-      try { await deleteObject(objectRef); } catch { /* Best-effort rollback of an unregistered object. */ }
+      await cancelLearnAssetUpload(upload.assetId).catch(() => {});
       throw error;
     }
   },
 };
 
-// The editor depends on this provider contract, not Firebase Storage APIs.
-// A Cloudflare R2 implementation can replace the provider without changing slide editing.
-let activeProvider: LearnAssetStorageProvider = firebaseProvider;
+// R2 is the only active Learn image provider. Credentials remain server-side;
+// the browser receives a single-object, short-lived presigned PUT URL.
+const activeProvider: LearnAssetStorageProvider = r2Provider;
+
 export function uploadLearnSlideImage(file: File): Promise<UploadedLearnImage> {
   return activeProvider.upload(file);
 }
