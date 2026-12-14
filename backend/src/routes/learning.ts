@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { optionalAuth, requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
-import { LEARNING_PATH_VERSION, getLearningLesson, type LearningLessonWithProgress } from "../domain/learning.js";
+import { LEARNING_PATH_VERSION, getLearningLesson, UPSHIFT_LESSONS, type LearningLessonWithProgress } from "../domain/learning.js";
 import { CURRICULUM_SCHEMA_VERSION, getPreviousLessonId, getPublishedCourse, projectLearningCatalog, projectLearningCourse } from "../domain/curriculum.js";
 import { LearningStore } from "../repositories/learning-store.js";
 
@@ -9,6 +9,15 @@ export const learningRouter = Router();
 learningRouter.use(optionalAuth);
 
 const store = new LearningStore(adminDb);
+function anonymousLegacyProgress(): LearningLessonWithProgress[] {
+  return UPSHIFT_LESSONS.map((lesson) => ({
+    ...lesson,
+    progress: "not_started",
+    startedAtMs: null,
+    completedAtMs: null,
+    currentSlideIndex: 0,
+  }));
+}
 async function getDynamicLesson(lessonId: string) {
   const snapshot = await adminDb.collection("learn_lessons").doc(lessonId).get();
   if (!snapshot.exists || snapshot.data()?.status !== "PUBLISHED") return null;
@@ -120,7 +129,7 @@ function projectLessonAccess(lesson: LearningLessonWithProgress, progress: reado
 learningRouter.get("/catalog", async (req, res, next) => {
   try {
     const uid = req.firebaseUser?.uid;
-    const lessons = uid ? await store.getPath(uid) : [];
+    const lessons = uid ? await store.getPath(uid) : anonymousLegacyProgress();
     const legacyCourses = projectLearningCatalog(lessons);
     const [allCourseDocs, allLessonDocs] = await Promise.all([adminDb.collection("learn_courses").limit(300).get(), adminDb.collection("learn_lessons").limit(500).get()]);
     const courseDocs = { docs: allCourseDocs.docs.filter((doc) => doc.data().status === "PUBLISHED") };
@@ -178,7 +187,7 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
     }
     const course = getPublishedCourse(req.params.courseId);
     if (!course) return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
-    const lessons = req.firebaseUser?.uid ? await store.getPath(req.firebaseUser.uid) : [];
+    const lessons = req.firebaseUser?.uid ? await store.getPath(req.firebaseUser.uid) : anonymousLegacyProgress();
     return res.status(200).json({
       schemaVersion: CURRICULUM_SCHEMA_VERSION,
       course: projectLearningCourse(course, lessons),
@@ -221,7 +230,7 @@ learningRouter.get("/lessons/:lessonId", async (req, res, next) => {
     const dynamic = await projectDynamicLesson(uid, lessonId);
     if (dynamic) return res.status(200).json({ lesson: dynamic });
     if (dynamicDoc.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
-    const lesson = (uid ? await store.getPath(uid) : []).find((item) => item.id === lessonId);
+    const lesson = (uid ? await store.getPath(uid) : anonymousLegacyProgress()).find((item) => item.id === lessonId);
     if (!lesson) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
     return res.status(200).json({ lesson });
   } catch (error) { return next(error); }
