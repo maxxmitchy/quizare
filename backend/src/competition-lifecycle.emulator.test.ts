@@ -901,6 +901,14 @@ test("legacy embedded leaderboards remain pageable beyond the first 100 standing
     participantCount,
     entries,
   });
+  // Simulate a partial migration: some rows have reached the entries
+  // subcollection, but the parent still contains the complete legacy snapshot.
+  const partiallyMigratedEntries = adminDb.collection("leaderboards").doc(legacyQuizId).collection("entries");
+  const partialBatch = adminDb.batch();
+  entries.slice(0, 10).forEach((entry, index) => {
+    partialBatch.set(partiallyMigratedEntries.doc(`legacy_partial_${index + 1}`), entry);
+  });
+  await partialBatch.commit();
 
   const collected: Array<{ rank: number; userId: string }> = [];
   let cursor: string | null = null;

@@ -1184,7 +1184,11 @@ resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
     // Older finalized boards stored standings on the parent document rather
     // than in the entries subcollection. Keep that representation pageable:
     // each subsequent request must advance from the caller's rank cursor.
-    const useLegacyEntries = page.empty && Boolean(legacyEntries?.length);
+    // Prefer the complete embedded snapshot when the subcollection is only
+    // partially migrated. A short subcollection page must not be mistaken for
+    // the end of the standings when the parent still contains more entries.
+    const useLegacyEntries = Boolean(legacyEntries?.length)
+      && (page.empty || legacyEntries!.length > page.size);
     const legacyPage = useLegacyEntries
       ? [...legacyEntries!]
           .filter((entry) => Number(entry.rank ?? 0) > (cursorRank ?? 0))
