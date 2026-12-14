@@ -99,6 +99,7 @@ export function createR2PresignedUrl(
   const canonicalHeaders = Object.keys(headers).sort().map((name) => name + ":" + headers[name]!.trim() + "\n").join("");
   const query: Array<[string, string]> = [
     ["X-Amz-Algorithm", "AWS4-HMAC-SHA256"],
+    ["X-Amz-Content-Sha256", "UNSIGNED-PAYLOAD"],
     ["X-Amz-Credential", config.accessKeyId + "/" + scope],
     ["X-Amz-Date", dateTime],
     ["X-Amz-Expires", String(expiresIn)],
