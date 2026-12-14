@@ -906,6 +906,21 @@ test("result review, resumable finalization and leaderboard pagination support m
   assert.equal(preexistingReadyBlocked.body.error.code, "FAIRPLAY_CASES_AWAITING_REVIEW");
   assert.equal((await scaledJobRef.get()).data()?.status, "BLOCKED");
 
+  // A missing/unknown status is also unresolved; only explicit moderator
+  // decisions count as resolved FairPlay states.
+  await flaggedFairPlayRef.update({ status: FieldValue.delete() });
+  const unknownFairPlayReview = await request(app)
+    .get(`/v1/results/quizzes/${scaledQuizId}/review`)
+    .query({ cursor: secondReviewPage.body.nextResultsCursor })
+    .set(auth(moderator));
+  assert.equal(unknownFairPlayReview.status, 200, JSON.stringify(unknownFairPlayReview.body));
+  assert.equal(unknownFairPlayReview.body.unresolvedFairPlayCasesCount, 1);
+  const unknownFairPlayFinalize = await request(app)
+    .post(`/v1/results/quizzes/${scaledQuizId}/finalize`)
+    .set(auth(moderator)).send({});
+  assert.equal(unknownFairPlayFinalize.status, 409);
+  assert.equal(unknownFairPlayFinalize.body.error.code, "FAIRPLAY_CASES_AWAITING_REVIEW");
+
   await flaggedFairPlayRef.delete();
 
   const firstFinalize = await request(app).post(`/v1/results/quizzes/${scaledQuizId}/finalize`)
