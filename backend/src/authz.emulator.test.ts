@@ -2005,10 +2005,31 @@ test("Reward Challenge disputes enforce participant access, independent decision
   assert.equal(repeatedAppeal.status, 409);
   assert.equal(repeatedAppeal.body.error.code, "APPEAL_NOT_AVAILABLE");
 
+  // Legacy appeal records without a verifiable original decision-maker must
+  // fail closed rather than permit an administrator to self-certify independence.
+  const legacyParentId = `dispute_${"c".repeat(48)}`;
+  const legacyAppealId = `dispute_${"d".repeat(48)}`;
+  await adminDb.collection("reward_disputes").doc(legacyParentId).set({
+    id: legacyParentId, quizId, type: "PAYOUT", status: "DECIDED",
+    submittedBy: participant.uid, appealCaseId: legacyAppealId,
+    decision: { outcome: "UPHELD", note: "Legacy decision without reviewer identity.", decidedAt: new Date() },
+  });
+  await adminDb.collection("reward_disputes").doc(legacyAppealId).set({
+    id: legacyAppealId, quizId, type: "PAYOUT", status: "OPEN",
+    submittedBy: participant.uid, appealOf: legacyParentId,
+  });
+  const unverifiableAppealDecision = await request(app)
+    .patch(`/v1/admin/disputes/${legacyAppealId}/decision`)
+    .set(auth(appealAdministrator)).send({
+      outcome: "UPHELD", note: "This legacy appeal has no original reviewer identity.",
+    });
+  assert.equal(unverifiableAppealDecision.status, 409);
+  assert.equal(unverifiableAppealDecision.body.error.code, "DISPUTE_APPEAL_ORIGINAL_DECISION_MISSING");
+
   // Seed enough dispute records to verify exact keyset page boundaries and
   // ensure the final page does not advertise a phantom continuation.
   const seededDisputes = adminDb.batch();
-  for (let index = 1; index <= 98; index += 1) {
+  for (let index = 1; index <= 96; index += 1) {
     const seededId = `dispute_${String(index).padStart(48, "0")}`;
     seededDisputes.set(adminDb.collection("reward_disputes").doc(seededId), {
       id: seededId, quizId, type: "PAYOUT", status: "OPEN",
