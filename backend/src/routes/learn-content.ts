@@ -109,9 +109,73 @@ async function updateDraft(req: import("express").Request, res: import("express"
 }
 learnContentRouter.patch("/courses/:id", async (req, res, next) => { try { return await updateDraft(req, res, "courses"); } catch (e) { return next(e); } });
 learnContentRouter.patch("/lessons/:id", async (req, res, next) => { try { return await updateDraft(req, res, "lessons"); } catch (e) { return next(e); } });
-learnContentRouter.post("/lessons/:id/publish", async (req, res, next) => { try { const id = clean(req.params.id, 128), ref = adminDb.collection("learn_lessons").doc(id), snap = await ref.get(); if (!snap.exists) return fail(res, 404, "LEARN_CONTENT_NOT_FOUND", "Lesson not found."); const old = snap.data()!; if (old.status !== "DRAFT") return fail(res, 409, "LEARN_CONTENT_NOT_DRAFT", "Only draft lessons can be published."); for (const slide of old.slides ?? []) for (const link of slide.links ?? []) { if (link.targetType === "external") continue; const col = link.targetType === "course" ? "learn_courses" : "learn_lessons", targetId = link.targetType === "course" ? link.courseId : link.lessonId, target = await adminDb.collection(col).doc(targetId).get(); if (!target.exists || target.data()?.status !== "PUBLISHED") return fail(res, 422, "LEARN_LINK_TARGET_UNAVAILABLE", "Internal links must point to published content."); if (link.targetType === "slide" && !(target.data()?.slides ?? []).some((s: { id: string }) => s.id === link.slideId)) return fail(res, 422, "LEARN_LINK_TARGET_UNAVAILABLE", "A linked slide no longer exists."); } const now = Date.now(), next = { ...old, title: String(old.title ?? ""), status: "PUBLISHED", version: Number(old.version) + 1, updatedAtMs: now, updatedBy: req.firebaseUser!.uid, publishedAtMs: now }; await ref.set(next); await ref.collection("versions").doc(String(next.version)).create({ ...next, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_LESSON_PUBLISHED", id, "Published lesson " + next.title + "."); return res.json({ lesson: next }); } catch (e) { return next(e); } });
-learnContentRouter.post("/courses/:id/publish", async (req, res, next) => { try { const id = clean(req.params.id, 128), ref = adminDb.collection("learn_courses").doc(id), snap = await ref.get(); if (!snap.exists) return fail(res, 404, "LEARN_CONTENT_NOT_FOUND", "Course not found."); const old = snap.data()!; if (old.status !== "DRAFT") return fail(res, 409, "LEARN_CONTENT_NOT_DRAFT", "Only draft courses can be published."); const ids = (old.modules ?? []).flatMap((m: { lessonIds: string[] }) => m.lessonIds); if (!ids.length) return fail(res, 422, "LEARN_COURSE_EMPTY", "Add lessons before publishing."); const docs = await Promise.all(ids.map((id: string) => adminDb.collection("learn_lessons").doc(id).get())); if (docs.some((d) => !d.exists || d.data()?.status !== "PUBLISHED")) return fail(res, 422, "LEARN_COURSE_LESSONS_UNAVAILABLE", "Publish every lesson before publishing this course."); const now = Date.now(), next = { ...old, title: String(old.title ?? ""), status: "PUBLISHED", version: Number(old.version) + 1, updatedAtMs: now, updatedBy: req.firebaseUser!.uid, publishedAtMs: now }; await ref.set(next); await ref.collection("versions").doc(String(next.version)).create({ ...next, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_COURSE_PUBLISHED", id, "Published course " + next.title + "."); return res.json({ course: next }); } catch (e) { return next(e); } });
-
+learnContentRouter.post("/lessons/:id/publish", async (req, res, next) => {
+  try {
+    const id = clean(req.params.id, 128), expectedVersion = req.body?.expectedVersion;
+    if (!Number.isSafeInteger(expectedVersion)) return fail(res, 400, "INVALID_LEARN_CONTENT_VERSION", "Reload this draft before publishing.");
+    const ref = adminDb.collection("learn_lessons").doc(id);
+    const next = await adminDb.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw Object.assign(new Error("Lesson not found."), { status: 404, code: "LEARN_CONTENT_NOT_FOUND" });
+      const old = snap.data()!;
+      if (old.status !== "DRAFT") throw Object.assign(new Error("Only draft lessons can be published."), { status: 409, code: "LEARN_CONTENT_NOT_DRAFT" });
+      if (old.version !== expectedVersion) throw Object.assign(new Error("This lesson changed. Refresh it before publishing."), { status: 409, code: "LEARN_CONTENT_VERSION_CONFLICT" });
+      const links = (old.slides ?? []).flatMap((slide: { links?: Array<Record<string, unknown>> }) => slide.links ?? []).filter((link: Record<string, unknown>) => link.targetType !== "external");
+      if (links.length > 400) throw Object.assign(new Error("This lesson has too many internal links to publish safely."), { status: 422, code: "LEARN_LINK_LIMIT_EXCEEDED" });
+      const targets = new Map<string, FirebaseFirestore.DocumentReference>();
+      for (const link of links) {
+        const collection = link.targetType === "course" ? "learn_courses" : "learn_lessons";
+        const targetId = clean(link.targetType === "course" ? link.courseId : link.lessonId, 128);
+        if (!targetId) throw Object.assign(new Error("An internal learning link is incomplete."), { status: 422, code: "LEARN_LINK_TARGET_UNAVAILABLE" });
+        targets.set(collection + "/" + targetId, adminDb.collection(collection).doc(targetId));
+      }
+      const targetRefs = [...targets.values()];
+      const targetDocs = targetRefs.length ? await tx.getAll(...targetRefs) : [];
+      const targetByPath = new Map(targetRefs.map((target, index) => [target.path, targetDocs[index]!]));
+      for (const link of links) {
+        const collection = link.targetType === "course" ? "learn_courses" : "learn_lessons";
+        const targetId = clean(link.targetType === "course" ? link.courseId : link.lessonId, 128);
+        const target = targetByPath.get(collection + "/" + targetId);
+        if (!target?.exists || target.data()?.status !== "PUBLISHED") throw Object.assign(new Error("Internal links must point to published content."), { status: 422, code: "LEARN_LINK_TARGET_UNAVAILABLE" });
+        if (link.targetType === "slide" && !(target.data()?.slides ?? []).some((slide: { id: string }) => slide.id === link.slideId)) throw Object.assign(new Error("A linked slide no longer exists."), { status: 422, code: "LEARN_LINK_TARGET_UNAVAILABLE" });
+      }
+      const now = Date.now(), published = { ...old, title: String(old.title ?? ""), status: "PUBLISHED", version: Number(old.version) + 1, updatedAtMs: now, updatedBy: req.firebaseUser!.uid, publishedAtMs: now };
+      tx.set(ref, published);
+      tx.create(ref.collection("versions").doc(String(published.version)), { ...published, savedAt: FieldValue.serverTimestamp() });
+      const auditRef = adminDb.collection("audit_logs").doc();
+      tx.create(auditRef, { actorId: req.firebaseUser!.uid, actorName: clean(req.firebaseUser!.name || req.firebaseUser!.email?.split("@")[0], 80) || "QUIZARE administrator", action: "LEARN_LESSON_PUBLISHED", targetId: id, summary: "Published lesson " + published.title + ".", createdAt: FieldValue.serverTimestamp() });
+      return published;
+    });
+    return res.json({ lesson: next });
+  } catch (e) { return next(e); }
+});
+learnContentRouter.post("/courses/:id/publish", async (req, res, next) => {
+  try {
+    const id = clean(req.params.id, 128), expectedVersion = req.body?.expectedVersion;
+    if (!Number.isSafeInteger(expectedVersion)) return fail(res, 400, "INVALID_LEARN_CONTENT_VERSION", "Reload this draft before publishing.");
+    const ref = adminDb.collection("learn_courses").doc(id);
+    const next = await adminDb.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw Object.assign(new Error("Course not found."), { status: 404, code: "LEARN_CONTENT_NOT_FOUND" });
+      const old = snap.data()!;
+      if (old.status !== "DRAFT") throw Object.assign(new Error("Only draft courses can be published."), { status: 409, code: "LEARN_CONTENT_NOT_DRAFT" });
+      if (old.version !== expectedVersion) throw Object.assign(new Error("This course changed. Refresh it before publishing."), { status: 409, code: "LEARN_CONTENT_VERSION_CONFLICT" });
+      const ids = (old.modules ?? []).flatMap((module: { lessonIds?: string[] }) => module.lessonIds ?? []);
+      if (!ids.length) throw Object.assign(new Error("Add lessons before publishing."), { status: 422, code: "LEARN_COURSE_EMPTY" });
+      if (ids.length > 400) throw Object.assign(new Error("A course cannot publish more than 400 lessons at once."), { status: 422, code: "LEARN_COURSE_LESSON_LIMIT" });
+      const lessonRefs = [...new Set(ids)].map((lessonId: string) => adminDb.collection("learn_lessons").doc(lessonId));
+      const lessonDocs = await tx.getAll(...lessonRefs);
+      if (lessonDocs.length !== ids.length || lessonDocs.some((lesson) => !lesson.exists || lesson.data()?.status !== "PUBLISHED")) throw Object.assign(new Error("Publish every lesson before publishing this course."), { status: 422, code: "LEARN_COURSE_LESSONS_UNAVAILABLE" });
+      const now = Date.now(), published = { ...old, title: String(old.title ?? ""), status: "PUBLISHED", version: Number(old.version) + 1, updatedAtMs: now, updatedBy: req.firebaseUser!.uid, publishedAtMs: now };
+      tx.set(ref, published);
+      tx.create(ref.collection("versions").doc(String(published.version)), { ...published, savedAt: FieldValue.serverTimestamp() });
+      const auditRef = adminDb.collection("audit_logs").doc();
+      tx.create(auditRef, { actorId: req.firebaseUser!.uid, actorName: clean(req.firebaseUser!.name || req.firebaseUser!.email?.split("@")[0], 80) || "QUIZARE administrator", action: "LEARN_COURSE_PUBLISHED", targetId: id, summary: "Published course " + published.title + ".", createdAt: FieldValue.serverTimestamp() });
+      return published;
+    });
+    return res.json({ course: next });
+  } catch (e) { return next(e); }
+});
 learnContentRouter.post("/import-legacy", async (req, res, next) => {
   try {
     const now = Date.now(), batch = adminDb.batch();
@@ -155,4 +219,32 @@ learnContentRouter.post("/:kind/:id/duplicate", async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
-learnContentRouter.post("/:kind/:id/archive", async (req, res, next) => { try { const kind = req.params.kind, collection = kind === "courses" ? "learn_courses" : kind === "lessons" ? "learn_lessons" : ""; if (!collection) return fail(res, 404, "LEARN_CONTENT_NOT_FOUND", "Content type not found."); const id = clean(req.params.id, 128), ref = adminDb.collection(collection).doc(id), snap = await ref.get(); if (!snap.exists) return fail(res, 404, "LEARN_CONTENT_NOT_FOUND", "Content not found."); const old = snap.data()!; if (kind === "lessons") { const courses = await adminDb.collection("learn_courses").where("status", "==", "PUBLISHED").get(); const referenced = courses.docs.some((course) => (course.data().modules ?? []).some((module: { lessonIds: string[] }) => module.lessonIds.includes(id))); if (referenced) return fail(res, 409, "LEARN_LESSON_IN_PUBLISHED_COURSE", "Remove this lesson from published courses before archiving it."); } const next = { ...old, title: String(old.title ?? ""), status: "ARCHIVED", version: Number(old.version) + 1, updatedAtMs: Date.now(), updatedBy: req.firebaseUser!.uid }; await ref.set(next); await ref.collection("versions").doc(String(next.version)).create({ ...next, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_CONTENT_ARCHIVED", id, "Archived Learn content " + clean(old.title, 160) + "."); return res.json({ content: next }); } catch (e) { return next(e); } });
+learnContentRouter.post("/:kind/:id/archive", async (req, res, next) => {
+  try {
+    const kind = req.params.kind;
+    const collection = kind === "courses" ? "learn_courses" : kind === "lessons" ? "learn_lessons" : "";
+    if (!collection) return fail(res, 404, "LEARN_CONTENT_NOT_FOUND", "Content type not found.");
+    const id = clean(req.params.id, 128), expectedVersion = req.body?.expectedVersion;
+    if (!Number.isSafeInteger(expectedVersion)) return fail(res, 400, "INVALID_LEARN_CONTENT_VERSION", "Reload this content before archiving it.");
+    const ref = adminDb.collection(collection).doc(id);
+    const archived = await adminDb.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) throw Object.assign(new Error("Content not found."), { status: 404, code: "LEARN_CONTENT_NOT_FOUND" });
+      const old = snap.data()!;
+      if (old.version !== expectedVersion) throw Object.assign(new Error("This content changed. Refresh it before archiving."), { status: 409, code: "LEARN_CONTENT_VERSION_CONFLICT" });
+      if (old.status === "ARCHIVED") throw Object.assign(new Error("This content is already archived."), { status: 409, code: "LEARN_CONTENT_ALREADY_ARCHIVED" });
+      if (kind === "lessons") {
+        const courses = await tx.get(adminDb.collection("learn_courses").where("status", "==", "PUBLISHED"));
+        const referenced = courses.docs.some((course) => (course.data().modules ?? []).some((module: { lessonIds: string[] }) => module.lessonIds.includes(id)));
+        if (referenced) throw Object.assign(new Error("Remove this lesson from published courses before archiving it."), { status: 409, code: "LEARN_LESSON_IN_PUBLISHED_COURSE" });
+      }
+      const next = { ...old, title: String(old.title ?? ""), status: "ARCHIVED", version: Number(old.version) + 1, updatedAtMs: Date.now(), updatedBy: req.firebaseUser!.uid };
+      tx.set(ref, next);
+      tx.create(ref.collection("versions").doc(String(next.version)), { ...next, savedAt: FieldValue.serverTimestamp() });
+      const auditRef = adminDb.collection("audit_logs").doc();
+      tx.create(auditRef, { actorId: req.firebaseUser!.uid, actorName: clean(req.firebaseUser!.name || req.firebaseUser!.email?.split("@")[0], 80) || "QUIZARE administrator", action: "LEARN_CONTENT_ARCHIVED", targetId: id, summary: "Archived Learn content " + clean(old.title, 160) + ".", createdAt: FieldValue.serverTimestamp() });
+      return next;
+    });
+    return res.json({ content: archived });
+  } catch (e) { return next(e); }
+});
