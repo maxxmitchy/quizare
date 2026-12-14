@@ -877,6 +877,18 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
 
     let jobSnapshot = await jobRef.get();
     let jobStatus = String(jobSnapshot.data()?.status ?? "");
+    // Older prepared jobs may predate the FairPlay readiness gate. Recheck
+    // before resuming them; appeals are locked once these job states are active.
+    if (["READY", "PROCESSING", "COMPLETE"].includes(jobStatus)) {
+      const unresolvedFairPlay = await adminDb.collection("fairplay_cases")
+        .where("quizId", "==", quizId)
+        .where("status", "in", ["FLAGGED_FOR_REVIEW", "APPEAL_SUBMITTED"])
+        .count().get();
+      if (unresolvedFairPlay.data().count > 0) {
+        return fail(res, 409, "FAIRPLAY_CASES_AWAITING_REVIEW",
+          `${unresolvedFairPlay.data().count} FairPlay case(s) still require moderator review before results can be finalized.`);
+      }
+    }
     if (!["READY", "PROCESSING", "COMPLETE"].includes(jobStatus)) {
       await adminDb.runTransaction(async (tx) => {
         const [freshQuiz, freshJob] = await Promise.all([tx.get(quizRef), tx.get(jobRef)]);

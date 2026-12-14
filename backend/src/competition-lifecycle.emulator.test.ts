@@ -894,7 +894,19 @@ test("result review, resumable finalization and leaderboard pagination support m
     .set(auth(moderator)).send({});
   assert.equal(fairPlayGatedFinalize.status, 409);
   assert.equal(fairPlayGatedFinalize.body.error.code, "FAIRPLAY_CASES_AWAITING_REVIEW");
+
+  // A READY job may have been prepared before the FairPlay gate was deployed.
+  // Resuming it must recheck unresolved cases instead of bypassing the gate.
+  const scaledJobRef = adminDb.collection("result_finalization_jobs").doc(scaledQuizId);
+  await scaledJobRef.set({ quizId: scaledQuizId, status: "READY", preparedBy: moderator.uid }, { merge: true });
+  const preexistingReadyBlocked = await request(app)
+    .post(`/v1/results/quizzes/${scaledQuizId}/finalize`)
+    .set(auth(moderator)).send({});
+  assert.equal(preexistingReadyBlocked.status, 409);
+  assert.equal(preexistingReadyBlocked.body.error.code, "FAIRPLAY_CASES_AWAITING_REVIEW");
+
   await flaggedFairPlayRef.delete();
+  await scaledJobRef.set({ status: "BLOCKED" }, { merge: true });
 
   const firstFinalize = await request(app).post(`/v1/results/quizzes/${scaledQuizId}/finalize`)
     .set(auth(moderator)).send({});
