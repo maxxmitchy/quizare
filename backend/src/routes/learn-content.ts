@@ -6,6 +6,17 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { UPSHIFT_LESSONS } from "../domain/learning.js";
 import { UPSHIFT_COURSES } from "../domain/curriculum.js";
+import {
+  buildLearnAssetKey,
+  createR2PresignedUrl,
+  deleteR2Object,
+  getR2PublicUrl,
+  LEARN_IMAGE_TYPES,
+  MAX_LEARN_IMAGE_BYTES,
+  readR2Config,
+  R2_UPLOAD_URL_TTL_SECONDS,
+  verifyR2Object,
+} from "../domain/r2-storage.js";
 
 export const learnContentRouter = Router();
 learnContentRouter.use(requireAuth, requireVerifiedEmail);
@@ -27,7 +38,7 @@ function parseSlides(value: unknown) {
     if (!heading || (!body && (!Array.isArray(images) || !images.length)) || !takeaways || !Array.isArray(images) || images.length > 8 || !Array.isArray(links) || links.length > 12) return null;
     const safeImages = [];
     for (const image of images) { if (!obj(image) || !https(image.url) || !clean(image.alt, 240)) return null; const assetId = clean(image.assetId, 80), storagePath = clean(image.storagePath, 500), provider = image.provider;
-      if (assetId && (!/^[a-f0-9-]{36}$/i.test(assetId) || !storagePath.startsWith("learn-assets/") || !["FIREBASE", "R2"].includes(String(provider)))) return null;
+      if (assetId && (!/^[a-f0-9-]{36}$/i.test(assetId) || !/^learn-assets\/[A-Za-z0-9_-]{1,128}\/[a-f0-9-]{36}$/i.test(storagePath) || provider !== "R2" || !readR2Config() || image.url !== getR2PublicUrl(storagePath, readR2Config()!))) return null;
       safeImages.push({ ...(assetId ? { assetId, storagePath, provider } : {}), url: clean(image.url, 2048), alt: clean(image.alt, 240), caption: clean(image.caption, 300) }); }
     const safeLinks = [];
     for (const link of links) {
@@ -60,40 +71,91 @@ function parseCourse(body: unknown) {
   return { title: clean(body.title, 160), summary: clean(body.summary, 800), audience: clean(body.audience, 400), outcomes, topicIds, skillIds, level: body.level, estimatedMinutes: Number(minutes), modules };
 }
 learnContentRouter.use((req, res, next) => isAdmin(req) ? next() : fail(res, 403, "ADMIN_REQUIRED", "Learn Studio requires administrator access."));
-learnContentRouter.post("/assets", async (req, res, next) => {
+learnContentRouter.post("/assets/upload-url", async (req, res, next) => {
   try {
-    const id = clean(req.body?.id, 80);
-    const storagePath = clean(req.body?.storagePath, 500);
-    const downloadUrl = clean(req.body?.downloadUrl, 2048);
-    const contentType = clean(req.body?.contentType, 80);
-    const fileName = clean(req.body?.fileName, 180);
+    const config = readR2Config();
+    if (!config) return fail(res, 503, "R2_STORAGE_NOT_CONFIGURED", "Learn image storage is not configured yet.");
+    const contentType = clean(req.body?.contentType, 80).toLowerCase();
+    const fileName = clean(req.body?.fileName, 180).replace(/[\\/]/g, "_");
     const sizeBytes = req.body?.sizeBytes;
-    let parsedUrl: URL | null = null;
-    try { parsedUrl = new URL(downloadUrl); } catch { parsedUrl = null; }
-    if (!/^[a-f0-9-]{36}$/i.test(id) || storagePath !== `learn-assets/${req.firebaseUser!.uid}/${id}`
-      || !parsedUrl || parsedUrl.protocol !== "https:" || !["firebasestorage.googleapis.com", "storage.googleapis.com"].includes(parsedUrl.hostname)
-      || !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(contentType)
-      || !Number.isSafeInteger(sizeBytes) || Number(sizeBytes) < 1 || Number(sizeBytes) > 10 * 1024 * 1024 || !fileName) {
-      return fail(res, 400, "INVALID_LEARN_ASSET", "Upload a supported image (maximum 10 MB) and provide valid asset metadata.");
+    if (!LEARN_IMAGE_TYPES.has(contentType) || !Number.isSafeInteger(sizeBytes) || Number(sizeBytes) < 1 || Number(sizeBytes) > MAX_LEARN_IMAGE_BYTES || !fileName) {
+      return fail(res, 400, "INVALID_LEARN_ASSET", "Choose a JPEG, PNG, WebP or GIF image no larger than 10 MB.");
     }
-    const ref = adminDb.collection("learn_assets").doc(id);
-    const asset = { id, provider: "FIREBASE", storagePath, downloadUrl, contentType, sizeBytes: Number(sizeBytes), fileName, createdBy: req.firebaseUser!.uid, createdAtMs: Date.now() };
-    const auditRef = adminDb.collection("audit_logs").doc();
-    const batch = adminDb.batch();
-    batch.create(ref, asset);
-    batch.create(auditRef, {
-      actorId: req.firebaseUser!.uid,
-      actorName: clean(req.firebaseUser!.name || req.firebaseUser!.email?.split("@")[0], 80) || "QUIZARE administrator",
-      action: "LEARN_ASSET_UPLOADED",
-      targetId: id,
-      summary: "Uploaded slide image " + fileName + ".",
-      createdAt: FieldValue.serverTimestamp(),
+    const id = randomUUID();
+    const storagePath = buildLearnAssetKey(req.firebaseUser!.uid, id);
+    const signed = createR2PresignedUrl("PUT", storagePath, config, { contentType, expiresIn: R2_UPLOAD_URL_TTL_SECONDS });
+    const now = Date.now(), expiresAtMs = now + R2_UPLOAD_URL_TTL_SECONDS * 1000;
+    await adminDb.collection("learn_asset_uploads").doc(id).create({
+      id, uid: req.firebaseUser!.uid, storagePath, contentType, sizeBytes: Number(sizeBytes), fileName,
+      status: "PENDING", createdAtMs: now, expiresAtMs,
     });
-    // Asset metadata and its audit event are one atomic write. If either fails,
-    // the client can safely roll back the uploaded Storage object without
-    // leaving an orphan metadata record behind.
-    await batch.commit();
+    return res.status(201).json({ upload: { assetId: id, storagePath, uploadUrl: signed.url, headers: signed.headers, expiresAtMs } });
+  } catch (error) { return next(error); }
+});
+
+learnContentRouter.post("/assets/:id/complete", async (req, res, next) => {
+  try {
+    const config = readR2Config();
+    if (!config) return fail(res, 503, "R2_STORAGE_NOT_CONFIGURED", "Learn image storage is not configured yet.");
+    const id = clean(req.params.id, 80);
+    if (!/^[a-f0-9-]{36}$/i.test(id)) return fail(res, 404, "LEARN_ASSET_UPLOAD_NOT_FOUND", "The pending upload was not found.");
+    const ticketRef = adminDb.collection("learn_asset_uploads").doc(id);
+    const ticketSnap = await ticketRef.get();
+    if (!ticketSnap.exists || ticketSnap.data()?.uid !== req.firebaseUser!.uid) return fail(res, 404, "LEARN_ASSET_UPLOAD_NOT_FOUND", "The pending upload was not found.");
+    const ticket = ticketSnap.data()!;
+    if (ticket.status !== "PENDING") return fail(res, 409, "LEARN_ASSET_UPLOAD_NOT_PENDING", "This image upload is no longer pending.");
+    if (Number(ticket.expiresAtMs) < Date.now()) {
+      await ticketRef.update({ status: "EXPIRED", updatedAtMs: Date.now() });
+      await deleteR2Object(String(ticket.storagePath), config).catch(() => {});
+      return fail(res, 410, "LEARN_ASSET_UPLOAD_EXPIRED", "The image upload expired. Please choose the image again.");
+    }
+    const verified = await verifyR2Object(String(ticket.storagePath), config);
+    if (!verified || verified.sizeBytes !== ticket.sizeBytes || verified.contentType !== ticket.contentType) {
+      await deleteR2Object(String(ticket.storagePath), config).catch(() => {});
+      await ticketRef.update({ status: "REJECTED", updatedAtMs: Date.now() });
+      return fail(res, 422, "LEARN_ASSET_UPLOAD_INVALID", "The uploaded object did not match the expected image file.");
+    }
+    const asset = {
+      id, provider: "R2", storagePath: String(ticket.storagePath),
+      downloadUrl: getR2PublicUrl(String(ticket.storagePath), config),
+      contentType: verified.contentType, sizeBytes: verified.sizeBytes,
+      fileName: String(ticket.fileName), createdBy: req.firebaseUser!.uid, createdAtMs: Date.now(),
+    };
+    const assetRef = adminDb.collection("learn_assets").doc(id);
+    const auditRef = adminDb.collection("audit_logs").doc();
+    await adminDb.runTransaction(async (tx) => {
+      const current = await tx.get(ticketRef);
+      if (!current.exists || current.data()?.uid !== req.firebaseUser!.uid || current.data()?.status !== "PENDING") {
+        throw Object.assign(new Error("This image upload has already been completed or cancelled."), { status: 409, code: "LEARN_ASSET_UPLOAD_NOT_PENDING" });
+      }
+      tx.create(assetRef, asset);
+      tx.update(ticketRef, { status: "COMPLETE", completedAtMs: Date.now() });
+      tx.create(auditRef, {
+        actorId: req.firebaseUser!.uid,
+        actorName: clean(req.firebaseUser!.name || req.firebaseUser!.email?.split("@")[0], 80) || "QUIZARE administrator",
+        action: "LEARN_ASSET_UPLOADED",
+        targetId: id,
+        summary: "Uploaded slide image " + asset.fileName + " to Cloudflare R2.",
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    });
     return res.status(201).json({ asset });
+  } catch (error) { return next(error); }
+});
+
+learnContentRouter.delete("/assets/:id/upload", async (req, res, next) => {
+  try {
+    const config = readR2Config();
+    if (!config) return fail(res, 503, "R2_STORAGE_NOT_CONFIGURED", "Learn image storage is not configured yet.");
+    const id = clean(req.params.id, 80);
+    if (!/^[a-f0-9-]{36}$/i.test(id)) return fail(res, 404, "LEARN_ASSET_UPLOAD_NOT_FOUND", "The pending upload was not found.");
+    const ticketRef = adminDb.collection("learn_asset_uploads").doc(id);
+    const snapshot = await ticketRef.get();
+    if (!snapshot.exists || snapshot.data()?.uid !== req.firebaseUser!.uid) return fail(res, 404, "LEARN_ASSET_UPLOAD_NOT_FOUND", "The pending upload was not found.");
+    if (snapshot.data()?.status === "COMPLETE") return fail(res, 409, "LEARN_ASSET_ALREADY_REGISTERED", "A registered image cannot be removed through upload cleanup.");
+    await ticketRef.update({ status: "CANCELLED", updatedAtMs: Date.now() });
+    await deleteR2Object(String(snapshot.data()?.storagePath ?? ""), config);
+    return res.status(204).send();
   } catch (error) { return next(error); }
 });
 learnContentRouter.get("/content", async (_req, res, next) => { try { const [courses, lessons] = await Promise.all([adminDb.collection("learn_courses").orderBy("updatedAtMs", "desc").limit(300).get(), adminDb.collection("learn_lessons").orderBy("updatedAtMs", "desc").limit(500).get()]); return res.json({ courses: courses.docs.map((d) => d.data()), lessons: lessons.docs.map((d) => d.data()) }); } catch (e) { return next(e); } });
