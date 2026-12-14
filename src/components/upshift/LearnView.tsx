@@ -250,7 +250,10 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     setCourseLoading(true); setError("");
     try {
       let lesson = await fetchLearningLesson(lessonId);
-      if (currentUser && lesson.progress === "not_started") lesson = await startLearningLesson(lessonId);
+      if (currentUser && lesson.progress === "not_started") {
+        lesson = await startLearningLesson(lessonId);
+        applyLessonUpdate(lesson);
+      }
       setCourseResponse(makeStandaloneCourseResponse(lesson));
       setActiveCourseId(""); setActiveLessonId(lesson.id); setSlideIndex(lesson.currentSlideIndex ?? 0); setLessonIntroOpen(true); setScreen("reader");
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -328,7 +331,10 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       }
       if ((link.targetType === "lesson" || link.targetType === "slide") && link.lessonId) {
         let destination = await fetchLearningLesson(link.lessonId);
-        if (currentUser && destination.progress === "not_started") destination = await startLearningLesson(link.lessonId);
+        if (currentUser && destination.progress === "not_started") {
+          destination = await startLearningLesson(link.lessonId);
+          applyLessonUpdate(destination);
+        }
         setCourseResponse({ schemaVersion: 1, course: { id: "", title: "Linked learning content", summary: destination.summary, audience: "", outcomes: [], level: "introductory", estimatedMinutes: destination.estimatedMinutes, topicIds: [], skillIds: [], prerequisiteCourseIds: [], relatedCourseIds: [], version: 1, progress: { totalLessons: 1, completedLessons: destination.progress === "completed" ? 1 : 0, inProgressLessons: destination.progress === "in_progress" ? 1 : 0, percentComplete: destination.progress === "completed" ? 100 : 0, nextLessonId: destination.progress === "completed" ? null : destination.id } }, modules: [{ id: "linked-content", title: "Linked lesson", purpose: "Opened from a slide link.", lessonIds: [destination.id], lessons: [destination] }] });
         setActiveCourseId("");
         setActiveLessonId(destination.id);
