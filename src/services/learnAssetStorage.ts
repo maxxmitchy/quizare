@@ -11,10 +11,25 @@ export interface LearnAssetStorageProvider {
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
+async function hasExpectedImageSignature(file: File): Promise<boolean> {
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const startsWith = (...signature: number[]) => signature.every((byte, index) => bytes[index] === byte);
+  switch (file.type) {
+    case "image/jpeg": return startsWith(0xff, 0xd8, 0xff);
+    case "image/png": return startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+    case "image/gif": return startsWith(0x47, 0x49, 0x46, 0x38, 0x37, 0x61) || startsWith(0x47, 0x49, 0x46, 0x38, 0x39, 0x61);
+    case "image/webp": return startsWith(0x52, 0x49, 0x46, 0x46) && startsWith(0x57, 0x45, 0x42, 0x50) && bytes.length >= 12;
+    default: return false;
+  }
+}
+
 const firebaseProvider: LearnAssetStorageProvider = {
   async upload(file) {
     if (!ALLOWED_IMAGE_TYPES.has(file.type) || file.size < 1 || file.size > MAX_IMAGE_BYTES) {
       throw new Error("Choose a JPEG, PNG, WebP or GIF image no larger than 10 MB.");
+    }
+    if (!(await hasExpectedImageSignature(file))) {
+      throw new Error("The selected file does not match its declared image format.");
     }
     const user = auth.currentUser;
     if (!user) throw new Error("Sign in again before uploading an image.");
