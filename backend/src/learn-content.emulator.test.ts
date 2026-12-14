@@ -58,6 +58,12 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   const learner = await actor(false);
   const forbidden = await request(app).get("/v1/admin/learn/content").set(headers(learner));
   assert.equal(forbidden.status, 403);
+  if (!process.env.R2_ACCOUNT_ID && !process.env.R2_BUCKET && !process.env.R2_ACCESS_KEY_ID && !process.env.R2_SECRET_ACCESS_KEY && !process.env.R2_PUBLIC_BASE_URL) {
+    const unavailableUpload = await request(app).post("/v1/admin/learn/assets/upload-url").set(headers(owner))
+      .send({ contentType: "image/png", sizeBytes: 128, fileName: "slide.png" });
+    assert.equal(unavailableUpload.status, 503);
+    assert.equal(unavailableUpload.body.error.code, "R2_STORAGE_NOT_CONFIGURED");
+  }
 
   const lessonResponse = await request(app).post("/v1/admin/learn/lessons").set(headers(owner)).send({
     title: "Teleport destination " + suffix, summary: "A published standalone lesson.", objective: "Understand the destination.",
