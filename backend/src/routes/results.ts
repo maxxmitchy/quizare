@@ -894,6 +894,9 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
         tx.set(jobRef, {
           quizId, status: "PREPARING", preparedBy: uid,
           preparationStartedAt: FieldValue.serverTimestamp(),
+          blockedReason: FieldValue.delete(),
+          blockedMessage: FieldValue.delete(),
+          blockedAt: FieldValue.delete(),
           updatedAt: FieldValue.serverTimestamp(),
         }, { merge: true });
       });

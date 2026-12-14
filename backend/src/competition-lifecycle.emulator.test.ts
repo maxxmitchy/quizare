@@ -921,6 +921,9 @@ test("result review, resumable finalization and leaderboard pagination support m
   ]);
   assert.equal(job.data()?.status, "COMPLETE");
   assert.equal(job.data()?.processedCount, participantCount);
+  assert.equal(job.data()?.blockedReason, undefined);
+  assert.equal(job.data()?.blockedMessage, undefined);
+  assert.equal(job.data()?.blockedAt, undefined);
   assert.equal(board.data()?.participantCount, participantCount);
   assert.equal(quiz.data()?.status, "RESULTS_FINALIZED");
 
