@@ -131,7 +131,9 @@ learnContentRouter.post("/lessons/:id/publish", async (req, res, next) => {
       }
       const targetRefs = [...targets.values()];
       const targetDocs = targetRefs.length ? await tx.getAll(...targetRefs) : [];
-      const targetByPath = new Map(targetRefs.map((target, index) => [target.path, targetDocs[index]!]));
+      const targetByPath = new Map<string, FirebaseFirestore.DocumentSnapshot>(
+        targetRefs.map((target, index) => [target.path, targetDocs[index] as FirebaseFirestore.DocumentSnapshot])
+      );
       for (const link of links) {
         const collection = link.targetType === "course" ? "learn_courses" : "learn_lessons";
         const targetId = clean(link.targetType === "course" ? link.courseId : link.lessonId, 128);
@@ -160,7 +162,7 @@ learnContentRouter.post("/courses/:id/publish", async (req, res, next) => {
       const old = snap.data()!;
       if (old.status !== "DRAFT") throw Object.assign(new Error("Only draft courses can be published."), { status: 409, code: "LEARN_CONTENT_NOT_DRAFT" });
       if (old.version !== expectedVersion) throw Object.assign(new Error("This course changed. Refresh it before publishing."), { status: 409, code: "LEARN_CONTENT_VERSION_CONFLICT" });
-      const ids = (old.modules ?? []).flatMap((module: { lessonIds?: string[] }) => module.lessonIds ?? []);
+      const ids: string[] = (old.modules ?? []).flatMap((module: { lessonIds?: string[] }) => module.lessonIds ?? []) as string[];
       if (!ids.length) throw Object.assign(new Error("Add lessons before publishing."), { status: 422, code: "LEARN_COURSE_EMPTY" });
       if (ids.length > 400) throw Object.assign(new Error("A course cannot publish more than 400 lessons at once."), { status: 422, code: "LEARN_COURSE_LESSON_LIMIT" });
       const lessonRefs = [...new Set(ids)].map((lessonId: string) => adminDb.collection("learn_lessons").doc(lessonId));
