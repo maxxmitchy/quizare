@@ -160,7 +160,13 @@ test('live arena preserves one server-timed attempt across reload, exit and netw
 
     // Browser-back navigation asks for confirmation, traps keyboard focus,
     // supports Escape, and resumes the same attempt after an explicit leave.
-    await page.evaluate(() => window.history.back());
+    const requestBrowserExit = () => page.evaluate(() => {
+      // Model a same-document browser-history transition from the arena to
+      // another app route, so the arena's popstate guard receives the event.
+      window.history.pushState({ quizare: true }, '', '/discover');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await requestBrowserExit();
     const exitDialog = page.getByRole('dialog', { name: 'Leave this challenge?' });
     const continueButton = page.getByRole('button', { name: 'Continue challenge', exact: true });
     const leaveButton = page.getByRole('button', { name: 'Leave challenge', exact: true });
@@ -172,7 +178,7 @@ test('live arena preserves one server-timed attempt across reload, exit and netw
     await expect(continueButton).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(exitDialog).toBeHidden();
-    await page.evaluate(() => window.history.back());
+    await requestBrowserExit();
     await expect(exitDialog).toBeVisible();
     await leaveButton.click();
     await expect(page.getByTestId('trusted-live-arena')).toHaveCount(0);
