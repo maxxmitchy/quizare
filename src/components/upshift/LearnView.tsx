@@ -119,8 +119,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     setCatalog(null);
     setCourseResponse(null);
     setScreen("library");
-    if (currentUser) void loadCatalog();
-    else setLoading(false);
+    void loadCatalog();
   }, [currentUser, loadCatalog]);
 
   const courseLessons = useMemo(
@@ -160,6 +159,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
   const sendLessonFeedback = async () => {
     if (!activeLesson || !feedbackRating || feedbackSaving || feedbackSaved) return;
+    if (!currentUser) { setAuthModalOpen(true); return; }
     setFeedbackSaving(true);
     try { await submitLearningLessonFeedback(activeLesson.id, feedbackRating, feedbackComment); setFeedbackSaved(true); }
     catch (err) { setError(err instanceof Error ? err.message : "Your feedback could not be saved."); }
@@ -246,7 +246,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     setCourseLoading(true); setError("");
     try {
       let lesson = await fetchLearningLesson(lessonId);
-      if (lesson.progress === "not_started") lesson = await startLearningLesson(lessonId);
+      if (currentUser && lesson.progress === "not_started") lesson = await startLearningLesson(lessonId);
       setCourseResponse(makeStandaloneCourseResponse(lesson));
       setActiveCourseId(""); setActiveLessonId(lesson.id); setSlideIndex(lesson.currentSlideIndex ?? 0); setLessonIntroOpen(true); setScreen("reader");
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -259,7 +259,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     setSaving(true);
     setError("");
     try {
-      const readyLesson = lesson.progress === "not_started"
+      const readyLesson = currentUser && lesson.progress === "not_started"
         ? await startLearningLesson(lesson.id)
         : lesson;
       if (readyLesson !== lesson) applyLessonUpdate(readyLesson);
@@ -277,6 +277,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
   const changeSlide = async (nextIndex: number) => {
     if (!activeLesson || saving || nextIndex < 0 || nextIndex >= slides.length || nextIndex === slideIndex) return;
+    if (!currentUser) { setSlideIndex(nextIndex); return; }
     setSaving(true);
     setError("");
     try {
@@ -323,7 +324,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       }
       if ((link.targetType === "lesson" || link.targetType === "slide") && link.lessonId) {
         let destination = await fetchLearningLesson(link.lessonId);
-        if (destination.progress === "not_started") destination = await startLearningLesson(link.lessonId);
+        if (currentUser && destination.progress === "not_started") destination = await startLearningLesson(link.lessonId);
         setCourseResponse({ schemaVersion: 1, course: { id: "", title: "Linked learning content", summary: destination.summary, audience: "", outcomes: [], level: "introductory", estimatedMinutes: destination.estimatedMinutes, topicIds: [], skillIds: [], prerequisiteCourseIds: [], relatedCourseIds: [], version: 1, progress: { totalLessons: 1, completedLessons: destination.progress === "completed" ? 1 : 0, inProgressLessons: destination.progress === "in_progress" ? 1 : 0, percentComplete: destination.progress === "completed" ? 100 : 0, nextLessonId: destination.progress === "completed" ? null : destination.id } }, modules: [{ id: "linked-content", title: "Linked lesson", purpose: "Opened from a slide link.", lessonIds: [destination.id], lessons: [destination] }] });
         setActiveCourseId("");
         setActiveLessonId(destination.id);
@@ -340,6 +341,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
   const completeCurrentLesson = async () => {
     if (!activeLesson || saving) return;
+    if (!currentUser) { setAuthModalOpen(true); return; }
     setSaving(true);
     setError("");
     try {
@@ -425,27 +427,14 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       </div>
     );
   }
-
-  if (!currentUser) {
-    return (
-      <div className="mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 sm:py-10">
-        <header className="max-w-3xl">
-          <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">LEARN</p>
-          <h1 className="mt-3 type-page-title text-[#172D29] dark:text-white">{title ?? "Learn what moves your work forward."}</h1>
-          <p className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{description ?? "Short, practical courses connected to real professional work."}</p>
-        </header>
-        <section className="mt-8 rounded-2xl border border-neutral-200 bg-white p-6 dark:border-white/10 dark:bg-[#111713]">
-          <LockKeyhole className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" aria-hidden="true" />
-          <h2 className="mt-3 text-base font-semibold text-[#172D29] dark:text-white">Sign in to save your learning progress</h2>
-          <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Your course and slide progress is private to your account and will be there when you return.</p>
-          <button type="button" onClick={() => setAuthModalOpen(true)} className="mt-5 min-h-11 rounded-xl bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in</button>
-        </section>
-      </div>
-    );
-  }
-
   return (
     <div className={embedded ? "w-full min-w-0 py-4 sm:py-5" : "mx-auto w-full max-w-[1180px] px-4 pb-28 pt-6 sm:px-6 sm:pb-12 sm:pt-10"}>
+      {!currentUser && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#B7834B]/30 bg-[#F3B76B]/10 px-4 py-3 text-xs text-[#805426] dark:text-[#F3B76B]">
+          <span>Preview published learning content. Sign in to save slide position, completion and feedback.</span>
+          <button type="button" onClick={() => setAuthModalOpen(true)} className="min-h-9 rounded-lg bg-[#172D29] px-3 font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in</button>
+        </div>
+      )}
       {error && (
         <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300/70 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-950/20 dark:text-rose-200">
           <span>{error}</span>
