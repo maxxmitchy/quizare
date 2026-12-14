@@ -1220,6 +1220,14 @@ test("master-question indexed search exposes only published immutable versions w
   assert.equal("correctOptionIds" in result, false);
   assert.equal("answerKey" in result, false);
 
+  // Search must fail closed if publication and approval state ever diverge.
+  await adminDb.collection("master_questions").doc(questionId).update({ reviewState: "CHANGES_REQUESTED" });
+  const unapproved = await request(app).get("/v1/master-questions/search")
+    .query({ q: "para analgesic", subjectId, difficulty: "FOUNDATIONAL" }).set(auth(participant));
+  assert.equal(unapproved.status, 200);
+  assert.equal(unapproved.body.questions.some((question: { id: string }) => question.id === questionId), false);
+  await adminDb.collection("master_questions").doc(questionId).update({ reviewState: "APPROVED" });
+
   const invalidCursor = await request(app).get("/v1/master-questions/search")
     .query({ q: "paracetamol", cursor: "not-a-valid-cursor" }).set(auth(participant));
   assert.equal(invalidCursor.status, 400);
