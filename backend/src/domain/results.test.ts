@@ -38,4 +38,19 @@ describe("verified result finalization", () => {
     const rows = buildFinalStandings(resolved, { tieBreakerRule: "MODERATOR_REVIEW", prizeSplit: split }, 0);
     assert.deepEqual(rows.map((row) => row.attemptId), ["b", "a"]);
   });
+  it("parses positive one-based leaderboard rank cursors", () => {
+    assert.equal(parseLeaderboardRankCursor(undefined), null);
+    assert.equal(parseLeaderboardRankCursor(null), null);
+    assert.equal(parseLeaderboardRankCursor(""), null);
+    assert.equal(parseLeaderboardRankCursor("1"), 1);
+    assert.equal(parseLeaderboardRankCursor("250"), 250);
+    assert.equal(parseLeaderboardRankCursor("9007199254740991"), Number.MAX_SAFE_INTEGER);
+  });
+  it("rejects malformed, non-positive and unsafe leaderboard rank cursors", () => {
+    for (const value of ["0", "-1", "01", "1.5", "1x", "9007199254740992", "999999999999999"]) {
+      assert.equal(parseLeaderboardRankCursor(value), undefined, String(value));
+    }
+    assert.equal(parseLeaderboardRankCursor(10), undefined);
+    assert.equal(parseLeaderboardRankCursor({ rank: 10 }), undefined);
+  });
 });
