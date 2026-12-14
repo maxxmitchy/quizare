@@ -28,6 +28,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [loadingMoreResults, setLoadingMoreResults] = useState(false);
+  const [loadingMoreFairPlayCases, setLoadingMoreFairPlayCases] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [appealNotes, setAppealNotes] = useState<Record<string, string>>({});
@@ -128,6 +129,31 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
     return [...groups.entries()].filter(([, group]) => group.length > 1 && group.some((item) => !Number.isInteger(item.moderatorRank)));
   }, [workspace]);
 
+  const loadMoreFairPlayCases = async () => {
+    const cursor = workspace?.nextFairPlayCursor;
+    if (!quiz || !workspace || !cursor || loadingMoreFairPlayCases || busy) return;
+    setLoadingMoreFairPlayCases(true);
+    setError(null);
+    try {
+      const page = await fetchResultReviewWorkspace(quiz.id, null, cursor);
+      setWorkspace((previous) => previous ? {
+        ...previous,
+        fairPlayCases: [
+          ...previous.fairPlayCases,
+          ...page.fairPlayCases.filter((item) => !previous.fairPlayCases.some((existing) => existing.id === item.id)),
+        ],
+        fairPlayCasesCount: page.fairPlayCasesCount,
+        nextFairPlayCursor: page.nextFairPlayCursor,
+      } : page);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Unable to load the next FairPlay review page.";
+      setError(message);
+      showToast(message, "error");
+    } finally {
+      setLoadingMoreFairPlayCases(false);
+    }
+  };
+
   const loadMoreResults = async () => {
     const cursor = workspace?.nextResultsCursor;
     if (!quiz || !workspace || !cursor || loadingMoreResults || busy) return;
@@ -137,11 +163,12 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
       const page = await fetchResultReviewWorkspace(quiz.id, cursor);
       setWorkspace((previous) => previous ? {
         ...previous,
-        ...page,
         results: [
           ...previous.results,
           ...page.results.filter((item) => !previous.results.some((existing) => existing.attemptId === item.attemptId)),
         ],
+        nextResultsCursor: page.nextResultsCursor,
+        canFinalize: page.canFinalize,
       } : page);
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Unable to load the next participant page.";
@@ -259,6 +286,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                   <div className="mt-3 space-y-2">
                     {workspace.fairPlayCases.map((item) => <div key={item.id} className="rounded-lg border border-amber-200/80 bg-white p-3 dark:border-amber-900/50 dark:bg-[#111318]"><div className="flex flex-wrap justify-between gap-2"><span className="text-xs font-semibold text-neutral-900 dark:text-white">{item.userName}</span><span className="text-xs text-neutral-500">{item.status.replace(/_/g, " ")} · signal score {item.riskScore}</span></div><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">{item.signals.join(" ")}</p>{item.appealNote && <p className="mt-2 rounded-md bg-neutral-50 p-2 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"><strong>Participant appeal:</strong> {item.appealNote}</p>}</div>)}
                   </div>
+                  {workspace.nextFairPlayCursor && <div className="mt-3 flex justify-center"><button type="button" onClick={() => void loadMoreFairPlayCases()} disabled={loadingMoreFairPlayCases || busy} className="inline-flex items-center gap-2 rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-900 disabled:opacity-50 dark:border-amber-800 dark:text-amber-200">{loadingMoreFairPlayCases ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}{loadingMoreFairPlayCases ? "Loading FairPlay cases…" : `Load more FairPlay cases (${workspace.fairPlayCases.length} of ${workspace.fairPlayCasesCount})`}</button></div>}
                 </div>
               )}
 

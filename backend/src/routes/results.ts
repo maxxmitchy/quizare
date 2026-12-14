@@ -98,6 +98,11 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     if (resultCursor && !/^[A-Za-z0-9_-]{1,128}$/.test(resultCursor)) {
       return fail(res, 400, "INVALID_RESULT_CURSOR", "The participant result cursor is invalid.");
     }
+    const fairPlayPageSize = 100;
+    const fairPlayCursor = typeof req.query.fairPlayCursor === "string" ? req.query.fairPlayCursor.trim() : "";
+    if (req.query.fairPlayCursor !== undefined && !/^[A-Za-z0-9_-]{1,128}$/.test(fairPlayCursor)) {
+      return fail(res, 400, "INVALID_FAIRPLAY_CURSOR", "The FairPlay queue cursor is invalid.");
+    }
     const rewardClaimRef = adminDb.collection("reward_challenge_claims").doc(snapshot.id);
     const resultsQuery = adminDb.collection("quiz_results")
       .where("quizId", "==", snapshot.id)
@@ -106,14 +111,13 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     const eligibleAttemptsQuery = adminDb.collection("quiz_attempts")
       .where("quizId", "==", snapshot.id)
       .where("status", "in", ["SUBMITTED", "VERIFIED", "DISQUALIFIED"]);
-    const activeAttemptsQuery = adminDb.collection("quiz_attempts")
+    const fairPlayQuery = adminDb.collection("fairplay_cases")
       .where("quizId", "==", snapshot.id)
-      .where("status", "==", "IN_PROGRESS")
       .orderBy(FieldPath.documentId())
-      .limit(200);
+      .limit(fairPlayPageSize + 1);
     const [resultPageSnapshot, totalResultsAggregate, unresolvedResultsAggregate,
-      eligibleAttemptsAggregate, activeAttemptsSnapshot, activeAttemptsAggregate,
-      flaggedCases, rewardClaim, rewardCandidates, jobSnapshot] = await Promise.all([
+      eligibleAttemptsAggregate, activeAttemptsAggregate, fairPlayPageSnapshot,
+      fairPlayCasesAggregate, rewardClaim, jobSnapshot] = await Promise.all([
       (async () => {
         let query = resultsQuery;
         if (resultCursor) query = query.startAfter(resultCursor);
@@ -123,22 +127,15 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       adminDb.collection("quiz_results").where("quizId", "==", snapshot.id)
         .where("completionStatus", "not-in", ["VERIFIED", "DISQUALIFIED"]).count().get(),
       eligibleAttemptsQuery.count().get(),
-      activeAttemptsQuery.get(),
       adminDb.collection("quiz_attempts").where("quizId", "==", snapshot.id)
         .where("status", "==", "IN_PROGRESS").count().get(),
-      fetchQuizCollectionPages("fairplay_cases", snapshot.id),
+      (async () => {
+        let query = fairPlayQuery;
+        if (fairPlayCursor) query = query.startAfter(fairPlayCursor);
+        return query.get();
+      })(),
+      adminDb.collection("fairplay_cases").where("quizId", "==", snapshot.id).count().get(),
       rewardClaimRef.get(),
-      quiz.challengeType === "REWARD"
-        ? collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
-            let query = rewardClaimRef.collection("candidates").orderBy("acceptedOrdinal").limit(FINALIZATION_STAGE_PAGE_SIZE);
-            if (cursor) query = query.startAfter(cursor);
-            const page = await query.get();
-            return {
-              items: page.docs,
-              nextCursor: page.size === FINALIZATION_STAGE_PAGE_SIZE ? page.docs[page.docs.length - 1] ?? null : null,
-            };
-          })
-        : Promise.resolve([] as FirebaseFirestore.QueryDocumentSnapshot[]),
       adminDb.collection("result_finalization_jobs").doc(snapshot.id).get(),
     ]);
     const totalResultsCount = totalResultsAggregate.data().count;
@@ -147,20 +144,23 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     const resultPageHasMore = resultPageSnapshot.size > resultPageSize;
     const resultPageDocs = resultPageHasMore ? resultPageSnapshot.docs.slice(0, resultPageSize) : resultPageSnapshot.docs;
     const nextResultsCursor = resultPageHasMore ? resultPageDocs[resultPageDocs.length - 1]?.id ?? null : null;
+    const fairPlayCasesCount = fairPlayCasesAggregate.data().count;
+    const fairPlayPageHasMore = fairPlayPageSnapshot.size > fairPlayPageSize;
+    const fairPlayPageDocs = fairPlayPageHasMore ? fairPlayPageSnapshot.docs.slice(0, fairPlayPageSize) : fairPlayPageSnapshot.docs;
+    const nextFairPlayCursor = fairPlayPageHasMore ? fairPlayPageDocs[fairPlayPageDocs.length - 1]?.id ?? null : null;
     const finalizationInProgress = ["PREPARING", "READY", "PROCESSING"].includes(String(jobSnapshot.data()?.status ?? ""));
     const tieRule = quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME";
-    const fairPlayByAttempt = new Map(flaggedCases.map((item) => [String(item.data().attemptId ?? ""), item.data()]));
-    const activeAttempts = activeAttemptsSnapshot.docs;
     return res.json({
       quiz: { id: snapshot.id, title: quiz.title, status: quiz.status, questionCount: quiz.questionCount, currency: quiz.currency, tieBreakerRule: tieRule },
-      attempts: activeAttempts.map((item) => ({ id: item.id, userId: item.data().userId, status: item.data().status, focusLossCount: Number(item.data().focusLossCount ?? 0), startedAtMs: item.data().startedAtMs, completedAtMs: item.data().completedAtMs })),
       activeAttemptsCount: activeAttemptsAggregate.data().count,
       results: resultPageDocs.map((item) => ({ ...item.data(), attemptId: item.id })),
       totalResultsCount,
       unresolvedResultsCount,
       nextResultsCursor,
       registrationsCount: Number(quiz.registeredCount ?? 0),
-      fairPlayCases: flaggedCases.map((item) => ({ ...item.data(), id: item.id })),
+      fairPlayCases: fairPlayPageDocs.map((item) => ({ ...item.data(), id: item.id })),
+      fairPlayCasesCount,
+      nextFairPlayCursor,
       rewardClaim: rewardClaim.exists ? rewardClaim.data() : null,
       rewardReviewReady: quiz.challengeType === "REWARD"
         && Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0) >= Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0),
@@ -168,20 +168,6 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
         accepted: Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0),
         scored: Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0),
       },
-      rewardCandidates: rewardCandidates.map((item) => {
-        const candidate = item.data();
-        const fairPlay = fairPlayByAttempt.get(item.id);
-        return {
-          ...candidate,
-          id: item.id,
-          ...(fairPlay ? { fairPlayCase: {
-            status: String(fairPlay.status ?? ""),
-            riskScore: Number(fairPlay.riskScore ?? 0),
-            signals: Array.isArray(fairPlay.signals) ? fairPlay.signals : [],
-            appealNote: typeof fairPlay.appealNote === "string" ? fairPlay.appealNote : "",
-          } } : {}),
-        };
-      }),
       missingResultsCount,
       reviewCapacityExceeded: false,
       finalizationInProgress,

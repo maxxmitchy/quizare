@@ -306,10 +306,11 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 **Implementation evidence**
 - Published leaderboard reads are rank-ordered and cursor-based (50 rows per request). The UI incrementally loads more standings and fetches the participant's own placement separately, so it does not download the full leaderboard on entry.
 - Moderator result review uses document-ID cursors and aggregate counts for total and unresolved results. Finalization is unavailable until every result page has been reviewed/loaded; tie decisions remain enforced by the finalization transaction and visible tie groups.
+- FairPlay cases have their own document-ID cursor, page count and incremental UI. The review request no longer scans the entire FairPlay queue or fetches unused active-attempt/reward-candidate collections.
 - Participant result history can be scoped to the selected challenge, preventing unrelated history from crowding the selected challenge out of the bounded result window. The fallback preserves pending and under-review records.
 - Participant dispute history is queried by both challenge and submitter, ordered by creation time. Administrator dispute cursors are validated and return an explicit error when stale rather than silently restarting at page one.
 - FairPlay appeals are decided only by a platform moderator independent of the challenge creator, assigned reviewer and original decision-maker.
-- Added composite indexes for challenge-scoped result review, personal challenge results and dispute history. Production indexes still require explicit deployment.
+- Added composite indexes for challenge-scoped result review, personal challenge results, dispute history and FairPlay queue pages. Production indexes still require explicit deployment.
 
 **Acceptance**
 - Participants see only their own eligible results until public finalization rules permit broader visibility.
