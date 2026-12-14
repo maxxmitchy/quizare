@@ -1857,7 +1857,7 @@ test("Reward Challenge disputes enforce participant access, independent decision
   const creatorAdministrator = await createActor("reward_dispute_creator_admin", ["ADMIN"]);
   const independentAdministrator = await createActor("reward_dispute_independent_admin", ["ADMIN"]);
   const reviewer = await createActor("reward_dispute_reviewer");
-  const moderator = await createActor("reward_dispute_moderator");
+  const moderator = await createActor("reward_dispute_moderator_admin", ["ADMIN", "MODERATOR"]);
   const quizId = `reward_dispute_case_${suffix}`;
   await adminDb.collection("quizzes").doc(quizId).set({
     id: quizId, title: "Reward dispute authorization fixture", challengeType: "REWARD",
@@ -1918,6 +1918,13 @@ test("Reward Challenge disputes enforce participant access, independent decision
     });
   assert.equal(creatorConflict.status, 403);
   assert.equal(creatorConflict.body.error.code, "DISPUTE_REVIEW_CONFLICT");
+
+  const moderatorConflict = await request(app).patch(`/v1/admin/disputes/${disputeId}/decision`)
+    .set(auth(moderator)).send({
+      outcome: "UPHELD", note: "The assigned challenge moderator must not decide this dispute.",
+    });
+  assert.equal(moderatorConflict.status, 403);
+  assert.equal(moderatorConflict.body.error.code, "DISPUTE_REVIEW_CONFLICT");
 
   const decided = await request(app).patch(`/v1/admin/disputes/${disputeId}/decision`)
     .set(auth(independentAdministrator)).send({

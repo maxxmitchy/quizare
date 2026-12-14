@@ -232,6 +232,7 @@ rewardGovernanceRouter.patch("/admin/disputes/:disputeId/decision", async (req, 
         actorId: actor.uid, submittedBy: String(dispute.submittedBy ?? ""),
         creatorId: clean(quiz.creatorId, 128),
         reviewerId: clean(quiz.reviewerId, 128),
+        moderatorId: clean(quiz.moderatorId, 128),
       })) {
         throw Object.assign(new Error("A dispute must be decided by an administrator independent of the submitter, creator and assigned reviewer."), { status: 403, code: "DISPUTE_REVIEW_CONFLICT" });
       }
