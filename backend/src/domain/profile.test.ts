@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { normalizeNigerianPhoneNumber, validateProfileInput } from "./profile.js";
+import { normalizeNigerianPhoneNumber, serializeOwnProfile, validateProfileInput } from "./profile.js";
 
 describe("profile validation", () => {
   it("accepts a valid public profile", () => {
@@ -40,5 +40,43 @@ describe("profile validation", () => {
   it("rejects unknown/non-object payloads", () => {
     assert.equal(validateProfileInput(null).ok, false);
     assert.equal(validateProfileInput([]).ok, false);
+  });
+});
+
+
+describe("own profile response serialization", () => {
+  it("returns the supported profile fields and excludes private document fields", () => {
+    const response = serializeOwnProfile({
+      uid: "attacker-controlled-uid",
+      displayName: "Ada",
+      handle: "ada_01",
+      bio: "Learner",
+      phoneNumber: "+2348012345678",
+      quizzesPlayed: 4,
+      quizzesWon: 1,
+      totalEarningsMinor: 2500,
+      payoutAccountNumber: "0123456789",
+      bankAccount: { accountNumber: "0123456789" },
+      beneficiary: { name: "Ada", accountNumber: "0123456789" },
+      privateNotes: "must not leak",
+      roles: ["ADMIN"],
+      email: "other@example.com",
+    }, {
+      uid: "authenticated-uid",
+      email: "ada@example.com",
+      emailVerified: true,
+      roles: ["PARTICIPANT"],
+      admin: false,
+    });
+
+    assert.equal(response.uid, "authenticated-uid");
+    assert.equal(response.email, "ada@example.com");
+    assert.equal(response.handle, "ada_01");
+    assert.equal(response.totalEarningsMinor, 2500);
+    assert.equal("payoutAccountNumber" in response, false);
+    assert.equal("bankAccount" in response, false);
+    assert.equal("beneficiary" in response, false);
+    assert.equal("privateNotes" in response, false);
+    assert.deepEqual(response.roles, ["PARTICIPANT"]);
   });
 });
