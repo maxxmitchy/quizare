@@ -61,22 +61,22 @@ export const LearnStudioPanel: React.FC = () => {
     if (selectedCourse && courseVersion !== null) {
       const result = await updateStudioCourse(selectedCourse, courseVersion, data);
       setCourseVersion(result.content.version);
-      return selectedCourse;
+      return { id: selectedCourse, version: result.content.version };
     }
     const result = await createStudioCourse(data);
     setSelectedCourse(result.course.id); setCourseVersion(result.course.version);
-    return result.course.id;
+    return { id: result.course.id, version: result.course.version };
   };
   const persistLessonDraft = async () => {
     const data = lessonPayload();
     if (selectedLesson && lessonVersion !== null) {
       const result = await updateStudioLesson(selectedLesson, lessonVersion, data);
       setLessonVersion(result.content.version);
-      return selectedLesson;
+      return { id: selectedLesson, version: result.content.version };
     }
     const result = await createStudioLesson(data);
     setSelectedLesson(result.lesson.id); setLessonVersion(result.lesson.version);
-    return result.lesson.id;
+    return { id: result.lesson.id, version: result.lesson.version };
   };
   const lessonReady = Boolean(lessonForm.title.trim() && lessonForm.summary.trim() && lessonForm.objective.trim() && lessonForm.slides.length && lessonForm.slides.every((slide) => slide.heading.trim() && (slide.body.trim() || slide.images.length)) && lessonForm.exercise.prompt.trim() && lessonForm.exercise.deliverable.trim());
   const selectedModuleLessons = courseForm.modules.flatMap((module) => module.lessonIds).map((id) => lessons.find((lesson) => lesson.id === id)).filter((lesson): lesson is StudioLesson => Boolean(lesson));
@@ -101,8 +101,8 @@ export const LearnStudioPanel: React.FC = () => {
     if (!lessonReady || (selectedLessonDoc && selectedLessonDoc.status !== "DRAFT")) return;
     setBusy(true); setError(""); setMessage("");
     try {
-      const id = await persistLessonDraft();
-      await publishStudioLesson(id);
+      const draft = await persistLessonDraft();
+      await publishStudioLesson(draft.id, draft.version);
       setMessage("Lesson published successfully. It is now available to add to courses and quizzes.");
       resetLesson(); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to publish lesson."); }
@@ -112,8 +112,8 @@ export const LearnStudioPanel: React.FC = () => {
     if (!courseReady || !courseLessonsPublished || (selectedCourseDoc && selectedCourseDoc.status !== "DRAFT")) return;
     setBusy(true); setError(""); setMessage("");
     try {
-      const id = await persistCourseDraft();
-      await publishStudioCourse(id);
+      const draft = await persistCourseDraft();
+      await publishStudioCourse(draft.id, draft.version);
       setMessage("Course published successfully.");
       resetCourse(); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to publish course."); }
@@ -122,7 +122,11 @@ export const LearnStudioPanel: React.FC = () => {
   const archive = async (kind: "courses" | "lessons", id: string) => {
     if (!window.confirm("Archive this item? It will no longer be offered as published learning content.")) return;
     setBusy(true); setError("");
-    try { await archiveStudioContent(kind, id); setMessage("Content archived."); if (kind === "courses") resetCourse(); else resetLesson(); await refresh(); }
+    try {
+      const item = kind === "courses" ? courses.find((course) => course.id === id) : lessons.find((lesson) => lesson.id === id);
+      if (!item) throw new Error("Content changed. Refresh before archiving.");
+      await archiveStudioContent(kind, id, item.version);
+      setMessage("Content archived."); if (kind === "courses") resetCourse(); else resetLesson(); await refresh(); }
     catch (e) { setError(e instanceof Error ? e.message : "Unable to archive content."); }
     finally { setBusy(false); }
   };
