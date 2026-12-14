@@ -1955,6 +1955,20 @@ test("Reward Challenge disputes enforce participant access, independent decision
   assert.equal(new Set(collectedDisputes.map((item) => item.id)).size, 102);
   assert.ok(collectedDisputes.some((item) => item.id === disputeId));
 
+  // An exact multiple of the page size must terminate without an empty page.
+  const exactBoundaryFirst: Response = await request(app).get("/v1/admin/disputes")
+    .query({ limit: 51 })
+    .set(auth(independentAdministrator));
+  assert.equal(exactBoundaryFirst.status, 200);
+  assert.equal(exactBoundaryFirst.body.disputes.length, 51);
+  assert.ok(exactBoundaryFirst.body.nextCursor);
+  const exactBoundarySecond: Response = await request(app).get("/v1/admin/disputes")
+    .query({ limit: 51, cursor: exactBoundaryFirst.body.nextCursor })
+    .set(auth(independentAdministrator));
+  assert.equal(exactBoundarySecond.status, 200);
+  assert.equal(exactBoundarySecond.body.disputes.length, 51);
+  assert.equal(exactBoundarySecond.body.nextCursor, null);
+
   const staleCursor: Response = await request(app).get("/v1/admin/disputes")
     .query({ cursor: `dispute_${"f".repeat(48)}` })
     .set(auth(independentAdministrator));
