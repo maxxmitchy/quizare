@@ -906,7 +906,7 @@ test("legacy embedded leaderboards remain pageable beyond the first 100 standing
   let cursor: string | null = null;
   const expectedPageSizes = [100, 100, 51];
   for (const expectedSize of expectedPageSizes) {
-    const response = await request(app)
+    const response: Response = await request(app)
       .get(`/v1/results/quizzes/${legacyQuizId}/leaderboard`)
       .query({ limit: 100, ...(cursor ? { cursor } : {}) })
       .set(auth(moderator));
