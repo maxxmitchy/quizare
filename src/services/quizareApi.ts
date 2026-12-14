@@ -310,13 +310,6 @@ export interface ApiResultReviewWorkspace {
   } | null;
   rewardReviewReady: boolean;
   rewardScoringProgress: { accepted: number; scored: number };
-  rewardCandidates: {
-    id: string; attemptId: string; userId: string; userName: string;
-    acceptedOrdinal: number; acceptedAtMs: number; score: number;
-    correctCount: number; totalQuestions: number; completionStatus?: string; reviewStatus?: string;
-    fairPlayCase?: { status: string; riskScore: number; signals: string[]; appealNote?: string };
-  }[];
-  attempts: { id: string; userId: string; status: string; focusLossCount: number; startedAtMs: number; completedAtMs?: number }[];
   results: ApiModerationResult[];
   totalResultsCount: number;
   unresolvedResultsCount: number;

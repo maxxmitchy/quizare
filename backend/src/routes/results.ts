@@ -1108,7 +1108,7 @@ resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
       : (hasMore ? String(visibleDocs[visibleDocs.length - 1]?.data().rank ?? "") : null);
     const myEntry = myEntrySnapshot.empty
       ? (legacyEntries?.find((entry) => String(entry.userId ?? "") === req.firebaseUser!.uid) ?? null)
-      : myEntrySnapshot.docs[0].data();
+      : myEntrySnapshot.docs[0]?.data() ?? null;
     return res.json({
       leaderboard,
       myEntry,
