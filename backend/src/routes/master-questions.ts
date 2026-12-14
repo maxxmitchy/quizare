@@ -587,7 +587,7 @@ masterQuestionsRouter.get("/search", async (req, res, next) => {
       const versionRefs = page.docs.flatMap((doc) => {
         const record = doc.data();
         const publishedVersion = Number(record.publishedVersion);
-        return record.publicationState === "PUBLISHED" &&
+        return record.publicationState === "PUBLISHED" && record.reviewState === "APPROVED" &&
           Number.isSafeInteger(publishedVersion) && publishedVersion >= 1
           ? [doc.ref.collection("versions").doc(String(publishedVersion))]
           : [];
@@ -600,12 +600,13 @@ masterQuestionsRouter.get("/search", async (req, res, next) => {
         lastScannedId = doc.id;
         scanned += 1;
         const record = doc.data();
-        if (record.publicationState !== "PUBLISHED") continue;
+        if (record.publicationState !== "PUBLISHED" || record.reviewState !== "APPROVED") continue;
         const publishedVersion = Number(record.publishedVersion);
         if (!Number.isSafeInteger(publishedVersion) || publishedVersion < 1) continue;
         const versionSnapshot = versionSnapshots[versionIndex++];
         if (!versionSnapshot?.exists) continue;
         const version = versionSnapshot.data()!;
+        if (version.questionId !== doc.id || version.version !== publishedVersion) continue;
         const content = version.content as import("../domain/master-question.js").CanonicalQuestionContent;
         const provenance = version.provenance as import("../domain/master-question.js").QuestionProvenance;
         if (!content || !provenance || !matchesMasterQuestionSearch(content, provenance, terms)) continue;
