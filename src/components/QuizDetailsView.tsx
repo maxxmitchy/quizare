@@ -57,7 +57,7 @@ export const QuizDetailsView: React.FC = () => {
 
   const quiz = selectedQuizId ? quizzes.find((q) => q.id === selectedQuizId) : quizzes[0];
   useEffect(() => {
-    if (activeView !== 'quiz-details' || !selectedQuizId) return;
+    if (activeView !== 'quiz-details' || !selectedQuizId || quiz?.visibility === 'PRIVATE') return;
     let active = true;
     // Discovery is intentionally paginated and not realtime. Revalidate a
     // cached detail record whenever the member opens the detail screen so
