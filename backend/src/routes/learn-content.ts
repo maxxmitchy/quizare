@@ -38,6 +38,7 @@ function parseSlides(value: unknown) {
     if (!heading || (!body && (!Array.isArray(images) || !images.length)) || !takeaways || !Array.isArray(images) || images.length > 8 || !Array.isArray(links) || links.length > 12) return null;
     const safeImages = [];
     for (const image of images) { if (!obj(image) || !https(image.url) || !clean(image.alt, 240)) return null; const assetId = clean(image.assetId, 80), storagePath = clean(image.storagePath, 500), provider = image.provider;
+      if (provider !== undefined && provider !== "R2") return null;
       if (assetId) {
         const r2 = readR2Config();
         if (!/^[a-f0-9-]{36}$/i.test(assetId) || !/^learn-assets\/[A-Za-z0-9_-]{1,128}\/[a-f0-9-]{36}$/i.test(storagePath) || provider !== "R2" || !r2 || image.url !== getR2PublicUrl(storagePath, r2)) return null;
