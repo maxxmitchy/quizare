@@ -13,12 +13,12 @@ const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "i
 
 async function hasExpectedImageSignature(file: File): Promise<boolean> {
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  const startsWith = (...signature: number[]) => signature.every((byte, index) => bytes[index] === byte);
+  const matchesAt = (offset: number, ...signature: number[]) => signature.every((byte, index) => bytes[offset + index] === byte);
   switch (file.type) {
-    case "image/jpeg": return startsWith(0xff, 0xd8, 0xff);
-    case "image/png": return startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
-    case "image/gif": return startsWith(0x47, 0x49, 0x46, 0x38, 0x37, 0x61) || startsWith(0x47, 0x49, 0x46, 0x38, 0x39, 0x61);
-    case "image/webp": return startsWith(0x52, 0x49, 0x46, 0x46) && startsWith(0x57, 0x45, 0x42, 0x50) && bytes.length >= 12;
+    case "image/jpeg": return matchesAt(0, 0xff, 0xd8, 0xff);
+    case "image/png": return matchesAt(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+    case "image/gif": return matchesAt(0, 0x47, 0x49, 0x46, 0x38, 0x37, 0x61) || matchesAt(0, 0x47, 0x49, 0x46, 0x38, 0x39, 0x61);
+    case "image/webp": return bytes.length >= 12 && matchesAt(0, 0x52, 0x49, 0x46, 0x46) && matchesAt(8, 0x57, 0x45, 0x42, 0x50);
     default: return false;
   }
 }
