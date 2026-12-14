@@ -215,7 +215,7 @@ learningRouter.get("/path", requireAuth, async (req, res, next) => {
 learningRouter.get("/lessons/:lessonId", async (req, res, next) => {
   try {
     const uid = req.firebaseUser?.uid;
-    const dynamicDoc = await adminDb.collection("learn_lessons").doc(req.params.lessonId).get();
+    const dynamicDoc = await adminDb.collection("learn_lessons").doc(lessonId).get();
     const dynamic = await projectDynamicLesson(uid, req.params.lessonId);
     if (dynamic) return res.status(200).json({ lesson: dynamic });
     if (dynamicDoc.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
@@ -228,13 +228,15 @@ learningRouter.get("/lessons/:lessonId", async (req, res, next) => {
 learningRouter.post("/lessons/:lessonId/start", requireAuth, async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
+    const lessonId = String(req.params.lessonId ?? "");
+    if (!lessonId) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     if (req.body !== undefined && (req.body === null || typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length > 0)) {
       return res.status(400).json({ error: { code: "INVALID_LESSON_START", message: "Lesson start does not accept request fields." } });
     }
-    const dynamic = await startDynamicLesson(uid, req.params.lessonId);
-    const dynamicDoc = dynamic ? null : await adminDb.collection("learn_lessons").doc(req.params.lessonId).get();
+    const dynamic = await startDynamicLesson(uid, lessonId);
+    const dynamicDoc = dynamic ? null : await adminDb.collection("learn_lessons").doc(lessonId).get();
     if (!dynamic && dynamicDoc?.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
-    const lesson = dynamic ?? await store.startLesson(uid, req.params.lessonId);
+    const lesson = dynamic ?? await store.startLesson(uid, lessonId);
     return res.status(200).json({ lesson });
   } catch (error) {
     return next(error);
@@ -244,14 +246,16 @@ learningRouter.post("/lessons/:lessonId/start", requireAuth, async (req, res, ne
 learningRouter.post("/lessons/:lessonId/slide", requireAuth, async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
+    const lessonId = String(req.params.lessonId ?? "");
+    if (!lessonId) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     if (req.body === null || typeof req.body !== "object" || Array.isArray(req.body) ||
         Object.keys(req.body).length !== 1 || !Number.isSafeInteger(req.body.currentSlideIndex)) {
       return res.status(400).json({ error: { code: "INVALID_LEARNING_SLIDE", message: "Provide one valid currentSlideIndex." } });
     }
-    const dynamic = await updateDynamicSlide(uid, req.params.lessonId, req.body.currentSlideIndex as number);
-    const dynamicDoc = dynamic ? null : await adminDb.collection("learn_lessons").doc(req.params.lessonId).get();
+    const dynamic = await updateDynamicSlide(uid, lessonId, req.body.currentSlideIndex as number);
+    const dynamicDoc = dynamic ? null : await adminDb.collection("learn_lessons").doc(lessonId).get();
     if (!dynamic && dynamicDoc?.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
-    const lesson = dynamic ?? await store.updateSlide(uid, req.params.lessonId, req.body.currentSlideIndex as number);
+    const lesson = dynamic ?? await store.updateSlide(uid, lessonId, req.body.currentSlideIndex as number);
     return res.status(200).json({ lesson });
   } catch (error) {
     return next(error);
@@ -261,7 +265,8 @@ learningRouter.post("/lessons/:lessonId/slide", requireAuth, async (req, res, ne
 learningRouter.post("/lessons/:lessonId/feedback", requireAuth, async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const lessonId = req.params.lessonId;
+    const lessonId = String(req.params.lessonId ?? "");
+    if (!lessonId) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     const dynamicDoc = await adminDb.collection("learn_lessons").doc(lessonId).get();
     const dynamicLesson = await getDynamicLesson(lessonId);
     if ((dynamicDoc.exists && !dynamicLesson) || (!getLearningLesson(lessonId) && !dynamicLesson)) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
@@ -281,13 +286,15 @@ learningRouter.post("/lessons/:lessonId/feedback", requireAuth, async (req, res,
 learningRouter.post("/lessons/:lessonId/complete", requireAuth, async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
+    const lessonId = String(req.params.lessonId ?? "");
+    if (!lessonId) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     if (req.body !== undefined && (typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length > 0)) {
       return res.status(400).json({ error: { code: "INVALID_LESSON_COMPLETION", message: "Lesson completion does not accept request fields." } });
     }
-    const dynamic = await completeDynamicLesson(uid, req.params.lessonId);
-    const dynamicDoc = dynamic ? null : await adminDb.collection("learn_lessons").doc(req.params.lessonId).get();
+    const dynamic = await completeDynamicLesson(uid, lessonId);
+    const dynamicDoc = dynamic ? null : await adminDb.collection("learn_lessons").doc(lessonId).get();
     if (!dynamic && dynamicDoc?.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
-    const lesson = dynamic ?? await store.completeLesson(uid, req.params.lessonId);
+    const lesson = dynamic ?? await store.completeLesson(uid, lessonId);
     return res.status(200).json({ lesson });
   } catch (error) {
     return next(error);
