@@ -78,8 +78,21 @@ learnContentRouter.post("/assets", async (req, res, next) => {
     }
     const ref = adminDb.collection("learn_assets").doc(id);
     const asset = { id, provider: "FIREBASE", storagePath, downloadUrl, contentType, sizeBytes: Number(sizeBytes), fileName, createdBy: req.firebaseUser!.uid, createdAtMs: Date.now() };
-    await ref.create(asset);
-    await audit(req.firebaseUser!, "LEARN_ASSET_UPLOADED", id, "Uploaded slide image " + fileName + ".");
+    const auditRef = adminDb.collection("audit_logs").doc();
+    const batch = adminDb.batch();
+    batch.create(ref, asset);
+    batch.create(auditRef, {
+      actorId: req.firebaseUser!.uid,
+      actorName: clean(req.firebaseUser!.name || req.firebaseUser!.email?.split("@")[0], 80) || "QUIZARE administrator",
+      action: "LEARN_ASSET_UPLOADED",
+      targetId: id,
+      summary: "Uploaded slide image " + fileName + ".",
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    // Asset metadata and its audit event are one atomic write. If either fails,
+    // the client can safely roll back the uploaded Storage object without
+    // leaving an orphan metadata record behind.
+    await batch.commit();
     return res.status(201).json({ asset });
   } catch (error) { return next(error); }
 });
