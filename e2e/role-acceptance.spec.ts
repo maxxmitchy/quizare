@@ -794,7 +794,7 @@ test('participant result disputes and appeals retain attempt linkage in the brow
       prizeSplit: { firstPercent: 60, secondPercent: 30, thirdPercent: 10 },
       scoringConfig: { pointsPerCorrect: 10, negativeMarking: 0, tieBreakerRule: 'FASTEST_TOTAL_TIME' },
       questionCount: 1,
-      registeredCount: 1,
+      registeredCount: 60,
       resultReviewVersion: 1,
       questionSetRevision: 1,
       createdAtMs: now - 86_400_000,
@@ -828,7 +828,7 @@ test('participant result disputes and appeals retain attempt linkage in the brow
       userName: participant.displayName,
       handle: `phase5_participant_${suffix}`,
       score: 10,
-      rank: 1,
+      rank: 51,
       completionStatus: 'VERIFIED',
       finalized: true,
       correctCount: 1,
@@ -839,30 +839,41 @@ test('participant result disputes and appeals retain attempt linkage in the brow
     await leaderboardRef.set({
       quizId,
       status: 'FINALIZED',
-      participantCount: 1,
+      participantCount: 60,
       prizePoolMinor: 0,
       currency: 'NGN',
       finalizedAt: new Date(now - 30_000),
     });
-    await leaderboardRef.collection('entries').doc(attemptId).set({
-      attemptId,
-      userId: participant.uid,
-      userName: participant.displayName,
-      handle: `phase5_participant_${suffix}`,
-      score: 10,
-      rank: 1,
-      completionStatus: 'VERIFIED',
-      completedAtMs: now - 120_000,
-      prizeAmountMinor: 0,
-    });
+    const leaderboardBatch = db.batch();
+    for (let rank = 1; rank <= 60; rank += 1) {
+      const isParticipant = rank === 51;
+      const entryAttemptId = isParticipant ? attemptId : `phase5_entry_${rank}_${suffix}`;
+      leaderboardBatch.set(leaderboardRef.collection('entries').doc(entryAttemptId), {
+        attemptId: entryAttemptId,
+        userId: isParticipant ? participant.uid : `phase5_user_${rank}_${suffix}`,
+        userName: isParticipant ? participant.displayName : `Phase 5 Participant ${rank}`,
+        handle: isParticipant ? `phase5_participant_${suffix}` : `phase5_user_${rank}_${suffix}`,
+        score: 100 - rank,
+        rank,
+        completionStatus: 'VERIFIED',
+        completedAtMs: now - rank * 1000,
+        prizeAmountMinor: 0,
+      });
+    }
+    await leaderboardBatch.commit();
 
     const participantSession = await openRolePage(browser, participant, viewport);
     contexts.push(participantSession.context);
     await participantSession.page.goto(`/quizzes/${quizId}`);
     await expect(participantSession.page.getByRole('heading', { name: title, exact: true })).toBeVisible();
-    await navigate(participantSession.page, 'Rankings');
-    await expect(participantSession.page.getByRole('heading', { name: 'The podium' })).toBeVisible();
-    await expect(participantSession.page.getByRole('region', { name: 'Your official placement' })).toBeVisible();
+    await participantSession.page.getByRole('button', { name: 'View verified results', exact: true }).click();
+    await expect(participantSession.page.getByRole('heading', { name: 'Final standings', exact: true })).toBeVisible();
+    const ownPlacement = participantSession.page.getByRole('region', { name: 'Your challenge placement' });
+    await expect(ownPlacement).toBeVisible();
+    await expect(ownPlacement.getByText('#51', { exact: true })).toBeVisible();
+    await expect(participantSession.page.getByRole('button', { name: 'Load more participants', exact: true })).toBeVisible();
+    await participantSession.page.getByRole('button', { name: 'Load more participants', exact: true }).click();
+    await expect(participantSession.page.getByText('#60', { exact: true })).toBeVisible();
 
     const disputeReason = `The published result for attempt ${attemptId} does not reflect the submitted answer evidence.`;
     await participantSession.page.locator('select').first().selectOption('RESULT');
