@@ -660,7 +660,7 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
     if (!result.complete) return res.json({ ...result, message: "Answer recorded." });
 
     await finalizeAttemptResult(attemptRef, uid, req.firebaseUser?.name ?? "QUIZARE member");
-    return res.json({ accepted: true, nextQuestionIndex: result.nextQuestionIndex, complete: true, message: "Your answers have been submitted for result verification." });
+    return res.json({ ...result, message: "Your answers have been submitted for result verification." });
   } catch (error) {
     next(error);
   }
