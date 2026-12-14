@@ -37,8 +37,8 @@ try {
 
   await deleteR2Object(key, config);
   uploaded = false;
-  const deleted = await fetch(getR2PublicUrl(key, config));
-  if (deleted.status !== 404) throw new Error("R2 public object remained readable after deletion.");
+  const deleted = await verifyR2Object(key, config);
+  if (deleted !== null) throw new Error("R2 object remained present after deletion.");
 
   process.stdout.write("PASS: R2 presigned upload, server verification, public custom-domain read and deletion.\n");
 } finally {
