@@ -73,7 +73,7 @@ export function getR2PublicUrl(key: string, config: Pick<R2Config, "publicBaseUr
 }
 
 export function createR2PresignedUrl(
-  method: "PUT" | "HEAD" | "DELETE",
+  method: "PUT" | "GET" | "HEAD" | "DELETE",
   key: string,
   config: R2Config,
   options: { contentType?: string; expiresIn?: number; now?: Date } = {},
@@ -115,6 +115,17 @@ export function createR2PresignedUrl(
   };
 }
 
+function matchesImageSignature(contentType: string, bytes: Uint8Array): boolean {
+  const matches = (offset: number, ...signature: number[]) => signature.every((byte, index) => bytes[offset + index] === byte);
+  switch (contentType) {
+    case "image/jpeg": return matches(0, 0xff, 0xd8, 0xff);
+    case "image/png": return matches(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+    case "image/gif": return matches(0, 0x47, 0x49, 0x46, 0x38, 0x37, 0x61) || matches(0, 0x47, 0x49, 0x46, 0x38, 0x39, 0x61);
+    case "image/webp": return bytes.length >= 12 && matches(0, 0x52, 0x49, 0x46, 0x46) && matches(8, 0x57, 0x45, 0x42, 0x50);
+    default: return false;
+  }
+}
+
 export async function verifyR2Object(
   key: string,
   config: R2Config,
@@ -125,7 +136,12 @@ export async function verifyR2Object(
   if (!response.ok) throw new Error("R2 could not verify the uploaded Learn image.");
   const sizeBytes = Number(response.headers.get("content-length"));
   const contentType = (response.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
-  if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || !LEARN_IMAGE_TYPES.has(contentType)) return null;
+  if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > MAX_LEARN_IMAGE_BYTES || !LEARN_IMAGE_TYPES.has(contentType)) return null;
+  const preview = createR2PresignedUrl("GET", key, config);
+  const sample = await fetch(preview.url, { headers: { Range: "bytes=0-11" } });
+  if (sample.status !== 206) return null;
+  const signature = new Uint8Array(await sample.arrayBuffer());
+  if (!matchesImageSignature(contentType, signature)) return null;
   return { sizeBytes, contentType };
 }
 
