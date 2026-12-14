@@ -1924,9 +1924,42 @@ test("Reward Challenge disputes enforce participant access, independent decision
   assert.equal(repeatedAppeal.status, 409);
   assert.equal(repeatedAppeal.body.error.code, "APPEAL_NOT_AVAILABLE");
 
-  const adminQueue = await request(app).get("/v1/admin/disputes").set(auth(independentAdministrator));
-  assert.equal(adminQueue.status, 200);
-  assert.ok(adminQueue.body.disputes.some((item: { id: string }) => item.id === disputeId));
+  // Seed enough dispute records to verify exact keyset page boundaries and
+  // ensure the final page does not advertise a phantom continuation.
+  const seededDisputes = adminDb.batch();
+  for (let index = 1; index <= 101; index += 1) {
+    const seededId = `dispute_${String(index).padStart(48, "0")}`;
+    seededDisputes.set(adminDb.collection("reward_disputes").doc(seededId), {
+      id: seededId, quizId, type: "PAYOUT", status: "OPEN",
+      reason: `Pagination fixture dispute ${index}`,
+      submittedBy: participant.uid,
+      createdAt: new Date(Date.now() + index),
+    });
+  }
+  await seededDisputes.commit();
+
+  const collectedDisputes: Array<{ id: string }> = [];
+  let disputeCursor: string | null = null;
+  for (const expectedSize of [50, 50, 2]) {
+    const adminQueue: Response = await request(app).get("/v1/admin/disputes")
+      .query({ limit: 50, ...(disputeCursor ? { cursor: disputeCursor } : {}) })
+      .set(auth(independentAdministrator));
+    assert.equal(adminQueue.status, 200, JSON.stringify(adminQueue.body));
+    assert.equal(adminQueue.body.disputes.length, expectedSize);
+    assert.equal(adminQueue.body.scanned, expectedSize);
+    collectedDisputes.push(...adminQueue.body.disputes);
+    disputeCursor = adminQueue.body.nextCursor;
+  }
+  assert.equal(disputeCursor, null);
+  assert.equal(collectedDisputes.length, 102);
+  assert.equal(new Set(collectedDisputes.map((item) => item.id)).size, 102);
+  assert.ok(collectedDisputes.some((item) => item.id === disputeId));
+
+  const staleCursor: Response = await request(app).get("/v1/admin/disputes")
+    .query({ cursor: `dispute_${"f".repeat(48)}` })
+    .set(auth(independentAdministrator));
+  assert.equal(staleCursor.status, 400);
+  assert.equal(staleCursor.body.error.code, "INVALID_DISPUTE_CURSOR");
 
   for (const path of [
     "/v1/admin/reward-obligations",

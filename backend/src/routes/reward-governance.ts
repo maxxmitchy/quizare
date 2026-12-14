@@ -168,14 +168,16 @@ rewardGovernanceRouter.get("/admin/disputes", async (req, res, next) => {
     if (req.query.cursor !== undefined && !isValidRewardDisputeCursor(cursor)) {
       return fail(res, 400, "INVALID_DISPUTE_CURSOR", "The dispute page cursor is invalid.");
     }
-    let query = adminDb.collection("reward_disputes").orderBy("createdAt", "desc").limit(pageSize);
+    let query = adminDb.collection("reward_disputes").orderBy("createdAt", "desc").limit(pageSize + 1);
     if (cursor) {
       const cursorSnapshot = await adminDb.collection("reward_disputes").doc(cursor).get();
       if (!cursorSnapshot.exists) return fail(res, 400, "INVALID_DISPUTE_CURSOR", "The dispute page cursor is no longer available. Refresh the queue.");
       query = query.startAfter(cursorSnapshot);
     }
     const snapshot = await query.get();
-    const rows = snapshot.docs.map((doc) => {
+    const hasMore = snapshot.size > pageSize;
+    const pageDocs = hasMore ? snapshot.docs.slice(0, pageSize) : snapshot.docs;
+    const rows = pageDocs.map((doc) => {
       const data = doc.data();
       return {
         id: doc.id, quizId: clean(data.quizId, 80), quizTitle: clean(data.quizTitle, 140),
@@ -190,7 +192,12 @@ rewardGovernanceRouter.get("/admin/disputes", async (req, res, next) => {
         } : null,
       };
     });
-    return res.json({ disputes: rows, scanned: snapshot.size, nextCursor: snapshot.size === pageSize ? snapshot.docs[snapshot.docs.length - 1]?.id ?? null : null, scope: "CURRENT_PAGE_ONLY" });
+    return res.json({
+      disputes: rows,
+      scanned: rows.length,
+      nextCursor: hasMore ? pageDocs[pageDocs.length - 1]?.id ?? null : null,
+      scope: "CURRENT_PAGE_ONLY",
+    });
   } catch (error) { next(error); }
 });
 
