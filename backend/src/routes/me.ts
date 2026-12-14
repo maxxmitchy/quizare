@@ -2,7 +2,7 @@ import { Router } from "express";
 import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
-import { validateProfileInput } from "../domain/profile.js";
+import { serializeOwnProfile, validateProfileInput } from "../domain/profile.js";
 import { collectAllQueryPages, isFirestoreIndexUnavailableError } from "../domain/firestore-queries.js";
 
 export const meRouter = Router();
@@ -205,14 +205,12 @@ meRouter.get("/profile", async (req, res, next) => {
     });
     const profileSnapshot = await ref.get();
     const profile = profileSnapshot.data()!;
-    return res.status(200).json({
-      ...profile,
-      createdAt: profile.createdAt?.toDate?.().toISOString?.() ?? null,
-      updatedAt: profile.updatedAt?.toDate?.().toISOString?.() ?? null,
+    return res.status(200).json(serializeOwnProfile(profile, {
+      uid: user.uid,
       email: typeof user.email === "string" ? user.email : null,
       emailVerified: user.email_verified === true,
       ...roleResponse(user),
-    });
+    }));
   } catch (error) {
     next(error);
   }
@@ -259,12 +257,12 @@ meRouter.patch("/profile", async (req, res, next) => {
       return { ...existing, ...validation.value };
     });
 
-    return res.status(200).json({
-      ...result,
+    return res.status(200).json(serializeOwnProfile(result, {
+      uid: user.uid,
       email: typeof user.email === "string" ? user.email : null,
       emailVerified: user.email_verified === true,
       ...roleResponse(user),
-    });
+    }));
   } catch (error) {
     next(error);
   }
