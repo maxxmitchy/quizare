@@ -13,23 +13,54 @@ type Question = {
 };
 const panel = "rounded-2xl border border-white/10 bg-[#13251E]";
 
-const ExitConfirmationModal: React.FC<{ onContinue: () => void; onLeave: () => void }> = ({ onContinue, onLeave }) => (
-  <div className="fixed inset-0 z-[100] grid place-items-center bg-black/75 px-4 py-6 backdrop-blur-sm">
-    <section role="dialog" aria-modal="true" aria-labelledby="arena-exit-title" className="w-full max-w-md rounded-2xl border border-white/10 bg-[#13251E] p-6 text-white shadow-2xl sm:p-7">
-      <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-amber-400/15 text-[#F3B76B]">
-        <Clock3 className="h-5 w-5" />
-      </div>
-      <h2 id="arena-exit-title" className="mt-4 text-center font-display text-lg font-semibold">Leave this challenge?</h2>
-      <p className="mt-2 text-center text-[13px] leading-6 text-white/70">
-        If you leave, the official timer will keep running. Submitted answers are saved, but your current unanswered response may be lost. You can return to continue only while the challenge is still live and its fixed end time has not passed.
-      </p>
-      <div className="mt-5 grid gap-2 sm:grid-cols-2">
-        <button type="button" onClick={onContinue} className="min-h-11 rounded-xl bg-[#F3B76B] px-4 py-2.5 text-[13px] font-bold text-[#172D29]">Continue challenge</button>
-        <button type="button" onClick={onLeave} className="min-h-11 rounded-xl border border-white/15 px-4 py-2.5 text-[13px] font-semibold text-white/80 transition hover:bg-white/5">Leave challenge</button>
-      </div>
-    </section>
-  </div>
-);
+const ExitConfirmationModal: React.FC<{ onContinue: () => void; onLeave: () => void }> = ({ onContinue, onLeave }) => {
+  const continueButtonRef = useRef<HTMLButtonElement>(null);
+  const leaveButtonRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    continueButtonRef.current?.focus();
+    return () => previousFocusRef.current?.focus();
+  }, []);
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onContinue();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const first = continueButtonRef.current;
+    const last = leaveButtonRef.current;
+    if (!first || !last) return;
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  return (
+    <div onKeyDown={handleKeyDown} className="fixed inset-0 z-[100] grid place-items-center bg-black/75 px-4 py-6 backdrop-blur-sm">
+      <section role="dialog" aria-modal="true" aria-labelledby="arena-exit-title" className="w-full max-w-md rounded-2xl border border-white/10 bg-[#13251E] p-6 text-white shadow-2xl sm:p-7">
+        <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-amber-400/15 text-[#F3B76B]">
+          <Clock3 className="h-5 w-5" />
+        </div>
+        <h2 id="arena-exit-title" className="mt-4 text-center font-display text-lg font-semibold">Leave this challenge?</h2>
+        <p className="mt-2 text-center text-[13px] leading-6 text-white/70">
+          If you leave, the official timer will keep running. Submitted answers are saved, but your current unanswered response may be lost. You can return to continue only while the challenge is still live and its fixed end time has not passed.
+        </p>
+        <div className="mt-5 grid gap-2 sm:grid-cols-2">
+          <button ref={continueButtonRef} type="button" onClick={onContinue} className="min-h-11 rounded-xl bg-[#F3B76B] px-4 py-2.5 text-[13px] font-bold text-[#172D29]">Continue challenge</button>
+          <button ref={leaveButtonRef} type="button" onClick={onLeave} className="min-h-11 rounded-xl border border-white/15 px-4 py-2.5 text-[13px] font-semibold text-white/80 transition hover:bg-white/5">Leave challenge</button>
+        </div>
+      </section>
+    </div>
+  );
+};
 
 const getPreviewSessionId = (quizId: string): string => {
   const fallback = () => `preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;

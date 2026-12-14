@@ -453,8 +453,20 @@ test('creator and reviewer complete publishing while platform moderation remains
     const firstQuestionPrompt = await firstQuestionHeading.innerText();
     // Browser-back navigation must ask before leaving the active timed attempt.
     await participantSession.page.evaluate(() => window.history.back());
-    await expect(participantSession.page.getByRole('dialog', { name: 'Leave this challenge?' })).toBeVisible();
-    await participantSession.page.getByRole('button', { name: 'Leave challenge', exact: true }).click();
+    const exitDialog = participantSession.page.getByRole('dialog', { name: 'Leave this challenge?' });
+    const continueChallenge = participantSession.page.getByRole('button', { name: 'Continue challenge', exact: true });
+    const leaveChallenge = participantSession.page.getByRole('button', { name: 'Leave challenge', exact: true });
+    await expect(exitDialog).toBeVisible();
+    await expect(continueChallenge).toBeFocused();
+    await participantSession.page.keyboard.press('Tab');
+    await expect(leaveChallenge).toBeFocused();
+    await participantSession.page.keyboard.press('Shift+Tab');
+    await expect(continueChallenge).toBeFocused();
+    await participantSession.page.keyboard.press('Escape');
+    await expect(exitDialog).toBeHidden();
+    await participantSession.page.evaluate(() => window.history.back());
+    await expect(exitDialog).toBeVisible();
+    await leaveChallenge.click();
     await expect(participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true })).toBeVisible({ timeout: 15_000 });
     await participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true }).click();
     await expect(participantSession.page.getByTestId('trusted-live-arena-start-gate')).toBeVisible();
