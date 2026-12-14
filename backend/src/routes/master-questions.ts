@@ -602,10 +602,11 @@ masterQuestionsRouter.get("/search", async (req, res, next) => {
         lastScannedId = doc.id;
         scanned += 1;
         const record = doc.data();
+        const publishedVersion = Number(record.publishedVersion);
         if (record.publicationState !== "PUBLISHED" ||
+            !Number.isSafeInteger(publishedVersion) || publishedVersion < 1 ||
             !Number.isSafeInteger(record.version) || Number(record.version) < publishedVersion ||
             (Number(record.version) === publishedVersion && record.reviewState !== "APPROVED")) continue;
-        const publishedVersion = Number(record.publishedVersion);
         if (!Number.isSafeInteger(publishedVersion) || publishedVersion < 1) continue;
         const versionSnapshot = versionSnapshots[versionIndex++];
         if (!versionSnapshot?.exists) continue;
