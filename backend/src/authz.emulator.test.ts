@@ -95,6 +95,8 @@ async function cleanup() {
       createdUids.includes(String(doc.data().uid ?? "")) ||
       createdUids.includes(String(doc.data().proposedBy ?? "")) ||
       createdUids.includes(String(doc.data().reporterId ?? "")) ||
+      createdUids.includes(String(doc.data().submittedBy ?? "")) ||
+      String(doc.data().quizId ?? "").includes(suffix) ||
       createdUids.includes(String(doc.data().creatorId ?? "")) ||
       createdUids.includes(String(doc.data().createdBy ?? "")) ||
       createdUids.includes(String(doc.data().updatedBy ?? "")) ||
