@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { after, before, beforeEach, test } from "node:test";
+import { after, before, test } from "node:test";
 import {
   assertFails,
   assertSucceeds,
@@ -36,9 +36,6 @@ before(async () => {
   });
 });
 
-beforeEach(async () => {
-  await env.clearStorage();
-});
 
 after(async () => {
   await env?.cleanup();
