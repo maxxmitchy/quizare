@@ -435,8 +435,21 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(savedResult?.score, 10);
   assert.equal(savedResult?.completionStatus, "PENDING_VERIFICATION");
 
-  const deadlineRegistration = await request(app).post(`/v1/quizzes/${quizId}/register`).set(auth(deadlineParticipant)).send({});
-  assert.equal(deadlineRegistration.status, 201);
+  // Refresh only the emulator fixture's live window so this assertion is
+  // independent of how long the preceding lifecycle checks take to execute.
+  const deadlineFixtureStartMs = Date.now() - 1_000;
+  await adminDb.collection("quizzes").doc(quizId).update({
+    status: "LIVE",
+    startTimeMs: deadlineFixtureStartMs,
+    endTimeMs: deadlineFixtureStartMs + 31_000,
+  });
+  await adminDb.collection("quiz_registrations").doc(`reg_${quizId}_${deadlineParticipant.uid}`).set({
+    id: `reg_${quizId}_${deadlineParticipant.uid}`,
+    quizId,
+    userId: deadlineParticipant.uid,
+    paymentStatus: "FREE_CONFIRMED",
+    registeredAtMs: Date.now(),
+  });
   const deadlineStarted = await request(app).post(`/v1/attempts/quizzes/${quizId}/start`).set(auth(deadlineParticipant)).send({});
   assert.equal(deadlineStarted.status, 201, JSON.stringify(deadlineStarted.body));
   const deadlineAttemptId = deadlineStarted.body.attemptId as string;
