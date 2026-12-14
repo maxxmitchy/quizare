@@ -187,7 +187,8 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
     }
     const course = getPublishedCourse(req.params.courseId);
     if (!course) return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
-    const lessons = req.firebaseUser?.uid ? await store.getPath(req.firebaseUser.uid) : anonymousLegacyProgress();
+    const uid = req.firebaseUser?.uid;
+    const lessons = uid ? await store.getPath(uid) : anonymousLegacyProgress();
     return res.status(200).json({
       schemaVersion: CURRICULUM_SCHEMA_VERSION,
       course: projectLearningCourse(course, lessons),
