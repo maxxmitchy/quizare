@@ -68,8 +68,8 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
       } else {
         setWorkspace(null);
         setRemoteStatus(status);
-        const [results, disputes] = await Promise.all([fetchMyResults(), fetchMyChallengeDisputes(quiz.id)]);
-        setMyResults(results.filter((item) => item.quizId === quiz.id));
+        const [results, disputes] = await Promise.all([fetchMyResults(quiz.id), fetchMyChallengeDisputes(quiz.id)]);
+        setMyResults(results);
         setMyDisputes(disputes);
       }
       if (status === "RESULTS_FINALIZED") {

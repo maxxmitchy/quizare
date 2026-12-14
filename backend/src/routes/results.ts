@@ -8,6 +8,7 @@ import { buildFinalStandings, parseLeaderboardRankCursor, unresolvedModeratorTie
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
 import { confirmRewardWinner, disqualifyRewardWinner, promoteNextRewardQualifier, type RewardClaim, type RewardQualifier } from "../domain/reward-challenges.js";
 import { collectAllQueryPages, normalizeResultsForUser, requireCompleteFinancialFallback, runIndexedQueryWithFallback, type UserResultRow } from "../domain/firestore-queries.js";
+import { isIndependentFairPlayAppealReviewer } from "../domain/reward-governance.js";
 
 export const resultsRouter = Router();
 resultsRouter.use(requireAuth, requireVerifiedEmail);
@@ -506,6 +507,17 @@ resultsRouter.post("/quizzes/:quizId/attempts/:attemptId/review", async (req, re
       }
       if (!currentQuiz.exists || currentQuiz.data()?.status !== "COMPLETED") {
         throw Object.assign(new Error("Competition state changed before the result review could be recorded."), { status: 409, code: "COMPETITION_STATE_CHANGED" });
+      }
+      if (fairPlaySnapshot.data()?.status === "APPEAL_SUBMITTED"
+        && !isIndependentFairPlayAppealReviewer({
+          actorId: uid,
+          creatorId: String(currentQuiz.data()?.creatorId ?? ""),
+          reviewerId: String(currentQuiz.data()?.reviewerId ?? ""),
+          originalDecisionBy: String(fairPlaySnapshot.data()?.resolvedBy ?? ""),
+        })) {
+        throw Object.assign(new Error("A FairPlay appeal must be decided by a moderator independent of the creator, assigned reviewer and original decision-maker."), {
+          status: 403, code: "FAIRPLAY_APPEAL_REVIEW_CONFLICT",
+        });
       }
       const status = decision === "CLEARED" ? "VERIFIED" : "DISQUALIFIED";
       tx.update(resultRef, { completionStatus: status, moderatorDecision: decision, moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
@@ -1205,19 +1217,23 @@ resultsRouter.get("/mine/verified", async (req, res, next) => {
 resultsRouter.get("/mine", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
+    const requestedQuizId = typeof req.query.quizId === "string" ? req.query.quizId.trim() : "";
+    if (req.query.quizId !== undefined && !/^[A-Za-z0-9_-]{1,80}$/.test(requestedQuizId)) {
+      return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid challenge reference is required.");
+    }
+    const baseQuery = () => {
+      let query: FirebaseFirestore.Query = adminDb.collection("quiz_results").where("userId", "==", uid);
+      if (requestedQuizId) query = query.where("quizId", "==", requestedQuizId);
+      return query;
+    };
     const results = await runIndexedQueryWithFallback(
       async () => {
-        const snapshot = await adminDb.collection("quiz_results")
-          .where("userId", "==", uid)
-          .orderBy("completedAtMs", "desc")
-          .limit(100)
-          .get();
-        // Participants need pending and under-review attempts here so they can see status and submit FairPlay appeals.
+        const snapshot = await baseQuery().orderBy("completedAtMs", "desc").limit(100).get();
         return snapshot.docs.map(mapUserResult);
       },
       async () => {
         const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
-          let query = adminDb.collection("quiz_results").where("userId", "==", uid).limit(500);
+          let query = baseQuery().limit(500);
           if (cursor) query = query.startAfter(cursor);
           const snapshot = await query.get();
           return {
@@ -1225,7 +1241,7 @@ resultsRouter.get("/mine", async (req, res, next) => {
             nextCursor: snapshot.size === 500 ? snapshot.docs[snapshot.docs.length - 1] ?? null : null,
           };
         });
-        return normalizeResultsForUser(docs.map(mapUserResult).filter((item) => item.finalized === true), { verifiedOnly: false, limit: 100 });
+        return normalizeResultsForUser(docs.map(mapUserResult), { verifiedOnly: false, limit: 100 });
       },
     );
     return res.json({ results });

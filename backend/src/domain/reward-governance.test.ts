@@ -4,6 +4,7 @@ import {
   buildRewardDisputeDocumentId,
   classifyRewardObligation,
   isIndependentDisputeReviewer,
+  isIndependentFairPlayAppealReviewer,
   isValidRewardDisputeCursor,
   isValidRewardEvidenceReference,
 } from "./reward-governance.js";
@@ -75,5 +76,22 @@ describe("reward dispute pagination cursors", () => {
     assert.equal(isValidRewardDisputeCursor(`dispute_${"g".repeat(48)}`), false);
     assert.equal(isValidRewardDisputeCursor("dispute_short"), false);
     assert.equal(isValidRewardDisputeCursor(null), false);
+  });
+});
+
+describe("independent FairPlay appeal review", () => {
+  const caseDetails = {
+    actorId: "moderator_independent",
+    creatorId: "creator",
+    reviewerId: "assigned_reviewer",
+    originalDecisionBy: "original_moderator",
+  };
+  it("allows a different platform moderator to decide an appeal", () => {
+    assert.equal(isIndependentFairPlayAppealReviewer(caseDetails), true);
+  });
+  it("blocks the creator, assigned reviewer and original decision-maker", () => {
+    assert.equal(isIndependentFairPlayAppealReviewer({ ...caseDetails, actorId: "creator" }), false);
+    assert.equal(isIndependentFairPlayAppealReviewer({ ...caseDetails, actorId: "assigned_reviewer" }), false);
+    assert.equal(isIndependentFairPlayAppealReviewer({ ...caseDetails, actorId: "original_moderator" }), false);
   });
 });

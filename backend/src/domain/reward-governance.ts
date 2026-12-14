@@ -77,3 +77,15 @@ export function classifyRewardObligation(input: {
 export function isValidRewardDisputeCursor(value: unknown): value is string {
   return typeof value === "string" && /^dispute_[a-f0-9]{48}$/.test(value);
 }
+
+export function isIndependentFairPlayAppealReviewer(input: {
+  actorId: string;
+  creatorId?: string;
+  reviewerId?: string;
+  originalDecisionBy?: string;
+}): boolean {
+  return Boolean(input.actorId)
+    && input.actorId !== input.creatorId
+    && input.actorId !== input.reviewerId
+    && input.actorId !== input.originalDecisionBy;
+}

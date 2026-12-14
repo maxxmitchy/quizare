@@ -453,8 +453,11 @@ export async function submitFairPlayAppealThroughApi(attemptId: string, reason: 
   });
 }
 
-export async function fetchMyResults(): Promise<ApiModerationResult[]> {
-  const response = await apiRequest<{ results: ApiModerationResult[] }>("/v1/results/mine");
+export async function fetchMyResults(quizId?: string): Promise<ApiModerationResult[]> {
+  const params = new URLSearchParams();
+  if (quizId) params.set("quizId", quizId);
+  const query = params.size ? `?${params.toString()}` : "";
+  const response = await apiRequest<{ results: ApiModerationResult[] }>(`/v1/results/mine${query}`);
   return response.results;
 }
 
