@@ -148,21 +148,33 @@ test("live attempt benchmark records concurrent start, question and answer p50/p
   }));
 
   const answers = await Promise.all(questions.map(async (item) => {
-    const start = performance.now();
-    const response = await request(app).post(`/v1/attempts/${item.attemptId}/answer`)
-      .set(auth(item.actor))
-      .send({ selectedOptionIndex: 0, questionId: item.question.id, questionIndex: item.question.questionIndex });
-    answerLatencies.push(performance.now() - start);
-    assert.equal(response.status, 200, JSON.stringify(response.body));
-    assert.equal(response.body.complete, true);
-    return response;
+    const payload = {
+      selectedOptionIndex: 0,
+      questionId: item.question.id,
+      questionIndex: item.question.questionIndex,
+    };
+    const requests = await Promise.all([0, 1].map(async () => {
+      const start = performance.now();
+      const response = await request(app).post(`/v1/attempts/${item.attemptId}/answer`)
+        .set(auth(item.actor))
+        .send(payload);
+      answerLatencies.push(performance.now() - start);
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      assert.equal(response.body.complete, true);
+      return response;
+    }));
+    assert.ok(requests.every((response) => response.body.accepted));
+    assert.equal(requests.filter((response) => response.body.duplicate === true).length, 1);
+    return requests;
   }));
 
   assert.equal(answers.length, participantCount);
+  assert.equal(answers.flat().length, participantCount * 2);
   const completedAttempts = await adminDb.collection("quiz_attempts").where("quizId", "==", quizId).get();
   const completedResults = await adminDb.collection("quiz_results").where("quizId", "==", quizId).get();
   assert.equal(completedAttempts.size, participantCount);
   assert.equal(completedResults.size, participantCount);
+  assert.equal((await adminDb.collection("quiz_answers").where("quizId", "==", quizId).get()).size, participantCount);
 
   const report = {
     concurrentParticipants: participantCount,
