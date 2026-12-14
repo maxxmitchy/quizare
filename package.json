@@ -22,7 +22,8 @@
     "smoke:production": "bash scripts/production-smoke.sh",
     "test:recovery-drill": "bash scripts/recovery-drill.sh",
     "ops:inspect-production": "bash scripts/inspect-production-ops.sh",
-    "acceptance:sweep": "bash scripts/acceptance-sweep.sh"
+    "acceptance:sweep": "bash scripts/acceptance-sweep.sh",
+    "test:storage-rules": "firebase emulators:exec --project demo-quizare --only storage \"tsx --test tests/storage.rules.emulator.test.ts\""
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
