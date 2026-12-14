@@ -117,7 +117,7 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       .limit(fairPlayPageSize + 1);
     const [resultPageSnapshot, totalResultsAggregate, unresolvedResultsAggregate,
       eligibleAttemptsAggregate, activeAttemptsAggregate, fairPlayPageSnapshot,
-      fairPlayCasesAggregate, rewardClaim, jobSnapshot] = await Promise.all([
+      fairPlayCasesAggregate, rewardClaim, rewardCandidates, jobSnapshot] = await Promise.all([
       (async () => {
         let query = resultsQuery;
         if (resultCursor) query = query.startAfter(resultCursor);
@@ -136,6 +136,17 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       })(),
       adminDb.collection("fairplay_cases").where("quizId", "==", snapshot.id).count().get(),
       rewardClaimRef.get(),
+      quiz.challengeType === "REWARD"
+        ? collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+            let query = rewardClaimRef.collection("candidates").orderBy("acceptedOrdinal").limit(FINALIZATION_STAGE_PAGE_SIZE);
+            if (cursor) query = query.startAfter(cursor);
+            const page = await query.get();
+            return {
+              items: page.docs,
+              nextCursor: page.size === FINALIZATION_STAGE_PAGE_SIZE ? page.docs[page.docs.length - 1] ?? null : null,
+            };
+          })
+        : Promise.resolve([] as FirebaseFirestore.QueryDocumentSnapshot[]),
       adminDb.collection("result_finalization_jobs").doc(snapshot.id).get(),
     ]);
     const totalResultsCount = totalResultsAggregate.data().count;
@@ -150,6 +161,12 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     const nextFairPlayCursor = fairPlayPageHasMore ? fairPlayPageDocs[fairPlayPageDocs.length - 1]?.id ?? null : null;
     const finalizationInProgress = ["PREPARING", "READY", "PROCESSING"].includes(String(jobSnapshot.data()?.status ?? ""));
     const tieRule = quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME";
+    const rewardClaimData = rewardClaim.exists ? rewardClaim.data() : null;
+    const provisionalWinnerAttemptId = String(rewardClaimData?.provisionalWinnerAttemptId ?? "");
+    const provisionalFairPlaySnapshot = provisionalWinnerAttemptId
+      ? await adminDb.collection("fairplay_cases").doc(`fp_${provisionalWinnerAttemptId}`).get()
+      : null;
+    const provisionalFairPlay = provisionalFairPlaySnapshot?.exists ? provisionalFairPlaySnapshot.data() : null;
     return res.json({
       quiz: { id: snapshot.id, title: quiz.title, status: quiz.status, questionCount: quiz.questionCount, currency: quiz.currency, tieBreakerRule: tieRule },
       activeAttemptsCount: activeAttemptsAggregate.data().count,
@@ -161,13 +178,23 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       fairPlayCases: fairPlayPageDocs.map((item) => ({ ...item.data(), id: item.id })),
       fairPlayCasesCount,
       nextFairPlayCursor,
-      rewardClaim: rewardClaim.exists ? rewardClaim.data() : null,
+      rewardClaim: rewardClaimData,
       rewardReviewReady: quiz.challengeType === "REWARD"
         && Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0) >= Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0),
       rewardScoringProgress: {
         accepted: Number(quiz.rewardChallenge?.acceptedSubmissionCount ?? 0),
         scored: Number(quiz.rewardChallenge?.scoredSubmissionCount ?? 0),
       },
+      rewardCandidates: rewardCandidates.map((item) => ({
+        ...item.data(),
+        id: item.id,
+        ...(item.id === provisionalWinnerAttemptId && provisionalFairPlay ? { fairPlayCase: {
+          status: String(provisionalFairPlay.status ?? ""),
+          riskScore: Number(provisionalFairPlay.riskScore ?? 0),
+          signals: Array.isArray(provisionalFairPlay.signals) ? provisionalFairPlay.signals : [],
+          appealNote: typeof provisionalFairPlay.appealNote === "string" ? provisionalFairPlay.appealNote : "",
+        } } : {}),
+      })),
       missingResultsCount,
       reviewCapacityExceeded: false,
       finalizationInProgress,
