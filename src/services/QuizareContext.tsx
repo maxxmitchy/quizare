@@ -470,25 +470,28 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const finalizedQuizIds = [...new Set(safeResults.filter((item) => item?.finalized && typeof item.quizId === 'string').map((item) => item.quizId))];
       const boards = await Promise.all(finalizedQuizIds.map(async (quizId) => ({
         quizId,
-        board: await fetchVerifiedLeaderboard(quizId),
+        // The leaderboard API supplies the authenticated member's own row
+        // separately. Use it instead of downloading the first public page:
+        // members outside the top 50 must still see their verified result.
+        myEntry: (await fetchVerifiedLeaderboard(quizId)).myEntry,
       })));
       if (!active) return;
       setLeaderboardsByQuiz((previous) => {
         const next = { ...previous };
-        for (const { quizId, board } of boards) {
-          next[quizId] = (Array.isArray(board?.leaderboard) ? board.leaderboard : []).map((entry) => ({
-            rank: entry.rank,
-            userId: entry.userId,
-            userName: entry.userName,
-            handle: entry.handle,
-            score: entry.score,
-            correctCount: entry.correctCount,
-            totalQuestions: entry.totalQuestions,
-            totalResponseMs: entry.totalResponseMs,
-            completedAtMs: entry.completedAtMs,
-            completionStatus: entry.completionStatus as LeaderboardEntry['completionStatus'],
-            prizeAllocationMinor: entry.prizeAllocationMinor,
-          }));
+        for (const { quizId, myEntry } of boards) {
+          next[quizId] = myEntry ? [{
+            rank: myEntry.rank,
+            userId: myEntry.userId,
+            userName: myEntry.userName,
+            handle: myEntry.handle,
+            score: myEntry.score,
+            correctCount: myEntry.correctCount,
+            totalQuestions: myEntry.totalQuestions,
+            totalResponseMs: myEntry.totalResponseMs,
+            completedAtMs: myEntry.completedAtMs,
+            completionStatus: myEntry.completionStatus as LeaderboardEntry['completionStatus'],
+            prizeAllocationMinor: myEntry.prizeAllocationMinor,
+          }] : [];
         }
         return next;
       });
