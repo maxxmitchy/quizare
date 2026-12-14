@@ -49,7 +49,7 @@ const encodedKey = (key: string) => key.split("/").map(encode).join("/");
 const timestamp = (date: Date) => date.toISOString().replace(/[:-]|\.\d{3}/g, "");
 const canonicalQuery = (entries: Array<[string, string]>) => entries
   .map(([key, value]) => [encode(key), encode(value)] as const)
-  .sort(([aKey, aValue], [bKey, bValue]) => aKey.localeCompare(bKey) || aValue.localeCompare(bValue))
+  .sort(([aKey, aValue], [bKey, bValue]) => aKey < bKey ? -1 : aKey > bKey ? 1 : aValue < bValue ? -1 : aValue > bValue ? 1 : 0)
   .map(([key, value]) => key + "=" + value)
   .join("&");
 
@@ -67,8 +67,12 @@ export function buildLearnAssetKey(uid: string, assetId: string): string {
   return "learn-assets/" + uid + "/" + assetId;
 }
 
+function assertLearnAssetKey(key: string): void {
+  if (!/^learn-assets\/[A-Za-z0-9_-]{1,128}\/[a-f0-9-]{36}$/i.test(key)) throw new Error("Invalid Learn asset key.");
+}
+
 export function getR2PublicUrl(key: string, config: Pick<R2Config, "publicBaseUrl">): string {
-  if (!key.startsWith("learn-assets/") || key.split("/").length !== 3) throw new Error("Invalid Learn asset key.");
+  assertLearnAssetKey(key);
   return config.publicBaseUrl + "/" + encodedKey(key);
 }
 
@@ -78,6 +82,7 @@ export function createR2PresignedUrl(
   config: R2Config,
   options: { contentType?: string; expiresIn?: number; now?: Date } = {},
 ): { url: string; headers: Record<string, string> } {
+  assertLearnAssetKey(key);
   const now = options.now ?? new Date();
   const dateTime = timestamp(now);
   const date = dateTime.slice(0, 8);
