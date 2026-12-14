@@ -11,7 +11,6 @@ const VALID_ENV = {
   VITE_FIREBASE_API_KEY: 'test-public-firebase-web-key',
   VITE_FIREBASE_AUTH_DOMAIN: 'quizare-prod.firebaseapp.com',
   VITE_FIREBASE_PROJECT_ID: 'quizare-prod',
-  VITE_FIREBASE_STORAGE_BUCKET: 'quizare-prod.firebasestorage.app',
   VITE_FIREBASE_APP_ID: '1:162299343645:web:87cc35ce224ba15c1c67f4',
   VITE_QUIZARE_API_URL: 'https://quizare-api.example.run.app/',
 };
@@ -22,7 +21,6 @@ test('parses valid Firebase client environment variables and defaults database t
     apiKey: 'test-public-firebase-web-key',
     authDomain: 'quizare-prod.firebaseapp.com',
     projectId: 'quizare-prod',
-    storageBucket: 'quizare-prod.firebasestorage.app',
     appId: '1:162299343645:web:87cc35ce224ba15c1c67f4',
   });
   assert.equal(result.firestoreDatabaseId, '(default)');
@@ -85,8 +83,7 @@ test('allows the demo project only with the explicit non-production E2E flag', (
     VITE_QUIZARE_E2E: 'true',
     VITE_FIREBASE_AUTH_DOMAIN: 'demo-quizare.firebaseapp.com',
     VITE_FIREBASE_PROJECT_ID: 'demo-quizare',
-    VITE_FIREBASE_STORAGE_BUCKET: 'demo-quizare.appspot.com',
-    MODE: 'development',
+      MODE: 'development',
   });
   assert.equal(result.firebaseConfig.projectId, 'demo-quizare');
   assert.equal(result.useEmulators, true);
@@ -98,7 +95,6 @@ test('allows a dedicated non-production Firebase project only in an explicit sta
     VITE_QUIZARE_ENV: 'staging',
     VITE_FIREBASE_AUTH_DOMAIN: 'quizare-staging.firebaseapp.com',
     VITE_FIREBASE_PROJECT_ID: 'quizare-staging',
-    VITE_FIREBASE_STORAGE_BUCKET: 'quizare-staging.firebasestorage.app',
     MODE: 'staging',
   };
   assert.equal(getValidatedFirebaseClientConfig(stagingEnv).firebaseConfig.projectId, 'quizare-staging');
@@ -134,7 +130,6 @@ test('rejects E2E emulator configuration in production mode', () => {
       VITE_QUIZARE_E2E: 'true',
       VITE_FIREBASE_AUTH_DOMAIN: 'demo-quizare.firebaseapp.com',
       VITE_FIREBASE_PROJECT_ID: 'demo-quizare',
-      VITE_FIREBASE_STORAGE_BUCKET: 'demo-quizare.appspot.com',
       MODE: 'production',
     }),
     /cannot be enabled in a production or staging build/
