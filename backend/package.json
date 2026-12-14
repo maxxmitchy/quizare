@@ -20,7 +20,7 @@
     "seed:master-question-taxonomy": "tsx scripts/seed-master-question-taxonomy.ts",
     "import:master-question-starter": "tsx scripts/import-master-question-starter-batch.ts",
     "bootstrap:master-question-library": "tsx scripts/seed-master-question-taxonomy.ts --apply && tsx scripts/import-master-question-starter-batch.ts --stage",
-    "r2:smoke": "tsx scripts/r2-smoke-test.ts"
+    "r2:smoke": "tsx src/scripts/r2-smoke-test.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",
