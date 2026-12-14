@@ -24,7 +24,7 @@ async function tokenFor(email: string, password: string) {
   return data.idToken;
 }
 async function actor(admin: boolean): Promise<Actor> {
-  const email = (admin ? "learn_admin_" : "learn_member_") + suffix + "@example.test";
+  const email = (admin ? "learn_admin_" : "learn_member_") + suffix + "_" + randomUUID().replace(/-/g, "").slice(0, 12) + "@example.test";
   const password = randomUUID() + "Aa9!";
   const user = await adminAuth.createUser({ email, password, emailVerified: true });
   uidList.push(user.uid);
