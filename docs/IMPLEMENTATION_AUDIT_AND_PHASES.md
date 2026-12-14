@@ -1,7 +1,7 @@
 # QUIZARE — Full Product Audit & Structured Implementation Plan
 
 **Status:** Active source of truth for implementation  
-**Audit baseline:** `main` — `2414144c7cadba5d3430ade015836cb6f131dee5`  
+**Audit baseline:** `main` — `6b1d841c64a86ca693d688f32b2717d15e5b650d`  
 **Audit date:** 14 December 2026  
 **Scope:** All tracked product functionality, frontend UI/UX, trusted API, domain logic, Firebase data/security, tests, performance, deployment and operations.
 
@@ -474,7 +474,7 @@ Every scheduled CI-watch run is an implementation cycle, not a status-only repor
 
 ## 8. Immediate starting point
 
-Start **Phase 7 — Question Bank and Master Question Library**. Preserve protected answer keys, source/provenance, immutable question versions, duplicate review and auditable imports. The three known Phase 5 role-acceptance Playwright failures remain deferred by owner instruction; retain their assertions and revisit them separately. Mobile visual review of Learn remains in Phase 10.
+Finish Phase 6 activation: create the Cloudflare R2 bucket, configure its public custom domain and CORS policy, add the five server-side `R2_*` settings to the API runtime, then run an authenticated live upload/read/delete smoke test. Do not initialize Firebase Storage. Once the R2 smoke test passes, proceed to **Phase 7 — Question Bank and Master Question Library**. The three known Phase 5 role-acceptance Playwright failures remain deferred by owner instruction; retain their assertions and revisit them separately.
 
 The next phases should be driven by verified defects and measured user impact, not by a desire to rewrite working screens or exhaustively refactor files without a product benefit.
 
@@ -486,13 +486,14 @@ Update this document as work proceeds:
 
 | Field | Value |
 |---|---|
-| Current implementation phase | Phase 7 — Question Bank and Master Question Library (next) |
-| Current baseline SHA | `2414144c7cadba5d3430ade015836cb6f131dee5` |
-| Latest Quality Gate | Passed — run `49345104477` on `2414144` |
-| Latest CI | Non-browser checks passed; browser suite is the deferred Phase 5 exception — run `49345104324` on `2414144` |
+| Current implementation phase | Phase 6 — Cloudflare R2 activation |
+| Current baseline SHA | `6b1d841c64a86ca693d688f32b2717d15e5b650d` |
+| Latest Quality Gate | Passed — run `49348002935` on `6b1d841` |
+| Latest full CI | Run `49348002910` pending at last check; browser role-acceptance regressions remain explicitly deferred |
 | Current deferred issue | Three viewport failures in the creator/reviewer/participant role-acceptance journey; stale challenge-detail state after fixture status mutation. Tests retained unchanged. |
 | Visual audit | Not yet completed; Learn mobile visual review remains in Phase 10 |
 | Load/capacity audit | Source risks identified; measurements outstanding |
 | Production indexes | Deployed to `quizare-prod` on 14 December 2026 (owner-confirmed) |
-| Production Storage rules | Emulator-tested and committed; production deployment pending |
-| Production readiness | NO-GO pending live runtime and operational evidence |
+| Firebase Storage | Removed from app config, SDK initialization, emulator setup, rules and CI |
+| Cloudflare R2 | Code and tests committed; bucket, public custom domain, CORS, server credentials and live smoke test pending |
+| Production readiness | NO-GO pending R2 activation and live runtime/operational evidence |
