@@ -94,6 +94,20 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   const publishedCourse = await request(app).post("/v1/admin/learn/courses/" + courseId + "/publish").set(headers(owner)).send({});
   assert.equal(publishedCourse.status, 200);
 
+  // Published learning content is public and read-only. Anonymous visitors
+  // can prepare for a challenge, but cannot create or change learner progress.
+  const publicCatalog = await request(app).get("/v1/learn/catalog");
+  assert.equal(publicCatalog.status, 200);
+  assert.ok(publicCatalog.body.courses.some((item: { id: string }) => item.id === courseId));
+  const publicCourse = await request(app).get("/v1/learn/courses/" + courseId);
+  assert.equal(publicCourse.status, 200);
+  assert.equal(publicCourse.body.modules[0].lessons[0].progress, "not_started");
+  const publicLesson = await request(app).get("/v1/learn/lessons/" + destinationId);
+  assert.equal(publicLesson.status, 200);
+  assert.equal(publicLesson.body.lesson.progress, "not_started");
+  const anonymousProgressWrite = await request(app).post("/v1/learn/lessons/" + destinationId + "/start").send({});
+  assert.equal(anonymousProgressWrite.status, 401);
+
   // A malformed per-user progress document must not break the entire linked
   // course catalogue or prevent the quiz detail page from rendering.
   await adminDb.collection("learn_content_progress").doc(learner.uid + "_" + destinationId).set({
