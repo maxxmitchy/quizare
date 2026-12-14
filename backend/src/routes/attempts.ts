@@ -518,8 +518,13 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
     const uid = req.firebaseUser!.uid;
     const attemptRef = attemptRefFor(String(req.params.attemptId ?? ""));
     const selectedOptionIndex = req.body?.selectedOptionIndex;
+    const expectedQuestionId = typeof req.body?.questionId === "string" ? req.body.questionId : "";
+    const expectedQuestionIndex = req.body?.questionIndex;
     if (!Number.isInteger(selectedOptionIndex) || selectedOptionIndex < -1 || selectedOptionIndex > 5) {
       return fail(res, 400, "INVALID_ANSWER", "Select one of the available options or submit a timed-out answer.");
+    }
+    if (!expectedQuestionId || !Number.isInteger(expectedQuestionIndex) || expectedQuestionIndex < 0) {
+      return fail(res, 400, "QUESTION_CONTEXT_REQUIRED", "Reload the active question before submitting your answer.");
     }
 
     const result = await adminDb.runTransaction(async (tx) => {
@@ -528,16 +533,36 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
         throw Object.assign(new Error("Competition attempt not found."), { status: 404, code: "ATTEMPT_NOT_FOUND" });
       }
       const attempt = attemptSnapshot.data()!;
-      if (attempt.status !== "IN_PROGRESS") throw Object.assign(new Error("This competition attempt is already closed."), { status: 409, code: "ATTEMPT_CLOSED" });
       const order = Array.isArray(attempt.questionOrder) ? attempt.questionOrder as string[] : [];
+      if (order[expectedQuestionIndex] !== expectedQuestionId) {
+        throw Object.assign(new Error("This question does not belong to the active attempt sequence."), { status: 409, code: "STALE_QUESTION" });
+      }
       const index = Number(attempt.currentQuestionIndex ?? 0);
+      const answerRef = adminDb.collection(attempt.isAdminPreview === true ? "quiz_preview_answers" : "quiz_answers").doc(answerDocumentId(attemptRef.id, expectedQuestionId));
+      const existingAnswer = await tx.get(answerRef);
+      if (expectedQuestionIndex < index && existingAnswer.exists) {
+        const saved = existingAnswer.data()!;
+        if (Number(saved.selectedOptionIndex) !== selectedOptionIndex) {
+          throw Object.assign(new Error("A different answer has already been recorded for this question."), { status: 409, code: "ANSWER_ALREADY_RECORDED" });
+        }
+        return {
+          accepted: true,
+          duplicate: true,
+          nextQuestionIndex: index,
+          complete: attempt.status === "SUBMITTED",
+          responseMs: Number(saved.responseMs ?? 0),
+        };
+      }
+      if (attempt.status !== "IN_PROGRESS") throw Object.assign(new Error("This competition attempt is already closed."), { status: 409, code: "ATTEMPT_CLOSED" });
+      if (expectedQuestionIndex !== index) {
+        throw Object.assign(new Error("The active question has changed. Reload before answering."), { status: 409, code: "STALE_QUESTION" });
+      }
       const questionId = order[index];
       if (!questionId) throw Object.assign(new Error("There are no unanswered questions remaining."), { status: 409, code: "NO_ACTIVE_QUESTION" });
 
       const quizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
       const questionRef = quizRef.collection("questions").doc(questionId);
-      const answerRef = adminDb.collection(attempt.isAdminPreview === true ? "quiz_preview_answers" : "quiz_answers").doc(answerDocumentId(attemptRef.id, questionId));
-      const [quizSnapshot, questionSnapshot, answerSnapshot] = await Promise.all([tx.get(quizRef), tx.get(questionRef), tx.get(answerRef)]);
+      const [quizSnapshot, questionSnapshot] = await Promise.all([tx.get(quizRef), tx.get(questionRef)]);
       const quizEndsAtMs = Number(attempt.quizEndsAtMs);
       const nowMs = Date.now();
       if (Number.isFinite(quizEndsAtMs) && nowMs >= quizEndsAtMs) {
@@ -556,7 +581,7 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
         nowMs: Date.now(),
       })) throw Object.assign(new Error("This Reward Challenge has closed and no longer accepts answers."), { status: 409, code: "REWARD_CHALLENGE_CLOSED" });
       if (!questionSnapshot.exists) throw Object.assign(new Error("The active question is unavailable."), { status: 409, code: "QUESTION_UNAVAILABLE" });
-      if (answerSnapshot.exists) throw Object.assign(new Error("An answer has already been recorded for this question."), { status: 409, code: "ANSWER_ALREADY_RECORDED" });
+      if (existingAnswer.exists) throw Object.assign(new Error("An answer has already been recorded for this question."), { status: 409, code: "ANSWER_ALREADY_RECORDED" });
 
       const question = questionSnapshot.data()!;
       const options = Array.isArray(question.options) ? question.options : [];

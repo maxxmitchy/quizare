@@ -229,15 +229,21 @@ export async function fetchAttemptQuestion(attemptId: string): Promise<{
   return apiRequest(`/v1/attempts/${encodeURIComponent(attemptId)}/question`);
 }
 
-export async function submitAttemptAnswer(attemptId: string, selectedOptionIndex: number): Promise<{
+export async function submitAttemptAnswer(
+  attemptId: string,
+  selectedOptionIndex: number,
+  questionId: string,
+  questionIndex: number,
+): Promise<{
   accepted: boolean;
+  duplicate?: boolean;
   nextQuestionIndex: number;
   complete: boolean;
   message: string;
 }> {
   return apiRequest(`/v1/attempts/${encodeURIComponent(attemptId)}/answer`, {
     method: "POST",
-    body: JSON.stringify({ selectedOptionIndex }),
+    body: JSON.stringify({ selectedOptionIndex, questionId, questionIndex }),
   });
 }
 

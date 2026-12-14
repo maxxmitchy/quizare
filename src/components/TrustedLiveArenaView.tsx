@@ -92,7 +92,7 @@ export const TrustedLiveArenaView: React.FC = () => {
   const questionRequestVersionRef = useRef(0);
   if (!previewSessionIdRef.current) previewSessionIdRef.current = getPreviewSessionId(quiz?.id ?? "unknown");
 
-  const loadQuestion = useCallback(async (id: string) => {
+  const loadQuestion = useCallback(async (id: string, preview = isAdminPreview) => {
     const requestVersion = ++questionRequestVersionRef.current;
     const requestStartedAtMs = Date.now();
     const response = await fetchAttemptQuestion(id);
@@ -100,7 +100,7 @@ export const TrustedLiveArenaView: React.FC = () => {
     if (requestVersion !== questionRequestVersionRef.current) return;
     if (response.complete) {
       if (typeof response.quizEndsAtMs === "number") setQuizEndsAtMs(response.quizEndsAtMs);
-      if (response.status === "SUBMITTED" && !isAdminPreview) await finalizeAttemptResult(id);
+      if (response.status === "SUBMITTED" && !preview) await finalizeAttemptResult(id);
       if (requestVersion !== questionRequestVersionRef.current) return;
       setPhase(response.status === "EXPIRED" ? "expired" : "complete");
       return;
@@ -117,7 +117,7 @@ export const TrustedLiveArenaView: React.FC = () => {
     setError(null);
     submittingRef.current = false;
     setPhase("active");
-  }, []);
+  }, [isAdminPreview]);
 
   useEffect(() => {
     questionRequestVersionRef.current += 1;
@@ -157,7 +157,7 @@ export const TrustedLiveArenaView: React.FC = () => {
       } else if (started.status === "EXPIRED") {
         setPhase("expired");
       } else {
-        await loadQuestion(started.attemptId);
+        await loadQuestion(started.attemptId, started.isAdminPreview === true);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to enter this challenge.");
@@ -175,7 +175,7 @@ export const TrustedLiveArenaView: React.FC = () => {
     setPhase("submitting");
     setError(null);
     try {
-      const response = await submitAttemptAnswer(attemptId, choice);
+      const response = await submitAttemptAnswer(attemptId, choice, question!.id, question!.questionIndex);
       await waitForAnswerReveal(selectedAtMs);
       if (response.complete) {
         setPhase("complete");

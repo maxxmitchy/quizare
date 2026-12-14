@@ -439,9 +439,18 @@ test('creator and reviewer complete publishing while platform moderation remains
       .where('quizId', '==', quizIdHolder.value).where('userId', '==', participant.uid).get();
     expect(activeAttempt.size).toBe(1);
     const activeAttemptId = activeAttempt.docs[0].id;
-    const firstQuestionPrompt = await participantSession.page.getByRole('heading', {
+    const originalQuestionStartedAtMs = activeAttempt.docs[0].data().questionStartedAtMs;
+    const firstQuestionHeading = participantSession.page.getByRole('heading', {
       name: /Which option is the updated verified answer for this role acceptance journey\?|Which question verifies automatic timeout handling\?/,
-    }).innerText();
+    });
+    await participantSession.page.reload();
+    await expect(participantSession.page.getByTestId('trusted-live-arena-start-gate')).toBeVisible({ timeout: 20_000 });
+    await participantSession.page.getByRole('button', { name: 'Start challenge', exact: true }).click();
+    await expect(firstQuestionHeading).toBeVisible({ timeout: 20_000 });
+    const resumedAttempt = await db.collection('quiz_attempts').doc(activeAttemptId).get();
+    expect(resumedAttempt.data()?.questionStartedAtMs).toBe(originalQuestionStartedAtMs);
+    expect(resumedAttempt.data()?.currentQuestionIndex).toBe(0);
+    const firstQuestionPrompt = await firstQuestionHeading.innerText();
     // The trusted API randomizes question order. Answer the first question
     // correctly, whichever fixture appears first, then let the other question
     // time out. This preserves both scoring and timeout coverage without
@@ -455,6 +464,16 @@ test('creator and reviewer complete publishing while platform moderation remains
     const firstQuestionCorrectOptionIndex = firstQuestionIsTimeoutFixture ? 2 : 1;
     const correctAnswerButton = participantSession.page.getByRole('button', { name: firstQuestionCorrectOption, exact: true });
     await expect(correctAnswerButton).toHaveAccessibleName(firstQuestionCorrectOption);
+    // Force a real transport failure while the answer is being submitted.
+    // The server timer must continue, and reconnect must restore the same
+    // unanswered question rather than advancing or resetting the timer.
+    await participantSession.page.context().setOffline(true);
+    await expect(participantSession.page.getByText(/Your device is offline/i)).toBeVisible();
+    await correctAnswerButton.click();
+    await expect(participantSession.page.getByRole('heading', { name: 'Unable to continue' })).toBeVisible({ timeout: 15_000 });
+    await participantSession.page.context().setOffline(false);
+    await expect(correctAnswerButton).toBeEnabled({ timeout: 15_000 });
+    await expect(firstQuestionHeading).toBeVisible();
     await correctAnswerButton.click();
 
     // Record the three authenticated focus-loss signals while the second

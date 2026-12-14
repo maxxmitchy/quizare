@@ -137,6 +137,7 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const participant = await createActor("lifecycle_participant");
   const secondParticipant = await createActor("lifecycle_second_participant");
   const thirdParticipant = await createActor("lifecycle_third_participant");
+  const deadlineParticipant = await createActor("lifecycle_deadline_participant");
 
   categoryId = `cat_lifecycle_${suffix}`;
   await adminDb.collection("categories").doc(categoryId).set({
@@ -364,7 +365,7 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const secondQuestion = await request(app).get(`/v1/attempts/${secondAttemptId}/question`).set(auth(secondParticipant));
   assert.equal(secondQuestion.status, 200);
   const secondAnswer = await request(app).post(`/v1/attempts/${secondAttemptId}/answer`)
-    .set(auth(secondParticipant)).send({ selectedOptionIndex: 1 });
+    .set(auth(secondParticipant)).send({ selectedOptionIndex: 1, questionId: secondQuestion.body.question.id, questionIndex: secondQuestion.body.question.questionIndex });
   assert.equal(secondAnswer.status, 200, JSON.stringify(secondAnswer.body));
   assert.equal(secondAnswer.body.complete, true);
 
@@ -374,7 +375,7 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const thirdQuestion = await request(app).get(`/v1/attempts/${thirdAttemptId}/question`).set(auth(thirdParticipant));
   assert.equal(thirdQuestion.status, 200);
   const prematureTimeout = await request(app).post(`/v1/attempts/${thirdAttemptId}/answer`)
-    .set(auth(thirdParticipant)).send({ selectedOptionIndex: -1 });
+    .set(auth(thirdParticipant)).send({ selectedOptionIndex: -1, questionId: thirdQuestion.body.question.id, questionIndex: thirdQuestion.body.question.questionIndex });
   assert.equal(prematureTimeout.status, 409);
   assert.equal(prematureTimeout.body.error.code, "QUESTION_TIME_REMAINING");
   // Advance the persisted server-side timer using the actual expiry returned
@@ -404,12 +405,39 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(earlyResult.body.error.code, "RESULTS_NOT_PUBLISHED");
 
   const answer = await request(app).post(`/v1/attempts/${attemptId}/answer`)
-    .set(auth(participant)).send({ selectedOptionIndex: 1 });
+    .set(auth(participant)).send({ selectedOptionIndex: 1, questionId: questionResponse.body.question.id, questionIndex: questionResponse.body.question.questionIndex });
   assert.equal(answer.status, 200, JSON.stringify(answer.body));
   assert.equal(answer.body.complete, true);
+  const duplicateAnswer = await request(app).post(`/v1/attempts/${attemptId}/answer`)
+    .set(auth(participant)).send({
+      selectedOptionIndex: 1,
+      questionId: questionResponse.body.question.id,
+      questionIndex: questionResponse.body.question.questionIndex,
+    });
+  assert.equal(duplicateAnswer.status, 200, JSON.stringify(duplicateAnswer.body));
+  assert.equal(duplicateAnswer.body.duplicate, true);
+  assert.equal(duplicateAnswer.body.complete, true);
+  const conflictingDuplicate = await request(app).post(`/v1/attempts/${attemptId}/answer`)
+    .set(auth(participant)).send({
+      selectedOptionIndex: 0,
+      questionId: questionResponse.body.question.id,
+      questionIndex: questionResponse.body.question.questionIndex,
+    });
+  assert.equal(conflictingDuplicate.status, 409);
+  assert.equal(conflictingDuplicate.body.error.code, "ANSWER_ALREADY_RECORDED");
+  const savedAnswerCount = await adminDb.collection("quiz_answers").where("attemptId", "==", attemptId).get();
+  assert.equal(savedAnswerCount.size, 1);
   const savedResult = (await adminDb.collection("quiz_results").doc(attemptId).get()).data();
   assert.equal(savedResult?.score, 10);
   assert.equal(savedResult?.completionStatus, "PENDING_VERIFICATION");
+
+  const deadlineRegistration = await request(app).post(`/v1/quizzes/${quizId}/register`).set(auth(deadlineParticipant)).send({});
+  assert.equal(deadlineRegistration.status, 201);
+  const deadlineStarted = await request(app).post(`/v1/attempts/quizzes/${quizId}/start`).set(auth(deadlineParticipant)).send({});
+  assert.equal(deadlineStarted.status, 201, JSON.stringify(deadlineStarted.body));
+  const deadlineAttemptId = deadlineStarted.body.attemptId as string;
+  const deadlineQuestion = await request(app).get(`/v1/attempts/${deadlineAttemptId}/question`).set(auth(deadlineParticipant));
+  assert.equal(deadlineQuestion.status, 200);
 
   const participantCannotClose = await request(app).post(`/v1/results/quizzes/${quizId}/close`).set(auth(participant)).send({});
   assert.equal(participantCannotClose.status, 403);
@@ -417,6 +445,20 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const closed = await request(app).post(`/v1/results/quizzes/${quizId}/close`).set(auth(moderator)).send({});
   assert.equal(closed.status, 200, JSON.stringify(closed.body));
   assert.equal(closed.body.status, "COMPLETED");
+
+  // The fixed overall deadline is authoritative even if the question timer
+  // still has time remaining and the competition has already closed.
+  await adminDb.collection("quiz_attempts").doc(deadlineAttemptId).update({ quizEndsAtMs: Date.now() - 1 });
+  const afterDeadlineAnswer = await request(app).post(`/v1/attempts/${deadlineAttemptId}/answer`)
+    .set(auth(deadlineParticipant)).send({
+      selectedOptionIndex: 0,
+      questionId: deadlineQuestion.body.question.id,
+      questionIndex: deadlineQuestion.body.question.questionIndex,
+    });
+  assert.equal(afterDeadlineAnswer.status, 409);
+  assert.equal(afterDeadlineAnswer.body.error.code, "QUIZ_TIME_EXPIRED");
+  assert.equal((await adminDb.collection("quiz_attempts").doc(deadlineAttemptId).get()).data()?.status, "EXPIRED");
+  assert.equal((await adminDb.collection("quiz_answers").where("attemptId", "==", deadlineAttemptId).get()).size, 0);
 
   // Exercise a controlled orphan-result repair using only original answers and
   // protected answer keys. Preview must not mutate the attempt; applying the same
