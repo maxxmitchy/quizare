@@ -764,7 +764,7 @@ test("result review, resumable finalization and leaderboard pagination support m
       const result = {
         attemptId: attemptRef.id,
         quizId: scaledQuizId,
-        userId: moderator.uid,
+        userId: index === 225 ? moderator.uid : `scale_user_${index}`,
         userName: `Scale Participant ${index + 1}`,
         handle: `scale_${index + 1}`,
         score,
