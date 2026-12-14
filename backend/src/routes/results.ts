@@ -1012,6 +1012,16 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
       const standingsByAttempt = new Map(standings.map((item) => [item.attemptId, item]));
       const disqualifiedCount = candidates.length - standings.length;
 
+      // A summary document is created atomically with RESULTS_FINALIZED. If
+      // one exists while the challenge is still COMPLETED, treat it as legacy
+      // state requiring reconciliation; never delete its existing entries.
+      const existingLeaderboardSummary = await leaderboardRef.get();
+      if (existingLeaderboardSummary.exists) {
+        const message = "A leaderboard summary already exists while the challenge is not finalized. Reconcile the legacy board before retrying.";
+        await blockPreparation("LEADERBOARD_SUMMARY_ALREADY_EXISTS", message);
+        return fail(res, 409, "LEADERBOARD_SUMMARY_ALREADY_EXISTS", message);
+      }
+
       const stagingCollection = jobRef.collection("entries");
       const oldStageDocs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
         let query = stagingCollection.orderBy(FieldPath.documentId()).limit(FINALIZATION_STAGE_PAGE_SIZE);
