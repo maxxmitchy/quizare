@@ -1981,7 +1981,7 @@ test("Reward Challenge disputes enforce participant access, independent decision
   // Seed enough dispute records to verify exact keyset page boundaries and
   // ensure the final page does not advertise a phantom continuation.
   const seededDisputes = adminDb.batch();
-  for (let index = 1; index <= 101; index += 1) {
+  for (let index = 1; index <= 100; index += 1) {
     const seededId = `dispute_${String(index).padStart(48, "0")}`;
     seededDisputes.set(adminDb.collection("reward_disputes").doc(seededId), {
       id: seededId, quizId, type: "PAYOUT", status: "OPEN",
