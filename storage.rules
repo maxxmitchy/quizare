@@ -2,7 +2,7 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     function isAdmin() {
-      return request.auth != null && (
+      return request.auth != null && request.auth.token.email_verified == true && (
         request.auth.token.admin == true ||
         (request.auth.token.roles is list && request.auth.token.roles.hasAny(['ADMIN']))
       );
@@ -17,9 +17,13 @@ service firebase.storage {
         && assetId.matches('^[A-Fa-f0-9-]{36}$')
         && request.resource.size > 0
         && request.resource.size <= 10 * 1024 * 1024
-        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)')
+        && request.resource.metadata.assetId == assetId
+        && request.resource.metadata.uploadedBy == request.auth.uid;
       allow update: if false;
-      allow delete: if isAdmin() && request.auth.uid == uid;
+      allow delete: if isAdmin() && request.auth.uid == uid
+        && resource.metadata.assetId == assetId
+        && resource.metadata.uploadedBy == request.auth.uid;
     }
 
     // All other objects remain private and immutable from client SDKs.
