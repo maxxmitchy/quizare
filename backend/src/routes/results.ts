@@ -1147,9 +1147,13 @@ resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
     const hasMore = page.size > pageSize;
     const visibleDocs = hasMore ? page.docs.slice(0, pageSize) : page.docs;
     const legacyEntries = Array.isArray(summary.entries) ? summary.entries as Record<string, unknown>[] : null;
-    const useLegacyEntries = page.empty && cursorRank === null && Boolean(legacyEntries?.length);
+    // Older finalized boards stored standings on the parent document rather
+    // than in the entries subcollection. Keep that representation pageable:
+    // each subsequent request must advance from the caller's rank cursor.
+    const useLegacyEntries = page.empty && Boolean(legacyEntries?.length);
     const legacyPage = useLegacyEntries
       ? [...legacyEntries!]
+          .filter((entry) => Number(entry.rank ?? 0) > (cursorRank ?? 0))
           .sort((a, b) => Number(a.rank ?? 0) - Number(b.rank ?? 0))
           .slice(0, pageSize + 1)
       : [];

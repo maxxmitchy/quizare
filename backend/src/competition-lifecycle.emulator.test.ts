@@ -873,3 +873,58 @@ test("result review, resumable finalization and leaderboard pagination support m
   assert.equal(allEntries.length, participantCount);
   assert.deepEqual(allEntries.map((item: { rank: number }) => item.rank), Array.from({ length: participantCount }, (_, index) => index + 1));
 });
+
+
+test("legacy embedded leaderboards remain pageable beyond the first 100 standings", async () => {
+  const moderator = await createActor("legacy_board_scale_moderator", ["MODERATOR"]);
+  const legacyQuizId = `legacy_board_scale_${suffix}`;
+  scaleQuizIds.push(legacyQuizId);
+  const participantCount = 251;
+  const entries = Array.from({ length: participantCount }, (_, index) => ({
+    userId: index === 150 ? moderator.uid : `legacy_board_user_${index + 1}_${suffix}`,
+    userName: `Legacy Participant ${index + 1}`,
+    handle: `legacy_${index + 1}`,
+    score: participantCount - index,
+    rank: index + 1,
+  }));
+
+  await adminDb.collection("quizzes").doc(legacyQuizId).set({
+    id: legacyQuizId,
+    title: "Legacy embedded leaderboard pagination",
+    status: "RESULTS_FINALIZED",
+    visibility: "PUBLIC",
+    currency: "NGN",
+  });
+  await adminDb.collection("leaderboards").doc(legacyQuizId).set({
+    quizId: legacyQuizId,
+    status: "FINALIZED",
+    participantCount,
+    entries,
+  });
+
+  const collected: Array<{ rank: number; userId: string }> = [];
+  let cursor: string | null = null;
+  const expectedPageSizes = [100, 100, 51];
+  for (const expectedSize of expectedPageSizes) {
+    const response = await request(app)
+      .get(`/v1/results/quizzes/${legacyQuizId}/leaderboard`)
+      .query({ limit: 100, ...(cursor ? { cursor } : {}) })
+      .set(auth(moderator));
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.equal(response.body.leaderboard.length, expectedSize);
+    collected.push(...response.body.leaderboard);
+    cursor = response.body.nextCursor;
+  }
+
+  assert.equal(cursor, null);
+  assert.equal(collected.length, participantCount);
+  assert.deepEqual(
+    collected.map((entry) => entry.rank),
+    Array.from({ length: participantCount }, (_, index) => index + 1),
+  );
+  assert.equal(collected[150]?.userId, moderator.uid);
+  assert.equal((await request(app)
+    .get(`/v1/results/quizzes/${legacyQuizId}/leaderboard`)
+    .query({ limit: 100 })
+    .set(auth(moderator))).body.myEntry?.rank, 151);
+});
