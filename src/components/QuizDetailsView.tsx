@@ -35,6 +35,7 @@ class LearnSectionErrorBoundary extends Component<{ children: React.ReactNode },
 
 export const QuizDetailsView: React.FC = () => {
   const {
+    activeView,
     selectedQuizId,
     quizzes,
     quizDiscoveryStatus,
@@ -56,17 +57,21 @@ export const QuizDetailsView: React.FC = () => {
 
   const quiz = selectedQuizId ? quizzes.find((q) => q.id === selectedQuizId) : quizzes[0];
   useEffect(() => {
-    if (!selectedQuizId || quiz) {
-      setDetailLookupStatus('idle');
-      return;
-    }
+    if (activeView !== 'quiz-details' || !selectedQuizId) return;
     let active = true;
-    setDetailLookupStatus('loading');
+    // Discovery is intentionally paginated and not realtime. Revalidate a
+    // cached detail record whenever the member opens the detail screen so
+    // scheduled transitions (for example REGISTRATION_OPEN -> LIVE) are
+    // reflected without requiring a full catalogue reload.
+    if (!quiz) setDetailLookupStatus('loading');
     void loadPublicChallenge(selectedQuizId)
       .then(() => { if (active) setDetailLookupStatus('idle'); })
-      .catch(() => { if (active) setDetailLookupStatus('error'); });
+      .catch(() => {
+        // Keep an already-loaded snapshot usable when revalidation is offline.
+        if (active && !quiz) setDetailLookupStatus('error');
+      });
     return () => { active = false; };
-  }, [selectedQuizId, Boolean(quiz), loadPublicChallenge]);
+  }, [activeView, selectedQuizId, loadPublicChallenge]);
 
   const handlePrivateChallengePreview = async () => {
     if (!selectedQuizId || !inviteCodeInput.trim() || !isFirebaseAuthenticated) {

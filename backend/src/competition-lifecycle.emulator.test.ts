@@ -755,7 +755,7 @@ test("result review, resumable finalization and leaderboard pagination support m
       const attempt = {
         id: attemptRef.id,
         quizId: scaledQuizId,
-        userId: moderator.uid,
+        userId: index === 225 ? moderator.uid : `scale_user_${index}`,
         status: "VERIFIED",
         startedAtMs: now - 10_000,
         completedAtMs: now + index,
@@ -838,24 +838,37 @@ test("result review, resumable finalization and leaderboard pagination support m
   assert.equal(board.data()?.participantCount, participantCount);
   assert.equal(quiz.data()?.status, "RESULTS_FINALIZED");
 
+  // A caller may request 200, but the public API deliberately caps each
+  // leaderboard response at 100 entries to keep payloads and reads bounded.
   const publicPageOne = await request(app).get(`/v1/results/quizzes/${scaledQuizId}/leaderboard`)
     .query({ limit: 200 }).set(auth(moderator));
   assert.equal(publicPageOne.status, 200, JSON.stringify(publicPageOne.body));
-  assert.equal(publicPageOne.body.leaderboard.length, 200);
+  assert.equal(publicPageOne.body.leaderboard.length, 100);
+  assert.equal(publicPageOne.body.myEntry?.rank, 226);
   assert.ok(publicPageOne.body.nextCursor);
   const publicPageTwo = await request(app).get(`/v1/results/quizzes/${scaledQuizId}/leaderboard`)
     .query({ limit: 200, cursor: publicPageOne.body.nextCursor }).set(auth(moderator));
   assert.equal(publicPageTwo.status, 200, JSON.stringify(publicPageTwo.body));
-  assert.equal(publicPageTwo.body.leaderboard.length, 200);
+  assert.equal(publicPageTwo.body.leaderboard.length, 100);
   const publicPageThree = await request(app).get(`/v1/results/quizzes/${scaledQuizId}/leaderboard`)
     .query({ limit: 200, cursor: publicPageTwo.body.nextCursor }).set(auth(moderator));
   assert.equal(publicPageThree.status, 200, JSON.stringify(publicPageThree.body));
-  assert.equal(publicPageThree.body.leaderboard.length, 51);
-  assert.equal(publicPageThree.body.nextCursor, null);
+  assert.equal(publicPageThree.body.leaderboard.length, 100);
+  const publicPageFour = await request(app).get(`/v1/results/quizzes/${scaledQuizId}/leaderboard`)
+    .query({ limit: 200, cursor: publicPageThree.body.nextCursor }).set(auth(moderator));
+  assert.equal(publicPageFour.status, 200, JSON.stringify(publicPageFour.body));
+  assert.equal(publicPageFour.body.leaderboard.length, 100);
+  const publicPageFive = await request(app).get(`/v1/results/quizzes/${scaledQuizId}/leaderboard`)
+    .query({ limit: 200, cursor: publicPageFour.body.nextCursor }).set(auth(moderator));
+  assert.equal(publicPageFive.status, 200, JSON.stringify(publicPageFive.body));
+  assert.equal(publicPageFive.body.leaderboard.length, 51);
+  assert.equal(publicPageFive.body.nextCursor, null);
   const allEntries = [
     ...publicPageOne.body.leaderboard,
     ...publicPageTwo.body.leaderboard,
     ...publicPageThree.body.leaderboard,
+    ...publicPageFour.body.leaderboard,
+    ...publicPageFive.body.leaderboard,
   ].sort((a: { rank: number }, b: { rank: number }) => a.rank - b.rank);
   assert.equal(allEntries.length, participantCount);
   assert.deepEqual(allEntries.map((item: { rank: number }) => item.rank), Array.from({ length: participantCount }, (_, index) => index + 1));
