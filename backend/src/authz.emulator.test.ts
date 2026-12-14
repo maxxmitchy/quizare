@@ -1158,6 +1158,54 @@ test("master-question CSV import preview is administrator-only and never creates
 });
 
 
+test("master-question search uses the Firestore prefix index and paginates without duplicates", async () => {
+  const participant = await createActor("master_index_probe_participant");
+  const marker = "indexprobe" + suffix;
+  const ids = Array.from({ length: 23 }, (_, index) => "mq_idx_" + suffix + "_" + String(index).padStart(2, "0"));
+  const batch = adminDb.batch();
+  for (let index = 0; index < ids.length; index += 1) {
+    const id = ids[index]!;
+    const questionRef = adminDb.collection("master_questions").doc(id);
+    const versionRef = questionRef.collection("versions").doc("1");
+    const content = {
+      questionType: "SINGLE_CHOICE",
+      stem: marker + " question " + index,
+      options: [{ id: "a", text: "Correct" }, { id: "b", text: "Incorrect" }],
+      explanation: "Index pagination verification.",
+      difficulty: "FOUNDATIONAL",
+      taxonomy: { subjectId: "index_subject", topicId: "index_topic" },
+      tags: ["index"],
+    };
+    const provenance = { sourceTitle: "Index probe", rightsState: "ORIGINAL" };
+    batch.create(questionRef, {
+      version: 1, publicationState: "PUBLISHED", reviewState: "APPROVED",
+      publishedVersion: 1, searchTokens: [marker], createdBy: "index_author",
+    });
+    batch.create(versionRef, { questionId: id, version: 1, content, provenance, createdBy: "index_author" });
+  }
+  await batch.commit();
+
+  try {
+    const first = await request(app).get("/v1/master-questions/search").query({ q: marker }).set(auth(participant));
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    assert.equal(first.body.questions.length, 20);
+    assert.ok(first.body.nextCursor);
+    const second = await request(app).get("/v1/master-questions/search")
+      .query({ q: marker, cursor: first.body.nextCursor }).set(auth(participant));
+    assert.equal(second.status, 200, JSON.stringify(second.body));
+    assert.equal(second.body.questions.length, 3);
+    assert.equal(second.body.nextCursor, null);
+    const allIds = [...first.body.questions, ...second.body.questions].map((question: { id: string }) => question.id);
+    assert.equal(new Set(allIds).size, 23);
+    assert.deepEqual([...allIds].sort(), [...ids].sort());
+  } finally {
+    for (const id of ids) {
+      await adminDb.collection("master_questions").doc(id).collection("versions").doc("1").delete().catch(() => {});
+      await adminDb.collection("master_questions").doc(id).delete().catch(() => {});
+    }
+  }
+});
+
 test("master-question indexed search exposes only published immutable versions without answer keys", async () => {
   const participant = await createActor("master_search_participant");
   const reviewer = await createActor("master_search_reviewer", ["REVIEWER"]);
