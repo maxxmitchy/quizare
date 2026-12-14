@@ -2,7 +2,6 @@ export const REQUIRED_FIREBASE_ENV_KEYS = [
   'VITE_FIREBASE_API_KEY',
   'VITE_FIREBASE_AUTH_DOMAIN',
   'VITE_FIREBASE_PROJECT_ID',
-  'VITE_FIREBASE_STORAGE_BUCKET',
   'VITE_FIREBASE_APP_ID',
 ] as const;
 
@@ -13,7 +12,6 @@ export interface ValidatedFirebaseClientConfig {
     apiKey: string;
     authDomain: string;
     projectId: string;
-    storageBucket: string;
     appId: string;
   };
   firestoreDatabaseId: string;
@@ -82,7 +80,6 @@ export function getValidatedFirebaseClientConfig(
     throw new Error('E2E Firebase emulators cannot be enabled in a production or staging build.');
   }
 
-  const storageBucket = String(env.VITE_FIREBASE_STORAGE_BUCKET).trim();
   const appId = String(env.VITE_FIREBASE_APP_ID).trim();
   if (!authDomain.includes('.') && authDomain !== 'localhost') {
     throw new Error('Invalid VITE_FIREBASE_AUTH_DOMAIN: expected a Firebase auth domain.');
@@ -103,7 +100,7 @@ export function getValidatedFirebaseClientConfig(
 
   const firestoreDatabaseId = readOptionalTrimmed(env.VITE_FIREBASE_FIRESTORE_DATABASE_ID) || '(default)';
   return {
-    firebaseConfig: { apiKey, authDomain, projectId, storageBucket, appId },
+    firebaseConfig: { apiKey, authDomain, projectId, appId },
     firestoreDatabaseId,
     useEmulators,
     ...(apiBaseUrl ? { apiBaseUrl: apiBaseUrl.replace(/\/$/, '') } : {}),
