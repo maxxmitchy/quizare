@@ -451,6 +451,17 @@ test('creator and reviewer complete publishing while platform moderation remains
     expect(resumedAttempt.data()?.questionStartedAtMs).toBe(originalQuestionStartedAtMs);
     expect(resumedAttempt.data()?.currentQuestionIndex).toBe(0);
     const firstQuestionPrompt = await firstQuestionHeading.innerText();
+    // Browser-back navigation must ask before leaving the active timed attempt.
+    await participantSession.page.evaluate(() => window.history.back());
+    await expect(participantSession.page.getByRole('dialog', { name: 'Leave this challenge?' })).toBeVisible();
+    await participantSession.page.getByRole('button', { name: 'Leave challenge', exact: true }).click();
+    await expect(participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true })).toBeVisible({ timeout: 15_000 });
+    await participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true }).click();
+    await expect(participantSession.page.getByTestId('trusted-live-arena-start-gate')).toBeVisible();
+    await participantSession.page.getByRole('button', { name: 'Start challenge', exact: true }).click();
+    await expect(firstQuestionHeading).toBeVisible({ timeout: 20_000 });
+    const afterExitResume = await db.collection('quiz_attempts').doc(activeAttemptId).get();
+    expect(afterExitResume.data()?.questionStartedAtMs).toBe(originalQuestionStartedAtMs);
     // The trusted API randomizes question order. Answer the first question
     // correctly, whichever fixture appears first, then let the other question
     // time out. This preserves both scoring and timeout coverage without

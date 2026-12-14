@@ -541,6 +541,9 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       const answerRef = adminDb.collection(attempt.isAdminPreview === true ? "quiz_preview_answers" : "quiz_answers").doc(answerDocumentId(attemptRef.id, expectedQuestionId));
       const existingAnswer = await tx.get(answerRef);
       if (expectedQuestionIndex < index && existingAnswer.exists) {
+        if (attempt.status !== "IN_PROGRESS" && attempt.status !== "SUBMITTED") {
+          throw Object.assign(new Error("This competition attempt is already closed."), { status: 409, code: "ATTEMPT_CLOSED" });
+        }
         const saved = existingAnswer.data()!;
         if (Number(saved.selectedOptionIndex) !== selectedOptionIndex) {
           throw Object.assign(new Error("A different answer has already been recorded for this question."), { status: 409, code: "ANSWER_ALREADY_RECORDED" });

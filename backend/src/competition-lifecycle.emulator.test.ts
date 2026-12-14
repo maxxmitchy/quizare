@@ -387,7 +387,11 @@ test("complete free competition lifecycle is trusted, role-separated and publish
     questionStartedAtMs: Date.now() - questionDurationMs - 500,
   });
   const timedOutAnswer = await request(app).post(`/v1/attempts/${thirdAttemptId}/answer`)
-    .set(auth(thirdParticipant)).send({ selectedOptionIndex: -1 });
+    .set(auth(thirdParticipant)).send({
+      selectedOptionIndex: -1,
+      questionId: thirdQuestion.body.question.id,
+      questionIndex: thirdQuestion.body.question.questionIndex,
+    });
   assert.equal(timedOutAnswer.status, 200, JSON.stringify(timedOutAnswer.body));
   assert.equal(timedOutAnswer.body.complete, true);
   const timedOutResult = (await adminDb.collection("quiz_results").doc(thirdAttemptId).get()).data();
