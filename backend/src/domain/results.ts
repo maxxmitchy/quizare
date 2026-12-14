@@ -72,3 +72,11 @@ export function unresolvedModeratorTies(candidates: ResultCandidate[], rule: Res
   }
   return [...groups.values()].filter((group) => group.length > 1 && group.some((item) => !Number.isInteger(item.moderatorRank)));
 }
+
+/** Parse a keyset cursor for the public leaderboard's unique one-based rank. */
+export function parseLeaderboardRankCursor(value: unknown): number | null | undefined {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string" || !/^[1-9][0-9]{0,14}$/.test(value)) return undefined;
+  const rank = Number(value);
+  return Number.isSafeInteger(rank) ? rank : undefined;
+}

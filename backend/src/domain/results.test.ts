@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { allocateTopThreeMinor, buildFinalStandings, unresolvedModeratorTies } from "./results.js";
+import { allocateTopThreeMinor, buildFinalStandings, parseLeaderboardRankCursor, unresolvedModeratorTies } from "./results.js";
 
 const split = { firstPercent: 60, secondPercent: 25, thirdPercent: 15 };
 const candidate = (attemptId: string, score: number, extra: Record<string, unknown> = {}) => ({

@@ -415,35 +415,36 @@ export async function finalizeCompetitionResults(quizId: string): Promise<{ mess
   };
 }
 
-export async function fetchVerifiedLeaderboard(quizId: string): Promise<{
-  leaderboard: ApiLeaderboardEntry[]; participantCount: number; prizePoolMinor: number; currency: string; finalizedAt: string | null;
+export async function fetchVerifiedLeaderboard(quizId: string, cursor?: string | null): Promise<{
+  leaderboard: ApiLeaderboardEntry[];
+  myEntry: ApiLeaderboardEntry | null;
+  participantCount: number;
+  prizePoolMinor: number;
+  currency: string;
+  finalizedAt: string | null;
+  nextCursor: string | null;
 }> {
-  const leaderboard: ApiLeaderboardEntry[] = [];
-  let cursor: string | null = null;
-  let summary: { participantCount: number; prizePoolMinor: number; currency: string; finalizedAt: string | null } | null = null;
-  for (let page = 0; page < 101; page += 1) {
-    const params = new URLSearchParams({ limit: "200" });
-    if (cursor) params.set("cursor", cursor);
-    const result = await apiRequest<{
-      leaderboard: ApiLeaderboardEntry[];
-      participantCount: number; prizePoolMinor: number; currency: string;
-      finalizedAt: string | null; nextCursor?: string | null;
-    }>(`/v1/results/quizzes/${encodeURIComponent(quizId)}/leaderboard?${params.toString()}`);
-    if (!Array.isArray(result.leaderboard)) throw new Error("The server returned an invalid leaderboard page.");
-    leaderboard.push(...result.leaderboard);
-    summary ??= {
-      participantCount: result.participantCount,
-      prizePoolMinor: result.prizePoolMinor,
-      currency: result.currency,
-      finalizedAt: result.finalizedAt,
-    };
-    cursor = result.nextCursor ?? null;
-    if (!cursor) {
-      leaderboard.sort((a, b) => a.rank - b.rank);
-      return { leaderboard, ...(summary ?? { participantCount: 0, prizePoolMinor: 0, currency: "NGN", finalizedAt: null }) };
-    }
-  }
-  throw new Error("The published leaderboard exceeds the safe client pagination limit. Contact operations.");
+  const params = new URLSearchParams({ limit: "50" });
+  if (cursor) params.set("cursor", cursor);
+  const result = await apiRequest<{
+    leaderboard: ApiLeaderboardEntry[];
+    myEntry?: ApiLeaderboardEntry | null;
+    participantCount: number;
+    prizePoolMinor: number;
+    currency: string;
+    finalizedAt: string | null;
+    nextCursor?: string | null;
+  }>(`/v1/results/quizzes/${encodeURIComponent(quizId)}/leaderboard?${params.toString()}`);
+  if (!Array.isArray(result.leaderboard)) throw new Error("The server returned an invalid leaderboard page.");
+  return {
+    leaderboard: result.leaderboard,
+    myEntry: result.myEntry ?? null,
+    participantCount: result.participantCount,
+    prizePoolMinor: result.prizePoolMinor,
+    currency: result.currency,
+    finalizedAt: result.finalizedAt,
+    nextCursor: result.nextCursor ?? null,
+  };
 }
 
 export async function submitFairPlayAppealThroughApi(attemptId: string, reason: string): Promise<{ message: string }> {

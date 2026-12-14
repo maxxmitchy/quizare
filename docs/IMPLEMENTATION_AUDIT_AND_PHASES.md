@@ -265,29 +265,38 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 ### Phase 4 — Live arena and attempt reliability
 
-**Status:** IN PROGRESS — first reliability slice merged directly into `main` as `1170cb7`. Quality Gate passed on this commit; full CI is running.
+**Status:** COMPLETE — implementation and acceptance verification are on `main` at `8ced184`.
 
-**Scope**
+**Scope delivered**
 - Start/resume, server question delivery, timer synchronization, answer submission, timeout, completion, exit confirmation and network recovery.
-- Protect against duplicate submissions, stale attempts, clock drift and concurrent sessions.
-- Improve arena accessibility and reduce unnecessary per-question requests/reads only where server integrity is preserved.
+- Protection against duplicate submissions, stale attempts, clock drift and concurrent sessions.
+- Arena accessibility and reduced unnecessary per-question requests/reads without weakening server integrity.
 
-**Acceptance**
+**Acceptance verified**
 - Server remains the source of truth for time, attempt state, question order, accepted answers and completion.
 - Refresh/reconnect resumes the correct attempt and never grants extra time or duplicate credit.
 - Expired attempts cannot submit.
 - Focus-loss remains advisory evidence, never an automatic ban.
 - Browser journeys cover normal completion, timeout, reload, offline/reconnect and explicit exit.
-- Measure p50/p95 API latency and Firestore reads per attempt under representative test load.
+- Emulator benchmark records p50/p95 API latency and Firestore reads per attempt under representative test load.
 
-**Implementation evidence**
-- Added authenticated owner-only recovery for submitted attempts whose result-scoring transaction did not complete, and made finalization idempotent without overwriting an existing reviewed/finalized result or double-counting member progression.
-- Participant resume and uncertain answer-response recovery now retry submitted-attempt finalization.
-- Client clock offset uses request midpoint estimation; stale overlapping question fetches are ignored; network reconnection retries the current server-authoritative question state.
-- Emulator coverage now checks concurrent starts converge on one deterministic attempt, repeated finalization preserves results and counters, and other members cannot finalize an attempt.
-- Commit `1170cb7`: Quality Gate passed (run `49179977747`); full CI run `49179977706` is still running. The three known reviewer-navigation Playwright failures remain deferred by owner instruction.
+**Implementation and verification evidence**
+- Added authenticated owner-only recovery for submitted attempts whose result-scoring transaction did not complete. Finalization is idempotent, preserves existing result/review decisions and prevents duplicate member progression, reward scoring and audit side effects.
+- Finalization checks for an existing result before re-reading scoring inputs, avoiding unnecessary reads on completed-attempt replays.
+- Answer submissions carry the expected question ID and index. Stale question submissions are rejected; identical retries return the original accepted outcome; conflicting retries and retries against expired attempts are rejected.
+- Client clock offset uses request-midpoint estimation; stale overlapping question fetches are ignored; reconnect retries the current server-authoritative question; refresh and explicit exit/resume preserve the original timer.
+- Exit confirmation has initial focus, keyboard focus containment, Escape-to-continue and focus restoration.
+- Emulator coverage checks concurrent starts, concurrent duplicate answer submissions, conflicting replays, expired-attempt rejection, repeated finalization, owner-only recovery and exactly-once result side effects.
+- Added a 12-participant concurrent emulator benchmark. Recorded baseline: start p50/p95 656/662 ms; question delivery 231/233 ms; answer plus scoring 572/633 ms. These are emulator measurements, not production latency guarantees.
+- Source-derived minimum Firestore document-read budget for a one-question attempt: 27 reads (start 8, question delivery 4, answer and finalization 15), excluding transaction retries. A completed sequential duplicate-answer replay after result creation is approximately 4 reads.
+- Independent Playwright arena reliability test passed on Chromium desktop, tablet and mobile in CI run `49186551893` (roughly 45 seconds per profile).
+- The same full CI run completed 45 browser tests successfully. Its only three failures were the previously identified reviewer-publishing journey failures, one per viewport; these remain deferred by owner instruction and are not Phase 4 acceptance failures.
+- Quality Gate run `49186551762` passed on `8ced184`; the TypeScript, unit, security and build CI job also passed.
+- Production discovery indexes must be deployed explicitly with `firebase deploy --only firestore:indexes --project quizare-prod`; committing index definitions alone does not deploy them.
 
 ### Phase 5 — Results, FairPlay, disputes and appeals
+
+**Status:** IN PROGRESS — first implementation slice is the bounded, rank-keyset public leaderboard API and incremental UI.
 
 **Scope**
 - Personal results, public finalized leaderboard, result review, tie handling, FairPlay queue, appeals, disputes and independent decisions.

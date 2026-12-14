@@ -19,6 +19,10 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const [workspace, setWorkspace] = useState<ApiResultReviewWorkspace | null>(null);
   const [remoteStatus, setRemoteStatus] = useState<QuizStatus | null>(null);
   const [leaderboard, setLeaderboard] = useState<ApiLeaderboardEntry[]>([]);
+  const [leaderboardCursor, setLeaderboardCursor] = useState<string | null>(null);
+  const [leaderboardCount, setLeaderboardCount] = useState(0);
+  const [myPublishedEntry, setMyPublishedEntry] = useState<ApiLeaderboardEntry | null>(null);
+  const [loadingMoreLeaderboard, setLoadingMoreLeaderboard] = useState(false);
   const [myResults, setMyResults] = useState<ApiModerationResult[]>([]);
   const [myDisputes, setMyDisputes] = useState<ApiMyChallengeDispute[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,8 +75,14 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
       if (status === "RESULTS_FINALIZED") {
         const board = await fetchVerifiedLeaderboard(quiz.id);
         setLeaderboard(board.leaderboard);
+        setLeaderboardCursor(board.nextCursor);
+        setLeaderboardCount(board.participantCount);
+        setMyPublishedEntry(board.myEntry);
       } else {
         setLeaderboard([]);
+        setLeaderboardCursor(null);
+        setLeaderboardCount(0);
+        setMyPublishedEntry(null);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to load challenge results.");
@@ -88,7 +98,26 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   const disputeRequiresAttempt = disputeType === "RESULT" || disputeType === "FAIRPLAY";
   const selectedDisputeAttempt = myResults.find((item) => item.attemptId === selectedDisputeAttemptId);
   const disputeAttemptId = myResults.length === 1 ? myResults[0]?.attemptId : selectedDisputeAttempt?.attemptId;
-  const myPublishedEntry = leaderboard.find((entry) => entry.userId === currentUser?.uid) ?? null;
+  const loadMoreLeaderboard = async () => {
+    if (!quiz || !leaderboardCursor || loadingMoreLeaderboard) return;
+    setLoadingMoreLeaderboard(true);
+    setError(null);
+    try {
+      const page = await fetchVerifiedLeaderboard(quiz.id, leaderboardCursor);
+      setLeaderboard((previous) => [
+        ...previous,
+        ...page.leaderboard.filter((entry) => !previous.some((existing) => existing.attemptId === entry.attemptId)),
+      ]);
+      setLeaderboardCursor(page.nextCursor);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Unable to load more verified standings.";
+      setError(message);
+      showToast(message, "error");
+    } finally {
+      setLoadingMoreLeaderboard(false);
+    }
+  };
+
   const unresolvedCount = workspace?.unresolvedResultsCount ?? 0;
   const tieGroups = useMemo(() => {
     if (!workspace || workspace.quiz.tieBreakerRule !== "MODERATOR_REVIEW") return [];
@@ -309,7 +338,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
 
           {effectiveStatus === "RESULTS_FINALIZED" && (
             <section className="space-y-4 sm:space-y-5">
-              <div className="flex items-center justify-between"><div><p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">RESULTS & RECOGNITION</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Final standings</h2></div><span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[11px] font-bold text-neutral-500 dark:bg-neutral-900">{leaderboard.length} verified participants</span></div>
+              <div className="flex items-center justify-between"><div><p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">RESULTS & RECOGNITION</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Final standings</h2></div><span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[11px] font-bold text-neutral-500 dark:bg-neutral-900">{leaderboardCount.toLocaleString()} verified participants</span></div>
               {leaderboard.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700">No published standings are available.</p> : (
                 <div className="rounded-[24px] border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
                   <div className="grid grid-cols-3 items-end gap-2 sm:gap-4">
@@ -327,8 +356,9 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                   <div className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[11px] text-neutral-500"><span>Verified results</span><span>·</span><span>Challenge placement</span>{leaderboard[0]?.prizeAllocationMinor ? <><span>·</span><span>{formatMinorCurrency(leaderboard[0].prizeAllocationMinor, quiz.currency)} top prize</span></> : null}</div>
                 </div>
               )}
-              {myPublishedEntry && <section aria-label="Your challenge placement" className="rounded-2xl border border-[#D7B477] bg-[#F3B76B]/10 p-4 dark:border-[#8D6A39] sm:p-5"><p className="type-eyebrow text-[#8A5A22] dark:text-[#F3B76B]">Your challenge placement</p><div className="mt-2 flex flex-wrap items-end justify-between gap-4"><div><p className="font-display text-3xl font-bold tabular-nums text-[#172D29] dark:text-white">#{myPublishedEntry.rank}</p><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">{myPublishedEntry.score} points · {myPublishedEntry.correctCount}/{myPublishedEntry.totalQuestions} correct</p></div><div className="text-right"><p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Verified field</p><p className="mt-1 text-sm font-semibold text-neutral-900 dark:text-white">{leaderboard.length} participants</p></div></div></section>}
+              {myPublishedEntry && <section aria-label="Your challenge placement" className="rounded-2xl border border-[#D7B477] bg-[#F3B76B]/10 p-4 dark:border-[#8D6A39] sm:p-5"><p className="type-eyebrow text-[#8A5A22] dark:text-[#F3B76B]">Your challenge placement</p><div className="mt-2 flex flex-wrap items-end justify-between gap-4"><div><p className="font-display text-3xl font-bold tabular-nums text-[#172D29] dark:text-white">#{myPublishedEntry.rank}</p><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">{myPublishedEntry.score} points · {myPublishedEntry.correctCount}/{myPublishedEntry.totalQuestions} correct</p></div><div className="text-right"><p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Verified field</p><p className="mt-1 text-sm font-semibold text-neutral-900 dark:text-white">{leaderboardCount.toLocaleString()} participants</p></div></div></section>}
               {leaderboard.length > 3 && <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]"><div className="border-b border-neutral-100 px-4 py-3 text-xs font-semibold text-neutral-700 dark:border-neutral-800 dark:text-neutral-300">All participants</div>{leaderboard.slice(3).map((entry) => <div key={entry.attemptId} className={`flex items-center gap-3 border-b px-4 py-3 text-xs last:border-0 dark:border-neutral-800 ${entry.userId === currentUser?.uid ? "bg-[#F3B76B]/15 dark:bg-[#F3B76B]/10" : "border-neutral-100"}`}><span className="w-8 font-mono text-neutral-500">#{entry.rank}</span><span className="min-w-0 flex-1 truncate font-medium text-neutral-900 dark:text-white">{entry.userName}{entry.userId === currentUser?.uid ? " · You" : ""}</span><span className="font-mono text-neutral-600 dark:text-neutral-300">{entry.score} pts</span></div>)}</section>}
+              {leaderboardCursor && <div className="flex justify-center"><button type="button" onClick={() => void loadMoreLeaderboard()} disabled={loadingMoreLeaderboard} className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-4 py-2.5 text-xs font-semibold text-neutral-700 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200">{loadingMoreLeaderboard ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}{loadingMoreLeaderboard ? "Loading standings…" : "Load more participants"}</button></div>}
             </section>
           )}
 

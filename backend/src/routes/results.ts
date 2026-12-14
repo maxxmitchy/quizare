@@ -4,7 +4,7 @@ import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
-import { buildFinalStandings, unresolvedModeratorTies, type ResultCandidate } from "../domain/results.js";
+import { buildFinalStandings, parseLeaderboardRankCursor, unresolvedModeratorTies, type ResultCandidate } from "../domain/results.js";
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
 import { confirmRewardWinner, disqualifyRewardWinner, promoteNextRewardQualifier, type RewardClaim, type RewardQualifier } from "../domain/reward-challenges.js";
 import { collectAllQueryPages, normalizeResultsForUser, requireCompleteFinancialFallback, runIndexedQueryWithFallback, type UserResultRow } from "../domain/firestore-queries.js";
