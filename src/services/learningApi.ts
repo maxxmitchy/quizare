@@ -4,16 +4,16 @@ const API_BASE = quizareApiBaseUrl;
 export class LearningApiError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) { super(message); this.name = "LearningApiError"; }
 }
-async function request<T>(path: string, init: RequestInit = {}, retryTransient = false): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, retryTransient = false, allowAnonymous = false): Promise<T> {
   const user = auth.currentUser;
-  if (!user) throw new Error("Sign in to access your saved learning progress.");
-  const token = await user.getIdToken();
+  if (!user && !allowAnonymous) throw new Error("Sign in to access your saved learning progress.");
+  const token = user ? await user.getIdToken() : null;
   const method = (init.method ?? "GET").toUpperCase();
   const canRetry = method === "GET" || retryTransient;
   let response: Response | undefined;
   for (let attempt = 0; attempt < (canRetry ? 2 : 1); attempt += 1) {
     try {
-      response = await fetch(`${API_BASE}${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
+      response = await fetch(`${API_BASE}${path}`, { ...init, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json", ...(init.headers ?? {}) } });
     } catch {
       if (attempt + 1 < (canRetry ? 2 : 1)) continue;
       throw new Error("The learning service could not be reached. Check your connection and try again.");
@@ -43,12 +43,12 @@ export interface LearningCourseSummary {
 export interface LearningCatalog { schemaVersion: number; courses: LearningCourseSummary[]; lessons?: LearningLesson[]; standaloneLessons?: LearningLesson[]; archivedLessonIds?: string[]; summary: { publishedCourses: number; totalLessons: number; completedLessons: number }; }
 export type LearningCourseDetail = Omit<LearningCourseSummary, "moduleCount" | "lessonCount">;
 export interface LearningCourseModule { id: string; title: string; purpose: string; lessonIds: string[]; lessons: LearningLesson[]; }
-export async function fetchLearningCatalog(): Promise<LearningCatalog> { return request<LearningCatalog>("/v1/learn/catalog"); }
+export async function fetchLearningCatalog(): Promise<LearningCatalog> { return request<LearningCatalog>("/v1/learn/catalog", {}, false, true); }
 export async function fetchLearningPath(): Promise<LearningPath> { return request<LearningPath>("/v1/learn/path"); }
 export async function fetchLearningCourse(courseId: string): Promise<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }> {
-  return request<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }>(`/v1/learn/courses/${encodeURIComponent(courseId)}`);
+  return request<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }>(`/v1/learn/courses/${encodeURIComponent(courseId)}`, {}, false, true);
 }
-export async function fetchLearningLesson(lessonId: string): Promise<LearningLesson> { return (await request<{ lesson: LearningLesson }>(`/v1/learn/lessons/${encodeURIComponent(lessonId)}`)).lesson; }
+export async function fetchLearningLesson(lessonId: string): Promise<LearningLesson> { return (await request<{ lesson: LearningLesson }>(`/v1/learn/lessons/${encodeURIComponent(lessonId)}`, {}, false, true)).lesson; }
 export async function startLearningLesson(lessonId: string): Promise<LearningLesson> {
   return (await request<{ lesson: LearningLesson }>(`/v1/learn/lessons/${encodeURIComponent(lessonId)}/start`, { method: "POST", body: "{}" }, true)).lesson;
 }
