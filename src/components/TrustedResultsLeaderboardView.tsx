@@ -4,6 +4,7 @@ import { formatMinorCurrency } from "../config/brand";
 import { PageBreadcrumb } from "./PageBreadcrumb";
 import { useQuizare } from "../services/QuizareContext";
 import type { QuizStatus } from "../types/domain";
+import { canAccessPlatformOversight } from "../domain/view-access";
 import {
   closeCompetitionForResults, fetchMyResults, fetchMyChallengeDisputes, fetchResultReviewWorkspace, submitFairPlayAppealThroughApi, submitChallengeDispute,
   fetchVerifiedLeaderboard, finalizeCompetitionResults, resolveCompetitionTie,
@@ -14,8 +15,10 @@ import {
 export const TrustedResultsLeaderboardView: React.FC = () => {
   const { selectedQuizId, quizzes, quizDiscoveryStatus, currentUser, navigate, showToast } = useQuizare();
   const quiz = quizzes.find((item) => item.id === selectedQuizId);
-  const isAdmin = currentUser?.roles.includes("ADMIN") ?? false;
-  const isModerator = Boolean(currentUser && quiz && (isAdmin || currentUser.roles.includes("MODERATOR") || quiz.moderatorId === currentUser.uid));
+  // Result review is a platform-wide oversight capability. Legacy
+  // per-challenge moderator assignments remain readable for old records but
+  // must not grant access to result moderation or finalization.
+  const isModerator = currentUser ? canAccessPlatformOversight(currentUser.roles) : false;
   const [workspace, setWorkspace] = useState<ApiResultReviewWorkspace | null>(null);
   const [remoteStatus, setRemoteStatus] = useState<QuizStatus | null>(null);
   const [leaderboard, setLeaderboard] = useState<ApiLeaderboardEntry[]>([]);
