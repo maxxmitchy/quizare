@@ -1,0 +1,20 @@
+[
+  {
+    "AllowedOrigins": [
+      "https://YOUR-PRODUCTION-QUIZARE-ORIGIN"
+    ],
+    "AllowedMethods": [
+      "PUT",
+      "GET",
+      "HEAD"
+    ],
+    "AllowedHeaders": [
+      "Content-Type",
+      "If-None-Match"
+    ],
+    "ExposeHeaders": [
+      "ETag"
+    ],
+    "MaxAgeSeconds": 3600
+  }
+]
