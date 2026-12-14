@@ -91,3 +91,13 @@ export function calculateMilestoneProgress(
     };
   });
 }
+
+
+/** Only published, verified leaderboard rows can earn progression awards. */
+export function eligibleProgressionEntries(entries: readonly Record<string, unknown>[]): Record<string, unknown>[] {
+  return entries.filter((entry) =>
+    typeof entry.userId === "string" && entry.userId.trim().length > 0 &&
+    entry.completionStatus === "VERIFIED" &&
+    Number.isSafeInteger(entry.rank) && Number(entry.rank) >= 1
+  );
+}
