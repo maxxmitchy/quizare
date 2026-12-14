@@ -1879,6 +1879,17 @@ test("Reward Challenge disputes enforce participant access, independent decision
     });
   assert.equal(missingAttempt.status, 400);
   assert.equal(missingAttempt.body.error.code, "ATTEMPT_REQUIRED_FOR_DISPUTE");
+  const foreignAttemptId = `reward_dispute_foreign_attempt_${suffix}`;
+  await adminDb.collection("quiz_attempts").doc(foreignAttemptId).set({
+    id: foreignAttemptId, quizId, userId: otherParticipant.uid, status: "SUBMITTED",
+  });
+  const foreignAttemptDispute = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
+    .set(auth(participant)).send({
+      type: "RESULT", attemptId: foreignAttemptId,
+      reason: "The supplied attempt belongs to another participant.",
+    });
+  assert.equal(foreignAttemptDispute.status, 404);
+  assert.equal(foreignAttemptDispute.body.error.code, "ATTEMPT_NOT_FOUND");
 
   const invalidEvidence = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
     .set(auth(participant)).send({
