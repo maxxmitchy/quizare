@@ -1,703 +1,455 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Clock3, LoaderCircle, ShieldCheck, Trophy } from "lucide-react";
+import { formatMinorCurrency } from "../config/brand";
+import { PageBreadcrumb } from "./PageBreadcrumb";
+import { useQuizare } from "../services/QuizareContext";
+import type { QuizStatus } from "../types/domain";
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Flag,
-  Scale,
-  XCircle,
-} from 'lucide-react';
-import { formatMinorCurrency } from '../config/brand';
-import { useQuizare } from '../services/QuizareContext';
-import { fetchResultReviewWorkspace, reviewParticipantResult, reviewRewardChallengeWinner, type ApiResultReviewWorkspace } from '../services/quizareApi';
-import type { QuestionFlag } from '../types/domain';
-import { canAccessPlatformOversight } from '../domain/view-access';
+  closeCompetitionForResults, fetchMyResults, fetchMyChallengeDisputes, fetchResultReviewWorkspace, submitFairPlayAppealThroughApi, submitChallengeDispute,
+  fetchVerifiedLeaderboard, finalizeCompetitionResults, resolveCompetitionTie,
+  reviewParticipantResult, type ApiLeaderboardEntry, type ApiModerationResult,
+  type ApiResultReviewWorkspace, type ApiDisputeType, type ApiMyChallengeDispute,
+} from "../services/quizareApi";
 
-type FairPlayQueueItem = {
-  quizId: string; attemptId: string; userName: string; riskScore: number;
-  status: string; signals: string[]; appealNote?: string; moderatorDecisionNote?: string;
-};
-
-export const ReviewModerationView: React.FC = () => {
-  const {
-    currentUser,
-    isFirebaseAuthenticated,
-    authReady,
-    quizzes,
-    questionsByQuiz,
-    refreshMyQuizWorkspace,
-    getAnswerKeysForAuthorizedActor,
-    submitReviewerAction,
-    submitPlatformModerationAction,
-    showToast,
-  } = useQuizare();
-
-  const [workspaceTab, setWorkspaceTab] = useState<'reviewer' | 'oversight' | 'fairplay'>('reviewer');
+export const TrustedResultsLeaderboardView: React.FC = () => {
+  const { selectedQuizId, quizzes, quizDiscoveryStatus, currentUser, navigate, showToast } = useQuizare();
+  const quiz = quizzes.find((item) => item.id === selectedQuizId);
+  const isAdmin = currentUser?.roles.includes("ADMIN") ?? false;
+  const isModerator = Boolean(currentUser && quiz && (isAdmin || currentUser.roles.includes("MODERATOR") || quiz.moderatorId === currentUser.uid));
+  const [workspace, setWorkspace] = useState<ApiResultReviewWorkspace | null>(null);
+  const [remoteStatus, setRemoteStatus] = useState<QuizStatus | null>(null);
+  const [leaderboard, setLeaderboard] = useState<ApiLeaderboardEntry[]>([]);
+  const [leaderboardCursor, setLeaderboardCursor] = useState<string | null>(null);
+  const [leaderboardCount, setLeaderboardCount] = useState(0);
+  const [myPublishedEntry, setMyPublishedEntry] = useState<ApiLeaderboardEntry | null>(null);
+  const [loadingMoreLeaderboard, setLoadingMoreLeaderboard] = useState(false);
+  const [myResults, setMyResults] = useState<ApiModerationResult[]>([]);
+  const [myDisputes, setMyDisputes] = useState<ApiMyChallengeDispute[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [loadingMoreResults, setLoadingMoreResults] = useState(false);
+  const [loadingMoreFairPlayCases, setLoadingMoreFairPlayCases] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
-  const [modNotes, setModNotes] = useState<Record<string, string>>({});
-  const [flagReasons, setFlagReasons] = useState<Record<string, string>>({});
-  const [flaggedItems, setFlaggedItems] = useState<Record<string, QuestionFlag[]>>({});
-  const [trustedFairPlayCases, setTrustedFairPlayCases] = useState<FairPlayQueueItem[]>([]);
-  const [fairPlayCursors, setFairPlayCursors] = useState<Record<string, string | null>>({});
-  const [fairPlayLoading, setFairPlayLoading] = useState(false);
-  const [fairPlayLoadingMore, setFairPlayLoadingMore] = useState(false);
-  const [fairPlayError, setFairPlayError] = useState('');
-  const [fairPlayDecisionNotes, setFairPlayDecisionNotes] = useState<Record<string, string>>({});
-  const [fairPlayDecisionBusy, setFairPlayDecisionBusy] = useState<string | null>(null);
-  const [rewardWorkspaces, setRewardWorkspaces] = useState<Record<string, ApiResultReviewWorkspace>>({});
-  const [rewardReviewNotes, setRewardReviewNotes] = useState<Record<string, string>>({});
-  const [rewardReviewBusy, setRewardReviewBusy] = useState<string | null>(null);
-  const showToastRef = useRef(showToast);
-  useEffect(() => { showToastRef.current = showToast; }, [showToast]);
+  const [appealNotes, setAppealNotes] = useState<Record<string, string>>({});
+  const [disputeType, setDisputeType] = useState<ApiDisputeType>("RESULT");
+  const [selectedDisputeAttemptId, setSelectedDisputeAttemptId] = useState("");
+  const [disputeReason, setDisputeReason] = useState("");
+  const [disputeEvidence, setDisputeEvidence] = useState("");
+  const [tieNotes, setTieNotes] = useState<Record<number, string>>({});
+  const [tieOrders, setTieOrders] = useState<Record<number, string[]>>({});
 
-  // Private submissions and assigned moderation work are not part of the
-  // public discovery feed. Hydrate the trusted actor workspace on entry.
-  const reviewWorkspaceLoadedForUid = useRef<string | null>(null);
-  useEffect(() => {
-    const uid = currentUser?.uid;
-    if (!authReady || !isFirebaseAuthenticated || !uid || reviewWorkspaceLoadedForUid.current === uid) return;
-    reviewWorkspaceLoadedForUid.current = uid;
-    void refreshMyQuizWorkspace().catch((error: unknown) => {
-      if (reviewWorkspaceLoadedForUid.current === uid) reviewWorkspaceLoadedForUid.current = null;
-      showToastRef.current(error instanceof Error ? error.message : 'Your review workspace could not be loaded. Please refresh.', 'error');
-    });
-  }, [authReady, isFirebaseAuthenticated, currentUser?.uid, refreshMyQuizWorkspace]);
-
-  const isGlobalModerator = canAccessPlatformOversight(currentUser?.roles ?? []);
-  const hasReviewerRole = currentUser?.roles.includes('REVIEWER') ?? false;
-  const reviewQueue = quizzes.filter((q) =>
-    q.reviewerId === currentUser?.uid && ['SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS'].includes(q.status)
-  );
-
-  // Platform moderators retain safety and integrity powers, but do not approve routine publication.
-  const moderationQueue = quizzes.filter((q) =>
-    isGlobalModerator && ['APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE', 'COMPLETED'].includes(q.status)
-  );
-  const completedModerationQuizIds = moderationQueue
-    .filter((quiz) => ['COMPLETED'].includes(quiz.status))
-    .map((quiz) => quiz.id)
-    .sort()
-    .join(',');
-
-  useEffect(() => {
-    if (!isFirebaseAuthenticated) {
-      setTrustedFairPlayCases([]);
-      setFairPlayCursors({});
-      setFairPlayError('');
-      setFairPlayLoading(false);
-      return;
-    }
-    const quizIds = completedModerationQuizIds ? completedModerationQuizIds.split(',') : [];
-    if (!quizIds.length) {
-      setTrustedFairPlayCases([]);
-      setFairPlayCursors({});
-      setFairPlayError('');
-      setFairPlayLoading(false);
-      return;
-    }
-    let active = true;
-    setFairPlayLoading(true);
-    setFairPlayError('');
-    void Promise.all(quizIds.map(async (quizId) => [quizId, await fetchResultReviewWorkspace(quizId)] as const))
-      .then((entries) => {
-        if (!active) return;
-        setTrustedFairPlayCases(entries.flatMap(([quizId, workspace]) => workspace.fairPlayCases
-          .filter((item) => ['FLAGGED_FOR_REVIEW', 'APPEAL_SUBMITTED'].includes(item.status))
-          .map((item) => ({ ...item, quizId }))));
-        setFairPlayCursors(Object.fromEntries(entries.map(([quizId, workspace]) => [quizId, workspace.nextFairPlayCursor])));
-      }).catch((error: unknown) => {
-      if (active) setFairPlayError(error instanceof Error ? error.message : 'Unable to load trusted FairPlay evidence.');
-    }).finally(() => {
-      if (active) setFairPlayLoading(false);
-    });
-    return () => { active = false; };
-  }, [isFirebaseAuthenticated, completedModerationQuizIds]);
-
-  const fairPlayQueue = trustedFairPlayCases;
-  const hasMoreFairPlayQueue = Object.values(fairPlayCursors).some(Boolean);
-  const loadMoreFairPlayQueue = async () => {
-    const pending = Object.entries(fairPlayCursors).filter((entry): entry is [string, string] => Boolean(entry[1]));
-    if (!pending.length || fairPlayLoadingMore) return;
-    setFairPlayLoadingMore(true);
+  const refresh = useCallback(async () => {
+    if (!quiz) return;
+    setLoading(true);
+    setError(null);
     try {
-      const pages = await Promise.all(pending.map(async ([quizId, cursor]) =>
-        [quizId, await fetchResultReviewWorkspace(quizId, null, cursor)] as const));
-      setTrustedFairPlayCases((previous) => {
-        const existing = new Set(previous.map((item) => item.attemptId));
-        return [
-          ...previous,
-          ...pages.flatMap(([quizId, page]) => page.fairPlayCases
-            .filter((item) => ['FLAGGED_FOR_REVIEW', 'APPEAL_SUBMITTED'].includes(item.status) && !existing.has(item.attemptId))
-            .map((item) => ({ ...item, quizId }))),
-        ];
-      });
-      setFairPlayCursors((previous) => ({
+      let status = quiz.status;
+      if (isModerator) {
+        setMyDisputes([]);
+        const data = await fetchResultReviewWorkspace(quiz.id);
+        setWorkspace(data);
+        status = data.quiz.status;
+        setRemoteStatus(status);
+        setTieOrders((previous) => {
+          const next = { ...previous };
+          const groups = new Map<number, ApiModerationResult[]>();
+          for (const result of data.results.filter((item) => item.completionStatus === "VERIFIED")) {
+            groups.set(result.score, [...(groups.get(result.score) ?? []), result]);
+          }
+          for (const [score, group] of groups) {
+            if (group.length > 1) {
+              const currentIds = group.map((item) => item.attemptId);
+              const retained = (next[score] ?? []).filter((id) => currentIds.includes(id));
+              next[score] = [...retained, ...currentIds.filter((id) => !retained.includes(id))];
+            }
+          }
+          return next;
+        });
+      } else {
+        setWorkspace(null);
+        setRemoteStatus(status);
+        const [results, disputes] = await Promise.all([fetchMyResults(quiz.id), fetchMyChallengeDisputes(quiz.id)]);
+        setMyResults(results);
+        setMyDisputes(disputes);
+      }
+      if (status === "RESULTS_FINALIZED") {
+        const board = await fetchVerifiedLeaderboard(quiz.id);
+        setLeaderboard(board.leaderboard);
+        setLeaderboardCursor(board.nextCursor);
+        setLeaderboardCount(board.participantCount);
+        setMyPublishedEntry(board.myEntry);
+      } else {
+        setLeaderboard([]);
+        setLeaderboardCursor(null);
+        setLeaderboardCount(0);
+        setMyPublishedEntry(null);
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to load challenge results.");
+    } finally {
+      setLoading(false);
+    }
+  }, [quiz?.id, quiz?.status, isModerator]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const effectiveStatus = workspace?.quiz.status ?? remoteStatus ?? quiz?.status ?? "DRAFT";
+  const disputeEvidenceReferences = Array.from(new Set(disputeEvidence.split(",").map((value) => value.trim()).filter(Boolean)));
+  const disputeRequiresAttempt = disputeType === "RESULT" || disputeType === "FAIRPLAY";
+  const selectedDisputeAttempt = myResults.find((item) => item.attemptId === selectedDisputeAttemptId);
+  const disputeAttemptId = myResults.length === 1 ? myResults[0]?.attemptId : selectedDisputeAttempt?.attemptId;
+  const loadMoreLeaderboard = async () => {
+    if (!quiz || !leaderboardCursor || loadingMoreLeaderboard) return;
+    setLoadingMoreLeaderboard(true);
+    setError(null);
+    try {
+      const page = await fetchVerifiedLeaderboard(quiz.id, leaderboardCursor);
+      setLeaderboard((previous) => [
         ...previous,
-        ...Object.fromEntries(pages.map(([quizId, page]) => [quizId, page.nextFairPlayCursor])),
-      }));
-    } catch (error) {
-      showToastRef.current(error instanceof Error ? error.message : 'Unable to load more FairPlay cases.', 'error');
+        ...page.leaderboard.filter((entry) => !previous.some((existing) => existing.attemptId === entry.attemptId)),
+      ]);
+      setLeaderboardCursor(page.nextCursor);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Unable to load more verified standings.";
+      setError(message);
+      showToast(message, "error");
     } finally {
-      setFairPlayLoadingMore(false);
+      setLoadingMoreLeaderboard(false);
     }
   };
 
-  const rewardModerationQuizIds = moderationQueue
-    .filter((quiz) => quiz.challengeType === 'REWARD' && quiz.rewardChallenge)
-    .map((quiz) => quiz.id)
-    .sort()
-    .join(',');
-
-  useEffect(() => {
-    if (!isFirebaseAuthenticated || !rewardModerationQuizIds) {
-      setRewardWorkspaces({});
-      return;
+  const unresolvedCount = workspace?.unresolvedResultsCount ?? 0;
+  const tieGroups = useMemo(() => {
+    if (!workspace || workspace.quiz.tieBreakerRule !== "MODERATOR_REVIEW") return [];
+    const groups = new Map<number, ApiModerationResult[]>();
+    for (const item of workspace.results.filter((result) => result.completionStatus === "VERIFIED")) {
+      groups.set(item.score, [...(groups.get(item.score) ?? []), item]);
     }
-    let active = true;
-    const ids = rewardModerationQuizIds.split(',');
-    void Promise.all(ids.map(async (quizId) => [quizId, await fetchResultReviewWorkspace(quizId)] as const))
-      .then((entries) => {
-        if (active) setRewardWorkspaces(Object.fromEntries(entries));
-      })
-      .catch((error: unknown) => {
-        if (active) showToastRef.current(error instanceof Error ? error.message : 'Unable to load Reward Challenge winner review.', 'error');
-      });
-    return () => { active = false; };
-  }, [isFirebaseAuthenticated, rewardModerationQuizIds]);
+    return [...groups.entries()].filter(([, group]) => group.length > 1 && group.some((item) => !Number.isInteger(item.moderatorRank)));
+  }, [workspace]);
 
-  const handleRewardWinnerDecision = async (quizId: string, decision: 'CONFIRM' | 'DISQUALIFIED') => {
-    const note = (rewardReviewNotes[quizId] ?? '').trim();
-    if (note.length < 8) {
-      showToast('Record at least 8 characters explaining the winner decision.', 'error');
-      return;
-    }
-    setRewardReviewBusy(quizId);
+  const loadMoreFairPlayCases = async () => {
+    const cursor = workspace?.nextFairPlayCursor;
+    if (!quiz || !workspace || !cursor || loadingMoreFairPlayCases || busy) return;
+    setLoadingMoreFairPlayCases(true);
+    setError(null);
     try {
-      const result = await reviewRewardChallengeWinner(quizId, decision, note);
-      const workspace = await fetchResultReviewWorkspace(quizId);
-      setRewardWorkspaces((previous) => ({ ...previous, [quizId]: workspace }));
-      setRewardReviewNotes((previous) => ({ ...previous, [quizId]: '' }));
-      showToast(result.message, 'success');
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Unable to save the Reward Challenge winner decision.', 'error');
-    } finally {
-      setRewardReviewBusy(null);
-    }
-  };
-
-  useEffect(() => {
-    if (!isGlobalModerator) {
-      setWorkspaceTab('reviewer');
-      return;
-    }
-    if (moderationQueue.length > 0 && !hasReviewerRole && reviewQueue.length === 0) {
-      setWorkspaceTab('oversight');
-    }
-  }, [currentUser?.uid, hasReviewerRole, isGlobalModerator, moderationQueue.length, reviewQueue.length]);
-
-  const handleFairPlayDecision = async (
-    item: FairPlayQueueItem,
-    decision: 'CLEARED' | 'DISQUALIFIED',
-    note: string,
-  ) => {
-    if (!isFirebaseAuthenticated) { showToast('Sign in with a moderator account to review FairPlay evidence.', 'error'); return; }
-    const decisionNote = note.trim();
-    if (decisionNote.length < 8) {
-      showToast('Record at least 8 characters explaining the evidence and decision.', 'error');
-      return;
-    }
-    setFairPlayDecisionBusy(item.attemptId);
-    try {
-      const result = await reviewParticipantResult(item.quizId, item.attemptId, decision, decisionNote);
-      setTrustedFairPlayCases((previous) => previous.filter((entry) => entry.attemptId !== item.attemptId));
-      setFairPlayDecisionNotes((previous) => ({ ...previous, [item.attemptId]: '' }));
-      showToast(result.message, 'success');
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Unable to save the trusted FairPlay decision.', 'error');
-    } finally {
-      setFairPlayDecisionBusy(null);
-    }
-  };
-
-  const handleAddFlag = (quizId: string, questionId: string) => {
-    const reason = (flagReasons[questionId] || '').trim();
-    if (!reason) return;
-    setFlaggedItems((prev) => {
-      const existing = prev[quizId] ?? [];
-      return {
-        ...prev,
-        [quizId]: [
-          ...existing.filter((f) => f.questionId !== questionId),
-          {
-            questionId,
-            flaggedBy: currentUser?.displayName || 'Reviewer',
-            reason,
-            resolved: false,
-          },
+      const page = await fetchResultReviewWorkspace(quiz.id, null, cursor);
+      setWorkspace((previous) => previous ? {
+        ...previous,
+        fairPlayCases: [
+          ...previous.fairPlayCases,
+          ...page.fairPlayCases.filter((item) => !previous.fairPlayCases.some((existing) => existing.id === item.id)),
         ],
-      };
-    });
-    setFlagReasons((prev) => ({ ...prev, [questionId]: '' }));
-    showToast('Question flagged for creator clarification.', 'neutral');
+        fairPlayCasesCount: page.fairPlayCasesCount,
+        nextFairPlayCursor: page.nextFairPlayCursor,
+      } : page);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Unable to load the next FairPlay review page.";
+      setError(message);
+      showToast(message, "error");
+    } finally {
+      setLoadingMoreFairPlayCases(false);
+    }
   };
+
+  const loadMoreResults = async () => {
+    const cursor = workspace?.nextResultsCursor;
+    if (!quiz || !workspace || !cursor || loadingMoreResults || busy) return;
+    setLoadingMoreResults(true);
+    setError(null);
+    try {
+      const page = await fetchResultReviewWorkspace(quiz.id, cursor);
+      setWorkspace((previous) => previous ? {
+        ...previous,
+        results: [
+          ...previous.results,
+          ...page.results.filter((item) => !previous.results.some((existing) => existing.attemptId === item.attemptId)),
+        ],
+        nextResultsCursor: page.nextResultsCursor,
+        canFinalize: page.canFinalize,
+      } : page);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Unable to load the next participant page.";
+      setError(message);
+      showToast(message, "error");
+    } finally {
+      setLoadingMoreResults(false);
+    }
+  };
+
+  const perform = async (action: () => Promise<unknown>, success: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      showToast(success, "success");
+      await refresh();
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "The action could not be completed.";
+      setError(message);
+      showToast(message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!quiz) return (
+    <main className="mx-auto flex min-h-[60vh] max-w-[720px] flex-col items-center justify-center px-5 py-16 text-center">
+      <div className="grid h-12 w-12 place-items-center rounded-2xl border border-[#F3B76B]/40 bg-[#F3B76B]/15 text-[#8A592A] dark:text-[#F3B76B]"><Trophy className="h-5 w-5" /></div>
+      <p className="mt-5 type-eyebrow text-[#8A592A] dark:text-[#F3B76B]">Challenge results</p>
+      <h1 className="mt-2 font-display text-xl font-semibold text-neutral-950 dark:text-white">
+        {quizDiscoveryStatus === "loading" ? "Finding this challenge…" : quizDiscoveryStatus === "error" ? "Challenge data is unavailable" : "This challenge isn't available here"}
+      </h1>
+      <p className="mt-2 max-w-md text-sm leading-6 text-neutral-500 dark:text-neutral-400">
+        {quizDiscoveryStatus === "loading"
+          ? "We're checking the challenge catalogue. This should only take a moment."
+          : quizDiscoveryStatus === "error"
+            ? "QUIZARE couldn't load the challenge catalogue from this environment. Check the staging Firebase connection and Firestore rules, then reload."
+            : "This link doesn't match a challenge in the current environment. Staging has its own data, separate from production, so a production challenge won't appear here unless it has been created in staging."}
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <button type="button" onClick={() => navigate("discover")} className="rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Browse challenges</button>
+        <button type="button" onClick={() => window.location.reload()} className="rounded-xl border border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">Reload catalogue</button>
+      </div>
+    </main>
+  );
 
   return (
-    <main className="mx-auto max-w-[1100px] px-3 py-5 sm:px-6 sm:py-7 space-y-5 sm:space-y-7">
-      <div className="flex flex-col gap-3 border-b border-neutral-200 pb-4 dark:border-neutral-800 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:pb-5">
-        <div>
-          <h1 className="type-page-title text-neutral-950 dark:text-white">
-            Quality & Integrity Workbench
-          </h1>
-          <p className="mt-1 max-w-2xl text-[11px] leading-5 text-neutral-500 sm:text-xs dark:text-neutral-400">
-            Independent question review opens publication. Platform oversight remains responsible for safety actions and evidence-based FairPlay decisions.
-          </p>
-        </div>
+    <main className="mx-auto max-w-[1100px] space-y-4 bg-[#FBFAF6] px-3 py-5 dark:bg-transparent sm:space-y-5 sm:px-6 sm:py-7">
+      <PageBreadcrumb
+        label="Challenge details"
+        mobileLabel="Challenge"
+        onBack={() => navigate("quiz-details", quiz.id)}
+        trailing={
+          <span
+            className="inline-flex max-w-[52vw] min-w-0 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2.5 py-1 text-[10px] font-semibold leading-3 text-neutral-600 dark:border-white/10 dark:bg-[#111713] dark:text-neutral-300 sm:max-w-none"
+            aria-label={effectiveStatus === "RESULTS_FINALIZED" ? "Verified and published" : "Results awaiting verification"}
+          >
+            {effectiveStatus === "RESULTS_FINALIZED"
+              ? <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+              : <Clock3 aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+            <span className="truncate whitespace-nowrap">{effectiveStatus === "RESULTS_FINALIZED" ? "Verified and published" : "Awaiting verification"}</span>
+          </span>
+        }
+      />
 
-        <div className={`grid w-full gap-1 rounded-xl bg-neutral-100 p-1 sm:flex sm:w-fit sm:self-start dark:bg-neutral-900 ${isGlobalModerator ? 'grid-cols-3' : 'grid-cols-1'}`}>
-          {[
-            ...(hasReviewerRole || reviewQueue.length > 0 ? [{ id: 'reviewer' as const, label: `Assigned reviews (${reviewQueue.length})` }] : []),
-            ...(isGlobalModerator ? [
-              { id: 'oversight' as const, label: `Platform oversight (${moderationQueue.length})` },
-              { id: 'fairplay' as const, label: `FairPlay (${fairPlayQueue.length})` },
-            ] : []),
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setWorkspaceTab(t.id as typeof workspaceTab)}
-              className={`rounded-lg px-1.5 py-2 text-[10px] font-semibold leading-tight transition-colors sm:px-3 sm:text-xs whitespace-nowrap shrink-0 ${
-                workspaceTab === t.id
-                  ? 'bg-white text-neutral-950 shadow-xs dark:bg-neutral-800 dark:text-white'
-                  : 'text-neutral-600 dark:text-neutral-400'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <header className="overflow-hidden rounded-2xl border border-[#172D29]/10 bg-[#172D29] px-4 py-4 text-white dark:border-[#F3B76B]/15 dark:bg-[#13241F] sm:rounded-[24px] sm:px-7 sm:py-6">
+        <div className="flex flex-wrap items-center gap-2 type-eyebrow text-[#F3B76B]"><span>{quiz.categoryName}</span><span className="text-white/30">·</span><span>{effectiveStatus === "RESULTS_FINALIZED" ? "Verified results" : "Under review"}</span></div>
+        <h1 className="mt-2 font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">{quiz.title}</h1>
+      </header>
 
-      {/* Reviewer Interface */}
-      {workspaceTab === 'reviewer' && (
-        <section className="space-y-3 sm:space-y-4">
-          {reviewQueue.length === 0 ? (
-            <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
-              No knowledge challenges are currently awaiting independent question review.
-            </div>
-          ) : (
-            reviewQueue.map((quiz) => {
-              const questions = questionsByQuiz[quiz.id] ?? [];
-              const keys = getAnswerKeysForAuthorizedActor(quiz.id);
-              const keyMap = new Map(keys.map((k) => [k.questionId, k]));
-              const flags = flaggedItems[quiz.id] ?? quiz.questionFlags;
-              const isCreator = currentUser?.uid === quiz.creatorId;
+      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</div>}
 
-              return (
-                <article
-                  key={quiz.id}
-                  className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] space-y-4 sm:p-5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-100 pb-4 dark:border-neutral-800">
-                    <div>
-                      <p className="text-xs text-neutral-500">
-                        {quiz.categoryName} · Contributor: {quiz.creatorName} · Assigned independent reviewer: {quiz.reviewerName}
-                      </p>
-                      <h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">
-                        {quiz.title}
-                      </h2>
-                    </div>
-                    <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                      {quiz.status.replace(/_/g, ' ')}
-                    </span>
+      {loading ? (
+        <div className="flex min-h-56 items-center justify-center gap-3 text-sm text-neutral-500"><LoaderCircle className="h-5 w-5 animate-spin" />Loading verified challenge results…</div>
+      ) : (
+        <>
+          {isModerator && workspace && effectiveStatus !== "RESULTS_FINALIZED" && (
+            <section className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:space-y-5 sm:p-7">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Moderator workspace</p><h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Result verification</h2><p className="mt-1 text-xs text-neutral-500">{workspace.results.length} of {workspace.totalResultsCount} results loaded · {workspace.registrationsCount} registered · {workspace.activeAttemptsCount} active attempts</p></div>
+                <span className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">{unresolvedCount} awaiting review</span>
+              </div>
+              {effectiveStatus === "LIVE" && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+                  <p className="text-sm font-semibold text-amber-950 dark:text-amber-200">Challenge is still live</p>
+                  <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-300">Close the challenge after participants have finished. QUIZARE will prevent closure while any submitted attempt remains active.</p>
+                  <button type="button" disabled={busy} onClick={() => void perform(() => closeCompetitionForResults(quiz.id), "Challenge closed for result verification.")} className="mt-3 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{busy ? "Closing…" : "Close challenge"}</button>
+                </div>
+              )}
+
+              {workspace.finalizationInProgress && (
+                <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200">
+                  A resumable finalization job is active. Review, tie-break and reconciliation changes are temporarily locked. Continue using Finalize results to advance the saved job.
+                </div>
+              )}
+
+              {(workspace.missingResultsCount > 0 || workspace.reviewCapacityExceeded) && (
+                <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-900/60 dark:bg-red-950/20">
+                  <p className="text-sm font-semibold text-red-900 dark:text-red-200">
+                    {workspace.reviewCapacityExceeded ? "Result review capacity exceeded" : "Completed submissions need reconciliation"}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-red-800 dark:text-red-300">
+                    {workspace.reviewCapacityExceeded
+                      ? "This competition exceeds the safe result-review batch limit. Operations must reconcile the full participant set before publication."
+                      : `${workspace.missingResultsCount} completed attempt(s) have no matching scored result record. Their submissions must be reconciled before standings can be published.`}
+                  </p>
+                </div>
+              )}
+
+              {workspace.fairPlayCases.length > 0 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-amber-950 dark:text-amber-200"><AlertTriangle className="h-4 w-4" />FairPlay review signals</div>
+                  <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">These are advisory signals, not automatic findings of misconduct. Review the participant's explanation before deciding.</p>
+                  <div className="mt-3 space-y-2">
+                    {workspace.fairPlayCases.map((item) => <div key={item.id} className="rounded-lg border border-amber-200/80 bg-white p-3 dark:border-amber-900/50 dark:bg-[#111318]"><div className="flex flex-wrap justify-between gap-2"><span className="text-xs font-semibold text-neutral-900 dark:text-white">{item.userName}</span><span className="text-xs text-neutral-500">{item.status.replace(/_/g, " ")} · signal score {item.riskScore}</span></div><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">{item.signals.join(" ")}</p>{item.appealNote && <p className="mt-2 rounded-md bg-neutral-50 p-2 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"><strong>Participant appeal:</strong> {item.appealNote}</p>}</div>)}
                   </div>
+                  {workspace.nextFairPlayCursor && <div className="mt-3 flex justify-center"><button type="button" onClick={() => void loadMoreFairPlayCases()} disabled={loadingMoreFairPlayCases || busy} className="inline-flex items-center gap-2 rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-900 disabled:opacity-50 dark:border-amber-800 dark:text-amber-200">{loadingMoreFairPlayCases ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}{loadingMoreFairPlayCases ? "Loading FairPlay cases…" : `Load more FairPlay cases (${workspace.fairPlayCases.length} of ${workspace.fairPlayCasesCount})`}</button></div>}
+                </div>
+              )}
 
-                  {isCreator && (
-                    <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
-                      Separation of duties: You contributed this challenge. Switch to the assigned independent reviewer account ({quiz.reviewerName}) to assess or flag its questions.
-                    </p>
-                  )}
-
-                  <div className="space-y-3">
-                    {questions.map((q, idx) => {
-                      const key = keyMap.get(q.id);
-                      const existingFlag = flags.find((f) => f.questionId === q.id);
-                      return (
-                        <div
-                          key={q.id}
-                          className="rounded-xl border border-neutral-200 p-3 dark:border-neutral-800 space-y-2 sm:p-4"
-                        >
-                          <div className="flex items-center justify-between text-xs text-neutral-500">
-                            <span>
-                              Q{idx + 1} · {q.difficulty} · {q.timerSeconds}s
-                            </span>
-                            {existingFlag && (
-                              <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
-                                <Flag className="h-3 w-3" /> Flagged: {existingFlag.reason}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[13px] font-medium leading-5 text-neutral-950 sm:text-sm dark:text-white">{q.prompt}</p>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-neutral-600 dark:text-neutral-300">
-                            {q.options.map((opt, oIdx) => (
-                              <div
-                                key={oIdx}
-                                className={`rounded px-2.5 py-1.5 border ${
-                                  key && key.correctOptionIndex === oIdx
-                                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300'
-                                    : 'border-neutral-100 dark:border-neutral-800'
-                                }`}
-                              >
-                                {String.fromCharCode(65 + oIdx)}. {opt}
-                              </div>
-                            ))}
-                          </div>
-                          {key && (
-                            <p className="text-xs text-neutral-500">
-                              Source: {key.sourceReference}
-                            </p>
-                          )}
-
-                          <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
-                            <input
-                              type="text"
-                              aria-label={`Flag note for question ${idx + 1}`}
-                              value={flagReasons[q.id] || ''}
-                              onChange={(e) =>
-                                setFlagReasons((prev) => ({ ...prev, [q.id]: e.target.value }))
-                              }
-                              placeholder="Flag ambiguity, factual issue, or weak source..."
-                              className="min-h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-white sm:min-w-0 sm:flex-1"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleAddFlag(quiz.id, q.id)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-300"
-                            >
-                              <Flag className="h-3 w-3" /> Flag
-                            </button>
+              {workspace.results.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">No participant results have been submitted yet.</p> : (
+                <div className="space-y-3">
+                  {workspace.results.map((result) => (
+                    <article key={result.attemptId} className="rounded-xl border border-neutral-200 p-3 dark:border-neutral-800 sm:p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0"><p className="text-sm font-semibold text-neutral-950 dark:text-white">{result.userName} <span className="font-normal text-neutral-500">@{result.handle}</span></p><p className="mt-1 text-xs text-neutral-500">{result.correctCount}/{result.totalQuestions} correct · {result.score} points · {(result.totalResponseMs / 1000).toFixed(2)}s total · {result.focusLossCount} focus-loss events</p></div>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${result.completionStatus === "VERIFIED" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300" : result.completionStatus === "DISQUALIFIED" ? "bg-red-50 text-red-700 dark:bg-red-950/30 dark:text-red-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300"}`}>{result.completionStatus.replace(/_/g, " ")}</span>
+                      </div>
+                      {result.completionStatus !== "VERIFIED" && result.completionStatus !== "DISQUALIFIED" && effectiveStatus === "COMPLETED" && (
+                        <div className="mt-4 space-y-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+                          <label className="block text-xs font-medium text-neutral-600 dark:text-neutral-300">Moderator review note</label>
+                          <textarea value={reviewNotes[result.attemptId] ?? ""} onChange={(event) => setReviewNotes((previous) => ({ ...previous, [result.attemptId]: event.target.value }))} rows={2} maxLength={1000} placeholder="Record the evidence and reason for your decision…" className="w-full resize-y rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs text-neutral-900 outline-none focus:border-[#172D29] dark:border-neutral-700 dark:text-white dark:focus:border-[#F3B76B]" />
+                          <div className="flex flex-wrap gap-2">
+                            <button type="button" disabled={busy || (reviewNotes[result.attemptId] ?? "").trim().length < 8} onClick={() => void perform(() => reviewParticipantResult(quiz.id, result.attemptId, "CLEARED", reviewNotes[result.attemptId] ?? ""), "Participant result verified.")} className="rounded-lg bg-[#172D29] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Clear and verify</button>
+                            <button type="button" disabled={busy || (reviewNotes[result.attemptId] ?? "").trim().length < 8} onClick={() => void perform(() => reviewParticipantResult(quiz.id, result.attemptId, "DISQUALIFIED", reviewNotes[result.attemptId] ?? ""), "Disqualification decision recorded.")} className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-40 dark:border-red-900 dark:text-red-300">Disqualify attempt</button>
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="space-y-3 border-t border-neutral-100 pt-4 dark:border-neutral-800">
-                    <input
-                      type="text"
-                      aria-label={`Reviewer summary note for ${quiz.title}`}
-                      value={reviewNotes[quiz.id] || ''}
-                      onChange={(e) =>
-                        setReviewNotes((prev) => ({ ...prev, [quiz.id]: e.target.value }))
-                      }
-                      placeholder="Summarise accuracy, answer validity, source quality and fairness..."
-                      className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                    />
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const res = await submitReviewerAction({
-                            quizId: quiz.id,
-                            decision: 'APPROVED',
-                            note: reviewNotes[quiz.id] || 'All questions and citations verified.',
-                            flags,
-                          });
-                          showToast(res.message, res.ok ? 'success' : 'error');
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Approve question set
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const res = await submitReviewerAction({
-                            quizId: quiz.id,
-                            decision: 'CHANGES_REQUESTED',
-                            note: reviewNotes[quiz.id] || 'Please address flagged questions.',
-                            flags,
-                          });
-                          showToast(res.message, res.ok ? 'neutral' : 'error');
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 px-4 py-2 text-xs font-medium text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
-                      >
-                        Request Changes
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })
-          )}
-        </section>
-      )}
-
-      {/* Moderator Interface */}
-      {isGlobalModerator && workspaceTab === 'oversight' && (
-        <section className="space-y-3 sm:space-y-4">
-          {moderationQueue.length === 0 ? (
-            <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
-              No active challenges currently require platform oversight. Publication is opened directly by independent reviewer approval.
-            </div>
-          ) : moderationQueue.map((quiz) => (
-            <div
-              key={quiz.id}
-              className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] space-y-3 sm:p-5 sm:space-y-4"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs text-neutral-500">
-                    Host: {quiz.creatorName} · Reviewer: {quiz.reviewerName}
-                  </p>
-                  <h2 className="mt-1 font-display text-base font-semibold text-neutral-950 dark:text-white">
-                    {quiz.title}
-                  </h2>
-                  <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400 tabular-nums">
-                    {quiz.challengeType === 'REWARD' && quiz.rewardChallenge
-                      ? <>Reward: {formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)} · One winner · Funding: {quiz.rewardChallenge.fundingStatus.replace(/_/g, ' ')} · Closes: {new Date(quiz.rewardChallenge.endsAtMs).toLocaleString()}</>
-                      : <>Entry: {formatMinorCurrency(quiz.entryFeeMinor, quiz.currency)} · Split: {quiz.prizeSplit.firstPercent}/{quiz.prizeSplit.secondPercent}/{quiz.prizeSplit.thirdPercent} · Cutoff: {new Date(quiz.registrationDeadlineMs).toLocaleString()}</>}
-                  </p>
-                </div>
-                <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
-                  {quiz.challengeType === 'REWARD' && quiz.rewardChallenge
-                    ? quiz.rewardChallenge.status.replace(/_/g, ' ')
-                    : quiz.status.replace(/_/g, ' ')}
-                </span>
-              </div>
-
-              {quiz.challengeType === 'REWARD' && quiz.rewardChallenge && (() => {
-                const workspace = rewardWorkspaces[quiz.id];
-                const claim = workspace?.rewardClaim;
-                const candidates = workspace?.rewardCandidates ?? [];
-                const currentCandidate = candidates.find((candidate) => candidate.attemptId === claim?.provisionalWinnerAttemptId);
-                const busy = rewardReviewBusy === quiz.id;
-                const note = rewardReviewNotes[quiz.id] ?? '';
-                return (
-                  <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900/60 dark:bg-amber-950/20 sm:p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-semibold text-amber-900 dark:text-amber-300">Reward Challenge · Single-winner review</p>
-                        <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-200">
-                          {formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)} · First perfect score wins
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button type="button" onClick={async () => {
-                          try {
-                            const refreshed = await fetchResultReviewWorkspace(quiz.id);
-                            setRewardWorkspaces((previous) => ({ ...previous, [quiz.id]: refreshed }));
-                          } catch (error) {
-                            showToast(error instanceof Error ? error.message : 'Unable to refresh winner review.', 'error');
-                          }
-                        }} className="rounded-md border border-amber-300 px-2.5 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40">
-                          Refresh
-                        </button>
-                        <span className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
-                          {claim ? claim.status.replace(/_/g, ' ') : 'No qualifying claim'}
-                        </span>
-                      </div>
-                    </div>
-                    {!workspace ? (
-                      <p className="text-xs text-neutral-500">Loading accepted perfect-score candidates…</p>
-                    ) : (
-                      <>
-                        <p className="text-xs text-neutral-600 dark:text-neutral-300">
-                          {candidates.length} qualifying perfect-score candidate(s) retained in server-accepted order.
-                          {claim?.provisionalWinnerAttemptId ? ' The current provisional winner requires a human decision.' : ' No provisional winner is currently awaiting review.'}
-                        </p>
-                        {!workspace.rewardReviewReady && (
-                          <p className="rounded-md border border-amber-200 bg-white/80 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-neutral-950/40 dark:text-amber-300">
-                            Winner review is locked while final submissions finish scoring ({workspace.rewardScoringProgress.scored}/{workspace.rewardScoringProgress.accepted}). This ensures no earlier accepted perfect score is overlooked.
-                          </p>
-                        )}
-                        {candidates.length > 0 && (
-                          <ol className="space-y-1.5">
-                            {candidates.map((candidate, index) => (
-                              <li key={candidate.attemptId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200/70 bg-white/80 px-3 py-2 text-xs dark:border-amber-900/50 dark:bg-neutral-950/40">
-                                <span className="min-w-0 text-neutral-800 dark:text-neutral-200">
-                                  <strong>{index + 1}. {candidate.userName}</strong>
-                                  <span className="ml-2 text-neutral-500">Accepted #{candidate.acceptedOrdinal}</span>
-                                  {candidate.attemptId === claim?.provisionalWinnerAttemptId && <span className="ml-2 font-semibold text-amber-700 dark:text-amber-300">Provisional winner</span>}
-                                </span>
-                                <span className="text-neutral-500">{candidate.reviewStatus ?? candidate.completionStatus ?? 'Awaiting review'}</span>
-                              </li>
-                            ))}
-                          </ol>
-                        )}
-                        {claim?.status === 'RESERVED' && currentCandidate?.fairPlayCase && (
-                          <div className="space-y-1 rounded-md border border-amber-200 bg-white/80 p-3 text-xs dark:border-amber-900/60 dark:bg-neutral-950/40">
-                            <p className="font-semibold text-amber-800 dark:text-amber-300">
-                              FairPlay evidence · {currentCandidate.fairPlayCase.status.replace(/_/g, ' ')} · Signal score {currentCandidate.fairPlayCase.riskScore}/100
-                            </p>
-                            <ul className="list-disc space-y-1 pl-4 text-neutral-600 dark:text-neutral-300">
-                              {currentCandidate.fairPlayCase.signals.map((signal, index) => <li key={index}>{signal}</li>)}
-                            </ul>
-                            {currentCandidate.fairPlayCase.appealNote && (
-                              <p className="text-neutral-700 dark:text-neutral-200"><strong>Participant appeal:</strong> {currentCandidate.fairPlayCase.appealNote}</p>
-                            )}
-                          </div>
-                        )}
-                        {claim?.status === 'RESERVED' && currentCandidate && (
-                          <div className="space-y-2 border-t border-amber-200 pt-3 dark:border-amber-900/60">
-                            <p className="text-xs text-neutral-700 dark:text-neutral-200">
-                              Review <strong>{currentCandidate.userName}</strong> against the attempt record and any FairPlay evidence before deciding.
-                            </p>
-                            <textarea
-                              aria-label={`Reward winner review note for ${quiz.title}`}
-                              value={note}
-                              onChange={(event) => setRewardReviewNotes((previous) => ({ ...previous, [quiz.id]: event.target.value }))}
-                              rows={2}
-                              maxLength={1000}
-                              placeholder="Record the evidence reviewed and the reason for your decision…"
-                              className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-neutral-950 dark:text-white"
-                            />
-                            <div className="flex flex-wrap gap-2">
-                              <button type="button" disabled={busy || rewardReviewBusy !== null || note.trim().length < 8 || !workspace.rewardReviewReady} onClick={() => void handleRewardWinnerDecision(quiz.id, 'CONFIRM')} className="rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-40">
-                                {busy ? 'Saving…' : 'Verify & confirm winner'}
-                              </button>
-                              <button type="button" disabled={busy || rewardReviewBusy !== null || note.trim().length < 8 || !workspace.rewardReviewReady} onClick={() => void handleRewardWinnerDecision(quiz.id, 'DISQUALIFIED')} className="rounded-lg border border-red-300 px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 disabled:opacity-40">
-                                Disqualify & promote next
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                        {claim?.status === 'CONFIRMED' && (
-                          <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Winner verified. Payment remains pending payout integration.</p>
-                        )}
-                      </>
-                    )}
-                  </section>
-                );
-              })()}
-
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  aria-label={`Platform moderation note for ${quiz.title}`}
-                  value={modNotes[quiz.id] || ''}
-                  onChange={(e) =>
-                    setModNotes((prev) => ({ ...prev, [quiz.id]: e.target.value }))
-                  }
-                  placeholder="Document a platform safety or integrity concern before taking action..."
-                  className="flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                />
-                {quiz.status === 'APPROVED' && quiz.challengeType === 'REWARD' && quiz.rewardChallenge?.fundingStatus !== 'VERIFIED' && (
-                  <p className="self-center text-xs text-amber-700 dark:text-amber-300">Awaiting verified reward funding before registration can open.</p>
-                )}
-
-                {quiz.status !== 'SUSPENDED' && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const res = await submitPlatformModerationAction({
-                        quizId: quiz.id,
-                        decision: 'SUSPENDED',
-                        note: modNotes[quiz.id] || 'Suspended pending platform integrity review.',
-                      });
-                      showToast(res.message, res.ok ? 'neutral' : 'error');
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 whitespace-nowrap shrink-0"
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                    Suspend
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {/* FairPlay Evidence & Appeal Queue */}
-      {isGlobalModerator && workspaceTab === 'fairplay' && (
-        <section className="space-y-4">
-          <div className="rounded-xl border border-neutral-200 bg-white p-4 text-xs text-neutral-600 dark:border-neutral-800 dark:bg-[#111318] dark:text-neutral-400 flex items-start gap-2.5">
-            <Scale className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-            <span>
-              FairPlay provides advisory signals only (such as timing clusters, duplicate sessions and focus-loss counts). A human moderator must review the underlying evidence and any participant appeal before making an eligibility decision.
-            </span>
-          </div>
-
-          {fairPlayError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{fairPlayError}</p>}
-          {fairPlayLoading && <p className="text-xs text-neutral-500">Loading trusted FairPlay evidence…</p>}
-          {!fairPlayLoading && fairPlayQueue.length === 0 && !fairPlayError && (
-            <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
-              No open FairPlay cases require a moderator decision.
-            </div>
-          )}
-          {fairPlayQueue.map((fp) => {
-            const note = fairPlayDecisionNotes[fp.attemptId] ?? '';
-            const isBusy = fairPlayDecisionBusy === fp.attemptId;
-            return (
-              <div
-                key={fp.attemptId}
-                className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="font-display text-base font-semibold text-neutral-950 dark:text-white">
-                      {fp.userName} · Attempt {fp.attemptId}
-                    </h3>
-                    <p className="text-xs text-neutral-500 tabular-nums">
-                      Advisory signal score: {fp.riskScore}/100 · Status: {fp.status.replace(/_/g, ' ')}
-                    </p>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-                    <AlertTriangle className="h-3.5 w-3.5" /> Human decision required
-                  </span>
-                </div>
-
-                <ul className="list-disc pl-5 text-xs text-neutral-600 dark:text-neutral-300 space-y-1">
-                  {fp.signals.map((sig, i) => (
-                    <li key={i}>{sig}</li>
+                      )}
+                    </article>
                   ))}
-                </ul>
+                </div>
+              )}
 
-                {fp.appealNote && (
-                  <p className="rounded-lg bg-neutral-50 p-3 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
-                    <strong>Participant appeal:</strong> {fp.appealNote}
+              {workspace.nextResultsCursor && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-neutral-800 dark:bg-neutral-900/50">
+                  <p className="text-xs text-neutral-600 dark:text-neutral-300">
+                    Showing {workspace.results.length} of {workspace.totalResultsCount} participant results. Load the next page to continue reviewing.
                   </p>
-                )}
-
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Moderator evidence and decision note</span>
-                  <textarea
-                    aria-label={`Moderator FairPlay decision note for ${fp.userName}`}
-                    value={note}
-                    onChange={(event) => setFairPlayDecisionNotes((previous) => ({ ...previous, [fp.attemptId]: event.target.value }))}
-                    rows={3}
-                    maxLength={1000}
-                    placeholder="Record the evidence reviewed, the participant's explanation and the reasons for a proportionate decision…"
-                    className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
-                  />
-                </label>
-
-                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
-                    disabled={isBusy || fairPlayDecisionBusy !== null || note.trim().length < 8}
-                    onClick={() => void handleFairPlayDecision(fp, 'CLEARED', note)}
-                    className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    disabled={busy || loadingMoreResults || workspace.finalizationInProgress}
+                    onClick={() => void loadMoreResults()}
+                    className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-700 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-200"
                   >
-                    {isBusy ? 'Saving…' : 'Clear & Reinstate'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isBusy || fairPlayDecisionBusy !== null || note.trim().length < 8}
-                    onClick={() => void handleFairPlayDecision(fp, 'DISQUALIFIED', note)}
-                    className="rounded-lg border border-red-300 px-3.5 py-2 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-red-900 dark:text-red-400"
-                  >
-                    Disqualify Result
+                    {loadingMoreResults ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
+                    {loadingMoreResults ? "Loading participants…" : "Load more results"}
                   </button>
                 </div>
+              )}
+
+              {tieGroups.map(([score, group]) => {
+                const order = tieOrders[score] ?? group.map((item) => item.attemptId);
+                const move = (index: number, direction: -1 | 1) => {
+                  const target = index + direction;
+                  if (target < 0 || target >= order.length) return;
+                  const next = [...order];
+                  [next[index], next[target]] = [next[target], next[index]];
+                  setTieOrders((previous) => ({ ...previous, [score]: next }));
+                };
+                return (
+                  <div key={score} className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
+                    <h3 className="text-base font-semibold text-amber-950 dark:text-amber-200">Resolve tied score · {score} points</h3>
+                    <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">This challenge requires moderator ordering for equal scores. Use the arrows to set the final order and record your rationale.</p>
+                    <ol className="mt-3 space-y-2">
+                      {order.map((attemptId, index) => {
+                        const participant = group.find((item) => item.attemptId === attemptId);
+                        return <li key={attemptId} className="flex items-center gap-3 rounded-lg border border-amber-200/80 bg-white px-3 py-2 dark:border-amber-900/50 dark:bg-[#111318]"><span className="w-5 font-mono text-xs text-neutral-500">{index + 1}.</span><span className="min-w-0 flex-1 text-xs font-medium text-neutral-900 dark:text-white">{participant?.userName ?? attemptId}</span><button type="button" aria-label="Move up" disabled={index === 0} onClick={() => move(index, -1)} className="rounded p-1 text-neutral-500 disabled:opacity-25"><ArrowUp className="h-4 w-4" /></button><button type="button" aria-label="Move down" disabled={index === order.length - 1} onClick={() => move(index, 1)} className="rounded p-1 text-neutral-500 disabled:opacity-25"><ArrowDown className="h-4 w-4" /></button></li>;
+                      })}
+                    </ol>
+                    <textarea value={tieNotes[score] ?? ""} onChange={(event) => setTieNotes((previous) => ({ ...previous, [score]: event.target.value }))} rows={2} maxLength={1000} placeholder="Explain the tie-break decision…" className="mt-3 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-[#111318] dark:text-white" />
+                    <button type="button" disabled={busy || (tieNotes[score] ?? "").trim().length < 8} onClick={() => void perform(() => resolveCompetitionTie(quiz.id, score, order, tieNotes[score] ?? ""), "Tie-break order recorded.")} className="mt-3 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Save tie-break order</button>
+                  </div>
+                );
+              })}
+
+              {effectiveStatus === "COMPLETED" && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 pt-4 dark:border-neutral-800">
+                  <div><p className="text-sm font-semibold text-neutral-950 dark:text-white">Publish verified standings</p><p className="mt-1 text-xs text-neutral-500">Requires every submitted result to be reviewed, every result page loaded and all configured ties resolved.</p></div>
+                  <button type="button" disabled={busy || tieGroups.length > 0 || (!workspace.canFinalize && !workspace.finalizationInProgress)} onClick={() => void perform(() => finalizeCompetitionResults(quiz.id), "Verified leaderboard published.")} className="inline-flex items-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]"><ShieldCheck className="h-4 w-4" />{workspace.finalizationInProgress ? "Continue finalization" : busy ? "Publishing…" : "Finalize results"}</button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {effectiveStatus === "RESULTS_FINALIZED" && (
+            <section className="space-y-4 sm:space-y-5">
+              <div className="flex items-center justify-between"><div><p className="type-eyebrow text-[#9A672B] dark:text-[#F3B76B]">RESULTS & RECOGNITION</p><h2 className="mt-1 font-display text-xl font-semibold text-neutral-950 dark:text-white">Final standings</h2></div><span className="rounded-full bg-neutral-100 px-3 py-1.5 text-[11px] font-bold text-neutral-500 dark:bg-neutral-900">{leaderboardCount.toLocaleString()} verified participants</span></div>
+              {leaderboard.length === 0 ? <p className="rounded-xl border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700">No published standings are available.</p> : (
+                <div className="rounded-[24px] border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
+                  <div className="grid grid-cols-3 items-end gap-2 sm:gap-4">
+                    {[leaderboard.find((entry) => entry.rank === 2), leaderboard.find((entry) => entry.rank === 1), leaderboard.find((entry) => entry.rank === 3)].map((entry, index) => entry ? (
+                      <div key={entry.attemptId} className="flex min-w-0 flex-col items-center text-center">
+                        <div className={"mb-2 grid h-11 w-11 place-items-center rounded-full font-display text-lg font-bold " + (entry.rank === 1 ? "bg-[#F3B76B] text-[#172D29]" : entry.rank === 2 ? "bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-white" : "bg-[#C58B3A]/15 text-[#9A672B] dark:text-[#F3B76B]")}>{entry.userName.trim().charAt(0).toUpperCase()}</div>
+                        <p className="w-full truncate text-xs font-bold text-neutral-900 dark:text-white sm:text-sm">{entry.userName}</p>
+                        {entry.userId === currentUser?.uid && <span className="mt-1 rounded-full bg-[#172D29] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white dark:bg-[#F3B76B] dark:text-[#172D29]">You</span>}
+                        <p className="mt-0.5 text-[11px] text-neutral-500">@{entry.handle}</p>
+                        <p className="mt-1 font-display text-lg font-bold tabular-nums text-[#172D29] dark:text-[#F3B76B] sm:text-2xl">{entry.score}</p>
+                        <div className={"mt-2 flex w-full items-center justify-center rounded-t-xl text-xs font-bold " + (entry.rank === 1 ? "h-24 bg-[#F3B76B] text-[#172D29] sm:h-32" : entry.rank === 2 ? "h-16 bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-white sm:h-24" : "h-12 bg-[#D9B98D]/45 text-[#68451F] dark:bg-[#8A592A]/30 dark:text-[#F3B76B] sm:h-20")}>#{entry.rank}</div>
+                      </div>
+                    ) : <div key={"empty-" + index} />)}
+                  </div>
+                  <div className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[11px] text-neutral-500"><span>Verified results</span><span>·</span><span>Challenge placement</span>{leaderboard[0]?.prizeAllocationMinor ? <><span>·</span><span>{formatMinorCurrency(leaderboard[0].prizeAllocationMinor, quiz.currency)} top prize</span></> : null}</div>
+                </div>
+              )}
+              {myPublishedEntry && <section aria-label="Your challenge placement" className="rounded-2xl border border-[#D7B477] bg-[#F3B76B]/10 p-4 dark:border-[#8D6A39] sm:p-5"><p className="type-eyebrow text-[#8A5A22] dark:text-[#F3B76B]">Your challenge placement</p><div className="mt-2 flex flex-wrap items-end justify-between gap-4"><div><p className="font-display text-3xl font-bold tabular-nums text-[#172D29] dark:text-white">#{myPublishedEntry.rank}</p><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">{myPublishedEntry.score} points · {myPublishedEntry.correctCount}/{myPublishedEntry.totalQuestions} correct</p></div><div className="text-right"><p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Verified field</p><p className="mt-1 text-sm font-semibold text-neutral-900 dark:text-white">{leaderboardCount.toLocaleString()} participants</p></div></div></section>}
+              {leaderboard.length > 3 && <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]"><div className="border-b border-neutral-100 px-4 py-3 text-xs font-semibold text-neutral-700 dark:border-neutral-800 dark:text-neutral-300">All participants</div>{leaderboard.slice(3).map((entry) => <div key={entry.attemptId} className={`flex items-center gap-3 border-b px-4 py-3 text-xs last:border-0 dark:border-neutral-800 ${entry.userId === currentUser?.uid ? "bg-[#F3B76B]/15 dark:bg-[#F3B76B]/10" : "border-neutral-100"}`}><span className="w-8 font-mono text-neutral-500">#{entry.rank}</span><span className="min-w-0 flex-1 truncate font-medium text-neutral-900 dark:text-white">{entry.userName}{entry.userId === currentUser?.uid ? " · You" : ""}</span><span className="font-mono text-neutral-600 dark:text-neutral-300">{entry.score} pts</span></div>)}</section>}
+              {leaderboardCursor && <div className="flex justify-center"><button type="button" onClick={() => void loadMoreLeaderboard()} disabled={loadingMoreLeaderboard} className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-4 py-2.5 text-xs font-semibold text-neutral-700 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200">{loadingMoreLeaderboard ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}{loadingMoreLeaderboard ? "Loading standings…" : "Load more participants"}</button></div>}
+            </section>
+          )}
+
+          {!isModerator && effectiveStatus !== "RESULTS_FINALIZED" && (
+            <section className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] sm:p-6">
+              <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Your challenge result</h2>
+              {myResults.length === 0 ? <p className="mt-2 text-sm text-neutral-500">No submitted result is available for this challenge yet.</p> : myResults.map((item) => <div key={item.attemptId} className="mt-4"><p className="text-sm font-semibold text-neutral-900 dark:text-white">{item.score} points · {item.correctCount}/{item.totalQuestions} correct</p><p className="mt-1 text-xs text-neutral-500">Status: {item.completionStatus.replace(/_/g, " ").toLowerCase()}. The verified leaderboard will appear after moderator review.</p>{item.completionStatus === "UNDER_REVIEW" && !item.finalized && !item.appealNote && <div className="mt-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20"><p className="text-xs font-semibold text-amber-950 dark:text-amber-200">Your attempt has been referred for a human FairPlay review.</p><p className="text-xs text-amber-800 dark:text-amber-300">This is an advisory review, not an automatic disqualification. You may provide context for the moderator.</p><textarea value={appealNotes[item.attemptId] ?? ""} onChange={(event) => setAppealNotes((previous) => ({ ...previous, [item.attemptId]: event.target.value }))} rows={3} maxLength={1000} placeholder="Explain any circumstances the moderator should consider…" className="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-neutral-900 dark:border-amber-900 dark:bg-[#111318] dark:text-white" /><button type="button" disabled={busy || (appealNotes[item.attemptId] ?? "").trim().length < 12} onClick={() => void perform(() => submitFairPlayAppealThroughApi(item.attemptId, appealNotes[item.attemptId] ?? ""), "Your appeal has been submitted.")} className="rounded-lg bg-[#172D29] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Submit appeal</button></div>}{item.appealNote && <p className="mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-400">Your appeal has been submitted for moderator consideration.</p>}</div>)}
+            </section>
+          )}
+          {!isModerator && (myResults.length > 0 || quiz.creatorId === currentUser?.uid) && (
+            <section className="rounded-2xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#111318]">
+              <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Raise a formal challenge dispute</h2>
+              <p className="mt-1 text-xs leading-5 text-neutral-500">Use this for a result, FairPlay, winner, payout or refund concern. A separate administrator must review it. Add evidence references only; do not paste private URLs, bank details or sensitive documents here.</p>
+              <div className="mt-4 space-y-3">
+                <select value={disputeType} onChange={(event) => setDisputeType(event.target.value as ApiDisputeType)} className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700">
+                  <option value="RESULT">Challenge result</option>
+                  <option value="FAIRPLAY">FairPlay review</option>
+                  {quiz?.challengeType === "REWARD" && <><option value="REWARD_WINNER">Winner selection</option><option value="PAYOUT">Reward payout</option><option value="REFUND">Reward refund</option></>}
+                  {quiz?.creatorId === currentUser?.uid && <option value="CAMPAIGN">Campaign governance</option>}
+                </select>
+                {(disputeType === "RESULT" || disputeType === "FAIRPLAY") && myResults.length > 0 && (
+                  <label className="block space-y-1.5 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                    <span>Related attempt {myResults.length > 1 ? "(choose the attempt)" : ""}</span>
+                    <select value={selectedDisputeAttemptId} onChange={(event) => setSelectedDisputeAttemptId(event.target.value)} className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700">
+                      {myResults.length > 1 && <option value="">Select the attempt this dispute concerns</option>}
+                      {myResults.map((result) => <option key={result.attemptId} value={result.attemptId}>{new Date(result.completedAtMs).toLocaleString()} · {result.score} points · {result.completionStatus.replaceAll("_", " ")}</option>)}
+                    </select>
+                  </label>
+                )}
+                <textarea value={disputeReason} onChange={(event) => setDisputeReason(event.target.value)} rows={4} maxLength={2000} placeholder="Explain what you are disputing and what outcome you are requesting (minimum 20 characters)." className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" />
+                <div>
+                  <input value={disputeEvidence} onChange={(event) => setDisputeEvidence(event.target.value)} placeholder="Evidence references, comma-separated (optional; maximum 5)" aria-describedby="dispute-evidence-count" className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" />
+                  <p id="dispute-evidence-count" className={"mt-1 text-[10px] " + (disputeEvidenceReferences.length > 5 ? "text-red-600 dark:text-red-300" : "text-neutral-500")}>{disputeEvidenceReferences.length}/5 evidence references{disputeEvidenceReferences.length > 5 ? " · Remove the extras to submit." : ""}</p>
+                </div>
+                <div className="flex justify-end"><button type="button" disabled={busy || disputeReason.trim().length < 20 || disputeEvidenceReferences.length > 5 || (disputeRequiresAttempt && myResults.length > 1 && !disputeAttemptId)} onClick={() => void perform(async () => {
+                  await submitChallengeDispute({
+                    quizId: quiz!.id, type: disputeType, reason: disputeReason.trim(),
+                    ...(disputeRequiresAttempt && disputeAttemptId ? { attemptId: disputeAttemptId } : {}),
+                    evidenceReferences: disputeEvidenceReferences,
+                  });
+                  setDisputeReason(""); setDisputeEvidence(""); setSelectedDisputeAttemptId("");
+                }, "Your dispute has been recorded for independent review.")} className="rounded-lg bg-[#172D29] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Submit dispute</button></div>
               </div>
-            );
-          })}
-
-          {hasMoreFairPlayQueue && <div className="flex justify-center"><button type="button" disabled={fairPlayLoadingMore || fairPlayLoading} onClick={() => void loadMoreFairPlayQueue()} className="rounded-lg border border-neutral-300 px-4 py-2.5 text-xs font-semibold text-neutral-700 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-200">{fairPlayLoadingMore ? 'Loading more FairPlay cases…' : 'Load more FairPlay cases'}</button></div>}
-
-        </section>
+            </section>
+          )}
+          {!isModerator && myDisputes.length > 0 && (
+            <section className="rounded-2xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#111318]">
+              <h2 className="font-display text-lg font-semibold text-neutral-950 dark:text-white">Your disputes and appeal history</h2>
+              <div className="mt-3 space-y-3">
+                {myDisputes.map((item) => <article key={item.id} className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-neutral-900 dark:text-white">{item.type.replaceAll("_", " ")} · {item.status.replaceAll("_", " ")}</p><span className="text-[10px] text-neutral-500">{new Date(item.createdAtMs).toLocaleDateString()}</span></div>
+                  <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-neutral-600 dark:text-neutral-300">{item.reason}</p>
+                  {item.decision && <div className="mt-3 rounded-lg bg-neutral-50 p-3 text-xs dark:bg-neutral-900"><p className="font-semibold">{item.decision.outcome}</p><p className="mt-1 text-neutral-600 dark:text-neutral-300">{item.decision.note}</p></div>}
+                  {item.appealOf && <p className="mt-2 text-[11px] text-neutral-500">Appeal submitted against case {item.appealOf}.</p>}
+                  {item.status === "DECIDED" && !item.appealSubmittedAtMs && !item.appealOf && <div className="mt-3 space-y-2"><textarea value={appealNotes[`dispute:${item.id}`] ?? ""} onChange={(event) => setAppealNotes((previous) => ({ ...previous, [`dispute:${item.id}`]: event.target.value }))} rows={2} maxLength={2000} placeholder="Explain why you are appealing this decision (minimum 20 characters)." className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700" /><button type="button" disabled={busy || (appealNotes[`dispute:${item.id}`] ?? "").trim().length < 20} onClick={() => void perform(() => submitChallengeDispute({ quizId: quiz!.id, type: item.type, reason: appealNotes[`dispute:${item.id}`] ?? "", appealOf: item.id }), "Your appeal has been submitted for independent review.")} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold disabled:opacity-40 dark:border-neutral-700">Appeal this decision</button></div>}
+                </article>)}
+              </div>
+            </section>
+          )}
+        </>
       )}
+
+      <div className="flex justify-center"><button type="button" onClick={() => void refresh()} disabled={loading || busy} className="rounded-lg border border-neutral-200 px-4 py-2 text-xs font-medium text-neutral-600 hover:bg-neutral-50 disabled:opacity-40 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-900">Refresh results</button></div>
     </main>
   );
 };
