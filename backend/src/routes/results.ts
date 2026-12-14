@@ -7,7 +7,7 @@ import { adminDb } from "../firebase.js";
 import { buildFinalStandings, parseLeaderboardRankCursor, unresolvedModeratorTies, type ResultCandidate } from "../domain/results.js";
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
 import { confirmRewardWinner, disqualifyRewardWinner, promoteNextRewardQualifier, type RewardClaim, type RewardQualifier } from "../domain/reward-challenges.js";
-import { collectAllQueryPages, normalizeResultsForUser, requireCompleteFinancialFallback, runIndexedQueryWithFallback, type UserResultRow } from "../domain/firestore-queries.js";
+import { collectAllQueryPages, collectBoundedQueryPages, normalizeResultsForUser, runIndexedQueryWithFallback, type UserResultRow } from "../domain/firestore-queries.js";
 import { isIndependentFairPlayAppealReviewer } from "../domain/reward-governance.js";
 
 export const resultsRouter = Router();
@@ -27,37 +27,50 @@ const FINALIZATION_MAX_RESULTS = 20_000;
 const REWARD_CANDIDATE_PROMOTION_SCAN_LIMIT = 5_000;
 
 async function fetchQuizCollectionPages(collectionName: string, quizId: string) {
-  return collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+  return collectBoundedQueryPages(async (
+    cursor: FirebaseFirestore.QueryDocumentSnapshot | null,
+    pageSize: number,
+  ) => {
     let query = adminDb.collection(collectionName)
       .where("quizId", "==", quizId)
       .orderBy(FieldPath.documentId())
-      .limit(FINALIZATION_STAGE_PAGE_SIZE);
+      .limit(pageSize);
     if (cursor) query = query.startAfter(cursor);
     const page = await query.get();
     return {
       items: page.docs,
-      nextCursor: page.size === FINALIZATION_STAGE_PAGE_SIZE ? page.docs[page.docs.length - 1] ?? null : null,
+      nextCursor: page.size === pageSize ? page.docs[page.docs.length - 1] ?? null : null,
     };
-  });
+  }, FINALIZATION_MAX_RESULTS, FINALIZATION_STAGE_PAGE_SIZE);
 }
 
 async function fetchVerifiedTransactions(quizId: string) {
   return runIndexedQueryWithFallback(
-    () => collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+    () => collectBoundedQueryPages(async (
+      cursor: FirebaseFirestore.QueryDocumentSnapshot | null,
+      pageSize: number,
+    ) => {
       let query = adminDb.collection("transactions")
         .where("quizId", "==", quizId)
         .where("status", "==", "VERIFIED")
         .orderBy(FieldPath.documentId())
-        .limit(FINALIZATION_STAGE_PAGE_SIZE);
+        .limit(pageSize);
       if (cursor) query = query.startAfter(cursor);
       const page = await query.get();
       return {
         items: page.docs,
-        nextCursor: page.size === FINALIZATION_STAGE_PAGE_SIZE ? page.docs[page.docs.length - 1] ?? null : null,
+        nextCursor: page.size === pageSize ? page.docs[page.docs.length - 1] ?? null : null,
       };
-    }),
-    async () => (await fetchQuizCollectionPages("transactions", quizId))
-      .filter((item) => item.data().status === "VERIFIED"),
+    }, FINALIZATION_MAX_RESULTS, FINALIZATION_STAGE_PAGE_SIZE),
+    async () => {
+      const allTransactions = await fetchQuizCollectionPages("transactions", quizId);
+      // fetchQuizCollectionPages returns max + 1 on overflow. Do not filter
+      // before checking this sentinel: doing so could mistake a truncated
+      // unverified transaction set for a complete verified prize pool.
+      return allTransactions.length > FINALIZATION_MAX_RESULTS
+        ? allTransactions
+        : allTransactions.filter((item) => item.data().status === "VERIFIED");
+    },
   );
 }
 

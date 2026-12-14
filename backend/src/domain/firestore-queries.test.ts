@@ -93,6 +93,42 @@ describe("Firestore index resilience helpers", () => {
 
 
 describe("large fallback result sets", () => {
+  it("stops at max plus one records to detect overflow without scanning the full collection", async () => {
+    const rows = Array.from({ length: 5_000 }, (_, index) => index);
+    let calls = 0;
+    const bounded = await collectBoundedQueryPages(async (cursor: number | null, pageSize: number) => {
+      calls += 1;
+      const start = cursor ?? 0;
+      const items = rows.slice(start, start + pageSize);
+      return {
+        items,
+        nextCursor: items.length === pageSize ? start + items.length : null,
+      };
+    }, 1_000, 400);
+
+    assert.equal(bounded.length, 1_001);
+    assert.equal(calls, 4);
+    assert.equal(bounded[1_000], 1_000);
+  });
+
+  it("returns an exactly bounded collection without reporting overflow", async () => {
+    const rows = Array.from({ length: 1_000 }, (_, index) => index);
+    let calls = 0;
+    const bounded = await collectBoundedQueryPages(async (cursor: number | null, pageSize: number) => {
+      calls += 1;
+      const start = cursor ?? 0;
+      const items = rows.slice(start, start + pageSize);
+      return {
+        items,
+        nextCursor: items.length === pageSize && start + items.length < rows.length
+          ? start + items.length : null,
+      };
+    }, 1_000, 400);
+
+    assert.equal(bounded.length, 1_000);
+    assert.equal(calls, 3);
+  });
+
   it("collects every page before sorting, including records beyond the first 500", async () => {
     const rows = Array.from({ length: 1_205 }, (_, index) => ({
       attemptId: `attempt-${String(index).padStart(4, "0")}`,

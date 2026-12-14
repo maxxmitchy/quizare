@@ -47,6 +47,31 @@ export async function collectAllQueryPages<TItem, TCursor>(
   }
 }
 
+export async function collectBoundedQueryPages<TItem, TCursor>(
+  fetchPage: (cursor: TCursor | null, pageSize: number) => Promise<{
+    items: TItem[];
+    nextCursor: TCursor | null;
+  }>,
+  maxItems: number,
+  pageSize: number,
+): Promise<TItem[]> {
+  const maximum = Math.max(0, Math.floor(maxItems));
+  const requestedPageSize = Math.max(1, Math.floor(pageSize));
+  const collected: TItem[] = [];
+  let cursor: TCursor | null = null;
+
+  // Read at most maxItems + 1 records. The extra record is an overflow
+  // sentinel that lets callers reject oversized work without scanning it all.
+  while (collected.length <= maximum) {
+    const limit = Math.min(requestedPageSize, maximum + 1 - collected.length);
+    const page = await fetchPage(cursor, limit);
+    collected.push(...page.items.slice(0, limit));
+    if (page.items.length === 0 || page.nextCursor === null) return collected;
+    cursor = page.nextCursor;
+  }
+  return collected;
+}
+
 export type UserResultRow = {
   attemptId: string;
   completedAtMs?: unknown;
