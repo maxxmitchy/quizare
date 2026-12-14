@@ -215,11 +215,13 @@ learningRouter.get("/path", requireAuth, async (req, res, next) => {
 learningRouter.get("/lessons/:lessonId", async (req, res, next) => {
   try {
     const uid = req.firebaseUser?.uid;
+    const lessonId = String(req.params.lessonId ?? "");
+    if (!lessonId) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     const dynamicDoc = await adminDb.collection("learn_lessons").doc(lessonId).get();
-    const dynamic = await projectDynamicLesson(uid, req.params.lessonId);
+    const dynamic = await projectDynamicLesson(uid, lessonId);
     if (dynamic) return res.status(200).json({ lesson: dynamic });
     if (dynamicDoc.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
-    const lesson = (uid ? await store.getPath(uid) : []).find((item) => item.id === req.params.lessonId);
+    const lesson = (uid ? await store.getPath(uid) : []).find((item) => item.id === lessonId);
     if (!lesson) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
     return res.status(200).json({ lesson });
   } catch (error) { return next(error); }
