@@ -58,7 +58,10 @@ The R2 signer and configuration tests run with the backend suite:
 cd backend
 npm test
 npm run typecheck
+npm run r2:smoke
 ```
+
+Run `r2:smoke` only after setting the server-side credentials. It creates a temporary 12-byte PNG-signature test object under a dedicated smoke-test prefix, verifies the presigned upload and public custom-domain read, then deletes the object.
 
 Tests validate environment completeness, HTTPS public URL configuration, UID-scoped object keys, SigV4 URL structure, five-minute expiry, content-type binding and conditional no-overwrite uploads. Live upload verification requires the configured Cloudflare bucket and is a deployment smoke test.
 
