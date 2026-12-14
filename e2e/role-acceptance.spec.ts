@@ -112,6 +112,7 @@ test('creator and reviewer complete publishing while platform moderation remains
   const actors: Actor[] = [];
   const contexts: BrowserContext[] = [];
   const quizIdHolder: { value: string } = { value: '' };
+  const createdDisputeIds: string[] = [];
   const categoryId = `cat_role_acceptance_${suffix}`;
   const title = `Role Acceptance ${suffix}`;
   const viewport = testInfo.project.use.viewport ?? { width: 1440, height: 900 };
@@ -585,6 +586,63 @@ test('creator and reviewer complete publishing while platform moderation remains
     await expect(participantSession.page.getByRole('heading', { name: 'The podium' })).toBeVisible();
     await expect(participantSession.page.getByRole('region', { name: 'Your official placement' })).toBeVisible();
 
+    // Participant: raise a formal result dispute linked to this exact attempt.
+    const disputeReason = `The published result for attempt ${attemptId} does not reflect the submitted answer evidence.`;
+    await participantSession.page.locator('select').first().selectOption('RESULT');
+    await participantSession.page.getByPlaceholder(/Explain what you are disputing/).fill(disputeReason);
+    await participantSession.page.getByRole('button', { name: 'Submit dispute', exact: true }).click();
+    await expect(participantSession.page.getByText('Your dispute has been recorded for independent review.')).toBeVisible();
+    await expect.poll(async () => (await db.collection('reward_disputes')
+      .where('quizId', '==', quizIdHolder.value)
+      .where('submittedBy', '==', participant.uid).get()).size).toBe(1);
+    const participantDisputeSnapshot = await db.collection('reward_disputes')
+      .where('quizId', '==', quizIdHolder.value)
+      .where('submittedBy', '==', participant.uid).get();
+    const originalDispute = participantDisputeSnapshot.docs[0];
+    expect(originalDispute.data().type).toBe('RESULT');
+    expect(originalDispute.data().attemptId).toBe(attemptId);
+    createdDisputeIds.push(originalDispute.id);
+
+    // An independent platform administrator resolves the dispute in the
+    // actual governance workspace; the challenge creator and reviewer cannot.
+    const adminGovernanceSession = await openRolePage(browser, masterAdmin, viewport);
+    contexts.push(adminGovernanceSession.context);
+    await navigate(adminGovernanceSession.page, 'Admin & governance');
+    await adminGovernanceSession.page.getByRole('button', { name: /Disputes & appeals/ }).click();
+    const disputeArticle = adminGovernanceSession.page.locator('article').filter({ hasText: disputeReason });
+    await expect(disputeArticle).toHaveCount(1);
+    await disputeArticle.getByPlaceholder('Independent decision rationale (minimum 12 characters)')
+      .fill('Reviewed the original attempt and published result evidence independently.');
+    adminGovernanceSession.page.once('dialog', (dialog) => dialog.accept());
+    await disputeArticle.getByRole('button', { name: 'UPHELD', exact: true }).click();
+    await expect.poll(async () => (await db.collection('reward_disputes').doc(originalDispute.id).get()).data()?.status)
+      .toBe('DECIDED');
+    expect((await db.collection('reward_disputes').doc(originalDispute.id).get()).data()?.decision?.reviewedBy)
+      .toBe(masterAdmin.uid);
+
+    // Participant appeals the decision. The new appeal must retain both the
+    // original case reference and its exact attempt linkage.
+    await navigate(participantSession.page, 'Discover');
+    await participantSession.page.getByLabel('Search challenges').fill(title);
+    await participantSession.page.getByRole('button', { name: `Open ${title}` }).click();
+    await navigate(participantSession.page, 'Rankings');
+    await expect(participantSession.page.getByText('UPHELD', { exact: true })).toBeVisible();
+    const disputeAppealReason = 'I am appealing because the original answer evidence was not fully considered.';
+    await participantSession.page.getByPlaceholder(/Explain why you are appealing this decision/)
+      .fill(disputeAppealReason);
+    await participantSession.page.getByRole('button', { name: 'Appeal this decision', exact: true }).click();
+    await expect(participantSession.page.getByText('Your appeal has been submitted for independent review.')).toBeVisible();
+    await expect.poll(async () => (await db.collection('reward_disputes')
+      .where('quizId', '==', quizIdHolder.value)
+      .where('submittedBy', '==', participant.uid).get()).size).toBe(2);
+    const finalDisputes = await db.collection('reward_disputes')
+      .where('quizId', '==', quizIdHolder.value)
+      .where('submittedBy', '==', participant.uid).get();
+    const appealDispute = finalDisputes.docs.find((doc) => doc.data().appealOf === originalDispute.id);
+    expect(appealDispute).toBeTruthy();
+    expect(appealDispute?.data().attemptId).toBe(attemptId);
+    if (appealDispute) createdDisputeIds.push(appealDispute.id);
+
     // Administrator: exercise the participant preview through the actual browser UI.
     const adminPreviewSession = await openRolePage(browser, masterAdmin, viewport);
     contexts.push(adminPreviewSession.context);
@@ -703,6 +761,16 @@ test('creator and reviewer complete publishing while platform moderation remains
         await Promise.all(snapshot.docs.map((doc) => doc.ref.delete()));
       }
       await quizRef.delete().catch(() => {});
+      const disputes = await db.collection('reward_disputes').where('quizId', '==', quizId).get();
+      for (const dispute of disputes.docs) {
+        const decisions = await dispute.ref.collection('decisions').get();
+        await Promise.all(decisions.docs.map((doc) => doc.ref.delete()));
+        await dispute.ref.delete();
+      }
+      for (const disputeId of createdDisputeIds) {
+        const disputeAudit = await db.collection('audit_logs').where('targetId', '==', disputeId).get();
+        await Promise.all(disputeAudit.docs.map((doc) => doc.ref.delete()));
+      }
       for (const collectionName of [
         'quiz_registrations', 'quiz_attempts', 'quiz_answers', 'quiz_results',
         'quiz_preview_attempts', 'quiz_preview_answers',
