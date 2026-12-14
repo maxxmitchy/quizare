@@ -1868,6 +1868,17 @@ test("Reward Challenge disputes enforce participant access, independent decision
   await adminDb.collection("quiz_registrations").doc(`reg_${quizId}_${participant.uid}`).set({
     id: `reg_${quizId}_${participant.uid}`, quizId, userId: participant.uid, paymentStatus: "FREE_CONFIRMED",
   });
+  const disputeAttemptId = `reward_dispute_attempt_${suffix}`;
+  await adminDb.collection("quiz_attempts").doc(disputeAttemptId).set({
+    id: disputeAttemptId, quizId, userId: participant.uid, status: "SUBMITTED",
+  });
+
+  const missingAttempt = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
+    .set(auth(participant)).send({
+      type: "RESULT", reason: "The result shown does not match my submitted answers.",
+    });
+  assert.equal(missingAttempt.status, 400);
+  assert.equal(missingAttempt.body.error.code, "ATTEMPT_REQUIRED_FOR_DISPUTE");
 
   const invalidEvidence = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
     .set(auth(participant)).send({
@@ -1880,10 +1891,13 @@ test("Reward Challenge disputes enforce participant access, independent decision
   const submitted = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
     .set(auth(participant)).send({
       type: "PAYOUT", reason: "The reward payout amount shown is inconsistent with the published reward.",
+      attemptId: disputeAttemptId,
       evidenceReferences: ["provider_case_12345"],
     });
   assert.equal(submitted.status, 201, JSON.stringify(submitted.body));
   const disputeId = submitted.body.dispute.id as string;
+  const originalDispute = (await adminDb.collection("reward_disputes").doc(disputeId).get()).data();
+  assert.equal(originalDispute?.attemptId, disputeAttemptId);
 
   const participantQueue = await request(app).get("/v1/admin/disputes").set(auth(participant));
   assert.equal(participantQueue.status, 403);
@@ -1917,6 +1931,10 @@ test("Reward Challenge disputes enforce participant access, independent decision
       evidenceReferences: ["provider_case_12345"],
     });
   assert.equal(appealed.status, 201, JSON.stringify(appealed.body));
+  const appealCaseId = appealed.body.dispute.id as string;
+  const appealCase = (await adminDb.collection("reward_disputes").doc(appealCaseId).get()).data();
+  assert.equal(appealCase?.appealOf, disputeId);
+  assert.equal(appealCase?.attemptId, disputeAttemptId);
   const repeatedAppeal = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
     .set(auth(participant)).send({
       type: "PAYOUT", appealOf: disputeId,

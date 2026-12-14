@@ -68,6 +68,9 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
       return fail(res, 400, "INVALID_DISPUTE", "Choose a valid challenge and dispute category.");
     }
     if (reason.length < 20) return fail(res, 400, "DISPUTE_REASON_REQUIRED", "Explain the dispute in at least 20 characters.");
+    if (["RESULT", "FAIRPLAY"].includes(type) && !attemptId) {
+      return fail(res, 400, "ATTEMPT_REQUIRED_FOR_DISPUTE", "Select the participant attempt this result or FairPlay dispute concerns.");
+    }
     if (Array.isArray(req.body?.evidenceReferences)
       && (req.body.evidenceReferences.length > 5 || evidenceReferences.some((item: unknown) => !isValidRewardEvidenceReference(item)))) {
       return fail(res, 400, "INVALID_EVIDENCE_REFERENCE", "Provide up to five valid opaque evidence references. URLs and file contents are not accepted.");
@@ -103,6 +106,7 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
     await adminDb.runTransaction(async (tx) => {
       const existing = await tx.get(disputeRef);
       if (existing.exists) throw Object.assign(new Error("A dispute of this category has already been submitted for this challenge."), { status: 409, code: "DUPLICATE_DISPUTE" });
+      let linkedAttemptId = attemptId;
       if (parentRef) {
         const freshParent = await tx.get(parentRef);
         if (!freshParent.exists || freshParent.data()?.submittedBy !== uid
@@ -110,12 +114,15 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
           || freshParent.data()?.appealOf || freshParent.data()?.appealSubmittedAt) {
           throw Object.assign(new Error("The original decision is no longer eligible for appeal."), { status: 409, code: "APPEAL_NOT_AVAILABLE" });
         }
+        // Keep the attempt relationship intact when an appeal is represented
+        // as a new immutable dispute record.
+        linkedAttemptId = linkedAttemptId || clean(freshParent.data()?.attemptId, 100);
         tx.update(parentRef, { appealSubmittedAt: FieldValue.serverTimestamp(), appealCaseId: disputeRef.id });
       }
       tx.create(disputeRef, {
         id: disputeRef.id, quizId, quizTitle: clean(quiz.title, 140), challengeType: clean(quiz.challengeType, 30),
         type, status: "OPEN", reason, evidenceReferences, submittedBy: uid,
-        ...(attemptId ? { attemptId } : {}),
+        ...(linkedAttemptId ? { attemptId: linkedAttemptId } : {}),
         ...(appealOf ? { appealOf } : {}),
         evidencePolicy: "OPAQUE_REFERENCE_ONLY",
         createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),

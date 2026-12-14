@@ -424,7 +424,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                   <input value={disputeEvidence} onChange={(event) => setDisputeEvidence(event.target.value)} placeholder="Evidence references, comma-separated (optional; maximum 5)" aria-describedby="dispute-evidence-count" className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-2.5 text-xs dark:border-neutral-700" />
                   <p id="dispute-evidence-count" className={"mt-1 text-[10px] " + (disputeEvidenceReferences.length > 5 ? "text-red-600 dark:text-red-300" : "text-neutral-500")}>{disputeEvidenceReferences.length}/5 evidence references{disputeEvidenceReferences.length > 5 ? " · Remove the extras to submit." : ""}</p>
                 </div>
-                <div className="flex justify-end"><button type="button" disabled={busy || disputeReason.trim().length < 20 || disputeEvidenceReferences.length > 5 || (disputeRequiresAttempt && myResults.length > 1 && !disputeAttemptId)} onClick={() => void perform(async () => {
+                <div className="flex justify-end"><button type="button" disabled={busy || disputeReason.trim().length < 20 || disputeEvidenceReferences.length > 5 || (disputeRequiresAttempt && !disputeAttemptId)} onClick={() => void perform(async () => {
                   await submitChallengeDispute({
                     quizId: quiz!.id, type: disputeType, reason: disputeReason.trim(),
                     ...(disputeRequiresAttempt && disputeAttemptId ? { attemptId: disputeAttemptId } : {}),
