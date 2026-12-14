@@ -923,6 +923,17 @@ test("result review, resumable finalization and leaderboard pagination support m
 
   await flaggedFairPlayRef.delete();
 
+  const stalePartialEntryRef = adminDb.collection("leaderboards").doc(scaledQuizId)
+    .collection("entries").doc("stale_partial_entry");
+  await stalePartialEntryRef.set({
+    attemptId: "stale_partial_attempt",
+    userId: "stale_partial_user",
+    userName: "Stale participant from a previous partial finalization",
+    rank: 999,
+    score: 0,
+    completionStatus: "VERIFIED",
+  });
+
   const firstFinalize = await request(app).post(`/v1/results/quizzes/${scaledQuizId}/finalize`)
     .set(auth(moderator)).send({});
   assert.equal(firstFinalize.status, 200, JSON.stringify(firstFinalize.body));
@@ -952,6 +963,8 @@ test("result review, resumable finalization and leaderboard pagination support m
   assert.equal(job.data()?.blockedMessage, undefined);
   assert.equal(job.data()?.blockedAt, undefined);
   assert.equal(board.data()?.participantCount, participantCount);
+  assert.equal((await stalePartialEntryRef.get()).exists, false);
+  assert.equal((await adminDb.collection("leaderboards").doc(scaledQuizId).collection("entries").count().get()).data().count, participantCount);
   assert.equal(quiz.data()?.status, "RESULTS_FINALIZED");
 
   // A caller may request 200, but the public API deliberately caps each

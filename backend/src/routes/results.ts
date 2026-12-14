@@ -1027,6 +1027,35 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
         for (const old of oldStageDocs.slice(offset, offset + 450)) batch.delete(old.ref);
         await batch.commit();
       }
+
+      // A blocked legacy job may already have published some entry documents
+      // before the new FairPlay gate was introduced. Remove those stale rows
+      // before staging corrected standings so a retry cannot retain users who
+      // are no longer eligible.
+      const leaderboardEntriesRef = leaderboardRef.collection("entries");
+      const oldLeaderboardEntries = await collectBoundedQueryPages(async (
+        cursor: FirebaseFirestore.QueryDocumentSnapshot | null,
+        pageSize: number,
+      ) => {
+        let query = leaderboardEntriesRef.orderBy(FieldPath.documentId()).limit(pageSize);
+        if (cursor) query = query.startAfter(cursor);
+        const page = await query.get();
+        return {
+          items: page.docs,
+          nextCursor: page.size === pageSize ? page.docs[page.docs.length - 1] ?? null : null,
+        };
+      }, FINALIZATION_MAX_RESULTS, FINALIZATION_STAGE_PAGE_SIZE);
+      if (oldLeaderboardEntries.length > FINALIZATION_MAX_RESULTS) {
+        const message = "Existing partial leaderboard entries exceed the supported cleanup limit. Reconcile the old board before retrying finalization.";
+        await blockPreparation("EXISTING_LEADERBOARD_ENTRIES_OVER_LIMIT", message);
+        return fail(res, 409, "EXISTING_LEADERBOARD_ENTRIES_OVER_LIMIT", message);
+      }
+      for (let offset = 0; offset < oldLeaderboardEntries.length; offset += 450) {
+        const batch = adminDb.batch();
+        for (const old of oldLeaderboardEntries.slice(offset, offset + 450)) batch.delete(old.ref);
+        await batch.commit();
+      }
+
       for (let offset = 0; offset < resultDocs.length; offset += FINALIZATION_STAGE_PAGE_SIZE) {
         const batch = adminDb.batch();
         for (const resultDoc of resultDocs.slice(offset, offset + FINALIZATION_STAGE_PAGE_SIZE)) {
