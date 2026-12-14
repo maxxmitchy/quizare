@@ -122,6 +122,11 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
         // Keep the attempt relationship intact when an appeal is represented
         // as a new immutable dispute record.
         linkedAttemptId = linkedAttemptId || clean(freshParent.data()?.attemptId, 100);
+        if (["RESULT", "FAIRPLAY"].includes(type) && !linkedAttemptId) {
+          throw Object.assign(new Error("The original result or FairPlay dispute has no linked attempt to carry into the appeal."), {
+            status: 409, code: "APPEAL_ATTEMPT_LINK_MISSING",
+          });
+        }
         tx.update(parentRef, { appealSubmittedAt: FieldValue.serverTimestamp(), appealCaseId: disputeRef.id });
       }
       tx.create(disputeRef, {
