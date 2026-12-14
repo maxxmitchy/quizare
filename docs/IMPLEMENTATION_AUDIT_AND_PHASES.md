@@ -323,33 +323,36 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 ### Phase 6 — Learn experience and slide asset lifecycle
 
-**Status:** IMPLEMENTATION COMPLETE — source and emulator acceptance passed on `main` at `2414144`; Quality Gate run `49345104477` passed. The full CI non-browser job passed lint, unit tests, Firestore rules, Storage rules, Learn authorization, recovery, TypeScript and builds. Existing Phase 5 browser failures remain deferred by owner instruction; no tests were weakened or removed.
+**Status:** R2 migration IMPLEMENTATION IN PROGRESS — Learn content and learner-experience acceptance remains complete; Firebase Storage has been removed from the application. Cloudflare R2 upload signing, ticket lifecycle, server-side object verification and client direct upload are implemented on `main`. Live R2 verification and production activation are pending Cloudflare bucket/domain/CORS setup and server-side credentials.
 
 **Scope delivered**
 - Public read-only access to published legacy and Learn Studio courses/lessons for anonymous visitors. Authenticated visitors receive their own progress; progress writes, feedback and personal path access remain authenticated and UID-scoped.
 - Course/module/lesson navigation, slide reader, exercises, progress projection, feedback and challenge-linked preparation.
-- Learn Studio authoring, editing, publishing, optimistic version checks, archive/duplicate lifecycle and image uploads.
-- Firebase Storage hardening. The active provider remains Firebase; R2 remains a future adapter contract only.
+- Learn Studio authoring, editing, publishing, optimistic version checks, archive/duplicate lifecycle and slide-image uploads.
+- Cloudflare R2 is the sole Learn image-storage provider. Firebase Storage SDK initialization, frontend storage-bucket configuration, Storage emulator setup, Storage rules and Storage-rule CI tests have been removed.
 
-**Implementation evidence**
+**R2 implementation evidence**
+- Verified Learn Studio administrators request a five-minute presigned PUT ticket scoped to their Firebase UID and a random asset ID.
+- Uploads bind content type and `If-None-Match: *`; the R2 conditional write prevents overwriting an existing asset key.
+- The browser uploads directly to R2. The API verifies ticket ownership/expiry, checks object size and MIME type with a signed HEAD, and checks the image signature from a bounded byte-range GET.
+- Asset metadata, upload-ticket completion and the audit event are committed atomically. Failed uploads can be cancelled and deleted from R2.
+- Public slide image URLs are constructed from the configured R2 custom domain. The bucket must be public-read because published Learn content is publicly readable; private files must never be stored there.
+- R2 credentials are server-only environment values; no AWS SDK dependency or browser storage credential is introduced.
+- R2 signing/configuration tests cover environment validation, UID-scoped object keys, presigned URL structure, five-minute expiry, content-type binding, conditional no-overwrite and public URL generation. API routes remain authenticated and administrator-gated.
+
+**Existing Learn acceptance**
 - Optional identity middleware protects public learning reads without making progress public. Anonymous legacy and dynamic course/lesson reads are covered by emulator tests; anonymous progress writes are rejected.
 - Slide positions are clamped to the valid range when lesson content changes. Learner progress remains stored separately from immutable published content and survives reloads predictably.
-- Publish and archive operations validate the expected content version and use Firestore transactions for the content change, version snapshot and audit event. A lesson referenced by a published course cannot be archived.
-- Image uploads validate JPEG/PNG/WebP/GIF signatures, MIME type and a 10 MB size limit before upload. Storage rules require a verified administrator, the administrator's own UID path and matching asset metadata; client updates/overwrites are denied.
-- Asset metadata and its audit event are committed atomically. The browser attempts to remove the uploaded object when registration fails. Slide images require meaningful alt text before publishing.
-- Standalone lesson progress is reflected in the learner catalogue immediately after starting, navigating or opening linked content.
-- Storage rule tests cover verified-admin ownership, metadata mismatch, unsupported types, signed-in reads, denied anonymous SDK reads, immutable objects and authorized cleanup. Learn API emulator tests cover public legacy/dynamic reads, protected writes, revision-safe progress and archive/version conflicts.
+- Publish and archive operations validate expected content versions and use Firestore transactions for the content change, version snapshot and audit event. A lesson referenced by a published course cannot be archived.
+- Slide images require meaningful alt text before publishing. Standalone lesson progress is reflected in the learner catalogue after starting, navigating or opening linked content.
 
-**Acceptance**
+**Acceptance and remaining activation work**
 - Published legacy and dynamic course/lesson reads are available anonymously; personal progress and all write operations remain authenticated.
-- Learner progress survives reloads and content revisions without invalid slide positions.
-- Course and lesson navigation, completion state and slide position remain responsive; mobile-specific visual review remains part of Phase 10.
-- Uploads validate type, size and ownership, register metadata/audit atomically and attempt cleanup on failed registration.
-- Storage rules prevent unauthorized writes and object overwrites. Published image download URLs are public bearer URLs; do not store private or sensitive files in the Learn asset bucket.
-- R2 is not active and must not be described as active until a working adapter and deployment configuration are tested.
-
-**Production deployment note:** Storage rules are committed and emulator-tested but have not yet been deployed to `quizare-prod`. Deploy them before relying on the new production upload restrictions:
-`firebase deploy --only storage --project quizare-prod`.
+- Learner progress survives reloads and content revisions without invalid slide positions; mobile-specific visual review remains in Phase 10.
+- Uploads validate type, size, ownership and actual file signature before metadata registration.
+- Configure the R2 bucket, bucket-scoped Object Read & Write token, public custom domain, narrow browser CORS policy and the five server-side `R2_*` variables documented in `docs/LEARN_SLIDE_IMAGE_STORAGE.md`.
+- Run an authenticated live upload/read/delete smoke test against the configured bucket before enabling Learn Studio uploads in production.
+- R2 is the only provider; Firebase Storage must not be initialized or deployed.
 
 ### Phase 7 — Question Bank and Master Question Library
 
