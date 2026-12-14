@@ -2012,11 +2012,12 @@ test("Reward Challenge disputes enforce participant access, independent decision
   await adminDb.collection("reward_disputes").doc(legacyParentId).set({
     id: legacyParentId, quizId, type: "PAYOUT", status: "DECIDED",
     submittedBy: participant.uid, appealCaseId: legacyAppealId,
+    createdAt: new Date(),
     decision: { outcome: "UPHELD", note: "Legacy decision without reviewer identity.", decidedAt: new Date() },
   });
   await adminDb.collection("reward_disputes").doc(legacyAppealId).set({
     id: legacyAppealId, quizId, type: "PAYOUT", status: "OPEN",
-    submittedBy: participant.uid, appealOf: legacyParentId,
+    submittedBy: participant.uid, appealOf: legacyParentId, createdAt: new Date(),
   });
   const unverifiableAppealDecision = await request(app)
     .patch(`/v1/admin/disputes/${legacyAppealId}/decision`)
