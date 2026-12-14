@@ -40,6 +40,8 @@ jobs:
         run: npm run lint:rules
       - name: Firestore emulator authorization tests
         run: npm run test:rules
+      - name: Firebase Storage emulator authorization tests
+        run: npm run test:storage-rules
       - name: Production build
         env:
           # Non-secret demo values let CI validate the production bundle without
