@@ -23,14 +23,21 @@ async function getDynamicLesson(lessonId: string) {
     exercise: { prompt: String(data.exercise?.prompt ?? ""), deliverable: String(data.exercise?.deliverable ?? "") }, contentVersion: Number.isSafeInteger(data.version) ? data.version : 1,
   };
 }
-async function dynamicProgress(uid: string, lessonId: string) {
+function clampSlideIndex(value: unknown, slideCount: number): number {
+  return Number.isSafeInteger(value) ? Math.min(slideCount, Math.max(0, Number(value))) : 0;
+}
+
+async function dynamicProgress(uid: string, lessonId: string, slideCount: number) {
   const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId);
   const snapshot = await ref.get();
   const data = snapshot.data();
   if (!snapshot.exists) {
     const legacy = await adminDb.collection("upshift_learning_progress").doc(uid + "_" + lessonId).get();
     const old = legacy.data();
-    if (legacy.exists && old?.uid === uid && old?.lessonId === lessonId && (old.status === "in_progress" || old.status === "completed")) return { progress: old.status, startedAtMs: old.startedAtMs ?? null, completedAtMs: old.completedAtMs ?? null, currentSlideIndex: Number.isSafeInteger(old.currentSlideIndex) ? old.currentSlideIndex : 0 };
+    if (legacy.exists && old?.uid === uid && old?.lessonId === lessonId && (old.status === "in_progress" || old.status === "completed")) return {
+      progress: old.status, startedAtMs: old.startedAtMs ?? null, completedAtMs: old.completedAtMs ?? null,
+      currentSlideIndex: clampSlideIndex(old.currentSlideIndex, slideCount),
+    };
     return { progress: "not_started" as const, startedAtMs: null, completedAtMs: null, currentSlideIndex: 0 };
   }
   // A malformed private progress record must not take down the entire public
@@ -39,12 +46,15 @@ async function dynamicProgress(uid: string, lessonId: string) {
   if (data?.uid !== uid || data?.lessonId !== lessonId || (data.status !== "in_progress" && data.status !== "completed")) {
     return { progress: "not_started" as const, startedAtMs: null, completedAtMs: null, currentSlideIndex: 0 };
   }
-  return { progress: data.status, startedAtMs: data.startedAtMs ?? null, completedAtMs: data.completedAtMs ?? null, currentSlideIndex: Number.isSafeInteger(data.currentSlideIndex) ? data.currentSlideIndex : 0 };
+  return {
+    progress: data.status, startedAtMs: data.startedAtMs ?? null, completedAtMs: data.completedAtMs ?? null,
+    currentSlideIndex: clampSlideIndex(data.currentSlideIndex, slideCount),
+  };
 }
 async function projectDynamicLesson(uid: string, lessonId: string) {
   const lesson = await getDynamicLesson(lessonId);
   if (!lesson) return null;
-  return { ...lesson, ...(await dynamicProgress(uid, lessonId)), locked: false };
+  return { ...lesson, ...(await dynamicProgress(uid, lessonId, lesson.sections.length)), locked: false };
 }
 async function startDynamicLesson(uid: string, lessonId: string) {
   const lesson = await getDynamicLesson(lessonId);
@@ -54,8 +64,14 @@ async function startDynamicLesson(uid: string, lessonId: string) {
     const snapshot = await tx.get(ref), current = snapshot.data() as Record<string, any> | undefined;
     if (snapshot.exists) {
       if (current?.uid !== uid || current?.lessonId !== lessonId || !["in_progress", "completed"].includes(String(current?.status))) throw Object.assign(new Error("Learning progress is inconsistent."), { status: 503, code: "LEARN_PROGRESS_INCONSISTENT" });
-      if (current.status === "completed") return current;
-      const next = { ...current, contentVersion: lesson.contentVersion, updatedAtMs: now }; tx.set(ref, next); return next;
+      const next = {
+        ...current,
+        currentSlideIndex: clampSlideIndex(current.currentSlideIndex, lesson.sections.length),
+        contentVersion: lesson.contentVersion,
+        updatedAtMs: now,
+      };
+      tx.set(ref, next);
+      return next;
     }
     const next = { id: ref.id, uid, lessonId, status: "in_progress", startedAtMs: now, completedAtMs: null, currentSlideIndex: 0, contentVersion: lesson.contentVersion, updatedAtMs: now };
     tx.create(ref, next); return next;
