@@ -138,7 +138,7 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     const rewardCandidatesQuery = rewardClaimRef.collection("candidates")
       .orderBy("acceptedOrdinal")
       .limit(rewardPageSize + 1);
-    const [resultPageSnapshot, totalResultsAggregate, unresolvedResultsAggregate,
+    const [resultPageSnapshot, totalResultsAggregate, resolvedResultsAggregate,
       eligibleAttemptsAggregate, activeAttemptsAggregate, fairPlayPageSnapshot,
       fairPlayCasesAggregate, rewardClaim, rewardCandidatePageSnapshot,
       rewardCandidatesAggregate, jobSnapshot] = await Promise.all([
@@ -149,7 +149,7 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       })(),
       adminDb.collection("quiz_results").where("quizId", "==", snapshot.id).count().get(),
       adminDb.collection("quiz_results").where("quizId", "==", snapshot.id)
-        .where("completionStatus", "not-in", ["VERIFIED", "DISQUALIFIED"]).count().get(),
+        .where("completionStatus", "in", ["VERIFIED", "DISQUALIFIED"]).count().get(),
       eligibleAttemptsQuery.count().get(),
       adminDb.collection("quiz_attempts").where("quizId", "==", snapshot.id)
         .where("status", "==", "IN_PROGRESS").count().get(),
@@ -169,7 +169,12 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       adminDb.collection("result_finalization_jobs").doc(snapshot.id).get(),
     ]);
     const totalResultsCount = totalResultsAggregate.data().count;
-    const unresolvedResultsCount = unresolvedResultsAggregate.data().count;
+    // Derive unresolved from the total minus the two resolved states. Firestore
+    // not-in queries omit documents with a missing completionStatus field,
+    // which must remain visible as unresolved rather than disappearing from
+    // the moderator's readiness count.
+    const unresolvedResultsCount = Math.max(0,
+      totalResultsCount - resolvedResultsAggregate.data().count);
     const missingResultsCount = Math.max(0, eligibleAttemptsAggregate.data().count - totalResultsCount);
     const resultPageHasMore = resultPageSnapshot.size > resultPageSize;
     const resultPageDocs = resultPageHasMore ? resultPageSnapshot.docs.slice(0, resultPageSize) : resultPageSnapshot.docs;

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { FieldValue } from "firebase-admin/firestore";
 import { after, test } from "node:test";
 import request from "supertest";
 import type { Response } from "superagent";
@@ -793,6 +794,22 @@ test("result review, resumable finalization and leaderboard pagination support m
   assert.equal(firstReviewPage.body.totalResultsCount, participantCount);
   assert.equal(firstReviewPage.body.unresolvedResultsCount, 0);
   assert.ok(firstReviewPage.body.nextResultsCursor);
+
+  // Missing completionStatus is not a resolved state. It must remain visible
+  // to moderators and keep finalization gated until the record is reconciled.
+  const incompleteResultId = String(firstReviewPage.body.results[0]?.attemptId ?? "");
+  assert.ok(incompleteResultId);
+  await adminDb.collection("quiz_results").doc(incompleteResultId).update({
+    completionStatus: FieldValue.delete(),
+  });
+  const incompleteReview = await request(app)
+    .get(`/v1/results/quizzes/${scaledQuizId}/review`)
+    .set(auth(moderator));
+  assert.equal(incompleteReview.status, 200, JSON.stringify(incompleteReview.body));
+  assert.equal(incompleteReview.body.unresolvedResultsCount, 1);
+  await adminDb.collection("quiz_results").doc(incompleteResultId).update({
+    completionStatus: "VERIFIED",
+  });
 
   const secondReviewPage = await request(app)
     .get(`/v1/results/quizzes/${scaledQuizId}/review`)
