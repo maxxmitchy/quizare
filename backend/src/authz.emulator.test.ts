@@ -1268,8 +1268,15 @@ test("master-question indexed search exposes only published immutable versions w
   assert.equal("correctOptionIds" in result, false);
   assert.equal("answerKey" in result, false);
 
-  // Search must fail closed if publication and approval state ever diverge.
-  await adminDb.collection("master_questions").doc(questionId).update({ reviewState: "CHANGES_REQUESTED" });
+  // A pending revision must not hide the previously approved published version.
+  await adminDb.collection("master_questions").doc(questionId).update({ version: 2, reviewState: "PENDING_REVIEW" });
+  const priorPublishedVersion = await request(app).get("/v1/master-questions/search")
+    .query({ q: "para analgesic", subjectId, difficulty: "FOUNDATIONAL" }).set(auth(participant));
+  assert.equal(priorPublishedVersion.status, 200);
+  assert.equal(priorPublishedVersion.body.questions[0]?.version, 1);
+
+  // Search must fail closed if the published version itself is no longer approved.
+  await adminDb.collection("master_questions").doc(questionId).update({ version: 1, reviewState: "CHANGES_REQUESTED" });
   const unapproved = await request(app).get("/v1/master-questions/search")
     .query({ q: "para analgesic", subjectId, difficulty: "FOUNDATIONAL" }).set(auth(participant));
   assert.equal(unapproved.status, 200);
