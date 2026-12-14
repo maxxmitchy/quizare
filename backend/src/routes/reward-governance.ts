@@ -4,7 +4,7 @@ import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
-import { buildRewardDisputeDocumentId, classifyRewardObligation, isIndependentDisputeReviewer, isValidRewardEvidenceReference } from "../domain/reward-governance.js";
+import { buildRewardDisputeDocumentId, classifyRewardObligation, isIndependentDisputeReviewer, isValidRewardDisputeCursor, isValidRewardEvidenceReference } from "../domain/reward-governance.js";
 
 export const rewardGovernanceRouter = Router();
 rewardGovernanceRouter.use(["/admin", "/quizzes"], requireAuth, requireVerifiedEmail);
@@ -137,11 +137,13 @@ rewardGovernanceRouter.get("/quizzes/:quizId/disputes/mine", async (req, res, ne
     const uid = req.firebaseUser!.uid;
     const quizId = clean(req.params.quizId, 80);
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(quizId)) return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid challenge reference is required.");
-    const snapshot = await adminDb.collection("reward_disputes").where("submittedBy", "==", uid).limit(100).get();
+    const snapshot = await adminDb.collection("reward_disputes")
+      .where("quizId", "==", quizId)
+      .where("submittedBy", "==", uid)
+      .orderBy("createdAt", "desc")
+      .limit(25)
+      .get();
     const disputes = snapshot.docs.map((doc) => ({ ...(doc.data() as RewardDisputeDocument), id: doc.id }))
-      .filter((item) => item.quizId === quizId)
-      .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
-      .slice(0, 25)
       .map((item) => ({
         id: item.id, quizId, type: clean(item.type, 40), status: clean(item.status, 40),
         reason: clean(item.reason, 2000), appealOf: clean(item.appealOf, 128) || null,
@@ -162,11 +164,15 @@ rewardGovernanceRouter.get("/admin/disputes", async (req, res, next) => {
     if (!isAdmin(req)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required to review disputes.");
     const requestedLimit = Number.parseInt(String(req.query.limit ?? "50"), 10);
     const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
-    const cursor = clean(req.query.cursor, 128);
+    const cursor = typeof req.query.cursor === "string" ? req.query.cursor.trim() : "";
+    if (req.query.cursor !== undefined && !isValidRewardDisputeCursor(cursor)) {
+      return fail(res, 400, "INVALID_DISPUTE_CURSOR", "The dispute page cursor is invalid.");
+    }
     let query = adminDb.collection("reward_disputes").orderBy("createdAt", "desc").limit(pageSize);
     if (cursor) {
       const cursorSnapshot = await adminDb.collection("reward_disputes").doc(cursor).get();
-      if (cursorSnapshot.exists) query = query.startAfter(cursorSnapshot);
+      if (!cursorSnapshot.exists) return fail(res, 400, "INVALID_DISPUTE_CURSOR", "The dispute page cursor is no longer available. Refresh the queue.");
+      query = query.startAfter(cursorSnapshot);
     }
     const snapshot = await query.get();
     const rows = snapshot.docs.map((doc) => {

@@ -4,6 +4,7 @@ import {
   buildRewardDisputeDocumentId,
   classifyRewardObligation,
   isIndependentDisputeReviewer,
+  isValidRewardDisputeCursor,
   isValidRewardEvidenceReference,
 } from "./reward-governance.js";
 
@@ -64,5 +65,15 @@ describe("reward governance policies", () => {
     assert.equal(classifyRewardObligation({ kind: "REFUND", status: "REFUND_PENDING", ageMs: 86_399_999 })?.attention, "FOLLOW_UP");
     assert.equal(classifyRewardObligation({ kind: "REFUND", status: "REFUND_PENDING", ageMs: 86_400_000 })?.attention, "OLDER_THAN_24_HOURS");
     assert.equal(classifyRewardObligation({ kind: "PAYOUT", status: "PAID", ageMs: 200_000_000 }), null);
+  });
+});
+
+describe("reward dispute pagination cursors", () => {
+  it("accepts only canonical dispute document identifiers", () => {
+    assert.equal(isValidRewardDisputeCursor(`dispute_${"a".repeat(48)}`), true);
+    assert.equal(isValidRewardDisputeCursor(""), false);
+    assert.equal(isValidRewardDisputeCursor(`dispute_${"g".repeat(48)}`), false);
+    assert.equal(isValidRewardDisputeCursor("dispute_short"), false);
+    assert.equal(isValidRewardDisputeCursor(null), false);
   });
 });

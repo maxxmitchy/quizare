@@ -73,3 +73,7 @@ export function classifyRewardObligation(input: {
     guidance: "Monitor the provider status. Acknowledgement is not settlement confirmation.",
   };
 }
+
+export function isValidRewardDisputeCursor(value: unknown): value is string {
+  return typeof value === "string" && /^dispute_[a-f0-9]{48}$/.test(value);
+}
