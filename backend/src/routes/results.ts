@@ -1061,57 +1061,27 @@ resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
     const boardRef = adminDb.collection("leaderboards").doc(quizId);
     const board = await boardRef.get();
     if (!board.exists || board.data()?.status !== "FINALIZED") return fail(res, 404, "LEADERBOARD_NOT_FOUND", "Verified leaderboard not found.");
-
-    const requestedLimit = Number.parseInt(String(req.query.limit ?? "50"), 10);
-    const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? "200"), 10);
+    const pageSize = Number.isFinite(requestedLimit) ? Math.min(200, Math.max(1, requestedLimit)) : 200;
     const cursor = typeof req.query.cursor === "string" ? req.query.cursor.trim() : "";
-    const afterRank = parseLeaderboardRankCursor(cursor);
-    if (afterRank === undefined) {
-      return fail(res, 400, "INVALID_LEADERBOARD_CURSOR", "The leaderboard cursor must be a valid positive rank.");
-    }
-
     const summary = board.data()!;
     let leaderboard: unknown[];
     let nextCursor: string | null = null;
-    let myEntry: unknown | null = null;
-
     if (Array.isArray(summary.entries)) {
-      // Compatibility for legacy boards that embedded entries in the summary.
-      // New finalizations always write rank-indexed entry documents instead.
-      const rankedEntries = summary.entries.filter((entry): entry is Record<string, unknown> => {
-        if (typeof entry !== "object" || entry === null) return false;
-        const rank = (entry as Record<string, unknown>).rank;
-        return typeof rank === "number" && Number.isSafeInteger(rank) && rank > 0;
-      }).sort((left, right) => Number(left.rank) - Number(right.rank));
-      const eligible = rankedEntries.filter((entry) => Number(entry.rank) > (afterRank ?? 0));
-      const page = eligible.slice(0, pageSize + 1);
-      const hasMore = page.length > pageSize;
-      leaderboard = page.slice(0, pageSize);
-      nextCursor = hasMore && leaderboard.length > 0
-        ? String(Number((leaderboard[leaderboard.length - 1] as Record<string, unknown>).rank))
-        : null;
-      myEntry = rankedEntries.find((entry) => entry.userId === req.firebaseUser!.uid) ?? null;
+      const offset = cursor ? Number.parseInt(cursor, 10) : 0;
+      if (!Number.isSafeInteger(offset) || offset < 0) return fail(res, 400, "INVALID_LEADERBOARD_CURSOR", "The leaderboard cursor is invalid.");
+      leaderboard = summary.entries.slice(offset, offset + pageSize);
+      nextCursor = offset + leaderboard.length < summary.entries.length ? String(offset + leaderboard.length) : null;
     } else {
-      let query = boardRef.collection("entries").orderBy("rank", "asc").limit(pageSize + 1);
-      if (afterRank !== null) query = query.startAfter(afterRank);
-      const [page, ownEntry] = await Promise.all([
-        query.get(),
-        boardRef.collection("entries").where("userId", "==", req.firebaseUser!.uid).limit(1).get(),
-      ]);
-      const hasMore = page.size > pageSize;
-      const visibleDocs = page.docs.slice(0, pageSize);
-      leaderboard = visibleDocs.map((item) => item.data());
-      const lastRank = visibleDocs[visibleDocs.length - 1]?.get("rank");
-      if (hasMore && (!Number.isSafeInteger(lastRank) || Number(lastRank) < 1)) {
-        return fail(res, 500, "LEADERBOARD_RANK_INVALID", "The published leaderboard contains an invalid rank. Contact operations.");
-      }
-      nextCursor = hasMore ? String(lastRank) : null;
-      myEntry = ownEntry.docs[0]?.data() ?? null;
+      if (cursor && !/^[A-Za-z0-9_-]{1,128}$/.test(cursor)) return fail(res, 400, "INVALID_LEADERBOARD_CURSOR", "The leaderboard cursor is invalid.");
+      let query = boardRef.collection("entries").orderBy(FieldPath.documentId()).limit(pageSize);
+      if (cursor) query = query.startAfter(cursor);
+      const page = await query.get();
+      leaderboard = page.docs.map((item) => item.data());
+      nextCursor = page.size === pageSize ? page.docs[page.docs.length - 1]?.id ?? null : null;
     }
-
     return res.json({
       leaderboard,
-      myEntry,
       participantCount: Number(summary.participantCount ?? 0),
       prizePoolMinor: Number(summary.prizePoolMinor ?? 0),
       currency: String(summary.currency ?? quiz.currency ?? "NGN"),

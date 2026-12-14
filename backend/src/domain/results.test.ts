@@ -47,7 +47,7 @@ describe("verified result finalization", () => {
     assert.equal(parseLeaderboardRankCursor("9007199254740991"), Number.MAX_SAFE_INTEGER);
   });
   it("rejects malformed, non-positive and unsafe leaderboard rank cursors", () => {
-    for (const value of ["0", "-1", "01", "1.5", "1x", "9007199254740992", "999999999999999"]) {
+    for (const value of ["0", "-1", "01", "1.5", "1x", "9007199254740992", "10000000000000000"]) {
       assert.equal(parseLeaderboardRankCursor(value), undefined, String(value));
     }
     assert.equal(parseLeaderboardRankCursor(10), undefined);
