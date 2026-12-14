@@ -39,10 +39,10 @@ class FakeTransaction {
   constructor(private readonly db: FakeFirestore) {}
   async get(ref: FakeRef) { return this.db.snapshot(ref.path); }
   create(ref: FakeRef, value: Stored) {
-    this.writes.push({ kind: "create", path: ref.path, value: structuredClone(value) });
+    this.writes.push({ kind: "create", path: ref.path, value });
   }
   update(ref: FakeRef, value: Stored) {
-    this.writes.push({ kind: "update", path: ref.path, value: structuredClone(value) });
+    this.writes.push({ kind: "update", path: ref.path, value });
   }
 }
 
