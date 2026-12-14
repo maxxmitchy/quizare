@@ -1,7 +1,7 @@
 # QUIZARE — Full Product Audit & Structured Implementation Plan
 
 **Status:** Active source of truth for implementation  
-**Audit baseline:** `main` — `6b1d841c64a86ca693d688f32b2717d15e5b650d`  
+**Audit baseline:** `main` — `23d0ba29a943651d4ccaa7d4075f9748e10038ab`  
 **Audit date:** 14 December 2026  
 **Scope:** All tracked product functionality, frontend UI/UX, trusted API, domain logic, Firebase data/security, tests, performance, deployment and operations.
 
@@ -487,9 +487,9 @@ Update this document as work proceeds:
 | Field | Value |
 |---|---|
 | Current implementation phase | Phase 6 — Cloudflare R2 activation |
-| Current baseline SHA | `6b1d841c64a86ca693d688f32b2717d15e5b650d` |
-| Latest Quality Gate | Passed — run `49348002935` on `6b1d841` |
-| Latest full CI | Run `49348002910` pending at last check; browser role-acceptance regressions remain explicitly deferred |
+| Current baseline SHA | `23d0ba29a943651d4ccaa7d4075f9748e10038ab` |
+| Latest Quality Gate | Passed — run `49348997335` on `23d0ba2` |
+| Latest full CI | Run `49348997627` in progress at last check; browser role-acceptance regressions remain explicitly deferred |
 | Current deferred issue | Three viewport failures in the creator/reviewer/participant role-acceptance journey; stale challenge-detail state after fixture status mutation. Tests retained unchanged. |
 | Visual audit | Not yet completed; Learn mobile visual review remains in Phase 10 |
 | Load/capacity audit | Source risks identified; measurements outstanding |
