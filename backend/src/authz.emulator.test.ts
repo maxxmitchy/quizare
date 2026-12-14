@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import request from "supertest";
+import type { Response as SupertestResponse } from "superagent";
 import { adminAuth, adminDb } from "./firebase.js";
 import { createApp } from "./app.js";
 import type { CanonicalQuestionDraft } from "./domain/master-question.js";
@@ -1941,7 +1942,7 @@ test("Reward Challenge disputes enforce participant access, independent decision
   const collectedDisputes: Array<{ id: string }> = [];
   let disputeCursor: string | null = null;
   for (const expectedSize of [50, 50, 2]) {
-    const adminQueue: Response = await request(app).get("/v1/admin/disputes")
+    const adminQueue: SupertestResponse = await request(app).get("/v1/admin/disputes")
       .query({ limit: 50, ...(disputeCursor ? { cursor: disputeCursor } : {}) })
       .set(auth(independentAdministrator));
     assert.equal(adminQueue.status, 200, JSON.stringify(adminQueue.body));
@@ -1956,20 +1957,20 @@ test("Reward Challenge disputes enforce participant access, independent decision
   assert.ok(collectedDisputes.some((item) => item.id === disputeId));
 
   // An exact multiple of the page size must terminate without an empty page.
-  const exactBoundaryFirst: Response = await request(app).get("/v1/admin/disputes")
+  const exactBoundaryFirst: SupertestResponse = await request(app).get("/v1/admin/disputes")
     .query({ limit: 51 })
     .set(auth(independentAdministrator));
   assert.equal(exactBoundaryFirst.status, 200);
   assert.equal(exactBoundaryFirst.body.disputes.length, 51);
   assert.ok(exactBoundaryFirst.body.nextCursor);
-  const exactBoundarySecond: Response = await request(app).get("/v1/admin/disputes")
+  const exactBoundarySecond: SupertestResponse = await request(app).get("/v1/admin/disputes")
     .query({ limit: 51, cursor: exactBoundaryFirst.body.nextCursor })
     .set(auth(independentAdministrator));
   assert.equal(exactBoundarySecond.status, 200);
   assert.equal(exactBoundarySecond.body.disputes.length, 51);
   assert.equal(exactBoundarySecond.body.nextCursor, null);
 
-  const staleCursor: Response = await request(app).get("/v1/admin/disputes")
+  const staleCursor: SupertestResponse = await request(app).get("/v1/admin/disputes")
     .query({ cursor: `dispute_${"f".repeat(48)}` })
     .set(auth(independentAdministrator));
   assert.equal(staleCursor.status, 400);
