@@ -196,7 +196,7 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
         lessons: module.lessonIds
           .map((lessonId) => lessons.find((lesson) => lesson.id === lessonId))
           .filter((lesson): lesson is LearningLessonWithProgress => Boolean(lesson))
-          .map((lesson) => projectLessonAccess(lesson, lessons))
+          .map((lesson) => uid ? projectLessonAccess(lesson, lessons) : { ...lesson, locked: false })
       }))
     });
   } catch (error) {
