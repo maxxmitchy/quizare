@@ -45,7 +45,7 @@ test("R2 upload URLs are short-lived, content-type bound and cannot overwrite an
   assert.equal(url.searchParams.get("X-Amz-SignedHeaders"), "content-type;host;if-none-match");
   assert.match(url.searchParams.get("X-Amz-Signature") ?? "", /^[a-f0-9]{64}$/);
   assert.deepEqual(signed.headers, { "Content-Type": "image/png", "If-None-Match": "*" });
-  assert.throws(() => createR2PresignedUrl("PUT", "bad-key", config, { contentType: "text/plain" }), /Unsupported/);
+  assert.throws(() => createR2PresignedUrl("PUT", buildLearnAssetKey("user_123", assetId), config, { contentType: "text/plain" }), /Unsupported/);
 });
 
 test("public Learn asset URLs use the configured custom domain and encoded key", () => {
