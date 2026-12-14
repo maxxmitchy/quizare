@@ -296,7 +296,7 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 ### Phase 5 — Results, FairPlay, disputes and appeals
 
-**Status:** IN PROGRESS — leaderboard, moderator result-review pagination, participant result scoping, dispute history scoping and independent FairPlay appeal decisions are implemented on `main`; full CI verification is in progress.
+**Status:** IN PROGRESS — implementation and backend/security/recovery acceptance are substantially complete; full CI is not yet green. Current `main` head: `52655e4`. The Quality Gate passed (run `49200650740`). Full CI run `49200650685` passed its TypeScript, unit, Firestore rules, authorization, recovery-drill and build job, but Playwright failed: 48 browser tests passed and the same role-acceptance journey failed in desktop, tablet and mobile. The failure occurs after the fixture writes `LIVE` directly to Firestore: the UI is still using its cached challenge-detail record while the test immediately expects the live-entry CTA. The detail view revalidates through the public detail API when opened, but the test currently asserts only the database status and does not wait for the refreshed client snapshot. Fix the test synchronization without weakening the CTA assertion or participant authorization; rerun Playwright on all three viewports before closing Phase 5.
 
 **Scope**
 - Personal results, public finalized leaderboard, result review, tie handling, FairPlay queue, appeals, disputes and independent decisions.
@@ -311,7 +311,7 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 - Participant result history can be scoped to the selected challenge, preventing unrelated history from crowding the selected challenge out of the bounded result window. The fallback preserves pending and under-review records.
 - Participant dispute history is queried by both challenge and submitter, ordered by creation time. Administrator dispute cursors are validated and return an explicit error when stale rather than silently restarting at page one.
 - FairPlay appeals are decided only by a platform moderator independent of the challenge creator, assigned reviewer and original decision-maker.
-- Added composite indexes for challenge-scoped result review, personal challenge results, dispute history and FairPlay queue pages. Reward candidate ordering uses its single-field accepted-ordinal index. Production indexes still require explicit deployment.
+- Added composite indexes for challenge-scoped result review, personal challenge results, dispute history and FairPlay queue pages. Reward candidate ordering uses its single-field accepted-ordinal index. Production indexes were deployed by the owner to `quizare-prod` on 14 December 2026 using `firebase deploy --only firestore:indexes --project quizare-prod` (owner-provided terminal confirmation).
 
 **Acceptance**
 - Participants see only their own eligible results until public finalization rules permit broader visibility.
@@ -468,11 +468,12 @@ Update this document as work proceeds:
 
 | Field | Value |
 |---|---|
-| Current implementation phase | Phase 4 — Live arena and attempt reliability |
-| Current baseline SHA | `4f34249aca689a38681dfaeecf544dc681a725a8` |
-| Latest Quality Gate | Passed — run `49173488254` |
-| Latest CI | Non-browser job passed; Playwright job in progress — run `49173488309` |
-| Current blocking failure | Three known reviewer-navigation Playwright failures are user-deferred and do not block implementation |
+| Current implementation phase | Phase 5 — Results, FairPlay, disputes and appeals |
+| Current baseline SHA | `52655e42bbd81f75b94cf78f194a85f42a93c9de` |
+| Latest Quality Gate | Passed — run `49200650740` on `52655e4` |
+| Latest CI | Non-browser job passed; Playwright failed (48 passed, 3 same-journey failures) — run `49200650685` on `52655e4` |
+| Current blocking failure | Three viewport failures in the creator/reviewer/participant role-acceptance journey; current failure is stale challenge-detail state after fixture status mutation |
 | Visual audit | Not yet completed |
 | Load/capacity audit | Source risks identified; measurements outstanding |
+| Production indexes | Deployed to `quizare-prod` on 14 December 2026 (owner-confirmed) |
 | Production readiness | NO-GO pending live runtime and operational evidence |
