@@ -12,7 +12,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 export type StudioStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
 export type StudioLink = { id?: string; label: string; targetType: "course" | "lesson" | "slide" | "external"; courseId?: string; lessonId?: string; slideId?: string; url?: string };
-export type StudioSlide = { id?: string; heading: string; body: string; takeaways: string[]; images: Array<{ assetId?: string; storagePath?: string; provider?: "FIREBASE" | "R2"; url: string; alt: string; caption?: string }>; links: StudioLink[] };
+export type StudioSlide = { id?: string; heading: string; body: string; takeaways: string[]; images: Array<{ assetId?: string; storagePath?: string; provider?: "R2"; url: string; alt: string; caption?: string }>; links: StudioLink[] };
 export type StudioLesson = { id: string; title: string; summary: string; objective: string; estimatedMinutes: number; slides: StudioSlide[]; exercise: { prompt: string; deliverable: string }; status: StudioStatus; version: number; createdAtMs: number; updatedAtMs: number };
 export type StudioModule = { id?: string; title: string; purpose: string; lessonIds: string[] };
 export type StudioCourse = { id: string; title: string; summary: string; audience: string; level: "introductory" | "intermediate" | "advanced"; estimatedMinutes: number; outcomes: string[]; topicIds: string[]; skillIds: string[]; modules: StudioModule[]; status: StudioStatus; version: number; createdAtMs: number; updatedAtMs: number };
@@ -30,7 +30,14 @@ export async function duplicateStudioContent(kind: "courses" | "lessons", id: st
   return request<{ course?: StudioCourse; lesson?: StudioLesson }>("/v1/admin/learn/" + kind + "/" + encodeURIComponent(id) + "/duplicate", { method: "POST", body: "{}" });
 }
 
-export type LearnAsset = { id: string; provider: "FIREBASE" | "R2"; storagePath: string; downloadUrl: string; contentType: string; sizeBytes: number; fileName: string; createdAtMs: number };
-export async function registerLearnAsset(input: { id: string; storagePath: string; downloadUrl: string; contentType: string; sizeBytes: number; fileName: string }) {
-  return request<{ asset: LearnAsset }>("/v1/admin/learn/assets", { method: "POST", body: JSON.stringify(input) });
+export type LearnAsset = { id: string; provider: "R2"; storagePath: string; downloadUrl: string; contentType: string; sizeBytes: number; fileName: string; createdAtMs: number };
+export type LearnAssetUpload = { assetId: string; storagePath: string; uploadUrl: string; headers: Record<string, string>; expiresAtMs: number };
+export async function beginLearnAssetUpload(input: { contentType: string; sizeBytes: number; fileName: string }) {
+  return request<{ upload: LearnAssetUpload }>("/v1/admin/learn/assets/upload-url", { method: "POST", body: JSON.stringify(input) });
+}
+export async function completeLearnAssetUpload(assetId: string) {
+  return request<{ asset: LearnAsset }>("/v1/admin/learn/assets/" + encodeURIComponent(assetId) + "/complete", { method: "POST", body: "{}" });
+}
+export async function cancelLearnAssetUpload(assetId: string) {
+  return request<void>("/v1/admin/learn/assets/" + encodeURIComponent(assetId) + "/upload", { method: "DELETE" });
 }
