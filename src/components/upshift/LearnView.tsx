@@ -10,6 +10,7 @@ import {
   Clock3,
   GraduationCap,
   LoaderCircle,
+  LockKeyhole,
   RefreshCw,
   X,
 } from "lucide-react";
@@ -118,7 +119,8 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     setCatalog(null);
     setCourseResponse(null);
     setScreen("library");
-    void loadCatalog();
+    if (currentUser) void loadCatalog();
+    else setLoading(false);
   }, [currentUser, loadCatalog]);
 
   const courseLessons = useMemo(
@@ -158,14 +160,292 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
   const sendLessonFeedback = async () => {
     if (!activeLesson || !feedbackRating || feedbackSaving || feedbackSaved) return;
+    setFeedbackSaving(true);
+    try { await submitLearningLessonFeedback(activeLesson.id, feedbackRating, feedbackComment); setFeedbackSaved(true); }
+    catch (err) { setError(err instanceof Error ? err.message : "Your feedback could not be saved."); }
+    finally { setFeedbackSaving(false); }
+  };
+
+
+  const applyLessonUpdate = (updated: LearningLesson) => {
+    setCourseResponse((previous) => {
+      if (!previous) return previous;
+      const modules = previous.modules.map((module) => ({
+        ...module,
+        lessons: module.lessons.map((lesson) => lesson.id === updated.id ? updated : lesson),
+      }));
+      return {
+        ...previous,
+        modules,
+        course: { ...previous.course, progress: progressForModules(modules) },
+      };
+    });
+    setCatalog((previous) => {
+      if (!previous) return previous;
+      const allLessons = courseResponse?.modules.flatMap((module) => module.lessons) ?? [];
+      const lessons = allLessons.map((lesson) => lesson.id === updated.id ? updated : lesson);
+      const completedLessons = lessons.filter((lesson) => lesson.progress === "completed").length;
+      const inProgressLessons = lessons.filter((lesson) => lesson.progress === "in_progress").length;
+      const totalLessons = lessons.length;
+      return {
+        ...previous,
+        courses: previous.courses.map((course) => course.id !== activeCourseId ? course : ({
+          ...course,
+          progress: {
+            totalLessons,
+            completedLessons,
+            inProgressLessons,
+            percentComplete: totalLessons ? Math.round((completedLessons / totalLessons) * 100) : 0,
+            nextLessonId: lessons.find((lesson) => lesson.progress !== "completed")?.id ?? null,
+          },
+        })),
+        summary: {
+          ...previous.summary,
+          completedLessons: previous.courses.reduce((count, course) => count + (
+            course.id === activeCourseId ? completedLessons : course.progress.completedLessons
+          ), 0),
+        },
+      };
+    });
+  };
+
+  const openCourse = async (courseId: string) => {
+    setActiveCourseId(courseId);
+    setCourseLoading(true);
+    setCourseResponse(null);
+    setError("");
+    setScreen("course");
+    window.scrollTo({ top: 0, behavior: "instant" });
+    try {
+      setCourseResponse(await fetchLearningCourse(courseId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "This course could not be opened.");
+      setScreen("library");
+    } finally {
+      setCourseLoading(false);
+    }
+  };
+
+  const makeStandaloneCourseResponse = (lesson: LearningLesson): CourseResponse => ({
+    schemaVersion: 1,
+    course: {
+      id: "", title: "Standalone learning", summary: lesson.summary, audience: "", outcomes: [],
+      level: "introductory", estimatedMinutes: lesson.estimatedMinutes, topicIds: [], skillIds: [],
+      prerequisiteCourseIds: [], relatedCourseIds: [], version: 1,
+      progress: { totalLessons: 1, completedLessons: lesson.progress === "completed" ? 1 : 0,
+        inProgressLessons: lesson.progress === "in_progress" ? 1 : 0,
+        percentComplete: lesson.progress === "completed" ? 100 : 0,
+        nextLessonId: lesson.progress === "completed" ? null : lesson.id },
+    },
+    modules: [{ id: "standalone", title: "Standalone lesson", purpose: "", lessonIds: [lesson.id], lessons: [lesson] }],
+  });
+
+  const openStandaloneLesson = async (lessonId: string) => {
+    if (embedded) embeddedScrollPosition.current = window.scrollY;
+    setOpeningLessonId(lessonId);
+    setCourseLoading(true); setError("");
+    try {
+      let lesson = await fetchLearningLesson(lessonId);
+      if (lesson.progress === "not_started") lesson = await startLearningLesson(lessonId);
+      setCourseResponse(makeStandaloneCourseResponse(lesson));
+      setActiveCourseId(""); setActiveLessonId(lesson.id); setSlideIndex(lesson.currentSlideIndex ?? 0); setLessonIntroOpen(true); setScreen("reader");
+      window.scrollTo({ top: 0, behavior: "instant" });
+    } catch (err) { setError(err instanceof Error ? err.message : "This lesson could not be opened."); }
+    finally { setCourseLoading(false); setOpeningLessonId(null); }
+  };
+
+  const openLesson = async (lesson: LearningLesson) => {
+    if (embedded) embeddedScrollPosition.current = window.scrollY;
+    setSaving(true);
+    setError("");
+    try {
+      const readyLesson = lesson.progress === "not_started"
+        ? await startLearningLesson(lesson.id)
+        : lesson;
+      if (readyLesson !== lesson) applyLessonUpdate(readyLesson);
+      setActiveLessonId(lesson.id);
+      setSlideIndex(readyLesson.currentSlideIndex ?? 0);
+      setLessonIntroOpen(true);
+      setScreen("reader");
+      window.scrollTo({ top: 0, behavior: "instant" });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The lesson could not be opened.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const changeSlide = async (nextIndex: number) => {
+    if (!activeLesson || saving || nextIndex < 0 || nextIndex >= slides.length || nextIndex === slideIndex) return;
+    setSaving(true);
+    setError("");
+    try {
+      const updated = await saveLearningLessonSlide(activeLesson.id, nextIndex);
+      applyLessonUpdate(updated);
+      setSlideIndex(updated.currentSlideIndex);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Your slide progress could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const returnFromTeleport = () => {
+    const previous = teleportStack[teleportStack.length - 1];
+    if (!previous) return;
+    setTeleportStack((stack) => stack.slice(0, -1));
+    setCourseResponse(previous.courseResponse);
+    setScreen(previous.screen);
+    setActiveCourseId(previous.activeCourseId);
+    setActiveLessonId(previous.activeLessonId);
+    setSlideIndex(previous.slideIndex);
+    setLessonIntroOpen(previous.lessonIntroOpen);
+    setError("");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
+  const teleportTo = async (link: NonNullable<LearningLesson["sections"][number]["links"]>[number]) => {
+    if (saving) return;
+    if (link.targetType === "external" && link.url) {
+      let url: URL;
+      try { url = new URL(link.url); } catch { setError("This external learning link is invalid."); return; }
+      if (url.protocol !== "https:") { setError("Only secure HTTPS links can be opened."); return; }
+      window.open(url.toString(), "_blank", "noopener,noreferrer");
+      return;
+    }
+    setTeleportStack((stack) => [...stack, { courseResponse, screen, activeCourseId, activeLessonId, slideIndex, lessonIntroOpen }]);
+    setError("");
+    setSaving(true);
+    try {
+      if (link.targetType === "course" && link.courseId) {
+        await openCourse(link.courseId);
+        return;
+      }
+      if ((link.targetType === "lesson" || link.targetType === "slide") && link.lessonId) {
+        let destination = await fetchLearningLesson(link.lessonId);
+        if (destination.progress === "not_started") destination = await startLearningLesson(link.lessonId);
+        setCourseResponse({ schemaVersion: 1, course: { id: "", title: "Linked learning content", summary: destination.summary, audience: "", outcomes: [], level: "introductory", estimatedMinutes: destination.estimatedMinutes, topicIds: [], skillIds: [], prerequisiteCourseIds: [], relatedCourseIds: [], version: 1, progress: { totalLessons: 1, completedLessons: destination.progress === "completed" ? 1 : 0, inProgressLessons: destination.progress === "in_progress" ? 1 : 0, percentComplete: destination.progress === "completed" ? 100 : 0, nextLessonId: destination.progress === "completed" ? null : destination.id } }, modules: [{ id: "linked-content", title: "Linked lesson", purpose: "Opened from a slide link.", lessonIds: [destination.id], lessons: [destination] }] });
+        setActiveCourseId("");
+        setActiveLessonId(destination.id);
+        setSlideIndex(link.targetType === "slide" ? Math.max(0, destination.sections.findIndex((section) => section.id === link.slideId)) : 0);
+        setLessonIntroOpen(link.targetType !== "slide");
+        setScreen("reader");
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    } catch (err) {
+      setTeleportStack((stack) => stack.slice(0, -1));
+      setError(err instanceof Error ? err.message : "The linked learning destination could not be opened.");
+    } finally { setSaving(false); }
+  };
+
+  const completeCurrentLesson = async () => {
+    if (!activeLesson || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const updated = await completeLearningLesson(activeLesson.id);
+      applyLessonUpdate(updated);
+
+      const currentIndex = courseLessons.findIndex((lesson) => lesson.id === activeLesson.id);
+      const courseNextLesson = currentIndex >= 0 ? courseLessons[currentIndex + 1] : undefined;
+      const standaloneIndex = individualLessons.findIndex((lesson) => lesson.id === activeLesson.id);
+      const standaloneNextLesson = !activeCourseId && standaloneIndex >= 0 ? individualLessons[standaloneIndex + 1] : undefined;
+      const nextLesson = courseNextLesson ?? standaloneNextLesson;
+
+      if (nextLesson) {
+        try {
+          // The backend independently checks the prerequisite completion before allowing this start.
+          // Always ask the server for the next lesson after the prerequisite completes.
+          // This also restores full lesson content for legacy in-progress records that were previously visible.
+          const fetchedNextLesson = await fetchLearningLesson(nextLesson.id);
+          const readyNextLesson = fetchedNextLesson.progress === "not_started"
+            ? await startLearningLesson(nextLesson.id)
+            : fetchedNextLesson;
+          if (activeCourseId) applyLessonUpdate(readyNextLesson);
+          else setCourseResponse(makeStandaloneCourseResponse(readyNextLesson));
+          setActiveLessonId(readyNextLesson.id);
+          setSlideIndex(readyNextLesson.currentSlideIndex ?? 0);
+          setLessonIntroOpen(true);
+          setScreen("reader");
+          window.scrollTo({ top: 0, behavior: "instant" });
+          void loadCatalog();
+        } catch {
+          setLessonIntroOpen(false);
+          setScreen("course");
+          setError("Your lesson is complete, but the next lesson could not be opened. You can continue from the course overview.");
+          void fetchLearningCourse(activeCourseId).then(setCourseResponse).catch(() => {});
+          void loadCatalog();
+        }
+      } else {
+        setLessonIntroOpen(false);
+        setScreen(!activeCourseId && embedded ? "library" : "course");
+        if (activeCourseId || !embedded) window.scrollTo({ top: 0, behavior: "instant" });
+        void loadCatalog();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Your lesson could not be completed.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const continueCourse = () => {
+    if (!courseResponse) return;
+    const lessons = courseResponse.modules.flatMap((module) => module.lessons);
+    const next = lessons.find((lesson) => lesson.progress !== "completed") ?? lessons[0];
+    if (next) void openLesson(next);
+  };
+
+  // Firebase restores the persisted session asynchronously. Do not interpret
+  // the initial null user as a signed-out visitor until authReady is true.
+  if (!authReady) {
     return (
+      <div
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+        className="mx-auto w-full max-w-[1180px] px-4 pb-12 pt-8 sm:px-6 sm:pt-10"
+      >
+        <header className="max-w-3xl">
+          <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">QUIZARE · LEARN</p>
+          <div className="mt-3 h-8 w-3/4 max-w-[360px] animate-pulse rounded-lg bg-neutral-200 dark:bg-white/10" />
+          <div className="mt-3 h-4 w-full max-w-[520px] animate-pulse rounded bg-neutral-100 dark:bg-white/5" />
+          <div className="mt-2 h-4 w-2/3 max-w-[360px] animate-pulse rounded bg-neutral-100 dark:bg-white/5" />
+        </header>
+        <section className="mt-8 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6">
+          <div className="h-1.5 animate-pulse rounded-full bg-neutral-100 dark:bg-white/10" />
+          <div className="mt-5 h-5 w-28 animate-pulse rounded-full bg-neutral-100 dark:bg-white/10" />
+          <div className="mt-5 h-6 w-4/5 animate-pulse rounded bg-neutral-100 dark:bg-white/10" />
+          <div className="mt-3 h-4 w-full animate-pulse rounded bg-neutral-100 dark:bg-white/5" />
+          <div className="mt-2 h-4 w-3/4 animate-pulse rounded bg-neutral-100 dark:bg-white/5" />
+          <div className="mt-8 h-2 animate-pulse rounded-full bg-neutral-100 dark:bg-white/10" />
+          <div className="mt-5 h-11 animate-pulse rounded-xl bg-neutral-100 dark:bg-white/10" />
+        </section>
+        <span className="sr-only">Restoring your session and preparing your learning library…</span>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <div className="mx-auto w-full max-w-[1180px] px-4 py-8 sm:px-6 sm:py-10">
+        <header className="max-w-3xl">
+          <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">LEARN</p>
+          <h1 className="mt-3 type-page-title text-[#172D29] dark:text-white">{title ?? "Learn what moves your work forward."}</h1>
+          <p className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{description ?? "Short, practical courses connected to real professional work."}</p>
+        </header>
+        <section className="mt-8 rounded-2xl border border-neutral-200 bg-white p-6 dark:border-white/10 dark:bg-[#111713]">
+          <LockKeyhole className="h-5 w-5 text-[#9A672F] dark:text-[#F3B76B]" aria-hidden="true" />
+          <h2 className="mt-3 text-base font-semibold text-[#172D29] dark:text-white">Sign in to save your learning progress</h2>
+          <p className="mt-2 text-sm leading-6 text-neutral-600 dark:text-neutral-400">Your course and slide progress is private to your account and will be there when you return.</p>
+          <button type="button" onClick={() => setAuthModalOpen(true)} className="mt-5 min-h-11 rounded-xl bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in</button>
+        </section>
+      </div>
+    );
+  }
+
+  return (
     <div className={embedded ? "w-full min-w-0 py-4 sm:py-5" : "mx-auto w-full max-w-[1180px] px-4 pb-28 pt-6 sm:px-6 sm:pb-12 sm:pt-10"}>
-      {!currentUser && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#B7834B]/30 bg-[#F3B76B]/10 px-4 py-3 text-xs text-[#805426] dark:text-[#F3B76B]">
-          <span>Preview published learning content. Sign in to save slide position, completion and feedback.</span>
-          <button type="button" onClick={() => setAuthModalOpen(true)} className="min-h-9 rounded-lg bg-[#172D29] px-3 font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in</button>
-        </div>
-      )}
       {error && (
         <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300/70 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-950/20 dark:text-rose-200">
           <span>{error}</span>
