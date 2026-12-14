@@ -71,7 +71,10 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
 
   const sourceResponse = await request(app).post("/v1/admin/learn/lessons").set(headers(owner)).send({
     title: "Standalone source " + suffix, summary: "This lesson is not assigned to a course.", objective: "Use a cross-content link.",
-    estimatedMinutes: 6, slides: [{ heading: "Source slide", body: "Open another learning resource from here.", takeaways: [], images: [], links: [{ label: "Jump to destination", targetType: "slide", lessonId: destinationId, slideId: publishedDestination.body.lesson.slides[0].id }] }],
+    estimatedMinutes: 6, slides: [
+      { heading: "Source slide", body: "Open another learning resource from here.", takeaways: [], images: [], links: [{ label: "Jump to destination", targetType: "slide", lessonId: destinationId, slideId: publishedDestination.body.lesson.slides[0].id }] },
+      { heading: "Second source slide", body: "A second slide used to verify revision-safe progress.", takeaways: [], images: [], links: [] },
+    ],
     exercise: { prompt: "Reflect on the link.", deliverable: "A reflection." },
   });
   assert.equal(sourceResponse.status, 201);
@@ -110,6 +113,17 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   assert.equal(sourceLesson.body.lesson.sections[0].links[0].lessonId, destinationId);
   const started = await request(app).post("/v1/learn/lessons/" + sourceId + "/start").set(headers(learner)).send({});
   assert.equal(started.status, 200);
+  const savedLastSlide = await request(app).post("/v1/learn/lessons/" + sourceId + "/slide").set(headers(learner)).send({ currentSlideIndex: 2 });
+  assert.equal(savedLastSlide.status, 200);
+  // Simulate a published content revision that removes a slide. Existing
+  // progress must remain readable and be clamped to the new valid range.
+  await adminDb.collection("learn_lessons").doc(sourceId).update({
+    slides: [publishedSource.body.lesson.slides[0]],
+    version: publishedSource.body.lesson.version + 1,
+  });
+  const revisedLesson = await request(app).get("/v1/learn/lessons/" + sourceId).set(headers(learner));
+  assert.equal(revisedLesson.status, 200);
+  assert.equal(revisedLesson.body.lesson.currentSlideIndex, 1);
   const completed = await request(app).post("/v1/learn/lessons/" + sourceId + "/complete").set(headers(learner)).send({});
   assert.equal(completed.status, 200);
   assert.equal(completed.body.lesson.progress, "completed");
