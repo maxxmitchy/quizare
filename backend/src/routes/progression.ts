@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
-import { calculateMilestoneProgress, calculateProgressionLevel, progressionAwardId, validateProgressionRuleset, type MilestoneDefinition, type ProgressionEvent } from "../domain/progression.js";
+import { calculateMilestoneProgress, calculateProgressionLevel, eligibleProgressionEntries, progressionAwardId, validateProgressionRuleset, type MilestoneDefinition, type ProgressionEvent } from "../domain/progression.js";
 import { collectAllQueryPages, normalizeCreatedItems, runIndexedQueryWithFallback } from "../domain/firestore-queries.js";
 
 export const progressionRouter = Router();
@@ -350,7 +350,23 @@ progressionRouter.post("/admin/process-quiz/:quizId", async (req, res, next) => 
     const rulesetSnapshot = await adminDb.collection("progression_rulesets").doc(job.rulesetId).get();
     if (!rulesetSnapshot.exists) return fail(res, 409, "PINNED_RULESET_MISSING", "The ruleset pinned to this finalized quiz is unavailable.");
     const ruleset = rulesetSnapshot.data()!;
-    const entries = Array.isArray(board.data()?.entries) ? board.data()!.entries as Array<Record<string, unknown>> : [];
+    // Current finalization writes one document per standing under entries/.
+    // Read that canonical subcollection with stable keyset pagination; retain
+    // legacy embedded arrays only as a compatibility fallback.
+    const leaderboardEntryDocs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+      let query = adminDb.collection("leaderboards").doc(quizId).collection("entries")
+        .orderBy(FieldPath.documentId()).limit(500);
+      if (cursor) query = query.startAfter(cursor);
+      const page = await query.get();
+      return {
+        items: page.docs,
+        nextCursor: page.size === 500 ? page.docs[page.docs.length - 1] ?? null : null,
+      };
+    });
+    const storedEntries = leaderboardEntryDocs.length
+      ? leaderboardEntryDocs.map((doc) => doc.data())
+      : Array.isArray(board.data()?.entries) ? board.data()!.entries as Array<Record<string, unknown>> : [];
+    const entries = eligibleProgressionEntries(storedEntries);
     const utcDay = job.processingDayUtc;
     let processed = 0;
     let alreadyProcessed = 0;
