@@ -675,31 +675,4 @@ masterQuestionsRouter.get("/:questionId", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-masterQuestionsRouter.post("/:questionId/revisions", async (req, res, next) => {
-  try {
-    const actor = req.firebaseUser!;
-    if (!requireAdministrator(actor, res)) return;
-    if (!isObject(req.body) || !hasOnly(req.body, ["expectedVersion", "draft", "correctOptionIds", "changeSummary"])) {
-      return fail(res, 400, "INVALID_REVISION_PAYLOAD", "Provide only expectedVersion, draft, correctOptionIds and changeSummary.");
-    }
-    const draft = parseDraft(req.body.draft);
-    const correctOptionIds = parseAnswerIds(req.body.correctOptionIds);
-    const changeSummary = clean(req.body.changeSummary, 500);
-    if (!draft || !correctOptionIds || changeSummary.length < 8 || !Number.isSafeInteger(req.body.expectedVersion)) {
-      return fail(res, 400, "INVALID_REVISION_PAYLOAD", "Provide a valid expectedVersion, question draft, answer key and change summary.");
-    }
-    const question = await revisionStore.appendDraftVersion({
-      questionId: clean(req.params.questionId, 128),
-      expectedVersion: req.body.expectedVersion as number,
-      actorId: actor.uid,
-      draft,
-      correctOptionIds,
-      changeSummary,
-    });
-    await writeAudit(actor, "MASTER_QUESTION_REVISED", question.id, `Appended canonical question version ${question.version}.`);
-    return res.json({ question });
-  } catch (error) {
-    if (handleStoreError(error, res)) return;
-    next(error);
-  }
-});
+
