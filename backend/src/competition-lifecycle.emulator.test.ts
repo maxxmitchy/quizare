@@ -904,9 +904,9 @@ test("result review, resumable finalization and leaderboard pagination support m
     .set(auth(moderator)).send({});
   assert.equal(preexistingReadyBlocked.status, 409);
   assert.equal(preexistingReadyBlocked.body.error.code, "FAIRPLAY_CASES_AWAITING_REVIEW");
+  assert.equal((await scaledJobRef.get()).data()?.status, "BLOCKED");
 
   await flaggedFairPlayRef.delete();
-  await scaledJobRef.set({ status: "BLOCKED" }, { merge: true });
 
   const firstFinalize = await request(app).post(`/v1/results/quizzes/${scaledQuizId}/finalize`)
     .set(auth(moderator)).send({});

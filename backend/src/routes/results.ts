@@ -885,8 +885,20 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
         .where("status", "in", ["FLAGGED_FOR_REVIEW", "APPEAL_SUBMITTED"])
         .count().get();
       if (unresolvedFairPlay.data().count > 0) {
-        return fail(res, 409, "FAIRPLAY_CASES_AWAITING_REVIEW",
-          `${unresolvedFairPlay.data().count} FairPlay case(s) still require moderator review before results can be finalized.`);
+        const message = `${unresolvedFairPlay.data().count} FairPlay case(s) still require moderator review before results can be finalized.`;
+        await adminDb.runTransaction(async (tx) => {
+          const currentJob = await tx.get(jobRef);
+          if (["READY", "PROCESSING", "COMPLETE"].includes(String(currentJob.data()?.status ?? ""))) {
+            tx.update(jobRef, {
+              status: "BLOCKED",
+              blockedReason: "FAIRPLAY_CASES_AWAITING_REVIEW",
+              blockedMessage: message.slice(0, 500),
+              blockedAt: FieldValue.serverTimestamp(),
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+          }
+        });
+        return fail(res, 409, "FAIRPLAY_CASES_AWAITING_REVIEW", message);
       }
     }
     if (!["READY", "PROCESSING", "COMPLETE"].includes(jobStatus)) {
