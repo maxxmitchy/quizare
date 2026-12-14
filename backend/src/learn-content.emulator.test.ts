@@ -66,7 +66,7 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   const destinationId = lessonResponse.body.lesson.id as string;
   lessonIds.push(destinationId);
   assert.equal(lessonResponse.body.lesson.status, "DRAFT");
-  const publishedDestination = await request(app).post("/v1/admin/learn/lessons/" + destinationId + "/publish").set(headers(owner)).send({});
+  const publishedDestination = await request(app).post("/v1/admin/learn/lessons/" + destinationId + "/publish").set(headers(owner)).send({ expectedVersion: 1 });
   assert.equal(publishedDestination.status, 200);
 
   const sourceResponse = await request(app).post("/v1/admin/learn/lessons").set(headers(owner)).send({
@@ -80,7 +80,7 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   assert.equal(sourceResponse.status, 201);
   const sourceId = sourceResponse.body.lesson.id as string;
   lessonIds.push(sourceId);
-  const publishedSource = await request(app).post("/v1/admin/learn/lessons/" + sourceId + "/publish").set(headers(owner)).send({});
+  const publishedSource = await request(app).post("/v1/admin/learn/lessons/" + sourceId + "/publish").set(headers(owner)).send({ expectedVersion: 1 });
   assert.equal(publishedSource.status, 200);
 
   const courseResponse = await request(app).post("/v1/admin/learn/courses").set(headers(owner)).send({
@@ -91,7 +91,7 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   assert.equal(courseResponse.status, 201);
   const courseId = courseResponse.body.course.id as string;
   courseIds.push(courseId);
-  const publishedCourse = await request(app).post("/v1/admin/learn/courses/" + courseId + "/publish").set(headers(owner)).send({});
+  const publishedCourse = await request(app).post("/v1/admin/learn/courses/" + courseId + "/publish").set(headers(owner)).send({ expectedVersion: 1 });
   assert.equal(publishedCourse.status, 200);
 
   // Published learning content is public and read-only. Anonymous visitors
