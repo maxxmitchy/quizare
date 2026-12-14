@@ -248,6 +248,11 @@ rewardGovernanceRouter.patch("/admin/disputes/:disputeId/decision", async (req, 
           });
         }
         originalDecisionBy = clean(parent.decision?.reviewedBy, 128);
+        if (!originalDecisionBy) {
+          throw Object.assign(new Error("The original dispute decision-maker cannot be verified, so this appeal cannot be decided until the case is reconciled."), {
+            status: 409, code: "DISPUTE_APPEAL_ORIGINAL_DECISION_MISSING",
+          });
+        }
       }
       if (!isIndependentDisputeReviewer({
         actorId: actor.uid, submittedBy: String(dispute.submittedBy ?? ""),

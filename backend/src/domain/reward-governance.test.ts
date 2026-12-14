@@ -88,6 +88,7 @@ describe("independent FairPlay appeal review", () => {
     actorId: "moderator_independent",
     creatorId: "creator",
     reviewerId: "assigned_reviewer",
+    participantId: "participant",
     originalDecisionBy: "original_moderator",
   };
   it("allows a different platform moderator to decide an appeal", () => {
@@ -96,6 +97,7 @@ describe("independent FairPlay appeal review", () => {
   it("blocks the creator, assigned reviewer and original decision-maker", () => {
     assert.equal(isIndependentFairPlayAppealReviewer({ ...caseDetails, actorId: "creator" }), false);
     assert.equal(isIndependentFairPlayAppealReviewer({ ...caseDetails, actorId: "assigned_reviewer" }), false);
+    assert.equal(isIndependentFairPlayAppealReviewer({ ...caseDetails, actorId: "participant" }), false);
     assert.equal(isIndependentFairPlayAppealReviewer({ ...caseDetails, actorId: "original_moderator" }), false);
   });
 });

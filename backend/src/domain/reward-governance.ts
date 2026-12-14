@@ -85,10 +85,12 @@ export function isIndependentFairPlayAppealReviewer(input: {
   actorId: string;
   creatorId?: string;
   reviewerId?: string;
+  participantId?: string;
   originalDecisionBy?: string;
 }): boolean {
   return Boolean(input.actorId)
     && input.actorId !== input.creatorId
     && input.actorId !== input.reviewerId
+    && input.actorId !== input.participantId
     && input.actorId !== input.originalDecisionBy;
 }

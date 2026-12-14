@@ -581,16 +581,25 @@ resultsRouter.post("/quizzes/:quizId/attempts/:attemptId/review", async (req, re
           status: 409, code: "FAIRPLAY_APPEAL_ALREADY_DECIDED",
         });
       }
-      if (fairPlayStatus === "APPEAL_SUBMITTED"
-        && !isIndependentFairPlayAppealReviewer({
+      if (fairPlayStatus === "APPEAL_SUBMITTED") {
+        const originalDecisionBy = String(fairPlaySnapshot.data()?.resolvedBy ?? "");
+        if (fairPlaySnapshot.data()?.appealSubmittedFromStatus === "DISQUALIFIED_BY_MODERATOR"
+          && !originalDecisionBy) {
+          throw Object.assign(new Error("The original FairPlay decision-maker cannot be verified, so this appeal must be escalated for manual case reconciliation."), {
+            status: 409, code: "FAIRPLAY_APPEAL_ORIGINAL_DECISION_MISSING",
+          });
+        }
+        if (!isIndependentFairPlayAppealReviewer({
           actorId: uid,
           creatorId: String(currentQuiz.data()?.creatorId ?? ""),
           reviewerId: String(currentQuiz.data()?.reviewerId ?? ""),
-          originalDecisionBy: String(fairPlaySnapshot.data()?.resolvedBy ?? ""),
+          participantId: String(resultSnapshot.data()?.userId ?? ""),
+          originalDecisionBy,
         })) {
-        throw Object.assign(new Error("A FairPlay appeal must be decided by a moderator independent of the creator, assigned reviewer and original decision-maker."), {
-          status: 403, code: "FAIRPLAY_APPEAL_REVIEW_CONFLICT",
-        });
+          throw Object.assign(new Error("A FairPlay appeal must be decided by a moderator independent of the participant, creator, assigned reviewer and original decision-maker."), {
+            status: 403, code: "FAIRPLAY_APPEAL_REVIEW_CONFLICT",
+          });
+        }
       }
       const status = decision === "CLEARED" ? "VERIFIED" : "DISQUALIFIED";
       tx.update(resultRef, { completionStatus: status, moderatorDecision: decision, moderatorDecisionNote: note, reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
