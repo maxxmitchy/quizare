@@ -186,8 +186,9 @@ test("live attempt benchmark records concurrent start, question and answer p50/p
       start: 8,
       questionDelivery: 4,
       answerAndFinalization: 15,
+      duplicateCompletedAnswerReplay: 4,
       total: 27,
-      note: "Source-derived minimum for this one-question flow; transaction retries and additional questions increase reads.",
+      note: "Source-derived minimum for the initial one-question flow. A completed replay after result creation costs two answer-transaction reads plus attempt/result existence reads; concurrent finalization races and transaction retries can cost more.",
     },
   };
   console.log("[attempt-performance]", JSON.stringify(report));

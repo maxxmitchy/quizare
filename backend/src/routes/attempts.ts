@@ -20,6 +20,9 @@ async function finalizeAttemptResult(
       throw Object.assign(new Error("The submitted attempt could not be confirmed."), { status: 409, code: "ATTEMPT_NOT_SUBMITTED" });
     }
     const attempt = latestAttempt.data()!;
+    const resultRef = adminDb.collection("quiz_results").doc(attemptRef.id);
+    const existingResultSnapshot = await resultRef.get();
+    if (existingResultSnapshot.exists) return;
     const quizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
     const [quizSnapshot, profileSnapshot] = await Promise.all([
       quizRef.get(),
@@ -69,7 +72,6 @@ async function finalizeAttemptResult(
       completionStatus: Number(attempt.focusLossCount ?? 0) >= 3 ? "UNDER_REVIEW" : "PENDING_VERIFICATION",
       focusLossCount: Number(attempt.focusLossCount ?? 0),
     };
-    const resultRef = adminDb.collection("quiz_results").doc(attemptRef.id);
     const memberRef = adminDb.collection("users").doc(uid);
     const rewardQuizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
     const rewardClaimRef = adminDb.collection("reward_challenge_claims").doc(String(attempt.quizId));
@@ -80,13 +82,7 @@ async function finalizeAttemptResult(
         tx.get(rewardClaimRef), tx.get(rewardCandidateRef),
       ]);
       if (!current.exists || current.data()?.userId !== uid) return;
-      if (existingResult.exists) {
-        tx.update(attemptRef, {
-          resultFinalizedAtMs: Number(current.data()?.resultFinalizedAtMs ?? existingResult.data()?.completedAtMs ?? Date.now()),
-          updatedAt: FieldValue.serverTimestamp(),
-        });
-        return;
-      }
+      if (existingResult.exists) return;
       tx.set(resultRef, resultRecord, { merge: true });
       tx.update(attemptRef, {
         result: resultRecord,
