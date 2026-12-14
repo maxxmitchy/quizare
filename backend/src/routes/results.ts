@@ -1225,8 +1225,20 @@ resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
     // the end of the standings when the parent still contains more entries.
     const useLegacyEntries = Boolean(legacyEntries?.length)
       && (page.empty || legacyEntries!.length > page.size);
+    const mergedLegacyEntries = useLegacyEntries ? (() => {
+      const entriesByRank = new Map<number, Record<string, unknown>>();
+      legacyEntries!.forEach((entry) => entriesByRank.set(Number(entry.rank ?? 0), entry));
+      // A partially migrated subcollection is the freshest source for rows it
+      // already contains. Overlay those records while using the embedded
+      // snapshot to fill gaps, without scanning the whole subcollection.
+      page.docs.forEach((doc) => {
+        const entry = doc.data();
+        entriesByRank.set(Number(entry.rank ?? 0), entry);
+      });
+      return [...entriesByRank.values()];
+    })() : [];
     const legacyPage = useLegacyEntries
-      ? [...legacyEntries!]
+      ? mergedLegacyEntries
           .filter((entry) => Number(entry.rank ?? 0) > (cursorRank ?? 0))
           .sort((a, b) => Number(a.rank ?? 0) - Number(b.rank ?? 0))
           .slice(0, pageSize + 1)

@@ -966,11 +966,14 @@ test("legacy embedded leaderboards remain pageable beyond the first 100 standing
   const partiallyMigratedEntries = adminDb.collection("leaderboards").doc(legacyQuizId).collection("entries");
   const partialBatch = adminDb.batch();
   entries.slice(0, 10).forEach((entry, index) => {
-    partialBatch.set(partiallyMigratedEntries.doc(`legacy_partial_${index + 1}`), entry);
+    partialBatch.set(partiallyMigratedEntries.doc(`legacy_partial_${index + 1}`), {
+      ...entry,
+      userName: `Migrated ${entry.userName}`,
+    });
   });
   await partialBatch.commit();
 
-  const collected: Array<{ rank: number; userId: string }> = [];
+  const collected: Array<{ rank: number; userId: string; userName: string }> = [];
   let cursor: string | null = null;
   const expectedPageSizes = [100, 100, 51];
   for (const expectedSize of expectedPageSizes) {
@@ -991,6 +994,7 @@ test("legacy embedded leaderboards remain pageable beyond the first 100 standing
     Array.from({ length: participantCount }, (_, index) => index + 1),
   );
   assert.equal(collected[150]?.userId, moderator.uid);
+  assert.equal(collected[0]?.userName, "Migrated Legacy Participant 1");
   assert.equal((await request(app)
     .get(`/v1/results/quizzes/${legacyQuizId}/leaderboard`)
     .query({ limit: 100 })
