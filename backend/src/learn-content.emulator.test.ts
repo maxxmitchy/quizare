@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import request from "supertest";
 import { adminAuth, adminDb } from "./firebase.js";
+import { UPSHIFT_COURSES } from "./domain/curriculum.js";
+import { UPSHIFT_LESSONS } from "./domain/learning.js";
 import { createApp } from "./app.js";
 
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -99,6 +101,24 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   const publicCatalog = await request(app).get("/v1/learn/catalog");
   assert.equal(publicCatalog.status, 200);
   assert.ok(publicCatalog.body.courses.some((item: { id: string }) => item.id === courseId));
+
+  const legacyLesson = UPSHIFT_LESSONS[0]!;
+  const legacyCourse = UPSHIFT_COURSES.find((item) => item.status === "published" && item.modules.some((module) => module.lessonIds.includes(legacyLesson.id)));
+  assert.ok(legacyCourse, "a published legacy course should contain the first legacy lesson");
+  assert.ok(publicCatalog.body.courses.some((item: { id: string }) => item.id === legacyCourse.id));
+  assert.ok(publicCatalog.body.lessons.some((item: { id: string }) => item.id === legacyLesson.id));
+  const publicLegacyCourse = await request(app).get("/v1/learn/courses/" + legacyCourse.id);
+  assert.equal(publicLegacyCourse.status, 200);
+  const publicLegacyLesson = publicLegacyCourse.body.modules.flatMap((module: { lessons: Array<{ id: string; progress: string; locked: boolean; sections: unknown[] }> }) => module.lessons).find((item: { id: string }) => item.id === legacyLesson.id);
+  assert.ok(publicLegacyLesson);
+  assert.equal(publicLegacyLesson.progress, "not_started");
+  assert.equal(publicLegacyLesson.locked, false);
+  assert.ok(publicLegacyLesson.sections.length > 0);
+  const publicLegacyLessonDetail = await request(app).get("/v1/learn/lessons/" + legacyLesson.id);
+  assert.equal(publicLegacyLessonDetail.status, 200);
+  assert.equal(publicLegacyLessonDetail.body.lesson.progress, "not_started");
+  assert.ok(publicLegacyLessonDetail.body.lesson.sections.length > 0);
+
   const publicCourse = await request(app).get("/v1/learn/courses/" + courseId);
   assert.equal(publicCourse.status, 200);
   assert.equal(publicCourse.body.modules[0].lessons[0].progress, "not_started");
