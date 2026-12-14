@@ -881,6 +881,27 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
         await blockPreparation("SUBMITTED_ATTEMPTS_MISSING_RESULTS", message);
         return fail(res, 409, "SUBMITTED_ATTEMPTS_MISSING_RESULTS", message);
       }
+
+      // Validate the reverse relationship as well. A result must belong to an
+      // existing attempt for this challenge, and both records must identify the
+      // same participant and compatible completion state.
+      const attemptsById = new Map(attemptDocs.map((item) => [item.id, item]));
+      const invalidResultLinks = resultDocs.filter((resultDoc) => {
+        const result = resultDoc.data();
+        const attempt = attemptsById.get(resultDoc.id)?.data();
+        if (!attempt || String(attempt.userId ?? "") !== String(result.userId ?? "")) return true;
+        const resultStatus = String(result.completionStatus ?? "PENDING_VERIFICATION");
+        const attemptStatus = String(attempt.status ?? "");
+        if (resultStatus === "VERIFIED") return attemptStatus !== "VERIFIED";
+        if (resultStatus === "DISQUALIFIED") return attemptStatus !== "DISQUALIFIED";
+        return !scoredStatuses.has(attemptStatus);
+      });
+      if (invalidResultLinks.length) {
+        const message = `${invalidResultLinks.length} result record(s) do not match an eligible participant attempt. Reconcile the attempt ownership and status before publishing standings.`;
+        await blockPreparation("RESULT_ATTEMPT_MISMATCH", message);
+        return fail(res, 409, "RESULT_ATTEMPT_MISMATCH", message);
+      }
+
       const candidates = resultDocs.map(toCandidate);
       const unresolved = candidates.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus));
       if (unresolved.length) {

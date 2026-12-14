@@ -928,3 +928,46 @@ test("legacy embedded leaderboards remain pageable beyond the first 100 standing
     .query({ limit: 100 })
     .set(auth(moderator))).body.myEntry?.rank, 151);
 });
+
+
+test("finalization rejects orphaned and participant-mismatched result records", async () => {
+  const moderator = await createActor("result_link_moderator", ["MODERATOR"]);
+  const invalidQuizId = `result_link_integrity_${suffix}`;
+  scaleQuizIds.push(invalidQuizId);
+  const now = Date.now();
+  await adminDb.collection("quizzes").doc(invalidQuizId).set({
+    id: invalidQuizId,
+    title: "Result and attempt linkage integrity",
+    challengeType: "STANDARD",
+    status: "COMPLETED",
+    visibility: "PUBLIC",
+    creatorId: moderator.uid,
+    reviewerId: "result_link_reviewer",
+    currency: "NGN",
+    prizeSplit: { firstPercent: 60, secondPercent: 25, thirdPercent: 15 },
+    scoringConfig: { pointsPerCorrect: 10, negativeMarking: 0, tieBreakerRule: "FASTEST_TOTAL_TIME" },
+    questionCount: 1,
+    registeredCount: 2,
+  });
+
+  const mismatchedAttemptId = `result_link_mismatch_${suffix}`;
+  await adminDb.collection("quiz_attempts").doc(mismatchedAttemptId).set({
+    id: mismatchedAttemptId, quizId: invalidQuizId, userId: "attempt_owner", status: "VERIFIED",
+  });
+  await adminDb.collection("quiz_results").doc(mismatchedAttemptId).set({
+    attemptId: mismatchedAttemptId, quizId: invalidQuizId, userId: "different_result_owner",
+    completionStatus: "VERIFIED", score: 10, correctCount: 1, totalQuestions: 1,
+  });
+  await adminDb.collection("quiz_results").doc(`result_link_orphan_${suffix}`).set({
+    attemptId: `result_link_orphan_${suffix}`, quizId: invalidQuizId, userId: "orphan_owner",
+    completionStatus: "VERIFIED", score: 10, correctCount: 1, totalQuestions: 1,
+  });
+
+  const response = await request(app).post(`/v1/results/quizzes/${invalidQuizId}/finalize`)
+    .set(auth(moderator)).send({});
+  assert.equal(response.status, 409, JSON.stringify(response.body));
+  assert.equal(response.body.error.code, "RESULT_ATTEMPT_MISMATCH");
+  assert.equal((await adminDb.collection("leaderboards").doc(invalidQuizId).get()).exists, false);
+  assert.equal((await adminDb.collection("quizzes").doc(invalidQuizId).get()).data()?.status, "COMPLETED");
+  assert.equal((await adminDb.collection("result_finalization_jobs").doc(invalidQuizId).get()).data()?.status, "BLOCKED");
+});
