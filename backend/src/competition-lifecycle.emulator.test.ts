@@ -435,27 +435,6 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(savedResult?.score, 10);
   assert.equal(savedResult?.completionStatus, "PENDING_VERIFICATION");
 
-  // Refresh only the emulator fixture's live window so this assertion is
-  // independent of how long the preceding lifecycle checks take to execute.
-  const deadlineFixtureStartMs = Date.now() - 1_000;
-  await adminDb.collection("quizzes").doc(quizId).update({
-    status: "LIVE",
-    startTimeMs: deadlineFixtureStartMs,
-    endTimeMs: deadlineFixtureStartMs + 31_000,
-  });
-  await adminDb.collection("quiz_registrations").doc(`reg_${quizId}_${deadlineParticipant.uid}`).set({
-    id: `reg_${quizId}_${deadlineParticipant.uid}`,
-    quizId,
-    userId: deadlineParticipant.uid,
-    paymentStatus: "FREE_CONFIRMED",
-    registeredAtMs: Date.now(),
-  });
-  const deadlineStarted = await request(app).post(`/v1/attempts/quizzes/${quizId}/start`).set(auth(deadlineParticipant)).send({});
-  assert.equal(deadlineStarted.status, 201, JSON.stringify(deadlineStarted.body));
-  const deadlineAttemptId = deadlineStarted.body.attemptId as string;
-  const deadlineQuestion = await request(app).get(`/v1/attempts/${deadlineAttemptId}/question`).set(auth(deadlineParticipant));
-  assert.equal(deadlineQuestion.status, 200);
-
   const participantCannotClose = await request(app).post(`/v1/results/quizzes/${quizId}/close`).set(auth(participant)).send({});
   assert.equal(participantCannotClose.status, 403);
 
@@ -463,14 +442,27 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal(closed.status, 200, JSON.stringify(closed.body));
   assert.equal(closed.body.status, "COMPLETED");
 
-  // The fixed overall deadline is authoritative even if the question timer
-  // still has time remaining and the competition has already closed.
-  await adminDb.collection("quiz_attempts").doc(deadlineAttemptId).update({ quizEndsAtMs: Date.now() - 1 });
+  // Seed a still-active attempt after competition closure to isolate the
+  // server-side overall-deadline rejection from the result-close precondition.
+  const deadlineAttemptId = `att_deadline_${suffix}`;
+  const deadlineQuestionId = `lifecycle_question_${suffix}`;
+  await adminDb.collection("quiz_attempts").doc(deadlineAttemptId).set({
+    id: deadlineAttemptId,
+    quizId,
+    userId: deadlineParticipant.uid,
+    status: "IN_PROGRESS",
+    questionOrder: [deadlineQuestionId],
+    currentQuestionIndex: 0,
+    questionStartedAtMs: Date.now() - 1_000,
+    quizEndsAtMs: Date.now() - 1,
+    startedAtMs: Date.now() - 10_000,
+    focusLossCount: 0,
+  });
   const afterDeadlineAnswer = await request(app).post(`/v1/attempts/${deadlineAttemptId}/answer`)
     .set(auth(deadlineParticipant)).send({
       selectedOptionIndex: 0,
-      questionId: deadlineQuestion.body.question.id,
-      questionIndex: deadlineQuestion.body.question.questionIndex,
+      questionId: deadlineQuestionId,
+      questionIndex: 0,
     });
   assert.equal(afterDeadlineAnswer.status, 409);
   assert.equal(afterDeadlineAnswer.body.error.code, "QUIZ_TIME_EXPIRED");
