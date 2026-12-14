@@ -88,7 +88,6 @@ function toCandidate(snapshot: FirebaseFirestore.QueryDocumentSnapshot): ResultC
 
 resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
   try {
-    const uid = req.firebaseUser!.uid;
     const { snapshot, quiz } = await loadQuiz(String(req.params.quizId ?? ""));
     if (!snapshot.exists || !quiz) return fail(res, 404, "QUIZ_NOT_FOUND", "Competition not found.");
     if (!isPlatformModerator(req.firebaseUser!)) return fail(res, 403, "PLATFORM_MODERATOR_REQUIRED", "Only a platform moderator or administrator can review and finalize results.");
@@ -99,9 +98,33 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       return fail(res, 400, "INVALID_RESULT_CURSOR", "The participant result cursor is invalid.");
     }
     const rewardClaimRef = adminDb.collection("reward_challenge_claims").doc(snapshot.id);
-    const [attempts, results, flaggedCases, rewardClaim, rewardCandidates, jobSnapshot] = await Promise.all([
-      fetchQuizCollectionPages("quiz_attempts", snapshot.id),
-      fetchQuizCollectionPages("quiz_results", snapshot.id),
+    const resultsQuery = adminDb.collection("quiz_results")
+      .where("quizId", "==", snapshot.id)
+      .orderBy(FieldPath.documentId())
+      .limit(resultPageSize + 1);
+    const eligibleAttemptsQuery = adminDb.collection("quiz_attempts")
+      .where("quizId", "==", snapshot.id)
+      .where("status", "in", ["SUBMITTED", "VERIFIED", "DISQUALIFIED"]);
+    const activeAttemptsQuery = adminDb.collection("quiz_attempts")
+      .where("quizId", "==", snapshot.id)
+      .where("status", "==", "IN_PROGRESS")
+      .orderBy(FieldPath.documentId())
+      .limit(200);
+    const [resultPageSnapshot, totalResultsAggregate, unresolvedResultsAggregate,
+      eligibleAttemptsAggregate, activeAttemptsSnapshot, activeAttemptsAggregate,
+      flaggedCases, rewardClaim, rewardCandidates, jobSnapshot] = await Promise.all([
+      (async () => {
+        let query = resultsQuery;
+        if (resultCursor) query = query.startAfter(resultCursor);
+        return query.get();
+      })(),
+      adminDb.collection("quiz_results").where("quizId", "==", snapshot.id).count().get(),
+      adminDb.collection("quiz_results").where("quizId", "==", snapshot.id)
+        .where("completionStatus", "not-in", ["VERIFIED", "DISQUALIFIED"]).count().get(),
+      eligibleAttemptsQuery.count().get(),
+      activeAttemptsQuery.get(),
+      adminDb.collection("quiz_attempts").where("quizId", "==", snapshot.id)
+        .where("status", "==", "IN_PROGRESS").count().get(),
       fetchQuizCollectionPages("fairplay_cases", snapshot.id),
       rewardClaimRef.get(),
       quiz.challengeType === "REWARD"
@@ -117,33 +140,22 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
         : Promise.resolve([] as FirebaseFirestore.QueryDocumentSnapshot[]),
       adminDb.collection("result_finalization_jobs").doc(snapshot.id).get(),
     ]);
-    const resultAttemptIds = new Set(results.map((item) => item.id));
-    const scoredAttemptStatuses = new Set(["SUBMITTED", "VERIFIED", "DISQUALIFIED"]);
-    const missingResultsCount = attempts.filter((item) =>
-      scoredAttemptStatuses.has(String(item.data().status)) && !resultAttemptIds.has(item.id)
-    ).length;
-    const candidates = results.map((item) => toCandidate(item));
-    const unresolvedResultsCount = candidates.filter((item) => !["VERIFIED", "DISQUALIFIED"].includes(item.completionStatus)).length;
-    const unresolved = unresolvedResultsCount > 0;
-    const tieRule = quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME";
-    const tiesRemain = unresolvedModeratorTies(candidates, tieRule).length > 0;
+    const totalResultsCount = totalResultsAggregate.data().count;
+    const unresolvedResultsCount = unresolvedResultsAggregate.data().count;
+    const missingResultsCount = Math.max(0, eligibleAttemptsAggregate.data().count - totalResultsCount);
+    const resultPageHasMore = resultPageSnapshot.size > resultPageSize;
+    const resultPageDocs = resultPageHasMore ? resultPageSnapshot.docs.slice(0, resultPageSize) : resultPageSnapshot.docs;
+    const nextResultsCursor = resultPageHasMore ? resultPageDocs[resultPageDocs.length - 1]?.id ?? null : null;
     const finalizationInProgress = ["PREPARING", "READY", "PROCESSING"].includes(String(jobSnapshot.data()?.status ?? ""));
+    const tieRule = quiz.scoringConfig?.tieBreakerRule ?? "FASTEST_TOTAL_TIME";
     const fairPlayByAttempt = new Map(flaggedCases.map((item) => [String(item.data().attemptId ?? ""), item.data()]));
-    const resultStartIndex = resultCursor ? results.findIndex((item) => item.id === resultCursor) + 1 : 0;
-    if (resultCursor && resultStartIndex === 0) {
-      return fail(res, 400, "INVALID_RESULT_CURSOR", "The participant result cursor is no longer valid. Refresh the review workspace.");
-    }
-    const resultPage = results.slice(resultStartIndex, resultStartIndex + resultPageSize);
-    const nextResultsCursor = resultStartIndex + resultPage.length < results.length
-      ? resultPage[resultPage.length - 1]?.id ?? null
-      : null;
-    const activeAttempts = attempts.filter((item) => item.data().status === "IN_PROGRESS");
+    const activeAttempts = activeAttemptsSnapshot.docs;
     return res.json({
       quiz: { id: snapshot.id, title: quiz.title, status: quiz.status, questionCount: quiz.questionCount, currency: quiz.currency, tieBreakerRule: tieRule },
       attempts: activeAttempts.map((item) => ({ id: item.id, userId: item.data().userId, status: item.data().status, focusLossCount: Number(item.data().focusLossCount ?? 0), startedAtMs: item.data().startedAtMs, completedAtMs: item.data().completedAtMs })),
-      activeAttemptsCount: activeAttempts.length,
-      results: resultPage.map((item) => ({ ...item.data(), attemptId: item.id })),
-      totalResultsCount: results.length,
+      activeAttemptsCount: activeAttemptsAggregate.data().count,
+      results: resultPageDocs.map((item) => ({ ...item.data(), attemptId: item.id })),
+      totalResultsCount,
       unresolvedResultsCount,
       nextResultsCursor,
       registrationsCount: Number(quiz.registeredCount ?? 0),
@@ -176,9 +188,9 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
         && quiz.status === "COMPLETED"
         && !finalizationInProgress
         && missingResultsCount === 0
-        && candidates.length > 0
-        && !unresolved
-        && !tiesRemain,
+        && totalResultsCount > 0
+        && unresolvedResultsCount === 0
+        && !nextResultsCursor,
     });
   } catch (error) { next(error); }
 });
@@ -1061,57 +1073,27 @@ resultsRouter.get("/quizzes/:quizId/leaderboard", async (req, res, next) => {
     const boardRef = adminDb.collection("leaderboards").doc(quizId);
     const board = await boardRef.get();
     if (!board.exists || board.data()?.status !== "FINALIZED") return fail(res, 404, "LEADERBOARD_NOT_FOUND", "Verified leaderboard not found.");
-
-    const requestedLimit = Number.parseInt(String(req.query.limit ?? "50"), 10);
-    const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? "200"), 10);
+    const pageSize = Number.isFinite(requestedLimit) ? Math.min(200, Math.max(1, requestedLimit)) : 200;
     const cursor = typeof req.query.cursor === "string" ? req.query.cursor.trim() : "";
-    const afterRank = parseLeaderboardRankCursor(cursor);
-    if (afterRank === undefined) {
-      return fail(res, 400, "INVALID_LEADERBOARD_CURSOR", "The leaderboard cursor must be a valid positive rank.");
-    }
-
     const summary = board.data()!;
     let leaderboard: unknown[];
     let nextCursor: string | null = null;
-    let myEntry: unknown | null = null;
-
     if (Array.isArray(summary.entries)) {
-      // Compatibility for legacy boards that embedded entries in the summary.
-      // New finalizations always write rank-indexed entry documents instead.
-      const rankedEntries = summary.entries.filter((entry): entry is Record<string, unknown> => {
-        if (typeof entry !== "object" || entry === null) return false;
-        const rank = (entry as Record<string, unknown>).rank;
-        return typeof rank === "number" && Number.isSafeInteger(rank) && rank > 0;
-      }).sort((left, right) => Number(left.rank) - Number(right.rank));
-      const eligible = rankedEntries.filter((entry) => Number(entry.rank) > (afterRank ?? 0));
-      const page = eligible.slice(0, pageSize + 1);
-      const hasMore = page.length > pageSize;
-      leaderboard = page.slice(0, pageSize);
-      nextCursor = hasMore && leaderboard.length > 0
-        ? String(Number((leaderboard[leaderboard.length - 1] as Record<string, unknown>).rank))
-        : null;
-      myEntry = rankedEntries.find((entry) => entry.userId === req.firebaseUser!.uid) ?? null;
+      const offset = cursor ? Number.parseInt(cursor, 10) : 0;
+      if (!Number.isSafeInteger(offset) || offset < 0) return fail(res, 400, "INVALID_LEADERBOARD_CURSOR", "The leaderboard cursor is invalid.");
+      leaderboard = summary.entries.slice(offset, offset + pageSize);
+      nextCursor = offset + leaderboard.length < summary.entries.length ? String(offset + leaderboard.length) : null;
     } else {
-      let query = boardRef.collection("entries").orderBy("rank", "asc").limit(pageSize + 1);
-      if (afterRank !== null) query = query.startAfter(afterRank);
-      const [page, ownEntry] = await Promise.all([
-        query.get(),
-        boardRef.collection("entries").where("userId", "==", req.firebaseUser!.uid).limit(1).get(),
-      ]);
-      const hasMore = page.size > pageSize;
-      const visibleDocs = page.docs.slice(0, pageSize);
-      leaderboard = visibleDocs.map((item) => item.data());
-      const lastRank = visibleDocs[visibleDocs.length - 1]?.get("rank");
-      if (hasMore && (!Number.isSafeInteger(lastRank) || Number(lastRank) < 1)) {
-        return fail(res, 500, "LEADERBOARD_RANK_INVALID", "The published leaderboard contains an invalid rank. Contact operations.");
-      }
-      nextCursor = hasMore ? String(lastRank) : null;
-      myEntry = ownEntry.docs[0]?.data() ?? null;
+      if (cursor && !/^[A-Za-z0-9_-]{1,128}$/.test(cursor)) return fail(res, 400, "INVALID_LEADERBOARD_CURSOR", "The leaderboard cursor is invalid.");
+      let query = boardRef.collection("entries").orderBy(FieldPath.documentId()).limit(pageSize);
+      if (cursor) query = query.startAfter(cursor);
+      const page = await query.get();
+      leaderboard = page.docs.map((item) => item.data());
+      nextCursor = page.size === pageSize ? page.docs[page.docs.length - 1]?.id ?? null : null;
     }
-
     return res.json({
       leaderboard,
-      myEntry,
       participantCount: Number(summary.participantCount ?? 0),
       prizePoolMinor: Number(summary.prizePoolMinor ?? 0),
       currency: String(summary.currency ?? quiz.currency ?? "NGN"),
