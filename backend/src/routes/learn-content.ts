@@ -155,9 +155,18 @@ learnContentRouter.delete("/assets/:id/upload", async (req, res, next) => {
     const ticketRef = adminDb.collection("learn_asset_uploads").doc(id);
     const snapshot = await ticketRef.get();
     if (!snapshot.exists || snapshot.data()?.uid !== req.firebaseUser!.uid) return fail(res, 404, "LEARN_ASSET_UPLOAD_NOT_FOUND", "The pending upload was not found.");
-    if (snapshot.data()?.status === "COMPLETE") return fail(res, 409, "LEARN_ASSET_ALREADY_REGISTERED", "A registered image cannot be removed through upload cleanup.");
-    await ticketRef.update({ status: "CANCELLED", updatedAtMs: Date.now() });
-    await deleteR2Object(String(snapshot.data()?.storagePath ?? ""), config);
+    const storagePath = String(snapshot.data()?.storagePath ?? "");
+    await adminDb.runTransaction(async (tx) => {
+      const current = await tx.get(ticketRef);
+      if (!current.exists || current.data()?.uid !== req.firebaseUser!.uid) {
+        throw Object.assign(new Error("The pending upload was not found."), { status: 404, code: "LEARN_ASSET_UPLOAD_NOT_FOUND" });
+      }
+      if (current.data()?.status === "COMPLETE") {
+        throw Object.assign(new Error("A registered image cannot be removed through upload cleanup."), { status: 409, code: "LEARN_ASSET_ALREADY_REGISTERED" });
+      }
+      if (current.data()?.status !== "CANCELLED") tx.update(ticketRef, { status: "CANCELLED", updatedAtMs: Date.now() });
+    });
+    await deleteR2Object(storagePath, config);
     return res.status(204).send();
   } catch (error) { return next(error); }
 });
