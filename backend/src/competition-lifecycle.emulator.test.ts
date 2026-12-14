@@ -934,7 +934,6 @@ test("finalization rejects orphaned and participant-mismatched result records", 
   const moderator = await createActor("result_link_moderator", ["MODERATOR"]);
   const invalidQuizId = `result_link_integrity_${suffix}`;
   scaleQuizIds.push(invalidQuizId);
-  const now = Date.now();
   await adminDb.collection("quizzes").doc(invalidQuizId).set({
     id: invalidQuizId,
     title: "Result and attempt linkage integrity",
