@@ -328,6 +328,7 @@ export interface ApiResultReviewWorkspace {
   registrationsCount: number;
   fairPlayCases: { id: string; attemptId: string; userName: string; status: string; riskScore: number; signals: string[]; appealNote?: string; moderatorDecisionNote?: string }[];
   fairPlayCasesCount: number;
+  unresolvedFairPlayCasesCount: number;
   nextFairPlayCursor: string | null;
   missingResultsCount: number;
   reviewCapacityExceeded: boolean;

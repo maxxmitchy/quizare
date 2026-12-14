@@ -870,6 +870,32 @@ test("result review, resumable finalization and leaderboard pagination support m
   assert.equal(thirdReviewPage.body.results.length, 51);
   assert.equal(thirdReviewPage.body.nextResultsCursor, null);
 
+  const flaggedAttemptId = String(firstReviewPage.body.results[0]?.attemptId ?? "");
+  assert.ok(flaggedAttemptId);
+  const flaggedFairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${flaggedAttemptId}`);
+  await flaggedFairPlayRef.set({
+    id: flaggedFairPlayRef.id,
+    quizId: scaledQuizId,
+    attemptId: flaggedAttemptId,
+    userId: String(firstReviewPage.body.results[0]?.userId ?? ""),
+    status: "FLAGGED_FOR_REVIEW",
+    riskScore: 7,
+    signals: ["Test-only unresolved signal with an otherwise verified result."],
+  });
+  const fairPlayGatedReview = await request(app)
+    .get(`/v1/results/quizzes/${scaledQuizId}/review`)
+    .query({ cursor: secondReviewPage.body.nextResultsCursor })
+    .set(auth(moderator));
+  assert.equal(fairPlayGatedReview.status, 200, JSON.stringify(fairPlayGatedReview.body));
+  assert.equal(fairPlayGatedReview.body.unresolvedFairPlayCasesCount, 1);
+  assert.equal(fairPlayGatedReview.body.canFinalize, false);
+  const fairPlayGatedFinalize = await request(app)
+    .post(`/v1/results/quizzes/${scaledQuizId}/finalize`)
+    .set(auth(moderator)).send({});
+  assert.equal(fairPlayGatedFinalize.status, 409);
+  assert.equal(fairPlayGatedFinalize.body.error.code, "FAIRPLAY_CASES_AWAITING_REVIEW");
+  await flaggedFairPlayRef.delete();
+
   const firstFinalize = await request(app).post(`/v1/results/quizzes/${scaledQuizId}/finalize`)
     .set(auth(moderator)).send({});
   assert.equal(firstFinalize.status, 200, JSON.stringify(firstFinalize.body));

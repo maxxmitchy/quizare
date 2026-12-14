@@ -146,6 +146,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
           ...page.fairPlayCases.filter((item) => !previous.fairPlayCases.some((existing) => existing.id === item.id)),
         ],
         fairPlayCasesCount: page.fairPlayCasesCount,
+        unresolvedFairPlayCasesCount: page.unresolvedFairPlayCasesCount,
         nextFairPlayCursor: page.nextFairPlayCursor,
       } : page);
     } catch (cause) {
@@ -171,6 +172,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
           ...page.results.filter((item) => !previous.results.some((existing) => existing.attemptId === item.attemptId)),
         ],
         nextResultsCursor: page.nextResultsCursor,
+        unresolvedFairPlayCasesCount: page.unresolvedFairPlayCasesCount,
         canFinalize: page.canFinalize,
       } : page);
     } catch (cause) {
@@ -286,6 +288,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
                 <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
                   <div className="flex items-center gap-2 text-sm font-semibold text-amber-950 dark:text-amber-200"><AlertTriangle className="h-4 w-4" />FairPlay review signals</div>
                   <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">These are advisory signals, not automatic findings of misconduct. Review the participant's explanation before deciding.</p>
+                  <p className="mt-1 text-xs font-semibold text-amber-900 dark:text-amber-200">{workspace.unresolvedFairPlayCasesCount} unresolved FairPlay case(s) must be decided before standings can be finalized.</p>
                   <div className="mt-3 space-y-2">
                     {workspace.fairPlayCases.map((item) => <div key={item.id} className="rounded-lg border border-amber-200/80 bg-white p-3 dark:border-amber-900/50 dark:bg-[#111318]"><div className="flex flex-wrap justify-between gap-2"><span className="text-xs font-semibold text-neutral-900 dark:text-white">{item.userName}</span><span className="text-xs text-neutral-500">{item.status.replace(/_/g, " ")} · signal score {item.riskScore}</span></div><p className="mt-1 text-xs text-neutral-600 dark:text-neutral-300">{item.signals.join(" ")}</p>{item.appealNote && <p className="mt-2 rounded-md bg-neutral-50 p-2 text-xs text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300"><strong>Participant appeal:</strong> {item.appealNote}</p>}</div>)}
                   </div>

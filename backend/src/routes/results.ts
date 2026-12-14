@@ -140,7 +140,7 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       .limit(rewardPageSize + 1);
     const [resultPageSnapshot, totalResultsAggregate, resolvedResultsAggregate,
       eligibleAttemptsAggregate, activeAttemptsAggregate, fairPlayPageSnapshot,
-      fairPlayCasesAggregate, rewardClaim, rewardCandidatePageSnapshot,
+      fairPlayCasesAggregate, unresolvedFairPlayAggregate, rewardClaim, rewardCandidatePageSnapshot,
       rewardCandidatesAggregate, jobSnapshot] = await Promise.all([
       (async () => {
         let query = resultsQuery;
@@ -159,6 +159,8 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
         return query.get();
       })(),
       adminDb.collection("fairplay_cases").where("quizId", "==", snapshot.id).count().get(),
+      adminDb.collection("fairplay_cases").where("quizId", "==", snapshot.id)
+        .where("status", "in", ["FLAGGED_FOR_REVIEW", "APPEAL_SUBMITTED"]).count().get(),
       rewardClaimRef.get(),
       (async () => {
         let query = rewardCandidatesQuery;
@@ -180,6 +182,7 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     const resultPageDocs = resultPageHasMore ? resultPageSnapshot.docs.slice(0, resultPageSize) : resultPageSnapshot.docs;
     const nextResultsCursor = resultPageHasMore ? resultPageDocs[resultPageDocs.length - 1]?.id ?? null : null;
     const fairPlayCasesCount = fairPlayCasesAggregate.data().count;
+    const unresolvedFairPlayCasesCount = unresolvedFairPlayAggregate.data().count;
     const fairPlayPageHasMore = fairPlayPageSnapshot.size > fairPlayPageSize;
     const fairPlayPageDocs = fairPlayPageHasMore ? fairPlayPageSnapshot.docs.slice(0, fairPlayPageSize) : fairPlayPageSnapshot.docs;
     const nextFairPlayCursor = fairPlayPageHasMore ? fairPlayPageDocs[fairPlayPageDocs.length - 1]?.id ?? null : null;
@@ -218,6 +221,7 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       registrationsCount: Number(quiz.registeredCount ?? 0),
       fairPlayCases: fairPlayPageDocs.map((item) => ({ ...item.data(), id: item.id })),
       fairPlayCasesCount,
+      unresolvedFairPlayCasesCount,
       nextFairPlayCursor,
       rewardClaim: rewardClaimData,
       rewardReviewReady: quiz.challengeType === "REWARD"
@@ -248,6 +252,7 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
         && missingResultsCount === 0
         && totalResultsCount > 0
         && unresolvedResultsCount === 0
+        && unresolvedFairPlayCasesCount === 0
         && !nextResultsCursor,
     });
   } catch (error) { next(error); }
@@ -893,14 +898,21 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
         }, { merge: true });
       });
 
-      const [attemptDocs, resultDocs, transactionDocs] = await Promise.all([
+      const [attemptDocs, resultDocs, transactionDocs, unresolvedFairPlayAggregate] = await Promise.all([
         fetchQuizCollectionPages("quiz_attempts", quizId),
         fetchQuizCollectionPages("quiz_results", quizId),
         fetchVerifiedTransactions(quizId),
+        adminDb.collection("fairplay_cases").where("quizId", "==", quizId)
+          .where("status", "in", ["FLAGGED_FOR_REVIEW", "APPEAL_SUBMITTED"]).count().get(),
       ]);
       if (resultDocs.length === 0) {
         await blockPreparation("NO_RESULTS", "There are no submitted participant results to finalize.");
         return fail(res, 409, "NO_RESULTS", "There are no submitted participant results to finalize.");
+      }
+      if (unresolvedFairPlayAggregate.data().count > 0) {
+        const message = `${unresolvedFairPlayAggregate.data().count} FairPlay case(s) still require moderator review before results can be finalized.`;
+        await blockPreparation("FAIRPLAY_CASES_AWAITING_REVIEW", message);
+        return fail(res, 409, "FAIRPLAY_CASES_AWAITING_REVIEW", message);
       }
       if (resultDocs.length > FINALIZATION_MAX_RESULTS || attemptDocs.length > FINALIZATION_MAX_RESULTS || transactionDocs.length > FINALIZATION_MAX_RESULTS) {
         const message = `This competition exceeds the current supported finalization size of ${FINALIZATION_MAX_RESULTS.toLocaleString()} records. Contact operations for a larger controlled run.`;
