@@ -182,29 +182,33 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     });
     setCatalog((previous) => {
       if (!previous) return previous;
-      const allLessons = courseResponse?.modules.flatMap((module) => module.lessons) ?? [];
-      const lessons = allLessons.map((lesson) => lesson.id === updated.id ? updated : lesson);
-      const completedLessons = lessons.filter((lesson) => lesson.progress === "completed").length;
-      const inProgressLessons = lessons.filter((lesson) => lesson.progress === "in_progress").length;
-      const totalLessons = lessons.length;
-      return {
-        ...previous,
-        courses: previous.courses.map((course) => course.id !== activeCourseId ? course : ({
+      const courseLessons = courseResponse?.modules.flatMap((module) => module.lessons) ?? [];
+      const updatedCourseLessons = courseLessons.map((lesson) => lesson.id === updated.id ? updated : lesson);
+      const completedCourseLessons = updatedCourseLessons.filter((lesson) => lesson.progress === "completed").length;
+      const inProgressCourseLessons = updatedCourseLessons.filter((lesson) => lesson.progress === "in_progress").length;
+      const nextCourses = previous.courses.map((course) => {
+        if (!activeCourseId || course.id !== activeCourseId || !updatedCourseLessons.length) return course;
+        return {
           ...course,
           progress: {
-            totalLessons,
-            completedLessons,
-            inProgressLessons,
-            percentComplete: totalLessons ? Math.round((completedLessons / totalLessons) * 100) : 0,
-            nextLessonId: lessons.find((lesson) => lesson.progress !== "completed")?.id ?? null,
+            totalLessons: updatedCourseLessons.length,
+            completedLessons: completedCourseLessons,
+            inProgressLessons: inProgressCourseLessons,
+            percentComplete: Math.round((completedCourseLessons / updatedCourseLessons.length) * 100),
+            nextLessonId: updatedCourseLessons.find((lesson) => lesson.progress !== "completed")?.id ?? null,
           },
-        })),
-        summary: {
-          ...previous.summary,
-          completedLessons: previous.courses.reduce((count, course) => count + (
-            course.id === activeCourseId ? completedLessons : course.progress.completedLessons
-          ), 0),
-        },
+        };
+      });
+      const lessons = previous.lessons?.map((lesson) => lesson.id === updated.id ? updated : lesson);
+      const standaloneLessons = previous.standaloneLessons?.map((lesson) => lesson.id === updated.id ? updated : lesson);
+      const completedLessons = nextCourses.reduce((total, course) => total + course.progress.completedLessons, 0)
+        + (standaloneLessons ?? []).filter((lesson) => lesson.progress === "completed").length;
+      return {
+        ...previous,
+        courses: nextCourses,
+        ...(lessons ? { lessons } : {}),
+        ...(standaloneLessons ? { standaloneLessons } : {}),
+        summary: { ...previous.summary, completedLessons },
       };
     });
   };
