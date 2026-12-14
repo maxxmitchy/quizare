@@ -44,6 +44,7 @@ export const ReviewModerationView: React.FC = () => {
   const [rewardWorkspaces, setRewardWorkspaces] = useState<Record<string, ApiResultReviewWorkspace>>({});
   const [rewardReviewNotes, setRewardReviewNotes] = useState<Record<string, string>>({});
   const [rewardReviewBusy, setRewardReviewBusy] = useState<string | null>(null);
+  const [rewardCandidateLoading, setRewardCandidateLoading] = useState<string | null>(null);
   const showToastRef = useRef(showToast);
   useEffect(() => { showToastRef.current = showToast; }, [showToast]);
 
@@ -132,6 +133,37 @@ export const ReviewModerationView: React.FC = () => {
       });
     return () => { active = false; };
   }, [isFirebaseAuthenticated, rewardModerationQuizIds]);
+
+  const loadMoreRewardCandidates = async (quizId: string) => {
+    const workspace = rewardWorkspaces[quizId];
+    const cursor = workspace?.nextRewardCandidatesCursor;
+    if (!workspace || !cursor || rewardCandidateLoading) return;
+    setRewardCandidateLoading(quizId);
+    try {
+      const page = await fetchResultReviewWorkspace(quizId, null, null, cursor);
+      setRewardWorkspaces((previous) => {
+        const current = previous[quizId];
+        if (!current) return previous;
+        return {
+          ...previous,
+          [quizId]: {
+            ...current,
+            rewardCandidates: [
+              ...current.rewardCandidates,
+              ...page.rewardCandidates.filter((candidate) => !current.rewardCandidates.some((existing) => existing.attemptId === candidate.attemptId)),
+            ],
+            rewardCandidatesCount: page.rewardCandidatesCount,
+            nextRewardCandidatesCursor: page.nextRewardCandidatesCursor,
+            provisionalWinnerCandidate: page.provisionalWinnerCandidate ?? current.provisionalWinnerCandidate,
+          },
+        };
+      });
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to load more Reward Challenge candidates.', 'error');
+    } finally {
+      setRewardCandidateLoading(null);
+    }
+  };
 
   const handleRewardWinnerDecision = async (quizId: string, decision: 'CONFIRM' | 'DISQUALIFIED') => {
     const note = (rewardReviewNotes[quizId] ?? '').trim();
@@ -438,7 +470,7 @@ export const ReviewModerationView: React.FC = () => {
                 const workspace = rewardWorkspaces[quiz.id];
                 const claim = workspace?.rewardClaim;
                 const candidates = workspace?.rewardCandidates ?? [];
-                const currentCandidate = candidates.find((candidate) => candidate.attemptId === claim?.provisionalWinnerAttemptId);
+                const currentCandidate = workspace?.provisionalWinnerCandidate ?? candidates.find((candidate) => candidate.attemptId === claim?.provisionalWinnerAttemptId);
                 const busy = rewardReviewBusy === quiz.id;
                 const note = rewardReviewNotes[quiz.id] ?? '';
                 return (
@@ -471,7 +503,7 @@ export const ReviewModerationView: React.FC = () => {
                     ) : (
                       <>
                         <p className="text-xs text-neutral-600 dark:text-neutral-300">
-                          {candidates.length} qualifying perfect-score candidate(s) retained in server-accepted order.
+                          {candidates.length} of {workspace.rewardCandidatesCount} qualifying perfect-score candidate(s) loaded in server-accepted order.
                           {claim?.provisionalWinnerAttemptId ? ' The current provisional winner requires a human decision.' : ' No provisional winner is currently awaiting review.'}
                         </p>
                         {!workspace.rewardReviewReady && (
@@ -481,10 +513,10 @@ export const ReviewModerationView: React.FC = () => {
                         )}
                         {candidates.length > 0 && (
                           <ol className="space-y-1.5">
-                            {candidates.map((candidate, index) => (
+                            {candidates.map((candidate) => (
                               <li key={candidate.attemptId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200/70 bg-white/80 px-3 py-2 text-xs dark:border-amber-900/50 dark:bg-neutral-950/40">
                                 <span className="min-w-0 text-neutral-800 dark:text-neutral-200">
-                                  <strong>{index + 1}. {candidate.userName}</strong>
+                                  <strong>#{candidate.acceptedOrdinal} {candidate.userName}</strong>
                                   <span className="ml-2 text-neutral-500">Accepted #{candidate.acceptedOrdinal}</span>
                                   {candidate.attemptId === claim?.provisionalWinnerAttemptId && <span className="ml-2 font-semibold text-amber-700 dark:text-amber-300">Provisional winner</span>}
                                 </span>
@@ -492,6 +524,13 @@ export const ReviewModerationView: React.FC = () => {
                               </li>
                             ))}
                           </ol>
+                        )}
+                        {workspace.nextRewardCandidatesCursor && (
+                          <div className="flex justify-center">
+                            <button type="button" disabled={rewardCandidateLoading !== null} onClick={() => void loadMoreRewardCandidates(quiz.id)} className="rounded-lg border border-amber-300 px-3 py-2 text-xs font-semibold text-amber-800 disabled:opacity-50 dark:border-amber-800 dark:text-amber-300">
+                              {rewardCandidateLoading === quiz.id ? 'Loading candidates…' : 'Load more candidates'}
+                            </button>
+                          </div>
                         )}
                         {claim?.status === 'RESERVED' && currentCandidate?.fairPlayCase && (
                           <div className="space-y-1 rounded-md border border-amber-200 bg-white/80 p-3 text-xs dark:border-amber-900/60 dark:bg-neutral-950/40">

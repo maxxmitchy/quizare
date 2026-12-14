@@ -316,6 +316,9 @@ export interface ApiResultReviewWorkspace {
     correctCount: number; totalQuestions: number; completionStatus?: string; reviewStatus?: string;
     fairPlayCase?: { status: string; riskScore: number; signals: string[]; appealNote?: string };
   }[];
+  rewardCandidatesCount: number;
+  nextRewardCandidatesCursor: string | null;
+  provisionalWinnerCandidate: ApiResultReviewWorkspace["rewardCandidates"][number] | null;
   results: ApiModerationResult[];
   totalResultsCount: number;
   unresolvedResultsCount: number;
@@ -346,10 +349,11 @@ export interface ApiLeaderboardEntry {
   prizeAllocationMinor: number;
 }
 
-export async function fetchResultReviewWorkspace(quizId: string, cursor?: string | null, fairPlayCursor?: string | null): Promise<ApiResultReviewWorkspace> {
+export async function fetchResultReviewWorkspace(quizId: string, cursor?: string | null, fairPlayCursor?: string | null, rewardCursor?: string | null): Promise<ApiResultReviewWorkspace> {
   const params = new URLSearchParams({ limit: "200" });
   if (cursor) params.set("cursor", cursor);
   if (fairPlayCursor) params.set("fairPlayCursor", fairPlayCursor);
+  if (rewardCursor) params.set("rewardCursor", rewardCursor);
   return apiRequest(`/v1/results/quizzes/${encodeURIComponent(quizId)}/review?${params.toString()}`);
 }
 
