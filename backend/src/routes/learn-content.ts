@@ -11,11 +11,13 @@ import {
   createR2PresignedUrl,
   deleteR2Object,
   getR2PublicUrl,
+  isLearnAssetKeyForId,
   LEARN_IMAGE_TYPES,
   MAX_LEARN_IMAGE_BYTES,
   readR2Config,
   R2_UPLOAD_URL_TTL_SECONDS,
   verifyR2Object,
+  type R2Config,
 } from "../domain/r2-storage.js";
 
 export const learnContentRouter = Router();
@@ -27,6 +29,14 @@ const isAdmin = (req: import("express").Request) => req.firebaseUser?.admin === 
 const list = (v: unknown, max: number, size: number): string[] | null => Array.isArray(v) && v.length <= max && v.every((x) => typeof x === "string" && x.trim().length > 0 && x.trim().length <= size) ? [...new Set(v.map((x) => (x as string).trim()))] : null;
 const https = (v: unknown) => { try { return typeof v === "string" && new URL(v).protocol === "https:" && v.length <= 2048; } catch { return false; } };
 const makeId = (title: string) => title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) + "-" + randomUUID().slice(0, 8);
+function readR2ConfigSafe(): R2Config | null {
+  try {
+    return readR2Config();
+  } catch (error) {
+    console.error("Invalid Cloudflare R2 configuration", error instanceof Error ? error.message : String(error));
+    throw Object.assign(new Error("Learn image storage is not configured properly."), { status: 503, code: "R2_STORAGE_NOT_CONFIGURED" });
+  }
+}
 async function audit(actor: NonNullable<Express.Request["firebaseUser"]>, action: string, id: string, summary: string) { await adminDb.collection("audit_logs").add({ actorId: actor.uid, actorName: clean(actor.name || actor.email?.split("@")[0], 80) || "QUIZARE administrator", action, targetId: id, summary, createdAt: FieldValue.serverTimestamp() }); }
 function parseSlides(value: unknown) {
   if (!Array.isArray(value) || value.length < 1 || value.length > 80) return null;
@@ -37,13 +47,16 @@ function parseSlides(value: unknown) {
     const images = item.images ?? [], links = item.links ?? [];
     if (!heading || (!body && (!Array.isArray(images) || !images.length)) || !takeaways || !Array.isArray(images) || images.length > 8 || !Array.isArray(links) || links.length > 12) return null;
     const safeImages = [];
-    for (const image of images) { if (!obj(image) || !https(image.url) || !clean(image.alt, 240)) return null; const assetId = clean(image.assetId, 80), storagePath = clean(image.storagePath, 500), provider = image.provider;
+    for (const image of images) {
+      if (!obj(image) || !https(image.url) || !clean(image.alt, 240)) return null;
+      const assetId = clean(image.assetId, 80), storagePath = clean(image.storagePath, 500), provider = image.provider;
       if (provider !== undefined && provider !== "R2") return null;
-      if (assetId) {
-        const r2 = readR2Config();
-        if (!/^[a-f0-9-]{36}$/i.test(assetId) || !/^learn-assets\/[A-Za-z0-9_-]{1,128}\/[a-f0-9-]{36}$/i.test(storagePath) || provider !== "R2" || !r2 || image.url !== getR2PublicUrl(storagePath, r2)) return null;
+      if (assetId || storagePath || provider === "R2") {
+        const r2 = readR2ConfigSafe();
+        if (!assetId || !isLearnAssetKeyForId(storagePath, assetId) || provider !== "R2" || !r2 || image.url !== getR2PublicUrl(storagePath, r2)) return null;
       }
-      safeImages.push({ ...(assetId ? { assetId, storagePath, provider } : {}), url: clean(image.url, 2048), alt: clean(image.alt, 240), caption: clean(image.caption, 300) }); }
+      safeImages.push({ ...(assetId ? { assetId, storagePath, provider } : {}), url: clean(image.url, 2048), alt: clean(image.alt, 240), caption: clean(image.caption, 300) });
+    }
     const safeLinks = [];
     for (const link of links) {
       if (!obj(link) || !clean(link.label, 100) || !["course", "lesson", "slide", "external"].includes(String(link.targetType))) return null;
@@ -57,6 +70,19 @@ function parseSlides(value: unknown) {
     result.push({ id: clean(item.id, 80) || randomUUID(), heading, body, takeaways, images: safeImages, links: safeLinks });
   }
   return new Set(result.map((s) => s.id)).size === result.length ? result : null;
+}
+async function verifyRegisteredSlideAssets(slides: NonNullable<ReturnType<typeof parseSlides>>) {
+  const referenced = slides.flatMap((slide) => slide.images).filter((image): image is typeof image & { assetId: string; storagePath: string; provider: "R2" } => Boolean(image.assetId));
+  if (!referenced.length) return true;
+  const uniqueIds = [...new Set(referenced.map((image) => image.assetId))];
+  const refs = uniqueIds.map((assetId) => adminDb.collection("learn_assets").doc(assetId));
+  const snapshots = await adminDb.getAll(...refs);
+  const byId = new Map(uniqueIds.map((assetId, index) => [assetId, snapshots[index]]));
+  return referenced.every((image) => {
+    const snap = byId.get(image.assetId);
+    const data = snap?.data();
+    return Boolean(snap?.exists && data?.provider === "R2" && data?.storagePath === image.storagePath && data?.downloadUrl === image.url);
+  });
 }
 function parseLesson(body: unknown) {
   if (!obj(body)) return null;
@@ -77,7 +103,7 @@ function parseCourse(body: unknown) {
 learnContentRouter.use((req, res, next) => isAdmin(req) ? next() : fail(res, 403, "ADMIN_REQUIRED", "Learn Studio requires administrator access."));
 learnContentRouter.post("/assets/upload-url", async (req, res, next) => {
   try {
-    const config = readR2Config();
+    const config = readR2ConfigSafe();
     if (!config) return fail(res, 503, "R2_STORAGE_NOT_CONFIGURED", "Learn image storage is not configured yet.");
     const contentType = clean(req.body?.contentType, 80).toLowerCase();
     const fileName = clean(req.body?.fileName, 180).replace(/[\\/]/g, "_");
@@ -99,7 +125,7 @@ learnContentRouter.post("/assets/upload-url", async (req, res, next) => {
 
 learnContentRouter.post("/assets/:id/complete", async (req, res, next) => {
   try {
-    const config = readR2Config();
+    const config = readR2ConfigSafe();
     if (!config) return fail(res, 503, "R2_STORAGE_NOT_CONFIGURED", "Learn image storage is not configured yet.");
     const id = clean(req.params.id, 80);
     if (!/^[a-f0-9-]{36}$/i.test(id)) return fail(res, 404, "LEARN_ASSET_UPLOAD_NOT_FOUND", "The pending upload was not found.");
@@ -149,7 +175,7 @@ learnContentRouter.post("/assets/:id/complete", async (req, res, next) => {
 
 learnContentRouter.delete("/assets/:id/upload", async (req, res, next) => {
   try {
-    const config = readR2Config();
+    const config = readR2ConfigSafe();
     if (!config) return fail(res, 503, "R2_STORAGE_NOT_CONFIGURED", "Learn image storage is not configured yet.");
     const id = clean(req.params.id, 80);
     if (!/^[a-f0-9-]{36}$/i.test(id)) return fail(res, 404, "LEARN_ASSET_UPLOAD_NOT_FOUND", "The pending upload was not found.");
@@ -173,10 +199,13 @@ learnContentRouter.delete("/assets/:id/upload", async (req, res, next) => {
 });
 learnContentRouter.get("/content", async (_req, res, next) => { try { const [courses, lessons] = await Promise.all([adminDb.collection("learn_courses").orderBy("updatedAtMs", "desc").limit(300).get(), adminDb.collection("learn_lessons").orderBy("updatedAtMs", "desc").limit(500).get()]); return res.json({ courses: courses.docs.map((d) => d.data()), lessons: lessons.docs.map((d) => d.data()) }); } catch (e) { return next(e); } });
 learnContentRouter.post("/courses", async (req, res, next) => { try { const data = parseCourse(req.body); if (!data) return fail(res, 400, "INVALID_LEARN_COURSE", "Complete course details and add at least one module with lessons."); const now = Date.now(), id = makeId(data.title), course = { ...data, id, status: "DRAFT", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: req.firebaseUser!.uid, updatedBy: req.firebaseUser!.uid, publishedAtMs: null }; const ref = adminDb.collection("learn_courses").doc(id); await ref.create(course); await ref.collection("versions").doc("1").create({ ...course, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_COURSE_CREATED", id, "Created draft course " + course.title + "."); return res.status(201).json({ course }); } catch (e) { return next(e); } });
-learnContentRouter.post("/lessons", async (req, res, next) => { try { const data = parseLesson(req.body); if (!data) return fail(res, 400, "INVALID_LEARN_LESSON", "Add a title, summary, objective, slides and exercise."); const now = Date.now(), id = makeId(data.title), lesson = { ...data, id, status: "DRAFT", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: req.firebaseUser!.uid, updatedBy: req.firebaseUser!.uid, publishedAtMs: null }; const ref = adminDb.collection("learn_lessons").doc(id); await ref.create(lesson); await ref.collection("versions").doc("1").create({ ...lesson, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_LESSON_CREATED", id, "Created draft lesson " + lesson.title + "."); return res.status(201).json({ lesson }); } catch (e) { return next(e); } });
+learnContentRouter.post("/lessons", async (req, res, next) => { try { const data = parseLesson(req.body); if (!data) return fail(res, 400, "INVALID_LEARN_LESSON", "Add a title, summary, objective, slides and exercise."); if (!(await verifyRegisteredSlideAssets(data.slides))) return fail(res, 422, "INVALID_LEARN_ASSET", "One or more slide images are not registered Learn assets."); const now = Date.now(), id = makeId(data.title), lesson = { ...data, id, status: "DRAFT", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: req.firebaseUser!.uid, updatedBy: req.firebaseUser!.uid, publishedAtMs: null }; const ref = adminDb.collection("learn_lessons").doc(id); await ref.create(lesson); await ref.collection("versions").doc("1").create({ ...lesson, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_LESSON_CREATED", id, "Created draft lesson " + lesson.title + "."); return res.status(201).json({ lesson }); } catch (e) { return next(e); } });
 async function updateDraft(req: import("express").Request, res: import("express").Response, kind: "courses" | "lessons") {
   const data = kind === "courses" ? parseCourse(req.body) : parseLesson(req.body), id = clean(req.params.id, 128), expected = req.body?.expectedVersion;
   if (!data || !Number.isSafeInteger(expected)) return fail(res, 400, "INVALID_LEARN_CONTENT", "Provide valid content and expectedVersion.");
+  if (kind === "lessons" && "slides" in data && !(await verifyRegisteredSlideAssets(data.slides))) {
+    return fail(res, 422, "INVALID_LEARN_ASSET", "One or more slide images are not registered Learn assets.");
+  }
   const ref = adminDb.collection(kind === "courses" ? "learn_courses" : "learn_lessons").doc(id), now = Date.now();
   const saved: Record<string, any> = await adminDb.runTransaction(async (tx) => { const snap = await tx.get(ref); if (!snap.exists) throw Object.assign(new Error("Content not found."), { status: 404, code: "LEARN_CONTENT_NOT_FOUND" }); const old = snap.data()!; if (old.status !== "DRAFT") throw Object.assign(new Error("Published content is immutable. Duplicate it to create a new draft."), { status: 409, code: "LEARN_CONTENT_NOT_DRAFT" }); if (old.version !== expected) throw Object.assign(new Error("Content changed. Reload before saving."), { status: 409, code: "LEARN_CONTENT_VERSION_CONFLICT" }); const next = { ...data, id, status: "DRAFT", version: Number(old.version) + 1, createdAtMs: old.createdAtMs, createdBy: old.createdBy, updatedAtMs: now, updatedBy: req.firebaseUser!.uid, publishedAtMs: null }; tx.set(ref, next); tx.create(ref.collection("versions").doc(String(next.version)), { ...next, savedAt: FieldValue.serverTimestamp() }); return next as Record<string, any>; });
   await audit(req.firebaseUser!, kind === "courses" ? "LEARN_COURSE_UPDATED" : "LEARN_LESSON_UPDATED", id, "Updated draft Learn content " + clean(saved.title, 160) + ".");

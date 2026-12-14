@@ -193,3 +193,96 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
     .set(headers(owner)).send({ expectedVersion: 2 });
   assert.equal(archivedDestination.status, 200);
 });
+
+test("Learn Studio R2 asset upload, verification, cancellation and slide binding", async () => {
+  const owner = await actor(true);
+  const envKeys = ["R2_CONFIG_JSON", "R2_ACCOUNT_ID", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_PUBLIC_BASE_URL"] as const;
+  const previousEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+  const originalFetch = globalThis.fetch;
+  const createdAssetIds: string[] = [];
+
+  delete process.env.R2_CONFIG_JSON;
+  process.env.R2_ACCOUNT_ID = "0123456789abcdef0123456789abcdef";
+  process.env.R2_BUCKET = "quizare-learn-assets";
+  process.env.R2_ACCESS_KEY_ID = "test-access-key";
+  process.env.R2_SECRET_ACCESS_KEY = "test-secret-key";
+  process.env.R2_PUBLIC_BASE_URL = "https://assets.quizare.example";
+
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const targetUrl = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    if (targetUrl.includes(".r2.cloudflarestorage.com/")) {
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (method === "HEAD") {
+        return new Response(null, { status: 200, headers: { "content-length": String(pngBytes.byteLength), "content-type": "image/png" } });
+      }
+      if (method === "GET") {
+        return new Response(pngBytes, { status: 206 });
+      }
+      if (method === "DELETE") {
+        return new Response(null, { status: 204 });
+      }
+    }
+    return originalFetch(input, init);
+  }) as typeof fetch;
+
+  try {
+    const ticketRes = await request(app).post("/v1/admin/learn/assets/upload-url").set(headers(owner))
+      .send({ contentType: "image/png", sizeBytes: pngBytes.byteLength, fileName: "diagram.png" });
+    assert.equal(ticketRes.status, 201);
+    const assetId = ticketRes.body.upload.assetId as string;
+    const storagePath = ticketRes.body.upload.storagePath as string;
+    createdAssetIds.push(assetId);
+    assert.equal(ticketRes.body.upload.headers["If-None-Match"], "*");
+
+    const completeRes = await request(app).post("/v1/admin/learn/assets/" + assetId + "/complete").set(headers(owner)).send({});
+    assert.equal(completeRes.status, 201);
+    assert.equal(completeRes.body.asset.provider, "R2");
+    assert.equal(completeRes.body.asset.storagePath, storagePath);
+
+    const cancelCompleted = await request(app).delete("/v1/admin/learn/assets/" + assetId + "/upload").set(headers(owner));
+    assert.equal(cancelCompleted.status, 409);
+
+    const unregisteredId = randomUUID();
+    const unregisteredPath = "learn-assets/" + owner.uid + "/" + unregisteredId;
+    const rejectedLesson = await request(app).post("/v1/admin/learn/lessons").set(headers(owner)).send({
+      title: "Unregistered image " + suffix, summary: "Summary.", objective: "Objective.", estimatedMinutes: 5,
+      slides: [{
+        heading: "Slide 1", body: "Content", takeaways: [], links: [],
+        images: [{ assetId: unregisteredId, storagePath: unregisteredPath, provider: "R2", url: "https://assets.quizare.example/" + unregisteredPath, alt: "Diagram" }],
+      }],
+      exercise: { prompt: "Prompt", deliverable: "Deliverable" },
+    });
+    assert.equal(rejectedLesson.status, 422);
+    assert.equal(rejectedLesson.body.error.code, "INVALID_LEARN_ASSET");
+
+    const acceptedLesson = await request(app).post("/v1/admin/learn/lessons").set(headers(owner)).send({
+      title: "Registered image " + suffix, summary: "Summary.", objective: "Objective.", estimatedMinutes: 5,
+      slides: [{
+        heading: "Slide 1", body: "Content", takeaways: [], links: [],
+        images: [{ assetId, storagePath, provider: "R2", url: completeRes.body.asset.downloadUrl, alt: "Verified diagram" }],
+      }],
+      exercise: { prompt: "Prompt", deliverable: "Deliverable" },
+    });
+    assert.equal(acceptedLesson.status, 201);
+    lessonIds.push(acceptedLesson.body.lesson.id as string);
+
+    const pendingRes = await request(app).post("/v1/admin/learn/assets/upload-url").set(headers(owner))
+      .send({ contentType: "image/png", sizeBytes: pngBytes.byteLength, fileName: "cancel-me.png" });
+    assert.equal(pendingRes.status, 201);
+    const pendingId = pendingRes.body.upload.assetId as string;
+    createdAssetIds.push(pendingId);
+    const cancelPending = await request(app).delete("/v1/admin/learn/assets/" + pendingId + "/upload").set(headers(owner));
+    assert.equal(cancelPending.status, 204);
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const key of envKeys) {
+      if (previousEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = previousEnv[key];
+    }
+    for (const id of createdAssetIds) {
+      await adminDb.collection("learn_assets").doc(id).delete().catch(() => {});
+      await adminDb.collection("learn_asset_uploads").doc(id).delete().catch(() => {});
+    }
+  }
+});

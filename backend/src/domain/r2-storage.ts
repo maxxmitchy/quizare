@@ -5,6 +5,7 @@ export const LEARN_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp
 export const R2_UPLOAD_URL_TTL_SECONDS = 300;
 
 export type R2Environment = {
+  R2_CONFIG_JSON?: string;
   R2_ACCOUNT_ID?: string;
   R2_BUCKET?: string;
   R2_ACCESS_KEY_ID?: string;
@@ -21,15 +22,43 @@ export type R2Config = {
   endpointHost: string;
 };
 
+function readStringField(record: Record<string, unknown>, ...keys: string[]): string {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
+}
+
 export function readR2Config(env: R2Environment = process.env): R2Config | null {
-  const accountId = env.R2_ACCOUNT_ID?.trim() ?? "";
-  const bucket = env.R2_BUCKET?.trim() ?? "";
-  const accessKeyId = env.R2_ACCESS_KEY_ID?.trim() ?? "";
-  const secretAccessKey = env.R2_SECRET_ACCESS_KEY?.trim() ?? "";
-  const publicBaseUrl = env.R2_PUBLIC_BASE_URL?.trim().replace(/\/+$/, "") ?? "";
-  if (![accountId, bucket, accessKeyId, secretAccessKey, publicBaseUrl].some(Boolean)) return null;
+  let accountId = env.R2_ACCOUNT_ID?.trim() ?? "";
+  let bucket = env.R2_BUCKET?.trim() ?? "";
+  let accessKeyId = env.R2_ACCESS_KEY_ID?.trim() ?? "";
+  let secretAccessKey = env.R2_SECRET_ACCESS_KEY?.trim() ?? "";
+  let publicBaseUrl = env.R2_PUBLIC_BASE_URL?.trim().replace(/\/+$/, "") ?? "";
+
+  const rawJson = env.R2_CONFIG_JSON?.trim() ?? "";
+  if (rawJson) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      throw new Error("R2_CONFIG_JSON must be valid JSON.");
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("R2_CONFIG_JSON must be a JSON object.");
+    }
+    const record = parsed as Record<string, unknown>;
+    accountId = readStringField(record, "accountId", "R2_ACCOUNT_ID");
+    bucket = readStringField(record, "bucket", "R2_BUCKET");
+    accessKeyId = readStringField(record, "accessKeyId", "R2_ACCESS_KEY_ID");
+    secretAccessKey = readStringField(record, "secretAccessKey", "R2_SECRET_ACCESS_KEY");
+    publicBaseUrl = readStringField(record, "publicBaseUrl", "R2_PUBLIC_BASE_URL").replace(/\/+$/, "");
+  }
+
+  if (!rawJson && ![accountId, bucket, accessKeyId, secretAccessKey, publicBaseUrl].some(Boolean)) return null;
   if (!accountId || !bucket || !accessKeyId || !secretAccessKey || !publicBaseUrl) {
-    throw new Error("R2 storage is not fully configured. Set R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_PUBLIC_BASE_URL.");
+    throw new Error("R2 storage is not fully configured. Set R2_CONFIG_JSON or all five R2_* variables (R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_PUBLIC_BASE_URL).");
   }
   if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("R2_ACCOUNT_ID must be the 32-character Cloudflare account ID.");
   if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket)) throw new Error("R2_BUCKET is not a valid bucket name.");
@@ -69,6 +98,12 @@ export function buildLearnAssetKey(uid: string, assetId: string): string {
 
 function assertLearnAssetKey(key: string): void {
   if (!/^learn-assets\/[A-Za-z0-9_-]{1,128}\/[a-f0-9-]{36}$/i.test(key)) throw new Error("Invalid Learn asset key.");
+}
+
+export function isLearnAssetKeyForId(key: string, assetId: string): boolean {
+  return /^learn-assets\/[A-Za-z0-9_-]{1,128}\/[a-f0-9-]{36}$/i.test(key) &&
+    /^[a-f0-9-]{36}$/i.test(assetId) &&
+    key.toLowerCase().endsWith("/" + assetId.toLowerCase());
 }
 
 export function getR2PublicUrl(key: string, config: Pick<R2Config, "publicBaseUrl">): string {
@@ -146,8 +181,8 @@ export async function verifyR2Object(
   if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > MAX_LEARN_IMAGE_BYTES || !LEARN_IMAGE_TYPES.has(contentType)) return null;
   const preview = createR2PresignedUrl("GET", key, config);
   const sample = await fetch(preview.url, { headers: { Range: "bytes=0-11" } });
-  if (sample.status !== 206) return null;
-  const signature = new Uint8Array(await sample.arrayBuffer());
+  if (sample.status !== 206 && sample.status !== 200) return null;
+  const signature = new Uint8Array(await sample.arrayBuffer()).subarray(0, 12);
   if (!matchesImageSignature(contentType, signature)) return null;
   return { sizeBytes, contentType };
 }

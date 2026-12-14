@@ -18,7 +18,6 @@ Do not use the legacy AI Studio project `cryptic-ward-440ks` or its named databa
 - `VITE_FIREBASE_API_KEY`
 - `VITE_FIREBASE_AUTH_DOMAIN` (`quizare-prod.firebaseapp.com`)
 - `VITE_FIREBASE_PROJECT_ID` (`quizare-prod`)
-- `VITE_FIREBASE_STORAGE_BUCKET` (`quizare-prod.firebasestorage.app`)
 - `VITE_FIREBASE_APP_ID`
 - `VITE_QUIZARE_API_URL` (Optional override; leave blank to use same-origin `/v1/*` routes served by AI Studio's full-stack Node.js server)
 
@@ -115,19 +114,18 @@ AI Studio's Node.js full-stack server (`server.ts`) mounts the trusted Express A
 
 ## 9. AI Studio preview and environment verification
 
-The AI Studio preview receives the five public Firebase client variables (`VITE_FIREBASE_*`) for the frontend and `FIREBASE_SERVICE_ACCOUNT_JSON` on the server:
+The AI Studio preview receives the four public Firebase client variables (`VITE_FIREBASE_*`) for the frontend and `FIREBASE_SERVICE_ACCOUNT_JSON` on the server:
 
 - `VITE_FIREBASE_API_KEY`: the Web API key for the existing `Quizare Web` app in `quizare-prod`
 - `VITE_FIREBASE_AUTH_DOMAIN=quizare-prod.firebaseapp.com`
 - `VITE_FIREBASE_PROJECT_ID=quizare-prod`
-- `VITE_FIREBASE_STORAGE_BUCKET=quizare-prod.firebasestorage.app`
 - `VITE_FIREBASE_APP_ID`: the Web App ID for `Quizare Web`
 
 The production application rejects any Firebase project ID other than `quizare-prod` and reports the selected project/database (but never the API key or member email) when public quiz discovery fails. The trusted backend separately requires explicit project selection and blocks local production targeting unless the operator deliberately opts in. Restart the server/preview after changing environment variables.
 
 For local development, copy `.env.example` to `.env.local`, replace the API key and app ID placeholders with the values from Firebase Console → Project settings → General → Your apps → Quizare Web, leave `VITE_QUIZARE_API_URL=` empty for same-origin `/v1/*` requests, and run `npm run dev` (`tsx server.ts`).
 
-Configure the same five `VITE_FIREBASE_*` values as GitHub Actions repository **Variables** (Settings → Secrets and variables → Actions → Variables) so the production-build CI step can validate its environment. These are public client configuration values, not service-account secrets. Never place Firebase Admin credentials or private keys in any `VITE_*` variable.
+Configure the same four `VITE_FIREBASE_*` values as GitHub Actions repository **Variables** (Settings → Secrets and variables → Actions → Variables) so the production-build CI step can validate its environment. These are public client configuration values, not service-account secrets. Never place Firebase Admin credentials or private keys in any `VITE_*` variable.
 
 ### Public quiz discovery permission failure
 

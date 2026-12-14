@@ -21,7 +21,6 @@ Open `.env.local` and replace the placeholders using the **Quizare Web app** con
 VITE_FIREBASE_API_KEY=<the Web app apiKey>
 VITE_FIREBASE_AUTH_DOMAIN=quizare-prod.firebaseapp.com
 VITE_FIREBASE_PROJECT_ID=quizare-prod
-VITE_FIREBASE_STORAGE_BUCKET=quizare-prod.firebasestorage.app
 VITE_FIREBASE_APP_ID=<the Web app appId>
 ```
 
@@ -39,4 +38,4 @@ npm run test:rules
 npm run build
 ```
 
-Do not commit `.env.local`. The same five `VITE_FIREBASE_*` values must be configured as GitHub Actions repository Variables for a CI production build. Do not add private keys or service-account credentials to VITE variables.
+Do not commit `.env.local`. The same four `VITE_FIREBASE_*` values must be configured as GitHub Actions repository Variables for a CI production build. Do not add private keys or service-account credentials to VITE variables.

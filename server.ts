@@ -1,4 +1,5 @@
 import "dotenv/config";
+import dotenv from "dotenv";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -11,9 +12,10 @@ import {
   type MountApiFn,
 } from "./server-runtime.ts";
 
-configureAiStudioServerEnv(process.env);
-
 const rootDir = import.meta.dirname;
+// Load ignored server-only backend/.env without overriding hosting runtime secrets.
+dotenv.config({ path: path.resolve(rootDir, "backend/.env") });
+configureAiStudioServerEnv(process.env);
 const isProduction = process.env.NODE_ENV === "production";
 const distDir = path.resolve(rootDir, "dist");
 

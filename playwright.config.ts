@@ -44,7 +44,6 @@ export default defineConfig({
       VITE_FIREBASE_API_KEY: 'demo-api-key',
       VITE_FIREBASE_AUTH_DOMAIN: 'demo-quizare.firebaseapp.com',
       VITE_FIREBASE_PROJECT_ID: 'demo-quizare',
-      VITE_FIREBASE_STORAGE_BUCKET: 'demo-quizare.appspot.com',
       VITE_FIREBASE_APP_ID: '1:123456789:web:quizare-e2e',
     },
   },
