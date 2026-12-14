@@ -122,7 +122,7 @@ learnContentRouter.post("/lessons/:id/publish", async (req, res, next) => {
       if (old.version !== expectedVersion) throw Object.assign(new Error("This lesson changed. Refresh it before publishing."), { status: 409, code: "LEARN_CONTENT_VERSION_CONFLICT" });
       const links = (old.slides ?? []).flatMap((slide: { links?: Array<Record<string, unknown>> }) => slide.links ?? []).filter((link: Record<string, unknown>) => link.targetType !== "external");
       if (links.length > 400) throw Object.assign(new Error("This lesson has too many internal links to publish safely."), { status: 422, code: "LEARN_LINK_LIMIT_EXCEEDED" });
-      const targets = new Map<string, FirebaseFirestore.DocumentReference>();
+      const targets = new Map<string, any>();
       for (const link of links) {
         const collection = link.targetType === "course" ? "learn_courses" : "learn_lessons";
         const targetId = clean(link.targetType === "course" ? link.courseId : link.lessonId, 128);
