@@ -90,10 +90,11 @@ export function createR2PresignedUrl(
   const uri = "/" + encodedKey(key);
   const expiresIn = options.expiresIn ?? R2_UPLOAD_URL_TTL_SECONDS;
   if (!Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > 604800) throw new Error("Invalid R2 presigned URL expiry.");
-  const headers = method === "PUT"
-    ? { "content-type": options.contentType ?? "", "if-none-match": "*", host: config.endpointHost }
+  const contentType = options.contentType ?? "";
+  const headers: Record<string, string> = method === "PUT"
+    ? { "content-type": contentType, "if-none-match": "*", host: config.endpointHost }
     : { host: config.endpointHost };
-  if (method === "PUT" && !LEARN_IMAGE_TYPES.has(headers["content-type"])) throw new Error("Unsupported Learn image content type.");
+  if (method === "PUT" && !LEARN_IMAGE_TYPES.has(contentType)) throw new Error("Unsupported Learn image content type.");
   const signedHeaders = Object.keys(headers).sort().join(";");
   const canonicalHeaders = Object.keys(headers).sort().map((name) => name + ":" + headers[name]!.trim() + "\n").join("");
   const query: Array<[string, string]> = [
@@ -116,7 +117,7 @@ export function createR2PresignedUrl(
   const url = "https://" + config.endpointHost + uri + "?" + canonicalQuery([...query, ["X-Amz-Signature", signature]]);
   return {
     url,
-    headers: method === "PUT" ? { "Content-Type": headers["content-type"], "If-None-Match": "*" } : {},
+    headers: method === "PUT" ? { "Content-Type": contentType, "If-None-Match": "*" } : {},
   };
 }
 
