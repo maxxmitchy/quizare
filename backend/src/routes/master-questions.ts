@@ -588,8 +588,8 @@ masterQuestionsRouter.get("/search", async (req, res, next) => {
         const record = doc.data();
         const publishedVersion = Number(record.publishedVersion);
         return record.publicationState === "PUBLISHED" &&
-          Number.isSafeInteger(record.version) && Number(record.version) >= publishedVersion &&
           Number.isSafeInteger(publishedVersion) && publishedVersion >= 1 &&
+          Number.isSafeInteger(record.version) && Number(record.version) >= publishedVersion &&
           (Number(record.version) > publishedVersion || record.reviewState === "APPROVED")
           ? [doc.ref.collection("versions").doc(String(publishedVersion))]
           : [];
