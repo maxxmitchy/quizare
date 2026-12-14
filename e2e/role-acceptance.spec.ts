@@ -796,3 +796,217 @@ test('creator and reviewer complete publishing while platform moderation remains
     await deleteApp(adminApp);
   }
 });
+
+
+test('participant result disputes and appeals retain attempt linkage in the browser', async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099';
+  process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080';
+
+  const suffix = `phase5_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const adminApp = initializeApp({ projectId: 'demo-quizare' }, `quizare-phase5-disputes-${suffix}`);
+  const adminAuth = getAuth(adminApp);
+  const db = getFirestore(adminApp);
+  const actors: Actor[] = [];
+  const contexts: BrowserContext[] = [];
+  const createdDisputeIds: string[] = [];
+  const quizId = `phase5_dispute_${suffix}`;
+  const attemptId = `phase5_attempt_${suffix}`;
+  const title = `Phase 5 Result Dispute ${suffix}`;
+  const categoryId = `cat_phase5_${suffix}`;
+  const viewport = testInfo.project.use.viewport ?? { width: 1440, height: 900 };
+  const quizRef = db.collection('quizzes').doc(quizId);
+
+  try {
+    const creator = await createActor(adminAuth, db, suffix, 'Phase5Creator');
+    const reviewer = await createActor(adminAuth, db, suffix, 'Phase5Reviewer');
+    const moderator = await createActor(adminAuth, db, suffix, 'Phase5Moderator');
+    const participant = await createActor(adminAuth, db, suffix, 'Phase5Participant');
+    const independentAdmin = await createActor(adminAuth, db, suffix, 'Phase5IndependentAdmin');
+    await adminAuth.setCustomUserClaims(independentAdmin.uid, { roles: ['ADMIN'], admin: true });
+    await db.collection('role_assignments').doc(independentAdmin.uid).set({
+      uid: independentAdmin.uid, roles: ['ADMIN'],
+    });
+    actors.push(creator, reviewer, moderator, participant, independentAdmin);
+
+    const now = Date.now();
+    await db.collection('categories').doc(categoryId).set({
+      id: categoryId, name: 'Phase 5 acceptance', moderationStatus: 'APPROVED', isOfficial: false,
+    });
+    await quizRef.set({
+      id: quizId,
+      title,
+      description: 'A finalized challenge fixture for the Phase 5 dispute and appeal browser journey.',
+      categoryId,
+      categoryName: 'Phase 5 acceptance',
+      difficulty: 'INTERMEDIATE',
+      visibility: 'PUBLIC',
+      status: 'RESULTS_FINALIZED',
+      challengeType: 'STANDARD',
+      creatorId: creator.uid,
+      reviewerId: reviewer.uid,
+      moderatorId: moderator.uid,
+      reviewerName: reviewer.displayName,
+      moderatorName: moderator.displayName,
+      reviewerApproved: true,
+      moderatorApproved: true,
+      startTimeMs: now - 3_600_000,
+      registrationDeadlineMs: now - 7_200_000,
+      completedAtMs: now - 60_000,
+      finalizedAtMs: now - 30_000,
+      questionTimerSeconds: 30,
+      entryFeeMinor: 0,
+      currency: 'NGN',
+      prizeSplit: { firstPercent: 60, secondPercent: 30, thirdPercent: 10 },
+      scoringConfig: { pointsPerCorrect: 10, negativeMarking: 0, tieBreakerRule: 'FASTEST_TOTAL_TIME' },
+      questionCount: 1,
+      registeredCount: 1,
+      resultReviewVersion: 1,
+      questionSetRevision: 1,
+      createdAtMs: now - 86_400_000,
+      updatedAtMs: now,
+    });
+    await db.collection('quiz_registrations').doc(`reg_${quizId}_${participant.uid}`).set({
+      id: `reg_${quizId}_${participant.uid}`,
+      quizId,
+      userId: participant.uid,
+      paymentStatus: 'FREE_CONFIRMED',
+      status: 'CONFIRMED',
+      registeredAtMs: now - 86_400_000,
+    });
+    await db.collection('quiz_attempts').doc(attemptId).set({
+      id: attemptId,
+      quizId,
+      userId: participant.uid,
+      status: 'VERIFIED',
+      score: 10,
+      correctCount: 1,
+      totalQuestions: 1,
+      submittedAtMs: now - 120_000,
+      completedAtMs: now - 120_000,
+      finalized: true,
+    });
+    await db.collection('quiz_results').doc(attemptId).set({
+      id: attemptId,
+      attemptId,
+      quizId,
+      userId: participant.uid,
+      userName: participant.displayName,
+      handle: `phase5_participant_${suffix}`,
+      score: 10,
+      rank: 1,
+      completionStatus: 'VERIFIED',
+      finalized: true,
+      correctCount: 1,
+      totalQuestions: 1,
+      completedAtMs: now - 120_000,
+    });
+    const leaderboardRef = db.collection('leaderboards').doc(quizId);
+    await leaderboardRef.set({
+      quizId,
+      status: 'FINALIZED',
+      participantCount: 1,
+      prizePoolMinor: 0,
+      currency: 'NGN',
+      finalizedAt: new Date(now - 30_000),
+    });
+    await leaderboardRef.collection('entries').doc(attemptId).set({
+      attemptId,
+      userId: participant.uid,
+      userName: participant.displayName,
+      handle: `phase5_participant_${suffix}`,
+      score: 10,
+      rank: 1,
+      completionStatus: 'VERIFIED',
+      completedAtMs: now - 120_000,
+      prizeAmountMinor: 0,
+    });
+
+    const participantSession = await openRolePage(browser, participant, viewport);
+    contexts.push(participantSession.context);
+    await participantSession.page.goto(`/quizzes/${quizId}`);
+    await expect(participantSession.page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await navigate(participantSession.page, 'Rankings');
+    await expect(participantSession.page.getByRole('heading', { name: 'The podium' })).toBeVisible();
+    await expect(participantSession.page.getByRole('region', { name: 'Your official placement' })).toBeVisible();
+
+    const disputeReason = `The published result for attempt ${attemptId} does not reflect the submitted answer evidence.`;
+    await participantSession.page.locator('select').first().selectOption('RESULT');
+    await participantSession.page.getByPlaceholder(/Explain what you are disputing/).fill(disputeReason);
+    await participantSession.page.getByRole('button', { name: 'Submit dispute', exact: true }).click();
+    await expect(participantSession.page.getByText('Your dispute has been recorded for independent review.')).toBeVisible();
+    await expect.poll(async () => (await db.collection('reward_disputes')
+      .where('quizId', '==', quizId).where('submittedBy', '==', participant.uid).get()).size).toBe(1);
+    const originalDisputeSnapshot = await db.collection('reward_disputes')
+      .where('quizId', '==', quizId).where('submittedBy', '==', participant.uid).get();
+    const originalDispute = originalDisputeSnapshot.docs[0];
+    createdDisputeIds.push(originalDispute.id);
+    expect(originalDispute.data().attemptId).toBe(attemptId);
+
+    const adminSession = await openRolePage(browser, independentAdmin, viewport);
+    contexts.push(adminSession.context);
+    await navigate(adminSession.page, 'Admin & governance');
+    await adminSession.page.getByRole('button', { name: /Disputes & appeals/ }).click();
+    const disputeArticle = adminSession.page.locator('article').filter({ hasText: disputeReason });
+    await expect(disputeArticle).toHaveCount(1);
+    await disputeArticle.getByPlaceholder('Independent decision rationale (minimum 12 characters)')
+      .fill('Reviewed the original attempt and published result evidence independently.');
+    adminSession.page.once('dialog', (dialog) => dialog.accept());
+    await disputeArticle.getByRole('button', { name: 'UPHELD', exact: true }).click();
+    await expect.poll(async () => (await db.collection('reward_disputes').doc(originalDispute.id).get()).data()?.status)
+      .toBe('DECIDED');
+
+    await participantSession.page.goto(`/quizzes/${quizId}`);
+    await expect(participantSession.page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await navigate(participantSession.page, 'Rankings');
+    await expect(participantSession.page.getByText('UPHELD', { exact: true })).toBeVisible();
+    const appealReason = 'I am appealing because the original answer evidence was not fully considered.';
+    await participantSession.page.getByPlaceholder(/Explain why you are appealing this decision/).fill(appealReason);
+    await participantSession.page.getByRole('button', { name: 'Appeal this decision', exact: true }).click();
+    await expect(participantSession.page.getByText('Your appeal has been submitted for independent review.')).toBeVisible();
+    await expect.poll(async () => (await db.collection('reward_disputes')
+      .where('quizId', '==', quizId).where('submittedBy', '==', participant.uid).get()).size).toBe(2);
+    const finalDisputes = await db.collection('reward_disputes')
+      .where('quizId', '==', quizId).where('submittedBy', '==', participant.uid).get();
+    const appealDispute = finalDisputes.docs.find((doc) => doc.data().appealOf === originalDispute.id);
+    expect(appealDispute).toBeTruthy();
+    expect(appealDispute?.data().attemptId).toBe(attemptId);
+    if (appealDispute) createdDisputeIds.push(appealDispute.id);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close().catch(() => {})));
+    const disputes = await db.collection('reward_disputes').where('quizId', '==', quizId).get();
+    for (const dispute of disputes.docs) {
+      const decisions = await dispute.ref.collection('decisions').get();
+      await Promise.all(decisions.docs.map((doc) => doc.ref.delete()));
+      await dispute.ref.delete();
+    }
+    for (const disputeId of createdDisputeIds) {
+      const audit = await db.collection('audit_logs').where('targetId', '==', disputeId).get();
+      await Promise.all(audit.docs.map((doc) => doc.ref.delete()));
+    }
+    for (const collectionName of ['quiz_registrations', 'quiz_attempts', 'quiz_results', 'audit_logs']) {
+      const snapshot = await db.collection(collectionName).where('quizId', '==', quizId).get();
+      await Promise.all(snapshot.docs.map((doc) => doc.ref.delete()));
+    }
+    const leaderboardEntries = await db.collection('leaderboards').doc(quizId).collection('entries').get();
+    await Promise.all(leaderboardEntries.docs.map((doc) => doc.ref.delete()));
+    await db.collection('leaderboards').doc(quizId).delete().catch(() => {});
+    const quizAudit = await db.collection('audit_logs').where('targetId', '==', quizId).get();
+    await Promise.all(quizAudit.docs.map((doc) => doc.ref.delete()));
+    await quizRef.delete().catch(() => {});
+    await db.collection('categories').doc(categoryId).delete().catch(() => {});
+    await Promise.all(actors.map(async (actor) => {
+      await db.collection('users').doc(actor.uid).delete().catch(() => {});
+      await db.collection('role_assignments').doc(actor.uid).delete().catch(() => {});
+      const actorAudit = await db.collection('audit_logs').where('actorId', '==', actor.uid).get();
+      await Promise.all(actorAudit.docs.map((doc) => doc.ref.delete()));
+      await db.collection('account_security_states').doc(actor.uid).delete().catch(() => {});
+      const securityOperations = await db.collection('account_security_operations').where('uid', '==', actor.uid).get();
+      await Promise.all(securityOperations.docs.map((doc) => doc.ref.delete()));
+      await adminAuth.deleteUser(actor.uid).catch(() => {});
+    }));
+    await deleteApp(adminApp);
+  }
+});
