@@ -49,3 +49,49 @@ export function validateProfileInput(input: unknown):
   }
   return { ok: true, value: { displayName, handle, bio, ...(phoneNumber ? { phoneNumber } : {}) } };
 }
+
+
+export interface OwnProfileIdentity {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+  roles: string[];
+  admin: boolean;
+}
+
+const timestampToIso = (value: unknown): string | null => {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && "toDate" in value && typeof value.toDate === "function") {
+    const date = (value.toDate as () => unknown)();
+    return date instanceof Date && Number.isFinite(date.getTime()) ? date.toISOString() : null;
+  }
+  return null;
+};
+
+/**
+ * Explicit response allowlist for the authenticated member's own profile.
+ * Never spread the Firestore document: private payout/beneficiary fields must
+ * remain confined to their dedicated, separately authorized endpoints.
+ */
+export function serializeOwnProfile(profile: Record<string, unknown>, identity: OwnProfileIdentity) {
+  const response = {
+    uid: identity.uid,
+    displayName: typeof profile.displayName === "string" ? profile.displayName : "QUIZARE member",
+    handle: typeof profile.handle === "string" ? profile.handle : "",
+    bio: typeof profile.bio === "string" ? profile.bio : "",
+    ...(typeof profile.phoneNumber === "string" ? { phoneNumber: profile.phoneNumber } : {}),
+    quizzesPlayed: Number.isSafeInteger(profile.quizzesPlayed) && Number(profile.quizzesPlayed) >= 0 ? Number(profile.quizzesPlayed) : 0,
+    quizzesWon: Number.isSafeInteger(profile.quizzesWon) && Number(profile.quizzesWon) >= 0 ? Number(profile.quizzesWon) : 0,
+    ...(Number.isSafeInteger(profile.totalEarningsMinor) && Number(profile.totalEarningsMinor) >= 0
+      ? { totalEarningsMinor: Number(profile.totalEarningsMinor) }
+      : {}),
+    ...(typeof profile.suspended === "boolean" ? { suspended: profile.suspended } : {}),
+    createdAt: timestampToIso(profile.createdAt),
+    updatedAt: timestampToIso(profile.updatedAt),
+    email: identity.email,
+    emailVerified: identity.emailVerified,
+    roles: identity.roles,
+    admin: identity.admin,
+  };
+  return response;
+}
