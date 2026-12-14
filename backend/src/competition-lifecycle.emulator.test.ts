@@ -138,6 +138,7 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   const participant = await createActor("lifecycle_participant");
   const secondParticipant = await createActor("lifecycle_second_participant");
   const thirdParticipant = await createActor("lifecycle_third_participant");
+  const appealModerator = await createActor("lifecycle_appeal_moderator", ["MODERATOR"]);
   const deadlineParticipant = await createActor("lifecycle_deadline_participant");
 
   categoryId = `cat_lifecycle_${suffix}`;
@@ -569,6 +570,48 @@ test("complete free competition lifecycle is trusted, role-separated and publish
   assert.equal((await adminDb.collection("quiz_attempts").doc(thirdAttemptId).get()).data()?.status, "DISQUALIFIED");
   assert.equal((await thirdFairPlayRef.get()).data()?.status, "DISQUALIFIED_BY_MODERATOR");
   assert.equal((await thirdFairPlayRef.get()).data()?.resolvedBy, moderator.uid);
+
+  const thirdAppeal = await request(app).post(`/v1/results/attempts/${thirdAttemptId}/appeal`)
+    .set(auth(thirdParticipant)).send({
+      reason: "I am appealing the disqualification and request an independent review of the evidence.",
+    });
+  assert.equal(thirdAppeal.status, 200, JSON.stringify(thirdAppeal.body));
+  const originalDecisionMakerAttempt = await request(app)
+    .post(`/v1/results/quizzes/${quizId}/attempts/${thirdAttemptId}/review`)
+    .set(auth(moderator)).send({
+      decision: "DISQUALIFIED",
+      note: "The original decision-maker must not decide the appeal.",
+    });
+  assert.equal(originalDecisionMakerAttempt.status, 403);
+  assert.equal(originalDecisionMakerAttempt.body.error.code, "FAIRPLAY_APPEAL_REVIEW_CONFLICT");
+
+  const independentAppealDecision = await request(app)
+    .post(`/v1/results/quizzes/${quizId}/attempts/${thirdAttemptId}/review`)
+    .set(auth(appealModerator)).send({
+      decision: "DISQUALIFIED",
+      note: "An independent moderator reviewed and upheld the disqualification appeal.",
+    });
+  assert.equal(independentAppealDecision.status, 200, JSON.stringify(independentAppealDecision.body));
+  const decidedThirdFairPlay = (await thirdFairPlayRef.get()).data();
+  assert.equal(decidedThirdFairPlay?.appealDecision, "DISQUALIFIED");
+  assert.equal(decidedThirdFairPlay?.appealDecisionBy, appealModerator.uid);
+  assert.ok(decidedThirdFairPlay?.appealDecisionAt);
+
+  const repeatedThirdAppeal = await request(app).post(`/v1/results/attempts/${thirdAttemptId}/appeal`)
+    .set(auth(thirdParticipant)).send({
+      reason: "I am attempting to submit a second appeal after the independent decision.",
+    });
+  assert.equal(repeatedThirdAppeal.status, 409);
+  assert.equal(repeatedThirdAppeal.body.error.code, "APPEAL_CLOSED");
+
+  const repeatedAppealReview = await request(app)
+    .post(`/v1/results/quizzes/${quizId}/attempts/${thirdAttemptId}/review`)
+    .set(auth(moderator)).send({
+      decision: "CLEARED",
+      note: "The resolved appeal must not be reopened by another review.",
+    });
+  assert.equal(repeatedAppealReview.status, 409);
+  assert.equal(repeatedAppealReview.body.error.code, "FAIRPLAY_APPEAL_ALREADY_DECIDED");
 
   const blockedFinalize = await request(app).post(`/v1/results/quizzes/${quizId}/finalize`).set(auth(moderator)).send({});
   assert.equal(blockedFinalize.status, 409);

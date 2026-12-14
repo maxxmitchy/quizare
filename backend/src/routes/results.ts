@@ -565,7 +565,23 @@ resultsRouter.post("/quizzes/:quizId/attempts/:attemptId/review", async (req, re
       if (!currentQuiz.exists || currentQuiz.data()?.status !== "COMPLETED") {
         throw Object.assign(new Error("Competition state changed before the result review could be recorded."), { status: 409, code: "COMPETITION_STATE_CHANGED" });
       }
-      if (fairPlaySnapshot.data()?.status === "APPEAL_SUBMITTED"
+      const fairPlayStatus = String(fairPlaySnapshot.data()?.status ?? "");
+      if (fairPlaySnapshot.exists
+        && ["CLEARED_BY_MODERATOR", "DISQUALIFIED_BY_MODERATOR"].includes(fairPlayStatus)) {
+        const appealWasSubmitted = Boolean(fairPlaySnapshot.data()?.appealedAt);
+        throw Object.assign(new Error(appealWasSubmitted
+          ? "This FairPlay appeal has already received its independent decision."
+          : "This FairPlay case has already been resolved."), {
+          status: 409,
+          code: appealWasSubmitted ? "FAIRPLAY_APPEAL_ALREADY_DECIDED" : "FAIRPLAY_ALREADY_RESOLVED",
+        });
+      }
+      if (fairPlayStatus === "APPEAL_SUBMITTED" && fairPlaySnapshot.data()?.appealDecisionAt) {
+        throw Object.assign(new Error("This FairPlay appeal has already received its independent decision."), {
+          status: 409, code: "FAIRPLAY_APPEAL_ALREADY_DECIDED",
+        });
+      }
+      if (fairPlayStatus === "APPEAL_SUBMITTED"
         && !isIndependentFairPlayAppealReviewer({
           actorId: uid,
           creatorId: String(currentQuiz.data()?.creatorId ?? ""),
@@ -581,11 +597,17 @@ resultsRouter.post("/quizzes/:quizId/attempts/:attemptId/review", async (req, re
       tx.update(attemptRef, { status: decision === "CLEARED" ? "VERIFIED" : "DISQUALIFIED", updatedAt: FieldValue.serverTimestamp() });
       tx.update(quizRef, { resultReviewVersion: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() });
       if (fairPlaySnapshot.exists) {
+        const resolvingAppeal = fairPlayStatus === "APPEAL_SUBMITTED";
         tx.update(fairPlayRef, {
           status: decision === "CLEARED" ? "CLEARED_BY_MODERATOR" : "DISQUALIFIED_BY_MODERATOR",
           moderatorDecisionNote: note,
           resolvedBy: uid,
           resolvedAt: FieldValue.serverTimestamp(),
+          ...(resolvingAppeal ? {
+            appealDecision: decision,
+            appealDecisionBy: uid,
+            appealDecisionAt: FieldValue.serverTimestamp(),
+          } : {}),
         });
       }
       tx.create(adminDb.collection("audit_logs").doc(), {
@@ -1250,6 +1272,11 @@ resultsRouter.post("/attempts/:attemptId/appeal", async (req, res, next) => {
       const result = resultSnapshot.data()!;
       const fairPlay = fairPlaySnapshot.data()!;
       const fairPlayStatus = String(fairPlay.status ?? "");
+      if (fairPlay.appealedAt) {
+        throw Object.assign(new Error("A FairPlay case can be appealed only once."), {
+          status: 409, code: "APPEAL_CLOSED",
+        });
+      }
       const advisoryAppeal = fairPlayStatus === "FLAGGED_FOR_REVIEW";
       const disqualificationAppeal = fairPlayStatus === "DISQUALIFIED_BY_MODERATOR"
         && result.completionStatus === "DISQUALIFIED"
