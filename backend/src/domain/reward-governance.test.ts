@@ -22,13 +22,14 @@ describe("reward governance policies", () => {
   it("requires a reviewer independent from the submitter, creator and assigned reviewer", () => {
     const base = {
       actorId: "admin_2", submittedBy: "member_1", creatorId: "creator_1",
-      reviewerId: "reviewer_1", moderatorId: "moderator_1",
+      reviewerId: "reviewer_1", moderatorId: "moderator_1", originalDecisionBy: "original_admin",
     };
     assert.equal(isIndependentDisputeReviewer(base), true);
     assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "member_1" }), false);
     assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "creator_1" }), false);
     assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "moderator_1" }), false);
     assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "reviewer_1" }), false);
+    assert.equal(isIndependentDisputeReviewer({ ...base, actorId: "original_admin" }), false);
   });
 
   it("rejects URLs and paths as evidence references", () => {

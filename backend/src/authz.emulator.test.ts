@@ -1858,6 +1858,7 @@ test("Reward Challenge disputes enforce participant access, independent decision
   const independentAdministrator = await createActor("reward_dispute_independent_admin", ["ADMIN"]);
   const reviewer = await createActor("reward_dispute_reviewer");
   const moderator = await createActor("reward_dispute_moderator_admin", ["ADMIN", "MODERATOR"]);
+  const appealAdministrator = await createActor("reward_dispute_appeal_admin", ["ADMIN"]);
   const quizId = `reward_dispute_case_${suffix}`;
   await adminDb.collection("quizzes").doc(quizId).set({
     id: quizId, title: "Reward dispute authorization fixture", challengeType: "REWARD",
@@ -1953,6 +1954,20 @@ test("Reward Challenge disputes enforce participant access, independent decision
   const appealCase = (await adminDb.collection("reward_disputes").doc(appealCaseId).get()).data();
   assert.equal(appealCase?.appealOf, disputeId);
   assert.equal(appealCase?.attemptId, disputeAttemptId);
+  const originalDecisionMakerConflict = await request(app).patch(`/v1/admin/disputes/${appealCaseId}/decision`)
+    .set(auth(independentAdministrator)).send({
+      outcome: "UPHELD", note: "The original decision-maker must not decide the appeal.",
+    });
+  assert.equal(originalDecisionMakerConflict.status, 403);
+  assert.equal(originalDecisionMakerConflict.body.error.code, "DISPUTE_REVIEW_CONFLICT");
+  const appealDecision = await request(app).patch(`/v1/admin/disputes/${appealCaseId}/decision`)
+    .set(auth(appealAdministrator)).send({
+      outcome: "OVERTURNED", note: "An independent administrator reviewed the appeal evidence.",
+    });
+  assert.equal(appealDecision.status, 200, JSON.stringify(appealDecision.body));
+  const appealDecisionHistory = await adminDb.collection("reward_disputes").doc(appealCaseId).collection("decisions").get();
+  assert.equal(appealDecisionHistory.size, 1);
+  assert.equal(appealDecisionHistory.docs[0]?.data().reviewedBy, appealAdministrator.uid);
   const repeatedAppeal = await request(app).post(`/v1/quizzes/${quizId}/disputes`)
     .set(auth(participant)).send({
       type: "PAYOUT", appealOf: disputeId,

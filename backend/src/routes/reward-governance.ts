@@ -228,13 +228,30 @@ rewardGovernanceRouter.patch("/admin/disputes/:disputeId/decision", async (req, 
       if (!quizSnapshot.exists) throw Object.assign(new Error("The associated challenge no longer exists."), { status: 404, code: "CHALLENGE_NOT_FOUND" });
       const quiz = quizSnapshot.data()!;
       if (dispute.status !== "OPEN") throw Object.assign(new Error("This dispute has already been decided or is not open for review."), { status: 409, code: "DISPUTE_ALREADY_DECIDED" });
+      let originalDecisionBy = "";
+      if (dispute.appealOf) {
+        const parentRef = adminDb.collection("reward_disputes").doc(String(dispute.appealOf));
+        const parentSnapshot = await tx.get(parentRef);
+        const parent = parentSnapshot.data();
+        if (!parentSnapshot.exists || parent?.status !== "DECIDED"
+          || parent?.appealOf || parent?.appealCaseId !== disputeId
+          || parent?.quizId !== dispute.quizId
+          || parent?.submittedBy !== dispute.submittedBy
+          || parent?.type !== dispute.type) {
+          throw Object.assign(new Error("The appeal is not linked to its original decided dispute."), {
+            status: 409, code: "DISPUTE_APPEAL_LINK_INVALID",
+          });
+        }
+        originalDecisionBy = clean(parent.decision?.reviewedBy, 128);
+      }
       if (!isIndependentDisputeReviewer({
         actorId: actor.uid, submittedBy: String(dispute.submittedBy ?? ""),
         creatorId: clean(quiz.creatorId, 128),
         reviewerId: clean(quiz.reviewerId, 128),
         moderatorId: clean(quiz.moderatorId, 128),
+        originalDecisionBy,
       })) {
-        throw Object.assign(new Error("A dispute must be decided by an administrator independent of the submitter, creator and assigned reviewer."), { status: 403, code: "DISPUTE_REVIEW_CONFLICT" });
+        throw Object.assign(new Error("A dispute must be decided by an administrator independent of the submitter, creator, assigned moderator, reviewer and original decision-maker on appeals."), { status: 403, code: "DISPUTE_REVIEW_CONFLICT" });
       }
       const decision = {
         outcome, note, reviewedBy: actor.uid, reviewedByName: actorName(req),

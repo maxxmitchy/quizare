@@ -22,13 +22,15 @@ export function isValidRewardEvidenceReference(value: unknown): value is string 
 }
 
 export function isIndependentDisputeReviewer(input: {
-  actorId: string; submittedBy: string; creatorId?: string; reviewerId?: string; moderatorId?: string;
+  actorId: string; submittedBy: string; creatorId?: string; reviewerId?: string;
+  moderatorId?: string; originalDecisionBy?: string;
 }): boolean {
   return Boolean(input.actorId)
     && input.actorId !== input.submittedBy
     && (!input.creatorId || input.actorId !== input.creatorId)
     && (!input.reviewerId || input.actorId !== input.reviewerId)
-    && (!input.moderatorId || input.actorId !== input.moderatorId);
+    && (!input.moderatorId || input.actorId !== input.moderatorId)
+    && (!input.originalDecisionBy || input.actorId !== input.originalDecisionBy);
 }
 
 export function classifyRewardObligation(input: {
