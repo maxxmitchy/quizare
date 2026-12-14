@@ -607,7 +607,6 @@ masterQuestionsRouter.get("/search", async (req, res, next) => {
             !Number.isSafeInteger(publishedVersion) || publishedVersion < 1 ||
             !Number.isSafeInteger(record.version) || Number(record.version) < publishedVersion ||
             (Number(record.version) === publishedVersion && record.reviewState !== "APPROVED")) continue;
-        if (!Number.isSafeInteger(publishedVersion) || publishedVersion < 1) continue;
         const versionSnapshot = versionSnapshots[versionIndex++];
         if (!versionSnapshot?.exists) continue;
         const version = versionSnapshot.data()!;
