@@ -108,7 +108,7 @@ describe("large fallback result sets", () => {
     }, 1_000, 400);
 
     assert.equal(bounded.length, 1_001);
-    assert.equal(calls, 4);
+    assert.equal(calls, 3);
     assert.equal(bounded[1_000], 1_000);
   });
 
