@@ -7,7 +7,7 @@ import {
   getR2PublicUrl,
   readR2Config,
   verifyR2Object,
-} from "../src/domain/r2-storage.js";
+} from "../domain/r2-storage.js";
 
 const config = readR2Config();
 if (!config) throw new Error("Configure all R2_* variables before running the R2 smoke test.");
