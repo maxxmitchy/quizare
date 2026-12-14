@@ -140,7 +140,7 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       .limit(rewardPageSize + 1);
     const [resultPageSnapshot, totalResultsAggregate, resolvedResultsAggregate,
       eligibleAttemptsAggregate, activeAttemptsAggregate, fairPlayPageSnapshot,
-      fairPlayCasesAggregate, unresolvedFairPlayAggregate, rewardClaim, rewardCandidatePageSnapshot,
+      fairPlayCasesAggregate, resolvedFairPlayAggregate, rewardClaim, rewardCandidatePageSnapshot,
       rewardCandidatesAggregate, jobSnapshot] = await Promise.all([
       (async () => {
         let query = resultsQuery;
@@ -160,7 +160,7 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
       })(),
       adminDb.collection("fairplay_cases").where("quizId", "==", snapshot.id).count().get(),
       adminDb.collection("fairplay_cases").where("quizId", "==", snapshot.id)
-        .where("status", "in", ["FLAGGED_FOR_REVIEW", "APPEAL_SUBMITTED"]).count().get(),
+        .where("status", "in", ["CLEARED_BY_MODERATOR", "DISQUALIFIED_BY_MODERATOR"]).count().get(),
       rewardClaimRef.get(),
       (async () => {
         let query = rewardCandidatesQuery;
@@ -182,7 +182,10 @@ resultsRouter.get("/quizzes/:quizId/review", async (req, res, next) => {
     const resultPageDocs = resultPageHasMore ? resultPageSnapshot.docs.slice(0, resultPageSize) : resultPageSnapshot.docs;
     const nextResultsCursor = resultPageHasMore ? resultPageDocs[resultPageDocs.length - 1]?.id ?? null : null;
     const fairPlayCasesCount = fairPlayCasesAggregate.data().count;
-    const unresolvedFairPlayCasesCount = unresolvedFairPlayAggregate.data().count;
+    // Missing or unknown FairPlay states are not resolved; derive unresolved
+    // from total minus the two explicitly resolved states.
+    const unresolvedFairPlayCasesCount = Math.max(0,
+      fairPlayCasesCount - resolvedFairPlayAggregate.data().count);
     const fairPlayPageHasMore = fairPlayPageSnapshot.size > fairPlayPageSize;
     const fairPlayPageDocs = fairPlayPageHasMore ? fairPlayPageSnapshot.docs.slice(0, fairPlayPageSize) : fairPlayPageSnapshot.docs;
     const nextFairPlayCursor = fairPlayPageHasMore ? fairPlayPageDocs[fairPlayPageDocs.length - 1]?.id ?? null : null;
@@ -880,12 +883,15 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
     // Older prepared jobs may predate the FairPlay readiness gate. Recheck
     // before resuming them; appeals are locked once these job states are active.
     if (["READY", "PROCESSING", "COMPLETE"].includes(jobStatus)) {
-      const unresolvedFairPlay = await adminDb.collection("fairplay_cases")
-        .where("quizId", "==", quizId)
-        .where("status", "in", ["FLAGGED_FOR_REVIEW", "APPEAL_SUBMITTED"])
-        .count().get();
-      if (unresolvedFairPlay.data().count > 0) {
-        const message = `${unresolvedFairPlay.data().count} FairPlay case(s) still require moderator review before results can be finalized.`;
+      const [allFairPlayCases, resolvedFairPlayCases] = await Promise.all([
+        adminDb.collection("fairplay_cases").where("quizId", "==", quizId).count().get(),
+        adminDb.collection("fairplay_cases").where("quizId", "==", quizId)
+          .where("status", "in", ["CLEARED_BY_MODERATOR", "DISQUALIFIED_BY_MODERATOR"]).count().get(),
+      ]);
+      const unresolvedFairPlayCount = Math.max(0,
+        allFairPlayCases.data().count - resolvedFairPlayCases.data().count);
+      if (unresolvedFairPlayCount > 0) {
+        const message = `${unresolvedFairPlayCount} FairPlay case(s) still require moderator review before results can be finalized.`;
         await adminDb.runTransaction(async (tx) => {
           const currentJob = await tx.get(jobRef);
           if (["READY", "PROCESSING", "COMPLETE"].includes(String(currentJob.data()?.status ?? ""))) {
@@ -929,15 +935,21 @@ resultsRouter.post("/quizzes/:quizId/finalize", async (req, res, next) => {
         fetchQuizCollectionPages("quiz_attempts", quizId),
         fetchQuizCollectionPages("quiz_results", quizId),
         fetchVerifiedTransactions(quizId),
-        adminDb.collection("fairplay_cases").where("quizId", "==", quizId)
-          .where("status", "in", ["FLAGGED_FOR_REVIEW", "APPEAL_SUBMITTED"]).count().get(),
+        (async () => {
+          const [allFairPlayCases, resolvedFairPlayCases] = await Promise.all([
+            adminDb.collection("fairplay_cases").where("quizId", "==", quizId).count().get(),
+            adminDb.collection("fairplay_cases").where("quizId", "==", quizId)
+              .where("status", "in", ["CLEARED_BY_MODERATOR", "DISQUALIFIED_BY_MODERATOR"]).count().get(),
+          ]);
+          return Math.max(0, allFairPlayCases.data().count - resolvedFairPlayCases.data().count);
+        })(),
       ]);
       if (resultDocs.length === 0) {
         await blockPreparation("NO_RESULTS", "There are no submitted participant results to finalize.");
         return fail(res, 409, "NO_RESULTS", "There are no submitted participant results to finalize.");
       }
-      if (unresolvedFairPlayAggregate.data().count > 0) {
-        const message = `${unresolvedFairPlayAggregate.data().count} FairPlay case(s) still require moderator review before results can be finalized.`;
+      if (unresolvedFairPlayAggregate > 0) {
+        const message = `${unresolvedFairPlayAggregate} FairPlay case(s) still require moderator review before results can be finalized.`;
         await blockPreparation("FAIRPLAY_CASES_AWAITING_REVIEW", message);
         return fail(res, 409, "FAIRPLAY_CASES_AWAITING_REVIEW", message);
       }
