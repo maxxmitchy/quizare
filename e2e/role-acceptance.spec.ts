@@ -581,7 +581,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     await navigate(participantSession.page, 'Discover');
     await participantSession.page.getByLabel('Search challenges').fill(title);
     await participantSession.page.getByRole('button', { name: `Open ${title}` }).click();
-    await navigate(participantSession.page, 'Rankings');
+    await participantSession.page.getByRole('button', { name: 'View verified results', exact: true }).click();
     await expect(participantSession.page.getByRole('heading', { name: 'Final standings', exact: true })).toBeVisible();
     await expect(participantSession.page.getByRole('region', { name: 'Your challenge placement' })).toBeVisible();
 
@@ -892,7 +892,7 @@ test('participant result disputes and appeals retain attempt linkage in the brow
 
     await participantSession.page.goto(`/quizzes/${quizId}`);
     await expect(participantSession.page.getByRole('heading', { name: title, exact: true })).toBeVisible();
-    await navigate(participantSession.page, 'Rankings');
+    await participantSession.page.getByRole('button', { name: 'View verified results', exact: true }).click();
     await expect(participantSession.page.getByText('UPHELD', { exact: true })).toBeVisible();
     const appealReason = 'I am appealing because the original answer evidence was not fully considered.';
     await participantSession.page.getByPlaceholder(/Explain why you are appealing this decision/).fill(appealReason);
