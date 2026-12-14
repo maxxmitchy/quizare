@@ -10,7 +10,6 @@ const VALID_ENV = {
   VITE_FIREBASE_API_KEY: 'test-public-firebase-web-key',
   VITE_FIREBASE_AUTH_DOMAIN: 'quizare-prod.firebaseapp.com',
   VITE_FIREBASE_PROJECT_ID: 'quizare-prod',
-  VITE_FIREBASE_STORAGE_BUCKET: 'quizare-prod.firebasestorage.app',
   VITE_FIREBASE_APP_ID: '1:162299343645:web:87cc35ce224ba15c1c67f4',
 };
 
@@ -42,8 +41,7 @@ describe('Firebase frontend environment validation', () => {
       VITE_QUIZARE_ENV: 'staging',
       VITE_FIREBASE_AUTH_DOMAIN: 'quizare-staging.firebaseapp.com',
       VITE_FIREBASE_PROJECT_ID: 'quizare-staging',
-      VITE_FIREBASE_STORAGE_BUCKET: 'quizare-staging.firebasestorage.app',
-      MODE: 'staging',
+        MODE: 'staging',
     };
     expect(getValidatedFirebaseClientConfig(stagingEnv).firebaseConfig.projectId).toBe('quizare-staging');
     expect(() => getValidatedFirebaseClientConfig({ ...stagingEnv, MODE: 'production' }))
