@@ -19,6 +19,7 @@ run npm run lint
 run npm test
 run npm run lint:rules
 run npm run test:rules
+run npm run test:storage-rules
 run npm run test:authz
 run npm run test:recovery-drill
 run npm --prefix backend run typecheck
