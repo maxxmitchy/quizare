@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { calculateMilestoneProgress, calculateProgressionLevel, progressionAwardId, validateProgressionRuleset } from "./progression.js";
+import { calculateMilestoneProgress, calculateProgressionLevel, eligibleProgressionEntries, progressionAwardId, validateProgressionRuleset } from "./progression.js";
 const valid = { name: "Beta progression", version: "v1", pointsByEvent: { QUIZ_COMPLETED: 0, QUIZ_WON: 0 }, caps: { perQuizPoints: 100, dailyPoints: 300 }, levels: [{ level: 1, title: "Starter", pointsRequired: 0 }, { level: 2, title: "Contributor", pointsRequired: 100 }, { level: 3, title: "Expert", pointsRequired: 300 }], milestones: [{ id: "first_quiz", title: "First quiz", description: "Complete your first eligible quiz.", event: "QUIZZES_COMPLETED", threshold: 1 }] };
 describe("progression domain", () => {
   it("accepts an explicit zero-value draft ruleset", () => { const result = validateProgressionRuleset(valid); assert.equal(result.ok, true); });
@@ -30,4 +30,18 @@ describe("progression domain", () => {
     assert.equal(result[0]?.earned, false);
   });
   it("builds stable event-specific award IDs", () => { assert.equal(progressionAwardId("quiz_1", "user_1", "v1", "QUIZ_COMPLETED"), "award_quiz_1_user_1_v1_QUIZ_COMPLETED"); assert.notEqual(progressionAwardId("quiz_1", "user_1", "v1", "QUIZ_COMPLETED"), progressionAwardId("quiz_1", "user_1", "v1", "QUIZ_WON")); });
+});
+
+describe("eligible progression entries", () => {
+  it("awards only verified, ranked leaderboard entries", () => {
+    const entries = eligibleProgressionEntries([
+      { userId: "verified-user", rank: 1, completionStatus: "VERIFIED" },
+      { userId: "disqualified-user", rank: 2, completionStatus: "DISQUALIFIED" },
+      { userId: "pending-user", rank: 3, completionStatus: "PENDING_VERIFICATION" },
+      { userId: "missing-status-user", rank: 4 },
+      { userId: "", rank: 5, completionStatus: "VERIFIED" },
+      { userId: "invalid-rank-user", rank: 0, completionStatus: "VERIFIED" },
+    ]);
+    assert.deepEqual(entries.map((entry) => entry.userId), ["verified-user"]);
+  });
 });
