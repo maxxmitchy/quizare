@@ -126,7 +126,6 @@ adminRouter.get("/transactions", async (req, res, next) => {
     const cursorDoc = hasExtraMatch && lastVisible
       ? snapshot.docs.find((doc) => doc.id === lastVisible.id)
       : snapshot.size === scanLimit ? lastScanned : undefined;
-    const next = cursorDoc ? timestampCursor(cursorDoc) : null;
     return res.json({
       transactions: visible.map(({ _createdAt, ...item }) => item),
       scanned: snapshot.size, nextCursor: cursorDoc?.id ?? null,
