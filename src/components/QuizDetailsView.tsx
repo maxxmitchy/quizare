@@ -478,9 +478,9 @@ export const QuizDetailsView: React.FC = () => {
 
         </aside>
       <section aria-label="Preparation for this challenge" className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)] sm:p-5">
-        {((Array.isArray(quiz.learningCourseIds) && quiz.learningCourseIds.length > 0) || (Array.isArray(quiz.learningLessonIds) && quiz.learningLessonIds.length > 0)) ? (
+        {((Array.isArray(quiz.learningCourseIds) && quiz.learningCourseIds.length > 0) || (Array.isArray(quiz.learningLessonIds) && quiz.learningLessonIds.length > 0) || (Array.isArray(quiz.learningTopicIds) && quiz.learningTopicIds.length > 0)) ? (
           <LearnSectionErrorBoundary key={quiz.id}>
-            <LearnView courseIds={quiz.learningCourseIds} lessonIds={quiz.learningLessonIds} title={`Prepare for ${quiz.title}`} description="Courses and lessons selected for this challenge." embedded />
+            <LearnView courseIds={quiz.learningCourseIds} lessonIds={quiz.learningLessonIds} topicIds={quiz.learningTopicIds} title={`Prepare for ${quiz.title}`} description="Follow this challenge's selected subjects and topics, then study the linked lessons." embedded />
           </LearnSectionErrorBoundary>
         ) : (
           <div className="flex items-start gap-3">
