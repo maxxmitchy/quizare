@@ -6,6 +6,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import {
+  calculateQuestionSetMutationWriteCount, MAX_QUESTION_SET_TRANSACTION_WRITES,
   calculateQuizDurationSeconds, canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, computeEnforcedRegistrationDeadline, createQuizDocument, resolveQuizReviewTransition,
   validateCreateQuizInput, type ModerationDecision, type ReviewDecision,
 } from "../domain/quiz-lifecycle.js";
@@ -359,17 +360,20 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
       const existing = await tx.get(quizRef.collection("questions").orderBy("orderIndex"));
       activeIds = existing.docs.map((doc) => doc.id);
     }
-    const activeQuestionSnapshots = await Promise.all(activeIds.map((id) => tx.get(quizRef.collection("questions").doc(id))));
+    const activeQuestionSnapshots = activeIds.length
+      ? await tx.getAll(...activeIds.map((id) => quizRef.collection("questions").doc(id)))
+      : [];
     const activeQuestionById = new Map(activeIds.map((id, index) => [id, activeQuestionSnapshots[index]]));
     const activeSet = new Set(activeIds);
     for (const id of removedIds as string[]) {
       if (!activeSet.has(id)) throw Object.assign(new Error("A question selected for removal is no longer in this question set."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
     }
     const newQuestionIds = preparedChanges.map((item) => String(item.publicQuestion.id)).filter((id) => !activeSet.has(id));
-    const newQuestionSnapshots = await Promise.all(newQuestionIds.flatMap((id) => [
-      tx.get(quizRef.collection("questions").doc(id)),
-      tx.get(quizRef.collection("answer_keys").doc(id)),
-    ]));
+    const newQuestionRefs = newQuestionIds.flatMap((id) => [
+      quizRef.collection("questions").doc(id),
+      quizRef.collection("answer_keys").doc(id),
+    ]);
+    const newQuestionSnapshots = newQuestionRefs.length ? await tx.getAll(...newQuestionRefs) : [];
     if (newQuestionSnapshots.some((snapshot) => snapshot.exists)) {
       throw Object.assign(new Error("A new question ID already exists. Reload the question set and try again."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
     }
@@ -397,6 +401,21 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
     const nextRevision = liveRevision + 1;
     const resubmittedForReview = !["DRAFT", "CHANGES_REQUESTED"].includes(String(quiz.status));
     const changedIds = new Set(preparedChanges.map((item) => String(item.publicQuestion.id)));
+    const reorderedUnchangedQuestionCount = requestedOrder !== undefined
+      ? nextIds.filter((id) => !changedIds.has(id)).length
+      : 0;
+    const transactionWriteCount = calculateQuestionSetMutationWriteCount({
+      changedQuestionCount: preparedChanges.length,
+      removedQuestionCount: removedIds.length,
+      reorderedUnchangedQuestionCount,
+      resubmittedForReview,
+    });
+    if (transactionWriteCount > MAX_QUESTION_SET_TRANSACTION_WRITES) {
+      throw Object.assign(
+        new Error("This edit is too large for one safe transaction. Split the question changes into smaller saves."),
+        { status: 400, code: "QUESTION_SET_TOO_LARGE" },
+      );
+    }
     if (requestedOrder !== undefined) {
       for (const [orderIndex, id] of nextIds.entries()) {
         if (!changedIds.has(id)) tx.update(quizRef.collection("questions").doc(id), { orderIndex, questionSetRevision: nextRevision });
