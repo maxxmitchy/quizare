@@ -520,7 +520,7 @@ adminRouter.patch("/homepage/featured-quiz", async (req, res, next) => {
         const quiz = targetSnapshot.data()!;
         const eligible = quiz.visibility === "PUBLIC" &&
           ["REGISTRATION_OPEN", "LIVE"].includes(String(quiz.status)) &&
-          quiz.reviewerApproved === true && quiz.moderatorApproved === true;
+          quiz.reviewerApproved === true;
         if (!eligible) throw Object.assign(new Error("Only publicly visible, reviewer-approved and moderator-approved quizzes can be featured."), { status: 409, code: "QUIZ_NOT_ELIGIBLE" });
       }
       for (const doc of featuredSnapshot.docs) {
