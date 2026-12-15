@@ -569,8 +569,19 @@ export async function fetchQuizQuestionSet(quizId: string): Promise<ApiQuizQuest
 }
 
 export async function fetchEligibleMembers(): Promise<Pick<UserProfile, "uid" | "displayName" | "handle">[]> {
-  const result = await apiRequest<{ users: Pick<UserProfile, "uid" | "displayName" | "handle">[] }>("/v1/users/eligible");
-  return result.users;
+  const users: Pick<UserProfile, "uid" | "displayName" | "handle">[] = [];
+  let cursor: string | null = null;
+  do {
+    const params = new URLSearchParams({ limit: "50" });
+    if (cursor) params.set("cursor", cursor);
+    const page = await apiRequest<{
+      users: Pick<UserProfile, "uid" | "displayName" | "handle">[];
+      nextCursor: string | null;
+    }>(`/v1/users/eligible?${params.toString()}`);
+    users.push(...page.users);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return users;
 }
 
 export async function createQuizThroughApi(params: {
