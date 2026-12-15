@@ -171,7 +171,6 @@ adminRouter.get("/audit-history", async (req, res, next) => {
     const cursorDoc = hasExtraMatch && lastVisible
       ? snapshot.docs.find((doc) => doc.id === lastVisible.id)
       : snapshot.size === scanLimit ? lastScanned : undefined;
-    const next = cursorDoc ? timestampCursor(cursorDoc) : null;
     return res.json({
       entries: visible, scanned: snapshot.size, nextCursor: cursorDoc?.id ?? null,
       scope: "CURRENT_PAGE_ONLY",
