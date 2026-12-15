@@ -34,10 +34,10 @@ The review used the current GitHub `main` tree and source files across the front
 
 | Workflow | Run | Result | Evidence |
 |---|---:|---|---|
-| QUIZARE Quality Gate | [49144650855](https://github.com/maxxmitchy/quizare/actions/runs/49144650855) | **Passed** | Frontend checks, unit tests, Firestore rules, backend typecheck/tests and builds passed. |
-| QUIZARE CI | [49144650928](https://github.com/maxxmitchy/quizare/actions/runs/49144650928) | **Failed** | TypeScript, unit, rules, authz, recovery-drill and build job passed; Playwright job failed. |
+| QUIZARE CI | [49581424895](https://github.com/maxxmitchy/quizare/actions/runs/49581424895) | **Queued** | Latest code baseline c55d18a; responsive browser and backend/security/build jobs have not reported results yet. |
+| QUIZARE Quality Gate | [49581424843](https://github.com/maxxmitchy/quizare/actions/runs/49581424843) | **Queued** | Latest code baseline c55d18a; no pass is claimed yet. |
 
-Playwright reported **37 passed, 2 skipped and 3 failed**. All three failures are the same creator/reviewer publishing journey on desktop, tablet and mobile. The failure is at `e2e/role-acceptance.spec.ts:261`: the test cannot find the expected `Admin & governance` button in the reviewer navigation. The retries reproduced it. The exact cause is not yet established; do not weaken the assertion or declare the browser suite green. [Browser report artifact](https://github.com/maxxmitchy/quizare/actions/runs/49144650928/artifacts/16689300993).
+The preceding CI run exposed two browser-test locator mismatches in the creator/reviewer publishing journey, repeated across desktop, tablet and mobile. First, the admin-preview status assertion matched both the branded eyebrow and the exact status label; the test now uses an exact text match. Second, the discovery helper treated a challenge card as a button, while the current UI correctly renders an article containing a button with the accessible name Open {challenge title}; the test now targets that article and its button. These are test-only locator corrections. The preview confirmation gate, not-ranked state, discovery navigation and all downstream role, review and integrity assertions remain intact. The new run above is the first verification of these corrections together with the scoped learning-catalogue changes.
 
 ### Verification limitations
 
@@ -541,10 +541,10 @@ Update this document as work proceeds:
 
 | Field | Value |
 |---|---|
-| Current implementation phase | Phase 10 — Product-wide UI/UX and accessibility (in progress) |
+| Current implementation phase | Phase 11 — Performance, scalability and cost (in progress); Phase 10 visual/accessibility acceptance remains open |
 | Phase 9 implementation baseline SHA | `148faca0c8889cb4356891f9d471b69eae499603` |
-| Latest completed Quality Gate | Passed — run `49451900124` on code baseline `148faca` |
-| Latest full CI | Run `49451900251`: backend/security/build passed; Playwright failed (46 passed, 5 failed). |
+| Latest completed Quality Gate | Run `49581424843` is queued on baseline `c55d18a`; no result claimed yet |
+| Latest full CI | Run `49581424895` is queued on baseline `c55d18a`; no result claimed yet. |
 | Current deferred issue | Phase 9 browser failures: reviewer publishing journey across desktop/tablet/mobile; participant dispute/appeal setup timeouts on tablet/mobile. |
 | Phase 10 latest implementation | `15aed27e765381c0ee0cae5a7e79f9aec34fcd48` — live arena accessibility and reduced-motion improvements; CI pending. |
 | Visual audit | Not yet completed; full viewport/theme screenshot review and Learn mobile visual review remain outstanding. |
@@ -643,7 +643,7 @@ Responsive treatment is purpose-built: desktop uses alternating copy/demo compos
 
 ### Phase 11 — bounded workspace hydration fan-out (15 December 2026)
 
-The creator/reviewer/admin quiz workspace previously used `Promise.all` across every returned workspace quiz, loading question sets, answer keys and private invitation records with concurrency proportional to the number of quizzes. The eligible-reviewer lookup similarly launched profile reads and Firebase Auth lookups for every one of up to 100 role assignments at once. Both paths now use small worker pools (six workspace quiz records and eight reviewer records concurrently), preserving input order, returned records, eligibility checks and error propagation while placing a hard bound on simultaneous downstream reads/lookups. This changes request burst shape, not the result set or access policy. Fixed workspace/reviewer result caps and the learning catalogue caps/fan-out remain separate Phase 11 work; no claim of full pagination or scale acceptance is made. The helper behavior is structurally simple but still needs coverage through route-level tests and measured load tests.
+The creator/reviewer/admin quiz workspace previously used `Promise.all` across every returned workspace quiz, loading question sets, answer keys and private invitation records with concurrency proportional to the number of quizzes. The eligible-reviewer lookup similarly launched profile reads and Firebase Auth lookups for every one of up to 100 role assignments at once. Both paths now use small worker pools (six workspace quiz records and eight reviewer records concurrently), preserving input order, returned records, eligibility checks and error propagation while placing a hard bound on simultaneous downstream reads/lookups. This changes request burst shape, not the result set or access policy. Fixed workspace result caps and measured load acceptance remain separate Phase 11 work; no claim of scale acceptance is made. The helper behavior is structurally simple but still needs coverage through route-level tests and measured load tests.
 
 ### Phase 11 — eligible reviewer pagination (15 December 2026)
 
@@ -656,8 +656,16 @@ The responsive browser journey exposed a stale expectation in the administrator 
 
 ### Phase 11 — eligible reviewer scan budget refinement (15 December 2026)
 
-Reduced each eligible-reviewer API request from up to five 100-assignment scans to two 50-assignment scans. The endpoint still accepts up to 50 verified eligible reviewers per page, uses eight concurrent profile/Auth verifications, and returns a cursor when additional role assignments remain. The frontend continues following cursors until the directory is complete. This reduces the maximum role-assignment scan per request from 500 to 100 while preserving the eligibility rules and cursor progression; it can require more sequential page requests when the directory contains many ineligible assignments. The learning catalogue's 300-course/500-lesson caps and repeated progress reads remain unresolved Phase 11 work.
+Reduced each eligible-reviewer API request from up to five 100-assignment scans to two 50-assignment scans. The endpoint still accepts up to 50 verified eligible reviewers per page, uses eight concurrent profile/Auth verifications, and returns a cursor when additional role assignments remain. The frontend continues following cursors until the directory is complete. This reduces the maximum role-assignment scan per request from 500 to 100 while preserving the eligibility rules and cursor progression; it can require more sequential page requests when the directory contains many ineligible assignments. The challenge-linked learning catalogue has since been scoped to explicit course/lesson IDs and its progress reads batched; dynamic course-detail hydration and measured load acceptance remain follow-up work.
 
 ### Phase 10 responsive consistency — page-level horizontal gutters (15 December 2026)
 
 Standardized ordinary page-level horizontal gutters to 16px on mobile and 24px from the small breakpoint upward. The Profile, Review & Moderation, and Results/Leaderboard workspaces now use the same mobile gutter as Dashboard, Discovery, Challenge Details and Administration. The public Home hero now aligns with the 24px tablet gutter. The shared `.quizare-page-frame` uses 16px mobile and 24px wider-screen gutters; Discovery no longer adds a second outer gutter around that frame, preventing the previous compounded inset. Removed the global very-narrow-screen override that silently changed every `main` to 14px below 380px, so narrow phones retain the same 16px contract. The Live Arena remains intentionally separate and was not changed. Typography, internal card padding, workspace max-widths, routes, data and behavior are unchanged. Source-level consistency is implemented; rendered viewport/browser screenshot verification is still required before Phase 10 visual acceptance.
+
+### Phase 11 — challenge-scoped learning catalogue and batched progress (15 December 2026)
+
+The challenge details page supplies the selected learning course and lesson IDs to Learn Studio. The catalogue endpoint now accepts those IDs explicitly (maximum 50 course IDs and 100 lesson IDs, with strict ID validation) and fetches only the matching dynamic course documents, their referenced lesson documents, and the requested standalone lessons. It no longer reads the first 300 courses and first 500 lessons globally and then discards most of that data in the browser. Draft and archived content remain unavailable as published learning content; archived IDs are returned only for the selected content scope. Dynamic documents continue to shadow same-ID legacy curriculum records, while the legacy curriculum remains available.
+
+Dynamic progress projection now batches document reads in groups of at most 100 using Firestore getAll: current progress is read in batches, and legacy progress is read only for lesson IDs with no current progress document. Existing ownership/status validation and per-user isolation are preserved; malformed current progress records fail closed to not_started and do not fall back to legacy records. Course progress still counts linked dynamic lesson references consistently, and standalone lesson content is returned only when it is explicitly linked by the challenge and is not already part of a selected course.
+
+The Learn Studio client now sends the challenge's linked IDs. Emulator coverage has been added for published, archived and draft filtering; linked versus standalone lessons; current and legacy progress; unrelated content exclusion; cross-user progress isolation; and malformed query IDs. The learning emulator test is now included in the backend test:authz script. The CI run queued on baseline c55d18a is the first automated verification of this change; no test pass or performance improvement measurement is claimed until that run completes. Dynamic course-detail hydration still uses the existing per-lesson projector, and production-scale load testing remains outstanding.
