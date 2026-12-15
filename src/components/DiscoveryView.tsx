@@ -196,7 +196,7 @@ export const DiscoveryView: React.FC = () => {
   ];
 
   return (
-    <main className="quizare-public-view min-h-screen bg-[var(--quizare-canvas-warm)] px-4 pb-14 pt-6 text-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-canvas-ink)] dark:text-[var(--quizare-text-on-ink)] sm:px-6 sm:pt-8">
+    <main className="quizare-public-view min-h-screen bg-[var(--quizare-canvas-warm)] pb-14 pt-6 text-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-canvas-ink)] dark:text-[var(--quizare-text-on-ink)] sm:pt-8">
       <div className="quizare-page-frame mx-auto max-w-[1240px] space-y-8 sm:space-y-9">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
           <button type="button" onClick={() => navigate('home')} className="rounded-md py-1 transition hover:text-[var(--quizare-brand-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)]/50 dark:hover:text-white">
