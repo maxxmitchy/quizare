@@ -41,7 +41,7 @@ const audit = (actor: Actor, action: string, targetId: string, summary: string) 
 
 const pageSizeFrom = (value: unknown, fallback = 50) => {
   const parsed = Number.parseInt(String(value ?? fallback), 10);
-  return Number.isFinite(parsed) ? Math.min(50, Math.max(1, parsed)) : fallback;
+  return Number.isFinite(parsed) ? Math.min(50, Math.max(1, parsed)) : Math.min(50, Math.max(1, fallback));
 };
 const matchesAdminSearch = (values: unknown[], query: string) =>
   !query || values.some((value) => String(value ?? "").toLowerCase().includes(query));
