@@ -218,6 +218,49 @@ learningPracticeRouter.get("/mistakes", async (req, res, next) => {
   } catch (error) { return next(error); }
 });
 
+learningPracticeRouter.post("/mistakes/retry", async (req, res, next) => {
+  try {
+    if (!isRecord(req.body) || Object.keys(req.body).length !== 0) return fail(res, 400, "INVALID_MISTAKE_RETRY", "This revision request is invalid.");
+    const uid = req.firebaseUser!.uid;
+    const snapshot = await adminDb.collection("learn_practice_mistakes").where("uid", "==", uid).limit(100).get();
+    const mistakes = snapshot.docs.filter((doc) => doc.data().status === "OPEN")
+      .sort((a, b) => Number(a.data().createdAtMs) - Number(b.data().createdAtMs)).slice(0, 20);
+    if (!mistakes.length) return fail(res, 409, "NO_OPEN_MISTAKES", "There are no saved mistakes to retry.");
+    const now = Date.now();
+    const id = "lps_" + randomUUID().replaceAll("-", "");
+    const questions = mistakes.map((doc, index) => {
+      const item = doc.data();
+      return {
+        question: { ...item.question, index },
+        correctOptionIds: [...item.correctOptionIds],
+        explanation: String(item.explanation ?? ""),
+        sourceMistakeId: doc.id,
+        selectedOptionIds: [],
+        answeredAtMs: null,
+        correct: null,
+      };
+    });
+    const topicIds = [...new Set(mistakes.map((doc) => String(doc.data().topicId)))];
+    const topicNames = [...new Set(mistakes.map((doc) => String(doc.data().topicName)))];
+    const session = {
+      id, uid, topicId: topicIds.length === 1 ? topicIds[0] : "mixed-review",
+      topicName: topicNames.length === 1 ? topicNames[0] : "Mixed mistake review",
+      mode: "PRACTICE", reviewSession: true, status: "IN_PROGRESS",
+      questionCount: questions.length, questions, correctCount: 0, answeredCount: 0,
+      createdAtMs: now, updatedAtMs: now, completedAtMs: null, expiresAtMs: null,
+    };
+    await adminDb.collection("learn_practice_sessions").doc(id).create(session);
+    return res.status(201).json({
+      session: {
+        id, topicId: session.topicId, topicName: session.topicName, mode: session.mode,
+        status: session.status, questionCount: session.questionCount, correctCount: 0,
+        answeredCount: 0, createdAtMs: now, expiresAtMs: null,
+        questions: questions.map((item, index) => ({ ...item.question, index })),
+      },
+    });
+  } catch (error) { return next(error); }
+});
+
 learningPracticeRouter.post("/mistakes/:mistakeId/reviewed", async (req, res, next) => {
   try {
     const id = String(req.params.mistakeId ?? "");
