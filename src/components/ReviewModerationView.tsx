@@ -20,6 +20,7 @@ type FairPlayQueueItem = {
 export const ReviewModerationView: React.FC = () => {
   const {
     currentUser,
+    activeView,
     isFirebaseAuthenticated,
     authReady,
     quizzes,
@@ -48,18 +49,18 @@ export const ReviewModerationView: React.FC = () => {
   const showToastRef = useRef(showToast);
   useEffect(() => { showToastRef.current = showToast; }, [showToast]);
 
-  // Private submissions and assigned moderation work are not part of the
-  // public discovery feed. Hydrate the trusted actor workspace on entry.
-  const reviewWorkspaceLoadedForUid = useRef<string | null>(null);
+  // Refresh the trusted workspace whenever the reviewer returns to this route.
+  // A UID-only guard can leave a stale empty queue mounted after another actor
+  // submits a new revision while this reviewer remains signed in.
   useEffect(() => {
     const uid = currentUser?.uid;
-    if (!authReady || !isFirebaseAuthenticated || !uid || reviewWorkspaceLoadedForUid.current === uid) return;
-    reviewWorkspaceLoadedForUid.current = uid;
+    if (activeView !== 'review' || !authReady || !isFirebaseAuthenticated || !uid) return;
+    let active = true;
     void refreshMyQuizWorkspace().catch((error: unknown) => {
-      if (reviewWorkspaceLoadedForUid.current === uid) reviewWorkspaceLoadedForUid.current = null;
-      showToastRef.current(error instanceof Error ? error.message : 'Your review workspace could not be loaded. Please refresh.', 'error');
+      if (active) showToastRef.current(error instanceof Error ? error.message : 'Your review workspace could not be loaded. Please refresh.', 'error');
     });
-  }, [authReady, isFirebaseAuthenticated, currentUser?.uid, refreshMyQuizWorkspace]);
+    return () => { active = false; };
+  }, [activeView, authReady, isFirebaseAuthenticated, currentUser?.uid, refreshMyQuizWorkspace]);
 
   const isGlobalModerator = canAccessPlatformOversight(currentUser?.roles ?? []);
   const hasReviewerRole = currentUser?.roles.includes('REVIEWER') ?? false;
