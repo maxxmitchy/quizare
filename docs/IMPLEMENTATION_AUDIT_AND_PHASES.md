@@ -564,3 +564,10 @@ These are UI-only, derived summaries. No API contracts, challenge lifecycle tran
 - Shared styles (src/index.css): introduced responsive, token-based summary layouts. Existing typography roles and font definitions remain unchanged.
 
 All values are derived from already-loaded trusted workspace data. No authority boundaries, queue filtering, decision rules, API calls, moderation actions or FairPlay decision semantics were changed. Counts remain scoped to the currently loaded queue responses and are labelled accordingly; they must not be interpreted as lifetime totals. Phase 10 remains in progress pending deeper per-screen composition work and visual acceptance.
+
+### Phase 10 redesign continuation — challenge details and participant profile
+
+- Challenge Details: consolidated the expandable metadata into a two-column rules/review summary, removed repeated host and reviewer rows, and made the independent question-review state and tie-break rule easier to scan. The challenge host remains visible in the primary overview.
+- Player Profile: introduced a labelled Performance snapshot grouping for average score, answer accuracy and personal best. The shared scope note clarifies that these metrics use the latest 100 verified finishes; the cards now explain each measure without repeating that scope.
+
+These changes are presentation and information-hierarchy only. Challenge registration, eligibility, reviewer approval, tie-break calculation, result retrieval, score aggregation, payout verification and profile update behavior are unchanged. Existing typography roles and scales remain untouched. Phase 10 remains open pending screenshot review and responsive/accessibility acceptance.
