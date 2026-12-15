@@ -195,6 +195,8 @@ export interface Quiz {
   /** Published course IDs explicitly linked by the quiz creator. */
   learningCourseIds?: string[];
   learningLessonIds?: string[];
+  /** Active topic taxonomy IDs explicitly linked to this challenge. */
+  learningTopicIds?: string[];
   reviewerApproved: boolean;
   /** Legacy second-stage approval marker; new competitions do not use it. */
   moderatorApproved?: boolean;
