@@ -106,6 +106,19 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const visibleCourses = useMemo(() => (Array.isArray(catalog?.courses) ? catalog.courses : []).filter((course) => course && typeof course.id === "string" && visibleCourseIds.has(course.id)), [catalog, visibleCourseIds]);
   const linkedCourseLessonIds = useMemo(() => new Set((catalog?.courses ?? []).filter((course) => visibleCourseIds.has(course.id)).flatMap((course) => (Array.isArray(course.modules) ? course.modules : []).flatMap((module) => Array.isArray(module.lessonIds) ? module.lessonIds : []))), [catalog, visibleCourseIds]);
   const individualLessons = useMemo(() => (Array.isArray(catalog?.lessons) ? catalog.lessons : Array.isArray(catalog?.standaloneLessons) ? catalog.standaloneLessons : []).filter((lesson) => lesson && typeof lesson.id === "string" && linkedLessonIds.has(lesson.id) && !linkedCourseLessonIds.has(lesson.id)), [catalog, linkedLessonIds, linkedCourseLessonIds]);
+  const pathwayStats = useMemo(() => {
+    const courseLessonIds = new Set(visibleCourses.flatMap((course) =>
+      (course.modules ?? []).flatMap((module) => module.lessonIds ?? []),
+    ));
+    const standaloneById = new Map(individualLessons.map((lesson) => [lesson.id, lesson]));
+    const totalCourseLessons = courseLessonIds.size;
+    const completedCourseLessons = Math.min(totalCourseLessons,
+      visibleCourses.reduce((sum, course) => sum + course.progress.completedLessons, 0));
+    const totalLessons = totalCourseLessons + standaloneById.size;
+    const completedLessons = Math.min(totalLessons,
+      completedCourseLessons + [...standaloneById.values()].filter((lesson) => lesson.progress === "completed").length);
+    return { totalLessons, completedLessons, percentComplete: totalLessons ? Math.round(completedLessons / totalLessons * 100) : 0 };
+  }, [visibleCourses, individualLessons]);
   const [courseResponse, setCourseResponse] = useState<CourseResponse | null>(null);
   const [screen, setScreen] = useState<Screen>("library");
   const [activeCourseId, setActiveCourseId] = useState("");
@@ -600,9 +613,9 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             <p className="mt-1.5 max-w-2xl text-[10px] leading-[1.55] text-neutral-600 dark:text-neutral-400 sm:text-sm sm:leading-6">{description ?? "Follow the challenge syllabus, study its lessons and build confidence before competition day."}</p>
           </header>
           {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (() => {
-            const totalLessons = catalog?.summary.totalLessons ?? 0;
-            const completedLessons = Math.min(totalLessons, catalog?.summary.completedLessons ?? 0);
-            const completion = totalLessons ? Math.round(completedLessons / totalLessons * 100) : 0;
+            const totalLessons = pathwayStats.totalLessons;
+            const completedLessons = pathwayStats.completedLessons;
+            const completion = pathwayStats.percentComplete;
             const firstCourse = visibleCourses[0];
             const continueLabel = latestResumeLesson ? "Continue your lesson" : firstCourse ? "Explore your learning path" : "Explore lessons";
             return (
@@ -627,9 +640,9 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
           })()}
           {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (
             <section aria-label="Your preparation progress" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:mt-6 sm:gap-4 sm:p-4">
-              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Lessons</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{catalog?.summary.totalLessons ?? 0}</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">in this pathway</p></div>
-              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Completed</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{catalog?.summary.completedLessons ?? 0}</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">lessons finished</p></div>
-              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Progress</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{catalog?.summary.totalLessons ? Math.round((catalog.summary.completedLessons / catalog.summary.totalLessons) * 100) : 0}%</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">completed</p></div>
+              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Lessons</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{pathwayStats.totalLessons}</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">in this pathway</p></div>
+              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Completed</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{pathwayStats.completedLessons}</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">lessons finished</p></div>
+              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Progress</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{pathwayStats.percentComplete}%</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">completed</p></div>
             </section>
           )}
           {currentUser && savedMistakes.length > 0 && (
