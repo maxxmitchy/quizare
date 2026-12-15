@@ -119,6 +119,12 @@ export interface LearningMistake {
   question: LearningPracticeQuestion; selectedOptionIds: string[];
   correctOptionIds: string[]; explanation: string; createdAtMs: number;
 }
+export async function startLearningMistakeReviewSession(): Promise<LearningPracticeSession> {
+  const response = await request<{ session: LearningPracticeSession }>("/v1/learn/practice/mistakes/retry", {
+    method: "POST", body: "{}",
+  });
+  return response.session;
+}
 export async function fetchLearningMistakes(): Promise<LearningMistake[]> {
   const response = await request<{ mistakes: LearningMistake[] }>("/v1/learn/practice/mistakes");
   return response.mistakes;
