@@ -67,6 +67,32 @@ async function projectDynamicLesson(uid: string | undefined, lessonId: string) {
   if (!lesson) return null;
   return { ...lesson, ...(await dynamicProgress(uid, lessonId, lesson.sections.length)), locked: false };
 }
+function parseCatalogIds(value: unknown, maximum: number): string[] | null {
+  if (value === undefined) return [];
+  if (typeof value !== "string" || value.length > maximum * 129) return null;
+  const ids = value.split(",").map((id) => id.trim());
+  if (ids.length > maximum || ids.some((id) => !/^[A-Za-z0-9_-]{1,128}$/.test(id))) return null;
+  return [...new Set(ids)];
+}
+
+async function getDocumentsByIds(collectionName: string, ids: readonly string[]): Promise<DocumentSnapshot[]> {
+  const snapshots: DocumentSnapshot[] = [];
+  for (let index = 0; index < ids.length; index += 100) {
+    const batch = ids.slice(index, index + 100);
+    if (!batch.length) continue;
+    snapshots.push(...await adminDb.getAll(...batch.map((id) => adminDb.collection(collectionName).doc(id))));
+  }
+  return snapshots;
+}
+
+type DynamicProgressProjection = {
+  progress: "not_started" | "in_progress" | "completed";
+  startedAtMs: number | null;
+  completedAtMs: number | null;
+  currentSlideIndex: number;
+};
+
+
 function defaultDynamicProgress(): DynamicProgressProjection {
   return { progress: "not_started", startedAtMs: null, completedAtMs: null, currentSlideIndex: 0 };
 }
@@ -126,6 +152,62 @@ function projectDynamicLessonSnapshot(snapshot: DocumentSnapshot, progress: Dyna
     ...progress,
     locked: false,
   };
+}
+
+
+async function startDynamicLesson(uid: string, lessonId: string) {
+  const lesson = await getDynamicLesson(lessonId);
+  if (!lesson) return null;
+  const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
+  const progress: Record<string, any> = await adminDb.runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref), current = snapshot.data() as Record<string, any> | undefined;
+    if (snapshot.exists) {
+      if (current?.uid !== uid || current?.lessonId !== lessonId || !["in_progress", "completed"].includes(String(current?.status))) throw Object.assign(new Error("Learning progress is inconsistent."), { status: 503, code: "LEARN_PROGRESS_INCONSISTENT" });
+      const next = {
+        ...current,
+        currentSlideIndex: clampSlideIndex(current.currentSlideIndex, lesson.sections.length),
+        contentVersion: lesson.contentVersion,
+        updatedAtMs: now,
+      };
+      tx.set(ref, next);
+      return next;
+    }
+    const next = { id: ref.id, uid, lessonId, status: "in_progress", startedAtMs: now, completedAtMs: null, currentSlideIndex: 0, contentVersion: lesson.contentVersion, updatedAtMs: now };
+    tx.create(ref, next); return next;
+  });
+  return { ...lesson, progress: progress.status, startedAtMs: progress.startedAtMs, completedAtMs: progress.completedAtMs, currentSlideIndex: progress.currentSlideIndex ?? 0, locked: false };
+}
+
+async function updateDynamicSlide(uid: string, lessonId: string, currentSlideIndex: number) {
+  const lesson = await getDynamicLesson(lessonId);
+  if (!lesson) return null;
+  if (currentSlideIndex < 0 || currentSlideIndex > lesson.sections.length) throw Object.assign(new Error("Choose a valid slide."), { status: 400, code: "INVALID_LEARNING_SLIDE" });
+  const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
+  const progress: Record<string, any> = await adminDb.runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref), current = snapshot.data();
+    if (!snapshot.exists || current?.uid !== uid || current?.lessonId !== lessonId || !["in_progress", "completed"].includes(String(current?.status))) throw Object.assign(new Error("Start this lesson before saving slide progress."), { status: 409, code: "LESSON_NOT_STARTED" });
+    const next = { ...current, currentSlideIndex, contentVersion: lesson.contentVersion, updatedAtMs: now }; tx.set(ref, next); return next;
+  });
+  return { ...lesson, progress: progress.status, startedAtMs: progress.startedAtMs, completedAtMs: progress.completedAtMs, currentSlideIndex: progress.currentSlideIndex, locked: false };
+}
+
+async function completeDynamicLesson(uid: string, lessonId: string) {
+  const lesson = await getDynamicLesson(lessonId);
+  if (!lesson) return null;
+  const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
+  const progress: Record<string, any> = await adminDb.runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref), current = snapshot.data();
+    if (!snapshot.exists || current?.uid !== uid || current?.lessonId !== lessonId || !["in_progress", "completed"].includes(String(current?.status))) throw Object.assign(new Error("Start this lesson before completing it."), { status: 409, code: "LESSON_NOT_STARTED" });
+    const next = { ...current, status: "completed", completedAtMs: current.completedAtMs ?? now, currentSlideIndex: lesson.sections.length, contentVersion: lesson.contentVersion, updatedAtMs: now }; tx.set(ref, next); return next;
+  });
+  return { ...lesson, progress: progress.status, startedAtMs: progress.startedAtMs, completedAtMs: progress.completedAtMs, currentSlideIndex: progress.currentSlideIndex, locked: false };
+}
+
+function projectLessonAccess(lesson: LearningLessonWithProgress, progress: readonly LearningLessonWithProgress[]) {
+  const previousLessonId = getPreviousLessonId(lesson.id);
+  const locked = Boolean(previousLessonId && progress.find((item) => item.id === previousLessonId)?.progress !== "completed");
+  if (!locked) return { ...lesson, locked: false };
+  return { ...lesson, locked: true, objective: "", sections: [], exercise: { prompt: "", deliverable: "" } };
 }
 
 learningRouter.get("/catalog", async (req, res, next) => {
