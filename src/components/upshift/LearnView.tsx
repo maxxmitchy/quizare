@@ -636,21 +636,28 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             );
           })()}
           {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (
-            <section aria-label="Your preparation progress" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:mt-6 sm:gap-4 sm:p-4">
+            <section id="learn-progress" aria-label="Your preparation progress" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:mt-6 sm:gap-4 sm:p-4">
               <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Lessons</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{pathwayStats.totalLessons}</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">in this pathway</p></div>
               <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Completed</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{pathwayStats.completedLessons}</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">lessons finished</p></div>
               <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Progress</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{pathwayStats.percentComplete}%</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">completed</p></div>
             </section>
           )}
+          {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (
+            <nav aria-label="Learning sections" className="mt-4 flex flex-wrap gap-2">
+              <a href="#learn-study" className="rounded-full border border-neutral-200 px-3.5 py-2 text-[11px] font-semibold text-[var(--quizare-brand-ink)] hover:bg-neutral-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5">Study</a>
+              <a href="#learn-practice" className="rounded-full border border-neutral-200 px-3.5 py-2 text-[11px] font-semibold text-[var(--quizare-brand-ink)] hover:bg-neutral-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5">Practice</a>
+              <a href="#learn-progress" className="rounded-full border border-neutral-200 px-3.5 py-2 text-[11px] font-semibold text-[var(--quizare-brand-ink)] hover:bg-neutral-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5">Progress</a>
+            </nav>
+          )}
           {currentUser && savedMistakes.length > 0 && (
-            <section className="mt-7" aria-label="Saved mistakes">
+            <section id="learn-progress-review" className="mt-7" aria-label="Saved mistakes">
               <div className="mb-3"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">REVISION LIST</p><h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Mistakes to revisit</h2><p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">Questions you missed in practice, saved with their explanations.</p></div>
               <button type="button" disabled={practiceBusy} onClick={() => void retrySavedMistakes()} className="mb-3 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-3.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"><RefreshCw className="h-3.5 w-3.5"/> Retry saved mistakes ({savedMistakes.length})</button>
               <div className="space-y-2">{savedMistakes.map((mistake) => <article key={mistake.id} className="rounded-xl border border-neutral-200 bg-white p-3.5 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-semibold text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{mistake.topicName}</p><p className="mt-1 text-xs font-semibold leading-5 text-[var(--quizare-brand-ink)] dark:text-white">{mistake.question.stem}</p><p className="mt-2 text-[11px] leading-5 text-neutral-600 dark:text-neutral-300">{mistake.explanation}</p></div><button type="button" onClick={() => void markMistakeReviewed(mistake.id)} className="shrink-0 rounded-lg border border-neutral-200 px-2.5 py-2 text-[10px] font-semibold text-neutral-600 dark:border-white/10 dark:text-neutral-300">Reviewed</button></div></article>)}</div>
             </section>
           )}
           {taxonomy.some((node) => node.level === "SUBJECT") && (
-            <section className="mt-7" aria-label="Practice and mock challenges">
+            <section id="learn-practice" className="mt-7 scroll-mt-24" aria-label="Practice and mock challenges">
               <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
                 <div><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">PRACTISE · IMPROVE</p><h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Test what you know</h2><p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">Independent practice from approved questions. Answers and explanations appear only after you submit.</p></div>
                 {practiceSummary && <div className="rounded-xl bg-[var(--quizare-learn-surface-soft)] px-3 py-2 text-right dark:bg-[var(--quizare-learn-surface-dark)]"><p className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">Practice accuracy</p><p className="text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{practiceSummary.summary.accuracyPercent}%</p><p className="text-[9px] text-neutral-500">{practiceSummary.summary.answered} answered</p></div>}
@@ -668,7 +675,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             </section>
           )}
           {taxonomy.some((node) => node.level === "SUBJECT") && (
-            <section className="mt-7" aria-label="Study topics">
+            <section id="learn-study" className="mt-7 scroll-mt-24" aria-label="Study topics">
               <div className="mb-3">
                 <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">STUDY TOPICS</p>
                 <h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Build your understanding.</h2>
