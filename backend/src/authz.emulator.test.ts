@@ -2415,12 +2415,12 @@ test("administrator member, transaction and audit directories are searchable and
     }),
   ]);
   const categoryFirst: SupertestResponse = await request(app).get("/v1/admin/categories/proposals")
-    .query({ q: suffix, status: "PENDING", limit: 1 }).set(auth(administrator));
+    .query({ q: "directory category", status: "PENDING", limit: 1 }).set(auth(administrator));
   assert.equal(categoryFirst.status, 200, JSON.stringify(categoryFirst.body));
   assert.equal(categoryFirst.body.proposals.length, 1);
   assert.ok(categoryFirst.body.nextCursor);
   const categorySecond: SupertestResponse = await request(app).get("/v1/admin/categories/proposals")
-    .query({ q: suffix, status: "PENDING", limit: 1, cursor: categoryFirst.body.nextCursor })
+    .query({ q: "directory category", status: "PENDING", limit: 1, cursor: categoryFirst.body.nextCursor })
     .set(auth(administrator));
   assert.equal(categorySecond.status, 200, JSON.stringify(categorySecond.body));
   assert.equal(categorySecond.body.proposals.length, 1);
