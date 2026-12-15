@@ -71,13 +71,13 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-neutral-200/80 bg-[#FAFAFB]/90 backdrop-blur-md dark:border-neutral-800/80 dark:bg-[#090A0D]/90">
+    <header className="sticky top-0 z-40 ui-nav-header border-b">
       <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-5 px-4 py-3.5 sm:px-6">
         {/* Zone 1: Single-element Brand wordmark */}
         <button
           type="button"
           onClick={() => handleNav('home')}
-          className="font-display text-lg font-bold tracking-tight text-neutral-950 dark:text-white whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
+          className="font-display text-lg font-bold tracking-tight ui-nav-wordmark whitespace-nowrap shrink-0 rounded"
         >
           {BRAND_CONFIG.appName}
         </button>
@@ -94,10 +94,11 @@ export const Navbar: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => handleNav(item.id)}
+                aria-current={isActive ? 'page' : undefined}
                 className={`whitespace-nowrap shrink-0 py-1 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded ${
                   isActive
-                    ? 'text-[#172D29] dark:text-white underline decoration-[#172D29] dark:decoration-[#F3B76B] decoration-2 underline-offset-8'
-                    : 'text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-white'
+                    ? 'ui-nav-link-active underline decoration-2 underline-offset-8'
+                    : 'ui-nav-link'
                 }`}
               >
                 {item.label}
@@ -111,7 +112,7 @@ export const Navbar: React.FC = () => {
           <button
             type="button"
             onClick={() => currentUser ? navigate('profile') : setAuthModalOpen(true)}
-            className="hidden xl:inline-flex items-center justify-center rounded-lg bg-neutral-950 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="hidden xl:inline-flex items-center justify-center ui-nav-primary-action rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
             {currentUser ? getShortDisplayName(currentUser.displayName) : 'Sign in'}
           </button>
@@ -120,7 +121,7 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={() => void signOutUser()}
-              className="hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-900"
+              className="hidden xl:inline-flex items-center gap-1.5 ui-nav-secondary-action rounded-lg border px-3 py-2 text-xs font-medium"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign out
@@ -133,7 +134,7 @@ export const Navbar: React.FC = () => {
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((o) => !o)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-200 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
+            className="ui-nav-menu-button inline-flex h-11 w-11 items-center justify-center rounded-lg border"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}<span className="hidden text-xs font-semibold xl:inline">Workspaces</span>
           </button>
@@ -141,7 +142,7 @@ export const Navbar: React.FC = () => {
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-neutral-200 bg-white px-4 py-3 dark:border-neutral-800 dark:bg-[#0F1116]">
+        <div className="ui-nav-menu-panel border-t px-4 py-3">
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1 xl:hidden">
             {primaryNavItems.map((item) => {
               const isActive = activeView === item.id || (item.id === 'discover' && activeView === 'quiz-details');
@@ -152,8 +153,8 @@ export const Navbar: React.FC = () => {
                   onClick={() => handleNav(item.id)}
                   className={`flex min-h-[44px] items-center rounded-lg px-3 text-sm font-medium text-left ${
                     isActive
-                      ? 'bg-neutral-100 text-neutral-950 dark:bg-neutral-800 dark:text-white'
-                      : 'text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-900'
+                      ? 'ui-nav-item-active'
+                      : 'ui-nav-item'
                   }`}
                 >
                   {item.label}
@@ -162,7 +163,7 @@ export const Navbar: React.FC = () => {
             })}
             {workspaceNavItems.length > 0 && (
               <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-                <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Create, manage and review</p>
+                <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.14em] ui-nav-meta">Create, manage and review</p>
                 {workspaceNavItems.map((item) => (
                   <button
                     key={item.id}
@@ -171,10 +172,10 @@ export const Navbar: React.FC = () => {
                     aria-label={item.label}
                     aria-describedby={item.description ? `mobile-workspace-${item.id}-description` : undefined}
                     aria-current={activeView === item.id ? 'page' : undefined}
-                    className={`flex min-h-[44px] w-full flex-col items-start justify-center rounded-lg px-3 py-1.5 text-left ${activeView === item.id ? 'bg-neutral-100 text-neutral-950 dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 hover:bg-neutral-50 dark:text-neutral-300 dark:hover:bg-neutral-900'}`}
+                    className={`flex min-h-[44px] w-full flex-col items-start justify-center rounded-lg px-3 py-1.5 text-left ${activeView === item.id ? 'ui-nav-item-active' : 'ui-nav-item'}`}
                   >
                     <span className="text-sm font-semibold">{item.label}</span>
-                    {item.description && <span id={`mobile-workspace-${item.id}-description`} className="text-[9px] leading-3 font-normal text-neutral-400">{item.description}</span>}
+                    {item.description && <span id={`mobile-workspace-${item.id}-description`} className="text-[9px] leading-3 font-normal ui-nav-meta">{item.description}</span>}
                   </button>
                 ))}
               </div>
@@ -186,7 +187,7 @@ export const Navbar: React.FC = () => {
                   setMobileOpen(false);
                   void signOutUser();
                 }}
-                className="mt-1 flex min-h-[44px] items-center gap-2 rounded-lg px-3 text-sm font-medium text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/30"
+                className="mt-1 flex min-h-[44px] items-center gap-2 rounded-lg px-3 text-sm font-medium ui-nav-danger"
               >
                 <LogOut className="h-4 w-4" />
                 Sign out
@@ -204,13 +205,13 @@ export const Navbar: React.FC = () => {
                   setAuthModalOpen(true);
                 }
               }}
-              className="mt-2 flex min-h-[44px] items-center justify-center rounded-lg bg-neutral-950 px-4 text-sm font-medium text-white dark:bg-white dark:text-neutral-950"
+              className="mt-2 flex min-h-[44px] items-center justify-center rounded-lg ui-nav-primary-action px-4 text-sm font-semibold"
             >
               {currentUser ? `Profile · ${currentUser.displayName}` : 'Sign in / Register'}
             </button>
           </nav>
           <div className="hidden xl:block">
-            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-neutral-400">Create, manage and review</p>
+            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] ui-nav-meta">Create, manage and review</p>
             {workspaceNavItems.length > 0 ? (
               <nav aria-label="Workspace navigation" className="grid gap-1 sm:grid-cols-2">
                 {workspaceNavItems.map((item) => {
@@ -223,7 +224,7 @@ export const Navbar: React.FC = () => {
                       aria-label={item.label}
                       aria-describedby={item.description ? `desktop-workspace-${item.id}-description` : undefined}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`flex min-h-14 flex-col items-start justify-center rounded-lg px-3 py-2 text-left transition-colors ${isActive ? 'bg-[#E8EEE8] text-[#172D29] dark:bg-white/10 dark:text-white' : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/5'}`}
+                      className={`flex min-h-14 flex-col items-start justify-center rounded-lg px-3 py-2 text-left transition-colors ${isActive ? 'ui-nav-item-active' : 'ui-nav-item'}`}
                     >
                       <span className="text-xs font-semibold">{item.label}</span>
                       {item.description && <span id={`desktop-workspace-${item.id}-description`} className="mt-0.5 text-[10px] font-normal opacity-70">{item.description}</span>}
@@ -231,7 +232,7 @@ export const Navbar: React.FC = () => {
                   );
                 })}
               </nav>
-            ) : <p className="px-3 py-2 text-xs text-neutral-500">No additional workspaces are assigned to this account.</p>}
+            ) : <p className="px-3 py-2 text-xs ui-nav-meta">No additional workspaces are assigned to this account.</p>}
           </div>
         </div>
       )}
