@@ -155,7 +155,8 @@ export const DiscoveryView: React.FC = () => {
     return !needle || `${quiz.title} ${quiz.description} ${quiz.categoryName} ${quiz.creatorName} ${quiz.tags.join(' ')}`.toLowerCase().includes(needle);
   }), [allPublicQuizzes, category, difficulty, status, search, now]);
 
-  const hasActiveFilters = Boolean(search.trim()) || category !== 'ALL' || difficulty !== 'ALL' || status !== 'ALL';
+  const activeFilterCount = [Boolean(search.trim()), category !== 'ALL', difficulty !== 'ALL', status !== 'ALL'].filter(Boolean).length;
+  const hasActiveFilters = activeFilterCount > 0;
   const visibleQuizzes = !hasActiveFilters && featured
     ? filteredQuizzes.filter((quiz) => quiz.id !== featured.id)
     : filteredQuizzes;
@@ -261,7 +262,7 @@ export const DiscoveryView: React.FC = () => {
             <div><h2 className="type-section-title">Explore knowledge challenges <span className="ml-1 align-middle text-xs font-semibold text-neutral-400">{visibleQuizzes.length.toLocaleString()}</span></h2><p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Explore a subject. Take part. Keep learning.</p></div>
             <div className="flex w-full gap-2 sm:max-w-[470px]">
               <label className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search challenges, subjects or topics" aria-label="Search challenges" className="h-11 w-full rounded-xl border border-neutral-200 bg-white pl-9 pr-3 text-xs placeholder:text-xs outline-none transition focus:border-[var(--quizare-accent-strong)] focus:ring-2 focus:ring-[var(--quizare-accent-ink)]/20 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]" /></label>
-              <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-label="Toggle advanced filters" className={'grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition ' + (filtersOpen ? 'border-[var(--quizare-brand-ink)] bg-[var(--quizare-brand-ink)] text-white dark:border-[var(--quizare-accent-ink)] dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'border-neutral-200 bg-white text-[var(--quizare-brand-ink)] dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] dark:text-white')}><Filter className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen} aria-label={activeFilterCount > 0 ? `Toggle advanced filters, ${activeFilterCount} active` : "Toggle advanced filters"} className={'relative grid h-11 w-11 shrink-0 place-items-center rounded-xl border transition ' + (filtersOpen ? 'border-[var(--quizare-brand-ink)] bg-[var(--quizare-brand-ink)] text-white dark:border-[var(--quizare-accent-ink)] dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'border-neutral-200 bg-white text-[var(--quizare-brand-ink)] dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] dark:text-white')}><Filter className="h-4 w-4" />{activeFilterCount > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--quizare-accent-ink)] px-1 text-[9px] font-bold text-[var(--quizare-brand-ink)]">{activeFilterCount}</span>}</button>
             </div>
           </div>
 
