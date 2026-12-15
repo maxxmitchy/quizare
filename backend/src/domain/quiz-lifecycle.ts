@@ -48,6 +48,7 @@ export interface CreateQuizInput {
   questions: QuizQuestionInput[];
   learningCourseIds?: string[];
   learningLessonIds?: string[];
+  learningTopicIds?: string[];
   submitImmediately?: boolean;
   challengeType?: "STANDARD" | "REWARD";
   rewardChallenge?: { amountMinor: number; currency: string; endsAtMs: number; winnerRule: "FIRST_PERFECT_SCORE" };
@@ -150,6 +151,10 @@ export function validateCreateQuizInput(raw: unknown, creatorId?: string): Valid
   if (!isInt(q.questionTimerSeconds, 5, 60)) return { ok: false, message: "Question timer must be between 5 and 60 seconds." };
   if (!isInt(q.entryFeeMinor, 0, 10_000_000)) return { ok: false, message: "Entry fee is outside platform limits." };
   if (!isText(q.currency, 3, 6) || !/^[A-Za-z]{3}$/.test(q.currency)) return { ok: false, message: "A valid three-letter currency code is required." };
+  if (q.learningTopicIds !== undefined && (!Array.isArray(q.learningTopicIds) || q.learningTopicIds.length > 30 ||
+      !q.learningTopicIds.every(validId) || new Set(q.learningTopicIds).size !== q.learningTopicIds.length)) {
+    return { ok: false, message: "Choose up to 30 unique, valid challenge topics." };
+  }
   if (q.challengeType !== undefined && q.challengeType !== "STANDARD" && q.challengeType !== "REWARD") return { ok: false, message: "Challenge type is invalid." };
   if (q.challengeType === "REWARD") {
     if (!isRecord(q.rewardChallenge) || !isInt(q.rewardChallenge.amountMinor, 1, 1_000_000_000_000)) return { ok: false, message: "Reward amount must be a positive whole number of minor currency units." };
@@ -247,7 +252,7 @@ export function createQuizDocument(input: CreateQuizInput, creator: { uid: strin
     questionTimerSeconds: input.questionTimerSeconds, entryFeeMinor: input.entryFeeMinor,
     currency: input.currency.toUpperCase(), questionCount: questions.length,
     registeredCount: 0, prizeSplit: input.prizeSplit, scoringConfig: input.scoringConfig,
-    tags: input.tags.map((tag) => tag.trim()), learningCourseIds: [...(input.learningCourseIds ?? [])], learningLessonIds: [...(input.learningLessonIds ?? [])], reviewerApproved: false,
+    tags: input.tags.map((tag) => tag.trim()), learningCourseIds: [...(input.learningCourseIds ?? [])], learningLessonIds: [...(input.learningLessonIds ?? [])], learningTopicIds: [...(input.learningTopicIds ?? [])], reviewerApproved: false,
     questionFlags: [], createdAtMs: now, updatedAtMs: now,
   };
   const inviteCode = input.visibility === "PRIVATE" ? randomBytes(9).toString("base64url").slice(0, 12).toUpperCase() : undefined;
