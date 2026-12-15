@@ -15,8 +15,6 @@ export const DashboardLearningOverview: React.FC<Props> = ({ registeredChallenge
   const { currentUser, navigate } = useQuizare();
   const courseIds = useMemo(() => [...new Set(registeredChallenges.flatMap((quiz) => quiz.learningCourseIds ?? []))].slice(0, 50), [registeredChallenges]);
   const lessonIds = useMemo(() => [...new Set(registeredChallenges.flatMap((quiz) => quiz.learningLessonIds ?? []))].slice(0, 100), [registeredChallenges]);
-  const topicIds = useMemo(() => [...new Set(registeredChallenges.flatMap((quiz) => quiz.learningTopicIds ?? []))].slice(0, 30), [registeredChallenges]);
-  const scopeKey = [courseIds.join(","), lessonIds.join(","), topicIds.join(",")].join("|");
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
   const [taxonomy, setTaxonomy] = useState<LearningTaxonomyNode[]>([]);
   const [resumeLesson, setResumeLesson] = useState<LearningLesson | null>(null);
@@ -27,7 +25,7 @@ export const DashboardLearningOverview: React.FC<Props> = ({ registeredChallenge
 
   useEffect(() => {
     let active = true;
-    if (!currentUser) {
+    if (!currentUser?.uid) {
       setCatalog(null); setTaxonomy([]); setResumeLesson(null); setPractice(null); setMistakes([]); setLoading(false); setError("");
       return () => { active = false; };
     }
@@ -54,7 +52,7 @@ export const DashboardLearningOverview: React.FC<Props> = ({ registeredChallenge
     void load().catch(() => { if (active) setError("Your learning overview could not be loaded."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [currentUser?.uid, scopeKey]);
+  }, [currentUser?.uid, courseIds, lessonIds]);
 
   const topicNames = useMemo(() => new Map(taxonomy.filter((node) => node.level === "TOPIC").map((node) => [node.id, node.name])), [taxonomy]);
 
