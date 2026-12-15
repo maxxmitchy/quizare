@@ -33,11 +33,25 @@ async function createActor(
 
 async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.goto('/');
-  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+  const isCompact = (page.viewportSize()?.width ?? 1440) < 1280;
+  if (isCompact) {
+    const menuButton = page.getByRole('button', { name: /navigation menu/ });
+    if (await menuButton.getAttribute('aria-expanded') !== 'true') await menuButton.click();
+    const navigation = page.getByRole('navigation', { name: 'Mobile navigation' });
+    const existingSignOut = navigation.getByRole('button', { name: 'Sign out', exact: true });
+    if (await existingSignOut.isVisible()) {
+      await existingSignOut.click();
+      await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeVisible();
+    }
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     await page.getByRole('navigation', { name: 'Mobile navigation' })
       .getByRole('button', { name: 'Sign in / Register' }).click();
   } else {
+    const existingSignOut = page.getByRole('button', { name: 'Sign out', exact: true });
+    if (await existingSignOut.isVisible()) {
+      await existingSignOut.click();
+      await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    }
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   }
   await page.getByLabel('Email Address').fill(actor.email);
@@ -57,7 +71,7 @@ async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Ra
     const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
     if (await openMenu.isVisible()) await openMenu.click();
     await page.getByRole('navigation', { name: 'Mobile navigation' })
-      .getByRole('button', { name: view === 'Create' ? 'Create a challenge' : view === 'Review' ? 'Review challenges' : view, exact: true }).click();
+      .getByRole('button', { name: view === 'Create' ? 'Create a challenge' : view === 'Review' ? 'Review challenges' : view === 'Rankings' ? 'Results' : view, exact: true }).click();
   } else {
     const isWorkspace = view === 'Create' || view === 'Review' || view === 'Admin & governance';
     if (isWorkspace) {
