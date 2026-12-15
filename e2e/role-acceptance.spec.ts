@@ -34,32 +34,39 @@ async function createActor(
 async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.goto('/');
   const isCompact = (page.viewportSize()?.width ?? 1440) < 1280;
+  const signOutButton = isCompact
+    ? page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Sign out', exact: true })
+    : page.getByRole('button', { name: 'Sign out', exact: true });
+  const signInButton = isCompact
+    ? page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'Sign in / Register', exact: true })
+    : page.getByRole('button', { name: 'Sign in', exact: true });
+
   if (isCompact) {
     const menuButton = page.getByRole('button', { name: /navigation menu/ });
     if (await menuButton.getAttribute('aria-expanded') !== 'true') await menuButton.click();
-    const navigation = page.getByRole('navigation', { name: 'Mobile navigation' });
-    const existingSignOut = navigation.getByRole('button', { name: 'Sign out', exact: true });
-    if (await existingSignOut.isVisible()) {
-      await existingSignOut.click();
-      await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeVisible();
-      await page.getByRole('button', { name: 'Open navigation menu' }).click();
-    }
-    // If no user is signed in, the menu is already open from the first click.
-    // Do not click the now-hidden "Open" control a second time.
-    await page.getByRole('navigation', { name: 'Mobile navigation' })
-      .getByRole('button', { name: 'Sign in / Register' }).click();
-  } else {
-    const existingSignOut = page.getByRole('button', { name: 'Sign out', exact: true });
-    if (await existingSignOut.isVisible()) {
-      await existingSignOut.click();
-      await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
-    }
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   }
+
+  // A fresh page can still be restoring Firebase Auth state. Wait until the
+  // UI exposes one definitive state before deciding whether to sign out.
+  await expect.poll(async () => (await signOutButton.isVisible()) || (await signInButton.isVisible()), {
+    timeout: 20_000,
+  }).toBe(true);
+
+  if (await signOutButton.isVisible()) {
+    await signOutButton.click();
+    if (isCompact) {
+      const openMenu = page.getByRole('button', { name: 'Open navigation menu' });
+      await expect(openMenu).toBeVisible();
+      await openMenu.click();
+    }
+    await expect(signInButton).toBeVisible({ timeout: 20_000 });
+  }
+
+  await signInButton.click();
   await page.getByLabel('Email Address').fill(actor.email);
   await page.getByLabel('Password').fill(actor.password);
   await page.getByRole('button', { name: 'Sign in with Email' }).click();
-  if ((page.viewportSize()?.width ?? 1440) < 1280) {
+  if (isCompact) {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     await expect(page.getByRole('navigation', { name: 'Mobile navigation' })
       .getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 20_000 });
