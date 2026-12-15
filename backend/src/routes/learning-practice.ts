@@ -138,6 +138,9 @@ learningPracticeRouter.post("/sessions/:sessionId/answers", async (req, res, nex
           correctOptionIds: [...item.correctOptionIds], explanation: item.explanation,
           status: "OPEN", createdAtMs: now, updatedAtMs: now,
         }, { merge: true });
+      } else if (typeof item.sourceMistakeId === "string") {
+        const sourceMistakeRef = adminDb.collection("learn_practice_mistakes").doc(item.sourceMistakeId);
+        tx.update(sourceMistakeRef, { status: "REVIEWED", reviewedAtMs: now, updatedAtMs: now });
       }
       tx.update(ref, {
         questions, answeredCount, correctCount,
