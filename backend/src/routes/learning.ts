@@ -318,7 +318,7 @@ learningRouter.get("/catalog", async (req, res, next) => {
       // Only published lesson links belong in the learner-facing pathway.
       const modules = (courseModulesById.get(doc.id) ?? []).map((module) => ({
         ...module,
-        lessonIds: module.lessonIds.filter((id) => publishedIds.has(id)),
+        lessonIds: [...new Set(module.lessonIds.filter((id) => publishedIds.has(id)))],
       }));
       // Count each currently published lesson once, even if referenced by
       // multiple modules.
