@@ -2311,6 +2311,44 @@ test("FairPlay appeals allow one post-disqualification appeal before finalizatio
 });
 
 
+test("eligible reviewer directory uses bounded cursor pages without duplicate members", async () => {
+  const participant = await createActor("reviewer_pages_participant");
+  const firstReviewer = await createActor("reviewer_pages_first", ["REVIEWER"]);
+  const secondReviewer = await createActor("reviewer_pages_second", ["REVIEWER"]);
+  const thirdReviewer = await createActor("reviewer_pages_third", ["REVIEWER"]);
+
+  const firstPage = await request(app).get("/v1/users/eligible").query({ limit: 1 }).set(auth(participant));
+  assert.equal(firstPage.status, 200, JSON.stringify(firstPage.body));
+  assert.equal(firstPage.body.users.length, 1);
+  assert.equal(typeof firstPage.body.nextCursor, "string");
+
+  const secondPage = await request(app).get("/v1/users/eligible")
+    .query({ limit: 1, cursor: firstPage.body.nextCursor }).set(auth(participant));
+  assert.equal(secondPage.status, 200, JSON.stringify(secondPage.body));
+  assert.equal(secondPage.body.users.length, 1);
+  assert.notEqual(secondPage.body.users[0].uid, firstPage.body.users[0].uid);
+
+  const seen = new Set([firstPage.body.users[0].uid, secondPage.body.users[0].uid]);
+  let cursor = secondPage.body.nextCursor as string | null;
+  for (let pageNumber = 0; cursor && pageNumber < 20; pageNumber += 1) {
+    const page = await request(app).get("/v1/users/eligible")
+      .query({ limit: 1, cursor }).set(auth(participant));
+    assert.equal(page.status, 200, JSON.stringify(page.body));
+    assert.equal(page.body.users.length, 1);
+    assert.equal(seen.has(page.body.users[0].uid), false, "cursor pagination must not repeat a reviewer");
+    seen.add(page.body.users[0].uid);
+    cursor = page.body.nextCursor;
+  }
+  assert.ok(seen.has(firstReviewer.uid));
+  assert.ok(seen.has(secondReviewer.uid));
+  assert.ok(seen.has(thirdReviewer.uid));
+
+  const invalidCursor = await request(app).get("/v1/users/eligible")
+    .query({ cursor: "not/a/cursor" }).set(auth(participant));
+  assert.equal(invalidCursor.status, 400);
+  assert.equal(invalidCursor.body.error.code, "INVALID_REVIEWER_CURSOR");
+});
+
 test("administrator member, transaction and audit directories are searchable and cursor-paginated", async () => {
   const administrator = await createActor("admin_directory_admin", ["ADMIN"]);
   const participant = await createActor("directory_member_a");
