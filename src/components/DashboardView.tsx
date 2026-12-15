@@ -99,7 +99,10 @@ export const DashboardView: React.FC = () => {
 
 
   const milestoneProgress = progression?.milestoneProgress ?? [];
-  const earnedMilestoneCount = milestoneProgress.filter((item) => item.earned).length;
+  const earnedMilestones = milestoneProgress.length > 0
+    ? milestoneProgress.filter((item) => item.earned)
+    : progression?.milestones ?? [];
+  const earnedMilestoneCount = earnedMilestones.length;
 
   const completedEntries = Object.entries(leaderboardsByQuiz)
     .map(([quizId, rows]) => {
@@ -262,7 +265,7 @@ export const DashboardView: React.FC = () => {
             <p role="status" className="text-xs text-neutral-500">Loading your verified results…</p>
           ) : verifiedResultsStatus === 'error' ? (
             <p role="status" className="text-xs text-[var(--color-warning)]">Your verified results are temporarily unavailable. Your saved results have not been changed.</p>
-          ) : completedEntries.length === 0 && (!progression?.enabled || progression.milestones.length === 0) ? (
+          ) : completedEntries.length === 0 && earnedMilestones.length === 0 ? (
             <p className="text-xs text-neutral-500">
               Your verified results and earned achievements will appear here.
             </p>
@@ -289,7 +292,7 @@ export const DashboardView: React.FC = () => {
                 </button>
               ))}
 
-              {progression?.enabled && progression.milestones.map((milestone) => (
+              {progression?.enabled && earnedMilestones.map((milestone) => (
                 <div key={milestone.id} className="flex items-center gap-2.5 text-xs ui-text-muted">
                   <Award className="h-4 w-4 text-[var(--color-accent)] shrink-0" />
                   <span><strong>{milestone.title ?? 'Earned milestone'}</strong>{milestone.description ? ` — ${milestone.description}` : ''}</span>
