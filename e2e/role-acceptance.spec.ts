@@ -381,7 +381,7 @@ test('creator and reviewer complete publishing while platform moderation remains
 
     const revokeReviewer = await request.patch(`/v1/admin/users/${reviewer.uid}/roles`, {
       headers: { Authorization: `Bearer ${masterAdminToken}` },
-      data: { roles: [] },
+      data: { roles: [], reason: 'Reviewer assignment is no longer required.' },
     });
     expect(revokeReviewer.status(), await revokeReviewer.text()).toBe(200);
     await reviewerSession.page.reload();
