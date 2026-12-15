@@ -460,15 +460,15 @@ export const AdminConsoleView: React.FC = () => {
       </header>
 
       {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
-      <nav className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900">
-        {tabs.map((item) => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`shrink-0 rounded-md px-3 py-2 text-xs font-medium ${tab === item.id ? 'bg-white text-neutral-950 shadow-xs dark:bg-neutral-800 dark:text-white' : 'text-neutral-600 dark:text-neutral-400'}`}>{item.label}</button>)}
+      <nav className="quizare-workspace-tabs flex max-w-full gap-1 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-sm">
+        {tabs.map((item) => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`shrink-0 rounded-md px-3 py-2 text-xs font-medium ${tab === item.id ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-600 hover:bg-[var(--color-surface-soft)] dark:text-neutral-400'}`}>{item.label}</button>)}
       </nav>
 
       {isAdmin && <section className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-        <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><span className="text-neutral-500">Question timer</span><p className="mt-1 font-semibold">{BRAND_CONFIG.platformRules.minQuestionTimerSeconds}–{BRAND_CONFIG.platformRules.maxQuestionTimerSeconds}s</p></div>
-        <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><span className="text-neutral-500">Registration cutoff</span><p className="mt-1 font-semibold">{BRAND_CONFIG.platformRules.registrationCutoffHoursBeforeStart}h</p></div>
-        <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><span className="text-neutral-500">Platform fee</span><p className="mt-1 font-semibold">{(BRAND_CONFIG.platformRules.defaultPlatformFeeBps / 100).toFixed(2)}%</p></div>
-        <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><span className="text-neutral-500">Payment mode</span><p className="mt-1 font-semibold text-amber-700 dark:text-amber-400">Sandbox</p></div>
+        <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><span className="text-neutral-500">Question timer</span><p className="mt-1 font-semibold">{BRAND_CONFIG.platformRules.minQuestionTimerSeconds}–{BRAND_CONFIG.platformRules.maxQuestionTimerSeconds}s</p></div>
+        <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><span className="text-neutral-500">Registration cutoff</span><p className="mt-1 font-semibold">{BRAND_CONFIG.platformRules.registrationCutoffHoursBeforeStart}h</p></div>
+        <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><span className="text-neutral-500">Platform fee</span><p className="mt-1 font-semibold">{(BRAND_CONFIG.platformRules.defaultPlatformFeeBps / 100).toFixed(2)}%</p></div>
+        <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><span className="text-neutral-500">Payment mode</span><p className="mt-1 font-semibold text-amber-700 dark:text-amber-400">Sandbox</p></div>
       </section>}
 
       {tab === 'homepage' && isAdmin && (() => {
@@ -535,10 +535,10 @@ export const AdminConsoleView: React.FC = () => {
           <button type="button" onClick={() => void refresh()} disabled={busy} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">{busy ? 'Refreshing…' : 'Refresh operations'}</button>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Confirmed winner queue</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardPayouts.length}</p></div>
-          <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Ready for payout</p><p className="mt-1 text-2xl font-semibold tabular-nums">{payoutReady.length}</p></div>
-          <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Ready for refund</p><p className="mt-1 text-2xl font-semibold tabular-nums">{refundReady.length}</p></div>
-          <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Needs attention</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardAttention.length}</p></div>
+          <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Confirmed winner queue</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardPayouts.length}</p></div>
+          <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Ready for payout</p><p className="mt-1 text-2xl font-semibold tabular-nums">{payoutReady.length}</p></div>
+          <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Ready for refund</p><p className="mt-1 text-2xl font-semibold tabular-nums">{refundReady.length}</p></div>
+          <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Needs attention</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardAttention.length}</p></div>
         </div>
         <div className="rounded-xl border border-[var(--quizare-accent-muted)]/50 bg-[var(--quizare-accent-ink)]/10 p-4 dark:border-[var(--quizare-accent-ink)]/20 dark:bg-[var(--quizare-accent-ink)]/5">
           <p className="text-xs font-semibold text-[var(--quizare-brand-ink)] dark:text-[var(--quizare-accent-ink)]">Operational guardrails</p>
@@ -571,9 +571,9 @@ export const AdminConsoleView: React.FC = () => {
         </div>
         {rewardReconciliation && <>
           <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Challenges scanned</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardReconciliation.scanned}</p></div>
-            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">With exceptions</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardReconciliation.issueCount}</p></div>
-            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">No detected mismatch</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardReconciliation.cleanCount}</p></div>
+            <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Challenges scanned</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardReconciliation.scanned}</p></div>
+            <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">With exceptions</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardReconciliation.issueCount}</p></div>
+            <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">No detected mismatch</p><p className="mt-1 text-2xl font-semibold tabular-nums">{rewardReconciliation.cleanCount}</p></div>
           </div>
           <div className="rounded-xl border border-neutral-200 bg-white p-4 text-xs dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">
             <p className="font-semibold text-neutral-900 dark:text-white">Expected reward obligations by currency · current page</p>
@@ -605,10 +605,10 @@ export const AdminConsoleView: React.FC = () => {
         </div>
         {campaignOversight && <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Campaigns scanned</p><p className="mt-1 text-2xl font-semibold tabular-nums">{campaignOversight.scanned}</p></div>
-            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Flagged for review</p><p className="mt-1 text-2xl font-semibold tabular-nums">{campaignOversight.flaggedCount}</p></div>
-            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">High severity</p><p className="mt-1 text-2xl font-semibold tabular-nums">{campaignOversight.highSeverityCount}</p></div>
-            <div className="rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">No signal detected</p><p className="mt-1 text-2xl font-semibold tabular-nums">{campaignOversight.cleanCount}</p></div>
+            <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Campaigns scanned</p><p className="mt-1 text-2xl font-semibold tabular-nums">{campaignOversight.scanned}</p></div>
+            <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">Flagged for review</p><p className="mt-1 text-2xl font-semibold tabular-nums">{campaignOversight.flaggedCount}</p></div>
+            <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">High severity</p><p className="mt-1 text-2xl font-semibold tabular-nums">{campaignOversight.highSeverityCount}</p></div>
+            <div className="quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] text-neutral-500">No signal detected</p><p className="mt-1 text-2xl font-semibold tabular-nums">{campaignOversight.cleanCount}</p></div>
           </div>
           <div className="rounded-xl border border-[var(--quizare-accent-muted)]/50 bg-[var(--quizare-accent-ink)]/10 p-4 dark:border-[var(--quizare-accent-ink)]/20 dark:bg-[var(--quizare-accent-ink)]/5">
             <p className="text-xs font-semibold text-[var(--quizare-brand-ink)] dark:text-[var(--quizare-accent-ink)]">How to interpret these signals</p>
@@ -705,7 +705,7 @@ export const AdminConsoleView: React.FC = () => {
       </section>}
 
       {tab === 'progression' && isAdmin && <section className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 quizare-stat-card rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">
           <div><p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">Progression processing</p><p className="mt-1 text-sm font-semibold text-neutral-950 dark:text-white">{progressionEnabled ? 'Enabled' : 'Disabled'}</p><p className="mt-1 text-xs text-neutral-500">Participation awards are created only from finalized, verified challenge results. Existing records are preserved when awards are disabled.</p></div>
           {progressionEnabled ? <button type="button" onClick={() => void turnOffProgression()} className="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-900 dark:text-red-300">Disable awards</button> : progressionActiveRulesetId ? <button type="button" onClick={() => void turnOnProgression()} className="rounded-lg border border-emerald-300 px-3 py-2 text-xs font-semibold text-emerald-700 dark:border-emerald-900 dark:text-emerald-300">Enable awards</button> : null}
         </div>
