@@ -295,6 +295,7 @@ export interface ApiModerationResult {
   moderatorRank?: number;
   moderatorDecisionNote?: string;
   appealNote?: string;
+  leaderboardEntry?: ApiLeaderboardEntry | null;
 }
 
 export interface ApiResultReviewWorkspace {
