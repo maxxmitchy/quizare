@@ -16,7 +16,7 @@ const app = createApp();
 const suffix = randomUUID().replace(/-/g, "").slice(0, 10);
 const createdUids: string[] = [];
 const createdCollections = [
-  "users", "role_assignments", "audit_logs", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_fingerprints", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods", "account_security_states", "account_security_operations",
+  "users", "role_assignments", "audit_logs", "transactions", "category_proposals", "categories", "question_bank", "question_taxonomy", "master_questions", "master_question_fingerprints", "master_question_imports", "progression_rulesets", "progression_config", "progression_accounts", "progression_ledger", "progression_milestones", "progression_processed_events", "progression_daily_totals", "progression_jobs", "assessment_periods", "account_security_states", "account_security_operations",
   "quizzes", "leaderboards", "result_finalization_jobs", "quiz_reviews", "quiz_moderation", "quiz_results", "quiz_registrations", "quiz_attempts", "fairplay_cases", "reward_challenge_claims", "reward_funding", "reward_funding_idempotency", "reward_payout_private", "reward_payouts", "reward_refunds", "reward_disputes",
 ];
 
@@ -2293,4 +2293,98 @@ test("FairPlay appeals allow one post-disqualification appeal before finalizatio
     .send({ reason: "I would like to appeal a cleared case." });
   assert.equal(ineligibleAppeal.status, 409);
   assert.equal(ineligibleAppeal.body.error.code, "APPEAL_CLOSED");
+});
+
+
+test("administrator member, transaction and audit directories are searchable and cursor-paginated", async () => {
+  const administrator = await createActor("admin_directory_admin", ["ADMIN"]);
+  const participant = await createActor("directory_member_a");
+  const secondParticipant = await createActor("directory_member_b");
+  const forbiddenUsers = await request(app).get("/v1/admin/users").set(auth(participant));
+  const forbiddenTransactions = await request(app).get("/v1/admin/transactions").set(auth(participant));
+  const forbiddenAudit = await request(app).get("/v1/admin/audit-history").set(auth(participant));
+  assert.deepEqual([forbiddenUsers.status, forbiddenTransactions.status, forbiddenAudit.status], [403, 403, 403]);
+
+  const memberFirst: SupertestResponse = await request(app).get("/v1/admin/users")
+    .query({ q: "directory_member_", limit: 1 }).set(auth(administrator));
+  assert.equal(memberFirst.status, 200, JSON.stringify(memberFirst.body));
+  assert.equal(memberFirst.body.users.length, 1);
+  assert.ok(memberFirst.body.nextCursor);
+  const memberSecond: SupertestResponse = await request(app).get("/v1/admin/users")
+    .query({ q: "directory_member_", limit: 1, cursor: memberFirst.body.nextCursor })
+    .set(auth(administrator));
+  assert.equal(memberSecond.status, 200, JSON.stringify(memberSecond.body));
+  assert.equal(memberSecond.body.users.length, 1);
+  assert.equal(memberSecond.body.nextCursor, null);
+  assert.deepEqual(
+    new Set([memberFirst.body.users[0].uid, memberSecond.body.users[0].uid]),
+    new Set([participant.uid, secondParticipant.uid]),
+  );
+  const invalidMemberCursor = await request(app).get("/v1/admin/users")
+    .query({ cursor: "invalid/cursor" }).set(auth(administrator));
+  assert.equal(invalidMemberCursor.status, 400);
+  assert.equal(invalidMemberCursor.body.error.code, "INVALID_ADMIN_CURSOR");
+
+  const quizId = `directory_tx_${suffix}`;
+  const txCollection = adminDb.collection("transactions");
+  await Promise.all([
+    txCollection.doc(`directory_tx_a_${suffix}`).set({
+      quizId, userId: participant.uid, provider: "SANDBOX", status: "PENDING",
+      reference: `directory_tx_reference_a_${suffix}`, amountMinor: 1200, currency: "NGN",
+      createdAt: new Date(Date.now() + 1),
+    }),
+    txCollection.doc(`directory_tx_b_${suffix}`).set({
+      quizId, userId: secondParticipant.uid, provider: "SANDBOX", status: "VERIFIED",
+      reference: `directory_tx_reference_b_${suffix}`, amountMinor: 2400, currency: "NGN",
+      createdAt: new Date(Date.now() + 2),
+    }),
+  ]);
+  const transactionFirst: SupertestResponse = await request(app).get("/v1/admin/transactions")
+    .query({ q: `directory_tx_${suffix}`, limit: 1 }).set(auth(administrator));
+  assert.equal(transactionFirst.status, 200, JSON.stringify(transactionFirst.body));
+  assert.equal(transactionFirst.body.transactions.length, 1);
+  assert.ok(transactionFirst.body.nextCursor);
+  const transactionSecond: SupertestResponse = await request(app).get("/v1/admin/transactions")
+    .query({ q: `directory_tx_${suffix}`, limit: 1, cursor: transactionFirst.body.nextCursor })
+    .set(auth(administrator));
+  assert.equal(transactionSecond.status, 200, JSON.stringify(transactionSecond.body));
+  assert.equal(transactionSecond.body.transactions.length, 1);
+  assert.equal(transactionSecond.body.nextCursor, null);
+  assert.notEqual(transactionFirst.body.transactions[0].id, transactionSecond.body.transactions[0].id);
+  const filteredTransactions = await request(app).get("/v1/admin/transactions")
+    .query({ q: `directory_tx_${suffix}`, status: "VERIFIED" }).set(auth(administrator));
+  assert.equal(filteredTransactions.status, 200);
+  assert.equal(filteredTransactions.body.transactions.length, 1);
+  assert.equal(filteredTransactions.body.transactions[0].status, "VERIFIED");
+
+  const auditCollection = adminDb.collection("audit_logs");
+  await Promise.all([
+    auditCollection.doc(`directory_audit_a_${suffix}`).set({
+      actorId: administrator.uid, actorName: "Directory administrator",
+      action: "DIRECTORY_AUDIT_ACTION", targetId: quizId,
+      summary: `Directory audit search fixture A ${suffix}`, createdAt: new Date(Date.now() + 3),
+    }),
+    auditCollection.doc(`directory_audit_b_${suffix}`).set({
+      actorId: administrator.uid, actorName: "Directory administrator",
+      action: "DIRECTORY_AUDIT_ACTION", targetId: quizId,
+      summary: `Directory audit search fixture B ${suffix}`, createdAt: new Date(Date.now() + 4),
+    }),
+  ]);
+  const auditFirst: SupertestResponse = await request(app).get("/v1/admin/audit-history")
+    .query({ q: `directory audit search fixture ${suffix}`, action: "directory_audit", limit: 1 })
+    .set(auth(administrator));
+  assert.equal(auditFirst.status, 200, JSON.stringify(auditFirst.body));
+  assert.equal(auditFirst.body.entries.length, 1);
+  assert.ok(auditFirst.body.nextCursor);
+  const auditSecond: SupertestResponse = await request(app).get("/v1/admin/audit-history")
+    .query({ q: `directory audit search fixture ${suffix}`, action: "directory_audit", limit: 1, cursor: auditFirst.body.nextCursor })
+    .set(auth(administrator));
+  assert.equal(auditSecond.status, 200, JSON.stringify(auditSecond.body));
+  assert.equal(auditSecond.body.entries.length, 1);
+  assert.equal(auditSecond.body.nextCursor, null);
+  assert.notEqual(auditFirst.body.entries[0].id, auditSecond.body.entries[0].id);
+  const filteredAudit = await request(app).get("/v1/admin/audit-history")
+    .query({ actorId: administrator.uid, targetId: quizId, limit: 10 }).set(auth(administrator));
+  assert.equal(filteredAudit.status, 200);
+  assert.ok(filteredAudit.body.entries.some((entry: { id: string }) => entry.id === `directory_audit_a_${suffix}`));
 });
