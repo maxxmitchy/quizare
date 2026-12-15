@@ -57,17 +57,19 @@ adminRouter.get("/users", async (req, res, next) => {
     let query = adminDb.collection("users").orderBy(FieldPath.documentId()).limit(scanLimit);
     if (cursor) query = query.startAfter(cursor);
     const snapshot = await query.get();
+    const docs = snapshot.docs.slice(0, scanLimit);
+    const hasMoreDocs = snapshot.size > scanLimit;
     const authUsers = new Map<string, import("firebase-admin/auth").UserRecord>();
-    for (let offset = 0; offset < snapshot.docs.length; offset += 100) {
-      const chunk = snapshot.docs.slice(offset, offset + 100);
+    for (let offset = 0; offset < docs.length; offset += 100) {
+      const chunk = docs.slice(offset, offset + 100);
       const result = await adminAuth.getUsers(chunk.map((doc) => ({ uid: doc.id })));
       for (const account of result.users) authUsers.set(account.uid, account);
     }
-    const assignmentSnapshots = snapshot.docs.length
-      ? await adminDb.getAll(...snapshot.docs.map((doc) => adminDb.collection("role_assignments").doc(doc.id)))
+    const assignmentSnapshots = docs.length
+      ? await adminDb.getAll(...docs.map((doc) => adminDb.collection("role_assignments").doc(doc.id)))
       : [];
     const assignments = new Map(assignmentSnapshots.map((item) => [item.id, item.data()]));
-    const candidates = snapshot.docs.map((doc) => {
+    const candidates = docs.map((doc) => {
       const data = doc.data();
       const account = authUsers.get(doc.id) ?? null;
       const assignment = assignments.get(doc.id);
@@ -83,8 +85,8 @@ adminRouter.get("/users", async (req, res, next) => {
     const hasExtraMatch = candidates.length > pageSize;
     const nextCursor = hasExtraMatch
       ? users[users.length - 1]?.uid ?? null
-      : snapshot.size === scanLimit ? snapshot.docs[snapshot.docs.length - 1]?.id ?? null : null;
-    return res.json({ users, scanned: snapshot.size, nextCursor, scope: "CURRENT_PAGE_ONLY" });
+      : docs.length === scanLimit && hasMoreDocs ? docs[docs.length - 1]?.id ?? null : null;
+    return res.json({ users, scanned: docs.length, nextCursor, scope: "CURRENT_PAGE_ONLY" });
   } catch (error) { next(error); }
 });
 
@@ -105,7 +107,9 @@ adminRouter.get("/transactions", async (req, res, next) => {
       query = query.startAfter(cursorSnapshot);
     }
     const snapshot = await query.get();
-    const candidates = snapshot.docs.map((doc) => {
+    const docs = snapshot.docs.slice(0, scanLimit);
+    const hasMoreDocs = snapshot.size > scanLimit;
+    const candidates = docs.map((doc) => {
       const data = doc.data();
       return {
         id: doc.id, quizId: String(data.quizId ?? ""), userId: String(data.userId ?? ""),
@@ -122,13 +126,13 @@ adminRouter.get("/transactions", async (req, res, next) => {
     const visible = candidates.slice(0, pageSize);
     const hasExtraMatch = candidates.length > pageSize;
     const lastVisible = visible[visible.length - 1];
-    const lastScanned = snapshot.docs[snapshot.docs.length - 1];
+    const lastScanned = docs[docs.length - 1];
     const cursorDoc = hasExtraMatch && lastVisible
-      ? snapshot.docs.find((doc) => doc.id === lastVisible.id)
-      : snapshot.size === scanLimit ? lastScanned : undefined;
+      ? docs.find((doc) => doc.id === lastVisible.id)
+      : docs.length === scanLimit && hasMoreDocs ? lastScanned : undefined;
     return res.json({
       transactions: visible.map(({ _createdAt, ...item }) => item),
-      scanned: snapshot.size, nextCursor: cursorDoc?.id ?? null,
+      scanned: docs.length, nextCursor: cursorDoc?.id ?? null,
       scope: "CURRENT_PAGE_ONLY",
     });
   } catch (error) { next(error); }
@@ -152,7 +156,9 @@ adminRouter.get("/audit-history", async (req, res, next) => {
       query = query.startAfter(cursorSnapshot);
     }
     const snapshot = await query.get();
-    const candidates = snapshot.docs.map((doc) => {
+    const docs = snapshot.docs.slice(0, scanLimit);
+    const hasMoreDocs = snapshot.size > scanLimit;
+    const candidates = docs.map((doc) => {
       const data = doc.data();
       return {
         id: doc.id, actorId: String(data.actorId ?? ""), actorName: String(data.actorName ?? "QUIZARE member"),
@@ -167,12 +173,12 @@ adminRouter.get("/audit-history", async (req, res, next) => {
     const visible = candidates.slice(0, pageSize);
     const hasExtraMatch = candidates.length > pageSize;
     const lastVisible = visible[visible.length - 1];
-    const lastScanned = snapshot.docs[snapshot.docs.length - 1];
+    const lastScanned = docs[docs.length - 1];
     const cursorDoc = hasExtraMatch && lastVisible
-      ? snapshot.docs.find((doc) => doc.id === lastVisible.id)
-      : snapshot.size === scanLimit ? lastScanned : undefined;
+      ? docs.find((doc) => doc.id === lastVisible.id)
+      : docs.length === scanLimit && hasMoreDocs ? lastScanned : undefined;
     return res.json({
-      entries: visible, scanned: snapshot.size, nextCursor: cursorDoc?.id ?? null,
+      entries: visible, scanned: docs.length, nextCursor: cursorDoc?.id ?? null,
       scope: "CURRENT_PAGE_ONLY",
     });
   } catch (error) { next(error); }
@@ -439,7 +445,9 @@ adminRouter.get("/categories/proposals", async (req, res, next) => {
     let query = adminDb.collection("category_proposals").orderBy(FieldPath.documentId()).limit(scanLimit);
     if (cursor) query = query.startAfter(cursor);
     const snapshot = await query.get();
-    const candidates = snapshot.docs.map((doc) => {
+    const docs = snapshot.docs.slice(0, scanLimit);
+    const hasMoreDocs = snapshot.size > scanLimit;
+    const candidates = docs.map((doc) => {
       const data = doc.data();
       return {
         ...data, id: doc.id,
@@ -454,8 +462,8 @@ adminRouter.get("/categories/proposals", async (req, res, next) => {
     const hasExtraMatch = candidates.length > pageSize;
     const nextCursor = hasExtraMatch
       ? proposals[proposals.length - 1]?.id ?? null
-      : snapshot.size === scanLimit ? snapshot.docs[snapshot.docs.length - 1]?.id ?? null : null;
-    return res.json({ proposals, scanned: snapshot.size, nextCursor, scope: "CURRENT_PAGE_ONLY" });
+      : docs.length === scanLimit && hasMoreDocs ? docs[docs.length - 1]?.id ?? null : null;
+    return res.json({ proposals, scanned: docs.length, nextCursor, scope: "CURRENT_PAGE_ONLY" });
   } catch (error) { next(error); }
 });
 
