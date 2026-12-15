@@ -292,7 +292,7 @@ export class MasterQuestionStore {
 
   /** Batch-fetches immutable versions and their separate protected answer keys. */
   async getVersionsAndProtectedAnswerKeys(
-    requests: readonly Array<{ questionId: string; version: number }>,
+    requests: ReadonlyArray<{ questionId: string; version: number }>,
   ): Promise<Array<{ version: CanonicalQuestionVersion | null; answerKey: ProtectedCanonicalAnswerKey | null }>> {
     const refs = requests.flatMap(({ questionId, version }) => {
       const questionRef = this.db.collection("master_questions").doc(questionId);
