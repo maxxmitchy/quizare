@@ -42,6 +42,7 @@ export interface PublishMasterQuestionInput {
   questionId: string;
   expectedVersion: number;
   actorId: string;
+  reason: string;
 }
 
 /**
@@ -53,7 +54,8 @@ export class MasterQuestionWorkflowStore {
 
   async submitForReview(input: SubmitMasterQuestionInput): Promise<CanonicalQuestionRecord> {
     if (!validId(input.questionId) || !validId(input.actorId) ||
-        !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1) {
+        !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 1 ||
+        typeof input.reason !== "string" || input.reason.trim().length < 8 || input.reason.trim().length > 800) {
       throw new MasterQuestionWorkflowError("A valid question, actor and expected version are required.", "INVALID_SUBMISSION", 400);
     }
     const now = this.now();
@@ -70,6 +72,7 @@ export class MasterQuestionWorkflowStore {
       ]);
       if (!questionSnapshot.exists) throw new MasterQuestionWorkflowError("The question does not exist.", "QUESTION_NOT_FOUND", 404);
       const current = questionSnapshot.data() as CanonicalQuestionRecord;
+      if (current.publicationState === "PUBLISHED" && current.publishedVersion === input.expectedVersion) return current;
       if (current.version !== input.expectedVersion) {
         throw new MasterQuestionWorkflowError("The question changed. Reload it before submitting for review.", "QUESTION_VERSION_CONFLICT", 409);
       }
@@ -244,7 +247,7 @@ export class MasterQuestionWorkflowStore {
       tx.create(auditRef, {
         actorId: input.actorId, action: "MASTER_QUESTION_PUBLISHED",
         targetId: input.questionId,
-        summary: `Published canonical question version ${input.expectedVersion}.`,
+        summary: `Published canonical question version ${input.expectedVersion}. Reason: ${input.reason.trim()}`,
         createdAt: FieldValue.serverTimestamp(),
       });
       return published;
