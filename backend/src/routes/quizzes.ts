@@ -14,6 +14,7 @@ import { MasterQuestionStore } from "../repositories/master-question-store.js";
 import { canCreateOrActivateRewardChallenges } from "../domain/reward-challenges.js";
 import { isLearningLessonId } from "../domain/learning.js";
 import { getPublishedCourse } from "../domain/curriculum.js";
+import { readInBatches } from "../domain/firestore-queries.js";
 
 export const quizzesRouter = Router();
 quizzesRouter.use(requireAuth, requireVerifiedEmail);
@@ -49,18 +50,39 @@ async function mapWithConcurrency<T, R>(items: readonly T[], concurrency: number
 const masterQuestionStore = new MasterQuestionStore(adminDb);
 
 async function validatePublishedLearnReferences(courseIds: string[], lessonIds: string[]): Promise<string | null> {
-  const [courses, lessons] = await Promise.all([
-    Promise.all(courseIds.map(async (id) => {
-      const doc = await adminDb.collection("learn_courses").doc(id).get();
-      if (doc.exists) {
-        const data = doc.data()!;
-        return { valid: data.status === "PUBLISHED", lessonIds: (data.modules ?? []).flatMap((module: { lessonIds?: string[] }) => Array.isArray(module.lessonIds) ? module.lessonIds : []) as string[] };
-      }
-      const legacy = getPublishedCourse(id);
-      return { valid: Boolean(legacy), lessonIds: legacy?.modules.flatMap((module) => module.lessonIds) ?? [] };
-    })),
-    Promise.all(lessonIds.map(async (id) => { const doc = await adminDb.collection("learn_lessons").doc(id).get(); return doc.exists ? doc.data()?.status === "PUBLISHED" : isLearningLessonId(id); })),
+  const [courseSnapshots, lessonSnapshots] = await Promise.all([
+    readInBatches(
+      courseIds.map((id) => adminDb.collection("learn_courses").doc(id)),
+      (refs) => adminDb.getAll(...refs),
+      100,
+    ),
+    readInBatches(
+      lessonIds.map((id) => adminDb.collection("learn_lessons").doc(id)),
+      (refs) => adminDb.getAll(...refs),
+      100,
+    ),
   ]);
+
+  const courses = courseSnapshots.map((snapshot, index) => {
+    if (snapshot.exists) {
+      const data = snapshot.data()!;
+      return {
+        valid: data.status === "PUBLISHED",
+        lessonIds: (data.modules ?? []).flatMap((module: { lessonIds?: string[] }) =>
+          Array.isArray(module.lessonIds) ? module.lessonIds : [],
+        ) as string[],
+      };
+    }
+    const legacy = getPublishedCourse(courseIds[index]!);
+    return {
+      valid: Boolean(legacy),
+      lessonIds: legacy?.modules.flatMap((module) => module.lessonIds) ?? [],
+    };
+  });
+  const lessons = lessonSnapshots.map((snapshot, index) =>
+    snapshot.exists ? snapshot.data()?.status === "PUBLISHED" : isLearningLessonId(lessonIds[index]!),
+  );
+
   if (courses.some((course) => !course.valid)) return "Course links must reference published courses.";
   if (lessons.some((valid) => !valid)) return "Lesson links must reference published lessons.";
   const includedLessonIds = new Set(courses.flatMap((course) => course.lessonIds));
