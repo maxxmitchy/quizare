@@ -571,3 +571,8 @@ All values are derived from already-loaded trusted workspace data. No authority 
 - Player Profile: introduced a labelled Performance snapshot grouping for average score, answer accuracy and personal best. The shared scope note clarifies that these metrics use the latest 100 verified finishes; the cards now explain each measure without repeating that scope.
 
 These changes are presentation and information-hierarchy only. Challenge registration, eligibility, reviewer approval, tie-break calculation, result retrieval, score aggregation, payout verification and profile update behavior are unchanged. Existing typography roles and scales remain untouched. Phase 10 remains open pending screenshot review and responsive/accessibility acceptance.
+
+
+### Phase 10 redesign continuation — discovery filter clarity
+
+Discovery now displays the active search, discipline, difficulty and status filters as individually removable chips above the result list, with a single clear-all action. This makes the current result scope visible even when the advanced filter panel is collapsed and avoids forcing members to reopen the panel to undo one choice. The chips derive directly from existing filter state and approved category metadata; query debounce, URL category synchronization, pagination, visibility rules and result filtering are unchanged. Phase 10 remains open pending visual and responsive acceptance.
