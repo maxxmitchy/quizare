@@ -235,6 +235,39 @@ learningRouter.get("/taxonomy", async (_req, res, next) => {
   }
 });
 
+learningRouter.get("/dashboard", requireAuth, async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const [dynamicProgress, legacyProgress] = await Promise.all([
+      adminDb.collection("learn_content_progress").where("uid", "==", uid)
+        .where("status", "==", "in_progress").orderBy("startedAtMs", "desc").limit(1).get(),
+      adminDb.collection("upshift_learning_progress").where("uid", "==", uid)
+        .where("status", "==", "in_progress").orderBy("startedAtMs", "desc").limit(1).get(),
+    ]);
+    const candidates = [...dynamicProgress.docs, ...legacyProgress.docs]
+      .filter((doc) => doc.data().uid === uid && typeof doc.data().lessonId === "string" &&
+        Number.isSafeInteger(doc.data().startedAtMs))
+      .sort((a, b) => Number(b.data().startedAtMs) - Number(a.data().startedAtMs));
+    const latest = candidates[0];
+    if (!latest) return res.status(200).json({ lesson: null });
+    const progress = latest.data();
+    const lessonId = String(progress.lessonId);
+    const dynamicLesson = await getDynamicLesson(lessonId);
+    if (dynamicLesson) {
+      return res.status(200).json({ lesson: {
+        ...dynamicLesson, progress: "in_progress", startedAtMs: Number(progress.startedAtMs),
+        completedAtMs: null, currentSlideIndex: clampSlideIndex(progress.currentSlideIndex, dynamicLesson.sections.length),
+      } });
+    }
+    const legacyLesson = getLearningLesson(lessonId);
+    if (!legacyLesson) return res.status(200).json({ lesson: null });
+    return res.status(200).json({ lesson: {
+      ...legacyLesson, progress: "in_progress", startedAtMs: Number(progress.startedAtMs),
+      completedAtMs: null, currentSlideIndex: clampSlideIndex(progress.currentSlideIndex, legacyLesson.sections.length),
+    } });
+  } catch (error) { return next(error); }
+});
+
 learningRouter.get("/catalog", async (req, res, next) => {
   try {
     const courseIds = parseCatalogIds(req.query.courseIds, 50);
