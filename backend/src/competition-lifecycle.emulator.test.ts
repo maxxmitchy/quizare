@@ -21,6 +21,7 @@ let secondAttemptId = "";
 let thirdAttemptId = "";
 let categoryId = "";
 const scaleQuizIds: string[] = [];
+const notificationBodies: string[] = [];
 
 type Actor = { uid: string; email: string; password: string; token: string };
 
@@ -93,7 +94,13 @@ async function cleanup(): Promise<void> {
       await Promise.all(audit.docs.map((doc) => doc.ref.delete()));
     }
   }
+  for (const body of notificationBodies) await removeQuery("notifications", "body", body);
   for (const scaledQuizId of scaleQuizIds) {
+    const quizRef = adminDb.collection("quizzes").doc(scaledQuizId);
+    for (const subcollection of ["questions", "answer_keys"]) {
+      const children = await quizRef.collection(subcollection).get();
+      for (const child of children.docs) await child.ref.delete();
+    }
     for (const parentCollection of ["leaderboards", "result_finalization_jobs"]) {
       const parentRef = adminDb.collection(parentCollection).doc(scaledQuizId);
       const entries = await parentRef.collection("entries").get();
@@ -104,7 +111,7 @@ async function cleanup(): Promise<void> {
       }
       await parentRef.delete().catch(() => {});
     }
-    for (const collectionName of ["quiz_attempts", "quiz_results", "prize_allocations"]) {
+    for (const collectionName of ["quiz_attempts", "quiz_results", "quiz_registrations", "prize_allocations"]) {
       await removeQuery(collectionName, "quizId", scaledQuizId);
     }
     const rewardClaimRef = adminDb.collection("reward_challenge_claims").doc(scaledQuizId);
@@ -130,6 +137,68 @@ async function cleanup(): Promise<void> {
 }
 
 after(async () => { await cleanup(); });
+
+test("question revision notifications page registrations and deduplicate the reviewer", async () => {
+  const creator = await createActor("revision_notify_creator");
+  const reviewer = await createActor("revision_notify_reviewer", ["REVIEWER"]);
+  const quizIdForNotifications = `revision_notify_${suffix}`;
+  scaleQuizIds.push(quizIdForNotifications);
+  const title = `Revision notification pagination ${suffix}`;
+  const quizRef = adminDb.collection("quizzes").doc(quizIdForNotifications);
+  const startTimeMs = Date.now() + 72 * 60 * 60 * 1000;
+  await quizRef.set({
+    id: quizIdForNotifications,
+    title,
+    creatorId: creator.uid,
+    reviewerId: reviewer.uid,
+    status: "APPROVED",
+    questionSetRevision: 1,
+    questionDocumentIds: ["question-one"],
+    questionCount: 1,
+    questionTimerSeconds: 10,
+    startTimeMs,
+    durationSeconds: 11,
+    endTimeMs: startTimeMs + 11_000,
+  });
+  await quizRef.collection("questions").doc("question-one").set({
+    id: "question-one", orderIndex: 0,
+  });
+
+  const registrations = Array.from({ length: 401 }, (_, index) => ({
+    id: `reg_${quizIdForNotifications}_${index}`,
+    quizId: quizIdForNotifications,
+    userId: index === 0 ? reviewer.uid : `notification_member_${suffix}_${index}`,
+  }));
+  for (let offset = 0; offset < registrations.length; offset += 400) {
+    const batch = adminDb.batch();
+    for (const registration of registrations.slice(offset, offset + 400)) {
+      batch.set(adminDb.collection("quiz_registrations").doc(registration.id), registration);
+    }
+    await batch.commit();
+  }
+
+  const reviewMessage = `A new question-set revision for “${title}” is ready. Fresh independent review is required before registration can reopen.`;
+  const participantMessage = `The host updated the question set for “${title}”. Your registration remains active while the revised questions go through independent review.`;
+  notificationBodies.push(reviewMessage, participantMessage);
+
+  const response = await request(app).patch(`/v1/quizzes/${quizIdForNotifications}/question-changes`)
+    .set(auth(creator)).send({
+      expectedRevision: 1,
+      questionChanges: [],
+      questionTimerSeconds: 12,
+    });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.equal(response.body.resubmittedForReview, true);
+
+  const [reviewerNotifications, participantNotifications] = await Promise.all([
+    adminDb.collection("notifications").where("body", "==", reviewMessage).get(),
+    adminDb.collection("notifications").where("body", "==", participantMessage).get(),
+  ]);
+  assert.equal(reviewerNotifications.size, 1);
+  assert.equal(participantNotifications.size, 400);
+  assert.equal(new Set(participantNotifications.docs.map((doc) => doc.data().userId)).size, 400);
+  assert.equal(participantNotifications.docs.some((doc) => doc.data().userId === reviewer.uid), false);
+});
 
 test("complete free competition lifecycle is trusted, role-separated and publishes verified results", async () => {
   const creator = await createActor("lifecycle_creator");
