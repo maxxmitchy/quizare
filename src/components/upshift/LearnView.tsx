@@ -238,7 +238,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   };
 
   useEffect(() => {
-    if (screen !== "practice" || practiceMode !== "MOCK" || !practiceSession || mockSecondsRemaining !== 0) return;
+    if (screen !== "practice" || practiceMode !== "MOCK" || !practiceSession?.expiresAtMs || Date.now() < practiceSession.expiresAtMs) return;
     setError("Time is up. Your mock challenge has expired.");
     setPracticeSession(null);
     setScreen("library");
