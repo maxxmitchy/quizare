@@ -2,9 +2,9 @@
 
 ## Current implementation boundary
 
-This phase adds provider-neutral financial state transitions and a server-side provider contract. It does **not** move money.
+The repository now has mounted trusted Reward Challenge routes for sandbox funding checkout/verification, winner beneficiary submission and verification, payout release/requery, refund request/independent confirmation, administrator queues and financial reconciliation. These routes use the concrete `TransactPaySandboxClient` and remain gated to the explicitly enabled sandbox mode. They do **not** authorize live money movement.
 
-The repository currently has no mounted payment route or production Paystack/Flutterwave adapter. Paid standard registration is explicitly rejected by the trusted API, and the administrator console still identifies payment mode as Sandbox. Those controls must remain in place.
+There is no production Paystack/Flutterwave adapter and no authenticated provider-webhook route that can mutate financial state. Paid standard registration remains explicitly rejected by the trusted API. Production reward flags and live-money guards must remain disabled until the separate release gate is approved.
 
 The existing `transactions`, `prize_allocations`, and `payouts` collections belong to the existing entry-fee / standard competition workflow. Reward Challenge funding and the single-winner payout must not be inferred from those records or silently mixed into the standard top-three prize-pool finalizer.
 
@@ -19,7 +19,7 @@ The existing `transactions`, `prize_allocations`, and `payouts` collections belo
 7. Payout initiation uses a stable idempotency key. A timeout or unknown provider outcome enters `RECONCILIATION_REQUIRED`; it must never trigger a blind second transfer.
 8. A provider reversal after settlement is recorded as `REVERSED`, not hidden as an ordinary failure.
 9. A creator refund is eligible only after expiry, with no winner claim, verified funding, and all accepted final submissions fully scored.
-10. Financial state changes must be performed by the trusted backend and accompanied by an audit record in the eventual route integration.
+10. Financial state changes must be performed by the trusted backend and accompanied by a durable audit record in the same transaction or persisted operation transition. Privileged payout/refund requests and provider reconciliation actions require a recorded operator reason.
 
 ## Provider port
 
@@ -30,7 +30,7 @@ The existing `transactions`, `prize_allocations`, and `payouts` collections belo
 - verifying webhooks using exact raw request bytes;
 - querying provider references during operations reconciliation.
 
-No concrete provider is registered. The interface deliberately returns an `UNKNOWN` outcome when a provider call times out or cannot establish whether a transfer was accepted.
+The mounted `TransactPaySandboxClient` is a non-production adapter for the current sandbox workflows. It is not a production provider registration. The raw-body webhook contract exists, but authenticated webhook verification is not yet integrated into a route and must not be assumed to protect any incoming provider callback. The interface deliberately returns an `UNKNOWN` outcome when a provider call times out or cannot establish whether a transfer was accepted.
 
 ## State machines
 
@@ -54,11 +54,11 @@ An uncertain provider response is not a retry permission. A definitive failure c
 
 1. Select and contract with a provider that supports creator collections, server-side verification, refunds, and beneficiary payouts for the intended Nigerian business model.
 2. Complete legal/compliance review for the platform's role, promotional rewards, KYC/AML, tax treatment, disputes, refund terms, and provider restrictions.
-3. Implement a concrete adapter using server-managed secrets. Webhook signature verification must use raw request bytes and provider-specific verification rules.
+3. Obtain written merchant eligibility and provider contract acceptance, then implement and independently review a production adapter using server-managed secrets. Webhook signature verification must use raw request bytes and provider-specific verification rules.
 4. Persist funding intents before redirecting creators; process verified events transactionally and idempotently.
 5. Add payout beneficiary onboarding and verification without storing raw bank credentials in general quiz documents.
 6. Add a privileged operations reconciliation queue for mismatches, timeouts, refunds, reversals, and failed payouts.
-7. Add emulator-backed integration tests for duplicate/out-of-order webhooks, concurrent callbacks, amount/currency mismatches, provider timeouts, and payout retries.
+7. Add emulator-backed integration tests for duplicate/out-of-order authenticated webhooks, concurrent callbacks, amount/currency mismatches, provider timeouts, independent refund confirmation and payout retries.
 8. Keep live money movement disabled until provider, legal, operational, and security sign-offs are complete.
 
 ## Phase 5A delivered
