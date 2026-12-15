@@ -620,11 +620,7 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       throw Object.assign(new Error("The saved question set has changed. Refresh it before editing again."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
     }
 
-    const [officialAttempts, existingQuestions, existingKeys] = await Promise.all([
-      tx.get(adminDb.collection("quiz_attempts").where("quizId", "==", quizId).limit(1)),
-      tx.get(quizRef.collection("questions")),
-      tx.get(quizRef.collection("answer_keys")),
-    ]);
+    const officialAttempts = await tx.get(adminDb.collection("quiz_attempts").where("quizId", "==", quizId).limit(1));
     if (!canEditQuizQuestionSet(
       quiz.status,
       quiz.creatorId,
@@ -657,12 +653,6 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
     }
     const reconciledQuestions = nextQuestions;
     const retainedQuestionIds = new Set(submittedIds);
-    const staleQuestionRefs = existingQuestions.docs
-      .filter((item) => !retainedQuestionIds.has(item.id))
-      .map((item) => item.ref);
-    const staleAnswerKeyRefs = existingKeys.docs
-      .filter((item) => !retainedQuestionIds.has(item.id))
-      .map((item) => item.ref);
     const nextRevision = liveRevision + 1;
     for (const item of reconciledQuestions) {
       tx.set(quizRef.collection("questions").doc(item.publicQuestion.id), {
@@ -710,7 +700,7 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       actorName: user.displayName,
       action: resubmittedForReview ? "QUIZ_QUESTION_SET_UPDATED_AND_RESUBMITTED" : "QUIZ_QUESTION_SET_UPDATED",
       targetId: quizId,
-      summary: "Updated question set revision " + nextRevision + ": " + existingQuestions.size + " previous questions reconciled to " + reconciledQuestions.length + " current questions.",
+      summary: "Updated question set revision " + nextRevision + " with " + reconciledQuestions.length + " current questions.",
       createdAt: FieldValue.serverTimestamp(),
     });
 
@@ -718,25 +708,51 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       questionCount: reconciledQuestions.length,
       questionSetRevision: nextRevision,
       resubmittedForReview,
-      staleQuestionRefs,
-      staleAnswerKeyRefs,
+      retainedQuestionIds: [...retainedQuestionIds],
       quizTitle: String(quiz.title ?? "your competition"),
       reviewerId: String(quiz.reviewerId ?? ""),
     };
   });
 
-  // The revision and its active document IDs are committed atomically. Stale
-  // documents are no longer visible to question readers, even if this cleanup
-  // needs to be retried after a transient Firestore failure.
-  const staleDocumentRefs = [...updateResult.staleQuestionRefs, ...updateResult.staleAnswerKeyRefs];
+  // The active revision and its document IDs are switched atomically above.
+  // Reconcile obsolete documents after the switch in bounded, revision-aware
+  // transactions. Each cleanup page re-reads the quiz and candidate documents
+  // together, so a concurrent newer revision cannot have its active documents
+  // deleted by an older cleanup pass.
   try {
-    for (let offset = 0; offset < staleDocumentRefs.length; offset += 400) {
-      const cleanupBatch = adminDb.batch();
-      for (const ref of staleDocumentRefs.slice(offset, offset + 400)) cleanupBatch.delete(ref);
-      await cleanupBatch.commit();
+    const retainedIds = new Set(updateResult.retainedQuestionIds);
+    for (const collectionName of ["questions", "answer_keys"] as const) {
+      let cursor: FirebaseFirestore.QueryDocumentSnapshot | null = null;
+      while (true) {
+        let query = quizRef.collection(collectionName)
+          .orderBy(FieldPath.documentId())
+          .limit(200);
+        if (cursor) query = query.startAfter(cursor);
+        const page = await query.get();
+        if (page.empty) break;
+        await adminDb.runTransaction(async (tx) => {
+          const snapshots = await tx.getAll(quizRef, ...page.docs.map((doc) => doc.ref));
+          const latestQuiz = snapshots[0];
+          if (!latestQuiz.exists) return;
+          const latest = latestQuiz.data()!;
+          const activeIds = new Set(
+            Array.isArray(latest.questionDocumentIds)
+              ? latest.questionDocumentIds.filter((id: unknown): id is string => typeof id === "string")
+              : [],
+          );
+          const latestRevision = Number(latest.questionSetRevision ?? 1);
+          for (const snapshot of snapshots.slice(1)) {
+            if (!snapshot.exists || activeIds.has(snapshot.id) || retainedIds.has(snapshot.id)) continue;
+            const documentRevision = Number(snapshot.data()?.questionSetRevision ?? 0);
+            if (documentRevision <= latestRevision) tx.delete(snapshot.ref);
+          }
+        });
+        if (page.size < 200) break;
+        cursor = page.docs[page.docs.length - 1]!;
+      }
     }
   } catch (error) {
-    console.error("Question revision was saved, but obsolete question documents could not be cleaned up.", error);
+    console.error("Question revision was saved, but obsolete question documents could not be fully cleaned up.", error);
   }
 
   // The new revision is committed before notifications are sent. Notification
