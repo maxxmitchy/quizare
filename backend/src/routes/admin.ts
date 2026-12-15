@@ -151,7 +151,7 @@ adminRouter.get("/audit-history", async (req, res, next) => {
     const cursor = clean(req.query.cursor, 180);
     if (req.query.cursor && (!cursor || !/^[A-Za-z0-9_-]{1,180}$/.test(cursor))) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The audit cursor is invalid. Refresh audit history.");
     const scanLimit = queryText || action || actorId || targetId ? 250 : pageSize + 1;
-    let query = adminDb.collection("audit_logs").orderBy("createdAt", "desc").limit(scanLimit);
+    let query = adminDb.collection("audit_logs").orderBy("createdAt", "desc").limit(scanLimit + 1);
     if (cursor) {
       const cursorSnapshot = await adminDb.collection("audit_logs").doc(cursor).get();
       if (!cursorSnapshot.exists || !cursorSnapshot.get("createdAt")) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The audit cursor is no longer available. Refresh audit history.");
@@ -444,7 +444,7 @@ adminRouter.get("/categories/proposals", async (req, res, next) => {
     const cursor = typeof req.query.cursor === "string" ? req.query.cursor : "";
     if (cursor && !/^[A-Za-z0-9_-]{1,128}$/.test(cursor)) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The category moderation cursor is invalid. Refresh the queue.");
     const scanLimit = queryText || status ? 250 : pageSize + 1;
-    let query = adminDb.collection("category_proposals").orderBy(FieldPath.documentId()).limit(scanLimit);
+    let query = adminDb.collection("category_proposals").orderBy(FieldPath.documentId()).limit(scanLimit + 1);
     if (cursor) query = query.startAfter(cursor);
     const snapshot = await query.get();
     const docs = snapshot.docs.slice(0, scanLimit);
