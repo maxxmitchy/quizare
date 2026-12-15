@@ -190,10 +190,8 @@ learningPracticeRouter.get("/sessions", async (req, res, next) => {
 learningPracticeRouter.get("/mistakes", async (req, res, next) => {
   try {
     const snapshot = await adminDb.collection("learn_practice_mistakes")
-      .where("uid", "==", req.firebaseUser!.uid)
-      .where("status", "==", "OPEN")
-      .orderBy("createdAtMs", "desc").limit(100).get();
-    const mistakes = snapshot.docs.map((doc) => {
+      .where("uid", "==", req.firebaseUser!.uid).limit(100).get();
+    const mistakes = snapshot.docs.filter((doc) => doc.data().status === "OPEN").sort((a, b) => Number(b.data().createdAtMs) - Number(a.data().createdAtMs)).map((doc) => {
       const item = doc.data();
       return {
         id: doc.id, topicId: item.topicId, topicName: item.topicName,
