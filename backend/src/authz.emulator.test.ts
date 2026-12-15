@@ -2318,6 +2318,21 @@ test("administrator member, transaction and audit directories are searchable and
   assert.equal(refundWithoutReason.status, 400);
   assert.equal(refundWithoutReason.body.error.code, "REFUND_RELEASE_REASON_REQUIRED");
 
+  const featuredWithoutReason = await request(app).patch("/v1/admin/homepage/featured-quiz")
+    .set(auth(administrator)).send({ quizId: null });
+  assert.equal(featuredWithoutReason.status, 400);
+  assert.equal(featuredWithoutReason.body.error.code, "FEATURED_QUIZ_REASON_REQUIRED");
+  const progressionActivateWithoutReason = await request(app).post("/v1/progression/admin/rulesets/nonexistent/activate")
+    .set(auth(administrator)).send({ confirm: true });
+  const progressionEnableWithoutReason = await request(app).post("/v1/progression/admin/enable")
+    .set(auth(administrator)).send({ confirm: true });
+  const progressionDisableWithoutReason = await request(app).post("/v1/progression/admin/disable")
+    .set(auth(administrator)).send({ confirm: true });
+  for (const response of [progressionActivateWithoutReason, progressionEnableWithoutReason, progressionDisableWithoutReason]) {
+    assert.equal(response.status, 400);
+    assert.equal(response.body.error.code, "PROGRESSION_REASON_REQUIRED");
+  }
+
   const memberFirst: SupertestResponse = await request(app).get("/v1/admin/users")
     .query({ q: "directory_member_", limit: 1 }).set(auth(administrator));
   assert.equal(memberFirst.status, 200, JSON.stringify(memberFirst.body));
