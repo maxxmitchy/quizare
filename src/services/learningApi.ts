@@ -43,6 +43,14 @@ export interface LearningCourseSummary {
 export interface LearningCatalog { schemaVersion: number; courses: LearningCourseSummary[]; lessons?: LearningLesson[]; standaloneLessons?: LearningLesson[]; archivedLessonIds?: string[]; summary: { publishedCourses: number; totalLessons: number; completedLessons: number }; }
 export type LearningCourseDetail = Omit<LearningCourseSummary, "moduleCount" | "lessonCount">;
 export interface LearningCourseModule { id: string; title: string; purpose: string; lessonIds: string[]; lessons: LearningLesson[]; }
+export interface LearningTaxonomyNode {
+  id: string; name: string; level: "SUBJECT" | "TOPIC" | "SUBTOPIC";
+  parentId: string | null; description?: string; sortOrder: number;
+}
+export async function fetchLearningTaxonomy(): Promise<LearningTaxonomyNode[]> {
+  const response = await request<{ nodes: LearningTaxonomyNode[] }>("/v1/learn/taxonomy", {}, false, true);
+  return response.nodes;
+}
 export async function fetchLearningCatalog(courseIds: readonly string[] = [], lessonIds: readonly string[] = []): Promise<LearningCatalog> {
   const params = new URLSearchParams();
   if (courseIds.length) params.set("courseIds", [...new Set(courseIds)].join(","));
