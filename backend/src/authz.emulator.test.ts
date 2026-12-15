@@ -586,7 +586,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(adminSuspensionBlocked.status, 409);
 
   const demoteSecondAdmin = await request(app).patch(`/v1/admin/users/${secondAdmin.uid}/roles`)
-    .set(auth(admin)).send({ roles: ["MODERATOR"] });
+    .set(auth(admin)).send({ roles: ["MODERATOR"], reason: "Align access with current governance duties." });
   assert.equal(demoteSecondAdmin.status, 200);
   const demotedAdminRecord = await adminAuth.getUser(secondAdmin.uid);
   assert.deepEqual(demotedAdminRecord.customClaims?.roles, ["MODERATOR"]);
@@ -600,15 +600,15 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(demotedAdminAccess.status, 403);
 
   const unverifiedPromotion = await request(app).patch(`/v1/admin/users/${unverified.uid}/roles`)
-    .set(auth(admin)).send({ roles: ["REVIEWER"] });
+    .set(auth(admin)).send({ roles: ["REVIEWER"], reason: "Assign independent question review duties." });
   assert.equal(unverifiedPromotion.status, 422);
 
   const forbiddenRoleChange = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
-    .set(auth(moderator)).send({ roles: ["REVIEWER"] });
+    .set(auth(moderator)).send({ roles: ["REVIEWER"], reason: "Assign independent question review duties." });
   assert.equal(forbiddenRoleChange.status, 403);
 
   const promote = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
-    .set(auth(admin)).send({ roles: ["REVIEWER", "MODERATOR", "ADMIN"] });
+    .set(auth(admin)).send({ roles: ["REVIEWER", "MODERATOR", "ADMIN"], reason: "Grant platform governance responsibilities." });
   assert.equal(promote.status, 200);
   const persistentAssignment = await adminDb.collection("role_assignments").doc(target.uid).get();
   assert.deepEqual(persistentAssignment.data()?.roles, ["REVIEWER", "MODERATOR", "ADMIN"]);
@@ -631,7 +631,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(promotedAdminAccess.status, 200);
 
   const demoteTarget = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
-    .set(auth(admin)).send({ roles: ["REVIEWER", "MODERATOR"] });
+    .set(auth(admin)).send({ roles: ["REVIEWER", "MODERATOR"], reason: "Remove administrator access after handover." });
   assert.equal(demoteTarget.status, 200);
   targetRecord = await adminAuth.getUser(target.uid);
   assert.deepEqual(targetRecord.customClaims?.roles, ["LEGACY", "REVIEWER", "MODERATOR"]);
@@ -641,7 +641,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(demotedTargetAccess.status, 403);
 
   const revoke = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
-    .set(auth(admin)).send({ roles: [] });
+    .set(auth(admin)).send({ roles: [], reason: "Revoke privileged access following role review." });
   assert.equal(revoke.status, 200);
   targetRecord = await adminAuth.getUser(target.uid);
   assert.deepEqual(targetRecord.customClaims?.roles, ["LEGACY"]);
@@ -652,7 +652,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.deepEqual(revokedIdentity.body.roles, ["LEGACY"]);
 
   const selfRevocation = await request(app).patch(`/v1/admin/users/${admin.uid}/roles`)
-    .set(auth(admin)).send({ roles: [] });
+    .set(auth(admin)).send({ roles: [], reason: "Revoke privileged access following role review." });
   assert.equal(selfRevocation.status, 400);
 
   const suspend = await request(app).patch(`/v1/admin/users/${target.uid}/suspension`)
@@ -664,7 +664,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(suspendedProfile.data()?.suspended, true);
 
   const suspendedRoleRevocation = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
-    .set(auth(admin)).send({ roles: [] });
+    .set(auth(admin)).send({ roles: [], reason: "Revoke privileged access following role review." });
   assert.equal(suspendedRoleRevocation.status, 200, "privileges must remain revocable after suspension");
 
   const reinstate = await request(app).patch(`/v1/admin/users/${target.uid}/suspension`)
@@ -676,6 +676,11 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const reinstatedIdentity = await request(app).get("/v1/me").set({ Authorization: `Bearer ${reinstatedToken}` });
   assert.equal(reinstatedIdentity.status, 200);
   assert.deepEqual(reinstatedIdentity.body.roles, ["LEGACY"]);
+
+  const missingRoleReason = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
+    .set(auth(admin)).send({ roles: ["MODERATOR"] });
+  assert.equal(missingRoleReason.status, 400);
+  assert.equal(missingRoleReason.body.error.code, "ROLE_CHANGE_REASON_REQUIRED");
 
   const invalidRole = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
     .set(auth(admin)).send({ roles: ["SUPERADMIN"] });
