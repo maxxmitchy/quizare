@@ -58,7 +58,9 @@ const statusLabel = (status: LearningLesson["progress"]) => {
 };
 
 const progressForModules = (modules: LearningCourseModule[]) => {
-  const lessons = modules.flatMap((module) => module.lessons);
+  // A lesson can be referenced by more than one module. Course progress is
+  // based on unique lesson identity, not the number of module references.
+  const lessons = [...new Map(modules.flatMap((module) => module.lessons).map((lesson) => [lesson.id, lesson])).values()];
   const completedLessons = lessons.filter((lesson) => lesson.progress === "completed").length;
   const inProgressLessons = lessons.filter((lesson) => lesson.progress === "in_progress").length;
   return {
@@ -107,18 +109,13 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const linkedCourseLessonIds = useMemo(() => new Set((catalog?.courses ?? []).filter((course) => visibleCourseIds.has(course.id)).flatMap((course) => (Array.isArray(course.modules) ? course.modules : []).flatMap((module) => Array.isArray(module.lessonIds) ? module.lessonIds : []))), [catalog, visibleCourseIds]);
   const individualLessons = useMemo(() => (Array.isArray(catalog?.lessons) ? catalog.lessons : Array.isArray(catalog?.standaloneLessons) ? catalog.standaloneLessons : []).filter((lesson) => lesson && typeof lesson.id === "string" && linkedLessonIds.has(lesson.id) && !linkedCourseLessonIds.has(lesson.id)), [catalog, linkedLessonIds, linkedCourseLessonIds]);
   const pathwayStats = useMemo(() => {
-    const courseLessonIds = new Set(visibleCourses.flatMap((course) =>
-      (course.modules ?? []).flatMap((module) => module.lessonIds ?? []),
-    ));
-    const standaloneById = new Map(individualLessons.map((lesson) => [lesson.id, lesson]));
-    const totalCourseLessons = courseLessonIds.size;
-    const completedCourseLessons = Math.min(totalCourseLessons,
-      visibleCourses.reduce((sum, course) => sum + course.progress.completedLessons, 0));
-    const totalLessons = totalCourseLessons + standaloneById.size;
-    const completedLessons = Math.min(totalLessons,
-      completedCourseLessons + [...standaloneById.values()].filter((lesson) => lesson.progress === "completed").length);
+    // The catalog API calculates these totals across unique published lesson
+    // IDs and their actual learner progress. Do not re-sum course summaries:
+    // shared lessons would otherwise be counted more than once.
+    const totalLessons = Math.max(0, catalog?.summary.totalLessons ?? 0);
+    const completedLessons = Math.min(totalLessons, Math.max(0, catalog?.summary.completedLessons ?? 0));
     return { totalLessons, completedLessons, percentComplete: totalLessons ? Math.round(completedLessons / totalLessons * 100) : 0 };
-  }, [visibleCourses, individualLessons]);
+  }, [catalog?.summary.totalLessons, catalog?.summary.completedLessons]);
   const [courseResponse, setCourseResponse] = useState<CourseResponse | null>(null);
   const [screen, setScreen] = useState<Screen>("library");
   const [activeCourseId, setActiveCourseId] = useState("");
