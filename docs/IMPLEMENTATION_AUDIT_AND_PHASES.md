@@ -576,3 +576,10 @@ These changes are presentation and information-hierarchy only. Challenge registr
 ### Phase 10 redesign continuation — discovery filter clarity
 
 Discovery now displays the active search, discipline, difficulty and status filters as individually removable chips above the result list, with a single clear-all action. This makes the current result scope visible even when the advanced filter panel is collapsed and avoids forcing members to reopen the panel to undo one choice. The chips derive directly from existing filter state and approved category metadata; query debounce, URL category synchronization, pagination, visibility rules and result filtering are unchanged. Phase 10 remains open pending visual and responsive acceptance.
+
+
+### Phase 10 redesign continuation — result verification workspace
+
+- Reorganized the moderator result-verification header into a concise task-oriented introduction and four workload measures: unresolved result reviews, registered participants, active attempts and unresolved FairPlay cases. The loaded-results count remains explicit and separate from total registrations, so a partially paginated queue is not misrepresented as complete.
+- All values come from the existing result-review workspace response. No queue loading, pagination, review decisions, FairPlay semantics, tie-break ordering, finalization gates or server authority changed.
+- Phase 10 remains open pending visual review and responsive/accessibility acceptance.
