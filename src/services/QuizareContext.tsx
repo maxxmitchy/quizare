@@ -474,8 +474,11 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     void fetchMyResults().then(async (results) => {
       const safeResults = Array.isArray(results) ? results : [];
       if (!active) return;
-      setLeaderboardsByQuiz((previous) => {
-        const next = { ...previous };
+      setLeaderboardsByQuiz(() => {
+        // This endpoint is the authoritative snapshot of the signed-in
+        // member's verified results. Replace the map so revoked/removed
+        // results cannot survive as stale dashboard entries.
+        const next: Record<string, LeaderboardEntry[]> = {};
         for (const result of safeResults) {
           if (!result?.finalized || typeof result.quizId !== 'string') continue;
           const entry = result.leaderboardEntry;
