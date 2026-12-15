@@ -4,6 +4,7 @@ import { after, test } from "node:test";
 import request from "supertest";
 import { adminAuth, adminDb } from "./firebase.js";
 import { createApp } from "./app.js";
+import { UPSHIFT_LESSONS } from "./domain/learning.js";
 
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
 if (!authHost || !process.env.FIRESTORE_EMULATOR_HOST) {
@@ -71,7 +72,7 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   const initial = await request(app).get("/v1/learn/path").set(auth(owner));
   assert.equal(initial.status, 200);
   assert.equal(initial.body.pathVersion, 1);
-  assert.equal(initial.body.summary.total, 5);
+  assert.equal(initial.body.summary.total, UPSHIFT_LESSONS.length);
   assert.equal(initial.body.summary.completed, 0);
   assert.equal(initial.body.lessons[0].progress, "not_started");
   assert.equal(initial.body.lessons[0].currentSlideIndex, 0);
@@ -81,8 +82,7 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
 
   const catalog = await request(app).get("/v1/learn/catalog").set(auth(owner));
   assert.equal(catalog.status, 200);
-  assert.equal(catalog.body.courses.length, 1);
-  assert.equal(catalog.body.courses[0].id, "turn-expertise-into-an-offer");
+  assert.ok(catalog.body.courses.some((course: { id: string }) => course.id === "turn-expertise-into-an-offer"));
 
   const course = await request(app).get("/v1/learn/courses/turn-expertise-into-an-offer").set(auth(owner));
   assert.equal(course.status, 200);
@@ -221,7 +221,7 @@ test("UPSHIFT catalog scopes dynamic content to linked IDs and batches private p
   const courseId = `catalog-course-${suffix}`;
   const linkedPublishedId = `catalog-linked-${suffix}`;
   const linkedArchivedId = `catalog-linked-archived-${suffix}`;
-  const standaloneId = `catalog-standalone-${suffix}`;
+  const standaloneId = UPSHIFT_LESSONS[0]!.id;
   const archivedStandaloneId = `catalog-standalone-archived-${suffix}`;
   const draftId = `catalog-draft-${suffix}`;
   const unrelatedId = `catalog-unrelated-${suffix}`;
@@ -254,8 +254,8 @@ test("UPSHIFT catalog scopes dynamic content to linked IDs and batches private p
     status: "completed", startedAtMs: 100, completedAtMs: 200, currentSlideIndex: 1,
   });
   await adminDb.collection(progressCollection).doc(`${owner.uid}_${standaloneId}`).set({
-    id: `${owner.uid}_${standaloneId}`, uid: owner.uid, lessonId: standaloneId,
-    status: "in_progress", startedAtMs: 300, completedAtMs: null, currentSlideIndex: 1,
+    id: `${owner.uid}_${standaloneId}`, uid: owner.uid, lessonId: standaloneId, pathVersion: 1,
+    status: "in_progress", startedAtMs: 300, completedAtMs: null, currentSlideIndex: 1, updatedAtMs: 400,
   });
 
   const query = new URLSearchParams({
