@@ -269,7 +269,7 @@ test("UPSHIFT catalog scopes dynamic content to linked IDs and batches private p
     id: courseId, title: "Scoped catalogue fixture", summary: "A course used to verify challenge-scoped catalog reads.",
     audience: "Test participants", outcomes: ["Understand scoped learning content"], level: "introductory",
     estimatedMinutes: 20, topicIds: [], skillIds: [], version: 1, status: "PUBLISHED",
-    modules: [{ id: "module-one", title: "Module one", purpose: "Verify linked lessons.", lessonIds: [linkedPublishedId, linkedArchivedId] }],
+    modules: [{ id: "module-one", title: "Module one", purpose: "Verify linked lessons.", lessonIds: [linkedPublishedId, linkedArchivedId, linkedPublishedId] }],
   });
   const publishedLesson = (id: string, status: string) => ({
     id, title: id, summary: "Fixture lesson", objective: "Verify catalog projection.",
@@ -304,10 +304,10 @@ test("UPSHIFT catalog scopes dynamic content to linked IDs and batches private p
   const dynamicCourse = response.body.courses.find((course: { id: string }) => course.id === courseId);
   assert.ok(dynamicCourse);
   assert.ok(response.body.courses.some((course: { id: string }) => course.id === "turn-expertise-into-an-offer"));
-  assert.equal(dynamicCourse.progress.totalLessons, 2);
+  assert.equal(dynamicCourse.progress.totalLessons, 1);
   assert.equal(dynamicCourse.progress.completedLessons, 1);
-  assert.equal(dynamicCourse.progress.percentComplete, 50);
-  assert.equal(dynamicCourse.modules[0].lessonIds.length, 2);
+  assert.equal(dynamicCourse.progress.percentComplete, 100);
+  assert.deepEqual(dynamicCourse.modules[0].lessonIds, [linkedPublishedId]);
   const dynamicCourseDetail = await request(app).get(`/v1/learn/courses/${courseId}`).set(auth(owner));
   assert.equal(dynamicCourseDetail.status, 200);
   assert.deepEqual(dynamicCourseDetail.body.modules[0].lessons.map((lesson: { id: string }) => lesson.id), [linkedPublishedId]);
