@@ -557,3 +557,10 @@ The next composition pass adds information hierarchy rather than changing the ty
 - Shared styles (src/index.css): added responsive layout rules for both summaries, using existing surface, border, radius, shadow, and typography tokens/roles. No typography definitions were changed.
 
 These are UI-only, derived summaries. No API contracts, challenge lifecycle transitions, permissions, payment/funding logic, scoring, or question-answer handling were changed. This is another incremental redesign pass, not Phase 10 completion. Visual verification and the remaining page-by-page composition work are still outstanding.
+### Phase 10 redesign continuation — governance and review workspaces
+
+- Administration (src/components/AdminConsoleView.tsx): added a derived governance workload strip showing pending category proposals and, for administrators, open disputes, financial attention items and loaded obligations. This places workload context before the long tabbed operational surfaces.
+- Review & Moderation (src/components/ReviewModerationView.tsx): added a role-aware workload snapshot for assigned reviews, platform oversight and FairPlay cases before the selected queue.
+- Shared styles (src/index.css): introduced responsive, token-based summary layouts. Existing typography roles and font definitions remain unchanged.
+
+All values are derived from already-loaded trusted workspace data. No authority boundaries, queue filtering, decision rules, API calls, moderation actions or FairPlay decision semantics were changed. Counts remain scoped to the currently loaded queue responses and are labelled accordingly; they must not be interpreted as lifetime totals. Phase 10 remains in progress pending deeper per-screen composition work and visual acceptance.
