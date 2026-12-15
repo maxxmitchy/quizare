@@ -195,8 +195,8 @@ export const DiscoveryView: React.FC = () => {
   ];
 
   return (
-    <main className="min-h-screen bg-[var(--quizare-canvas-warm)] px-4 pb-14 pt-6 text-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-canvas-ink)] dark:text-[var(--quizare-text-on-ink)] sm:px-6 sm:pt-8">
-      <div className="mx-auto max-w-[1240px] space-y-7">
+    <main className="quizare-public-view min-h-screen bg-[var(--quizare-canvas-warm)] px-4 pb-14 pt-6 text-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-canvas-ink)] dark:text-[var(--quizare-text-on-ink)] sm:px-6 sm:pt-8">
+      <div className="quizare-page-frame mx-auto max-w-[1240px] space-y-8 sm:space-y-9">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">
           <button type="button" onClick={() => navigate('home')} className="rounded-md py-1 transition hover:text-[var(--quizare-brand-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)]/50 dark:hover:text-white">
             Home
@@ -256,7 +256,7 @@ export const DiscoveryView: React.FC = () => {
           </section>
         )}
 
-        <section className="space-y-5" aria-label="Discover knowledge challenges">
+        <section className="space-y-6" aria-label="Discover knowledge challenges">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div><h2 className="type-section-title">Explore knowledge challenges <span className="ml-1 align-middle text-xs font-semibold text-neutral-400">{visibleQuizzes.length.toLocaleString()}</span></h2><p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Explore a subject. Take part. Keep learning.</p></div>
             <div className="flex w-full gap-2 sm:max-w-[470px]">
