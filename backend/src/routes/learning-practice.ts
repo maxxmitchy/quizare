@@ -77,9 +77,10 @@ learningPracticeRouter.post("/sessions", async (req, res, next) => {
     const uid = req.firebaseUser!.uid;
     const id = "lps_" + randomUUID().replaceAll("-", "");
     const now = Date.now();
+    const expiresAtMs = body.mode === "MOCK" ? now + 15 * 60 * 1000 : null;
     const session = {
       id, uid, topicId: body.topicId, topicName: topic.name,
-      mode: body.mode, status: "IN_PROGRESS", questionCount: items.length,
+      mode: body.mode, status: "IN_PROGRESS", questionCount: items.length, expiresAtMs,
       questions: items.map((item) => ({ ...item, selectedOptionIds: [], answeredAtMs: null, correct: null })),
       correctCount: 0, answeredCount: 0, createdAtMs: now, updatedAtMs: now, completedAtMs: null,
     };
@@ -88,7 +89,7 @@ learningPracticeRouter.post("/sessions", async (req, res, next) => {
       session: {
         id, topicId: session.topicId, topicName: session.topicName, mode: session.mode,
         status: session.status, questionCount: session.questionCount, correctCount: 0,
-        answeredCount: 0, createdAtMs: now,
+        answeredCount: 0, createdAtMs: now, expiresAtMs,
         questions: items.map((item, index) => ({ index, ...item.question })),
       },
     });
@@ -111,6 +112,10 @@ learningPracticeRouter.post("/sessions/:sessionId/answers", async (req, res, nex
       const session = snap.data();
       if (!snap.exists || session?.uid !== uid) throw Object.assign(new Error("Practice session not found."), { status: 404, code: "PRACTICE_SESSION_NOT_FOUND" });
       if (session.status !== "IN_PROGRESS") throw Object.assign(new Error("This practice session has already finished."), { status: 409, code: "PRACTICE_SESSION_COMPLETED" });
+      if (session.mode === "MOCK" && Number.isFinite(session.expiresAtMs) && Date.now() >= session.expiresAtMs) {
+        tx.update(ref, { status: "EXPIRED", completedAtMs: Date.now(), updatedAtMs: Date.now() });
+        return { expired: true as const };
+      }
       const index = Number(body.questionIndex);
       const item = session.questions?.[index];
       if (!item) throw Object.assign(new Error("This question does not belong to the practice session."), { status: 404, code: "PRACTICE_QUESTION_NOT_FOUND" });
@@ -146,6 +151,7 @@ learningPracticeRouter.post("/sessions/:sessionId/answers", async (req, res, nex
         status: completed ? "COMPLETED" : "IN_PROGRESS",
       };
     });
+    if ("expired" in result) return fail(res, 409, "MOCK_SESSION_EXPIRED", "Time is up. This mock challenge has expired.");
     return res.status(200).json({ result });
   } catch (error) {
     if (error instanceof Error && "status" in error && "code" in error) {
@@ -167,7 +173,7 @@ learningPracticeRouter.get("/sessions", async (req, res, next) => {
         id: doc.id, topicId: item.topicId, topicName: item.topicName, mode: item.mode,
         status: item.status, questionCount: item.questionCount, answeredCount: item.answeredCount,
         correctCount: item.correctCount, createdAtMs: item.createdAtMs,
-        completedAtMs: item.completedAtMs,
+        completedAtMs: item.completedAtMs, expiresAtMs: item.expiresAtMs ?? null,
       };
     }).sort((a, b) => b.createdAtMs - a.createdAtMs);
     const completed = sessions.filter((item) => item.status === "COMPLETED");

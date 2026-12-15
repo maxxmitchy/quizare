@@ -86,7 +86,7 @@ export interface LearningPracticeQuestion {
 export interface LearningPracticeSession {
   id: string; topicId: string; topicName: string; mode: "PRACTICE" | "MOCK";
   status: "IN_PROGRESS" | "COMPLETED"; questionCount: number; correctCount: number;
-  answeredCount: number; createdAtMs: number; questions: LearningPracticeQuestion[];
+  answeredCount: number; createdAtMs: number; expiresAtMs: number | null; questions: LearningPracticeQuestion[];
 }
 export interface LearningPracticeResult {
   correct: boolean; explanation: string; correctOptionIds: string[];
@@ -94,7 +94,7 @@ export interface LearningPracticeResult {
   status: "IN_PROGRESS" | "COMPLETED";
 }
 export interface LearningPracticeSummary {
-  sessions: Array<{ id: string; topicId: string; topicName: string; mode: "PRACTICE" | "MOCK"; status: string; questionCount: number; answeredCount: number; correctCount: number; createdAtMs: number; completedAtMs: number | null }>;
+  sessions: Array<{ id: string; topicId: string; topicName: string; mode: "PRACTICE" | "MOCK"; status: string; questionCount: number; answeredCount: number; correctCount: number; createdAtMs: number; completedAtMs: number | null; expiresAtMs: number | null }>;
   summary: { completedSessions: number; answered: number; correct: number; accuracyPercent: number };
   topics: Array<{ topicId: string; topicName: string; answered: number; correct: number; sessions: number; accuracyPercent: number }>;
 }
