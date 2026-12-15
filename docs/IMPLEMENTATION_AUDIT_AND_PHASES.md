@@ -615,3 +615,10 @@ The featured challenge panel and its unfiltered lobby fallback are now hidden wh
 ### Phase 10 accessibility continuation — discovery feedback announcements
 
 Discovery's featured and result-list loading placeholders now expose a polite status to assistive technology, rather than relying on a visual skeleton with an `aria-label` alone. The visible result count is also a polite, atomic live region so filter-driven result changes are announced without moving focus. These changes do not alter query timing, pagination, filter behavior, challenge visibility or result ordering. Phase 10 remains open pending full keyboard, screen-reader, viewport and theme acceptance.
+
+
+### Phase 10 / reward account-safety continuation — payout status lookup
+
+The participant profile now fails closed when retrieving an existing Reward Challenge payout/beneficiary record fails or is still in progress. Previously, an unavailable lookup could leave the beneficiary form visible, allowing a participant to begin another submission without first confirming the existing record. The profile now waits for the lookup, isolates failures per confirmed reward, preserves successfully retrieved records when another lookup fails, and offers a targeted retry. Bank-detail entry remains unavailable until that reward's current payout status has been retrieved successfully.
+
+This is a client-side safety and recovery improvement; server-side beneficiary verification, payout authorization, provider reconciliation and release gates remain authoritative and unchanged. No payout was initiated and no financial state was modified. Phase 10 remains open pending browser, accessibility and visual acceptance.
