@@ -232,7 +232,9 @@ export const PlayerProfileView: React.FC = () => {
                   <div className="min-w-0"><h3 className="font-semibold text-neutral-950 dark:text-white">{quiz.title}</h3><p className="mt-1 text-xs text-neutral-500">{quiz.rewardChallenge?.amountMinor ? (quiz.rewardChallenge.amountMinor / 100).toLocaleString(undefined, { style: "currency", currency: quiz.rewardChallenge.currency || "NGN" }) : "Reward"} · First perfect score</p></div>
                   <span className="rounded-full border border-[var(--quizare-accent-muted)]/50 bg-[var(--quizare-accent-ink)]/10 px-2.5 py-1 text-[10px] font-semibold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">{transfer?.status?.replaceAll("_", " ") ?? "PAYOUT NOT RELEASED"}</span>
                 </div>
-                {payoutErrors[quiz.id] ? (
+                {payoutsLoading ? (
+                  <p role="status" className="mt-4 text-xs text-neutral-500">Retrieving the existing payout and beneficiary record…</p>
+                ) : payoutErrors[quiz.id] ? (
                   <div role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200">
                     <p className="font-semibold">Payout status could not be confirmed.</p>
                     <p className="mt-1">{payoutErrors[quiz.id]}</p>
