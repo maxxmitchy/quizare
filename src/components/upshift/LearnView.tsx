@@ -24,6 +24,7 @@ import {
   fetchLearningMistakes,
   markLearningMistakeReviewed,
   startLearningPracticeSession,
+  startLearningMistakeReviewSession,
   submitLearningPracticeAnswer,
   fetchLearningPracticeSummary,
   completeLearningLesson,
@@ -244,6 +245,17 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     setScreen("library");
     void refreshPracticeSummary();
   }, [mockSecondsRemaining, practiceMode, practiceSession?.id, screen]);
+
+  const retrySavedMistakes = async () => {
+    if (!currentUser) { setAuthModalOpen(true); return; }
+    setPracticeBusy(true); setError("");
+    try {
+      const session = await startLearningMistakeReviewSession();
+      setPracticeSession(session); setPracticeIndex(0); setPracticeSelection([]); setPracticeResult(null);
+      setPracticeMode("PRACTICE"); setScreen("practice");
+    } catch (err) { setError(err instanceof Error ? err.message : "Your saved mistakes could not be loaded for revision."); }
+    finally { setPracticeBusy(false); }
+  };
 
   const markMistakeReviewed = async (mistakeId: string) => {
     try { await markLearningMistakeReviewed(mistakeId); setSavedMistakes((items) => items.filter((item) => item.id !== mistakeId)); }
@@ -572,6 +584,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
           {currentUser && savedMistakes.length > 0 && (
             <section className="mt-7" aria-label="Saved mistakes">
               <div className="mb-3"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">REVISION LIST</p><h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Mistakes to revisit</h2><p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">Questions you missed in practice, saved with their explanations.</p></div>
+              <button type="button" disabled={practiceBusy} onClick={() => void retrySavedMistakes()} className="mb-3 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-3.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"><RefreshCw className="h-3.5 w-3.5"/> Retry saved mistakes ({savedMistakes.length})</button>
               <div className="space-y-2">{savedMistakes.map((mistake) => <article key={mistake.id} className="rounded-xl border border-neutral-200 bg-white p-3.5 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-semibold text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{mistake.topicName}</p><p className="mt-1 text-xs font-semibold leading-5 text-[var(--quizare-brand-ink)] dark:text-white">{mistake.question.stem}</p><p className="mt-2 text-[11px] leading-5 text-neutral-600 dark:text-neutral-300">{mistake.explanation}</p></div><button type="button" onClick={() => void markMistakeReviewed(mistake.id)} className="shrink-0 rounded-lg border border-neutral-200 px-2.5 py-2 text-[10px] font-semibold text-neutral-600 dark:border-white/10 dark:text-neutral-300">Reviewed</button></div></article>)}</div>
             </section>
           )}
