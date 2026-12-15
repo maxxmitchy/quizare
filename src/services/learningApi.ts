@@ -59,6 +59,9 @@ export async function fetchLearningCatalog(courseIds: readonly string[] = [], le
   return request<LearningCatalog>(`/v1/learn/catalog${query ? `?${query}` : ""}`, {}, false, true);
 }
 export async function fetchLearningPath(): Promise<LearningPath> { return request<LearningPath>("/v1/learn/path"); }
+export async function fetchLatestLearningResume(): Promise<LearningLesson | null> {
+  return (await request<{ lesson: LearningLesson | null }>("/v1/learn/dashboard")).lesson;
+}
 export async function fetchLearningCourse(courseId: string): Promise<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }> {
   return request<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }>(`/v1/learn/courses/${encodeURIComponent(courseId)}`, {}, false, true);
 }
