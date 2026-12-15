@@ -187,7 +187,9 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/release", async (req, re
   try {
     const uid = req.firebaseUser!.uid;
     const quizId = clean(req.params.quizId, 80);
+    const reason = clean(req.body?.reason, 500);
     if (!isAdmin(req)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator approval is required to release a Reward Challenge payout.");
+    if (reason.length < 8) return fail(res, 400, "PAYOUT_RELEASE_REASON_REQUIRED", "Provide an explanation of at least eight characters before requesting a payout.");
     if (!validId(quizId)) return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid challenge reference is required.");
     let client: TransactPaySandboxClient;
     try { client = sandboxClient(); }
@@ -240,11 +242,11 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/release", async (req, re
       tx.create(transferRef, {
         ...record, status: "PENDING", clientReference,
         batchReference: null, providerReference: null,
-        submissionStartedAt: FieldValue.serverTimestamp(),
+        releaseReason: reason, submissionStartedAt: FieldValue.serverTimestamp(),
         createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
       });
       tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_PAYOUT_RELEASE_REQUESTED", quizId,
-        `Administrator initiated the single-winner NGN reward payout of ${record.amountMinor} minor units.`));
+        `Administrator initiated the single-winner NGN reward payout of ${record.amountMinor} minor units. Reason: ${reason}`));
       return { existing: false, data: { ...record, clientReference, bank } };
     });
     if (prepared.existing) return res.status(200).json({
@@ -313,7 +315,9 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/requery", async (req, re
   try {
     const uid = req.firebaseUser!.uid;
     const quizId = clean(req.params.quizId, 80);
+    const reason = clean(req.body?.reason, 500);
     if (!isAdmin(req)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required for payout reconciliation.");
+    if (reason.length < 8) return fail(res, 400, "PAYOUT_REQUERY_REASON_REQUIRED", "Provide an explanation of at least eight characters before querying the provider.");
     if (!validId(quizId)) return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid challenge reference is required.");
     let lookup: Awaited<ReturnType<TransactPaySandboxClient["requeryPayout"]>>;
     try {
@@ -323,6 +327,7 @@ rewardPayoutRouter.post("/quizzes/:quizId/reward-payout/requery", async (req, re
       if (!["PENDING", "PROCESSING", "RECONCILIATION_REQUIRED"].includes(String(payout.status))) {
         return res.json({ status: payout.status, duplicate: true, message: "This payout is already in a terminal state." });
       }
+      await adminDb.collection("audit_logs").doc(randomUUID()).set(audit(req.firebaseUser!.uid, "REWARD_PAYOUT_REQUERY_REQUESTED", quizId, `Administrator requested provider reconciliation. Reason: ${reason}`));
       lookup = await sandboxClient().requeryPayout(String(payout.clientReference ?? ""));
       const reconciliation = await adminDb.runTransaction(async (tx) => {
         const [freshPayout, freshQuiz, freshClaim] = await Promise.all([
