@@ -246,10 +246,16 @@ export const PlayerProfileView: React.FC = () => {
         </button>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Average score</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? averageScore : "—"}</p><p className="mt-1 text-[11px] text-neutral-500">Across your latest 100 verified finishes</p></div>
-        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Answer accuracy</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? `${accuracyPercent}%` : "—"}</p><p className="mt-1 text-[11px] text-neutral-500">{totalCorrect} correct of {totalQuestions} questions</p></div>
-        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Personal best</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? bestScore : "—"}</p><p className="mt-1 text-[11px] text-neutral-500">Highest score across your latest 100 verified challenge results</p></div>
+      <section aria-labelledby="profile-performance-heading" className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div><p className="type-eyebrow text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Verified record</p><h2 id="profile-performance-heading" className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Performance snapshot</h2></div>
+          <p className="text-[11px] text-neutral-500">Calculated from your latest 100 verified finishes</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Average score</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? averageScore : "—"}</p><p className="mt-1 text-[11px] text-neutral-500">Mean score per verified finish</p></div>
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Answer accuracy</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? `${accuracyPercent}%` : "—"}</p><p className="mt-1 text-[11px] text-neutral-500">{totalCorrect} correct of {totalQuestions} questions</p></div>
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Personal best</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? bestScore : "—"}</p><p className="mt-1 text-[11px] text-neutral-500">Highest verified challenge score</p></div>
+        </div>
       </section>
 
       {editing && <form onSubmit={save} className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] sm:p-6">
