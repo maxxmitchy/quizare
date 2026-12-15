@@ -414,7 +414,7 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 **Regression coverage added:** Auth/Firestore emulator tests now cover member, transaction, category and audit authorization/search/pagination boundaries, stale cursors, required reasons for financial, taxonomy, canonical-publication and governance actions, two-actor campaign oversight, homepage-feature idempotency and progression idempotency. Repository tests cover reasoned/idempotent taxonomy updates and canonical publication. Existing tests cover role-assignment retries, suspension recovery, beneficiary masking, independent refund confirmation and provider-state reconciliation.
 
-**Verification boundary:** Quality Gate run `49449738968` passed on implementation baseline `aeb5577cc0be87eafa805965969b7cedafe026e2`: backend TypeScript, backend tests/build, frontend TypeScript/unit tests, Firestore rules lint, Auth + Firestore emulator authorization suite and frontend production build all passed. The separate full CI run `49449738991` is still queued; an older workflow run `49449506243` remains in progress without available step details. The three previously deferred browser role-acceptance failures remain a separate known issue. Do not mark Phase 9 VERIFIED until the full CI/browser verification is reconciled.
+**Verification boundary:** Quality Gate run `49449738968` passed on implementation baseline `aeb5577cc0be87eafa805965969b7cedafe026e2`: backend TypeScript, backend tests/build, frontend TypeScript/unit tests, Firestore rules lint, Auth + Firestore emulator authorization suite and frontend production build all passed. Subsequent documentation-only commits caused the earlier queued full CI run to be cancelled. A new full CI run is queued on the final documentation commit; no completed browser result is available yet. An older workflow run `49449506243` remains in progress without available step details. The three previously deferred browser role-acceptance failures remain a separate known issue. Do not mark Phase 9 VERIFIED until the full CI/browser verification is reconciled.
 
 **Separate production release gates remain NO-GO:** authenticated provider webhooks, written merchant-contract acceptance, real merchant sandbox lifecycle rehearsal, legal/compliance approval, production scheduler identity/deployment, monitoring alert delivery, backup/restore rehearsal and private dispute-evidence retention still require separate implementation or external evidence. Sandbox-only provider behavior and production kill switches must remain unchanged.
 
@@ -497,7 +497,7 @@ Every scheduled CI-watch run is an implementation cycle, not a status-only repor
 
 ## 8. Immediate starting point
 
-Quality Gate has passed for Phase 9 implementation baseline `aeb5577`. Resolve the queued full CI run and inspect browser results on the final `main` SHA. Preserve the three previously deferred browser role-acceptance failures as a separate known issue unless new evidence changes their status. Do not enable live-money movement or bypass the separate Reward Challenge production release gate.
+Quality Gate has passed for Phase 9 implementation baseline `aeb5577`. Resolve the queued full CI run on the final `main` SHA and inspect browser results. Preserve the three previously deferred browser role-acceptance failures as a separate known issue unless new evidence changes their status. Do not enable live-money movement or bypass the separate Reward Challenge production release gate.
 
 The next phases should be driven by verified defects and measured user impact, not by a desire to rewrite working screens or exhaustively refactor files without a product benefit.
 
@@ -511,8 +511,8 @@ Update this document as work proceeds:
 |---|---|
 | Current implementation phase | Phase 9 — Administration, governance and financial controls |
 | Phase 9 implementation baseline SHA | `aeb5577cc0be87eafa805965969b7cedafe026e2` |
-| Latest Quality Gate | Passed — run `49449738968` on `aeb5577` |
-| Latest full CI | Run `49449738991` queued; older run `49449506243` remains in progress. Full browser result not yet available. |
+| Latest completed Quality Gate | Passed — run `49449738968` on code baseline `aeb5577`; final documentation head has a new run queued |
+| Latest full CI | Queued on final `main` documentation head; no completed browser result yet. Older run `49449506243` remains in progress. |
 | Current deferred issue | Three previously deferred browser role-acceptance failures; tests retained unchanged. Phase 9 verification is also pending. |
 | Visual audit | Not yet completed; Learn mobile visual review remains in Phase 10 |
 | Load/capacity audit | Source risks identified; measurements outstanding |
