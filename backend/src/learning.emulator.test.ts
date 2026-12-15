@@ -318,6 +318,8 @@ test("UPSHIFT catalog scopes dynamic content to linked IDs and batches private p
   assert.equal(response.body.lessons.some((lesson: { id: string }) => lesson.id === unrelatedId), false);
   assert.equal(response.body.lessons.some((lesson: { id: string }) => lesson.id === draftId), false);
   assert.deepEqual(new Set(response.body.archivedLessonIds), new Set([linkedArchivedId, archivedStandaloneId]));
+  assert.equal(response.body.summary.totalLessons, 2);
+  assert.equal(response.body.summary.completedLessons, 1);
 
   const otherResponse = await request(app).get(`/v1/learn/catalog?${query.toString()}`).set(auth(other));
   assert.equal(otherResponse.status, 200);
