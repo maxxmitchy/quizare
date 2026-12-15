@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
@@ -39,53 +39,156 @@ const audit = (actor: Actor, action: string, targetId: string, summary: string) 
   createdAt: FieldValue.serverTimestamp(),
 });
 
+type AdminCursor = { seconds: number; nanoseconds: number; id: string };
+const encodeAdminCursor = (cursor: AdminCursor) => Buffer.from(JSON.stringify(cursor)).toString("base64url");
+const decodeAdminCursor = (value: unknown): AdminCursor | null => {
+  if (typeof value !== "string" || value.length > 512) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as Record<string, unknown>;
+    if (!Number.isSafeInteger(parsed.seconds) || Number(parsed.seconds) < 0
+      || !Number.isInteger(parsed.nanoseconds) || Number(parsed.nanoseconds) < 0
+      || Number(parsed.nanoseconds) >= 1_000_000_000
+      || typeof parsed.id !== "string" || !/^[A-Za-z0-9_-]{1,180}$/.test(parsed.id)) return null;
+    return { seconds: Number(parsed.seconds), nanoseconds: Number(parsed.nanoseconds), id: parsed.id };
+  } catch { return null; }
+};
+const pageSizeFrom = (value: unknown, fallback = 50) => {
+  const parsed = Number.parseInt(String(value ?? fallback), 10);
+  return Number.isFinite(parsed) ? Math.min(50, Math.max(1, parsed)) : fallback;
+};
+const timestampCursor = (doc: FirebaseFirestore.QueryDocumentSnapshot): AdminCursor | null => {
+  const timestamp = doc.get("createdAt");
+  if (!timestamp || typeof timestamp.seconds !== "number" || typeof timestamp.nanoseconds !== "number") return null;
+  return { seconds: timestamp.seconds, nanoseconds: timestamp.nanoseconds, id: doc.id };
+};
+const matchesAdminSearch = (values: unknown[], query: string) =>
+  !query || values.some((value) => String(value ?? "").toLowerCase().includes(query));
+
 adminRouter.get("/users", async (req, res, next) => {
   try {
     if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
-    const snapshot = await adminDb.collection("users").orderBy("displayName").limit(200).get();
-    const users = await Promise.all(snapshot.docs.map(async (doc) => {
-      const [authUser, assignment] = await Promise.all([
-        adminAuth.getUser(doc.id).catch((error: unknown) => {
-          // A stale Firestore profile must not make the entire administrator directory unavailable.
-          // Keep the orphan visible and fail closed until the account is reconciled.
-          if (typeof error === "object" && error !== null && "code" in error
-            && error.code === "auth/user-not-found") return null;
-          throw error;
-        }),
-        adminDb.collection("role_assignments").doc(doc.id).get(),
-      ]);
+    const pageSize = pageSizeFrom(req.query.limit);
+    const queryText = clean(req.query.q, 100).toLowerCase();
+    const cursor = typeof req.query.cursor === "string" ? req.query.cursor : "";
+    if (cursor && !/^[A-Za-z0-9_-]{1,128}$/.test(cursor)) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The member directory cursor is invalid. Refresh the directory.");
+    const scanLimit = queryText ? 250 : pageSize + 1;
+    let query = adminDb.collection("users").orderBy(FieldPath.documentId()).limit(scanLimit);
+    if (cursor) query = query.startAfter(cursor);
+    const snapshot = await query.get();
+    const authUsers = new Map<string, import("firebase-admin/auth").UserRecord>();
+    for (let offset = 0; offset < snapshot.docs.length; offset += 100) {
+      const chunk = snapshot.docs.slice(offset, offset + 100);
+      const result = await adminAuth.getUsers(chunk.map((doc) => ({ uid: doc.id })));
+      for (const account of result.users) authUsers.set(account.uid, account);
+    }
+    const assignmentSnapshots = snapshot.docs.length
+      ? await adminDb.getAll(...snapshot.docs.map((doc) => adminDb.collection("role_assignments").doc(doc.id)))
+      : [];
+    const assignments = new Map(assignmentSnapshots.map((item) => [item.id, item.data()]));
+    const candidates = snapshot.docs.map((doc) => {
       const data = doc.data();
+      const account = authUsers.get(doc.id) ?? null;
+      const assignment = assignments.get(doc.id);
       return {
         uid: doc.id, displayName: clean(data.displayName, 80) || "QUIZARE member",
-        handle: clean(data.handle, 40), email: authUser?.email ?? null,
-        emailVerified: authUser?.emailVerified ?? false, disabled: authUser ? authUser.disabled : true,
+        handle: clean(data.handle, 40), email: account?.email ?? null,
+        emailVerified: account?.emailVerified ?? false, disabled: account ? account.disabled : true,
         suspended: data.suspended === true,
-        roles: Array.isArray(assignment.data()?.roles) ? assignment.data()!.roles : [],
+        roles: Array.isArray(assignment?.roles) ? assignment!.roles.filter((role: unknown) => roles.includes(role as ManagedRole)) : [],
       };
-    }));
-    return res.json({ users });
+    }).filter((member) => matchesAdminSearch([member.uid, member.displayName, member.handle, member.email], queryText));
+    const users = candidates.slice(0, pageSize);
+    const hasExtraMatch = candidates.length > pageSize;
+    const nextCursor = hasExtraMatch
+      ? users[users.length - 1]?.uid ?? null
+      : snapshot.size === scanLimit ? snapshot.docs[snapshot.docs.length - 1]?.id ?? null : null;
+    return res.json({ users, scanned: snapshot.size, nextCursor, scope: "CURRENT_PAGE_ONLY" });
   } catch (error) { next(error); }
 });
 
 adminRouter.get("/transactions", async (req, res, next) => {
   try {
     if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
-    const snapshot = await adminDb.collection("transactions").orderBy("createdAt", "desc").limit(250).get();
-    const transactions = snapshot.docs.map((doc) => {
+    const pageSize = pageSizeFrom(req.query.limit);
+    const queryText = clean(req.query.q, 120).toLowerCase();
+    const status = clean(req.query.status, 40).toUpperCase();
+    const provider = clean(req.query.provider, 40).toUpperCase();
+    const cursor = req.query.cursor ? decodeAdminCursor(req.query.cursor) : null;
+    if (req.query.cursor && !cursor) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The transaction cursor is invalid. Refresh the directory.");
+    const scanLimit = queryText || status || provider ? 250 : pageSize + 1;
+    let query = adminDb.collection("transactions")
+      .orderBy("createdAt", "desc").orderBy(FieldPath.documentId(), "asc").limit(scanLimit);
+    if (cursor) query = query.startAfter(new Timestamp(cursor.seconds, cursor.nanoseconds), cursor.id);
+    const snapshot = await query.get();
+    const candidates = snapshot.docs.map((doc) => {
       const data = doc.data();
       return {
-        id: doc.id,
-        quizId: String(data.quizId ?? ""),
-        userId: String(data.userId ?? ""),
-        provider: String(data.provider ?? "UNKNOWN"),
-        status: String(data.status ?? "UNKNOWN"),
+        id: doc.id, quizId: String(data.quizId ?? ""), userId: String(data.userId ?? ""),
+        provider: String(data.provider ?? "UNKNOWN"), status: String(data.status ?? "UNKNOWN"),
         reference: String(data.reference ?? data.idempotencyKey ?? doc.id),
         amountMinor: Number.isSafeInteger(data.amountMinor) ? data.amountMinor : 0,
-        currency: String(data.currency ?? "NGN"),
-        createdAtMs: data.createdAt?.toMillis?.() ?? 0,
+        currency: String(data.currency ?? "NGN"), createdAtMs: data.createdAt?.toMillis?.() ?? 0,
+        _createdAt: data.createdAt,
       };
+    }).filter((item) =>
+      (!status || item.status.toUpperCase() === status)
+      && (!provider || item.provider.toUpperCase() === provider)
+      && matchesAdminSearch([item.id, item.quizId, item.userId, item.provider, item.status, item.reference], queryText));
+    const visible = candidates.slice(0, pageSize);
+    const hasExtraMatch = candidates.length > pageSize;
+    const lastVisible = visible[visible.length - 1];
+    const lastScanned = snapshot.docs[snapshot.docs.length - 1];
+    const cursorDoc = hasExtraMatch && lastVisible
+      ? snapshot.docs.find((doc) => doc.id === lastVisible.id)
+      : snapshot.size === scanLimit ? lastScanned : undefined;
+    const next = cursorDoc ? timestampCursor(cursorDoc) : null;
+    return res.json({
+      transactions: visible.map(({ _createdAt, ...item }) => item),
+      scanned: snapshot.size, nextCursor: next ? encodeAdminCursor(next) : null,
+      scope: "CURRENT_PAGE_ONLY",
     });
-    return res.json({ transactions });
+  } catch (error) { next(error); }
+});
+
+adminRouter.get("/audit-history", async (req, res, next) => {
+  try {
+    if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const pageSize = pageSizeFrom(req.query.limit, 100);
+    const queryText = clean(req.query.q, 120).toLowerCase();
+    const action = clean(req.query.action, 100).toUpperCase();
+    const actorId = clean(req.query.actorId, 128);
+    const targetId = clean(req.query.targetId, 128);
+    const cursor = req.query.cursor ? decodeAdminCursor(req.query.cursor) : null;
+    if (req.query.cursor && !cursor) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The audit cursor is invalid. Refresh audit history.");
+    const scanLimit = queryText || action || actorId || targetId ? 250 : pageSize + 1;
+    let query = adminDb.collection("audit_logs")
+      .orderBy("createdAt", "desc").orderBy(FieldPath.documentId(), "asc").limit(scanLimit);
+    if (cursor) query = query.startAfter(new Timestamp(cursor.seconds, cursor.nanoseconds), cursor.id);
+    const snapshot = await query.get();
+    const candidates = snapshot.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id, actorId: String(data.actorId ?? ""), actorName: String(data.actorName ?? "QUIZARE member"),
+        action: String(data.action ?? "ACCOUNT_ACTIVITY"), targetId: String(data.targetId ?? ""),
+        summary: String(data.summary ?? "Activity recorded."), createdAtMs: data.createdAt?.toMillis?.() ?? 0,
+      };
+    }).filter((entry) =>
+      (!action || entry.action.toUpperCase() === action)
+      && (!actorId || entry.actorId === actorId)
+      && (!targetId || entry.targetId === targetId)
+      && matchesAdminSearch([entry.actorName, entry.action, entry.targetId, entry.summary], queryText));
+    const visible = candidates.slice(0, pageSize);
+    const hasExtraMatch = candidates.length > pageSize;
+    const lastVisible = visible[visible.length - 1];
+    const lastScanned = snapshot.docs[snapshot.docs.length - 1];
+    const cursorDoc = hasExtraMatch && lastVisible
+      ? snapshot.docs.find((doc) => doc.id === lastVisible.id)
+      : snapshot.size === scanLimit ? lastScanned : undefined;
+    const next = cursorDoc ? timestampCursor(cursorDoc) : null;
+    return res.json({
+      entries: visible, scanned: snapshot.size, nextCursor: next ? encodeAdminCursor(next) : null,
+      scope: "CURRENT_PAGE_ONLY",
+    });
   } catch (error) { next(error); }
 });
 
