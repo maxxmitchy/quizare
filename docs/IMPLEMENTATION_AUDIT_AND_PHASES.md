@@ -420,7 +420,9 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 ### Phase 10 — Product-wide UI/UX and accessibility
 
-**Status: IN PROGRESS — shared visual-system foundation and first accessibility increment committed on 15 December 2026.**
+**Status: REDESIGN REQUIRED — the shared visual-system foundation and accessibility increments are retained, but they did not deliver the product-wide visual redesign. Phase 10 remains open.**
+
+**Scope correction — 15 December 2026:** The commits recorded below primarily migrated existing screens to semantic palette tokens and shared styling primitives. They improved consistency and maintainability, but did not materially redesign page composition, information architecture, navigation, content hierarchy or workspace layouts. They must not be represented as a completed product-wide visual redesign. Preserve the existing typography theme exactly: font families, type scale, responsive sizes, type roles and compact metadata hierarchy are not being replaced. The reopened work is a coherent product-wide redesign of layout, navigation, grouping, spacing, cards, responsive behaviour and interaction clarity. Completion requires before/after visual evidence at 320, 360/375, 390, 768, 1024, 1280 and 1440px in light and dark themes, plus responsive browser acceptance.
 
 **Initial implementation:** `src/components/TrustedLiveArenaView.tsx` exposes countdown seconds through `aria-valuetext`, groups answer choices under their question heading for assistive technology, and disables loading-spinner animation when reduced motion is requested. Commit: `15aed27e765381c0ee0cae5a7e79f9aec34fcd48`.
 
