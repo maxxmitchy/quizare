@@ -730,7 +730,7 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
         await adminDb.runTransaction(async (tx) => {
           const snapshots = await tx.getAll(quizRef, ...page.docs.map((doc) => doc.ref));
           const latestQuiz = snapshots[0];
-          if (!latestQuiz.exists) return;
+          if (!latestQuiz?.exists) return;
           const latest = latestQuiz.data()!;
           const activeIds = new Set(
             Array.isArray(latest.questionDocumentIds)
