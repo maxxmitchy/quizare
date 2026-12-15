@@ -459,6 +459,21 @@ export const AdminConsoleView: React.FC = () => {
 
       </header>
 
+      <section aria-label="Governance workload overview" className="quizare-governance-overview">
+        <div className="quizare-governance-intro">
+          <p className="type-eyebrow">Governance overview</p>
+          <p className="text-xs ui-text-muted">Current loaded queues and operational exceptions</p>
+        </div>
+        <div className="quizare-governance-metrics">
+          <div><span className="type-meta">Pending categories</span><strong>{proposals.filter((item) => item.status === 'PENDING').length}</strong></div>
+          {isAdmin && <>
+            <div><span className="type-meta">Open disputes</span><strong>{disputes.filter((item) => item.status === 'OPEN').length}</strong></div>
+            <div><span className="type-meta">Financial attention</span><strong>{rewardAttention.length}</strong></div>
+            <div><span className="type-meta">Obligations</span><strong>{obligations.length}</strong></div>
+          </>}
+        </div>
+      </section>
+
       {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
       <nav className="quizare-workspace-tabs flex max-w-full gap-1 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-sm">
         {tabs.map((item) => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`shrink-0 rounded-md px-3 py-2 text-xs font-medium ${tab === item.id ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-600 hover:bg-[var(--color-surface-soft)] dark:text-neutral-400'}`}>{item.label}</button>)}
