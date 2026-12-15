@@ -1,0 +1,178 @@
+import { randomUUID } from "node:crypto";
+import { Router, type Request } from "express";
+import { adminDb } from "../firebase.js";
+import { requireAuth } from "../middleware/require-auth.js";
+import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+import { answerSelectionMatchesProtectedKey, validateIndependentAnswerSelection } from "../domain/master-question.js";
+
+export const learningPracticeRouter = Router();
+learningPracticeRouter.use(requireAuth, requireVerifiedEmail);
+type Actor = NonNullable<Request["firebaseUser"]>;
+const fail = (res: import("express").Response, status: number, code: string, message: string) =>
+  res.status(status).json({ error: { code, message } });
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const safeQuestion = (id: string, version: number, content: Record<string, any>) => ({
+  id, version, questionType: content.questionType, stem: content.stem,
+  options: content.options, difficulty: content.difficulty,
+  taxonomy: content.taxonomy, tags: content.tags ?? [],
+});
+
+learningPracticeRouter.post("/sessions", async (req, res, next) => {
+  try {
+    const body = req.body;
+    if (!isRecord(body) || Object.keys(body).some((key) => !["topicId", "mode", "questionCount"].includes(key)) ||
+        typeof body.topicId !== "string" || !/^[a-z0-9][a-z0-9_-]{1,79}$/.test(body.topicId) ||
+        !["PRACTICE", "MOCK"].includes(String(body.mode)) ||
+        (body.questionCount !== undefined && (!Number.isSafeInteger(body.questionCount) || Number(body.questionCount) < 5 || Number(body.questionCount) > 20))) {
+      return fail(res, 400, "INVALID_PRACTICE_SESSION", "Choose a valid topic, practice or mock mode, and 5–20 questions.");
+    }
+    const topicSnap = await adminDb.collection("question_taxonomy").doc(body.topicId).get();
+    const topic = topicSnap.data();
+    if (!topicSnap.exists || topic?.active !== true || topic.level !== "TOPIC") {
+      return fail(res, 404, "TOPIC_NOT_FOUND", "This published study topic is not available.");
+    }
+    const count = body.questionCount === undefined ? 10 : Number(body.questionCount);
+    const candidates = await adminDb.collection("master_questions")
+      .where("publicationState", "==", "PUBLISHED")
+      .where("reviewState", "==", "APPROVED")
+      .where("taxonomy.topicId", "==", body.topicId)
+      .limit(100).get();
+    const eligible = candidates.docs.filter((doc) => {
+      const data = doc.data();
+      return Number.isSafeInteger(data.publishedVersion) && data.publishedVersion >= 1 &&
+        Number.isSafeInteger(data.version) && data.version >= data.publishedVersion;
+    });
+    // Shuffle a bounded candidate set so repeated practice is not always identical.
+    for (let i = eligible.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [eligible[i], eligible[j]] = [eligible[j]!, eligible[i]!];
+    }
+    const selected = eligible.slice(0, count);
+    if (selected.length < 5) {
+      return fail(res, 409, "INSUFFICIENT_PUBLISHED_QUESTIONS", "There are not yet enough approved questions for this topic. Try another topic later.");
+    }
+    const items = [];
+    for (const questionDoc of selected) {
+      const record = questionDoc.data();
+      const version = Number(record.publishedVersion);
+      const [versionSnap, keySnap] = await Promise.all([
+        questionDoc.ref.collection("versions").doc(String(version)).get(),
+        questionDoc.ref.collection("answer_keys").doc(String(version)).get(),
+      ]);
+      if (!versionSnap.exists || !keySnap.exists) continue;
+      const versionData = versionSnap.data()!;
+      const keyData = keySnap.data()!;
+      const content = versionData.content;
+      if (versionData.questionId !== questionDoc.id || versionData.version !== version ||
+          keyData.questionId !== questionDoc.id || keyData.version !== version ||
+          !content || !Array.isArray(content.options) || !Array.isArray(keyData.correctOptionIds)) continue;
+      items.push({
+        question: safeQuestion(questionDoc.id, version, content),
+        correctOptionIds: [...keyData.correctOptionIds],
+        explanation: String(content.explanation ?? ""),
+      });
+    }
+    if (items.length < 5) return fail(res, 409, "INSUFFICIENT_PUBLISHED_QUESTIONS", "This topic does not have enough complete published questions yet.");
+    const uid = req.firebaseUser!.uid;
+    const id = "lps_" + randomUUID().replaceAll("-", "");
+    const now = Date.now();
+    const session = {
+      id, uid, topicId: body.topicId, topicName: topic.name,
+      mode: body.mode, status: "IN_PROGRESS", questionCount: items.length,
+      questions: items.map((item) => ({ ...item, selectedOptionIds: [], answeredAtMs: null, correct: null })),
+      correctCount: 0, answeredCount: 0, createdAtMs: now, updatedAtMs: now, completedAtMs: null,
+    };
+    await adminDb.collection("learn_practice_sessions").doc(id).create(session);
+    return res.status(201).json({
+      session: {
+        id, topicId: session.topicId, topicName: session.topicName, mode: session.mode,
+        status: session.status, questionCount: session.questionCount, correctCount: 0,
+        answeredCount: 0, createdAtMs: now,
+        questions: items.map((item, index) => ({ index, ...item.question })),
+      },
+    });
+  } catch (error) { return next(error); }
+});
+
+learningPracticeRouter.post("/sessions/:sessionId/answers", async (req, res, next) => {
+  try {
+    const sessionId = String(req.params.sessionId ?? "");
+    const body = req.body;
+    if (!/^lps_[a-f0-9]{32}$/.test(sessionId) || !isRecord(body) ||
+        Object.keys(body).some((key) => !["questionIndex", "selectedOptionIds"].includes(key)) ||
+        !Number.isSafeInteger(body.questionIndex) || !Array.isArray(body.selectedOptionIds)) {
+      return fail(res, 400, "INVALID_PRACTICE_ANSWER", "Provide a valid question index and selected option IDs.");
+    }
+    const uid = req.firebaseUser!.uid;
+    const ref = adminDb.collection("learn_practice_sessions").doc(sessionId);
+    const result = await adminDb.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const session = snap.data();
+      if (!snap.exists || session?.uid !== uid) throw Object.assign(new Error("Practice session not found."), { status: 404, code: "PRACTICE_SESSION_NOT_FOUND" });
+      if (session.status !== "IN_PROGRESS") throw Object.assign(new Error("This practice session has already finished."), { status: 409, code: "PRACTICE_SESSION_COMPLETED" });
+      const index = Number(body.questionIndex);
+      const item = session.questions?.[index];
+      if (!item) throw Object.assign(new Error("This question does not belong to the practice session."), { status: 404, code: "PRACTICE_QUESTION_NOT_FOUND" });
+      if (item.answeredAtMs) throw Object.assign(new Error("This question has already been answered."), { status: 409, code: "PRACTICE_QUESTION_ALREADY_ANSWERED" });
+      const validation = validateIndependentAnswerSelection(item.question, body.selectedOptionIds);
+      if (!validation.valid) throw Object.assign(new Error("Select valid answer options for this question."), { status: 400, code: "INVALID_PRACTICE_SELECTION" });
+      const correct = answerSelectionMatchesProtectedKey(item.correctOptionIds, body.selectedOptionIds as string[]);
+      const now = Date.now();
+      const questions = [...session.questions];
+      questions[index] = { ...item, selectedOptionIds: [...body.selectedOptionIds], answeredAtMs: now, correct };
+      const answeredCount = questions.filter((question: any) => Boolean(question.answeredAtMs)).length;
+      const correctCount = questions.filter((question: any) => question.correct === true).length;
+      const completed = answeredCount === questions.length;
+      tx.update(ref, {
+        questions, answeredCount, correctCount,
+        status: completed ? "COMPLETED" : "IN_PROGRESS",
+        completedAtMs: completed ? now : null, updatedAtMs: now,
+      });
+      return {
+        correct, explanation: item.explanation,
+        correctOptionIds: [...item.correctOptionIds],
+        answeredCount, questionCount: questions.length, correctCount,
+        status: completed ? "COMPLETED" : "IN_PROGRESS",
+      };
+    });
+    return res.status(200).json({ result });
+  } catch (error) {
+    if (error instanceof Error && "status" in error && "code" in error) {
+      const value = error as Error & { status: number; code: string };
+      return fail(res, value.status, value.code, value.message);
+    }
+    return next(error);
+  }
+});
+
+learningPracticeRouter.get("/sessions", async (req, res, next) => {
+  try {
+    const uid = req.firebaseUser!.uid;
+    const snapshot = await adminDb.collection("learn_practice_sessions")
+      .where("uid", "==", uid).orderBy("createdAtMs", "desc").limit(50).get();
+    const sessions = snapshot.docs.map((doc) => {
+      const item = doc.data();
+      return {
+        id: doc.id, topicId: item.topicId, topicName: item.topicName, mode: item.mode,
+        status: item.status, questionCount: item.questionCount, answeredCount: item.answeredCount,
+        correctCount: item.correctCount, createdAtMs: item.createdAtMs,
+        completedAtMs: item.completedAtMs,
+      };
+    });
+    const completed = sessions.filter((item) => item.status === "COMPLETED");
+    const answered = completed.reduce((total, item) => total + item.answeredCount, 0);
+    const correct = completed.reduce((total, item) => total + item.correctCount, 0);
+    const byTopic = new Map<string, { topicId: string; topicName: string; answered: number; correct: number; sessions: number }>();
+    for (const item of completed) {
+      const entry = byTopic.get(item.topicId) ?? { topicId: item.topicId, topicName: item.topicName, answered: 0, correct: 0, sessions: 0 };
+      entry.answered += item.answeredCount; entry.correct += item.correctCount; entry.sessions += 1;
+      byTopic.set(item.topicId, entry);
+    }
+    return res.json({
+      sessions,
+      summary: { completedSessions: completed.length, answered, correct, accuracyPercent: answered ? Math.round(correct / answered * 100) : 0 },
+      topics: [...byTopic.values()].map((item) => ({ ...item, accuracyPercent: item.answered ? Math.round(item.correct / item.answered * 100) : 0 })),
+    });
+  } catch (error) { return next(error); }
+});
