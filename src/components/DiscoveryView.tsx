@@ -214,7 +214,7 @@ export const DiscoveryView: React.FC = () => {
 
         </header>
 
-        {featured ? (
+        {!hasActiveFilters && (featured ? (
           <section className="relative isolate overflow-hidden rounded-[20px] bg-[var(--quizare-brand-ink)] p-4 text-white shadow-lg shadow-[var(--quizare-brand-ink)]/10 dark:bg-[var(--quizare-brand-mid)] sm:p-6 lg:p-7">
             <div className="absolute inset-0 -z-20 opacity-35"><QuizArtwork quiz={featured} /></div>
             <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[var(--quizare-brand-deep)] via-[var(--quizare-brand-deep)]/95 to-[var(--quizare-brand-deep)]/45" />
@@ -255,7 +255,7 @@ export const DiscoveryView: React.FC = () => {
               <p className="mt-2 text-xs leading-5 text-white/65">Explore the available knowledge challenges below, or check back as new opportunities open.</p>
             </div>
           </section>
-        )}
+        ))}
 
         <section className="space-y-6" aria-label="Discover knowledge challenges">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
