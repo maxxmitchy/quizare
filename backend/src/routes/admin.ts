@@ -507,6 +507,8 @@ adminRouter.patch("/homepage/featured-quiz", async (req, res, next) => {
   try {
     const actor = req.firebaseUser!;
     if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const reason = clean(req.body?.reason, 500);
+    if (reason.length < 8) return fail(res, 400, "FEATURED_QUIZ_REASON_REQUIRED", "Provide an explanation of at least eight characters for this homepage governance change.");
     const quizId = req.body?.quizId === null ? null : clean(req.body?.quizId, 128);
     if (req.body?.quizId !== null && !quizId) return fail(res, 400, "INVALID_QUIZ_ID", "Choose a valid quiz or clear the featured selection.");
 
@@ -521,13 +523,13 @@ adminRouter.patch("/homepage/featured-quiz", async (req, res, next) => {
         const eligible = quiz.visibility === "PUBLIC" &&
           ["REGISTRATION_OPEN", "LIVE"].includes(String(quiz.status)) &&
           quiz.reviewerApproved === true;
-        if (!eligible) throw Object.assign(new Error("Only publicly visible, reviewer-approved and moderator-approved quizzes can be featured."), { status: 409, code: "QUIZ_NOT_ELIGIBLE" });
+        if (!eligible) throw Object.assign(new Error("Only publicly visible, independently reviewer-approved quizzes can be featured."), { status: 409, code: "QUIZ_NOT_ELIGIBLE" });
       }
       for (const doc of featuredSnapshot.docs) {
         if (doc.id !== quizId) tx.update(doc.ref, { featuredOnHome: false, updatedAt: FieldValue.serverTimestamp() });
       }
       if (targetRef && targetSnapshot?.exists) tx.update(targetRef, { featuredOnHome: true, updatedAt: FieldValue.serverTimestamp() });
-      tx.create(adminDb.collection("audit_logs").doc(), audit(actor, "HOMEPAGE_FEATURED_QUIZ_UPDATED", quizId ?? "none", quizId ? `Set homepage featured quiz to ${quizId}.` : "Cleared the manually featured homepage quiz."));
+      tx.create(adminDb.collection("audit_logs").doc(), audit(actor, "HOMEPAGE_FEATURED_QUIZ_UPDATED", quizId ?? "none", quizId ? `Set homepage featured quiz to ${quizId}. Reason: ${reason}` : `Cleared the manually featured homepage quiz. Reason: ${reason}`));
     });
     return res.json({ quizId, message: quizId ? "Homepage featured quiz updated." : "Manual homepage feature cleared; automatic selection is active." });
   } catch (error) { next(error); }
