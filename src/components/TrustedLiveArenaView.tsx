@@ -424,7 +424,7 @@ export const TrustedLiveArenaView: React.FC = () => {
             ) : (
               <button type="button" onClick={() => navigate("results", quiz.id)} className="rounded-xl bg-[var(--quizare-accent-ink)] px-5 py-3 text-sm font-semibold text-[var(--quizare-brand-ink)]">View published results</button>
             )}
-            <button type="button" onClick={() => navigate("discover")} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/5">Return to Discover</button>
+            <button type="button" onClick={() => { window.dispatchEvent(new Event("quizare:skip-arena-exit-confirmation")); navigate("discover"); }} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/5">Return to Discover</button>
           </div>
         </section>
       </main>
