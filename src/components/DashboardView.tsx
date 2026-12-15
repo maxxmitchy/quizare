@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -30,7 +30,7 @@ export const DashboardView: React.FC = () => {
   const [progressionError, setProgressionError] = useState('');
   const [registrationsLoading, setRegistrationsLoading] = useState(false);
   const [registrationsError, setRegistrationsError] = useState('');
-  const registeredLearningChallenges = quizzes.filter((quiz) => registrations.some((registration) => registration.quizId === quiz.id && registration.userId === currentUser?.uid));
+  const registeredLearningChallenges = useMemo(() => quizzes.filter((quiz) => registrations.some((registration) => registration.quizId === quiz.id && registration.userId === currentUser?.uid)), [quizzes, registrations, currentUser?.uid]);
 
   useEffect(() => {
     let active = true;
