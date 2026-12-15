@@ -171,8 +171,15 @@ async function getDocumentsByIds(collectionName: string, ids: readonly string[])
   return snapshots;
 }
 
-function defaultDynamicProgress() {
-  return { progress: "not_started" as const, startedAtMs: null, completedAtMs: null, currentSlideIndex: 0 };
+type DynamicProgressProjection = {
+  progress: "not_started" | "in_progress" | "completed";
+  startedAtMs: number | null;
+  completedAtMs: number | null;
+  currentSlideIndex: number;
+};
+
+function defaultDynamicProgress(): DynamicProgressProjection {
+  return { progress: "not_started", startedAtMs: null, completedAtMs: null, currentSlideIndex: 0 };
 }
 
 async function getDynamicProgressMap(uid: string | undefined, lessonIds: readonly string[], slideCounts: ReadonlyMap<string, number>) {
@@ -215,7 +222,7 @@ async function getDynamicProgressMap(uid: string | undefined, lessonIds: readonl
   return result;
 }
 
-function projectDynamicLessonSnapshot(snapshot: DocumentSnapshot, progress: ReturnType<typeof defaultDynamicProgress>) {
+function projectDynamicLessonSnapshot(snapshot: DocumentSnapshot, progress: DynamicProgressProjection) {
   if (!snapshot.exists || snapshot.data()?.status !== "PUBLISHED") return null;
   const data = snapshot.data()!;
   return {
