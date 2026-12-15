@@ -367,16 +367,23 @@ progressionRouter.post("/admin/process-quiz/:quizId", async (req, res, next) => 
     // Current finalization writes one document per standing under entries/.
     // Read that canonical subcollection with stable keyset pagination; retain
     // legacy embedded arrays only as a compatibility fallback.
-    const leaderboardEntryDocs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+    const leaderboardEntryDocs = await collectBoundedQueryPages(async (
+      cursor: FirebaseFirestore.QueryDocumentSnapshot | null, pageSize: number,
+    ) => {
       let query = adminDb.collection("leaderboards").doc(quizId).collection("entries")
-        .orderBy(FieldPath.documentId()).limit(500);
+        .orderBy(FieldPath.documentId()).limit(pageSize);
       if (cursor) query = query.startAfter(cursor);
       const page = await query.get();
       return {
         items: page.docs,
-        nextCursor: page.size === 500 ? page.docs[page.docs.length - 1] ?? null : null,
+        nextCursor: page.size === pageSize ? page.docs[page.docs.length - 1] ?? null : null,
       };
-    });
+    }, 5000, 500);
+    if (leaderboardEntryDocs.length > 5000) {
+      throw Object.assign(new Error("This finalized leaderboard exceeds the safe progression processing limit."), {
+        status: 503, code: "PROGRESSION_LEADERBOARD_TOO_LARGE",
+      });
+    }
     const storedEntries = leaderboardEntryDocs.length
       ? leaderboardEntryDocs.map((doc) => doc.data())
       : Array.isArray(board.data()?.entries) ? board.data()!.entries as Array<Record<string, unknown>> : [];
