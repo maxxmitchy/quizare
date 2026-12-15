@@ -44,8 +44,8 @@ usersRouter.get("/eligible", async (req, res, next) => {
     const users: { uid: string; displayName: string; handle: string }[] = [];
     let scanCursor = cursor;
     let hasMore = false;
-    const scanSize = 100;
-    const maxScans = 5;
+    const scanSize = 50;
+    const maxScans = 2;
     for (let scan = 0; scan < maxScans && users.length <= rawLimit; scan += 1) {
       let query = adminDb.collection("role_assignments")
         .where("roles", "array-contains", "REVIEWER")
