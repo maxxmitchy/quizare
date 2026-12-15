@@ -2305,6 +2305,19 @@ test("administrator member, transaction and audit directories are searchable and
   const forbiddenAudit = await request(app).get("/v1/admin/audit-history").set(auth(participant));
   assert.deepEqual([forbiddenUsers.status, forbiddenTransactions.status, forbiddenAudit.status], [403, 403, 403]);
 
+  const payoutWithoutReason = await request(app).post("/v1/quizzes/nonexistent_reward/reward-payout/release")
+    .set(auth(administrator)).send({});
+  const payoutRequeryWithoutReason = await request(app).post("/v1/quizzes/nonexistent_reward/reward-payout/requery")
+    .set(auth(administrator)).send({});
+  const refundWithoutReason = await request(app).post("/v1/admin/quizzes/nonexistent_reward/reward-refund/release")
+    .set(auth(administrator)).send({});
+  assert.equal(payoutWithoutReason.status, 400);
+  assert.equal(payoutWithoutReason.body.error.code, "PAYOUT_RELEASE_REASON_REQUIRED");
+  assert.equal(payoutRequeryWithoutReason.status, 400);
+  assert.equal(payoutRequeryWithoutReason.body.error.code, "PAYOUT_REQUERY_REASON_REQUIRED");
+  assert.equal(refundWithoutReason.status, 400);
+  assert.equal(refundWithoutReason.body.error.code, "REFUND_RELEASE_REASON_REQUIRED");
+
   const memberFirst: SupertestResponse = await request(app).get("/v1/admin/users")
     .query({ q: "directory_member_", limit: 1 }).set(auth(administrator));
   assert.equal(memberFirst.status, 200, JSON.stringify(memberFirst.body));
