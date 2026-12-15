@@ -54,7 +54,8 @@ progressionRouter.get("/me", async (req, res, next) => {
     const quizzesCompleted = Number(data.quizzesCompleted ?? 0);
     const quizzesWon = Number(data.quizzesWon ?? 0);
     const level = ruleset ? calculateProgressionLevel(Number(data.totalPoints ?? 0), Array.isArray(ruleset.levels) ? ruleset.levels : []) : null;
-    const earnedByMilestoneId = new Map(milestones.docs.map((doc) => [String(doc.data().milestoneId ?? ""), doc.data()]));
+    const activeMilestones = milestones.docs.filter((doc) => doc.data().status !== "REVOKED");
+    const earnedByMilestoneId = new Map(activeMilestones.map((doc) => [String(doc.data().milestoneId ?? ""), doc.data()]));
     const milestoneDefinitions = enabled && Array.isArray(ruleset?.milestones) ? ruleset.milestones as MilestoneDefinition[] : [];
     const milestoneProgress = calculateMilestoneProgress(
       milestoneDefinitions,
@@ -70,7 +71,7 @@ progressionRouter.get("/me", async (req, res, next) => {
       quizzesCompleted,
       quizzesWon,
       level,
-      milestones: milestones.docs.map((doc) => ({ id: doc.id, ...doc.data() })),
+      milestones: activeMilestones.map((doc) => ({ id: doc.id, ...doc.data() })),
       milestoneProgress,
       ledger: normalizeCreatedItems(
         ledger.docs.map((doc) => ({ id: doc.id, ...doc.data(), createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 })),
@@ -279,9 +280,12 @@ progressionRouter.post("/admin/ledger/:entryId/reversal", async (req, res, next)
       }
       const uid = clean(sourceData.uid, 128);
       if (!uid) throw Object.assign(new Error("The source ledger entry has no participant."), { status: 409, code: "INVALID_SOURCE_ENTRY" });
-      const [existing, account] = await Promise.all([
+      const accountRef = adminDb.collection("progression_accounts").doc(uid);
+      const milestoneQuery = adminDb.collection("progression_milestones").where("uid", "==", uid).limit(100);
+      const [existing, account, milestoneSnapshot] = await Promise.all([
         tx.get(reversalRef),
-        tx.get(adminDb.collection("progression_accounts").doc(uid)),
+        tx.get(accountRef),
+        tx.get(milestoneQuery),
       ]);
       if (existing.exists) {
         const previous = existing.data()!;
@@ -292,17 +296,32 @@ progressionRouter.post("/admin/ledger/:entryId/reversal", async (req, res, next)
         return;
       }
       const delta = -Number(sourceData.pointsDelta);
-      const total = Number(account.data()?.totalPoints ?? 0) + delta;
+      const accountData = account.data() ?? {};
+      const total = Number(accountData.totalPoints ?? 0) + delta;
       if (!Number.isSafeInteger(total) || total < 0) throw Object.assign(new Error("The reversal would make the participant's points balance negative or unsafe."), { status: 409, code: "INVALID_RESULTING_BALANCE" });
+      const counterField = sourceData.event === "QUIZ_WON" ? "quizzesWon" : "quizzesCompleted";
+      const currentCounter = Number(accountData[counterField] ?? 0);
+      if (!Number.isSafeInteger(currentCounter) || currentCounter < 1) throw Object.assign(new Error("The participant's progression counter is inconsistent with this award; manual reconciliation is required."), { status: 409, code: "INVALID_PROGRESSION_COUNTER" });
+      const nextCounter = currentCounter - 1;
+      const updatedCounters = {
+        quizzesCompleted: counterField === "quizzesCompleted" ? nextCounter : Number(accountData.quizzesCompleted ?? 0),
+        quizzesWon: counterField === "quizzesWon" ? nextCounter : Number(accountData.quizzesWon ?? 0),
+      };
+      const revokedMilestones = milestoneSnapshot.docs.filter((doc) => {
+        const milestone = doc.data();
+        const eventCounter = milestone.event === "QUIZZES_WON" ? updatedCounters.quizzesWon : updatedCounters.quizzesCompleted;
+        return milestone.status !== "REVOKED" && Number.isSafeInteger(milestone.threshold) && eventCounter < Number(milestone.threshold);
+      });
       tx.create(reversalRef, {
         uid, pointsDelta: delta, event: "AWARD_REVERSAL", sourceId: sourceData.sourceId ?? sourceEntryId,
         sourceEntryId, reversalOf: sourceEntryId, idempotencyKey, reason, actorId: actor.uid,
         ruleVersion: sourceData.ruleVersion ?? "UNKNOWN", createdAt: FieldValue.serverTimestamp(),
       });
-      tx.set(adminDb.collection("progression_accounts").doc(uid), { uid, totalPoints: total, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      tx.set(accountRef, { uid, totalPoints: total, ...updatedCounters, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      for (const milestone of revokedMilestones) tx.update(milestone.ref, { status: "REVOKED", revokedAt: FieldValue.serverTimestamp(), revokedBy: actor.uid, reversalEntryId: reversalRef.id });
       tx.create(adminDb.collection("audit_logs").doc(), {
         actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_AWARD_REVERSED", targetId: uid,
-        summary: `Reversed ${Math.abs(delta)} points from ledger entry ${sourceEntryId}. Reason: ${reason}`,
+        summary: `Reversed ${Math.abs(delta)} points from ledger entry ${sourceEntryId}; decremented ${counterField} and revoked ${revokedMilestones.length} milestone(s). Reason: ${reason}`,
         createdAt: FieldValue.serverTimestamp(),
       });
     });
