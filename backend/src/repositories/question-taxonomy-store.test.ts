@@ -30,8 +30,8 @@ class FakeTransaction {
   readonly writes: Array<{ path: string; value: Stored; mode: "create" | "update" }> = [];
   constructor(private readonly db: FakeFirestore) {}
   async get(ref: FakeRef) { return this.db.snapshot(ref.path); }
-  create(ref: FakeRef, value: Stored) { this.writes.push({ path: ref.path, value: structuredClone(value), mode: "create" }); }
-  update(ref: FakeRef, value: Stored) { this.writes.push({ path: ref.path, value: structuredClone(value), mode: "update" }); }
+  create(ref: FakeRef, value: Stored) { this.writes.push({ path: ref.path, value, mode: "create" }); }
+  update(ref: FakeRef, value: Stored) { this.writes.push({ path: ref.path, value, mode: "update" }); }
 }
 class FakeFirestore {
   readonly documents = new Map<string, Stored>();
