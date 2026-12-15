@@ -18,6 +18,11 @@ import { useQuizare } from "../../services/QuizareContext";
 import {
   fetchLearningTaxonomy,
   type LearningTaxonomyNode,
+  type LearningPracticeSession,
+  type LearningPracticeSummary,
+  startLearningPracticeSession,
+  submitLearningPracticeAnswer,
+  fetchLearningPracticeSummary,
   completeLearningLesson,
   fetchLearningCatalog,
   fetchLearningCourse,
@@ -36,7 +41,7 @@ type CourseResponse = {
   course: LearningCourseDetail;
   modules: LearningCourseModule[];
 };
-type Screen = "library" | "course" | "reader";
+type Screen = "library" | "course" | "reader" | "practice";
 type LessonSlide =
   | { kind: "content"; heading: string; body: string; takeaways: string[]; images: Array<{ url: string; alt: string; caption?: string }>; links: NonNullable<LearningLesson["sections"][number]["links"]> }
   | { kind: "practice"; heading: string; body: string; deliverable: string };
@@ -64,6 +69,14 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const { currentUser, authReady, setAuthModalOpen } = useQuizare();
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
   const [taxonomy, setTaxonomy] = useState<LearningTaxonomyNode[]>([]);
+  const [practiceSession, setPracticeSession] = useState<LearningPracticeSession | null>(null);
+  const [practiceSummary, setPracticeSummary] = useState<LearningPracticeSummary | null>(null);
+  const [practiceTopicId, setPracticeTopicId] = useState("");
+  const [practiceMode, setPracticeMode] = useState<"PRACTICE" | "MOCK">("PRACTICE");
+  const [practiceSelection, setPracticeSelection] = useState<string[]>([]);
+  const [practiceResult, setPracticeResult] = useState<Awaited<ReturnType<typeof submitLearningPracticeAnswer>> | null>(null);
+  const [practiceBusy, setPracticeBusy] = useState(false);
+  const [practiceIndex, setPracticeIndex] = useState(0);
   const linkedLessonIds = useMemo(() => new Set(lessonIds), [lessonIds]);
   const linkedCourseIds = useMemo(() => new Set(courseIds ?? (catalog?.courses ?? []).filter((course) => { const ids = (course.modules ?? []).flatMap((module) => module.lessonIds); return ids.length > 0 && ids.every((id) => linkedLessonIds.has(id)); }).map((course) => course.id)), [catalog, courseIds, linkedLessonIds]);
   const visibleCourseIds = useMemo(() => {
@@ -128,6 +141,11 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   }, [currentUser, loadCatalog]);
 
   useEffect(() => {
+    if (currentUser) void fetchLearningPracticeSummary().then(setPracticeSummary).catch(() => {});
+    else setPracticeSummary(null);
+  }, [currentUser]);
+
+  useEffect(() => {
     let active = true;
     void fetchLearningTaxonomy().then((nodes) => { if (active) setTaxonomy(nodes); }).catch(() => {
       // The study library remains usable when taxonomy is not yet configured.
@@ -166,9 +184,48 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   }, [activeLesson]);
 
   const activeSlide = slides[slideIndex];
+  const activePracticeQuestion = practiceSession?.questions[practiceIndex] ?? null;
   const activeLessonNumber = Math.max(1, courseLessons.findIndex((lesson) => lesson.id === activeLessonId) + 1);
 
   useEffect(() => { setFeedbackRating(null); setFeedbackComment(""); setFeedbackSaved(false); }, [activeLessonId]);
+
+  const refreshPracticeSummary = async () => {
+    if (!currentUser) return;
+    try { setPracticeSummary(await fetchLearningPracticeSummary()); }
+    catch (err) { setError(err instanceof Error ? err.message : "Practice progress could not be loaded."); }
+  };
+
+  const beginPractice = async (topicId: string, mode: "PRACTICE" | "MOCK") => {
+    if (!currentUser) { setAuthModalOpen(true); return; }
+    setPracticeBusy(true); setError(""); setPracticeTopicId(topicId); setPracticeMode(mode);
+    try {
+      const session = await startLearningPracticeSession(topicId, mode, mode === "MOCK" ? 20 : 10);
+      setPracticeSession(session); setPracticeIndex(0); setPracticeSelection([]); setPracticeResult(null); setScreen("practice");
+    } catch (err) { setError(err instanceof Error ? err.message : "A practice session could not be started."); }
+    finally { setPracticeBusy(false); }
+  };
+
+  const submitPractice = async () => {
+    if (!practiceSession || !activePracticeQuestion || !practiceSelection.length || practiceBusy || practiceResult) return;
+    setPracticeBusy(true); setError("");
+    try {
+      const result = await submitLearningPracticeAnswer(practiceSession.id, practiceIndex, practiceSelection);
+      setPracticeResult(result);
+      setPracticeSession((previous) => previous ? { ...previous, answeredCount: result.answeredCount, correctCount: result.correctCount, status: result.status } : previous);
+      if (result.status === "COMPLETED") await refreshPracticeSummary();
+    } catch (err) { setError(err instanceof Error ? err.message : "Your answer could not be submitted."); }
+    finally { setPracticeBusy(false); }
+  };
+
+  const nextPracticeQuestion = () => {
+    if (!practiceSession || !practiceResult) return;
+    if (practiceIndex + 1 >= practiceSession.questions.length) {
+      setPracticeSession(null); setPracticeResult(null); setPracticeSelection([]); setScreen("library");
+      void refreshPracticeSummary();
+      return;
+    }
+    setPracticeIndex((value) => value + 1); setPracticeSelection([]); setPracticeResult(null);
+  };
 
   const sendLessonFeedback = async () => {
     if (!activeLesson || !feedbackRating || feedbackSaving || feedbackSaved) return;
@@ -480,6 +537,24 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             </section>
           )}
           {taxonomy.some((node) => node.level === "SUBJECT") && (
+            <section className="mt-7" aria-label="Practice and mock challenges">
+              <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                <div><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">PRACTISE · IMPROVE</p><h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Test what you know</h2><p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">Independent practice from approved questions. Answers and explanations appear only after you submit.</p></div>
+                {practiceSummary && <div className="rounded-xl bg-[var(--quizare-learn-surface-soft)] px-3 py-2 text-right dark:bg-[var(--quizare-learn-surface-dark)]"><p className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">Practice accuracy</p><p className="text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{practiceSummary.summary.accuracyPercent}%</p><p className="text-[9px] text-neutral-500">{practiceSummary.summary.answered} answered</p></div>}
+              </div>
+              <div className="space-y-2">
+                {taxonomy.filter((node) => node.level === "TOPIC").map((topic) => {
+                  const subject = taxonomy.find((node) => node.id === taxonomy.find((parent) => parent.id === topic.parentId)?.id);
+                  const stats = practiceSummary?.topics.find((item) => item.topicId === topic.id);
+                  return <article key={topic.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-3.5 py-3 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]">
+                    <div className="min-w-0"><h3 className="text-xs font-semibold text-[var(--quizare-brand-ink)] dark:text-white">{topic.name}</h3><p className="mt-1 text-[10px] text-neutral-500 dark:text-neutral-400">{subject?.name ?? "Challenge topic"}{stats ? " · " + stats.accuracyPercent + "% accuracy · " + stats.answered + " answers" : " · Start with a practice set"}</p></div>
+                    <div className="flex shrink-0 gap-2"><button type="button" disabled={practiceBusy} onClick={() => void beginPractice(topic.id, "PRACTICE")} className="inline-flex min-h-9 items-center rounded-lg bg-[var(--quizare-brand-ink)] px-3 text-[10px] font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Practise</button><button type="button" disabled={practiceBusy} onClick={() => void beginPractice(topic.id, "MOCK")} className="inline-flex min-h-9 items-center rounded-lg border border-[var(--quizare-accent-strong)]/40 px-3 text-[10px] font-semibold text-[var(--quizare-accent-deep)] disabled:opacity-50 dark:text-[var(--quizare-accent-ink)]">Mock</button></div>
+                  </article>;
+                })}
+              </div>
+            </section>
+          )}
+          {taxonomy.some((node) => node.level === "SUBJECT") && (
             <section className="mt-6" aria-label="Challenge subjects and topics">
               <div className="mb-3"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">CHALLENGE SYLLABUS</p><h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Study by subject</h2><p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">Topics come from QUIZARE's published subject taxonomy.</p></div>
               <div className="space-y-3">
@@ -663,6 +738,24 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             </>
           )}
         </div>
+      )}
+
+      {screen === "practice" && practiceSession && activePracticeQuestion && (
+        <section className="mx-auto max-w-[760px] rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:p-7" aria-label="Practice session">
+          <div className="flex items-center justify-between gap-3"><button type="button" onClick={() => { setPracticeSession(null); setScreen("library"); void refreshPracticeSummary(); }} className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300"><ArrowLeft className="h-4 w-4"/> Exit {practiceMode === "MOCK" ? "mock" : "practice"}</button><span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{practiceMode === "MOCK" ? "Mock challenge" : "Practice"} · {practiceIndex + 1}/{practiceSession.questionCount}</span></div>
+          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="h-full rounded-full bg-[var(--quizare-accent-burnt)]" style={{ width: ((practiceIndex + 1) / practiceSession.questionCount * 100) + "%" }}/></div>
+          <p className="mt-6 text-[10px] font-bold uppercase tracking-wider text-neutral-500">{activePracticeQuestion.difficulty.replaceAll("_", " ")} · {activePracticeQuestion.questionType.replaceAll("_", " ")}</p>
+          <h2 className="mt-2 text-base font-semibold leading-7 text-[var(--quizare-brand-ink)] dark:text-white sm:text-lg">{activePracticeQuestion.stem}</h2>
+          <div className="mt-5 space-y-2">{activePracticeQuestion.options.map((option) => {
+            const selected = practiceSelection.includes(option.id);
+            const correct = practiceResult?.correctOptionIds.includes(option.id) ?? false;
+            return <button key={option.id} type="button" disabled={Boolean(practiceResult) || practiceBusy} aria-pressed={selected} onClick={() => setPracticeSelection((previous) => activePracticeQuestion.questionType === "MULTIPLE_CHOICE" ? (selected ? previous.filter((id) => id !== option.id) : [...previous, option.id]) : [option.id])} className={"flex min-h-12 w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-xs transition " + (practiceResult && correct ? "border-emerald-500 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200" : selected ? "border-[var(--quizare-accent-strong)] bg-[var(--quizare-accent-ink)]/15 text-[var(--quizare-brand-ink)] dark:text-white" : "border-neutral-200 text-neutral-700 dark:border-white/10 dark:text-neutral-200")}>
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-current text-[9px]">{String.fromCharCode(65 + activePracticeQuestion.options.indexOf(option))}</span><span className="flex-1">{option.text}</span>{practiceResult && correct && <CheckCircle2 className="h-4 w-4"/>}
+            </button>;
+          })}</div>
+          {practiceResult ? <div className="mt-5 rounded-xl border border-neutral-200 bg-neutral-50 p-4 dark:border-white/10 dark:bg-white/5"><p className={"text-sm font-bold " + (practiceResult.correct ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300")}>{practiceResult.correct ? "Correct answer" : "Not quite — review the explanation"}</p><p className="mt-2 text-xs leading-6 text-neutral-700 dark:text-neutral-300">{practiceResult.explanation}</p><p className="mt-3 text-[10px] text-neutral-500">Score: {practiceResult.correctCount} correct from {practiceResult.answeredCount} answered.</p></div> : <p className="mt-3 text-[10px] text-neutral-500">{activePracticeQuestion.questionType === "MULTIPLE_CHOICE" ? "Select all correct options." : "Choose one answer."}</p>}
+          {practiceResult ? <button type="button" onClick={nextPracticeQuestion} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{practiceIndex + 1 === practiceSession.questionCount ? "Finish session" : "Next question"} <ArrowRight className="h-4 w-4"/></button> : <button type="button" disabled={!practiceSelection.length || practiceBusy} onClick={() => void submitPractice()} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{practiceBusy ? <LoaderCircle className="h-4 w-4 animate-spin"/> : null} Check answer</button>}
+        </section>
       )}
 
       {screen === "reader" && activeLesson && lessonIntroOpen && (
