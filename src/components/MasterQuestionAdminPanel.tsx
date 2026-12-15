@@ -131,10 +131,12 @@ export const MasterQuestionAdminPanel: React.FC<Props> = ({ isAdmin, isReviewer 
     finally { setBusy(false); }
   };
   const publish = async (row: ApiMasterQuestionAdminRow) => {
+    const reason = window.prompt("Explain why this independently approved question version should be published (minimum 8 characters):") ?? "";
+    if (reason.trim().length < 8) return;
     if (!window.confirm("Publish this exact independently approved version to the creator-facing question pool?")) return;
     setBusy(true); setError(""); setSuccess("");
     try {
-      await publishMasterQuestion(row.id, row.version);
+      await publishMasterQuestion(row.id, row.version, reason.trim());
       setSuccess("Approved version published to the creator question pool.");
       await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Question could not be published. Check its rights and approval evidence."); }
