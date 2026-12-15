@@ -631,6 +631,9 @@ test('creator and reviewer complete publishing while platform moderation remains
       .where('targetId', '==', quizIdHolder.value).where('actorId', '==', masterAdmin.uid).get();
 
     await adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true }).click();
+    await expect(adminPreviewSession.page.getByTestId('trusted-live-arena-start-gate')).toBeVisible();
+    await expect(adminPreviewSession.page.getByRole('heading', { name: 'Ready to preview?' })).toBeVisible();
+    await adminPreviewSession.page.getByRole('button', { name: 'Start preview', exact: true }).click();
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
     await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
     const previewQuestion = adminPreviewSession.page.locator('[data-testid="trusted-live-arena"] h2');
