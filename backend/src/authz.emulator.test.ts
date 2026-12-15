@@ -2440,23 +2440,23 @@ test("administrator member, transaction and audit directories are searchable and
   const proposalCollection = adminDb.collection("category_proposals");
   await Promise.all([
     proposalCollection.doc(`directory_category_a_${suffix}`).set({
-      name: `Directory Category A ${suffix}`, description: "Searchable category proposal fixture A.",
+      name: `phase9_directory_category_${suffix}_A`, description: "Searchable category proposal fixture A.",
       tags: ["directory"], status: "PENDING", proposedBy: participant.uid, proposedByName: "Directory member A",
       createdAt: new Date(Date.now() + 5),
     }),
     proposalCollection.doc(`directory_category_b_${suffix}`).set({
-      name: `Directory Category B ${suffix}`, description: "Searchable category proposal fixture B.",
+      name: `phase9_directory_category_${suffix}_B`, description: "Searchable category proposal fixture B.",
       tags: ["directory"], status: "PENDING", proposedBy: secondParticipant.uid, proposedByName: "Directory member B",
       createdAt: new Date(Date.now() + 6),
     }),
   ]);
   const categoryFirst: SupertestResponse = await request(app).get("/v1/admin/categories/proposals")
-    .query({ q: "directory category", status: "PENDING", limit: 1 }).set(auth(administrator));
+    .query({ q: `phase9_directory_category_${suffix}`, status: "PENDING", limit: 1 }).set(auth(administrator));
   assert.equal(categoryFirst.status, 200, JSON.stringify(categoryFirst.body));
   assert.equal(categoryFirst.body.proposals.length, 1);
   assert.ok(categoryFirst.body.nextCursor);
   const categorySecond: SupertestResponse = await request(app).get("/v1/admin/categories/proposals")
-    .query({ q: "directory category", status: "PENDING", limit: 1, cursor: categoryFirst.body.nextCursor })
+    .query({ q: `phase9_directory_category_${suffix}`, status: "PENDING", limit: 1, cursor: categoryFirst.body.nextCursor })
     .set(auth(administrator));
   assert.equal(categorySecond.status, 200, JSON.stringify(categorySecond.body));
   assert.equal(categorySecond.body.proposals.length, 1);
