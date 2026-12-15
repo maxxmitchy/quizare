@@ -31,6 +31,20 @@ const actor = (req: { firebaseUser?: { uid: string; name?: string; email?: strin
   isModerator: req.firebaseUser?.admin === true || (Array.isArray(req.firebaseUser?.roles) && (req.firebaseUser.roles.includes("ADMIN") || req.firebaseUser.roles.includes("MODERATOR"))),
 });
 
+async function mapWithConcurrency<T, R>(items: readonly T[], concurrency: number, mapper: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(items.length, Math.max(1, Math.floor(concurrency)));
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index]!, index);
+    }
+  }));
+  return results;
+}
+
 const masterQuestionStore = new MasterQuestionStore(adminDb);
 
 async function validatePublishedLearnReferences(courseIds: string[], lessonIds: string[]): Promise<string | null> {
@@ -230,7 +244,7 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   const questionsByQuiz: Record<string, unknown[]> = {};
   const answerKeysByQuiz: Record<string, unknown[]> = {};
   const inviteCodesByQuiz: Record<string, string> = {};
-  await Promise.all(Array.from(unique.values()).map(async (item) => {
+  await mapWithConcurrency(Array.from(unique.values()), 6, async (item) => {
     const data = item.data();
     const creatorNeedsDraft = data.creatorId === user.uid && ["DRAFT", "CHANGES_REQUESTED"].includes(data.status);
     const reviewerNeedsReview = data.reviewerId === user.uid && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(data.status);
@@ -252,7 +266,8 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
       const invitation = await adminDb.collection("quiz_invitations").doc(item.id).get();
       if (invitation.exists && typeof invitation.data()?.inviteCode === "string") inviteCodesByQuiz[item.id] = invitation.data()!.inviteCode as string;
     }
-  }));
+    return item.id;
+  });
   return res.json({ quizzes, questionsByQuiz, answerKeysByQuiz, inviteCodesByQuiz });
 }));
 
