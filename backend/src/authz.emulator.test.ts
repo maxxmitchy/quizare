@@ -501,7 +501,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     request(app).get("/v1/admin/transactions").set(auth(participant)),
     request(app).get("/v1/admin/transactions").set(auth(moderator)),
     request(app).get("/v1/admin/transactions").set(auth(admin)),
-    request(app).get("/v1/admin/audit").set(auth(participant)),
+    request(app).get("/v1/admin/audit-history").set(auth(participant)),
     request(app).get("/v1/admin/audit").set(auth(moderator)),
     request(app).get("/v1/admin/audit").set(auth(admin)),
   ]);
@@ -732,6 +732,7 @@ test("question taxonomy API is administrator-only, validates hierarchy and audit
   const subject = await request(app).post("/v1/question-taxonomy").set(auth(admin)).send({
     id: `subject_${suffix}`, name: "Clinical Pharmacy", slug: "clinical-pharmacy",
     level: "SUBJECT", parentId: null, active: true, sortOrder: 1,
+    reason: "Create the approved clinical pharmacy taxonomy subject.",
   });
   assert.equal(subject.status, 201);
   assert.equal(subject.body.node.createdBy, undefined);
@@ -740,28 +741,30 @@ test("question taxonomy API is administrator-only, validates hierarchy and audit
   const topic = await request(app).post("/v1/question-taxonomy").set(auth(admin)).send({
     id: `topic_${suffix}`, name: "Pharmacokinetics", slug: "pharmacokinetics",
     level: "TOPIC", parentId: subject.body.node.id,
+    reason: "Add the pharmacokinetics topic under the approved subject.",
   });
   assert.equal(topic.status, 201);
 
   const invalidParent = await request(app).post("/v1/question-taxonomy").set(auth(admin)).send({
     id: `bad_topic_${suffix}`, name: "Invalid Topic", slug: "invalid-topic",
     level: "TOPIC", parentId: "missing_subject",
+    reason: "Validate that a topic cannot use a missing parent subject.",
   });
   assert.equal(invalidParent.status, 422);
   assert.equal(invalidParent.body.error.code, "TAXONOMY_PARENT_NOT_FOUND");
 
   const forbiddenIdentityMutation = await request(app).patch(`/v1/question-taxonomy/${topic.body.node.id}`)
-    .set(auth(admin)).send({ slug: "renamed-topic" });
+    .set(auth(admin)).send({ slug: "renamed-topic", reason: "Attempt to change immutable taxonomy identity." });
   assert.equal(forbiddenIdentityMutation.status, 400);
 
   const updated = await request(app).patch(`/v1/question-taxonomy/${topic.body.node.id}`)
-    .set(auth(admin)).send({ description: "Drug absorption, distribution, metabolism and elimination.", sortOrder: 2 });
+    .set(auth(admin)).send({ description: "Drug absorption, distribution, metabolism and elimination.", sortOrder: 2, reason: "Clarify the pharmacokinetics topic description." });
   assert.equal(updated.status, 200);
   assert.equal(updated.body.node.slug, "pharmacokinetics");
   assert.equal(updated.body.node.sortOrder, 2);
 
   const inactive = await request(app).patch(`/v1/question-taxonomy/${topic.body.node.id}`)
-    .set(auth(admin)).send({ active: false });
+    .set(auth(admin)).send({ active: false, reason: "Retire this taxonomy topic from active selection." });
   assert.equal(inactive.status, 200);
   const activeList = await request(app).get("/v1/question-taxonomy").set(auth(admin));
   assert.equal(activeList.status, 200);
@@ -1011,7 +1014,7 @@ test("master-question review is independent, version-bound and publication is ad
     .set(auth(moderator)).send({ expectedVersion: 1 });
   assert.equal(moderatorCannotPublish.status, 403);
   const published = await request(app).post(`/v1/master-questions/${questionId}/publish`)
-    .set(auth(admin)).send({ expectedVersion: 1 });
+    .set(auth(admin)).send({ expectedVersion: 1, reason: "Publish the independently reviewed canonical question." });
   assert.equal(published.status, 200);
   assert.equal(published.body.question.publicationState, "PUBLISHED");
   assert.equal(published.body.question.publishedVersion, 1);
@@ -1326,7 +1329,7 @@ test("master-question indexed search exposes only published immutable versions w
   assert.equal((await request(app).post(`/v1/master-questions/${questionId}/review`)
     .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Verified accuracy and provenance.", selectedOptionIds: ["option_a"] })).status, 200);
   assert.equal((await request(app).post(`/v1/master-questions/${questionId}/publish`)
-    .set(auth(admin)).send({ expectedVersion: 1 })).status, 200);
+    .set(auth(admin)).send({ expectedVersion: 1, reason: "Publish the independently reviewed canonical question for creator search." })).status, 200);
 
   const search = await request(app).get("/v1/master-questions/search")
     .query({ q: "para analgesic", subjectId, difficulty: "FOUNDATIONAL" }).set(auth(participant));
@@ -1661,7 +1664,7 @@ test("draft editing resolves a fully reviewed and published master question as a
     });
   assert.equal(reviewed.status, 200);
   const published = await request(app).post(`/v1/master-questions/${masterQuestionId}/publish`)
-    .set(auth(administrator)).send({ expectedVersion: 1 });
+    .set(auth(administrator)).send({ expectedVersion: 1, reason: "Publish the independently reviewed question for immutable quiz snapshots." });
   assert.equal(published.status, 200);
   assert.equal(published.body.question.publicationState, "PUBLISHED");
   assert.equal(published.body.question.publishedVersion, 1);
@@ -2485,12 +2488,12 @@ test("administrator member, transaction and audit directories are searchable and
     auditCollection.doc(`directory_audit_a_${suffix}`).set({
       actorId: administrator.uid, actorName: "Directory administrator",
       action: "DIRECTORY_AUDIT_ACTION", targetId: quizId,
-      summary: `Directory audit search fixture A ${suffix}`, createdAt: new Date(Date.now() + 3),
+      summary: `Directory audit search fixture ${suffix} A`, createdAt: new Date(Date.now() + 3),
     }),
     auditCollection.doc(`directory_audit_b_${suffix}`).set({
       actorId: administrator.uid, actorName: "Directory administrator",
       action: "DIRECTORY_AUDIT_ACTION", targetId: quizId,
-      summary: `Directory audit search fixture B ${suffix}`, createdAt: new Date(Date.now() + 4),
+      summary: `Directory audit search fixture ${suffix} B`, createdAt: new Date(Date.now() + 4),
     }),
   ]);
   const auditFirst: SupertestResponse = await request(app).get("/v1/admin/audit-history")
