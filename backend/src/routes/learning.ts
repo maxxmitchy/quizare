@@ -396,7 +396,7 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
       const course = dynamicCourseSnap.data()!;
       const modules = (Array.isArray(course.modules) ? course.modules : []).map((module: Record<string, unknown>) => ({
         ...module,
-        lessonIds: Array.isArray(module.lessonIds) ? module.lessonIds.filter((id): id is string => typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id)) : [],
+        lessonIds: Array.isArray(module.lessonIds) ? [...new Set(module.lessonIds.filter((id): id is string => typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id)))] : [],
       }));
       const courseLessonIds = [...new Set(modules.flatMap((module) => module.lessonIds))];
       const lessonDocs = await getDocumentsByIds("learn_lessons", courseLessonIds);
@@ -413,7 +413,7 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
           })
           .filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson)),
       }));
-      const courseLessons = projectedModules.flatMap((module) => module.lessons);
+      const courseLessons = [...new Map(projectedModules.flatMap((module) => module.lessons).map((lesson) => [lesson.id, lesson])).values()];
       const completedLessons = courseLessons.filter((lesson) => lesson.progress === "completed").length;
       const inProgressLessons = courseLessons.filter((lesson) => lesson.progress === "in_progress").length;
       const progress = {
