@@ -2347,6 +2347,29 @@ test("administrator member, transaction and audit directories are searchable and
     .set(auth(administrator)).send({ quizId: null });
   assert.equal(featuredWithoutReason.status, 400);
   assert.equal(featuredWithoutReason.body.error.code, "FEATURED_QUIZ_REASON_REQUIRED");
+
+  const previouslyFeatured = await adminDb.collection("quizzes").where("featuredOnHome", "==", true).get();
+  const featureQuizId = `phase9_featured_two_actor_${suffix}`;
+  await adminDb.collection("quizzes").doc(featureQuizId).set({
+    id: featureQuizId, title: "Eligible two actor featured challenge",
+    visibility: "PUBLIC", status: "REGISTRATION_OPEN",
+    reviewerApproved: true, moderatorApproved: false,
+  });
+  const featureSet = await request(app).patch("/v1/admin/homepage/featured-quiz")
+    .set(auth(administrator)).send({ quizId: featureQuizId, reason: "Feature this independently reviewed public challenge." });
+  assert.equal(featureSet.status, 200, JSON.stringify(featureSet.body));
+  assert.equal((await adminDb.collection("quizzes").doc(featureQuizId).get()).data()?.featuredOnHome, true);
+  const featureAuditBeforeRetry = await adminDb.collection("audit_logs").where("targetId", "==", featureQuizId).get();
+  const featureRetry = await request(app).patch("/v1/admin/homepage/featured-quiz")
+    .set(auth(administrator)).send({ quizId: featureQuizId, reason: "Retry the already active homepage feature." });
+  assert.equal(featureRetry.status, 200);
+  assert.equal(featureRetry.body.alreadyApplied, true);
+  const featureAuditAfterRetry = await adminDb.collection("audit_logs").where("targetId", "==", featureQuizId).get();
+  assert.equal(featureAuditAfterRetry.size, featureAuditBeforeRetry.size);
+  const restoreFeatured = adminDb.batch();
+  previouslyFeatured.docs.forEach((doc) => restoreFeatured.set(doc.ref, { featuredOnHome: true }, { merge: true }));
+  restoreFeatured.set(adminDb.collection("quizzes").doc(featureQuizId), { featuredOnHome: false }, { merge: true });
+  await restoreFeatured.commit();
   const progressionActivateWithoutReason = await request(app).post("/v1/progression/admin/rulesets/nonexistent/activate")
     .set(auth(administrator)).send({ confirm: true });
   const progressionEnableWithoutReason = await request(app).post("/v1/progression/admin/enable")
