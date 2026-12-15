@@ -419,12 +419,12 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
         className="mx-auto w-full max-w-[1180px] px-4 pb-12 pt-8 sm:px-6 sm:pt-10"
       >
         <header className="max-w-3xl">
-          <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">QUIZARE · LEARN</p>
+          <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">QUIZARE · LEARN</p>
           <div className="mt-3 h-8 w-3/4 max-w-[360px] animate-pulse rounded-lg bg-neutral-200 dark:bg-white/10" />
           <div className="mt-3 h-4 w-full max-w-[520px] animate-pulse rounded bg-neutral-100 dark:bg-white/5" />
           <div className="mt-2 h-4 w-2/3 max-w-[360px] animate-pulse rounded bg-neutral-100 dark:bg-white/5" />
         </header>
-        <section className="mt-8 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:p-6">
+        <section className="mt-8 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:p-6">
           <div className="h-1.5 animate-pulse rounded-full bg-neutral-100 dark:bg-white/10" />
           <div className="mt-5 h-5 w-28 animate-pulse rounded-full bg-neutral-100 dark:bg-white/10" />
           <div className="mt-5 h-6 w-4/5 animate-pulse rounded bg-neutral-100 dark:bg-white/10" />
@@ -440,9 +440,9 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   return (
     <div className={embedded ? "w-full min-w-0 py-4 sm:py-5" : "mx-auto w-full max-w-[1180px] px-4 pb-28 pt-6 sm:px-6 sm:pb-12 sm:pt-10"}>
       {!currentUser && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#B7834B]/30 bg-[#F3B76B]/10 px-4 py-3 text-xs text-[#805426] dark:text-[#F3B76B]">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--quizare-accent-strong)]/30 bg-[var(--quizare-accent-ink)]/10 px-4 py-3 text-xs text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">
           <span>Preview published learning content. Sign in to save slide position, completion and feedback.</span>
-          <button type="button" onClick={() => setAuthModalOpen(true)} className="min-h-9 rounded-lg bg-[#172D29] px-3 font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in</button>
+          <button type="button" onClick={() => setAuthModalOpen(true)} className="min-h-11 rounded-lg bg-[var(--quizare-brand-ink)] px-3 font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Sign in</button>
         </div>
       )}
       {error && (
@@ -455,8 +455,8 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       {screen === "library" && (
         <>
           <header className="max-w-3xl">
-            <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">LEARN</p>
-            <h1 className="mt-2 text-[13px] font-semibold leading-[1.3] tracking-tight text-[#172D29] dark:text-white sm:text-2xl">{title ?? "Your learning library."}</h1>
+            <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">LEARN</p>
+            <h1 className="mt-2 text-[13px] font-semibold leading-[1.3] tracking-tight text-[var(--quizare-brand-ink)] dark:text-white sm:text-2xl">{title ?? "Your learning library."}</h1>
             <p className="mt-1.5 max-w-2xl text-[10px] leading-[1.55] text-neutral-600 dark:text-neutral-400 sm:text-sm sm:leading-6">{description ?? "Practical courses to help you build capability and move meaningful work forward."}</p>
           </header>
 
@@ -467,37 +467,37 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
           ) : visibleCourses.length || individualLessons.length > 0 ? (
             <section className="mt-6 sm:mt-7">
               <div className="mb-2.5 flex items-center justify-between">
-                <h2 className="text-[11px] font-semibold text-[#172D29] dark:text-white sm:text-sm">Preparation pathway</h2>
-                <span className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-xs">{linkedCourseIds.size} linked · {visibleCourses.length - linkedCourseIds.size} prerequisites</span>
+                <h2 className="text-[11px] font-semibold text-[var(--quizare-brand-ink)] dark:text-white sm:text-sm">Preparation pathway</h2>
+                <span className="text-[10px] text-neutral-500 dark:text-neutral-400 sm:text-xs">{linkedCourseIds.size} linked · {visibleCourses.length - linkedCourseIds.size} prerequisites</span>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
               {individualLessons.map((lesson) => (
-                <article key={lesson.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#111713]">
+                <article key={lesson.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]">
                   <div className="p-3.5 sm:p-6">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex rounded-full bg-[#F5F0E8] px-1.5 py-[2px] text-[7px] font-semibold uppercase leading-none tracking-[0.09em] text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B] sm:px-2 sm:py-0.5 sm:text-[9px]">Standalone lesson</span>
+                      <span className="inline-flex rounded-full bg-[var(--quizare-accent-muted-surface)] px-1.5 py-[2px] text-[10px] font-semibold uppercase leading-none tracking-[0.09em] text-[var(--quizare-accent-deep)] dark:bg-[var(--quizare-accent-ink)]/10 dark:text-[var(--quizare-accent-ink)] sm:px-2 sm:py-0.5 sm:text-[10px]">Standalone lesson</span>
                       {lesson.progress === "completed" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[8px] font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300 sm:text-[10px]"><CheckCircle2 className="h-3 w-3" /> Completed</span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300 sm:text-[10px]"><CheckCircle2 className="h-3 w-3" /> Completed</span>
                       ) : lesson.progress === "in_progress" ? (
-                        <span className="rounded-full bg-amber-50 px-2 py-1 text-[8px] font-semibold text-amber-700 dark:bg-amber-950/30 dark:text-amber-300 sm:text-[10px]">In progress</span>
+                        <span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/30 dark:text-amber-300 sm:text-[10px]">In progress</span>
                       ) : null}
                     </div>
-                    <h2 className="mt-2.5 text-[13px] font-semibold leading-[1.3] tracking-tight text-[#172D29] dark:text-white sm:mt-4 sm:text-lg sm:leading-6">{lesson.title}</h2>
+                    <h2 className="mt-2.5 text-[13px] font-semibold leading-[1.3] tracking-tight text-[var(--quizare-brand-ink)] dark:text-white sm:mt-4 sm:text-lg sm:leading-6">{lesson.title}</h2>
                     <p className="mt-1.5 text-[10px] leading-[1.55] text-neutral-600 dark:text-neutral-400 sm:mt-2 sm:text-sm sm:leading-6">{lesson.summary}</p>
-                    <p className="mt-2.5 text-[9px] leading-4 text-neutral-500 dark:text-neutral-400 sm:mt-4 sm:text-xs">{lesson.estimatedMinutes} min · {lesson.sections.length} slides</p>
-                    <button type="button" disabled={courseLoading} aria-busy={openingLessonId === lesson.id} onClick={() => void openStandaloneLesson(lesson.id)} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#172D29] px-3 py-2 text-[10px] font-semibold text-white disabled:cursor-wait disabled:opacity-70 dark:bg-[#F3B76B] dark:text-[#172D29] sm:mt-5 sm:min-h-11 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">{openingLessonId === lesson.id ? <><LoaderCircle className="h-3 w-3 animate-spin sm:h-4 sm:w-4" /> Opening lesson…</> : <>Open lesson <ArrowRight className="h-3 w-3 sm:h-4 sm:w-4"/></>}</button>
+                    <p className="mt-2.5 text-[10px] leading-4 text-neutral-500 dark:text-neutral-400 sm:mt-4 sm:text-xs">{lesson.estimatedMinutes} min · {lesson.sections.length} slides</p>
+                    <button type="button" disabled={courseLoading} aria-busy={openingLessonId === lesson.id} onClick={() => void openStandaloneLesson(lesson.id)} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--quizare-brand-ink)] px-3 py-2 text-[10px] font-semibold text-white disabled:cursor-wait disabled:opacity-70 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)] sm:mt-5 sm:min-h-11 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">{openingLessonId === lesson.id ? <><LoaderCircle className="h-3 w-3 animate-spin sm:h-4 sm:w-4" /> Opening lesson…</> : <>Open lesson <ArrowRight className="h-3 w-3 sm:h-4 sm:w-4"/></>}</button>
                   </div>
                 </article>
               ))}
                 {visibleCourses.map((course) => (
-                  <article key={course.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[#111713]">
+                  <article key={course.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]">
                     <div className="p-5 sm:p-6">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="rounded-full bg-[#F5F0E8] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.1em] text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">{course.level}</span>
-                        <span className="rounded-full bg-[#EAF0EA] px-2.5 py-1 text-[9px] font-semibold text-[#31584D] dark:bg-[#31584D]/20 dark:text-[#A8D6B6]">{linkedCourseIds.has(course.id) ? "Linked to this challenge" : "Required prerequisite"}</span>
+                        <span className="rounded-full bg-[var(--quizare-accent-muted-surface)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--quizare-accent-deep)] dark:bg-[var(--quizare-accent-ink)]/10 dark:text-[var(--quizare-accent-ink)]">{course.level}</span>
+                        <span className="rounded-full bg-[var(--quizare-brand-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--quizare-brand-muted)] dark:bg-[var(--quizare-brand-muted)]/20 dark:text-[var(--quizare-success-text)]">{linkedCourseIds.has(course.id) ? "Linked to this challenge" : "Required prerequisite"}</span>
                         <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{course.estimatedMinutes} min</span>
                       </div>
-                      <h2 className="mt-4 text-lg font-semibold leading-6 tracking-tight text-[#172D29] dark:text-white">{course.title}</h2>
+                      <h2 className="mt-4 text-lg font-semibold leading-6 tracking-tight text-[var(--quizare-brand-ink)] dark:text-white">{course.title}</h2>
                       <p className="mt-2 line-clamp-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{course.summary}</p>
                       <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-xs text-neutral-500 dark:text-neutral-400">
                         <span className="inline-flex items-center gap-1.5"><BookOpen className="h-3.5 w-3.5" /> {course.lessonCount} lessons</span>
@@ -506,13 +506,13 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                       <div className="mt-5">
                         <div className="mb-2 flex justify-between text-xs">
                           <span className="text-neutral-500 dark:text-neutral-400">{course.progress.completedLessons} of {course.progress.totalLessons} completed</span>
-                          <span className="font-semibold tabular-nums text-[#172D29] dark:text-white">{course.progress.percentComplete}%</span>
+                          <span className="font-semibold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{course.progress.percentComplete}%</span>
                         </div>
                         <div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10">
-                          <div className="h-full rounded-full bg-[#B77A3E]" style={{ width: course.progress.percentComplete + "%" }} />
+                          <div className="h-full rounded-full bg-[var(--quizare-accent-burnt)]" style={{ width: course.progress.percentComplete + "%" }} />
                         </div>
                       </div>
-                      <button type="button" onClick={() => void openCourse(course.id)} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#25433B] dark:bg-[#F3B76B] dark:text-[#172D29] dark:hover:bg-[#F6C98F]">
+                      <button type="button" onClick={() => void openCourse(course.id)} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--quizare-brand-hover-deep)] dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)] dark:hover:bg-[var(--quizare-accent-hover)]">
                         {course.progress.completedLessons || course.progress.inProgressLessons ? "Continue course" : "Explore course"} <ArrowRight className="h-4 w-4" />
                       </button>
                     </div>
@@ -523,7 +523,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
           ) : (
             <div className="mt-8 rounded-2xl border border-dashed border-neutral-300 p-8 text-center dark:border-white/15">
               <BookOpen className="mx-auto h-6 w-6 text-neutral-400" />
-              <h2 className="mt-3 text-base font-semibold text-[#172D29] dark:text-white">Your library is being prepared</h2>
+              <h2 className="mt-3 text-base font-semibold text-[var(--quizare-brand-ink)] dark:text-white">Your library is being prepared</h2>
               <p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Published courses will appear here as they become available.</p>
             </div>
           )}
@@ -533,8 +533,8 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       {screen === "course" && (
         <div className="mx-auto max-w-[920px]">
           <div className="mb-5 flex flex-wrap items-center gap-2">
-            {teleportStack.length > 0 && <button type="button" onClick={returnFromTeleport} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#B7834B]/40 bg-[#F3B76B]/10 px-3 py-2 text-xs font-semibold text-[#8A592A] dark:text-[#F3B76B]"><CornerUpLeft className="h-3.5 w-3.5"/>Return to previous slide</button>}
-            <button type="button" onClick={() => { setScreen("library"); window.scrollTo({ top: 0, behavior: "instant" }); }} className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 transition hover:text-[#172D29] dark:text-neutral-400 dark:hover:text-white">
+            {teleportStack.length > 0 && <button type="button" onClick={returnFromTeleport} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--quizare-accent-strong)]/40 bg-[var(--quizare-accent-ink)]/10 px-3 py-2 text-xs font-semibold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]"><CornerUpLeft className="h-3.5 w-3.5"/>Return to previous slide</button>}
+            <button type="button" onClick={() => { setScreen("library"); window.scrollTo({ top: 0, behavior: "instant" }); }} className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 transition hover:text-[var(--quizare-brand-ink)] dark:text-neutral-400 dark:hover:text-white">
               <ArrowLeft className="h-4 w-4" /> Learning library
             </button>
           </div>
@@ -542,9 +542,9 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             <div className="flex min-h-56 items-center justify-center gap-2 text-sm text-neutral-500"><LoaderCircle className="h-4 w-4 animate-spin" /> Loading course overview…</div>
           ) : (
             <>
-              <section className="overflow-hidden rounded-2xl border border-[#2B3A30] bg-gradient-to-br from-[#17251D] to-[#101713] p-4 text-white sm:p-7">
+              <section className="overflow-hidden rounded-2xl border border-[var(--quizare-learn-panel-border)] bg-gradient-to-br from-[var(--quizare-learn-panel-deep)] to-[var(--quizare-learn-canvas-dark)] p-4 text-white sm:p-7">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="type-eyebrow text-[#F3B76B]">Course overview · {courseResponse.course.level}</span>
+                  <span className="type-eyebrow text-[var(--quizare-accent-ink)]">Course overview · {courseResponse.course.level}</span>
                   <span className="inline-flex items-center gap-1.5 type-helper text-white/65"><Clock3 className="h-3.5 w-3.5" /> {courseResponse.course.estimatedMinutes} min</span>
                 </div>
                 <h1 className="mt-3 max-w-2xl type-page-title text-white">{courseResponse.course.title}</h1>
@@ -556,25 +556,25 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                   <span>{courseResponse.course.progress.completedLessons} completed</span>
                 </div>
                 <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/15">
-                  <div className="h-full rounded-full bg-[#F3B76B]" style={{ width: courseResponse.course.progress.percentComplete + "%" }} />
+                  <div className="h-full rounded-full bg-[var(--quizare-accent-ink)]" style={{ width: courseResponse.course.progress.percentComplete + "%" }} />
                 </div>
               </section>
 
               <section className="mt-7">
                 <div className="mb-3 flex items-end justify-between gap-3">
                   <div>
-                    <p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">Your study plan</p>
-                    <h2 className="mt-1 type-section-title text-[#172D29] dark:text-white">Course lessons</h2>
+                    <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">Your study plan</p>
+                    <h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Course lessons</h2>
                   </div>
                   <span className="type-helper text-neutral-500 dark:text-neutral-400">{courseResponse.course.progress.completedLessons}/{courseResponse.course.progress.totalLessons} complete</span>
                 </div>
                 <div className="space-y-4">
                   {courseResponse.modules.map((module, moduleIndex) => (
-                    <section key={module.id} className="rounded-2xl border border-neutral-200 bg-white p-3.5 dark:border-white/10 dark:bg-[#111713] sm:p-5">
+                    <section key={module.id} className="rounded-2xl border border-neutral-200 bg-white p-3.5 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:p-5">
                       <div className="mb-3 flex items-start gap-3">
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#F5F0E8] text-xs font-bold text-[#8A592A] dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">{String(moduleIndex + 1).padStart(2, "0")}</span>
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--quizare-accent-muted-surface)] text-xs font-bold text-[var(--quizare-accent-deep)] dark:bg-[var(--quizare-accent-ink)]/10 dark:text-[var(--quizare-accent-ink)]">{String(moduleIndex + 1).padStart(2, "0")}</span>
                         <div className="min-w-0">
-                          <h3 className="type-card-title text-[#172D29] dark:text-white">{module.title}</h3>
+                          <h3 className="type-card-title text-[var(--quizare-brand-ink)] dark:text-white">{module.title}</h3>
                           <p className="mt-1 type-helper leading-5 text-neutral-500 dark:text-neutral-400">{module.purpose}</p>
                         </div>
                       </div>
@@ -600,7 +600,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                                       : String(lessonIndex + 1).padStart(2, "0")}
                                 </span>
                                 <span className="min-w-0 flex-1">
-                                  <span className="flex flex-wrap items-center gap-2 type-card-title leading-5 text-[#172D29] dark:text-white"><span>{lesson.title}</span>{linkedLessonIds.has(lesson.id) && <span className="rounded-full bg-[#F3B76B]/20 px-2 py-0.5 text-[8px] font-bold leading-3 text-[#8A592A] dark:text-[#F3B76B]">Linked to this challenge</span>}</span>
+                                  <span className="flex flex-wrap items-center gap-2 type-card-title leading-5 text-[var(--quizare-brand-ink)] dark:text-white"><span>{lesson.title}</span>{linkedLessonIds.has(lesson.id) && <span className="rounded-full bg-[var(--quizare-accent-ink)]/20 px-2 py-0.5 text-[10px] font-bold leading-3 text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Linked to this challenge</span>}</span>
                                   <span className="mt-1 block type-helper text-neutral-500 dark:text-neutral-400">
                                     {isLocked ? "Locked · Complete the previous lesson first" : statusLabel(lesson.progress) + " · " + lesson.estimatedMinutes + " min"}
                                   </span>
@@ -615,9 +615,9 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                   ))}
                 </div>
               </section>
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F7F8F6] p-3.5 dark:bg-[#111713] sm:p-4">
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--quizare-learn-surface-soft)] p-3.5 dark:bg-[var(--quizare-surface-ink)] sm:p-4">
                 <p className="type-helper leading-5 text-neutral-600 dark:text-neutral-400">Pick up where you left off. Your lesson and slide progress follows your account.</p>
-                <button type="button" onClick={continueCourse} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#172D29] px-3.5 py-2 type-helper font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">
+                <button type="button" onClick={continueCourse} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-3.5 py-2 type-helper font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">
                   {courseResponse.course.progress.completedLessons === courseResponse.course.progress.totalLessons ? "Review lessons" : "Continue learning"} <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -633,10 +633,10 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             aria-modal="true"
             aria-labelledby="lesson-intro-title"
             aria-describedby="lesson-intro-summary"
-            className="my-auto w-full max-w-[560px] rounded-3xl border border-white/10 bg-[#111713] p-4 text-white shadow-2xl shadow-black/40 sm:p-7"
+            className="my-auto w-full max-w-[560px] rounded-3xl border border-white/10 bg-[var(--quizare-surface-ink)] p-4 text-white shadow-2xl shadow-black/40 sm:p-7"
           >
             <div className="flex items-start justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2 type-eyebrow text-[#F3B76B]">
+              <div className="flex flex-wrap items-center gap-2 type-eyebrow text-[var(--quizare-accent-ink)]">
                 <span>{activeLesson.estimatedMinutes} min lesson</span>
                 <span aria-hidden="true">·</span>
                 <span>{statusLabel(activeLesson.progress)}</span>
@@ -650,15 +650,15 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             </div>
             <h1 id="lesson-intro-title" className="mt-3 type-page-title text-white">{activeLesson.title}</h1>
             <p id="lesson-intro-summary" className="mt-2 type-field-label leading-6 text-white/65">{activeLesson.summary}</p>
-            <div className="mt-5 border-l-2 border-[#B77A3E] pl-4">
-              <p className="type-eyebrow text-[#F3B76B]">By the end of this lesson</p>
+            <div className="mt-5 border-l-2 border-[var(--quizare-accent-burnt)] pl-4">
+              <p className="type-eyebrow text-[var(--quizare-accent-ink)]">By the end of this lesson</p>
               <p className="mt-2 type-field-label leading-6 text-white/85">{activeLesson.objective}</p>
             </div>
             <button
               type="button"
               autoFocus
               onClick={() => setLessonIntroOpen(false)}
-              className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#F3B76B] px-5 py-3 type-field-label font-bold text-[#172D29] transition hover:bg-[#F6C98F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F3B76B]"
+              className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--quizare-accent-ink)] px-5 py-3 type-field-label font-bold text-[var(--quizare-brand-ink)] transition hover:bg-[var(--quizare-accent-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--quizare-accent-ink)]"
             >
               Start lesson <ArrowRight className="h-4 w-4" />
             </button>
@@ -667,73 +667,73 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       )}
 
       {screen === "reader" && activeLesson && (
-        <div className="fixed inset-0 z-40 overflow-y-auto bg-[#F8F8F5] px-4 pb-[calc(env(safe-area-inset-bottom)+112px)] pt-[calc(env(safe-area-inset-top)+16px)] dark:bg-[#090A0D]">
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-[var(--quizare-learn-canvas-soft)] px-4 pb-[calc(env(safe-area-inset-bottom)+112px)] pt-[calc(env(safe-area-inset-top)+16px)] dark:bg-[var(--quizare-learn-canvas-darkest)]">
         <div className="mx-auto max-w-[780px]">
           <div className="mb-4 flex items-center justify-between gap-3">
             <button type="button" onClick={() => {
               const returnToLibrary = embedded && !activeCourseId;
               setScreen(returnToLibrary ? "library" : "course");
               if (!returnToLibrary) window.scrollTo({ top: 0, behavior: "instant" });
-            }} className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[#172D29] dark:border-white/10 dark:bg-[#111713] dark:text-white">
+            }} className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[var(--quizare-brand-ink)] dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] dark:text-white">
               <ArrowLeft className="h-3.5 w-3.5" /> {embedded && !activeCourseId ? "Back to challenge" : "Course overview"}
             </button>
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400">Lesson {activeLessonNumber} of {courseResponse?.course.progress.totalLessons}</span>
           </div>
 
           <div className="mt-4 flex items-center justify-between gap-3">
-            <p className="text-xs font-semibold text-[#172D29] dark:text-white">Lesson slides</p>
+            <p className="text-xs font-semibold text-[var(--quizare-brand-ink)] dark:text-white">Lesson slides</p>
             <span className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">Slide {slideIndex + 1} of {slides.length}</span>
           </div>
           <div className="mt-2 flex gap-1.5" aria-label="Slide progress">
             {slides.map((slide, index) => (
-              <span key={slide.heading} className={'h-1 flex-1 rounded-full ' + (index <= slideIndex ? 'bg-[#B77A3E]' : 'bg-neutral-200 dark:bg-white/10')} />
+              <span key={slide.heading} className={'h-1 flex-1 rounded-full ' + (index <= slideIndex ? 'bg-[var(--quizare-accent-burnt)]' : 'bg-neutral-200 dark:bg-white/10')} />
             ))}
           </div>
 
-          <article className="mt-4 min-h-[50vh] rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[#111713] sm:min-h-[360px] sm:p-7" aria-live="polite">
+          <article className="mt-4 min-h-[50vh] rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:min-h-[360px] sm:p-7" aria-live="polite">
             {activeSlide?.kind === "content" ? (
               <>
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A672F] dark:text-[#F3B76B]">KEY IDEA · {String(slideIndex + 1).padStart(2, "0")}</p>
-                <h2 className="mt-3 text-lg font-semibold leading-6 text-[#172D29] dark:text-white sm:text-xl">{activeSlide.heading}</h2>
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">KEY IDEA · {String(slideIndex + 1).padStart(2, "0")}</p>
+                <h2 className="mt-3 text-lg font-semibold leading-6 text-[var(--quizare-brand-ink)] dark:text-white sm:text-xl">{activeSlide.heading}</h2>
                 <p className="mt-3 text-sm leading-7 text-neutral-700 dark:text-neutral-200">{activeSlide.body}</p>
                 {activeSlide.images.length > 0 && <div className={"mt-5 grid gap-3 " + (activeSlide.images.length > 1 ? "sm:grid-cols-2" : "grid-cols-1")}>
                   {activeSlide.images.map((image, index) => {
                     let safeUrl = "";
                     try { const parsed = new URL(image.url); if (parsed.protocol === "https:" && !parsed.username && !parsed.password) safeUrl = image.url; } catch { /* Invalid editorial image URLs are ignored. */ }
-                    return safeUrl ? <figure key={safeUrl + index} className="min-w-0 overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50 dark:border-white/10 dark:bg-[#0C120F]">
+                    return safeUrl ? <figure key={safeUrl + index} className="min-w-0 overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50 dark:border-white/10 dark:bg-[var(--quizare-learn-surface-dark)]">
                       <img src={safeUrl} alt={image.alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" className="max-h-[420px] w-full object-contain" />
                       {image.caption && <figcaption className="px-3 py-2 text-[11px] leading-5 text-neutral-500 dark:text-neutral-400">{image.caption}</figcaption>}
                     </figure> : null;
                   })}
                 </div>}
-                {activeSlide.links.length > 0 && <section className="mt-6 border-t border-neutral-100 pt-5 dark:border-white/10"><p className="text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500">Continue learning</p><div className="mt-3 flex flex-wrap gap-2">{activeSlide.links.map((link) => <button key={link.id} type="button" disabled={saving} onClick={() => void teleportTo(link)} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#B7834B]/40 bg-[#F3B76B]/10 px-3 py-2 text-xs font-semibold text-[#805426] disabled:opacity-50 dark:text-[#F3B76B]">{link.label}<ArrowRight className="h-3.5 w-3.5"/></button>)}</div><p className="mt-2 text-[10px] text-neutral-500">Opening a destination preserves this slide. Use Return to teleport back.</p></section>}
+                {activeSlide.links.length > 0 && <section className="mt-6 border-t border-neutral-100 pt-5 dark:border-white/10"><p className="text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500">Continue learning</p><div className="mt-3 flex flex-wrap gap-2">{activeSlide.links.map((link) => <button key={link.id} type="button" disabled={saving} onClick={() => void teleportTo(link)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--quizare-accent-strong)]/40 bg-[var(--quizare-accent-ink)]/10 px-3 py-2 text-xs font-semibold text-[var(--quizare-accent-deep)] disabled:opacity-50 dark:text-[var(--quizare-accent-ink)]">{link.label}<ArrowRight className="h-3.5 w-3.5"/></button>)}</div><p className="mt-2 text-[10px] text-neutral-500">Opening a destination preserves this slide. Use Return to teleport back.</p></section>}
                 <ul className="mt-5 space-y-3 border-t border-neutral-100 pt-4 dark:border-white/10">
                   {activeSlide.takeaways.map((takeaway) => (
                     <li key={takeaway} className="flex gap-2.5 text-sm leading-6 text-neutral-600 dark:text-neutral-300">
-                      <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[#9A672F] dark:text-[#F3B76B]" /> {takeaway}
+                      <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]" /> {takeaway}
                     </li>
                   ))}
                 </ul>
               </>
             ) : activeSlide?.kind === "practice" ? (
               <>
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#9A672F] dark:text-[#F3B76B]">YOUR TURN · FINAL SLIDE</p>
-                <h2 className="mt-3 text-lg font-semibold leading-6 text-[#172D29] dark:text-white sm:text-xl">Put it into practice</h2>
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">YOUR TURN · FINAL SLIDE</p>
+                <h2 className="mt-3 text-lg font-semibold leading-6 text-[var(--quizare-brand-ink)] dark:text-white sm:text-xl">Put it into practice</h2>
                 <p className="mt-3 text-sm leading-7 text-neutral-700 dark:text-neutral-200">{activeSlide.body}</p>
-                <div className="mt-6 rounded-xl bg-[#F7F8F6] p-4 dark:bg-[#0C120F]">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8A592A] dark:text-[#F3B76B]">Your deliverable</p>
+                <div className="mt-6 rounded-xl bg-[var(--quizare-learn-surface-soft)] p-4 dark:bg-[var(--quizare-learn-surface-dark)]">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Your deliverable</p>
                   <p className="mt-2 text-sm leading-6 text-neutral-700 dark:text-neutral-200">{activeSlide.deliverable}</p>
                 </div>
                 <p className="mt-5 text-xs leading-5 text-neutral-500 dark:text-neutral-400">You can return to this lesson at any time. Completing it records learning progress, not proof of mastery.</p>
                 {activeLesson.progress === "completed" && <section className="mt-6 border-t border-neutral-100 pt-5 dark:border-white/10" aria-label="Lesson feedback">
-                  <h3 className="text-sm font-semibold text-[#172D29] dark:text-white">Was this lesson helpful?</h3>
+                  <h3 className="text-sm font-semibold text-[var(--quizare-brand-ink)] dark:text-white">Was this lesson helpful?</h3>
                   {feedbackSaved ? <p role="status" className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">Thank you. Your feedback has been saved.</p> : <>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="button" aria-pressed={feedbackRating === "helpful"} onClick={() => setFeedbackRating("helpful")} className={"min-h-9 rounded-lg border px-3 text-xs font-semibold " + (feedbackRating === "helpful" ? "border-[#B7834B] bg-[#F3B76B]/15 text-[#8A592A]" : "border-neutral-200 text-neutral-600 dark:border-white/10 dark:text-neutral-300")}>Yes, helpful</button>
-                      <button type="button" aria-pressed={feedbackRating === "not_helpful"} onClick={() => setFeedbackRating("not_helpful")} className={"min-h-9 rounded-lg border px-3 text-xs font-semibold " + (feedbackRating === "not_helpful" ? "border-[#B7834B] bg-[#F3B76B]/15 text-[#8A592A]" : "border-neutral-200 text-neutral-600 dark:border-white/10 dark:text-neutral-300")}>Not quite</button>
+                      <button type="button" aria-pressed={feedbackRating === "helpful"} onClick={() => setFeedbackRating("helpful")} className={"min-h-11 rounded-lg border px-3 text-xs font-semibold " + (feedbackRating === "helpful" ? "border-[var(--quizare-accent-strong)] bg-[var(--quizare-accent-ink)]/15 text-[var(--quizare-accent-deep)]" : "border-neutral-200 text-neutral-600 dark:border-white/10 dark:text-neutral-300")}>Yes, helpful</button>
+                      <button type="button" aria-pressed={feedbackRating === "not_helpful"} onClick={() => setFeedbackRating("not_helpful")} className={"min-h-11 rounded-lg border px-3 text-xs font-semibold " + (feedbackRating === "not_helpful" ? "border-[var(--quizare-accent-strong)] bg-[var(--quizare-accent-ink)]/15 text-[var(--quizare-accent-deep)]" : "border-neutral-200 text-neutral-600 dark:border-white/10 dark:text-neutral-300")}>Not quite</button>
                     </div>
-                    <textarea value={feedbackComment} onChange={(event) => setFeedbackComment(event.target.value.slice(0, 500))} rows={2} maxLength={500} placeholder="What could be clearer or more useful? (optional)" className="mt-3 w-full resize-y rounded-xl border border-neutral-200 bg-white p-3 text-xs leading-5 text-neutral-700 outline-none focus:border-[#B7834B] dark:border-white/10 dark:bg-[#0C120F] dark:text-neutral-200" />
-                    <button type="button" disabled={!feedbackRating || feedbackSaving} onClick={() => void sendLessonFeedback()} className="mt-3 inline-flex min-h-10 items-center justify-center rounded-lg bg-[#172D29] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{feedbackSaving ? "Saving…" : "Send feedback"}</button>
+                    <textarea value={feedbackComment} onChange={(event) => setFeedbackComment(event.target.value.slice(0, 500))} rows={2} maxLength={500} placeholder="What could be clearer or more useful? (optional)" className="mt-3 w-full resize-y rounded-xl border border-neutral-200 bg-white p-3 text-xs leading-5 text-neutral-700 outline-none focus:border-[var(--quizare-accent-strong)] dark:border-white/10 dark:bg-[var(--quizare-learn-surface-dark)] dark:text-neutral-200" />
+                    <button type="button" disabled={!feedbackRating || feedbackSaving} onClick={() => void sendLessonFeedback()} className="mt-3 inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--quizare-brand-ink)] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{feedbackSaving ? "Saving…" : "Send feedback"}</button>
                   </>}
                 </section>}
               </>
@@ -746,21 +746,21 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       )}
 
       {screen === "reader" && activeLesson && (
-        <div className="fixed inset-x-0 bottom-0 z-50 border-t border-neutral-200 bg-white/95 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur-xl dark:border-white/10 dark:bg-[#090A0D]/95 sm:static sm:mx-auto sm:mt-5 sm:max-w-[780px] sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+        <div className="fixed inset-x-0 bottom-0 z-50 border-t border-neutral-200 bg-white/95 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3 backdrop-blur-xl dark:border-white/10 dark:bg-[var(--quizare-learn-canvas-darkest)]/95 sm:static sm:mx-auto sm:mt-5 sm:max-w-[780px] sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
           <div className="mx-auto flex max-w-[780px] items-center gap-2">
-            <button type="button" disabled={saving || slideIndex === 0} onClick={() => void changeSlide(slideIndex - 1)} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-neutral-200 px-3 text-xs font-semibold text-[#172D29] disabled:opacity-40 dark:border-white/10 dark:text-white">
+            <button type="button" disabled={saving || slideIndex === 0} onClick={() => void changeSlide(slideIndex - 1)} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-neutral-200 px-3 text-xs font-semibold text-[var(--quizare-brand-ink)] disabled:opacity-40 dark:border-white/10 dark:text-white">
               <ChevronLeft className="h-4 w-4" /><span className="hidden xs:inline">Previous</span>
             </button>
             {slideIndex < slides.length - 1 ? (
-              <button type="button" disabled={saving} onClick={() => void changeSlide(slideIndex + 1)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-sm font-semibold text-white disabled:opacity-60 dark:bg-[#F3B76B] dark:text-[#172D29]">
+              <button type="button" disabled={saving} onClick={() => void changeSlide(slideIndex + 1)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white disabled:opacity-60 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">
                 {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null} Next slide <ChevronRight className="h-4 w-4" />
               </button>
             ) : activeLesson.progress === "completed" ? (
-              <button type="button" onClick={() => setScreen("course")} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">
+              <button type="button" onClick={() => setScreen("course")} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">
                 Back to course <ArrowRight className="h-4 w-4" />
               </button>
             ) : (
-              <button type="button" disabled={saving} onClick={() => void completeCurrentLesson()} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 text-sm font-semibold text-white disabled:opacity-60 dark:bg-[#F3B76B] dark:text-[#172D29]">
+              <button type="button" disabled={saving} onClick={() => void completeCurrentLesson()} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white disabled:opacity-60 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">
                 {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Complete lesson
               </button>
             )}

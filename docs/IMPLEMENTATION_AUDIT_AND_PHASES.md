@@ -448,6 +448,8 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 **Phase 10 visual migration — Creator Workspace and Learn Studio (15 December 2026):** The challenge-creation wizard, creator pipeline, question-set management, learning-link selector and Learn Studio authoring surfaces now use the shared forest/amber theme and named warning/success tokens. The migration preserves the existing independent review, draft revision, funding verification, publish gating, course/lesson readiness and question-edit cutoff behavior. These screens retain their workflow-specific density; no blanket text-size reduction or functional rewrite was applied. Visual screenshot review remains outstanding.
 
+**Phase 10 visual migration — Learn experience (15 December 2026):** The learning library, course overview, lesson slides, teleport navigation, feedback controls and full-screen lesson reader now use named theme tokens. Previously tiny 7–9px metadata labels were raised to 10px, and compact lesson actions/feedback controls now meet a 44px minimum height. The full-screen reader, slide progression, teleport stack, completion and feedback behavior are unchanged. Screenshot and device review remain outstanding.
+
 ### Phase 11 — Performance, scalability and cost control
 
 **Scope**
