@@ -817,6 +817,9 @@ export interface ApiCategoryProposal {
   status: "PENDING" | "APPROVED" | "REJECTED"; proposedByName?: string;
   decisionNote?: string;
 }
+export interface ApiCategoryProposalPage {
+  proposals: ApiCategoryProposal[]; scanned: number; nextCursor: string | null; scope: "CURRENT_PAGE_ONLY";
+}
 export interface ApiAdminTransaction {
   id: string; quizId: string; userId: string; provider: string; status: string;
   reference: string; amountMinor: number; currency: string; createdAtMs: number;
@@ -848,8 +851,10 @@ export async function updateMemberRoles(uid: string, roles: ApiAdminUser["roles"
 export async function setMemberSuspension(uid: string, suspended: boolean, reason = ""): Promise<void> {
   await apiRequest(`/v1/admin/users/${encodeURIComponent(uid)}/suspension`, { method: "PATCH", body: JSON.stringify({ suspended, reason }) });
 }
-export async function fetchCategoryProposals(): Promise<ApiCategoryProposal[]> {
-  return (await apiRequest<{ proposals: ApiCategoryProposal[] }>("/v1/admin/categories/proposals")).proposals;
+export async function fetchCategoryProposals(params: { q?: string; status?: string; cursor?: string | null } = {}): Promise<ApiCategoryProposalPage> {
+  const query = new URLSearchParams({ limit: "50" });
+  Object.entries(params).forEach(([key, value]) => { if (value) query.set(key, value); });
+  return apiRequest<ApiCategoryProposalPage>(`/v1/admin/categories/proposals?${query.toString()}`);
 }
 export async function decideCategoryProposal(id: string, decision: "APPROVED" | "REJECTED", note = ""): Promise<void> {
   await apiRequest(`/v1/admin/categories/proposals/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ decision, note }) });
