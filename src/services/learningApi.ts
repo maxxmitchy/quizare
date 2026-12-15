@@ -85,7 +85,7 @@ export interface LearningPracticeQuestion {
 }
 export interface LearningPracticeSession {
   id: string; topicId: string; topicName: string; mode: "PRACTICE" | "MOCK";
-  status: "IN_PROGRESS" | "COMPLETED"; questionCount: number; correctCount: number;
+  status: "IN_PROGRESS" | "COMPLETED" | "EXPIRED"; questionCount: number; correctCount: number;
   answeredCount: number; createdAtMs: number; expiresAtMs: number | null; questions: LearningPracticeQuestion[];
 }
 export interface LearningPracticeResult {
