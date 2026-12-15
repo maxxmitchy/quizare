@@ -237,6 +237,14 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     finally { setPracticeBusy(false); }
   };
 
+  useEffect(() => {
+    if (screen !== "practice" || practiceMode !== "MOCK" || !practiceSession || mockSecondsRemaining !== 0) return;
+    setError("Time is up. Your mock challenge has expired.");
+    setPracticeSession(null);
+    setScreen("library");
+    void refreshPracticeSummary();
+  }, [mockSecondsRemaining, practiceMode, practiceSession?.id, screen]);
+
   const markMistakeReviewed = async (mistakeId: string) => {
     try { await markLearningMistakeReviewed(mistakeId); setSavedMistakes((items) => items.filter((item) => item.id !== mistakeId)); }
     catch (err) { setError(err instanceof Error ? err.message : "The saved mistake could not be updated."); }
