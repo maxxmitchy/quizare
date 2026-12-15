@@ -5,7 +5,7 @@ import { QuizareProvider, useQuizare } from './services/QuizareContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
 import { LearnStudioPanel } from './components/LearnStudioPanel';
-import { LearnView } from './components/upshift/LearnView';
+const LearningView = React.lazy(() => import('./components/upshift/LearnView').then((module) => ({ default: module.LearnView })));
 import { AuthModal } from './components/AuthModal';
 import { canAccessProtectedView, PROTECTED_APP_VIEWS, type ProtectedAppView } from './domain/view-access';
 const HomeView = React.lazy(() => import('./components/HomeView').then((module) => ({ default: module.HomeView })));
@@ -110,7 +110,7 @@ const QuizareShell: React.FC = () => {
           {activeView === 'create' && <CreatorWorkspace />}
           {activeView === 'review' && <ReviewModerationView />}
           {activeView === 'dashboard' && <DashboardView />}
-          {activeView === 'learn' && <LearnView courseIds={[...new Set(quizzes.filter((quiz) => registrations.some((registration) => registration.quizId === quiz.id && registration.userId === currentUser?.uid)).flatMap((quiz) => quiz.learningCourseIds ?? []))].slice(0, 50)} lessonIds={[...new Set(quizzes.filter((quiz) => registrations.some((registration) => registration.quizId === quiz.id && registration.userId === currentUser?.uid)).flatMap((quiz) => quiz.learningLessonIds ?? []))].slice(0, 100)} topicIds={[...new Set(quizzes.filter((quiz) => registrations.some((registration) => registration.quizId === quiz.id && registration.userId === currentUser?.uid)).flatMap((quiz) => quiz.learningTopicIds ?? []))].slice(0, 30)} initialLessonId={selectedQuizId || undefined} />}
+          {activeView === 'learn' && <LearningView courseIds={[...new Set(quizzes.filter((quiz) => registrations.some((registration) => registration.quizId === quiz.id && registration.userId === currentUser?.uid)).flatMap((quiz) => quiz.learningCourseIds ?? []))].slice(0, 50)} lessonIds={[...new Set(quizzes.filter((quiz) => registrations.some((registration) => registration.quizId === quiz.id && registration.userId === currentUser?.uid)).flatMap((quiz) => quiz.learningLessonIds ?? []))].slice(0, 100)} topicIds={[...new Set(quizzes.filter((quiz) => registrations.some((registration) => registration.quizId === quiz.id && registration.userId === currentUser?.uid)).flatMap((quiz) => quiz.learningTopicIds ?? []))].slice(0, 30)} initialLessonId={selectedQuizId || undefined} standalone />}
           {activeView === 'profile' && <PlayerProfileView />}
           {activeView === 'admin' && <AdminConsoleView />}
           {activeView === 'learn-studio' && <main className="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6 sm:py-8"><LearnStudioPanel /></main>}
