@@ -2317,6 +2317,19 @@ test("administrator member, transaction and audit directories are searchable and
   const forbiddenAudit = await request(app).get("/v1/admin/audit-history").set(auth(participant));
   assert.deepEqual([forbiddenUsers.status, forbiddenTransactions.status, forbiddenAudit.status], [403, 403, 403]);
 
+  const twoActorCampaignId = `0000_phase9_two_actor_campaign_${suffix}`;
+  await adminDb.collection("quizzes").doc(twoActorCampaignId).set({
+    id: twoActorCampaignId, title: "Two actor governance fixture", challengeType: "STANDARD",
+    visibility: "PUBLIC", status: "REGISTRATION_OPEN", creatorId: participant.uid,
+    reviewerId: secondParticipant.uid, reviewerApproved: true, moderatorApproved: false,
+  });
+  const campaignOversight = await request(app).get("/v1/admin/campaign-oversight")
+    .query({ limit: 100 }).set(auth(administrator));
+  assert.equal(campaignOversight.status, 200, JSON.stringify(campaignOversight.body));
+  const twoActorRow = campaignOversight.body.rows.find((row: { quizId: string }) => row.quizId === twoActorCampaignId);
+  assert.ok(twoActorRow, "campaign oversight should include the two-actor fixture");
+  assert.equal(twoActorRow.signalCount, 0, "legacy per-challenge moderator assignment/approval must not be required");
+
   const payoutWithoutReason = await request(app).post("/v1/quizzes/nonexistent_reward/reward-payout/release")
     .set(auth(administrator)).send({});
   const payoutRequeryWithoutReason = await request(app).post("/v1/quizzes/nonexistent_reward/reward-payout/requery")
