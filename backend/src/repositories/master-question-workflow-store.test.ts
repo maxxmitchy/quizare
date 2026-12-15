@@ -123,7 +123,7 @@ describe("master-question review and publication workflow", () => {
     assert.equal(decision.decision, "CHANGES_REQUESTED");
     assert.equal((db.documents.get("master_questions/" + questionId) as Stored).reviewState, "CHANGES_REQUESTED");
     await assert.rejects(
-      store.publish({ questionId, expectedVersion: 1, actorId: "admin_user_01" }),
+      store.publish({ questionId, expectedVersion: 1, actorId: "admin_user_01", reason: "Publish after independent review and rights verification." }),
       (error: unknown) => error instanceof MasterQuestionWorkflowError && error.code === "QUESTION_NOT_APPROVED",
     );
   });
@@ -138,8 +138,16 @@ describe("master-question review and publication workflow", () => {
     assert.equal(decision.decision, "APPROVED");
     assert.equal(decision.answerVerification, "MATCH");
 
-    const published = await store.publish({ questionId, expectedVersion: 1, actorId: "admin_user_01" });
+    const published = await store.publish({ questionId, expectedVersion: 1, actorId: "admin_user_01", reason: "Publish after independent review and rights verification." });
     assert.equal(published.publicationState, "PUBLISHED");
+    const auditCountBeforeRetry = [...db.documents.keys()].filter((path) => path.startsWith("audit_logs/")).length;
+    const repeatedPublication = await store.publish({
+      questionId, expectedVersion: 1, actorId: "admin_user_01",
+      reason: "Retry the already published canonical question version.",
+    });
+    assert.equal(repeatedPublication.publicationState, "PUBLISHED");
+    assert.equal([...db.documents.keys()].filter((path) => path.startsWith("audit_logs/")).length, auditCountBeforeRetry);
+
     assert.equal(published.publishedVersion, 1);
     assert.equal((db.documents.get("master_questions/" + questionId) as Stored).publicationState, "PUBLISHED");
     assert.equal((db.documents.get("master_questions/" + questionId) as Stored).publishedVersion, 1);
