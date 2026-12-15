@@ -106,4 +106,30 @@ test("practice sessions reveal answers only after submission and never cross use
   const duplicateAnswer = await request(app).post(`/v1/learn/practice/sessions/${session.id}/answers`)
     .set(auth(learner)).send({ questionIndex: 0, selectedOptionIds: ["a"] });
   assert.equal(duplicateAnswer.status, 409);
+
+  const retryStarted = await request(app).post("/v1/learn/practice/mistakes/retry").set(auth(learner)).send({});
+  assert.equal(retryStarted.status, 201);
+  assert.equal(retryStarted.body.session.questions.length, 1);
+  assert.equal(JSON.stringify(retryStarted.body.session).includes("correctOptionIds"), false);
+  const retriedCorrectly = await request(app).post(`/v1/learn/practice/sessions/${retryStarted.body.session.id}/answers`)
+    .set(auth(learner)).send({ questionIndex: 0, selectedOptionIds: ["a"] });
+  assert.equal(retriedCorrectly.status, 200);
+  assert.equal(retriedCorrectly.body.result.correct, true);
+  const clearedMistakes = await request(app).get("/v1/learn/practice/mistakes").set(auth(learner));
+  assert.equal(clearedMistakes.status, 200);
+  assert.equal(clearedMistakes.body.mistakes.length, 0);
+
+  const mockStarted = await request(app).post("/v1/learn/practice/sessions").set(auth(learner))
+    .send({ topicId, mode: "MOCK", questionCount: 5 });
+  assert.equal(mockStarted.status, 201);
+  assert.equal(typeof mockStarted.body.session.expiresAtMs, "number");
+  await adminDb.collection("learn_practice_sessions").doc(mockStarted.body.session.id)
+    .update({ expiresAtMs: Date.now() - 1 });
+  const lateAnswer = await request(app).post(`/v1/learn/practice/sessions/${mockStarted.body.session.id}/answers`)
+    .set(auth(learner)).send({ questionIndex: 0, selectedOptionIds: ["a"] });
+  assert.equal(lateAnswer.status, 409);
+  assert.equal(lateAnswer.body.error.code, "MOCK_SESSION_EXPIRED");
+  const summary = await request(app).get("/v1/learn/practice/sessions").set(auth(learner));
+  assert.equal(summary.status, 200);
+  assert.equal(summary.body.sessions.find((item: { id: string }) => item.id === mockStarted.body.session.id)?.status, "EXPIRED");
 });
