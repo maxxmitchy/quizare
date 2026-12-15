@@ -343,6 +343,7 @@ adminRouter.patch("/categories/proposals/:proposalId", async (req, res, next) =>
     const decision = req.body?.decision;
     const note = clean(req.body?.note, 500);
     if (!["APPROVED", "REJECTED"].includes(decision)) return fail(res, 400, "INVALID_DECISION", "Choose APPROVED or REJECTED.");
+    if (note.length < 8) return fail(res, 400, "MODERATION_NOTE_REQUIRED", "Provide a moderation reason of at least eight characters.");
     const ref = adminDb.collection("category_proposals").doc(proposalId);
     await adminDb.runTransaction(async (tx) => {
       const proposal = await tx.get(ref);
