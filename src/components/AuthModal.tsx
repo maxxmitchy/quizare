@@ -129,9 +129,9 @@ export const AuthModal: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      className="ui-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xs"
     >
-      <div className="relative w-full max-w-md rounded-xl border border-neutral-200 bg-white p-4 shadow-xl sm:p-6 dark:border-neutral-800 dark:bg-[#111318] max-h-[90vh] overflow-y-auto">
+      <div className="ui-dialog">
         <div className="flex items-start justify-between gap-4 border-b border-neutral-200 pb-4 dark:border-neutral-800">
           <div>
             <h2 id="auth-modal-title" className="font-display text-lg font-semibold text-neutral-950 dark:text-white">
@@ -145,7 +145,7 @@ export const AuthModal: React.FC = () => {
             type="button"
             aria-label="Close account modal"
             onClick={() => setAuthModalOpen(false)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-white"
+            className="ui-icon-control ui-button-quiet"
           >
             <X className="h-4 w-4" />
           </button>
@@ -321,7 +321,7 @@ export const AuthModal: React.FC = () => {
           <form onSubmit={handleSubmit} className="space-y-3">
             {mode === 'register' && (
               <div>
-                <label htmlFor="auth-name" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                <label htmlFor="auth-name" className="block ui-field-label">
                   Full Name
                 </label>
                 <input
@@ -332,14 +332,14 @@ export const AuthModal: React.FC = () => {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Adaora Okafor"
-                  className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-blue-600 focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+                  className="ui-input mt-1 w-full"
                 />
               </div>
             )}
 
             {mode === 'register' && (
               <div>
-                <label htmlFor="auth-phone" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                <label htmlFor="auth-phone" className="block ui-field-label">
                   Phone Number
                 </label>
                 <input
@@ -351,14 +351,14 @@ export const AuthModal: React.FC = () => {
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
                   placeholder="08012345678 or +2348012345678"
-                  className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-blue-600 focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+                  className="ui-input mt-1 w-full"
                 />
                 <p className="mt-1 text-[11px] text-neutral-500">Use a Nigerian mobile number. It will be saved to your account profile.</p>
               </div>
             )}
 
             <div>
-              <label htmlFor="auth-email" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+              <label htmlFor="auth-email" className="block ui-field-label">
                 Email Address
               </label>
               <input
@@ -369,13 +369,13 @@ export const AuthModal: React.FC = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@domain.com"
-                className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-blue-600 focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+                className="ui-input mt-1 w-full"
               />
             </div>
 
             {mode !== 'reset' && (
               <div>
-                <label htmlFor="auth-password" className="block text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                <label htmlFor="auth-password" className="block ui-field-label">
                   Password
                 </label>
                 <input
@@ -387,19 +387,19 @@ export const AuthModal: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 6 characters"
-                  className="mt-1 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-blue-600 focus:outline-none dark:border-neutral-800 dark:bg-neutral-950 dark:text-white"
+                  className="ui-input mt-1 w-full"
                 />
               </div>
             )}
 
             {statusError && (
-              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+              <p role="alert" className="ui-alert-danger">
                 {statusError}
               </p>
             )}
 
             {statusInfo && (
-              <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
+              <p className="ui-alert-success">
                 {statusInfo}
               </p>
             )}
@@ -407,7 +407,7 @@ export const AuthModal: React.FC = () => {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors disabled:opacity-60"
+              className="ui-button-primary w-full"
             >
               {submitting
                 ? 'Processing...'
