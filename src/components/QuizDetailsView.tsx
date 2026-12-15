@@ -223,7 +223,6 @@ export const QuizDetailsView: React.FC = () => {
       />
 
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-        <div className="space-y-5">
         <div className="min-w-0 space-y-5">
           <div className="flex flex-wrap items-center gap-2"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>{isRewardChallenge && <span className="rounded-full bg-[var(--quizare-accent-ink)]/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Reward Challenge</span>}</div>
           <h1 className="mt-2 type-page-title text-[var(--quizare-brand-ink)] dark:text-white">{quiz.title}</h1>
@@ -249,7 +248,6 @@ export const QuizDetailsView: React.FC = () => {
             </dl>
           </details>
         </div>
-      </div>
 
 
         {/* Registration & Transparent Prize Pool Panel */}
