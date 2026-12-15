@@ -720,7 +720,6 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
   // together, so a concurrent newer revision cannot have its active documents
   // deleted by an older cleanup pass.
   try {
-    const retainedIds = new Set(updateResult.retainedQuestionIds);
     for (const collectionName of ["questions", "answer_keys"] as const) {
       let cursor: FirebaseFirestore.QueryDocumentSnapshot | null = null;
       while (true) {
@@ -742,7 +741,7 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
           );
           const latestRevision = Number(latest.questionSetRevision ?? 1);
           for (const snapshot of snapshots.slice(1)) {
-            if (!snapshot.exists || activeIds.has(snapshot.id) || retainedIds.has(snapshot.id)) continue;
+            if (!snapshot.exists || activeIds.has(snapshot.id)) continue;
             const documentRevision = Number(snapshot.data()?.questionSetRevision ?? 0);
             if (documentRevision <= latestRevision) tx.delete(snapshot.ref);
           }
