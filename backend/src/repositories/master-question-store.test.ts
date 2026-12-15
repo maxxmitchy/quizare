@@ -30,6 +30,7 @@ class FakeFirestore {
   readonly documents = new Map<string, Stored>();
   collection(name: string) { return new FakeCollection(this, name); }
   snapshot(path: string) { return new FakeSnapshot(this.documents.get(path)); }
+  async getAll(...refs: FakeRef[]) { return refs.map((ref) => this.snapshot(ref.path)); }
   seed(path: string, value: Stored) { this.documents.set(path, structuredClone(value)); }
   async runTransaction<T>(work: (transaction: FakeTransaction) => Promise<T>): Promise<T> {
     const transaction = new FakeTransaction(this);
@@ -208,6 +209,25 @@ describe("trusted master-question Firestore store", () => {
       (error: unknown) => error instanceof MasterQuestionStoreError && error.code === "INVALID_ANSWER_KEY",
     );
     assert.equal(db.documents.has("master_questions/master_question_001"), false);
+  });
+
+  it("batch-reads question records, immutable versions and protected keys in request order", async () => {
+    const db = seededDb();
+    const store = new MasterQuestionStore(db as unknown as Firestore, () => 1_800_000_000_000);
+    await store.createDraft(createInput());
+    db.seed("master_questions/master_question_002", { id: "master_question_002", publicationState: "PUBLISHED" });
+    db.seed("master_questions/master_question_002/versions/2", { questionId: "master_question_002", version: 2 });
+    db.seed("master_questions/master_question_002/answer_keys/2", { questionId: "master_question_002", version: 2, correctOptionIds: ["option_b"] });
+
+    const records = await store.getQuestions(["master_question_002", "master_question_001", "missing_question"]);
+    assert.deepEqual(records.map((record) => record?.id ?? null), ["master_question_002", "master_question_001", null]);
+
+    const resolved = await store.getVersionsAndProtectedAnswerKeys([
+      { questionId: "master_question_002", version: 2 },
+      { questionId: "master_question_001", version: 1 },
+    ]);
+    assert.deepEqual(resolved.map((item) => item.version?.questionId ?? null), ["master_question_002", "master_question_001"]);
+    assert.deepEqual(resolved.map((item) => item.answerKey?.correctOptionIds ?? null), [["option_b"], ["option_a"]]);
   });
 
   it("reads content, version and protected answer key from their separate paths", async () => {
