@@ -19,6 +19,7 @@ export const DashboardView: React.FC = () => {
     registrations,
     refreshMyRegistrations,
     leaderboardsByQuiz,
+    verifiedResultsStatus,
     setAuthModalOpen,
     navigate,
   } = useQuizare();
@@ -230,7 +231,11 @@ export const DashboardView: React.FC = () => {
             </h2>
             <Trophy className="h-4 w-4 text-neutral-400" />
           </div>
-          {completedEntries.length === 0 && (!progression?.enabled || progression.milestones.length === 0) ? (
+          {verifiedResultsStatus === 'loading' ? (
+            <p role="status" className="text-xs text-neutral-500">Loading your verified results…</p>
+          ) : verifiedResultsStatus === 'error' ? (
+            <p role="status" className="text-xs text-amber-700 dark:text-amber-300">Your verified results are temporarily unavailable. Your saved results have not been changed.</p>
+          ) : completedEntries.length === 0 && (!progression?.enabled || progression.milestones.length === 0) ? (
             <p className="text-xs text-neutral-500">
               Your verified results and earned achievements will appear here.
             </p>
