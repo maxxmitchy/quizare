@@ -598,3 +598,10 @@ The profile's Firebase ID-token copy utility is now rendered only for accounts c
 ### Phase 10 layout refinement — Challenge Details
 
 Removed an unnecessary nested content wrapper from the Challenge Details two-column layout. The primary challenge information and schedule/rules panel now share one explicit content column, while the registration/prize sidebar remains its sibling. This simplifies the responsive grid structure without changing the order or contents of sections, registration eligibility, invitation validation, reward calculations, or any lifecycle behavior. Visual and responsive browser acceptance remains outstanding.
+
+
+### Phase 10 redesign continuation — dashboard accuracy and discovery filter affordance
+
+- Dashboard: the headline Achievements metric now counts only milestone progress records marked earned, matching the profile's earned-milestone definition. Locked or in-progress milestones are no longer counted as achievements.
+- Discovery: the advanced-filter control now exposes the number of active search/status/discipline/difficulty filters in both its accessible label and a compact visual count. This keeps the active scope discoverable when the filter panel is collapsed; the existing removable filter chips remain the source for clearing individual filters.
+- Both changes derive from existing client state/API data. No progression awards, filter semantics, search debounce, URL synchronization, pagination, authorization or challenge lifecycle behavior changed. Phase 10 remains open pending browser screenshot and responsive/theme acceptance.
