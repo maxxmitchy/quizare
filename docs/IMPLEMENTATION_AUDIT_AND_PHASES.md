@@ -588,3 +588,8 @@ Discovery now displays the active search, discipline, difficulty and status filt
 ### Phase 10 redesign continuation — profile summary accuracy
 
 The participant profile’s hero summary now reports **Milestones earned** using the earned state of the milestone progress records, rather than counting every configured milestone (including locked milestones). This keeps the headline metric consistent with the achievements panel and avoids presenting available milestones as completed achievements. The progression model, milestone thresholds, earned-state calculation and API data are unchanged. Phase 10 remains open pending visual and responsive acceptance.
+
+
+### Phase 10 / account-safety continuation — developer utility visibility
+
+The profile's Firebase ID-token copy utility is now rendered only for accounts carrying the existing `ADMIN` role. The utility was previously visible to every signed-in participant despite being labelled for production smoke testing. The restriction uses the already-loaded trusted profile role; it does not grant roles, alter token issuance, expose tokens in the UI, or change any backend authorization. The copy operation remains explicit and transient. This is a client-side visibility boundary only; backend authorization remains authoritative. Phase 10 visual acceptance is still outstanding.
