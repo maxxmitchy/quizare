@@ -259,11 +259,14 @@ learningRouter.get("/dashboard", requireAuth, async (req, res, next) => {
         completedAtMs: null, currentSlideIndex: clampSlideIndex(progress.currentSlideIndex, dynamicLesson.sections.length),
       } });
     }
-    const legacyLesson = getLearningLesson(lessonId);
+    const legacyPath = await store.getPath(uid);
+    const legacyLesson = legacyPath.find((item) => item.id === lessonId);
     if (!legacyLesson) return res.status(200).json({ lesson: null });
+    const accessibleLesson = projectLessonAccess(legacyLesson, legacyPath);
+    if (accessibleLesson.locked) return res.status(200).json({ lesson: null });
     return res.status(200).json({ lesson: {
-      ...legacyLesson, progress: "in_progress", startedAtMs: Number(progress.startedAtMs),
-      completedAtMs: null, currentSlideIndex: clampSlideIndex(progress.currentSlideIndex, legacyLesson.sections.length),
+      ...accessibleLesson, progress: "in_progress", startedAtMs: Number(progress.startedAtMs),
+      completedAtMs: null, currentSlideIndex: clampSlideIndex(progress.currentSlideIndex, accessibleLesson.sections.length),
     } });
   } catch (error) { return next(error); }
 });
