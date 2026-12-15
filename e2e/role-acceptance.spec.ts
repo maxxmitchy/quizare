@@ -558,7 +558,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     await openDiscoveredChallenge(moderatorSession.page, title);
     await navigate(moderatorSession.page, 'Rankings');
     await expect(moderatorSession.page.getByRole('heading', { name: 'Result verification' })).toBeVisible();
-    await moderatorSession.page.getByRole('button', { name: 'Close competition', exact: true }).click();
+    await moderatorSession.page.getByRole('button', { name: 'Close challenge', exact: true }).click();
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('COMPLETED');
     // The live arena deliberately hides global navigation. Leave through

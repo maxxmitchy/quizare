@@ -720,3 +720,5 @@ The Question Store is a reusable, centrally moderated repository:
 - [ ] Implement admin taxonomy/authoring UI, staged import validation, independent review and indexed discovery.
 
 Status: Domain contract and automated test coverage committed to main. Existing Firestore documents and current Question Store API remain unchanged; local execution of the new tests is pending.
+
+**15 December 2026 — Phase 10 browser CI follow-up:** Run `49464351038` passed the non-browser quality job and isolated the Playwright timeout to the moderator result-closure action's accessible-name mismatch. The current UI label is `Close challenge`; the E2E assertion expected `Close competition`. Align the selector only. Preserve persisted moderation-state assertions, independent reviewer assignment and expected-revision conflict coverage. Phase 10 remains open pending a full passing browser run and visual review of the requested responsive/theme screenshots.
