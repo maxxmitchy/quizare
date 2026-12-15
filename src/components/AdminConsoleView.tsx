@@ -449,7 +449,7 @@ export const AdminConsoleView: React.FC = () => {
   ] : isReviewer ? [{ id: 'master-questions' as const, label: 'Master question review' }] : [categoryTab];
 
   return (
-    <main className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 space-y-7">
+    <main className="quizare-workspace mx-auto w-full max-w-[1100px] px-4 py-7 sm:px-6 sm:py-9 space-y-7">
       <header className="flex flex-col gap-4 border-b border-neutral-200 pb-6 dark:border-neutral-800 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-2 text-xs font-medium text-blue-600 dark:text-blue-400"><Shield className="h-3.5 w-3.5" /> Platform integrity & governance</div>
