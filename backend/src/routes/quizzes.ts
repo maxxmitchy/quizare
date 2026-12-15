@@ -652,7 +652,6 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       submittedIds.add(submittedId);
     }
     const reconciledQuestions = nextQuestions;
-    const retainedQuestionIds = new Set(submittedIds);
     const nextRevision = liveRevision + 1;
     for (const item of reconciledQuestions) {
       tx.set(quizRef.collection("questions").doc(item.publicQuestion.id), {
@@ -708,7 +707,6 @@ quizzesRouter.patch("/:quizId/questions", asyncRoute(async (req, res) => {
       questionCount: reconciledQuestions.length,
       questionSetRevision: nextRevision,
       resubmittedForReview,
-      retainedQuestionIds: [...retainedQuestionIds],
       quizTitle: String(quiz.title ?? "your competition"),
       reviewerId: String(quiz.reviewerId ?? ""),
     };
