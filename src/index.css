@@ -203,6 +203,12 @@
     --color-warning: #986016;
     --color-danger: #b43d3d;
     --color-focus: #28765c;
+    --quizare-surface-green-deep: #0d1410;
+    --quizare-success-soft: #e5f1e8;
+    --quizare-success-strong: #39745c;
+    --quizare-success-text: #a8d6b6;
+    --quizare-success-surface: #f1f7f2;
+    --quizare-success-muted: #557360;
     --quizare-surface-ink: #111713;
     --quizare-brand-ink: #172d29;
     --quizare-accent-ink: #f3b76b;
@@ -341,6 +347,12 @@
     --color-warning: #edbd79;
     --color-danger: #f08b8b;
     --color-focus: #8ac9a8;
+    --quizare-surface-green-deep: #0d1410;
+    --quizare-success-soft: #e5f1e8;
+    --quizare-success-strong: #39745c;
+    --quizare-success-text: #a8d6b6;
+    --quizare-success-surface: #f1f7f2;
+    --quizare-success-muted: #557360;
     --quizare-surface-ink: #111713;
     --quizare-brand-ink: #172d29;
     --quizare-accent-ink: #f3b76b;

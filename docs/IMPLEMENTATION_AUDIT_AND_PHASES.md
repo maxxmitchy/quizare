@@ -446,6 +446,8 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 **Design-token consolidation:** The expanded Phase 10 palette is now declared once per theme (rather than accumulated duplicate aliases), including a dedicated admin-preview palette. Remaining literal fallback colors in Quiz Details and Player Profile were moved into named tokens. This is a maintainability correction only; rendered palette values and product behavior are preserved.
 
+**Phase 10 visual migration — Creator Workspace and Learn Studio (15 December 2026):** The challenge-creation wizard, creator pipeline, question-set management, learning-link selector and Learn Studio authoring surfaces now use the shared forest/amber theme and named warning/success tokens. The migration preserves the existing independent review, draft revision, funding verification, publish gating, course/lesson readiness and question-edit cutoff behavior. These screens retain their workflow-specific density; no blanket text-size reduction or functional rewrite was applied. Visual screenshot review remains outstanding.
+
 ### Phase 11 — Performance, scalability and cost control
 
 **Scope**
