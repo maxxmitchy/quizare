@@ -2348,6 +2348,11 @@ test("administrator member, transaction and audit directories are searchable and
   assert.equal(featuredWithoutReason.status, 400);
   assert.equal(featuredWithoutReason.body.error.code, "FEATURED_QUIZ_REASON_REQUIRED");
 
+  const canonicalPublishWithoutReason = await request(app).post("/v1/master-questions/nonexistent_question/publish")
+    .set(auth(administrator)).send({ expectedVersion: 1 });
+  assert.equal(canonicalPublishWithoutReason.status, 400);
+  assert.equal(canonicalPublishWithoutReason.body.error.code, "INVALID_PUBLICATION");
+
   const previouslyFeatured = await adminDb.collection("quizzes").where("featuredOnHome", "==", true).get();
   const featureQuizId = `phase9_featured_two_actor_${suffix}`;
   await adminDb.collection("quizzes").doc(featureQuizId).set({
