@@ -101,7 +101,7 @@ adminRouter.get("/transactions", async (req, res, next) => {
     let query = adminDb.collection("transactions").orderBy("createdAt", "desc").limit(scanLimit);
     if (cursor) {
       const cursorSnapshot = await adminDb.collection("transactions").doc(cursor).get();
-      if (!cursorSnapshot.exists) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The transaction cursor is no longer available. Refresh the directory.");
+      if (!cursorSnapshot.exists || !cursorSnapshot.get("createdAt")) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The transaction cursor is no longer available. Refresh the directory.");
       query = query.startAfter(cursorSnapshot);
     }
     const snapshot = await query.get();
@@ -148,7 +148,7 @@ adminRouter.get("/audit-history", async (req, res, next) => {
     let query = adminDb.collection("audit_logs").orderBy("createdAt", "desc").limit(scanLimit);
     if (cursor) {
       const cursorSnapshot = await adminDb.collection("audit_logs").doc(cursor).get();
-      if (!cursorSnapshot.exists) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The audit cursor is no longer available. Refresh audit history.");
+      if (!cursorSnapshot.exists || !cursorSnapshot.get("createdAt")) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The audit cursor is no longer available. Refresh audit history.");
       query = query.startAfter(cursorSnapshot);
     }
     const snapshot = await query.get();
