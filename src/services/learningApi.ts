@@ -43,7 +43,13 @@ export interface LearningCourseSummary {
 export interface LearningCatalog { schemaVersion: number; courses: LearningCourseSummary[]; lessons?: LearningLesson[]; standaloneLessons?: LearningLesson[]; archivedLessonIds?: string[]; summary: { publishedCourses: number; totalLessons: number; completedLessons: number }; }
 export type LearningCourseDetail = Omit<LearningCourseSummary, "moduleCount" | "lessonCount">;
 export interface LearningCourseModule { id: string; title: string; purpose: string; lessonIds: string[]; lessons: LearningLesson[]; }
-export async function fetchLearningCatalog(): Promise<LearningCatalog> { return request<LearningCatalog>("/v1/learn/catalog", {}, false, true); }
+export async function fetchLearningCatalog(courseIds: readonly string[] = [], lessonIds: readonly string[] = []): Promise<LearningCatalog> {
+  const params = new URLSearchParams();
+  if (courseIds.length) params.set("courseIds", [...new Set(courseIds)].join(","));
+  if (lessonIds.length) params.set("lessonIds", [...new Set(lessonIds)].join(","));
+  const query = params.toString();
+  return request<LearningCatalog>(`/v1/learn/catalog${query ? `?${query}` : ""}`, {}, false, true);
+}
 export async function fetchLearningPath(): Promise<LearningPath> { return request<LearningPath>("/v1/learn/path"); }
 export async function fetchLearningCourse(courseId: string): Promise<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }> {
   return request<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }>(`/v1/learn/courses/${encodeURIComponent(courseId)}`, {}, false, true);
