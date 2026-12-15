@@ -345,6 +345,7 @@ masterQuestionsRouter.post("/:questionId/submit-for-review", async (req, res, ne
       questionId: clean(req.params.questionId, 128),
       expectedVersion: req.body.expectedVersion as number,
       actorId: actor.uid,
+      reason: clean(req.body.reason, 800),
     });
     return res.json({ question });
   } catch (error) {
@@ -386,9 +387,10 @@ masterQuestionsRouter.post("/:questionId/publish", async (req, res, next) => {
   try {
     const actor = req.firebaseUser!;
     if (!requireAdministrator(actor, res)) return;
-    if (!isObject(req.body) || !hasOnly(req.body, ["expectedVersion"]) ||
-        !Number.isSafeInteger(req.body.expectedVersion) || (req.body.expectedVersion as number) < 1) {
-      return fail(res, 400, "INVALID_PUBLICATION", "Provide only a positive expectedVersion.");
+    if (!isObject(req.body) || !hasOnly(req.body, ["expectedVersion", "reason"]) ||
+        !Number.isSafeInteger(req.body.expectedVersion) || (req.body.expectedVersion as number) < 1 ||
+        clean(req.body.reason, 800).length < 8) {
+      return fail(res, 400, "INVALID_PUBLICATION", "Provide a positive expectedVersion and a publication reason of at least eight characters.");
     }
     const question = await workflowStore.publish({
       questionId: clean(req.params.questionId, 128),
