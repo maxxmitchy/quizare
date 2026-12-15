@@ -39,23 +39,16 @@ campaignOversightRouter.get("/admin/campaign-oversight", async (req, res, next) 
       if (isPublishedOrLater && quiz.reviewerApproved !== true) {
         signals.push({ code: "REVIEW_APPROVAL_MISSING", severity: "HIGH", explanation: "The challenge has progressed beyond draft/review but reviewer approval is not recorded." });
       }
-      if (isPublishedOrLater && quiz.moderatorApproved !== true) {
-        signals.push({ code: "MODERATION_APPROVAL_MISSING", severity: "HIGH", explanation: "The challenge has progressed beyond draft/review but moderator approval is not recorded." });
-      }
       const creatorId = clean(quiz.creatorId, 128);
       const reviewerId = clean(quiz.reviewerId, 128);
       const moderatorId = clean(quiz.moderatorId, 128);
       if (reviewerId && creatorId && reviewerId === creatorId) {
         signals.push({ code: "CREATOR_REVIEWER_CONFLICT", severity: "HIGH", explanation: "The creator is also assigned as the independent reviewer." });
       }
-      if (moderatorId && creatorId && moderatorId === creatorId) {
-        signals.push({ code: "CREATOR_MODERATOR_CONFLICT", severity: "HIGH", explanation: "The creator is also assigned as the moderator." });
-      }
-      if (reviewerId && moderatorId && reviewerId === moderatorId) {
-        signals.push({ code: "REVIEW_MODERATION_ROLE_OVERLAP", severity: "MEDIUM", explanation: "The same account is assigned both reviewer and moderator responsibilities." });
-      }
-      if (isPublishedOrLater && (!reviewerId || !moderatorId)) {
-        signals.push({ code: "GOVERNANCE_ASSIGNMENT_INCOMPLETE", severity: "MEDIUM", explanation: "A reviewer or moderator assignment is missing for a challenge that has progressed beyond draft/review." });
+      // New publishing is a two-actor workflow: creator + assigned independent reviewer.
+      // Legacy moderatorId is display-only compatibility metadata and does not gate publishing.
+      if (isPublishedOrLater && !reviewerId) {
+        signals.push({ code: "INDEPENDENT_REVIEWER_MISSING", severity: "HIGH", explanation: "The challenge has progressed beyond draft/review without an assigned independent reviewer." });
       }
 
       let funding: FirebaseFirestore.DocumentData | undefined;
