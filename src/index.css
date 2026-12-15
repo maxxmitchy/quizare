@@ -331,3 +331,18 @@
   .ui-nav-danger { color: var(--color-danger); }
   .ui-nav-danger:hover { background: color-mix(in srgb, var(--color-danger) 10%, transparent); }
 }
+
+
+/* Shared dashboard primitives. */
+@layer components {
+  .ui-brand-panel { background: #193b32; color: #ffffff; border-color: rgb(232 173 91 / 22%); }
+  .ui-brand-accent { color: #edbd79; }
+  .ui-accent-action { background: var(--color-accent); color: #193b32; }
+  .ui-accent-action:hover { background: #f0c17f; }
+  .ui-accent-panel { background: var(--color-accent-soft); border-color: color-mix(in srgb, var(--color-accent) 42%, var(--color-border)); }
+  .ui-alert-warning { color: var(--color-warning); background: var(--color-accent-soft); border-color: color-mix(in srgb, var(--color-warning) 28%, var(--color-border)); }
+  .ui-secondary-action { border-color: var(--color-border); color: var(--color-text); }
+  .ui-secondary-action:hover { background: var(--color-surface-soft); }
+  .ui-progress-track { background: var(--color-surface-soft); }
+  .ui-progress-accent { background: var(--color-accent); }
+}
