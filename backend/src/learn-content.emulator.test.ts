@@ -116,13 +116,12 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
 
   // Published learning content is public and read-only. Anonymous visitors
   // can prepare for a challenge, but cannot create or change learner progress.
-  const publicCatalog = await request(app).get("/v1/learn/catalog?courseIds=" + encodeURIComponent(courseId));
-  assert.equal(publicCatalog.status, 200);
-  assert.ok(publicCatalog.body.courses.some((item: { id: string }) => item.id === courseId));
-
   const legacyLesson = UPSHIFT_LESSONS[0]!;
   const legacyCourse = UPSHIFT_COURSES.find((item) => item.status === "published" && item.modules.some((module) => module.lessonIds.includes(legacyLesson.id)));
   assert.ok(legacyCourse, "a published legacy course should contain the first legacy lesson");
+  const publicCatalog = await request(app).get("/v1/learn/catalog?courseIds=" + encodeURIComponent([courseId, legacyCourse.id].join(",")));
+  assert.equal(publicCatalog.status, 200);
+  assert.ok(publicCatalog.body.courses.some((item: { id: string }) => item.id === courseId));
   assert.ok(publicCatalog.body.courses.some((item: { id: string }) => item.id === legacyCourse.id));
   assert.ok(publicCatalog.body.lessons.some((item: { id: string }) => item.id === legacyLesson.id));
   const publicLegacyCourse = await request(app).get("/v1/learn/courses/" + legacyCourse.id);
