@@ -28,7 +28,7 @@ export const DashboardLearningOverview: React.FC<Props> = ({ registeredChallenge
   useEffect(() => {
     let active = true;
     if (!currentUser) {
-      setCatalog(null); setTaxonomy([]); setResumeLesson(null); setPractice(null); setMistakes([]);
+      setCatalog(null); setTaxonomy([]); setResumeLesson(null); setPractice(null); setMistakes([]); setLoading(false); setError("");
       return () => { active = false; };
     }
     setLoading(true); setError("");
@@ -72,7 +72,7 @@ export const DashboardLearningOverview: React.FC<Props> = ({ registeredChallenge
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/60"><p className="type-meta">Lessons completed</p><p className="mt-1 font-display text-xl font-semibold tabular-nums ui-text">{catalog?.summary.completedLessons ?? 0}</p></div>
           <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/60"><p className="type-meta">Recent completed practice sessions</p><p className="mt-1 font-display text-xl font-semibold tabular-nums ui-text">{practice?.summary.completedSessions ?? 0}</p></div>
-          <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/60"><p className="type-meta">Saved mistakes (up to 100 recent)</p><p className="mt-1 font-display text-xl font-semibold tabular-nums ui-text">{mistakes.length}</p></div>
+          <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/60"><p className="type-meta">Saved mistakes (up to 100)</p><p className="mt-1 font-display text-xl font-semibold tabular-nums ui-text">{mistakes.length}</p></div>
         </div>
         {resumeLesson && <div className="flex flex-col gap-3 rounded-xl border border-[var(--quizare-accent-strong)]/30 bg-[var(--quizare-accent-ink)]/10 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">CONTINUE LEARNING</p><h3 className="mt-1 truncate text-sm font-semibold ui-text">{resumeLesson.title}</h3><p className="mt-1 text-xs ui-text-muted">Resume from slide {resumeLesson.currentSlideIndex + 1} · {resumeLesson.estimatedMinutes} min</p></div>
