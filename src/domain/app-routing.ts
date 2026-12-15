@@ -11,6 +11,7 @@ const STATIC_ROUTES: Record<string, AppView> = {
   "/creator": "create",
   "/review": "review",
   "/dashboard": "dashboard",
+  "/learn": "learn",
   "/profile": "profile",
   "/admin": "admin",
   "/learn-studio": "learn-studio",
@@ -19,6 +20,11 @@ const STATIC_ROUTES: Record<string, AppView> = {
 export function resolveRoute(pathname: string): RouteLocation {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
   const segments = path.split("/").filter(Boolean);
+  if (segments[0] === "learn" && segments.length <= 2) {
+    if (segments.length === 1) return { view: "learn", quizId: "" };
+    try { const lessonId = decodeURIComponent(segments[1]); return lessonId ? { view: "learn", quizId: lessonId } : { view: "learn", quizId: "" }; }
+    catch { return { view: "learn", quizId: "" }; }
+  }
   if (segments[0] === "quizzes" && segments.length >= 2 && segments.length <= 3) {
     let quizId: string;
     try { quizId = decodeURIComponent(segments[1]); } catch { return { view: "home", quizId: "" }; }
@@ -38,6 +44,7 @@ export function buildRoute(view: AppView, quizId = ""): string {
     case "create": return "/creator";
     case "review": return "/review";
     case "dashboard": return "/dashboard";
+    case "learn": return quizId ? `/learn/${encodeURIComponent(quizId)}` : "/learn";
     case "profile": return "/profile";
     case "admin": return "/admin";
     case "learn-studio": return "/learn-studio";
