@@ -139,6 +139,24 @@ export const DashboardView: React.FC = () => {
         </div>
       </div>
 
+      <section aria-label="Activity overview" className="quizare-dashboard-overview">
+        <div className="quizare-dashboard-stat">
+          <span className="type-eyebrow">Joined challenges</span>
+          <strong className="font-display text-xl tabular-nums ui-text">{registeredQuizzes.length}</strong>
+          <span className="type-meta">Your participation</span>
+        </div>
+        <div className="quizare-dashboard-stat">
+          <span className="type-eyebrow">Verified results</span>
+          <strong className="font-display text-xl tabular-nums ui-text">{completedEntries.length}</strong>
+          <span className="type-meta">Challenges with recorded results</span>
+        </div>
+        <div className="quizare-dashboard-stat">
+          <span className="type-eyebrow">Achievements</span>
+          <strong className="font-display text-xl tabular-nums ui-text">{progression?.enabled ? progression.milestones.length : 0}</strong>
+          <span className="type-meta">Earned milestones</span>
+        </div>
+      </section>
+
       {registrationsLoading && <p role="status" className="text-xs text-neutral-500">Refreshing your registered challenges…</p>}
       {registrationsError && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl ui-alert-warning border px-3 py-2.5 text-xs"><span>Your registration list may be out of date. {registrationsError}</span><button type="button" onClick={() => { setRegistrationsError(''); setRegistrationsLoading(true); void refreshMyRegistrations().catch((error: unknown) => setRegistrationsError(error instanceof Error ? error.message : 'Unable to refresh registrations.')).finally(() => setRegistrationsLoading(false)); }} className="font-semibold underline">Retry</button></div>}
 
@@ -187,8 +205,8 @@ export const DashboardView: React.FC = () => {
       )}
 
       {/* Two-Column Activity */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="ui-card rounded-xl p-5 space-y-4">
+      <section className="quizare-dashboard-columns">
+        <div className="quizare-dashboard-panel ui-card rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-semibold ui-text">
               Your participation
