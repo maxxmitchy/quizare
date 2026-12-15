@@ -69,7 +69,7 @@ const progressForModules = (modules: LearningCourseModule[]) => {
   };
 };
 
-export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; topicIds?: string[]; title?: string; description?: string; embedded?: boolean }> = ({ courseIds, lessonIds = [], topicIds = [], title, description, embedded = false }) => {
+export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; topicIds?: string[]; title?: string; description?: string; embedded?: boolean; initialLessonId?: string }> = ({ courseIds, lessonIds = [], topicIds = [], title, description, embedded = false, initialLessonId }) => {
   const { currentUser, authReady, setAuthModalOpen } = useQuizare();
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
   const [taxonomy, setTaxonomy] = useState<LearningTaxonomyNode[]>([]);
@@ -381,6 +381,13 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     } catch (err) { setError(err instanceof Error ? err.message : "This lesson could not be opened."); }
     finally { setCourseLoading(false); setOpeningLessonId(null); }
   };
+
+  const initialResumeHandled = useRef(false);
+  useEffect(() => {
+    if (!initialLessonId || loading || !catalog || initialResumeHandled.current) return;
+    initialResumeHandled.current = true;
+    void openStandaloneLesson(initialLessonId);
+  }, [initialLessonId, loading, catalog]);
 
   const openLesson = async (lesson: LearningLesson) => {
     if (embedded) embeddedScrollPosition.current = window.scrollY;
