@@ -45,7 +45,7 @@ type CourseResponse = {
   course: LearningCourseDetail;
   modules: LearningCourseModule[];
 };
-type Screen = "library" | "course" | "reader" | "practice";
+type Screen = "library" | "course" | "reader" | "practice" | "results";
 type LessonSlide =
   | { kind: "content"; heading: string; body: string; takeaways: string[]; images: Array<{ url: string; alt: string; caption?: string }>; links: NonNullable<LearningLesson["sections"][number]["links"]> }
   | { kind: "practice"; heading: string; body: string; deliverable: string };
@@ -239,10 +239,11 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   };
 
   useEffect(() => {
-    if (screen !== "practice" || practiceMode !== "MOCK" || !practiceSession?.expiresAtMs || Date.now() < practiceSession.expiresAtMs) return;
-    setError("Time is up. Your mock challenge has expired.");
-    setPracticeSession(null);
-    setScreen("library");
+    if (screen !== "practice" || practiceMode !== "MOCK" || !practiceSession?.expiresAtMs || Date.now() < practiceSession.expiresAtMs || practiceSession.status !== "IN_PROGRESS") return;
+    setError("");
+    setPracticeSession((previous) => previous ? { ...previous, status: "EXPIRED" } : previous);
+    setPracticeResult(null);
+    setScreen("results");
     void refreshPracticeSummary();
   }, [mockSecondsRemaining, practiceMode, practiceSession?.id, screen]);
 
@@ -265,8 +266,13 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const nextPracticeQuestion = () => {
     if (!practiceSession || !practiceResult) return;
     if (practiceIndex + 1 >= practiceSession.questions.length) {
-      setPracticeSession(null); setPracticeResult(null); setPracticeSelection([]); setScreen("library");
-      void refreshPracticeSummary();
+      if (practiceMode === "MOCK") {
+        setScreen("results");
+        void refreshPracticeSummary();
+      } else {
+        setPracticeSession(null); setPracticeResult(null); setPracticeSelection([]); setScreen("library");
+        void refreshPracticeSummary();
+      }
       return;
     }
     setPracticeIndex((value) => value + 1); setPracticeSelection([]); setPracticeResult(null);
@@ -793,6 +799,26 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
         </div>
       )}
 
+      {screen === "results" && practiceSession && practiceMode === "MOCK" && (
+        <section className="mx-auto max-w-[680px] rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:p-8" aria-labelledby="mock-results-title">
+          <div className="text-center">
+            <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{practiceSession.status === "EXPIRED" ? "TIME EXPIRED" : "MOCK CHALLENGE COMPLETE"}</p>
+            <h1 id="mock-results-title" className="mt-2 text-2xl font-bold tracking-tight text-[var(--quizare-brand-ink)] dark:text-white">{practiceSession.status === "EXPIRED" ? "Your time is up" : "Mock results"}</h1>
+            <p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">{practiceSession.topicName} · {practiceSession.questionCount} questions</p>
+            <p className="mt-6 text-5xl font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{practiceSession.answeredCount ? Math.round((practiceSession.correctCount / practiceSession.answeredCount) * 100) : 0}<span className="text-2xl">%</span></p>
+            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">Accuracy across questions answered</p>
+          </div>
+          <div className="mt-7 grid grid-cols-3 gap-2">
+            <div className="rounded-xl bg-neutral-50 p-3 text-center dark:bg-white/5"><p className="text-xl font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{practiceSession.correctCount}</p><p className="mt-1 text-[10px] text-neutral-500">Correct</p></div>
+            <div className="rounded-xl bg-neutral-50 p-3 text-center dark:bg-white/5"><p className="text-xl font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{practiceSession.answeredCount - practiceSession.correctCount}</p><p className="mt-1 text-[10px] text-neutral-500">Incorrect</p></div>
+            <div className="rounded-xl bg-neutral-50 p-3 text-center dark:bg-white/5"><p className="text-xl font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{practiceSession.questionCount - practiceSession.answeredCount}</p><p className="mt-1 text-[10px] text-neutral-500">Unanswered</p></div>
+          </div>
+          <p className="mt-4 text-center text-xs leading-5 text-neutral-500 dark:text-neutral-400">{practiceSession.status === "EXPIRED" ? "Only answers submitted before the deadline are included. This mock does not affect your official competition record." : "This is a learning assessment only. It does not affect your official competition record."}</p>
+          {savedMistakes.length > 0 && <button type="button" disabled={practiceBusy} onClick={() => void retrySavedMistakes()} className="mt-6 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--quizare-accent-strong)]/40 px-4 text-sm font-semibold text-[var(--quizare-accent-deep)] disabled:opacity-50 dark:text-[var(--quizare-accent-ink)]"><RefreshCw className="h-4 w-4"/> Retry missed questions ({savedMistakes.length})</button>}
+          <button type="button" onClick={() => { setPracticeSession(null); setPracticeResult(null); setPracticeSelection([]); setScreen("library"); void refreshPracticeSummary(); }} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Return to Learn</button>
+        </section>
+      )}
+
       {screen === "practice" && practiceSession && activePracticeQuestion && (
         <section className="mx-auto max-w-[760px] rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:p-7" aria-label="Practice session">
           <div className="flex items-center justify-between gap-3"><button type="button" onClick={() => { setPracticeSession(null); setScreen("library"); void refreshPracticeSummary(); }} className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300"><ArrowLeft className="h-4 w-4"/> Exit {practiceMode === "MOCK" ? "mock" : "practice"}</button><span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{practiceMode === "MOCK" ? "Mock challenge" : "Practice"} · {practiceIndex + 1}/{practiceSession.questionCount}</span></div>
@@ -808,7 +834,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             </button>;
           })}</div>
           {practiceResult ? <div className="mt-5 rounded-xl border border-neutral-200 bg-neutral-50 p-4 dark:border-white/10 dark:bg-white/5"><p className={"text-sm font-bold " + (practiceResult.correct ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300")}>{practiceResult.correct ? "Correct answer" : "Not quite — review the explanation"}</p><p className="mt-2 text-xs leading-6 text-neutral-700 dark:text-neutral-300">{practiceResult.explanation}</p><p className="mt-3 text-[10px] text-neutral-500">Score: {practiceResult.correctCount} correct from {practiceResult.answeredCount} answered.</p></div> : <p className="mt-3 text-[10px] text-neutral-500">{activePracticeQuestion.questionType === "MULTIPLE_CHOICE" ? "Select all correct options." : "Choose one answer."}</p>}
-          {practiceResult ? <button type="button" onClick={nextPracticeQuestion} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{practiceIndex + 1 === practiceSession.questionCount ? "Finish session" : "Next question"} <ArrowRight className="h-4 w-4"/></button> : <button type="button" disabled={!practiceSelection.length || practiceBusy || (practiceMode === "MOCK" && mockSecondsRemaining <= 0)} onClick={() => void submitPractice()} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{practiceBusy ? <LoaderCircle className="h-4 w-4 animate-spin"/> : null} Check answer</button>}
+          {practiceResult ? <button type="button" onClick={nextPracticeQuestion} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{practiceIndex + 1 === practiceSession.questionCount ? (practiceMode === "MOCK" ? "View mock results" : "Finish session") : "Next question"} <ArrowRight className="h-4 w-4"/></button> : <button type="button" disabled={!practiceSelection.length || practiceBusy || (practiceMode === "MOCK" && mockSecondsRemaining <= 0)} onClick={() => void submitPractice()} className="mt-5 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{practiceBusy ? <LoaderCircle className="h-4 w-4 animate-spin"/> : null} Check answer</button>}
         </section>
       )}
 
