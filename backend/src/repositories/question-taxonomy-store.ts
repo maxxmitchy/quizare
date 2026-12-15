@@ -185,7 +185,7 @@ export class QuestionTaxonomyStore {
         ...(changes.sortOrder !== undefined ? { sortOrder: changes.sortOrder } : {}),
         ...(changes.active !== undefined ? { active: changes.active } : {}),
       };
-      const changed = Object.entries(normalized).some(([key, value]) => (current as Record<string, unknown>)[key] !== value);
+      const changed = Object.entries(normalized).some(([key, value]) => (current as unknown as Record<string, unknown>)[key] !== value);
       if (!changed) {
         updated = current;
         alreadyApplied = true;
