@@ -418,7 +418,15 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 **Separate production release gates remain NO-GO:** authenticated provider webhooks, written merchant-contract acceptance, real merchant sandbox lifecycle rehearsal, legal/compliance approval, production scheduler identity/deployment, monitoring alert delivery, backup/restore rehearsal and private dispute-evidence retention still require separate implementation or external evidence. Sandbox-only provider behavior and production kill switches must remain unchanged.
 
-### Phase 10 — Product-wide UI/UX and accessibility
+#
+
+### CI regression follow-up — administrator participant preview
+- First app-wide CI run `49548227436` completed with 34 browser tests passing and 3 failures, all the same role-acceptance journey across desktop, tablet and mobile.
+- Root cause confirmed in source: `QuizDetailsView` renders the administrator control as **“Preview as participant”** (lowercase “participant”), while the Playwright test required the case-sensitive exact name **“Preview as Participant”**. The control is already gated by the trusted `ADMIN` role; this was a stale test locator, not a missing permission or responsive rendering defect.
+- Updated all three assertions in `e2e/role-acceptance.spec.ts` to match the actual accessible name. The test still requires the control to be visible and exercises the complete preview flow and its non-ranked/no-official-attempt invariants. No permissions, application behaviour, or test coverage were weakened.
+- A targeted browser rerun is required to verify the correction; the first app-wide CI remains recorded as failed until a subsequent run passes.
+
+## Phase 10 — Product-wide UI/UX and accessibility
 
 **Status: REDESIGN REQUIRED — the shared visual-system foundation and accessibility increments are retained, but they did not deliver the product-wide visual redesign. Phase 10 remains open.**
 
