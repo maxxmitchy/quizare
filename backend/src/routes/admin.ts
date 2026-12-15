@@ -173,7 +173,7 @@ adminRouter.get("/audit-history", async (req, res, next) => {
         summary: String(data.summary ?? "Activity recorded."), createdAtMs: data.createdAt?.toMillis?.() ?? 0,
       };
     }).filter((entry) =>
-      (!action || entry.action.toUpperCase() === action)
+      (!action || entry.action.toUpperCase().includes(action))
       && (!actorId || entry.actorId === actorId)
       && (!targetId || entry.targetId === targetId)
       && matchesAdminSearch([entry.actorName, entry.action, entry.targetId, entry.summary], queryText));
