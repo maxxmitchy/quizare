@@ -397,7 +397,7 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 #### Phase 9 implementation record — 15 December 2026
 
-**Implemented on `main` (source changes and regression coverage committed; runtime verification pending):**
+**Implemented on `main` (source changes and regression coverage committed; Quality Gate passed; full CI/browser reconciliation pending):**
 
 - Privileged role grants/revocations require an explanation, retain it in the audit record, and are explicitly confirmed in the administrator UI. Unchanged role assignments return an idempotent no-op without a duplicate audit entry.
 - Account suspension remains fail-closed across Firebase Auth and Firestore synchronization, with durable pending operations, token revocation, retry recovery and duplicate protection.
