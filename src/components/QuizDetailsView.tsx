@@ -93,8 +93,8 @@ export const QuizDetailsView: React.FC = () => {
 
   if (!quiz) return (
     <main className="mx-auto flex min-h-[60vh] max-w-[720px] flex-col items-center justify-center px-5 py-16 text-center">
-      <div className="grid h-12 w-12 place-items-center rounded-2xl border border-[#F3B76B]/40 bg-[#F3B76B]/15 text-[#8A592A] dark:text-[#F3B76B]"><AlertCircle className="h-5 w-5" /></div>
-      <p className="mt-5 type-eyebrow text-[#8A592A] dark:text-[#F3B76B]">Challenge details</p>
+      <div className="grid h-12 w-12 place-items-center rounded-2xl border border-[var(--quizare-accent-ink)]/40 bg-[var(--quizare-accent-ink)]/15 text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]"><AlertCircle className="h-5 w-5" /></div>
+      <p className="mt-5 type-eyebrow text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Challenge details</p>
       <h1 className="mt-2 font-display text-xl font-semibold text-neutral-950 dark:text-white">
         {quizDiscoveryStatus === 'error' || detailLookupStatus === 'error' ? 'Challenge data is unavailable' : 'This challenge could not be found'}
       </h1>
@@ -104,23 +104,23 @@ export const QuizDetailsView: React.FC = () => {
           : 'This link does not match a challenge available in the current environment. It may have been removed or may belong to another environment.'}
       </p>
       {selectedQuizId && (
-        <div className="mt-6 w-full max-w-sm rounded-2xl border border-neutral-200 bg-white p-4 text-left dark:border-white/10 dark:bg-[#111713]">
-          <p className="text-xs font-semibold text-[#172D29] dark:text-white">Have a private invitation?</p>
+        <div className="mt-6 w-full max-w-sm rounded-2xl border border-neutral-200 bg-white p-4 text-left dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]">
+          <p className="text-xs font-semibold text-[var(--quizare-brand-ink)] dark:text-white">Have a private invitation?</p>
           <p className="mt-1 text-[11px] leading-5 text-neutral-500 dark:text-neutral-400">Sign in and enter the invitation code to securely preview this challenge.</p>
           {isFirebaseAuthenticated ? (
             <form onSubmit={(event) => { event.preventDefault(); void handlePrivateChallengePreview(); }} className="mt-3 space-y-2">
               <label className="block text-[11px] font-semibold text-neutral-600 dark:text-neutral-300" htmlFor="private-challenge-invite-code">Invitation code</label>
-              <input id="private-challenge-invite-code" value={inviteCodeInput} onChange={(event) => { setInviteCodeInput(event.target.value.toUpperCase()); setPrivatePreviewError(''); }} autoComplete="off" className="h-11 w-full rounded-xl border border-neutral-200 bg-transparent px-3 text-xs outline-none focus:border-[#B7834B] dark:border-white/15" placeholder="Enter your invitation code" />
+              <input id="private-challenge-invite-code" value={inviteCodeInput} onChange={(event) => { setInviteCodeInput(event.target.value.toUpperCase()); setPrivatePreviewError(''); }} autoComplete="off" className="h-11 w-full rounded-xl border border-neutral-200 bg-transparent px-3 text-xs outline-none focus:border-[var(--quizare-accent-strong)] dark:border-white/15" placeholder="Enter your invitation code" />
               {privatePreviewError && <p role="alert" className="text-[11px] text-red-600 dark:text-red-400">{privatePreviewError}</p>}
-              <button type="submit" disabled={!inviteCodeInput.trim() || detailLookupStatus === 'loading'} className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-[#172D29] px-4 text-xs font-bold text-white disabled:opacity-50 dark:bg-[#F3B76B] dark:text-[#172D29]">{detailLookupStatus === 'loading' ? 'Verifying invitation…' : 'Preview private challenge'}</button>
+              <button type="submit" disabled={!inviteCodeInput.trim() || detailLookupStatus === 'loading'} className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-xs font-bold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{detailLookupStatus === 'loading' ? 'Verifying invitation…' : 'Preview private challenge'}</button>
             </form>
           ) : (
-            <button type="button" onClick={() => setAuthModalOpen(true)} className="mt-3 h-10 w-full rounded-xl bg-[#172D29] px-4 text-xs font-bold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Sign in to continue</button>
+            <button type="button" onClick={() => setAuthModalOpen(true)} className="mt-3 h-10 w-full rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-xs font-bold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Sign in to continue</button>
           )}
         </div>
       )}
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <button type="button" onClick={() => navigate('discover')} className="rounded-xl bg-[#172D29] px-5 py-3 text-xs font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Browse challenges</button>
+        <button type="button" onClick={() => navigate('discover')} className="rounded-xl bg-[var(--quizare-brand-ink)] px-5 py-3 text-xs font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Browse challenges</button>
         <button type="button" onClick={() => window.location.reload()} className="rounded-xl border border-neutral-200 px-5 py-3 text-xs font-semibold text-neutral-700 dark:border-white/15 dark:text-neutral-200">Reload catalogue</button>
       </div>
     </main>
@@ -194,7 +194,7 @@ export const QuizDetailsView: React.FC = () => {
                         : quiz.status.replace(/_/g, ' ').toLowerCase();
 
   return (
-    <main className="mx-auto max-w-[1100px] space-y-5 bg-[#FBFAF6] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7">
+    <main className="mx-auto max-w-[1100px] space-y-5 bg-[var(--quizare-canvas-warm)] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7">
       <PageBreadcrumb
         label="Knowledge challenges"
         mobileLabel="Challenges"
@@ -204,7 +204,7 @@ export const QuizDetailsView: React.FC = () => {
             <span
               title={breadcrumbStatusLabel}
               aria-label={`Challenge status: ${breadcrumbStatusLabel}`}
-              className="status-pill max-w-[42vw] min-w-0 overflow-hidden border border-[#31584D]/10 bg-[#E6EDE7] text-[#31584D] dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/10 dark:text-[#F3B76B] sm:max-w-none"
+              className="status-pill max-w-[42vw] min-w-0 overflow-hidden border border-[var(--quizare-brand-hover)]/10 bg-[var(--quizare-brand-soft)] text-[var(--quizare-brand-hover)] dark:border-[var(--quizare-accent-ink)]/20 dark:bg-[var(--quizare-accent-ink)]/10 dark:text-[var(--quizare-accent-ink)] sm:max-w-none"
             >
               <span className="truncate whitespace-nowrap">{breadcrumbStatusLabel}</span>
             </span>
@@ -213,7 +213,7 @@ export const QuizDetailsView: React.FC = () => {
               onClick={() => void shareChallenge()}
               aria-label="Share challenge"
               title="Share challenge"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition hover:border-[#B7834B]/50 hover:text-[#172D29] dark:border-white/10 dark:bg-[#111713] dark:text-neutral-300 dark:hover:text-white sm:h-8 sm:w-auto sm:gap-1.5 sm:rounded-lg sm:px-2.5"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 transition hover:border-[var(--quizare-accent-strong)]/50 hover:text-[var(--quizare-brand-ink)] dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] dark:text-neutral-300 dark:hover:text-white sm:h-8 sm:w-auto sm:gap-1.5 sm:rounded-lg sm:px-2.5"
             >
               <Share2 aria-hidden="true" className="h-3.5 w-3.5" />
               <span className="hidden text-[10px] font-semibold sm:inline">Share</span>
@@ -225,23 +225,23 @@ export const QuizDetailsView: React.FC = () => {
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="space-y-5">
         <div className="min-w-0 space-y-5">
-          <div className="flex flex-wrap items-center gap-2"><p className="type-eyebrow text-[#9A672F] dark:text-[#F3B76B]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>{isRewardChallenge && <span className="rounded-full bg-[#F3B76B]/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#704A27] dark:text-[#F3B76B]">Reward Challenge</span>}</div>
-          <h1 className="mt-2 type-page-title text-[#172D29] dark:text-white">{quiz.title}</h1>
+          <div className="flex flex-wrap items-center gap-2"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>{isRewardChallenge && <span className="rounded-full bg-[var(--quizare-accent-ink)]/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Reward Challenge</span>}</div>
+          <h1 className="mt-2 type-page-title text-[var(--quizare-brand-ink)] dark:text-white">{quiz.title}</h1>
           <p className="mt-3 max-w-2xl line-clamp-2 text-sm leading-6 text-neutral-500 dark:text-neutral-400">{quiz.description}</p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <span className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-700 dark:bg-[#111713] dark:text-neutral-200">{quiz.questionCount} questions</span>
-            <span className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-700 dark:bg-[#111713] dark:text-neutral-200">{quiz.questionTimerSeconds}s each</span>
-            <span className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-700 dark:bg-[#111713] dark:text-neutral-200">{quiz.scoringConfig.pointsPerCorrect} pts / correct</span>
+            <span className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-700 dark:bg-[var(--quizare-surface-ink)] dark:text-neutral-200">{quiz.questionCount} questions</span>
+            <span className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-700 dark:bg-[var(--quizare-surface-ink)] dark:text-neutral-200">{quiz.questionTimerSeconds}s each</span>
+            <span className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-700 dark:bg-[var(--quizare-surface-ink)] dark:text-neutral-200">{quiz.scoringConfig.pointsPerCorrect} pts / correct</span>
             {quiz.reviewerApproved && <span className="status-pill gap-1 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" />Reviewed & approved</span>}
           </div>
         </div>
-        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713]">
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)]">
           <div className="grid grid-cols-2 gap-3">
             <div><p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Starts</p><p className="mt-1 text-xs font-semibold text-neutral-900 dark:text-white">{new Date(quiz.startTimeMs).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}</p><p className="text-[11px] text-neutral-500">{new Date(quiz.startTimeMs).toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit' })}</p></div>
             <div><p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Hosted by</p><p className="mt-1 text-xs font-semibold text-neutral-900 dark:text-white">{quiz.creatorName}</p></div>
           </div>
           <details className="mt-3 border-t border-neutral-100 pt-3 dark:border-neutral-800">
-            <summary className="cursor-pointer text-xs font-bold text-[#8A592A] dark:text-[#F3B76B]">Review & participation details</summary>
+            <summary className="cursor-pointer text-xs font-bold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Review & participation details</summary>
             <dl className="mt-3 grid gap-2 text-xs">
               <div><dt className="text-neutral-400">Registration closes</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{new Date(quiz.registrationDeadlineMs).toLocaleString()}</dd></div>
               <div><dt className="text-neutral-400">Host</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.creatorName}</dd></div>
@@ -256,10 +256,10 @@ export const QuizDetailsView: React.FC = () => {
 
         {/* Registration & Transparent Prize Pool Panel */}
         <aside className="min-w-0 space-y-5">
-          <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-[#111318] sm:p-5 space-y-3">
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] sm:p-5 space-y-3">
             <div className="flex items-start justify-between gap-3 border-b border-neutral-100 pb-3 dark:border-neutral-800">
               <div>
-                <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Entry fee</span>
+                <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Entry fee</span>
                 <p className="mt-1 font-display text-xl font-bold leading-tight tracking-[-0.04em] text-neutral-950 dark:text-white tabular-nums sm:text-2xl">
                   {quiz.entryFeeMinor === 0
                     ? 'Free Entry'
@@ -267,7 +267,7 @@ export const QuizDetailsView: React.FC = () => {
                 </p>
               </div>
               <div className="text-right tabular-nums">
-                <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Participants</span>
+                <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Participants</span>
                 <p className="mt-1 inline-flex w-full items-center justify-end gap-1.5 font-display text-lg font-bold leading-tight tracking-[-0.035em] text-neutral-950 dark:text-white tabular-nums sm:text-xl">
                   <Users className="h-4 w-4 text-neutral-400" />
                   {quiz.registeredCount}
@@ -276,20 +276,20 @@ export const QuizDetailsView: React.FC = () => {
             </div>
 
             {isRewardChallenge && quiz.rewardChallenge ? <>
-              <div className="rounded-xl bg-[#F3B76B]/15 px-3 py-2.5 dark:bg-[#F3B76B]/10">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[#68451F] dark:text-[#F3B76B] sm:text-[11px]">Configured reward · illustrative</p>
-                <strong className="mt-1 block font-display text-lg font-bold leading-tight tracking-[-0.03em] text-[#172D29] dark:text-white sm:text-xl">{formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)}</strong>
+              <div className="rounded-xl bg-[var(--quizare-accent-ink)]/15 px-3 py-2.5 dark:bg-[var(--quizare-accent-ink)]/10">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)] sm:text-[11px]">Configured reward · illustrative</p>
+                <strong className="mt-1 block font-display text-lg font-bold leading-tight tracking-[-0.03em] text-[var(--quizare-brand-ink)] dark:text-white sm:text-xl">{formatMinorCurrency(quiz.rewardChallenge.amountMinor, quiz.rewardChallenge.currency)}</strong>
                 <p className="mt-1 text-[11px] text-neutral-600 dark:text-neutral-300">Displayed amount is illustrative. Real payments and prize disbursement are not active.</p>
               </div>
               <div className="rounded-xl border border-neutral-200 px-3 py-3 dark:border-neutral-800">
                 <div className="flex items-center justify-between gap-2"><span className="text-xs text-neutral-500">Reward funding</span><strong className="text-xs">{quiz.rewardChallenge.fundingStatus === 'VERIFIED' ? (quiz.rewardChallenge.status === 'EXPIRED' ? 'Verified · awaiting refund review' : 'Verified') : quiz.rewardChallenge.fundingStatus === 'REFUND_PENDING' ? 'Refund pending' : quiz.rewardChallenge.fundingStatus === 'REFUNDED' ? 'Refunded' : ['FAILED', 'RECONCILIATION_REQUIRED'].includes(quiz.rewardChallenge.fundingStatus) ? 'Needs attention' : 'Pending verification'}</strong></div>
                 <div className="mt-2 flex items-center justify-between gap-2"><span className="text-xs text-neutral-500">Challenge closes</span><strong className="text-xs">{new Date(quiz.rewardChallenge.endsAtMs).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })}</strong></div>
               </div>
-              {rewardFundingPending && <p className="rounded-lg border border-[#D9C6AB] bg-[#FBF5EC] px-3 py-2.5 text-[11px] leading-5 text-[#704A27] dark:border-[#F3B76B]/20 dark:bg-[#F3B76B]/10 dark:text-[#F3B76B]">{quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Reward funding has not been verified. Registration and participation remain unavailable until the funding issue is resolved.' : 'This challenge is awaiting verified funding. Registration and participation are not yet available.'}</p>}
+              {rewardFundingPending && <p className="rounded-lg border border-[var(--quizare-warning-border)] bg-[var(--quizare-warning-surface)] px-3 py-2.5 text-[11px] leading-5 text-[var(--quizare-accent-deep)] dark:border-[var(--quizare-accent-ink)]/20 dark:bg-[var(--quizare-accent-ink)]/10 dark:text-[var(--quizare-accent-ink)]">{quiz.rewardChallenge?.fundingStatus === 'FAILED' ? 'Reward funding has not been verified. Registration and participation remain unavailable until the funding issue is resolved.' : 'This challenge is awaiting verified funding. Registration and participation are not yet available.'}</p>}
             </> : <>
-              <div className="flex items-center justify-between rounded-xl bg-[#F3B76B]/15 px-3 py-2.5 dark:bg-[#F3B76B]/10">
-                <span className="text-[11px] font-semibold text-[#68451F] dark:text-[#F3B76B] sm:text-xs">Prize pool</span>
-                <strong className="font-display text-base font-bold leading-tight tracking-[-0.02em] text-[#172D29] dark:text-white sm:text-lg">{formatMinorCurrency(netPoolMinor, quiz.currency)}</strong>
+              <div className="flex items-center justify-between rounded-xl bg-[var(--quizare-accent-ink)]/15 px-3 py-2.5 dark:bg-[var(--quizare-accent-ink)]/10">
+                <span className="text-[11px] font-semibold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)] sm:text-xs">Prize pool</span>
+                <strong className="font-display text-base font-bold leading-tight tracking-[-0.02em] text-[var(--quizare-brand-ink)] dark:text-white sm:text-lg">{formatMinorCurrency(netPoolMinor, quiz.currency)}</strong>
               </div>
               {quiz.entryFeeMinor > 0 && <p className="text-[11px] leading-4 text-amber-700 dark:text-amber-400">Illustrative only. Paid entry is not enabled; no payments are collected.</p>}
               <details className="border-t border-neutral-100 pt-3 dark:border-neutral-800">
@@ -327,31 +327,31 @@ export const QuizDetailsView: React.FC = () => {
             <div className="space-y-3 pt-1">
               {currentUser?.roles.includes('ADMIN') && (
                 <div className="flex items-end justify-between gap-3 px-0.5">
-                  <h2 className="text-sm font-bold tracking-[-0.01em] text-[#172D29] dark:text-white">Your controls</h2>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-[#87938E]">Host &amp; admin</span>
+                  <h2 className="text-sm font-bold tracking-[-0.01em] text-[var(--quizare-brand-ink)] dark:text-white">Your controls</h2>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--quizare-text-subtle)]">Host &amp; admin</span>
                 </div>
               )}
 
               {currentUser?.roles.includes('ADMIN') && (
-                <section aria-label="Preview as participant" className="rounded-[17px] border border-[#D9D9FA] bg-white p-4 dark:border-[#45467E] dark:bg-[#151624]">
+                <section aria-label="Preview as participant" className="rounded-[17px] border border-[var(--quizare-admin-border)] bg-white p-4 dark:border-[var(--quizare-admin-border-dark)] dark:bg-[#151624]">
                   <div className="flex items-start gap-3">
-                    <div className="grid h-[35px] w-[35px] shrink-0 place-items-center rounded-[10px] bg-[#F2F2FF] text-[#5556C9] dark:bg-[#292A4A] dark:text-[#A8A9FF]">
+                    <div className="grid h-[35px] w-[35px] shrink-0 place-items-center rounded-[10px] bg-[var(--quizare-admin-surface)] text-[var(--quizare-admin-text)] dark:bg-[var(--quizare-admin-surface-dark)] dark:text-[var(--quizare-admin-text-dark)]">
                       <Play className="h-[17px] w-[17px]" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-[#6869BD] dark:text-[#A8A9FF]">Admin test mode</p>
-                      <h3 className="mt-1 text-sm font-bold leading-tight tracking-[-0.025em] text-[#172D29] dark:text-white">Preview as participant</h3>
-                      <p className="mt-1.5 text-[10.5px] leading-[1.55] text-[#77818D] dark:text-[#B4B5C8]">Run a practice session to check the participant experience before the challenge opens.</p>
+                      <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-[var(--quizare-admin-muted)] dark:text-[var(--quizare-admin-text-dark)]">Admin test mode</p>
+                      <h3 className="mt-1 text-sm font-bold leading-tight tracking-[-0.025em] text-[var(--quizare-brand-ink)] dark:text-white">Preview as participant</h3>
+                      <p className="mt-1.5 text-[10.5px] leading-[1.55] text-[var(--quizare-admin-helper)] dark:text-[var(--quizare-admin-helper-dark)]">Run a practice session to check the participant experience before the challenge opens.</p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => navigate('live-arena', quiz.id)}
-                    className="mt-3.5 flex min-h-[39px] w-full items-center justify-center gap-2 rounded-[9px] border border-[#BDBEF0] bg-[#F7F7FF] px-3 py-2 text-[11px] font-extrabold text-[#4D4FBC] transition hover:-translate-y-px hover:border-[#9B9CE8] hover:bg-[#EEEEFF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8586DD] focus-visible:ring-offset-2 dark:border-[#55568F] dark:bg-[#242541] dark:text-[#B9BAFF] dark:hover:border-[#7778C1] dark:hover:bg-[#2C2D50] dark:focus-visible:ring-offset-[#151624]"
+                    className="mt-3.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[9px] border border-[var(--quizare-admin-control-border)] bg-[var(--quizare-admin-control-surface)] px-3 py-2 text-[11px] font-extrabold text-[var(--quizare-admin-control-text)] transition hover:-translate-y-px hover:border-[var(--quizare-admin-control-border-hover)] hover:bg-[var(--quizare-admin-control-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-admin-focus)] focus-visible:ring-offset-2 dark:border-[var(--quizare-admin-control-border-dark)] dark:bg-[var(--quizare-admin-control-surface-dark)] dark:text-[var(--quizare-admin-control-text-dark)] dark:hover:border-[var(--quizare-admin-control-border-hover-dark)] dark:hover:bg-[var(--quizare-admin-control-hover-dark)] dark:focus-visible:ring-offset-[#151624]"
                   >
                     <Play className="h-3.5 w-3.5" /> Preview as participant
                   </button>
-                  <p className="mt-2 flex items-start gap-1.5 text-[9.5px] leading-[1.55] text-[#89919C] dark:text-[#A5A7BC]">
+                  <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-[1.55] text-[var(--quizare-admin-muted-light)] dark:text-[var(--quizare-admin-muted-dark)]">
                     <Lock className="mt-px h-3 w-3 shrink-0" />
                     Admin-only simulation. It does not create an official attempt, score, ranking or challenge statistics.
                   </p>
@@ -361,7 +361,7 @@ export const QuizDetailsView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('results', quiz.id)}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#172D29] px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-[#23443D] dark:bg-[#F3B76B] dark:text-[#172D29] dark:hover:bg-[#F6C98F]"
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-[var(--quizare-brand-hover)] dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)] dark:hover:bg-[var(--quizare-accent-hover)]"
                 >
                   <Trophy className="h-4 w-4" />
                   View verified results
@@ -376,7 +376,7 @@ export const QuizDetailsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => navigate('results', quiz.id)}
-                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23443D] dark:bg-[#F3B76B] dark:text-[#172D29]"
+                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--quizare-brand-hover)] dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"
                     >
                       <Trophy className="h-4 w-4" />
                       View your submitted result
@@ -385,7 +385,7 @@ export const QuizDetailsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => navigate('live-arena', quiz.id)}
-                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#172D29] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#23443D] dark:bg-[#F3B76B] dark:text-[#172D29]"
+                      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--quizare-brand-hover)] dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"
                     >
                       <Play className="h-4 w-4" />
                       Start live challenge
@@ -481,15 +481,15 @@ export const QuizDetailsView: React.FC = () => {
           </div>
 
         </aside>
-      <section aria-label="Preparation for this challenge" className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713] sm:p-5">
+      <section aria-label="Preparation for this challenge" className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)] sm:p-5">
         {((Array.isArray(quiz.learningCourseIds) && quiz.learningCourseIds.length > 0) || (Array.isArray(quiz.learningLessonIds) && quiz.learningLessonIds.length > 0)) ? (
           <LearnSectionErrorBoundary key={quiz.id}>
             <LearnView courseIds={quiz.learningCourseIds} lessonIds={quiz.learningLessonIds} title={`Prepare for ${quiz.title}`} description="Courses and lessons selected for this challenge." embedded />
           </LearnSectionErrorBoundary>
         ) : (
           <div className="flex items-start gap-3">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F3B76B]/15 text-[#8A592A] dark:text-[#F3B76B]"><BookOpen className="h-4 w-4" /></div>
-            <div><h2 className="text-sm font-semibold text-[#172D29] dark:text-white">Prepare for this challenge</h2><p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">Preparation lessons are being curated for this challenge. Check back before quiz day.</p></div>
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--quizare-accent-ink)]/15 text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]"><BookOpen className="h-4 w-4" /></div>
+            <div><h2 className="text-sm font-semibold text-[var(--quizare-brand-ink)] dark:text-white">Prepare for this challenge</h2><p className="mt-1 text-xs leading-5 text-neutral-500 dark:text-neutral-400">Preparation lessons are being curated for this challenge. Check back before quiz day.</p></div>
           </div>
         )}
       </section>
