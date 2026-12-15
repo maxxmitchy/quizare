@@ -3,6 +3,22 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminAuth, adminDb } from "../firebase.js";
 
+async function mapWithConcurrency<T, R>(items: readonly T[], concurrency: number, mapper: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(items.length, Math.max(1, Math.floor(concurrency)));
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index]!, index);
+    }
+  }));
+  return results;
+}
+
+
+
 export const usersRouter = Router();
 usersRouter.use(requireAuth, requireVerifiedEmail);
 
@@ -20,7 +36,7 @@ usersRouter.get("/eligible", async (req, res, next) => {
       .where("roles", "array-contains", "REVIEWER")
       .limit(100)
       .get();
-    const candidates = await Promise.all(assignments.docs.map(async (assignment) => {
+    const candidates = await mapWithConcurrency(assignments.docs, 8, async (assignment) => {
       const candidateId = assignment.id;
       if (candidateId === uid) return null;
       const [profile, account] = await Promise.all([
@@ -41,7 +57,7 @@ usersRouter.get("/eligible", async (req, res, next) => {
         displayName: typeof data.displayName === "string" ? data.displayName : "QUIZARE member",
         handle: typeof data.handle === "string" ? data.handle : "",
       };
-    }));
+    });
     const users = candidates.filter((candidate): candidate is NonNullable<typeof candidate> => candidate !== null)
       .sort((a, b) => a.displayName.localeCompare(b.displayName));
     res.json({ users });
