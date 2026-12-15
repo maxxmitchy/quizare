@@ -3,7 +3,7 @@ import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { serializeOwnProfile, validateProfileInput } from "../domain/profile.js";
-import { collectAllQueryPages, isFirestoreIndexUnavailableError } from "../domain/firestore-queries.js";
+import { collectBoundedQueryPages, isFirestoreIndexUnavailableError } from "../domain/firestore-queries.js";
 
 export const meRouter = Router();
 meRouter.use(requireAuth);
@@ -104,18 +104,25 @@ meRouter.get("/activity", async (req, res, next) => {
     }
 
     if (useFallback) {
-      const documents = await collectAllQueryPages(async (after: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+      const documents = await collectBoundedQueryPages(async (
+        after: FirebaseFirestore.QueryDocumentSnapshot | null, pageSize: number,
+      ) => {
         let query = adminDb.collection("audit_logs")
           .where("actorId", "==", uid)
           .orderBy(FieldPath.documentId())
-          .limit(500);
+          .limit(pageSize);
         if (after) query = query.startAfter(after);
         const page = await query.get();
         return {
           items: page.docs,
-          nextCursor: page.size === 500 ? page.docs[page.docs.length - 1] ?? null : null,
+          nextCursor: page.size === pageSize ? page.docs[page.docs.length - 1] ?? null : null,
         };
-      });
+      }, 5000, 500);
+      if (documents.length > 5000) {
+        throw Object.assign(new Error("Account activity is temporarily unavailable while its Firestore index is being prepared. Please retry shortly."), {
+          status: 503, code: "ACCOUNT_ACTIVITY_INDEX_REQUIRED",
+        });
+      }
       const sorted = documents.map((doc) => ({
         id: doc.id,
         createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0,
