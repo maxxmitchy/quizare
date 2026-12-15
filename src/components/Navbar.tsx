@@ -17,6 +17,7 @@ const NAV_ITEMS: { id: AppView; label: string; description?: string }[] = [
   { id: 'create', label: 'Create a challenge', description: 'Build and manage quizzes.' },
   { id: 'review', label: 'Review challenges', description: 'Review questions and entries.' },
   { id: 'dashboard', label: 'My dashboard' },
+  { id: 'learn', label: 'Learn' },
   { id: 'learn-studio', label: 'Learn Studio', description: 'Create courses and lessons.' },
   { id: 'admin', label: 'Admin & governance', description: 'Platform controls and oversight.' },
 ];
@@ -61,7 +62,7 @@ export const Navbar: React.FC = () => {
     return true;
   });
 
-  const primaryNavItems = visibleNavItems.filter((item) => ['home', 'discover', 'results', 'dashboard'].includes(item.id));
+  const primaryNavItems = visibleNavItems.filter((item) => ['home', 'discover', 'results', 'dashboard', 'learn'].includes(item.id));
   const workspaceNavItems = visibleNavItems.filter((item) => ['create', 'learn-studio', 'review', 'admin'].includes(item.id));
 
   const handleNav = (view: AppView) => {
