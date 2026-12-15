@@ -259,13 +259,14 @@ test("UPSHIFT catalog scopes dynamic content to linked IDs and batches private p
   });
 
   const query = new URLSearchParams({
-    courseIds: courseId,
+    courseIds: [courseId, "turn-expertise-into-an-offer"].join(","),
     lessonIds: [linkedPublishedId, standaloneId, archivedStandaloneId, draftId].join(","),
   });
   const response = await request(app).get(`/v1/learn/catalog?${query.toString()}`).set(auth(owner));
   assert.equal(response.status, 200);
   const dynamicCourse = response.body.courses.find((course: { id: string }) => course.id === courseId);
   assert.ok(dynamicCourse);
+  assert.ok(response.body.courses.some((course: { id: string }) => course.id === "turn-expertise-into-an-offer"));
   assert.equal(dynamicCourse.progress.totalLessons, 2);
   assert.equal(dynamicCourse.progress.completedLessons, 1);
   assert.equal(dynamicCourse.progress.percentComplete, 50);
