@@ -340,6 +340,20 @@ test("UPSHIFT catalog scopes dynamic content to linked IDs and batches private p
   assert.equal(dynamicCourse.progress.completedLessons, 1);
   assert.deepEqual(returnedStandaloneLessonIds, [standaloneId]);
 
+  // A pathway that requests only the dynamic course must not inherit unrelated
+  // published legacy courses or inflate its pathway-level lesson summary.
+  const scopedQuery = new URLSearchParams({
+    courseIds: courseId,
+    lessonIds: [linkedPublishedId, standaloneId].join(","),
+  });
+  const scopedResponse = await request(app)
+    .get("/v1/learn/catalog?" + scopedQuery.toString())
+    .set(auth(owner));
+  assert.equal(scopedResponse.status, 200);
+  assert.deepEqual(scopedResponse.body.courses.map((course: { id: string }) => course.id), [courseId]);
+  assert.equal(scopedResponse.body.summary.totalLessons, 2);
+  assert.equal(scopedResponse.body.summary.completedLessons, 1);
+
   const otherResponse = await request(app).get(`/v1/learn/catalog?${query.toString()}`).set(auth(other));
   assert.equal(otherResponse.status, 200);
   const otherCourse = otherResponse.body.courses.find((course: { id: string }) => course.id === courseId);
