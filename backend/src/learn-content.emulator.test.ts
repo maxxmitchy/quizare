@@ -102,6 +102,18 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   const publishedCourse = await request(app).post("/v1/admin/learn/courses/" + courseId + "/publish").set(headers(owner)).send({ expectedVersion: 1 });
   assert.equal(publishedCourse.status, 200);
 
+  const firstLessonPage = await request(app).get("/v1/admin/learn/content?kind=lessons&limit=1").set(headers(owner));
+  assert.equal(firstLessonPage.status, 200);
+  assert.equal(firstLessonPage.body.items.length, 1);
+  assert.equal(firstLessonPage.body.hasMore, true);
+  assert.equal(typeof firstLessonPage.body.nextCursor, "string");
+  const secondLessonPage = await request(app).get("/v1/admin/learn/content?kind=lessons&limit=1&cursor=" + encodeURIComponent(firstLessonPage.body.nextCursor)).set(headers(owner));
+  assert.equal(secondLessonPage.status, 200);
+  assert.equal(secondLessonPage.body.items.length, 1);
+  assert.notEqual(secondLessonPage.body.items[0].id, firstLessonPage.body.items[0].id);
+  const invalidContentCursor = await request(app).get("/v1/admin/learn/content?kind=lessons&cursor=not-a-valid-cursor").set(headers(owner));
+  assert.equal(invalidContentCursor.status, 400);
+
   // Published learning content is public and read-only. Anonymous visitors
   // can prepare for a challenge, but cannot create or change learner progress.
   const publicCatalog = await request(app).get("/v1/learn/catalog?courseIds=" + encodeURIComponent(courseId));
