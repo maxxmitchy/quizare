@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from "express";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { adminAuth } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
@@ -459,24 +459,49 @@ quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => 
   });
   if (updateResult.resubmittedForReview) {
     try {
-      const recipients = new Map<string, { title: string; body: string }>();
+      const notifiedUserIds = new Set<string>();
+      let notificationBatch = adminDb.batch();
+      let pendingNotifications = 0;
+      const flushNotifications = async () => {
+        if (pendingNotifications === 0) return;
+        await notificationBatch.commit();
+        notificationBatch = adminDb.batch();
+        pendingNotifications = 0;
+      };
+      const queueNotification = async (userId: string, title: string, body: string) => {
+        if (!userId || notifiedUserIds.has(userId)) return;
+        notifiedUserIds.add(userId);
+        const notificationRef = adminDb.collection("notifications").doc();
+        notificationBatch.create(notificationRef, {
+          id: notificationRef.id, userId, title, body, read: false,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        pendingNotifications += 1;
+        if (pendingNotifications === 400) await flushNotifications();
+      };
+
       const reviewMessage = "A new question-set revision for “" + updateResult.quizTitle + "” is ready. Fresh independent review is required before registration can reopen.";
-      if (updateResult.reviewerId) recipients.set(updateResult.reviewerId, { title: "Question set needs review", body: reviewMessage });
-      const registrations = await adminDb.collection("quiz_registrations").where("quizId", "==", quizId).get();
       const participantMessage = "The host updated the question set for “" + updateResult.quizTitle + "”. Your registration remains active while the revised questions go through independent review.";
-      for (const registration of registrations.docs) {
-        const userId = String(registration.data().userId ?? "");
-        if (userId && !recipients.has(userId)) recipients.set(userId, { title: "Competition questions updated", body: participantMessage });
+      if (updateResult.reviewerId) {
+        await queueNotification(updateResult.reviewerId, "Question set needs review", reviewMessage);
       }
-      const entries = Array.from(recipients.entries());
-      for (let offset = 0; offset < entries.length; offset += 400) {
-        const batch = adminDb.batch();
-        for (const [userId, notification] of entries.slice(offset, offset + 400)) {
-          const notificationRef = adminDb.collection("notifications").doc();
-          batch.create(notificationRef, { id: notificationRef.id, userId, title: notification.title, body: notification.body, read: false, createdAt: FieldValue.serverTimestamp() });
+
+      let cursor: FirebaseFirestore.QueryDocumentSnapshot | null = null;
+      while (true) {
+        let query = adminDb.collection("quiz_registrations")
+          .where("quizId", "==", quizId)
+          .orderBy(FieldPath.documentId())
+          .limit(400);
+        if (cursor) query = query.startAfter(cursor);
+        const registrations = await query.get();
+        for (const registration of registrations.docs) {
+          const userId = String(registration.data().userId ?? "");
+          await queueNotification(userId, "Competition questions updated", participantMessage);
         }
-        await batch.commit();
+        if (registrations.size < 400) break;
+        cursor = registrations.docs[registrations.docs.length - 1]!;
       }
+      await flushNotifications();
     } catch (error) {
       console.error("Question revision was saved, but stakeholder notifications could not be delivered.", error);
     }
