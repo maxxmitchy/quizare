@@ -40,6 +40,17 @@ describe("trusted quiz lifecycle domain", () => {
     assert.equal(computeEnforcedRegistrationDeadline(Number.NaN, cutoff), 0);
   });
 
+  it("accepts explicit unique challenge topic links and rejects malformed or duplicate topic IDs", () => {
+    const valid = validateCreateQuizInput({ ...validInput(), learningTopicIds: ["biology-genetics", "biology-cells"] });
+    assert.equal(valid.ok, true);
+    const duplicate = validateCreateQuizInput({ ...validInput(), learningTopicIds: ["biology-genetics", "biology-genetics"] });
+    assert.equal(duplicate.ok, false);
+    const malformed = validateCreateQuizInput({ ...validInput(), learningTopicIds: ["invalid topic id"] });
+    assert.equal(malformed.ok, false);
+    const tooMany = validateCreateQuizInput({ ...validInput(), learningTopicIds: Array.from({ length: 31 }, (_, index) => "topic-" + index) });
+    assert.equal(tooMany.ok, false);
+  });
+
   it("opens standard competitions after reviewer approval without a second approval", () => {
     const nowMs = 2_000_000_000;
     const startTimeMs = nowMs + 72 * 60 * 60 * 1000;
