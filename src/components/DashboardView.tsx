@@ -10,6 +10,7 @@ import {
 import { formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
 import { fetchMyProgression, type ApiMyProgression } from '../services/quizareApi';
+import { DashboardLearningOverview } from './DashboardLearningOverview';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -29,6 +30,7 @@ export const DashboardView: React.FC = () => {
   const [progressionError, setProgressionError] = useState('');
   const [registrationsLoading, setRegistrationsLoading] = useState(false);
   const [registrationsError, setRegistrationsError] = useState('');
+  const registeredLearningChallenges = quizzes.filter((quiz) => registrations.some((registration) => registration.quizId === quiz.id && registration.userId === currentUser?.uid));
 
   useEffect(() => {
     let active = true;
@@ -163,6 +165,8 @@ export const DashboardView: React.FC = () => {
 
       {registrationsLoading && <p role="status" className="text-xs text-neutral-500">Refreshing your registered challenges…</p>}
       {registrationsError && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl ui-alert-warning border px-3 py-2.5 text-xs"><span>Your registration list may be out of date. {registrationsError}</span><button type="button" onClick={() => { setRegistrationsError(''); setRegistrationsLoading(true); void refreshMyRegistrations().catch((error: unknown) => setRegistrationsError(error instanceof Error ? error.message : 'Unable to refresh registrations.')).finally(() => setRegistrationsLoading(false)); }} className="font-semibold underline">Retry</button></div>}
+
+      <DashboardLearningOverview registeredChallenges={registeredLearningChallenges} />
 
       {/* Next Recommended Action */}
       {nextQuiz && (
