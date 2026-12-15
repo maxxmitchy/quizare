@@ -250,6 +250,41 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(invalidActivityCursor.status, 400);
   assert.equal(invalidActivityCursor.body.error.code, "INVALID_ACTIVITY_CURSOR");
 
+  const ownProfileRef = adminDb.collection("users").doc(participant.uid);
+  await ownProfileRef.set({
+    payoutAccountNumber: "0123456789", bankAccount: { accountNumber: "0123456789" },
+    beneficiary: { name: "Private Beneficiary" }, privateNotes: "Never serialize this field.",
+    roles: ["ADMIN"], email: "spoofed@example.test", uid: "spoofed_uid",
+  }, { merge: true });
+  const ownProfileRead = await request(app).get("/v1/me/profile").set(auth(participant));
+  assert.equal(ownProfileRead.status, 200);
+  assert.equal(ownProfileRead.body.uid, participant.uid);
+  assert.equal(ownProfileRead.body.email, participant.email);
+  assert.equal(ownProfileRead.body.admin, false);
+  for (const key of ["payoutAccountNumber", "bankAccount", "beneficiary", "privateNotes"]) {
+    assert.equal(Object.hasOwn(ownProfileRead.body, key), false, "GET /me/profile must not expose " + key);
+  }
+  const updatedHandle = "profile_" + suffix;
+  const ownProfileUpdate = await request(app).patch("/v1/me/profile").set(auth(participant)).send({
+    displayName: "Updated Test Participant", handle: updatedHandle, bio: "Profile integration test.",
+    phoneNumber: "08012345678", roles: ["ADMIN"], totalEarningsMinor: 999999,
+    payoutAccountNumber: "9999999999", beneficiary: { name: "Injected" },
+  });
+  assert.equal(ownProfileUpdate.status, 200, JSON.stringify(ownProfileUpdate.body));
+  assert.equal(ownProfileUpdate.body.uid, participant.uid);
+  assert.equal(ownProfileUpdate.body.email, participant.email);
+  assert.equal(ownProfileUpdate.body.displayName, "Updated Test Participant");
+  assert.equal(ownProfileUpdate.body.handle, updatedHandle);
+  assert.equal(ownProfileUpdate.body.phoneNumber, "+2348012345678");
+  assert.equal(ownProfileUpdate.body.admin, false);
+  assert.equal(ownProfileUpdate.body.totalEarningsMinor, undefined);
+  for (const key of ["payoutAccountNumber", "bankAccount", "beneficiary", "privateNotes"]) {
+    assert.equal(Object.hasOwn(ownProfileUpdate.body, key), false, "PATCH /me/profile must not expose " + key);
+  }
+  const persistedOwnProfile = (await ownProfileRef.get()).data()!;
+  assert.equal(persistedOwnProfile.totalEarningsMinor, undefined, "client profile updates cannot set server-managed earnings");
+  assert.equal(persistedOwnProfile.payoutAccountNumber, "0123456789", "private payout data remains stored but is not serialized");
+
   const unverified = await createActor("unverified", [], {}, false);
   const reviewer = await createActor("reviewer", ["REVIEWER"]);
   const moderator = await createActor("moderator", ["MODERATOR"]);
