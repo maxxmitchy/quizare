@@ -593,3 +593,8 @@ The participant profile’s hero summary now reports **Milestones earned** using
 ### Phase 10 / account-safety continuation — developer utility visibility
 
 The profile's Firebase ID-token copy utility is now rendered only for accounts carrying the existing `ADMIN` role. The utility was previously visible to every signed-in participant despite being labelled for production smoke testing. The restriction uses the already-loaded trusted profile role; it does not grant roles, alter token issuance, expose tokens in the UI, or change any backend authorization. The copy operation remains explicit and transient. This is a client-side visibility boundary only; backend authorization remains authoritative. Phase 10 visual acceptance is still outstanding.
+
+
+### Phase 10 layout refinement — Challenge Details
+
+Removed an unnecessary nested content wrapper from the Challenge Details two-column layout. The primary challenge information and schedule/rules panel now share one explicit content column, while the registration/prize sidebar remains its sibling. This simplifies the responsive grid structure without changing the order or contents of sections, registration eligibility, invitation validation, reward calculations, or any lifecycle behavior. Visual and responsive browser acceptance remains outstanding.
