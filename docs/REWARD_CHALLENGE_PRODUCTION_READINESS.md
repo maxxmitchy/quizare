@@ -261,6 +261,18 @@ The 24-hour age indicator is an advisory operational review prompt, not a contra
 These workspaces improve case handling, traceability and operator visibility; they do not establish external alert delivery, an evidence-upload/retention service, a legally approved dispute policy, a provider settlement SLA or live-money readiness. Those dependencies remain part of production-readiness approval.
 
 
+## Phase 9 administration and financial-control hardening — 15 December 2026
+
+The administration implementation now adds bounded search and stable cursor pagination for member, transaction, category moderation and audit directories. Member role display is sourced from effective Firebase custom claims. Audit history has one administrator-only route; the older fixed-limit route was removed. Filtered scans use bounded lookahead and continuation cursors so an exact page boundary does not advertise a phantom next page.
+
+Privileged changes now require reasons and explicit confirmation where appropriate: role grants/revocations, category decisions, homepage feature changes, progression activation/toggles, payout release/requery and refund requests. Sequential retries of unchanged role, progression and homepage state changes return idempotently without emitting duplicate audit events. Account suspension continues to use durable fail-closed synchronization and retry recovery.
+
+The campaign-oversight signals were reconciled with the current creator + independent-reviewer publishing contract. Legacy per-competition moderator metadata no longer creates false missing-moderator or moderator-approval alerts.
+
+The Auth/Firestore emulator suite has been expanded for the new directory authorization, search, pagination, stale-cursor and required-reason boundaries, as well as progression idempotency. These tests are committed but have not yet been executed against the final Phase 9 source. This section records source implementation only, not a passing verification result.
+
+The separate production release decision remains **NO-GO**. The new reason/audit controls do not substitute for authenticated provider webhooks, merchant contract acceptance, a real merchant sandbox rehearsal, legal/compliance approval, deployed scheduler/monitoring, backup/restore evidence or private dispute-evidence retention. Do not enable live money movement.
+
 ## Regression and security audit — 29 November 2026
 
 The post-Phase-6 review covered the Reward Challenge lifecycle and its privileged boundaries: creator funding, exact provider verification, winner claims, beneficiary verification, administrator payout, independent refund confirmation, campaign oversight, financial reconciliation, disputes/appeals, audit history and obligation monitoring.
