@@ -421,6 +421,11 @@ test('creator and reviewer complete publishing while platform moderation remains
     });
     await expect.poll(async () => (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()?.status)
       .toBe('LIVE');
+    // The challenge details page loads its quiz snapshot through the trusted
+    // API on navigation; a direct emulator mutation does not push a live
+    // update into the already-open page. Reload to observe the LIVE state.
+    await participantSession.page.reload();
+    await expect(participantSession.page.getByRole('heading', { name: title, exact: true })).toBeVisible();
     await expect(participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true })).toBeVisible();
     await participantSession.page.getByRole('button', { name: 'Start live challenge', exact: true }).click();
     // The details-page action opens the live-arena entry gate. The participant
