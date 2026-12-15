@@ -167,11 +167,19 @@ learningPracticeRouter.get("/sessions", async (req, res, next) => {
     const uid = req.firebaseUser!.uid;
     const snapshot = await adminDb.collection("learn_practice_sessions")
       .where("uid", "==", uid).limit(50).get();
+    const now = Date.now();
+    const expired = snapshot.docs.filter((doc) => doc.data().status === "IN_PROGRESS" &&
+      doc.data().mode === "MOCK" && Number.isFinite(doc.data().expiresAtMs) && now >= doc.data().expiresAtMs);
+    if (expired.length) {
+      const batch = adminDb.batch();
+      for (const doc of expired) batch.update(doc.ref, { status: "EXPIRED", completedAtMs: now, updatedAtMs: now });
+      await batch.commit();
+    }
     const sessions = snapshot.docs.map((doc) => {
       const item = doc.data();
       return {
         id: doc.id, topicId: item.topicId, topicName: item.topicName, mode: item.mode,
-        status: item.status, questionCount: item.questionCount, answeredCount: item.answeredCount,
+        status: expired.some((entry) => entry.id === doc.id) ? "EXPIRED" : item.status, questionCount: item.questionCount, answeredCount: item.answeredCount,
         correctCount: item.correctCount, createdAtMs: item.createdAtMs,
         completedAtMs: item.completedAtMs, expiresAtMs: item.expiresAtMs ?? null,
       };
