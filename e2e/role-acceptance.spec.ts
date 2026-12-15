@@ -623,14 +623,14 @@ test('creator and reviewer complete publishing while platform moderation remains
     await navigate(adminPreviewSession.page, 'Discover');
     await adminPreviewSession.page.getByLabel('Search challenges').fill(title);
     await openDiscoveredChallenge(adminPreviewSession.page, title);
-    await expect(adminPreviewSession.page.getByRole('button', { name: 'Preview as Participant', exact: true })).toBeVisible();
+    await expect(adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true })).toBeVisible();
     const adminProfileRef = db.collection('users').doc(masterAdmin.uid);
     const adminProfileBefore = (await adminProfileRef.get()).data()!;
     const quizBeforePreview = (await db.collection('quizzes').doc(quizIdHolder.value).get()).data()!;
     const adminAuditBefore = await db.collection('audit_logs')
       .where('targetId', '==', quizIdHolder.value).where('actorId', '==', masterAdmin.uid).get();
 
-    await adminPreviewSession.page.getByRole('button', { name: 'Preview as Participant', exact: true }).click();
+    await adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true }).click();
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
     await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
     const previewQuestion = adminPreviewSession.page.locator('[data-testid="trusted-live-arena"] h2');
@@ -655,7 +655,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     // it must not inherit the first preview's answered question.
     await adminPreviewSession.page.goBack();
     await expect(adminPreviewSession.page.getByRole('heading', { name: title })).toBeVisible();
-    await adminPreviewSession.page.getByRole('button', { name: 'Preview as Participant', exact: true }).click();
+    await adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true }).click();
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
     await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
 
