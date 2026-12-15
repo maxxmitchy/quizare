@@ -122,10 +122,13 @@ learningPracticeRouter.post("/sessions/:sessionId/answers", async (req, res, nex
       if (item.answeredAtMs) throw Object.assign(new Error("This question has already been answered."), { status: 409, code: "PRACTICE_QUESTION_ALREADY_ANSWERED" });
       const validation = validateIndependentAnswerSelection(item.question, body.selectedOptionIds);
       if (!validation.valid) throw Object.assign(new Error("Select valid answer options for this question."), { status: 400, code: "INVALID_PRACTICE_SELECTION" });
-      const correct = answerSelectionMatchesProtectedKey(item.correctOptionIds, body.selectedOptionIds as string[]);
+      if (!Array.isArray(item.correctOptionIds)) throw Object.assign(new Error("This practice question has invalid protected answer data."), { status: 500, code: "PRACTICE_ANSWER_KEY_INVALID" });
+      const selectedOptionIds = body.selectedOptionIds as string[];
+      const correctOptionIds = item.correctOptionIds as string[];
+      const correct = answerSelectionMatchesProtectedKey(correctOptionIds, selectedOptionIds);
       const now = Date.now();
       const questions = [...session.questions];
-      questions[index] = { ...item, selectedOptionIds: [...body.selectedOptionIds], answeredAtMs: now, correct };
+      questions[index] = { ...item, selectedOptionIds: [...selectedOptionIds], answeredAtMs: now, correct };
       const answeredCount = questions.filter((question: any) => Boolean(question.answeredAtMs)).length;
       const correctCount = questions.filter((question: any) => question.correct === true).length;
       const completed = answeredCount === questions.length;
@@ -134,8 +137,8 @@ learningPracticeRouter.post("/sessions/:sessionId/answers", async (req, res, nex
         tx.set(mistakeRef, {
           id: mistakeRef.id, uid, sessionId, questionIndex: index,
           topicId: session.topicId, topicName: session.topicName,
-          question: item.question, selectedOptionIds: [...body.selectedOptionIds],
-          correctOptionIds: [...item.correctOptionIds], explanation: item.explanation,
+          question: item.question, selectedOptionIds: [...selectedOptionIds],
+          correctOptionIds: [...correctOptionIds], explanation: item.explanation,
           status: "OPEN", createdAtMs: now, updatedAtMs: now,
         }, { merge: true });
       } else if (typeof item.sourceMistakeId === "string") {
