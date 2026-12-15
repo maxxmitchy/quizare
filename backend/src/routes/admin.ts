@@ -527,11 +527,3 @@ adminRouter.patch("/homepage/featured-quiz", async (req, res, next) => {
       : quizId ? "Homepage featured quiz updated." : "Manual homepage feature cleared; automatic selection is active." });
   } catch (error) { next(error); }
 });
-
-adminRouter.get("/audit", async (req, res, next) => {
-  try {
-    if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
-    const snapshot = await adminDb.collection("audit_logs").orderBy("createdAt", "desc").limit(250).get();
-    return res.json({ entries: snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id, createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 })) });
-  } catch (error) { next(error); }
-});
