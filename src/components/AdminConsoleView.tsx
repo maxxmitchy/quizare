@@ -30,6 +30,9 @@ export const AdminConsoleView: React.FC = () => {
   const [memberSearch, setMemberSearch] = useState('');
   const [memberNextCursor, setMemberNextCursor] = useState<string | null>(null);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
+  const [categorySearch, setCategorySearch] = useState('');
+  const [categoryStatus, setCategoryStatus] = useState('');
+  const [proposalNextCursor, setProposalNextCursor] = useState<string | null>(null);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
   const [transactions, setTransactions] = useState<ApiAdminTransaction[]>([]);
   const [transactionSearch, setTransactionSearch] = useState('');
@@ -85,12 +88,12 @@ export const AdminConsoleView: React.FC = () => {
       }
       if (!isAdmin) {
         const nextProposals = await fetchCategoryProposals();
-        setProposals(nextProposals);
+        setProposals(nextProposals.proposals); setProposalNextCursor(nextProposals.nextCursor);
         setMembers([]); setAudit([]); setTransactions([]); setRewardPayouts([]); setRewardRefunds([]); setDisputes([]); setObligations([]);
         return;
       }
       const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus, nextRewardPayouts, nextRewardRefunds, nextRewardReconciliation, nextCampaignOversight, nextDisputes, nextObligations] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistoryPage(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(), fetchAdminRewardPayouts(), fetchAdminRewardRefunds(), fetchAdminRewardReconciliation(), fetchAdminCampaignOversight(), fetchAdminRewardDisputes(), fetchAdminRewardObligations()]);
-      setMembers(nextMembers.users); setMemberNextCursor(nextMembers.nextCursor); setProposals(nextProposals); setAudit(nextAudit.entries); setAuditNextCursor(nextAudit.nextCursor);
+      setMembers(nextMembers.users); setMemberNextCursor(nextMembers.nextCursor); setProposals(nextProposals.proposals); setProposalNextCursor(nextProposals.nextCursor); setAudit(nextAudit.entries); setAuditNextCursor(nextAudit.nextCursor);
       setTransactions(nextTransactions.transactions); setTransactionNextCursor(nextTransactions.nextCursor); setRulesets(nextRulesets); setRewardPayouts(nextRewardPayouts); setRewardRefunds(nextRewardRefunds); setRewardReconciliation(nextRewardReconciliation); setCampaignOversight(nextCampaignOversight); setDisputes(nextDisputes.disputes); setDisputeNextCursor(nextDisputes.nextCursor); setObligations(nextObligations.rows); setObligationNextCursor(nextObligations.nextCursor);
       setProgressionEnabled(progressionStatus.enabled); setProgressionActiveRulesetId(progressionStatus.activeRulesetId);
     } catch (cause) {
@@ -121,6 +124,27 @@ export const AdminConsoleView: React.FC = () => {
       </main>
     );
   }
+
+  const searchCategoryProposals = async () => {
+    setBusy(true); setError('');
+    try {
+      const page = await fetchCategoryProposals({ q: categorySearch.trim(), status: categoryStatus.trim() });
+      setProposals(page.proposals); setProposalNextCursor(page.nextCursor);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to search category proposals.'); }
+    finally { setBusy(false); }
+  };
+
+  const loadMoreCategoryProposals = async () => {
+    if (!proposalNextCursor) return;
+    setBusy(true); setError('');
+    try {
+      const page = await fetchCategoryProposals({
+        q: categorySearch.trim(), status: categoryStatus.trim(), cursor: proposalNextCursor,
+      });
+      setProposals((previous) => [...previous, ...page.proposals]); setProposalNextCursor(page.nextCursor);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load more category proposals.'); }
+    finally { setBusy(false); }
+  };
 
   const searchMembers = async () => {
     setBusy(true); setError('');
@@ -482,8 +506,14 @@ export const AdminConsoleView: React.FC = () => {
       </section>}
 
       {tab === 'categories' && <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
+        <div className="grid gap-2 border-b border-neutral-100 p-4 sm:grid-cols-[1fr_180px_auto] dark:border-neutral-800">
+          <input value={categorySearch} onChange={(event) => setCategorySearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void searchCategoryProposals(); }} placeholder="Search category name, description or proposer" className="min-w-0 rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700" />
+          <select value={categoryStatus} onChange={(event) => setCategoryStatus(event.target.value)} className="rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700"><option value="">All decisions</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select>
+          <button type="button" disabled={busy} onClick={() => void searchCategoryProposals()} className="rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Search queue</button>
+        </div>
         {proposals.map((proposal) => <article key={proposal.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 p-4 text-xs last:border-0 dark:border-neutral-800"><div><p className="font-semibold text-neutral-950 dark:text-white">{proposal.name} <span className="font-normal text-neutral-500">· {proposal.status}</span></p><p className="mt-1 text-neutral-500">{proposal.description}</p><p className="mt-1 text-neutral-400">Proposed by {proposal.proposedByName || 'QUIZARE member'}</p></div>{proposal.status === 'PENDING' && <div className="flex gap-2"><button type="button" onClick={() => void decideProposal(proposal, 'APPROVED')} className="rounded bg-emerald-600 px-3 py-1.5 font-medium text-white">Approve</button><button type="button" onClick={() => void decideProposal(proposal, 'REJECTED')} className="rounded border border-red-300 px-3 py-1.5 font-medium text-red-700">Reject</button></div>}</article>)}
-        {!proposals.length && <p className="p-5 text-xs text-neutral-500">No category proposals have been submitted.</p>}
+        {!proposals.length && <p className="p-5 text-xs text-neutral-500">No category proposals matched this search.</p>}
+        {proposalNextCursor && <div className="flex justify-end border-t border-neutral-100 p-3 dark:border-neutral-800"><button type="button" disabled={busy} onClick={() => void loadMoreCategoryProposals()} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">{busy ? 'Loading…' : 'Load more proposals'}</button></div>}
       </section>}
 
       {tab === 'reward-operations' && isAdmin && <section className="space-y-4">
