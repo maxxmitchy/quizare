@@ -285,7 +285,19 @@ learningRouter.get("/catalog", async (req, res, next) => {
 
     const uid = req.firebaseUser?.uid;
     const lessons = uid ? await store.getPath(uid) : anonymousLegacyProgress();
-    const legacyCourses = projectLearningCatalog(lessons);
+    const allLegacyCourses = projectLearningCatalog(lessons);
+    // A filtered catalogue is a pathway projection, not a request for every
+    // published legacy course. Keep only explicitly requested legacy courses,
+    // or (when only lesson IDs are supplied) courses fully represented by the
+    // linked lesson set. The unfiltered library still returns the full catalog.
+    const requestedLegacyCourseIds = new Set(courseIds);
+    const linkedLegacyLessonIds = new Set(lessonIds);
+    const legacyCourses = allLegacyCourses.filter((course) => {
+      if (requestedLegacyCourseIds.size) return requestedLegacyCourseIds.has(course.id);
+      if (!linkedLegacyLessonIds.size) return true;
+      const courseLessonIds = course.modules.flatMap((module) => module.lessonIds);
+      return courseLessonIds.length > 0 && courseLessonIds.every((id) => linkedLegacyLessonIds.has(id));
+    });
     const courseDocs = await getDocumentsByIds("learn_courses", courseIds);
     const dynamicCourseIds = new Set(courseDocs.filter((doc) => doc.exists).map((doc) => doc.id));
     const publishedCourseDocs = courseDocs.filter((doc) => doc.exists && doc.data()?.status === "PUBLISHED");
