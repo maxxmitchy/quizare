@@ -119,7 +119,10 @@ export const AdminConsoleView: React.FC = () => {
   const changeRole = async (member: ApiAdminUser, role: ManagedRole) => {
     if (!MANAGED_ROLES.includes(role)) return;
     const next = (member.roles.includes(role) ? member.roles.filter((item) => item !== role) : [...member.roles, role]) as ApiAdminUser['roles'];
-    try { await updateMemberRoles(member.uid, next); await refresh(); }
+    const reason = window.prompt(`Explain why ${role} access should be ${member.roles.includes(role) ? 'revoked from' : 'granted to'} ${member.displayName} (minimum 8 characters):`) ?? '';
+    if (reason.trim().length < 8) return;
+    if (!window.confirm(`Confirm privileged role change for ${member.displayName}? New roles: ${next.join(', ') || 'none'}.`)) return;
+    try { await updateMemberRoles(member.uid, next, reason.trim()); await refresh(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to update role assignment.'); }
   };
 
