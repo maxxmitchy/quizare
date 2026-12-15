@@ -440,6 +440,14 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(reversalEntry.data()?.reversalOf, completionAward.id);
   const reversedAccount = await adminDb.collection("progression_accounts").doc(participant.uid).get();
   assert.equal(reversedAccount.data()?.totalPoints, 8);
+  assert.equal(reversedAccount.data()?.quizzesCompleted, 0);
+  assert.equal(reversedAccount.data()?.quizzesWon, 1);
+  const revokedMilestone = await adminDb.collection("progression_milestones").doc(`${participant.uid}_first_quiz_${suffix}`).get();
+  assert.equal(revokedMilestone.data()?.status, "REVOKED");
+  const progressionAfterReversal = await request(app).get("/v1/progression/me").set(auth(participant));
+  assert.equal(progressionAfterReversal.status, 200);
+  assert.equal(progressionAfterReversal.body.quizzesCompleted, 0);
+  assert.equal(progressionAfterReversal.body.milestones.some((item: { id: string }) => item.id === `first_quiz_${suffix}`), false);
 
 
   const adminRecordsMatrix = await Promise.all([
