@@ -352,11 +352,27 @@ learningRouter.get("/catalog", async (req, res, next) => {
       lessons: catalogLessons,
       archivedLessonIds,
       standaloneLessons,
-      summary: {
-        publishedCourses: courses.length,
-        totalLessons: courses.reduce((total, course) => total + course.progress.totalLessons, 0) + standaloneLessons.length,
-        completedLessons: courses.reduce((total, course) => total + course.progress.completedLessons, 0) + standaloneLessons.filter((item) => item.progress === "completed").length,
-      },
+      summary: (() => {
+        // A lesson may be linked from more than one course/module. Count the
+        // learner's published pathway by unique lesson identity, not by each
+        // course reference, otherwise shared lessons inflate the totals.
+        const courseLessonIds = new Set(courses.flatMap((course) =>
+          course.modules.flatMap((module) => module.lessonIds),
+        ));
+        const standaloneById = new Map(standaloneLessons.map((lesson) => [lesson.id, lesson]));
+        const allLessonIds = new Set([...courseLessonIds, ...standaloneById.keys()]);
+        const legacyById = new Map(lessons.map((lesson) => [lesson.id, lesson]));
+        const completedLessons = [...allLessonIds].filter((lessonId) => {
+          const dynamicProgress = progressByLessonId.get(lessonId);
+          if (dynamicProgress) return dynamicProgress.progress === "completed";
+          return (standaloneById.get(lessonId) ?? legacyById.get(lessonId))?.progress === "completed";
+        }).length;
+        return {
+          publishedCourses: courses.length,
+          totalLessons: allLessonIds.size,
+          completedLessons,
+        };
+      })(),
     });
   } catch (error) {
     return next(error);
