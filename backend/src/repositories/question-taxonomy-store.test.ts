@@ -162,7 +162,7 @@ describe("trusted question taxonomy store", () => {
     const db = new FakeFirestore();
     const store = new QuestionTaxonomyStore(db as unknown as Firestore, () => 100);
     await assert.rejects(
-      store.createNode({ actorId: "x", node: node("pharmacy", "SUBJECT", null) }),
+      store.createNode({ actorId: "x", reason: "Invalid actor test still supplies required input shape.", node: node("pharmacy", "SUBJECT", null) }),
       (error: unknown) => error instanceof QuestionTaxonomyStoreError && error.code === "INVALID_ACTOR",
     );
     const created = await store.createNode({ actorId: "admin_user", reason: "Update taxonomy after reviewing its governance impact.", node: node("pharmacy", "SUBJECT", null, 99) });
