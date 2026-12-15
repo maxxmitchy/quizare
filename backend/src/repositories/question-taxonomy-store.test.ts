@@ -65,7 +65,7 @@ describe("trusted question taxonomy store", () => {
   it("creates a root subject with server timestamps", async () => {
     const db = new FakeFirestore();
     const store = new QuestionTaxonomyStore(db as unknown as Firestore, () => 100);
-    const created = await store.createNode({ actorId: "admin_user", node: node("pharmacy", "SUBJECT", null) });
+    const created = await store.createNode({ actorId: "admin_user", reason: "Update taxonomy after reviewing its governance impact.", node: node("pharmacy", "SUBJECT", null) });
     assert.equal(created.id, "pharmacy");
     assert.equal(db.documents.has("question_taxonomy/pharmacy"), true);
   });
@@ -73,7 +73,7 @@ describe("trusted question taxonomy store", () => {
   it("creates a topic only under an active subject", async () => {
     const db = seeded();
     const store = new QuestionTaxonomyStore(db as unknown as Firestore, () => 100);
-    await store.createNode({ actorId: "admin_user", node: node("pharmacology", "TOPIC", "pharmacy") });
+    await store.createNode({ actorId: "admin_user", reason: "Update taxonomy after reviewing its governance impact.", node: node("pharmacology", "TOPIC", "pharmacy") });
     assert.equal(db.documents.has("question_taxonomy/pharmacology"), true);
   });
 
@@ -81,7 +81,7 @@ describe("trusted question taxonomy store", () => {
     const db = new FakeFirestore();
     const store = new QuestionTaxonomyStore(db as unknown as Firestore, () => 100);
     await assert.rejects(
-      store.createNode({ actorId: "admin_user", node: node("pharmacology", "TOPIC", "missing") }),
+      store.createNode({ actorId: "admin_user", reason: "Update taxonomy after reviewing its governance impact.", node: node("pharmacology", "TOPIC", "missing") }),
       (error: unknown) => error instanceof QuestionTaxonomyStoreError && error.code === "TAXONOMY_PARENT_NOT_FOUND",
     );
     assert.equal(db.documents.size, 0);
@@ -91,7 +91,7 @@ describe("trusted question taxonomy store", () => {
     const db = seeded();
     const store = new QuestionTaxonomyStore(db as unknown as Firestore, () => 100);
     await assert.rejects(
-      store.createNode({ actorId: "admin_user", node: node("subtopic", "SUBTOPIC", "pharmacy") }),
+      store.createNode({ actorId: "admin_user", reason: "Update taxonomy after reviewing its governance impact.", node: node("subtopic", "SUBTOPIC", "pharmacy") }),
       (error: unknown) => error instanceof QuestionTaxonomyStoreError && error.code === "TAXONOMY_HIERARCHY_MISMATCH",
     );
   });
@@ -101,7 +101,7 @@ describe("trusted question taxonomy store", () => {
     db.documents.set("question_taxonomy/pharmacy", { ...node("pharmacy", "SUBJECT", null), active: false });
     const store = new QuestionTaxonomyStore(db as unknown as Firestore, () => 100);
     await assert.rejects(
-      store.createNode({ actorId: "admin_user", node: node("pharmacology", "TOPIC", "pharmacy") }),
+      store.createNode({ actorId: "admin_user", reason: "Update taxonomy after reviewing its governance impact.", node: node("pharmacology", "TOPIC", "pharmacy") }),
       (error: unknown) => error instanceof QuestionTaxonomyStoreError && error.code === "TAXONOMY_HIERARCHY_MISMATCH",
     );
   });
@@ -110,7 +110,7 @@ describe("trusted question taxonomy store", () => {
     const db = seeded();
     const store = new QuestionTaxonomyStore(db as unknown as Firestore, () => 100);
     await assert.rejects(
-      store.createNode({ actorId: "admin_user", node: node("pharmacy", "SUBJECT", null) }),
+      store.createNode({ actorId: "admin_user", reason: "Update taxonomy after reviewing its governance impact.", node: node("pharmacy", "SUBJECT", null) }),
       (error: unknown) => error instanceof QuestionTaxonomyStoreError && error.code === "TAXONOMY_ID_CONFLICT",
     );
     assert.equal(db.documents.get("question_taxonomy/pharmacy")?.name, "pharmacy");
@@ -129,12 +129,20 @@ describe("trusted question taxonomy store", () => {
     const db = seeded();
     const store = new QuestionTaxonomyStore(db as unknown as Firestore, () => 200);
     const updated = await store.updateNode({
-      id: "pharmacy", actorId: "admin_user", changes: { name: "Pharmacy Practice", description: "Clinical pharmacy topics", sortOrder: 2 },
+      id: "pharmacy", actorId: "admin_user", reason: "Update taxonomy after reviewing its governance impact.", changes: { name: "Pharmacy Practice", description: "Clinical pharmacy topics", sortOrder: 2 },
     });
-    assert.equal(updated.name, "Pharmacy Practice");
-    assert.equal(updated.parentId, null);
-    assert.equal(updated.slug, "pharmacy");
-    assert.equal(updated.updatedAtMs, 200);
+    assert.equal(updated.node.name, "Pharmacy Practice");
+    assert.equal(updated.node.parentId, null);
+    assert.equal(updated.node.slug, "pharmacy");
+    assert.equal(updated.node.updatedAtMs, 200);
+    assert.equal(updated.alreadyApplied, false);
+    const auditCount = [...db.documents.keys()].filter((path) => path.startsWith("audit_logs/")).length;
+    const repeated = await store.updateNode({
+      id: "pharmacy", actorId: "admin_user", reason: "Retry the already applied taxonomy metadata change.",
+      changes: { name: "Pharmacy Practice", description: "Clinical pharmacy topics", sortOrder: 2 },
+    });
+    assert.equal(repeated.alreadyApplied, true);
+    assert.equal([...db.documents.keys()].filter((path) => path.startsWith("audit_logs/")).length, auditCount);
   });
 
   it("rejects unknown update fields and invalid timestamps", async () => {
@@ -157,7 +165,7 @@ describe("trusted question taxonomy store", () => {
       store.createNode({ actorId: "x", node: node("pharmacy", "SUBJECT", null) }),
       (error: unknown) => error instanceof QuestionTaxonomyStoreError && error.code === "INVALID_ACTOR",
     );
-    const created = await store.createNode({ actorId: "admin_user", node: node("pharmacy", "SUBJECT", null, 99) });
+    const created = await store.createNode({ actorId: "admin_user", reason: "Update taxonomy after reviewing its governance impact.", node: node("pharmacy", "SUBJECT", null, 99) });
     assert.equal(created.createdAtMs, 100);
     assert.equal(created.updatedAtMs, 100);
   });
