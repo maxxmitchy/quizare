@@ -69,7 +69,7 @@ const progressForModules = (modules: LearningCourseModule[]) => {
   };
 };
 
-export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; topicIds?: string[]; title?: string; description?: string; embedded?: boolean; initialLessonId?: string }> = ({ courseIds, lessonIds = [], topicIds = [], title, description, embedded = false, initialLessonId }) => {
+export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; topicIds?: string[]; title?: string; description?: string; embedded?: boolean; initialLessonId?: string; standalone?: boolean }> = ({ courseIds, lessonIds = [], topicIds = [], title, description, embedded = false, initialLessonId, standalone = false }) => {
   const { currentUser, authReady, setAuthModalOpen } = useQuizare();
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
   const [taxonomy, setTaxonomy] = useState<LearningTaxonomyNode[]>([]);
@@ -83,8 +83,12 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const [practiceBusy, setPracticeBusy] = useState(false);
   const [practiceIndex, setPracticeIndex] = useState(0);
   const [mockSecondsRemaining, setMockSecondsRemaining] = useState(0);
-  const linkedLessonIds = useMemo(() => new Set(lessonIds), [lessonIds]);
-  const linkedCourseIds = useMemo(() => new Set(courseIds ?? (catalog?.courses ?? []).filter((course) => { const ids = (course.modules ?? []).flatMap((module) => module.lessonIds); return ids.length > 0 && ids.every((id) => linkedLessonIds.has(id)); }).map((course) => course.id)), [catalog, courseIds, linkedLessonIds]);
+  const linkedLessonIds = useMemo(() => new Set(standalone
+    ? [...(catalog?.lessons ?? []), ...(catalog?.standaloneLessons ?? [])].map((lesson) => lesson.id)
+    : lessonIds), [catalog, lessonIds, standalone]);
+  const linkedCourseIds = useMemo(() => new Set(standalone
+    ? (catalog?.courses ?? []).map((course) => course.id)
+    : courseIds ?? (catalog?.courses ?? []).filter((course) => { const ids = (course.modules ?? []).flatMap((module) => module.lessonIds); return ids.length > 0 && ids.every((id) => linkedLessonIds.has(id)); }).map((course) => course.id)), [catalog, courseIds, linkedLessonIds, standalone]);
   const visibleCourseIds = useMemo(() => {
     const courses = catalog?.courses ?? [];
     const ids = new Set(linkedCourseIds);
