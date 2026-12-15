@@ -278,6 +278,20 @@ export const ReviewModerationView: React.FC = () => {
         </div>
       </div>
 
+      <section aria-label="Review workload overview" className="quizare-review-overview">
+        <div className="quizare-review-overview-heading">
+          <p className="type-eyebrow">Workload snapshot</p>
+          <p className="text-xs ui-text-muted">Queues currently available to this workspace</p>
+        </div>
+        <div className="quizare-review-overview-grid">
+          {(hasReviewerRole || reviewQueue.length > 0) && <div><span className="type-meta">Assigned reviews</span><strong>{reviewQueue.length}</strong></div>}
+          {isGlobalModerator && <>
+            <div><span className="type-meta">Oversight queue</span><strong>{moderationQueue.length}</strong></div>
+            <div><span className="type-meta">FairPlay cases</span><strong>{fairPlayQueue.length}</strong></div>
+          </>}
+        </div>
+      </section>
+
       {/* Reviewer Interface */}
       {workspaceTab === 'reviewer' && (
         <section className="space-y-3 sm:space-y-4">
