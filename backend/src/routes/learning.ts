@@ -210,6 +210,31 @@ function projectLessonAccess(lesson: LearningLessonWithProgress, progress: reado
   return { ...lesson, locked: true, objective: "", sections: [], exercise: { prompt: "", deliverable: "" } };
 }
 
+learningRouter.get("/taxonomy", async (_req, res, next) => {
+  try {
+    // Learner-facing taxonomy is read-only and contains no question or answer data.
+    const snapshot = await adminDb.collection("question_taxonomy").get();
+    const nodes = snapshot.docs
+      .map((document) => document.data())
+      .filter((node) => node.active === true &&
+        typeof node.id === "string" &&
+        typeof node.name === "string" &&
+        ["SUBJECT", "TOPIC", "SUBTOPIC"].includes(String(node.level)))
+      .map((node) => ({
+        id: node.id,
+        name: node.name,
+        level: node.level,
+        parentId: typeof node.parentId === "string" ? node.parentId : null,
+        ...(typeof node.description === "string" && node.description ? { description: node.description } : {}),
+        sortOrder: Number.isSafeInteger(node.sortOrder) ? node.sortOrder : 0,
+      }))
+      .sort((a, b) => a.level.localeCompare(b.level) || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+    return res.status(200).json({ nodes });
+  } catch (error) {
+    return next(error);
+  }
+});
+
 learningRouter.get("/catalog", async (req, res, next) => {
   try {
     const courseIds = parseCatalogIds(req.query.courseIds, 50);
