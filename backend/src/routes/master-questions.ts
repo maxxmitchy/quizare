@@ -345,7 +345,6 @@ masterQuestionsRouter.post("/:questionId/submit-for-review", async (req, res, ne
       questionId: clean(req.params.questionId, 128),
       expectedVersion: req.body.expectedVersion as number,
       actorId: actor.uid,
-      reason: clean(req.body.reason, 800),
     });
     return res.json({ question });
   } catch (error) {
@@ -396,6 +395,7 @@ masterQuestionsRouter.post("/:questionId/publish", async (req, res, next) => {
       questionId: clean(req.params.questionId, 128),
       expectedVersion: req.body.expectedVersion as number,
       actorId: actor.uid,
+      reason: clean(req.body.reason, 800),
     });
     return res.json({ question });
   } catch (error) {
