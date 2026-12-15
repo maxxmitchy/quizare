@@ -727,3 +727,33 @@
   .quizare-page-frame { width: min(100% - 1.5rem, 78rem); }
   .quizare-section { border-radius: 1rem; }
 }
+
+
+/* Shared framing for authenticated and role-based workspaces.
+   Existing typography utilities and component-specific status colours remain authoritative. */
+@layer components {
+  .quizare-workspace {
+    color: var(--color-text);
+  }
+  .quizare-workspace > header:first-child {
+    min-width: 0;
+  }
+  .quizare-workspace :is(h1, .type-page-title) {
+    text-wrap: balance;
+  }
+  .quizare-workspace :is(input, select, textarea) {
+    border-radius: var(--radius-control);
+  }
+  .quizare-workspace :is(button, a) {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .quizare-workspace :is(table, [role="table"]) {
+    max-width: 100%;
+  }
+  .quizare-workspace .overflow-x-auto {
+    max-width: 100%;
+  }
+  .quizare-workspace :is(.rounded-xl, .rounded-2xl, .rounded-\[18px\], .rounded-\[20px\]) {
+    scroll-margin-block: 6rem;
+  }
+}
