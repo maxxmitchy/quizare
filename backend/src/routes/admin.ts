@@ -106,6 +106,17 @@ adminRouter.patch("/users/:uid/roles", async (req, res, next) => {
     const currentRoles = Array.isArray(currentClaims.roles) ? currentClaims.roles.filter((role): role is string => typeof role === "string") : [];
     const wasAdmin = currentClaims.admin === true || currentRoles.includes("ADMIN");
     const willAdmin = nextRoles.includes("ADMIN");
+    const assignmentSnapshot = await adminDb.collection("role_assignments").doc(uid).get();
+    const assignedRoles = Array.isArray(assignmentSnapshot.data()?.roles)
+      ? assignmentSnapshot.data()!.roles.filter((role: unknown): role is ManagedRole => roles.includes(role as ManagedRole))
+      : [];
+    const sameRoles = (left: string[], right: string[]) =>
+      left.length === right.length && left.every((role, index) => role === right[index]);
+    if (assignmentSnapshot.exists && sameRoles(assignedRoles, nextRoles)
+      && sameRoles(currentRoles.filter((role) => roles.includes(role as ManagedRole)), nextRoles)
+      && wasAdmin === willAdmin) {
+      return res.json({ uid, roles: nextRoles, alreadyApplied: true, message: "These role assignments are already in effect." });
+    }
     if (nextRoles.length > 0 && (target.disabled || !target.emailVerified)) {
       return fail(res, 422, "ACCOUNT_NOT_ELIGIBLE", "Only active, email-verified accounts can hold privileged roles.");
     }
