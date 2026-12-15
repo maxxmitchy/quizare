@@ -440,6 +440,8 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 - Screenshots are reviewed at 320, 360/375, 390, 768, 1024, 1280 and 1440px in both themes.
 - No regressions to the already completed compact typography, mobile spacing or responsive overflow work.
 
+**Phase 10 visual migration — public discovery and authentication (15 December 2026):** The shared design tokens now cover the public Home and Discovery surfaces, including challenge artwork fallbacks, featured panels, cards, status treatments, filter controls, and warm/forest palette variants in both themes. The migration removes page-level hardcoded palette values in these two views and raises decorative/metadata labels previously rendered at 7–9px to a minimum of 10px. Authentication dialog fields, primary action, error/success feedback and dialog surfaces use the same semantic system (commit `1156de05b33cd1da57432cf229974e57469f88bc`). No challenge visibility, eligibility, registration, reward, pagination, search or authorization logic was changed by this visual migration. Browser screenshot review remains outstanding.
+
 ### Phase 11 — Performance, scalability and cost control
 
 **Scope**
