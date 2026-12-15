@@ -8,6 +8,7 @@ describe("application URL routing", () => {
     ["/creator", "create"],
     ["/review", "review"],
     ["/dashboard", "dashboard"],
+    ["/learn", "learn"],
     ["/profile", "profile"],
     ["/admin", "admin"],
   ] as const)("resolves %s", (path, view) => {
@@ -18,6 +19,12 @@ describe("application URL routing", () => {
     expect(resolveRoute("/quizzes/quiz-123")).toEqual({ view: "quiz-details", quizId: "quiz-123" });
     expect(resolveRoute("/quizzes/quiz-123/live")).toEqual({ view: "live-arena", quizId: "quiz-123" });
     expect(resolveRoute("/quizzes/quiz-123/results")).toEqual({ view: "results", quizId: "quiz-123" });
+  });
+
+  it("resolves and round-trips direct learner lesson routes", () => {
+    expect(resolveRoute("/learn/lesson-123")).toEqual({ view: "learn", quizId: "lesson-123" });
+    const url = buildRoute("learn", "lesson/id with spaces");
+    expect(resolveRoute(url)).toEqual({ view: "learn", quizId: "lesson/id with spaces" });
   });
 
   it("round-trips encoded quiz identifiers", () => {
