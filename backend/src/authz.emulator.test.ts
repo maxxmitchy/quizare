@@ -514,6 +514,10 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   const categoryDecisionDenied = await request(app).patch(`/v1/admin/categories/proposals/${proposalSubmission.body.proposal.id}`)
     .set(auth(reviewer)).send({ decision: "APPROVED", note: "Reviewer is not a global moderator." });
   assert.equal(categoryDecisionDenied.status, 403);
+  const categoryDecisionMissingNote = await request(app).patch(`/v1/admin/categories/proposals/${proposalSubmission.body.proposal.id}`)
+    .set(auth(moderator)).send({ decision: "REJECTED", note: " " });
+  assert.equal(categoryDecisionMissingNote.status, 400);
+  assert.equal(categoryDecisionMissingNote.body.error.code, "MODERATION_NOTE_REQUIRED");
   const categoryDecisionAllowed = await request(app).patch(`/v1/admin/categories/proposals/proposal_${suffix}`)
     .set(auth(moderator)).send({ decision: "APPROVED", note: "Moderator decision fixture." });
   assert.equal(categoryDecisionAllowed.status, 200);
