@@ -333,7 +333,7 @@ export const QuizDetailsView: React.FC = () => {
               )}
 
               {currentUser?.roles.includes('ADMIN') && (
-                <section aria-label="Preview as participant" className="rounded-[17px] border border-[var(--quizare-admin-border)] bg-white p-4 dark:border-[var(--quizare-admin-border-dark)] dark:bg-[#151624]">
+                <section aria-label="Preview as participant" className="rounded-[17px] border border-[var(--quizare-admin-border)] bg-white p-4 dark:border-[var(--quizare-admin-border-dark)] dark:bg-[var(--quizare-admin-shell-dark)]">
                   <div className="flex items-start gap-3">
                     <div className="grid h-[35px] w-[35px] shrink-0 place-items-center rounded-[10px] bg-[var(--quizare-admin-surface)] text-[var(--quizare-admin-text)] dark:bg-[var(--quizare-admin-surface-dark)] dark:text-[var(--quizare-admin-text-dark)]">
                       <Play className="h-[17px] w-[17px]" />
@@ -347,7 +347,7 @@ export const QuizDetailsView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('live-arena', quiz.id)}
-                    className="mt-3.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[9px] border border-[var(--quizare-admin-control-border)] bg-[var(--quizare-admin-control-surface)] px-3 py-2 text-[11px] font-extrabold text-[var(--quizare-admin-control-text)] transition hover:-translate-y-px hover:border-[var(--quizare-admin-control-border-hover)] hover:bg-[var(--quizare-admin-control-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-admin-focus)] focus-visible:ring-offset-2 dark:border-[var(--quizare-admin-control-border-dark)] dark:bg-[var(--quizare-admin-control-surface-dark)] dark:text-[var(--quizare-admin-control-text-dark)] dark:hover:border-[var(--quizare-admin-control-border-hover-dark)] dark:hover:bg-[var(--quizare-admin-control-hover-dark)] dark:focus-visible:ring-offset-[#151624]"
+                    className="mt-3.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[9px] border border-[var(--quizare-admin-control-border)] bg-[var(--quizare-admin-control-surface)] px-3 py-2 text-[11px] font-extrabold text-[var(--quizare-admin-control-text)] transition hover:-translate-y-px hover:border-[var(--quizare-admin-control-border-hover)] hover:bg-[var(--quizare-admin-control-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-admin-focus)] focus-visible:ring-offset-2 dark:border-[var(--quizare-admin-control-border-dark)] dark:bg-[var(--quizare-admin-control-surface-dark)] dark:text-[var(--quizare-admin-control-text-dark)] dark:hover:border-[var(--quizare-admin-control-border-hover-dark)] dark:hover:bg-[var(--quizare-admin-control-hover-dark)] dark:focus-visible:ring-offset-[var(--quizare-admin-shell-dark)]"
                   >
                     <Play className="h-3.5 w-3.5" /> Preview as participant
                   </button>

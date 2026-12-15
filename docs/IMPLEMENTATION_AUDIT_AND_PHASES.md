@@ -444,6 +444,8 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 **Phase 10 visual migration — challenge details and participant profile (15 December 2026):** Quiz Details and Player Profile now consume the shared palette tokens for their forest/amber surfaces, reward messaging, challenge metadata, profile panels, progression and achievement treatments. The participant-preview panel retains its distinct violet admin-only visual language, now expressed through named admin-preview tokens rather than scattered literal colors. Very small 9px and 9.5px labels in Quiz Details were raised to 10px, and the admin-preview action minimum height was increased to 44px. Registration eligibility, private invite validation, reward funding gates, profile updates, payout verification and progression calculations were not changed. Visual screenshot review remains outstanding.
 
+**Design-token consolidation:** The expanded Phase 10 palette is now declared once per theme (rather than accumulated duplicate aliases), including a dedicated admin-preview palette. Remaining literal fallback colors in Quiz Details and Player Profile were moved into named tokens. This is a maintainability correction only; rendered palette values and product behavior are preserved.
+
 ### Phase 11 — Performance, scalability and cost control
 
 **Scope**
