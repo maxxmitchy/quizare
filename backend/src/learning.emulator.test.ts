@@ -318,8 +318,28 @@ test("UPSHIFT catalog scopes dynamic content to linked IDs and batches private p
   assert.equal(response.body.lessons.some((lesson: { id: string }) => lesson.id === unrelatedId), false);
   assert.equal(response.body.lessons.some((lesson: { id: string }) => lesson.id === draftId), false);
   assert.deepEqual(new Set(response.body.archivedLessonIds), new Set([linkedArchivedId, archivedStandaloneId]));
-  assert.equal(response.body.summary.totalLessons, 2);
+
+  // The catalogue also contains the published legacy curriculum. Validate the
+  // global summary against the unique lesson identities actually represented
+  // by all returned courses and standalone lessons, rather than assuming this
+  // filtered request contains only the two dynamic fixture lessons.
+  const returnedCourseLessonIds = response.body.courses.flatMap(
+    (course: { modules: Array<{ lessonIds: string[] }> }) =>
+      course.modules.flatMap((module) => module.lessonIds),
+  );
+  const returnedStandaloneLessonIds = response.body.standaloneLessons.map(
+    (lesson: { id: string }) => lesson.id,
+  );
+  const returnedUniqueLessonIds = new Set([
+    ...returnedCourseLessonIds,
+    ...returnedStandaloneLessonIds,
+  ]);
+  assert.equal(response.body.summary.totalLessons, returnedUniqueLessonIds.size);
+  assert.equal(response.body.summary.totalLessons, 16);
   assert.equal(response.body.summary.completedLessons, 1);
+  assert.equal(dynamicCourse.progress.totalLessons, 1);
+  assert.equal(dynamicCourse.progress.completedLessons, 1);
+  assert.deepEqual(returnedStandaloneLessonIds, [standaloneId]);
 
   const otherResponse = await request(app).get(`/v1/learn/catalog?${query.toString()}`).set(auth(other));
   assert.equal(otherResponse.status, 200);
