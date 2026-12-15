@@ -605,3 +605,8 @@ Removed an unnecessary nested content wrapper from the Challenge Details two-col
 - Dashboard: the headline Achievements metric now counts only milestone progress records marked earned, matching the profile's earned-milestone definition. Locked or in-progress milestones are no longer counted as achievements.
 - Discovery: the advanced-filter control now exposes the number of active search/status/discipline/difficulty filters in both its accessible label and a compact visual count. This keeps the active scope discoverable when the filter panel is collapsed; the existing removable filter chips remain the source for clearing individual filters.
 - Both changes derive from existing client state/API data. No progression awards, filter semantics, search debounce, URL synchronization, pagination, authorization or challenge lifecycle behavior changed. Phase 10 remains open pending browser screenshot and responsive/theme acceptance.
+
+
+### Phase 10 discovery composition — filtered result focus
+
+The featured challenge panel and its unfiltered lobby fallback are now hidden while any discovery filter is active. Previously, a featured challenge could remain visually prominent even when it did not match the selected search or filters, and could appear both as a hero and in the filtered result grid. The filtered state now moves directly from the page heading into the active-filter summary and matching results; the featured panel returns when filters are cleared. This is presentation-only: featured selection, query/filter semantics, visibility rules, result ordering, pagination and challenge actions are unchanged. Phase 10 remains open pending browser screenshot and responsive/theme acceptance.
