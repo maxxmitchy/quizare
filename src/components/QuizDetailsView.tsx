@@ -194,7 +194,7 @@ export const QuizDetailsView: React.FC = () => {
                         : quiz.status.replace(/_/g, ' ').toLowerCase();
 
   return (
-    <main className="mx-auto max-w-[1100px] space-y-5 bg-[var(--quizare-canvas-warm)] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7">
+    <main className="quizare-workspace mx-auto w-full max-w-[1100px] space-y-6 bg-[var(--quizare-canvas-warm)] px-4 py-6 dark:bg-transparent sm:px-6 sm:py-8">
       <PageBreadcrumb
         label="Knowledge challenges"
         mobileLabel="Challenges"
