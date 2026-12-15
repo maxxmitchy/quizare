@@ -16,7 +16,11 @@ export type StudioSlide = { id?: string; heading: string; body: string; takeaway
 export type StudioLesson = { id: string; title: string; summary: string; objective: string; estimatedMinutes: number; slides: StudioSlide[]; exercise: { prompt: string; deliverable: string }; status: StudioStatus; version: number; createdAtMs: number; updatedAtMs: number };
 export type StudioModule = { id?: string; title: string; purpose: string; lessonIds: string[] };
 export type StudioCourse = { id: string; title: string; summary: string; audience: string; level: "introductory" | "intermediate" | "advanced"; estimatedMinutes: number; outcomes: string[]; topicIds: string[]; skillIds: string[]; modules: StudioModule[]; status: StudioStatus; version: number; createdAtMs: number; updatedAtMs: number };
-export async function fetchLearnStudioContent() { return request<{ courses: StudioCourse[]; lessons: StudioLesson[] }>("/v1/admin/learn/content"); }
+export async function fetchLearnStudioContent(kind: "courses" | "lessons", cursor?: string | null, limit = 40) {
+  const params = new URLSearchParams({ kind, limit: String(limit) });
+  if (cursor) params.set("cursor", cursor);
+  return request<{ kind: typeof kind; items: Array<StudioCourse | StudioLesson>; nextCursor: string | null; hasMore: boolean }>(`/v1/admin/learn/content?${params.toString()}`);
+}
 export async function createStudioLesson(data: Omit<StudioLesson, "id" | "status" | "version" | "createdAtMs" | "updatedAtMs">) { return request<{ lesson: StudioLesson }>("/v1/admin/learn/lessons", { method: "POST", body: JSON.stringify(data) }); }
 export async function updateStudioLesson(id: string, expectedVersion: number, data: Omit<StudioLesson, "id" | "status" | "version" | "createdAtMs" | "updatedAtMs">) { return request<{ content: StudioLesson }>("/v1/admin/learn/lessons/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ ...data, expectedVersion }) }); }
 export async function createStudioCourse(data: Omit<StudioCourse, "id" | "status" | "version" | "createdAtMs" | "updatedAtMs">) { return request<{ course: StudioCourse }>("/v1/admin/learn/courses", { method: "POST", body: JSON.stringify(data) }); }
