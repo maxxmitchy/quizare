@@ -95,6 +95,8 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const [feedbackSaved, setFeedbackSaved] = useState(false);
   const [teleportStack, setTeleportStack] = useState<Array<{ courseResponse: CourseResponse | null; screen: Screen; activeCourseId: string; activeLessonId: string; slideIndex: number; lessonIntroOpen: boolean }>>([]);
   const embeddedScrollPosition = useRef<number | null>(null);
+  const courseIdKey = (courseIds ?? []).join(",");
+  const lessonIdKey = lessonIds.join(",");
 
   useEffect(() => {
     if (screen !== "library" || !embedded || embeddedScrollPosition.current === null) return;
@@ -107,13 +109,13 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     setLoading(true);
     setError("");
     try {
-      setCatalog(await fetchLearningCatalog());
+      setCatalog(await fetchLearningCatalog(courseIdKey ? courseIdKey.split(",") : [], lessonIdKey ? lessonIdKey.split(",") : []));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Your learning library could not be loaded.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [courseIdKey, lessonIdKey]);
 
   useEffect(() => {
     setCatalog(null);
