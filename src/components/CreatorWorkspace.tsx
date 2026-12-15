@@ -834,7 +834,7 @@ export const CreatorWorkspace: React.FC = () => {
   }
 
   return (
-    <main className="min-h-screen bg-[var(--quizare-canvas-warm)] px-3 py-5 text-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-canvas-ink)] dark:text-[var(--quizare-text-on-ink)] sm:px-6 sm:py-7 lg:py-10">
+    <main className="quizare-workspace min-h-screen bg-[var(--quizare-canvas-warm)] px-3 py-6 text-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-canvas-ink)] dark:text-[var(--quizare-text-on-ink)] sm:px-6 sm:py-8 lg:py-10">
       <div className="mx-auto max-w-[1120px]">
         <header className="mb-5 flex flex-col justify-between gap-4 sm:mb-7 sm:flex-row sm:items-end">
           <div>
