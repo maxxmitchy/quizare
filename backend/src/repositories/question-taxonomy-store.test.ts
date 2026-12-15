@@ -149,11 +149,11 @@ describe("trusted question taxonomy store", () => {
     const db = seeded();
     const store = new QuestionTaxonomyStore(db as unknown as Firestore, () => 50);
     await assert.rejects(
-      store.updateNode({ id: "pharmacy", actorId: "admin_user", changes: { slug: "new-slug" } as never }),
+      store.updateNode({ id: "pharmacy", actorId: "admin_user", reason: "Update taxonomy after reviewing its governance impact.", changes: { slug: "new-slug" } as never }),
       (error: unknown) => error instanceof QuestionTaxonomyStoreError && error.code === "INVALID_TAXONOMY_UPDATE",
     );
     await assert.rejects(
-      store.updateNode({ id: "pharmacy", actorId: "admin_user", changes: { name: "Renamed" } }),
+      store.updateNode({ id: "pharmacy", actorId: "admin_user", reason: "Update taxonomy after reviewing its governance impact.", changes: { name: "Renamed" } }),
       (error: unknown) => error instanceof QuestionTaxonomyStoreError && error.code === "INVALID_TIMESTAMP",
     );
   });
