@@ -160,7 +160,7 @@ learningPracticeRouter.get("/sessions", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
     const snapshot = await adminDb.collection("learn_practice_sessions")
-      .where("uid", "==", uid).orderBy("createdAtMs", "desc").limit(50).get();
+      .where("uid", "==", uid).limit(50).get();
     const sessions = snapshot.docs.map((doc) => {
       const item = doc.data();
       return {
@@ -169,7 +169,7 @@ learningPracticeRouter.get("/sessions", async (req, res, next) => {
         correctCount: item.correctCount, createdAtMs: item.createdAtMs,
         completedAtMs: item.completedAtMs,
       };
-    });
+    }).sort((a, b) => b.createdAtMs - a.createdAtMs);
     const completed = sessions.filter((item) => item.status === "COMPLETED");
     const answered = completed.reduce((total, item) => total + item.answeredCount, 0);
     const correct = completed.reduce((total, item) => total + item.correctCount, 0);
