@@ -512,7 +512,7 @@ adminRouter.patch("/homepage/featured-quiz", async (req, res, next) => {
     const quizId = req.body?.quizId === null ? null : clean(req.body?.quizId, 128);
     if (req.body?.quizId !== null && !quizId) return fail(res, 400, "INVALID_QUIZ_ID", "Choose a valid quiz or clear the featured selection.");
 
-    await adminDb.runTransaction(async (tx) => {
+    const outcome = await adminDb.runTransaction(async (tx) => {
       const featuredQuery = adminDb.collection("quizzes").where("featuredOnHome", "==", true);
       const featuredSnapshot = await tx.get(featuredQuery);
       const targetRef = quizId ? adminDb.collection("quizzes").doc(quizId) : null;
@@ -525,13 +525,20 @@ adminRouter.patch("/homepage/featured-quiz", async (req, res, next) => {
           quiz.reviewerApproved === true;
         if (!eligible) throw Object.assign(new Error("Only publicly visible, independently reviewer-approved quizzes can be featured."), { status: 409, code: "QUIZ_NOT_ELIGIBLE" });
       }
+      const alreadyFeatured = quizId
+        ? featuredSnapshot.size === 1 && featuredSnapshot.docs[0]?.id === quizId
+        : featuredSnapshot.empty;
+      if (alreadyFeatured) return { alreadyApplied: true };
       for (const doc of featuredSnapshot.docs) {
         if (doc.id !== quizId) tx.update(doc.ref, { featuredOnHome: false, updatedAt: FieldValue.serverTimestamp() });
       }
       if (targetRef && targetSnapshot?.exists) tx.update(targetRef, { featuredOnHome: true, updatedAt: FieldValue.serverTimestamp() });
       tx.create(adminDb.collection("audit_logs").doc(), audit(actor, "HOMEPAGE_FEATURED_QUIZ_UPDATED", quizId ?? "none", quizId ? `Set homepage featured quiz to ${quizId}. Reason: ${reason}` : `Cleared the manually featured homepage quiz. Reason: ${reason}`));
+      return { alreadyApplied: false };
     });
-    return res.json({ quizId, message: quizId ? "Homepage featured quiz updated." : "Manual homepage feature cleared; automatic selection is active." });
+    return res.json({ quizId, alreadyApplied: outcome.alreadyApplied, message: outcome.alreadyApplied
+      ? "The requested homepage feature is already active."
+      : quizId ? "Homepage featured quiz updated." : "Manual homepage feature cleared; automatic selection is active." });
   } catch (error) { next(error); }
 });
 
