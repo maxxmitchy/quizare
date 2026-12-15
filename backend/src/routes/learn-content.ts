@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
@@ -197,7 +197,36 @@ learnContentRouter.delete("/assets/:id/upload", async (req, res, next) => {
     return res.status(204).send();
   } catch (error) { return next(error); }
 });
-learnContentRouter.get("/content", async (_req, res, next) => { try { const [courses, lessons] = await Promise.all([adminDb.collection("learn_courses").orderBy("updatedAtMs", "desc").limit(300).get(), adminDb.collection("learn_lessons").orderBy("updatedAtMs", "desc").limit(500).get()]); return res.json({ courses: courses.docs.map((d) => d.data()), lessons: lessons.docs.map((d) => d.data()) }); } catch (e) { return next(e); } });
+learnContentRouter.get("/content", async (req, res, next) => {
+  try {
+    const kind = req.query.kind;
+    if (kind !== "courses" && kind !== "lessons") return fail(res, 400, "INVALID_LEARN_CONTENT_KIND", "Choose courses or lessons.");
+    const rawLimit = req.query.limit === undefined ? 40 : Number(req.query.limit);
+    if (!Number.isSafeInteger(rawLimit) || rawLimit < 1 || rawLimit > 50) return fail(res, 400, "INVALID_LEARN_CONTENT_LIMIT", "Choose a page size between 1 and 50.");
+    let cursor: { updatedAtMs: number; id: string } | null = null;
+    if (req.query.cursor !== undefined) {
+      if (typeof req.query.cursor !== "string" || req.query.cursor.length > 512) return fail(res, 400, "INVALID_LEARN_CONTENT_CURSOR", "The content cursor is invalid.");
+      try {
+        const decoded = JSON.parse(Buffer.from(req.query.cursor, "base64url").toString("utf8")) as Record<string, unknown>;
+        if (!Number.isSafeInteger(decoded.updatedAtMs) || typeof decoded.id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(decoded.id)) throw new Error("Invalid cursor.");
+        cursor = { updatedAtMs: Number(decoded.updatedAtMs), id: decoded.id };
+      } catch {
+        return fail(res, 400, "INVALID_LEARN_CONTENT_CURSOR", "The content cursor is invalid.");
+      }
+    }
+    const collection = adminDb.collection(kind === "courses" ? "learn_courses" : "learn_lessons");
+    let query = collection.orderBy("updatedAtMs", "desc").orderBy(FieldPath.documentId(), "desc");
+    if (cursor) query = query.startAfter(cursor.updatedAtMs, cursor.id);
+    const snapshot = await query.limit(rawLimit + 1).get();
+    const hasMore = snapshot.docs.length > rawLimit;
+    const docs = hasMore ? snapshot.docs.slice(0, rawLimit) : snapshot.docs;
+    const last = docs[docs.length - 1];
+    const nextCursor = hasMore && last ? Buffer.from(JSON.stringify({ updatedAtMs: last.get("updatedAtMs"), id: last.id })).toString("base64url") : null;
+    return res.status(200).json({ kind, items: docs.map((doc) => doc.data()), nextCursor, hasMore });
+  } catch (error) {
+    return next(error);
+  }
+});
 learnContentRouter.post("/courses", async (req, res, next) => { try { const data = parseCourse(req.body); if (!data) return fail(res, 400, "INVALID_LEARN_COURSE", "Complete course details and add at least one module with lessons."); const now = Date.now(), id = makeId(data.title), course = { ...data, id, status: "DRAFT", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: req.firebaseUser!.uid, updatedBy: req.firebaseUser!.uid, publishedAtMs: null }; const ref = adminDb.collection("learn_courses").doc(id); await ref.create(course); await ref.collection("versions").doc("1").create({ ...course, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_COURSE_CREATED", id, "Created draft course " + course.title + "."); return res.status(201).json({ course }); } catch (e) { return next(e); } });
 learnContentRouter.post("/lessons", async (req, res, next) => { try { const data = parseLesson(req.body); if (!data) return fail(res, 400, "INVALID_LEARN_LESSON", "Add a title, summary, objective, slides and exercise."); if (!(await verifyRegisteredSlideAssets(data.slides))) return fail(res, 422, "INVALID_LEARN_ASSET", "One or more slide images are not registered Learn assets."); const now = Date.now(), id = makeId(data.title), lesson = { ...data, id, status: "DRAFT", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: req.firebaseUser!.uid, updatedBy: req.firebaseUser!.uid, publishedAtMs: null }; const ref = adminDb.collection("learn_lessons").doc(id); await ref.create(lesson); await ref.collection("versions").doc("1").create({ ...lesson, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_LESSON_CREATED", id, "Created draft lesson " + lesson.title + "."); return res.status(201).json({ lesson }); } catch (e) { return next(e); } });
 async function updateDraft(req: import("express").Request, res: import("express").Response, kind: "courses" | "lessons") {
