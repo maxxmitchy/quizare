@@ -830,8 +830,8 @@ export async function fetchAdminTransactions(): Promise<ApiAdminTransaction[]> {
 export async function fetchAdminUsers(): Promise<ApiAdminUser[]> {
   return (await apiRequest<{ users: ApiAdminUser[] }>("/v1/admin/users")).users;
 }
-export async function updateMemberRoles(uid: string, roles: ApiAdminUser["roles"]): Promise<void> {
-  await apiRequest(`/v1/admin/users/${encodeURIComponent(uid)}/roles`, { method: "PATCH", body: JSON.stringify({ roles }) });
+export async function updateMemberRoles(uid: string, roles: ApiAdminUser["roles"], reason: string): Promise<void> {
+  await apiRequest(`/v1/admin/users/${encodeURIComponent(uid)}/roles`, { method: "PATCH", body: JSON.stringify({ roles, reason }) });
 }
 export async function setMemberSuspension(uid: string, suspended: boolean, reason = ""): Promise<void> {
   await apiRequest(`/v1/admin/users/${encodeURIComponent(uid)}/suspension`, { method: "PATCH", body: JSON.stringify({ suspended, reason }) });
