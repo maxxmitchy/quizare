@@ -671,3 +671,59 @@
 
   .ui-alert-success { border-color: color-mix(in srgb, var(--color-success) 35%, var(--color-border)); background: color-mix(in srgb, var(--color-success) 9%, var(--color-surface)); color: var(--color-success); }
 }
+
+
+/* Phase 10 product-wide layout language. Typography roles above remain unchanged. */
+@layer components {
+  .quizare-app-shell {
+    background: var(--color-canvas);
+    color: var(--color-text);
+  }
+  .quizare-app-shell > header {
+    flex: 0 0 auto;
+  }
+  .quizare-app-shell > footer {
+    margin-top: auto;
+    border-color: var(--color-border);
+    background: var(--color-surface);
+  }
+  .quizare-app-shell main {
+    color: inherit;
+  }
+  .quizare-page-frame {
+    width: min(100% - 2rem, 78rem);
+    margin-inline: auto;
+  }
+  .quizare-section {
+    min-width: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+  .quizare-section-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem;
+    min-width: 0;
+  }
+  .quizare-control-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .625rem;
+  }
+  .quizare-data-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 1rem;
+  }
+  .quizare-app-shell :is(button, a, input, select, textarea):focus-visible {
+    outline-color: var(--color-focus);
+  }
+}
+@media (max-width: 639px) {
+  .quizare-page-frame { width: min(100% - 1.5rem, 78rem); }
+  .quizare-section { border-radius: 1rem; }
+}
