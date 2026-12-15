@@ -716,6 +716,7 @@ export const CreatorWorkspace: React.FC = () => {
         setDescription('');
         setLearningCourseIds([]);
         setLearningLessonIds([]);
+        setLearningTopicIds([]);
         setChallengeType('STANDARD');
         setRewardAmountNaira('');
         setQuestions([{
