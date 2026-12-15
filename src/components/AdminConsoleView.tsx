@@ -135,8 +135,10 @@ export const AdminConsoleView: React.FC = () => {
   };
 
   const decideProposal = async (proposal: ApiCategoryProposal, decision: 'APPROVED' | 'REJECTED') => {
-    const note = window.prompt('Moderation note (optional):') ?? '';
-    try { await decideCategoryProposal(proposal.id, decision, note); await refresh(); }
+    const note = window.prompt('Moderation reason (minimum 8 characters):') ?? '';
+    if (note.trim().length < 8) return;
+    if (!window.confirm(`Confirm ${decision.toLowerCase()} for category “${proposal.name}”?`)) return;
+    try { await decideCategoryProposal(proposal.id, decision, note.trim()); await refresh(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to save category decision.'); }
   };
 
