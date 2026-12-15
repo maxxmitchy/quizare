@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, test } from "node:test";
+import request from "supertest";
+import { adminAuth, adminDb } from "./firebase.js";
+import { createApp } from "./app.js";
+
+const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+if (!authHost || !process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error("Auth and Firestore emulators are required. Run through npm run test:authz.");
+}
+const app = createApp();
+const suffix = randomUUID().replaceAll("-", "").slice(0, 10);
+const uidList: string[] = [];
+const topicId = "practice-topic-" + suffix;
+const questionIds = Array.from({ length: 5 }, (_, index) => "practice-question-" + suffix + "-" + index);
+type Actor = { uid: string; email: string; password: string; token: string };
+
+async function signIn(email: string, password: string): Promise<string> {
+  const response = await fetch(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake-api-key`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password, returnSecureToken: true }),
+  });
+  const body = await response.json() as { idToken?: string; error?: { message?: string } };
+  if (!response.ok || !body.idToken) throw new Error(`Auth emulator sign-in failed: ${body.error?.message ?? response.status}`);
+  return body.idToken;
+}
+async function actor(label: string): Promise<Actor> {
+  const email = `${label}-${suffix}@example.test`;
+  const password = `${randomUUID()}aA9!`;
+  const user = await adminAuth.createUser({ email, password, emailVerified: true });
+  uidList.push(user.uid);
+  await adminAuth.setCustomUserClaims(user.uid, { roles: [], admin: false });
+  return { uid: user.uid, email, password, token: await signIn(email, password) };
+}
+const auth = (user: Actor) => ({ Authorization: `Bearer ${user.token}` });
+after(async () => {
+  for (const id of questionIds) {
+    const ref = adminDb.collection("master_questions").doc(id);
+    await ref.collection("versions").doc("1").delete().catch(() => {});
+    await ref.collection("answer_keys").doc("1").delete().catch(() => {});
+    await ref.delete().catch(() => {});
+  }
+  await adminDb.collection("question_taxonomy").doc(topicId).delete().catch(() => {});
+  for (const uid of uidList) {
+    const sessions = await adminDb.collection("learn_practice_sessions").where("uid", "==", uid).get();
+    const mistakes = await adminDb.collection("learn_practice_mistakes").where("uid", "==", uid).get();
+    for (const doc of [...sessions.docs, ...mistakes.docs]) await doc.ref.delete();
+    await adminAuth.deleteUser(uid).catch(() => {});
+  }
+});
+
+test("practice sessions reveal answers only after submission and never cross user boundaries", async () => {
+  const learner = await actor("practice_learner");
+  const other = await actor("practice_other");
+  await adminDb.collection("question_taxonomy").doc(topicId).set({
+    id: topicId, name: "Practice Topic", slug: topicId, level: "TOPIC",
+    parentId: "practice-subject", active: true, sortOrder: 1,
+    createdAtMs: Date.now(), updatedAtMs: Date.now(),
+  });
+  for (const [index, id] of questionIds.entries()) {
+    const content = {
+      questionType: "SINGLE_CHOICE", stem: `Which option is correct for practice item number ${index + 1}?`,
+      options: [{ id: "a", text: "Correct option" }, { id: "b", text: "Incorrect option" }],
+      explanation: "The first option is correct because this is the published test explanation.",
+      difficulty: "FOUNDATIONAL",
+      taxonomy: { subjectId: "practice-subject", topicId },
+      tags: ["practice"],
+    };
+    await adminDb.collection("master_questions").doc(id).set({
+      id, version: 1, publishedVersion: 1, publicationState: "PUBLISHED",
+      reviewState: "APPROVED", taxonomy: content.taxonomy,
+    });
+    await adminDb.collection("master_questions").doc(id).collection("versions").doc("1").set({
+      questionId: id, version: 1, content,
+    });
+    await adminDb.collection("master_questions").doc(id).collection("answer_keys").doc("1").set({
+      questionId: id, version: 1, correctOptionIds: ["a"],
+    });
+  }
+
+  assert.equal((await request(app).post("/v1/learn/practice/sessions").send({ topicId, mode: "PRACTICE" })).status, 401);
+  const started = await request(app).post("/v1/learn/practice/sessions").set(auth(learner)).send({ topicId, mode: "PRACTICE", questionCount: 5 });
+  assert.equal(started.status, 201);
+  const session = started.body.session;
+  assert.equal(session.questions.length, 5);
+  assert.equal(JSON.stringify(session).includes("correctOptionIds"), false);
+  assert.equal(JSON.stringify(session).includes("explanation"), false);
+
+  const crossUser = await request(app).post(`/v1/learn/practice/sessions/${session.id}/answers`)
+    .set(auth(other)).send({ questionIndex: 0, selectedOptionIds: ["b"] });
+  assert.equal(crossUser.status, 404);
+
+  const answered = await request(app).post(`/v1/learn/practice/sessions/${session.id}/answers`)
+    .set(auth(learner)).send({ questionIndex: 0, selectedOptionIds: ["b"] });
+  assert.equal(answered.status, 200);
+  assert.equal(answered.body.result.correct, false);
+  assert.equal(answered.body.result.explanation.length > 0, true);
+  assert.deepEqual(answered.body.result.correctOptionIds, ["a"]);
+
+  const mistakes = await request(app).get("/v1/learn/practice/mistakes").set(auth(learner));
+  assert.equal(mistakes.status, 200);
+  assert.equal(mistakes.body.mistakes.length, 1);
+  assert.equal(mistakes.body.mistakes[0].question.id.length > 0, true);
+
+  const duplicateAnswer = await request(app).post(`/v1/learn/practice/sessions/${session.id}/answers`)
+    .set(auth(learner)).send({ questionIndex: 0, selectedOptionIds: ["a"] });
+  assert.equal(duplicateAnswer.status, 409);
+});
