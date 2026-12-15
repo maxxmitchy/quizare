@@ -2391,6 +2391,10 @@ test("administrator member, transaction and audit directories are searchable and
   assert.equal(transactionSecond.body.transactions.length, 1);
   assert.equal(transactionSecond.body.nextCursor, null);
   assert.notEqual(transactionFirst.body.transactions[0].id, transactionSecond.body.transactions[0].id);
+  const invalidTransactionCursor = await request(app).get("/v1/admin/transactions")
+    .query({ cursor: "missing_transaction_cursor" }).set(auth(administrator));
+  assert.equal(invalidTransactionCursor.status, 400);
+  assert.equal(invalidTransactionCursor.body.error.code, "INVALID_ADMIN_CURSOR");
   const filteredTransactions = await request(app).get("/v1/admin/transactions")
     .query({ q: `directory_tx_${suffix}`, status: "VERIFIED" }).set(auth(administrator));
   assert.equal(filteredTransactions.status, 200);
@@ -2449,6 +2453,10 @@ test("administrator member, transaction and audit directories are searchable and
   assert.equal(auditSecond.body.entries.length, 1);
   assert.equal(auditSecond.body.nextCursor, null);
   assert.notEqual(auditFirst.body.entries[0].id, auditSecond.body.entries[0].id);
+  const invalidAuditCursor = await request(app).get("/v1/admin/audit-history")
+    .query({ cursor: "missing_audit_cursor" }).set(auth(administrator));
+  assert.equal(invalidAuditCursor.status, 400);
+  assert.equal(invalidAuditCursor.body.error.code, "INVALID_ADMIN_CURSOR");
   const filteredAudit = await request(app).get("/v1/admin/audit-history")
     .query({ actorId: administrator.uid, targetId: quizId, limit: 10 }).set(auth(administrator));
   assert.equal(filteredAudit.status, 200);
