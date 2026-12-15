@@ -11,10 +11,16 @@ const viewports = [
 ];
 
 for (const viewport of viewports) {
-  test(`homepage and discovery fit a ${viewport.width}px viewport`, async ({ page }) => {
+  test(`homepage and discovery fit a ${viewport.width}px viewport in both themes`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium-desktop', 'The explicit viewport matrix runs once in desktop Chromium; device projects cover their native profiles.');
     await page.setViewportSize(viewport);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: /Where professionals come together through knowledge/ })).toBeVisible();
+    await page.evaluate(() => document.documentElement.classList.remove('dark'));
+    await page.screenshot({ path: testInfo.outputPath(`phase10-home-light-${viewport.width}.png`), fullPage: true });
+    await page.evaluate(() => document.documentElement.classList.add('dark'));
+    await page.screenshot({ path: testInfo.outputPath(`phase10-home-dark-${viewport.width}.png`), fullPage: true });
+    await page.evaluate(() => document.documentElement.classList.remove('dark'));
 
     const homeOverflow = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
@@ -24,6 +30,11 @@ for (const viewport of viewports) {
 
     await page.getByRole('button', { name: /Explore challenges/i }).first().click();
     await expect(page.getByRole('heading', { name: /Find a knowledge challenge\./i }).first()).toBeVisible();
+    await page.evaluate(() => document.documentElement.classList.remove('dark'));
+    await page.screenshot({ path: testInfo.outputPath(`phase10-discovery-light-${viewport.width}.png`), fullPage: true });
+    await page.evaluate(() => document.documentElement.classList.add('dark'));
+    await page.screenshot({ path: testInfo.outputPath(`phase10-discovery-dark-${viewport.width}.png`), fullPage: true });
+    await page.evaluate(() => document.documentElement.classList.remove('dark'));
 
     const discoveryOverflow = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,
