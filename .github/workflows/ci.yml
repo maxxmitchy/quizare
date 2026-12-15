@@ -10,13 +10,12 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: quizare-ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   quality:
     name: TypeScript, unit, security and build
+    concurrency:
+      group: quizare-ci-quality-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -72,6 +71,9 @@ jobs:
 
   browser:
     name: Playwright responsive browser tests
+    concurrency:
+      group: quizare-ci-browser-${{ github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
