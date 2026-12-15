@@ -7,7 +7,7 @@ import { adminDb } from "../firebase.js";
 import { buildFinalStandings, parseLeaderboardRankCursor, unresolvedModeratorTies, type ResultCandidate } from "../domain/results.js";
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
 import { confirmRewardWinner, disqualifyRewardWinner, promoteNextRewardQualifier, type RewardClaim, type RewardQualifier } from "../domain/reward-challenges.js";
-import { collectAllQueryPages, collectBoundedQueryPages, normalizeResultsForUser, runIndexedQueryWithFallback, type UserResultRow } from "../domain/firestore-queries.js";
+import { collectAllQueryPages, collectBoundedQueryPages, normalizeResultsForUser, readInBatches, runIndexedQueryWithFallback, type UserResultRow } from "../domain/firestore-queries.js";
 import { isIndependentFairPlayAppealReviewer } from "../domain/reward-governance.js";
 
 export const resultsRouter = Router();
@@ -326,13 +326,20 @@ resultsRouter.post("/quizzes/:quizId/reconcile-missing-results", async (req, res
       }
 
       const profileRef = adminDb.collection("users").doc(String(attempt.userId));
-      const [profileSnapshot, questionSnapshots, answerSnapshots, keySnapshots, existingResult] = await Promise.all([
-        profileRef.get(),
-        Promise.all(questionOrder.map((id) => quizRef.collection("questions").doc(id).get())),
-        Promise.all(questionOrder.map((id) => adminDb.collection("quiz_answers").doc(recoveryAnswerDocumentId(attemptDoc.id, id)).get())),
-        Promise.all(questionOrder.map((id) => quizRef.collection("answer_keys").doc(id).get())),
-        adminDb.collection("quiz_results").doc(attemptDoc.id).get(),
+      const resultRef = adminDb.collection("quiz_results").doc(attemptDoc.id);
+      const [identitySnapshots, questionSnapshots, answerSnapshots, keySnapshots] = await Promise.all([
+        adminDb.getAll(profileRef, resultRef),
+        readInBatches(questionOrder, (batch) => adminDb.getAll(
+          ...batch.map((id) => quizRef.collection("questions").doc(id)),
+        ), 100),
+        readInBatches(questionOrder, (batch) => adminDb.getAll(
+          ...batch.map((id) => adminDb.collection("quiz_answers").doc(recoveryAnswerDocumentId(attemptDoc.id, id))),
+        ), 100),
+        readInBatches(questionOrder, (batch) => adminDb.getAll(
+          ...batch.map((id) => quizRef.collection("answer_keys").doc(id)),
+        ), 100),
       ]);
+      const [profileSnapshot, existingResult] = identitySnapshots;
       if (existingResult.exists) return { safe: false as const, attemptId: attemptDoc.id, reason: "RESULT_ALREADY_EXISTS" };
       if (!profileSnapshot.exists) return { safe: false as const, attemptId: attemptDoc.id, reason: "PARTICIPANT_PROFILE_MISSING" };
       if (questionSnapshots.some((item) => !item.exists)) return { safe: false as const, attemptId: attemptDoc.id, reason: "QUESTION_RECORD_MISSING" };
