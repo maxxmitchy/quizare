@@ -444,8 +444,32 @@ adminRouter.get("/categories/proposals/mine", async (req, res, next) => {
 adminRouter.get("/categories/proposals", async (req, res, next) => {
   try {
     if (!isModerator(req.firebaseUser!)) return fail(res, 403, "MODERATOR_REQUIRED", "Moderator access is required.");
-    const snapshot = await adminDb.collection("category_proposals").orderBy("createdAt", "desc").limit(200).get();
-    return res.json({ proposals: snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id })) });
+    const pageSize = pageSizeFrom(req.query.limit);
+    const queryText = clean(req.query.q, 100).toLowerCase();
+    const status = clean(req.query.status, 40).toUpperCase();
+    const cursor = typeof req.query.cursor === "string" ? req.query.cursor : "";
+    if (cursor && !/^[A-Za-z0-9_-]{1,128}$/.test(cursor)) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The category moderation cursor is invalid. Refresh the queue.");
+    const scanLimit = queryText || status ? 250 : pageSize + 1;
+    let query = adminDb.collection("category_proposals").orderBy(FieldPath.documentId()).limit(scanLimit);
+    if (cursor) query = query.startAfter(cursor);
+    const snapshot = await query.get();
+    const candidates = snapshot.docs.map((doc) => {
+      const data = doc.data();
+      return {
+        ...data, id: doc.id,
+        name: clean(data.name, 70), description: clean(data.description, 300),
+        tags: Array.isArray(data.tags) ? data.tags.filter((tag: unknown): tag is string => typeof tag === "string").slice(0, 8) : [],
+        status: clean(data.status, 20).toUpperCase(),
+      };
+    }).filter((proposal) =>
+      (!status || proposal.status === status)
+      && matchesAdminSearch([proposal.name, proposal.description, proposal.proposedByName, ...(proposal.tags ?? [])], queryText));
+    const proposals = candidates.slice(0, pageSize);
+    const hasExtraMatch = candidates.length > pageSize;
+    const nextCursor = hasExtraMatch
+      ? proposals[proposals.length - 1]?.id ?? null
+      : snapshot.size === scanLimit ? snapshot.docs[snapshot.docs.length - 1]?.id ?? null : null;
+    return res.json({ proposals, scanned: snapshot.size, nextCursor, scope: "CURRENT_PAGE_ONLY" });
   } catch (error) { next(error); }
 });
 
