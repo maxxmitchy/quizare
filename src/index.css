@@ -323,6 +323,7 @@
   .ui-nav-menu-button { border-color: var(--color-border); color: var(--color-text); }
   .ui-nav-menu-button:hover { background: var(--color-surface-soft); }
   .ui-nav-menu-panel { border-color: var(--color-border); background: var(--color-surface); }
+  .ui-nav-divider { border-color: var(--color-border); }
   .ui-nav-item { color: var(--color-text-muted); }
   .ui-nav-item:hover { background: var(--color-surface-soft); color: var(--color-text); }
   .ui-nav-item-active { background: var(--color-brand-soft); color: var(--color-brand); }

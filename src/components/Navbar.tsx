@@ -95,7 +95,7 @@ export const Navbar: React.FC = () => {
                 type="button"
                 onClick={() => handleNav(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`whitespace-nowrap shrink-0 py-1 font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded ${
+                className={`whitespace-nowrap shrink-0 py-1 font-medium transition-colors duration-150 rounded ${
                   isActive
                     ? 'ui-nav-link-active underline decoration-2 underline-offset-8'
                     : 'ui-nav-link'
@@ -162,7 +162,7 @@ export const Navbar: React.FC = () => {
               );
             })}
             {workspaceNavItems.length > 0 && (
-              <div className="mt-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+              <div className="mt-3 border-t ui-divider pt-3">
                 <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.14em] ui-nav-meta">Create, manage and review</p>
                 {workspaceNavItems.map((item) => (
                   <button
@@ -175,7 +175,7 @@ export const Navbar: React.FC = () => {
                     className={`flex min-h-[44px] w-full flex-col items-start justify-center rounded-lg px-3 py-1.5 text-left ${activeView === item.id ? 'ui-nav-item-active' : 'ui-nav-item'}`}
                   >
                     <span className="text-sm font-semibold">{item.label}</span>
-                    {item.description && <span id={`mobile-workspace-${item.id}-description`} className="text-[9px] leading-3 font-normal ui-nav-meta">{item.description}</span>}
+                    {item.description && <span id={`mobile-workspace-${item.id}-description`} className="text-[10px] leading-4 font-normal ui-nav-meta">{item.description}</span>}
                   </button>
                 ))}
               </div>
