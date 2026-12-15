@@ -65,20 +65,22 @@ adminRouter.get("/users", async (req, res, next) => {
       const result = await adminAuth.getUsers(chunk.map((doc) => ({ uid: doc.id })));
       for (const account of result.users) authUsers.set(account.uid, account);
     }
-    const assignmentSnapshots = docs.length
-      ? await adminDb.getAll(...docs.map((doc) => adminDb.collection("role_assignments").doc(doc.id)))
-      : [];
-    const assignments = new Map(assignmentSnapshots.map((item) => [item.id, item.data()]));
     const candidates = docs.map((doc) => {
       const data = doc.data();
       const account = authUsers.get(doc.id) ?? null;
-      const assignment = assignments.get(doc.id);
+      const claimRoles = Array.isArray(account?.customClaims?.roles)
+        ? account.customClaims.roles.filter((role: unknown): role is ManagedRole => roles.includes(role as ManagedRole))
+        : [];
+      const effectiveRoles = [...new Set([
+        ...claimRoles,
+        ...(account?.customClaims?.admin === true && !claimRoles.includes("ADMIN") ? ["ADMIN" as const] : []),
+      ])];
       return {
         uid: doc.id, displayName: clean(data.displayName, 80) || "QUIZARE member",
         handle: clean(data.handle, 40), email: account?.email ?? null,
         emailVerified: account?.emailVerified ?? false, disabled: account ? account.disabled : true,
         suspended: data.suspended === true,
-        roles: Array.isArray(assignment?.roles) ? assignment!.roles.filter((role: unknown) => roles.includes(role as ManagedRole)) : [],
+        roles: effectiveRoles,
       };
     }).filter((member) => matchesAdminSearch([member.uid, member.displayName, member.handle, member.email], queryText));
     const users = candidates.slice(0, pageSize);
