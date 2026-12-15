@@ -54,7 +54,7 @@ adminRouter.get("/users", async (req, res, next) => {
     const cursor = typeof req.query.cursor === "string" ? req.query.cursor : "";
     if (cursor && !/^[A-Za-z0-9_-]{1,128}$/.test(cursor)) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The member directory cursor is invalid. Refresh the directory.");
     const scanLimit = queryText ? 250 : pageSize + 1;
-    let query = adminDb.collection("users").orderBy(FieldPath.documentId()).limit(scanLimit);
+    let query = adminDb.collection("users").orderBy(FieldPath.documentId()).limit(scanLimit + 1);
     if (cursor) query = query.startAfter(cursor);
     const snapshot = await query.get();
     const docs = snapshot.docs.slice(0, scanLimit);
@@ -100,7 +100,7 @@ adminRouter.get("/transactions", async (req, res, next) => {
     const cursor = clean(req.query.cursor, 180);
     if (req.query.cursor && (!cursor || !/^[A-Za-z0-9_-]{1,180}$/.test(cursor))) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The transaction cursor is invalid. Refresh the directory.");
     const scanLimit = queryText || status || provider ? 250 : pageSize + 1;
-    let query = adminDb.collection("transactions").orderBy("createdAt", "desc").limit(scanLimit);
+    let query = adminDb.collection("transactions").orderBy("createdAt", "desc").limit(scanLimit + 1);
     if (cursor) {
       const cursorSnapshot = await adminDb.collection("transactions").doc(cursor).get();
       if (!cursorSnapshot.exists || !cursorSnapshot.get("createdAt")) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The transaction cursor is no longer available. Refresh the directory.");
