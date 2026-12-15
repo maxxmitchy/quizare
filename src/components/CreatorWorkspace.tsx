@@ -14,7 +14,7 @@ import { QuestionBankPanel } from './QuestionBankPanel';
 import { MasterQuestionPicker } from './MasterQuestionPicker';
 import type { ApiMasterQuestion } from '../services/quizareApi';
 import { parseQuestionCsv, QUESTION_AI_PROMPT } from '../domain/questionCsv';
-import { fetchLearningCatalog, fetchLearningPath, type LearningCatalog, type LearningLesson } from '../services/learningApi';
+import { fetchLearningCatalog, fetchLearningPath, fetchLearningTaxonomy, type LearningCatalog, type LearningLesson, type LearningTaxonomyNode } from '../services/learningApi';
 
 interface EditableQuestionItem {
   id: string;
@@ -81,9 +81,10 @@ export const CreatorWorkspace: React.FC = () => {
     if (!authReady || !currentUser) { setLearningCatalog(null); setLearningLessons([]); setLearningCatalogLoading(false); return; }
     let active = true;
     setLearningCatalogLoading(true);
-    Promise.all([fetchLearningCatalog(), fetchLearningPath()]).then(([catalog, path]) => {
+    Promise.all([fetchLearningCatalog(), fetchLearningPath(), fetchLearningTaxonomy()]).then(([catalog, path, taxonomy]) => {
       if (!active) return;
       setLearningCatalog(catalog);
+      setLearningTaxonomy(taxonomy);
       setLearningLessons([...(catalog.lessons ?? []), ...path.lessons.filter((lesson) => !(catalog.lessons ?? []).some((existing) => existing.id === lesson.id) && !(catalog.archivedLessonIds ?? []).includes(lesson.id))]);
     }).catch((error: unknown) => {
       if (active) showToast(error instanceof Error ? error.message : 'The learning catalogue could not be loaded.', 'error');
@@ -108,6 +109,9 @@ export const CreatorWorkspace: React.FC = () => {
   const [description, setDescription] = useState('');
   const [learningCatalog, setLearningCatalog] = useState<LearningCatalog | null>(null);
   const [learningLessons, setLearningLessons] = useState<LearningLesson[]>([]);
+  const [learningTaxonomy, setLearningTaxonomy] = useState<LearningTaxonomyNode[]>([]);
+  const [learningTopicIds, setLearningTopicIds] = useState<string[]>([]);
+  const [editingOriginalLearningTopicIds, setEditingOriginalLearningTopicIds] = useState<string[]>([]);
   const [learningCourseIds, setLearningCourseIds] = useState<string[]>([]);
   const [editingOriginalLearningCourseIds, setEditingOriginalLearningCourseIds] = useState<string[]>([]);
   const [learningLessonIds, setLearningLessonIds] = useState<string[]>([]);
@@ -336,6 +340,8 @@ export const CreatorWorkspace: React.FC = () => {
       setEditingOriginalLearningCourseIds(Array.isArray(quiz.learningCourseIds) ? [...quiz.learningCourseIds] : []);
       setLearningLessonIds(Array.isArray(quiz.learningLessonIds) ? [...quiz.learningLessonIds] : []);
       setEditingOriginalLearningLessonIds(Array.isArray(quiz.learningLessonIds) ? [...quiz.learningLessonIds] : []);
+      setLearningTopicIds(Array.isArray(quiz.learningTopicIds) ? [...quiz.learningTopicIds] : []);
+      setEditingOriginalLearningTopicIds(Array.isArray(quiz.learningTopicIds) ? [...quiz.learningTopicIds] : []);
       setEditingQuizId(quizId);
       setLearningLinksOnly(linksOnly);
       setViewingQuestionSetQuizId(null);
@@ -356,6 +362,8 @@ export const CreatorWorkspace: React.FC = () => {
     setEditingOriginalLearningCourseIds([]);
     setLearningLessonIds([]);
     setEditingOriginalLearningLessonIds([]);
+    setLearningTopicIds([]);
+    setEditingOriginalLearningTopicIds([]);
     setEditConflict(false);
     setEditError('');
     setFormErrors([]);
@@ -406,9 +414,10 @@ export const CreatorWorkspace: React.FC = () => {
     if (!editingQuizId || !learningLinksOnly) return;
     setEditingBusy(true); setEditError('');
     try {
-      const result = await updateQuizLearningLinks({ quizId: editingQuizId, expectedRevision: editingRevision, learningCourseIds, learningLessonIds });
+      const result = await updateQuizLearningLinks({ quizId: editingQuizId, expectedRevision: editingRevision, learningCourseIds, learningLessonIds, learningTopicIds });
       setEditingOriginalLearningCourseIds([...learningCourseIds]);
       setEditingOriginalLearningLessonIds([...learningLessonIds]);
+      setEditingOriginalLearningTopicIds([...learningTopicIds]);
       showToast(result.message || 'Learn links saved to this quiz.', 'success');
       await refreshMyQuizWorkspace();
       cancelQuestionSetEdit();
@@ -465,14 +474,14 @@ export const CreatorWorkspace: React.FC = () => {
       const originalIds = editingOriginalQuestions.map((item) => item.id);
       const orderChanged = currentIds.length !== originalIds.length || currentIds.some((id, index) => id !== originalIds[index]);
       const timerChanged = questionTimerSeconds !== editingOriginalTimerSeconds;
-      const learningLinksChanged = JSON.stringify([...learningLessonIds].sort()) !== JSON.stringify([...editingOriginalLearningLessonIds].sort()) || JSON.stringify([...learningCourseIds].sort()) !== JSON.stringify([...editingOriginalLearningCourseIds].sort());
+      const learningLinksChanged = JSON.stringify([...learningLessonIds].sort()) !== JSON.stringify([...editingOriginalLearningLessonIds].sort()) || JSON.stringify([...learningCourseIds].sort()) !== JSON.stringify([...editingOriginalLearningCourseIds].sort()) || JSON.stringify([...learningTopicIds].sort()) !== JSON.stringify([...editingOriginalLearningTopicIds].sort());
       const questionSetChanged = questionChanges.length > 0 || removedQuestionIds.length > 0 || timerChanged || orderChanged;
       if (!questionSetChanged && !learningLinksChanged) {
         showToast('There are no changes to save.', 'neutral');
         setEditingBusy(false);
         return;
       }
-      if (learningLinksChanged) await updateQuizLearningLinks({ quizId: editingQuizId, expectedRevision: editingRevision, learningCourseIds, learningLessonIds });
+      if (learningLinksChanged) await updateQuizLearningLinks({ quizId: editingQuizId, expectedRevision: editingRevision, learningCourseIds, learningLessonIds, learningTopicIds });
       const result = questionSetChanged ? await updateQuizQuestionChanges({
         quizId: editingQuizId, expectedRevision: editingRevision, questionChanges,
         ...(removedQuestionIds.length ? { removedQuestionIds } : {}),
@@ -482,6 +491,7 @@ export const CreatorWorkspace: React.FC = () => {
       if (result) setEditingRevision(result.questionSetRevision);
       setEditingOriginalLearningCourseIds([...learningCourseIds]);
       setEditingOriginalLearningLessonIds([...learningLessonIds]);
+      setEditingOriginalLearningTopicIds([...learningTopicIds]);
       setEditingOriginalQuestions(questions.map((item) => ({ ...item, options: [...item.options] })));
       setEditingOriginalTimerSeconds(questionTimerSeconds);
       setEditingQuizId(null);
@@ -693,6 +703,7 @@ export const CreatorWorkspace: React.FC = () => {
           tags: [finalCategoryName.toLowerCase().split(' ')[0]],
           learningCourseIds,
           learningLessonIds,
+          learningTopicIds,
         },
         questions: publicQuestions, answerKeys, submitImmediately,
       });
@@ -1080,6 +1091,17 @@ export const CreatorWorkspace: React.FC = () => {
                       <p className="mt-1 text-[11px] leading-5 text-neutral-600 dark:text-neutral-400">Choose a whole course or select individual lessons. Each lesson contains its own slides, so participants will see those slides when they open the linked lesson from the quiz page.</p>
                       <p className="mt-2 text-[11px] font-semibold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">{learningLessonIds.length} lesson{learningLessonIds.length === 1 ? '' : 's'} selected · up to 30</p>
                     </div>
+                  </div>
+                  <div className="mt-4 rounded-xl border border-neutral-200 bg-white p-3.5 dark:border-white/10 dark:bg-[var(--quizare-surface-green-deep)]">
+                    <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold text-[var(--quizare-brand-ink)] dark:text-white">Link challenge topics</p><p className="mt-1 text-[10px] leading-4 text-neutral-500">Select the exact syllabus topics learners should practise, even when no course is linked yet.</p></div><span className="shrink-0 text-[10px] font-semibold tabular-nums text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">{learningTopicIds.length}/30</span></div>
+                    {learningTaxonomy.filter((node) => node.level === "TOPIC").length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{learningTaxonomy.filter((node) => node.level === "TOPIC").map((topic) => {
+                      const checked = learningTopicIds.includes(topic.id);
+                      const subject = learningTaxonomy.find((node) => node.id === topic.parentId);
+                      return <label key={topic.id} className={"flex min-w-0 cursor-pointer items-start gap-2 rounded-lg border p-2.5 " + (checked ? "border-[var(--quizare-accent-strong)] bg-[var(--quizare-accent-ink)]/10" : "border-neutral-200 dark:border-white/10")}>
+                        <input type="checkbox" checked={checked} disabled={!checked && learningTopicIds.length >= 30} onChange={(event) => setLearningTopicIds((previous) => event.target.checked ? (previous.length < 30 ? [...previous, topic.id] : previous) : previous.filter((id) => id !== topic.id))} className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[var(--quizare-brand-ink)]"/>
+                        <span className="min-w-0"><span className="block text-[11px] font-semibold text-[var(--quizare-brand-ink)] dark:text-white">{topic.name}</span><span className="mt-0.5 block text-[10px] text-neutral-500">{subject?.name ?? "Subject"}</span></span>
+                      </label>;
+                    })}</div> : <p className="mt-3 text-xs text-neutral-500">No active topics are published in the taxonomy yet.</p>}
                   </div>
                   {learningCatalogLoading ? <p role="status" className="mt-4 text-xs text-neutral-500">Loading Learn courses…</p> : !learningCatalog?.courses.length ? <p className="mt-4 text-xs text-neutral-500">No published courses yet. You can still link standalone lessons below.</p> : <div className="mt-4 space-y-3">
                     {learningCatalog.courses.map((course) => {
