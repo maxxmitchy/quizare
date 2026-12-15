@@ -30,8 +30,8 @@ export class ErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#FAFAFB] dark:bg-[#090A0D] p-6">
-          <div className="max-w-md w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#111318] p-6 space-y-4">
+        <div className="min-h-screen flex items-center justify-center bg-[var(--quizare-error-surface-light)] dark:bg-[var(--quizare-page-surface-dark)] p-6">
+          <div className="max-w-md w-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[var(--quizare-surface-deep)] p-6 space-y-4">
             <div className="flex items-center gap-3 text-red-600 dark:text-red-400">
               <AlertTriangle className="w-5 h-5 shrink-0" />
               <h2 className="font-display text-lg font-semibold text-neutral-900 dark:text-neutral-100">

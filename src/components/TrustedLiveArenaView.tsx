@@ -11,7 +11,7 @@ type Question = {
   id: string; prompt: string; options: string[]; categoryTag: string;
   timerSeconds: number; questionIndex: number; questionCount: number;
 };
-const panel = "rounded-2xl border border-white/10 bg-[#13251E]";
+const panel = "rounded-2xl border border-white/10 bg-[var(--quizare-arena-panel)]";
 
 const ExitConfirmationModal: React.FC<{ onContinue: () => void; onLeave: () => void }> = ({ onContinue, onLeave }) => {
   const continueButtonRef = useRef<HTMLButtonElement>(null);
@@ -45,8 +45,8 @@ const ExitConfirmationModal: React.FC<{ onContinue: () => void; onLeave: () => v
 
   return (
     <div onKeyDown={handleKeyDown} className="fixed inset-0 z-[100] grid place-items-center bg-black/75 px-4 py-6 backdrop-blur-sm">
-      <section role="dialog" aria-modal="true" aria-labelledby="arena-exit-title" className="w-full max-w-md rounded-2xl border border-white/10 bg-[#13251E] p-6 text-white shadow-2xl sm:p-7">
-        <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-amber-400/15 text-[#F3B76B]">
+      <section role="dialog" aria-modal="true" aria-labelledby="arena-exit-title" className="w-full max-w-md rounded-2xl border border-white/10 bg-[var(--quizare-arena-panel)] p-6 text-white shadow-2xl sm:p-7">
+        <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-amber-400/15 text-[var(--quizare-accent-ink)]">
           <Clock3 className="h-5 w-5" />
         </div>
         <h2 id="arena-exit-title" className="mt-4 text-center font-display text-lg font-semibold">Leave this challenge?</h2>
@@ -54,7 +54,7 @@ const ExitConfirmationModal: React.FC<{ onContinue: () => void; onLeave: () => v
           If you leave, the official timer will keep running. Submitted answers are saved, but your current unanswered response may be lost. You can return to continue only while the challenge is still live and its fixed end time has not passed.
         </p>
         <div className="mt-5 grid gap-2 sm:grid-cols-2">
-          <button ref={continueButtonRef} type="button" onClick={onContinue} className="min-h-11 rounded-xl bg-[#F3B76B] px-4 py-2.5 text-[13px] font-bold text-[#172D29]">Continue challenge</button>
+          <button ref={continueButtonRef} type="button" onClick={onContinue} className="min-h-11 rounded-xl bg-[var(--quizare-accent-ink)] px-4 py-2.5 text-[13px] font-bold text-[var(--quizare-brand-ink)]">Continue challenge</button>
           <button ref={leaveButtonRef} type="button" onClick={onLeave} className="min-h-11 rounded-xl border border-white/15 px-4 py-2.5 text-[13px] font-semibold text-white/80 transition hover:bg-white/5">Leave challenge</button>
         </div>
       </section>
@@ -341,12 +341,12 @@ export const TrustedLiveArenaView: React.FC = () => {
 
   if (phase === "ready") {
     return (
-      <main data-testid="trusted-live-arena-start-gate" className="grid min-h-screen place-items-center bg-[#0B1511] px-4 py-8 text-white sm:px-6">
+      <main data-testid="trusted-live-arena-start-gate" className="grid min-h-screen place-items-center bg-[var(--quizare-arena-canvas)] px-4 py-8 text-white sm:px-6">
         <section role="dialog" aria-modal="true" aria-labelledby="arena-start-title" className={`w-full max-w-lg p-6 sm:p-8 ${panel}`}>
-          <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#F3B76B]/15 text-[#F3B76B]">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[var(--quizare-accent-ink)]/15 text-[var(--quizare-accent-ink)]">
             <Play className="h-5 w-5 fill-current" />
           </div>
-          <p className="mt-5 text-center text-[10px] font-bold uppercase tracking-[0.12em] text-[#F3B76B]">
+          <p className="mt-5 text-center text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--quizare-accent-ink)]">
             {isAdminUser ? "Administrator preview · Not ranked" : "Challenge entry"}
           </p>
           <h1 id="arena-start-title" className="mt-2 text-center font-display text-xl font-semibold tracking-tight sm:text-2xl">
@@ -356,7 +356,7 @@ export const TrustedLiveArenaView: React.FC = () => {
             {isAdminUser ? "Review the challenge details before starting your preview." : "Review the session details before starting the live challenge."}
           </p>
           <div className="mt-5 rounded-xl border border-white/10 bg-black/15 p-4">
-            <p className="text-[10px] font-semibold uppercase leading-4 tracking-[0.12em] text-[#F3B76B]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>
+            <p className="text-[10px] font-semibold uppercase leading-4 tracking-[0.12em] text-[var(--quizare-accent-ink)]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>
             <h2 className="mt-2 font-display text-base font-semibold leading-snug text-white">{quiz.title}</h2>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div>
@@ -384,7 +384,7 @@ export const TrustedLiveArenaView: React.FC = () => {
               New attempts start when the first question loads. Returning attempts resume saved progress; the official timer continues while you are away.
             </p>
           )}
-          <button type="button" onClick={() => void beginQuiz()} className="mt-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#F3B76B] px-5 py-2.5 text-[13px] font-bold text-[#172D29] transition hover:bg-[#F8C987] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#13251E] focus-visible:ring-[#F3B76B]">
+          <button type="button" onClick={() => void beginQuiz()} className="mt-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--quizare-accent-ink)] px-5 py-2.5 text-[13px] font-bold text-[var(--quizare-brand-ink)] transition hover:bg-[var(--quizare-accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--quizare-arena-panel)] focus-visible:ring-[var(--quizare-accent-ink)]">
             <Play className="h-4 w-4 fill-current" />
             {isAdminUser ? "Start preview" : "Start challenge"}
           </button>
@@ -398,13 +398,13 @@ export const TrustedLiveArenaView: React.FC = () => {
 
   if (phase === "expired") {
     return (
-      <main data-testid="trusted-live-arena-expired" className="grid min-h-screen place-items-center bg-[#0B1511] px-4 py-10 text-white">
+      <main data-testid="trusted-live-arena-expired" className="grid min-h-screen place-items-center bg-[var(--quizare-arena-canvas)] px-4 py-10 text-white">
         <section className={`w-full max-w-xl p-7 text-center sm:p-10 ${panel}`}>
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-400/15 text-red-300"><Clock3 className="h-7 w-7" /></div>
           <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-red-300">Competition time expired</p>
           <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight">The quiz has ended.</h1>
           <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-white/65">The fixed time limit calculated from the scheduled start has been reached. No further answers can be submitted for this attempt.</p>
-          <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="mt-7 w-full rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-semibold text-[#172D29]">Return to challenge details</button>
+          <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="mt-7 w-full rounded-xl bg-[var(--quizare-accent-ink)] px-5 py-3 text-sm font-semibold text-[var(--quizare-brand-ink)]">Return to challenge details</button>
         </section>
       </main>
     );
@@ -412,17 +412,17 @@ export const TrustedLiveArenaView: React.FC = () => {
 
   if (phase === "complete") {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#0B1511] px-4 py-10 text-white">
+      <main className="grid min-h-screen place-items-center bg-[var(--quizare-arena-canvas)] px-4 py-10 text-white">
         <section className={`w-full max-w-xl p-7 text-center sm:p-10 ${panel}`}>
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#F3B76B] text-[#172D29]"><Check className="h-7 w-7" /></div>
-          <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-[#F3B76B]">{isAdminPreview ? "Admin preview complete" : "Challenge submitted"}</p>
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[var(--quizare-accent-ink)] text-[var(--quizare-brand-ink)]"><Check className="h-7 w-7" /></div>
+          <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-[var(--quizare-accent-ink)]">{isAdminPreview ? "Admin preview complete" : "Challenge submitted"}</p>
           <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight">{isAdminPreview ? "You have completed the participant preview." : "You have completed the challenge."}</h1>
           <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-white/65">{isAdminPreview ? "This was a private administrator preview. No participant attempt, score, result, leaderboard position or challenge statistic was created." : "Your responses have been securely submitted. Scores, answers and standings will remain hidden until the challenge results are officially published."}</p>
           <div className="mt-7 grid gap-2 sm:grid-cols-2">
             {isAdminPreview ? (
-              <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-semibold text-[#172D29]">Return to challenge details</button>
+              <button type="button" onClick={() => navigate("quiz-details", quiz.id)} className="rounded-xl bg-[var(--quizare-accent-ink)] px-5 py-3 text-sm font-semibold text-[var(--quizare-brand-ink)]">Return to challenge details</button>
             ) : (
-              <button type="button" onClick={() => navigate("results", quiz.id)} className="rounded-xl bg-[#F3B76B] px-5 py-3 text-sm font-semibold text-[#172D29]">View published results</button>
+              <button type="button" onClick={() => navigate("results", quiz.id)} className="rounded-xl bg-[var(--quizare-accent-ink)] px-5 py-3 text-sm font-semibold text-[var(--quizare-brand-ink)]">View published results</button>
             )}
             <button type="button" onClick={() => navigate("discover")} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/5">Return to Discover</button>
           </div>
@@ -434,12 +434,12 @@ export const TrustedLiveArenaView: React.FC = () => {
   if (phase === "transition") {
     const seconds = Math.max(0, Math.ceil(transitionRemainingMs / 1000));
     return (
-      <main data-testid="trusted-live-arena-transition" data-state="transition" className="grid min-h-screen place-items-center bg-[#0B1511] px-4 py-10 text-white">
+      <main data-testid="trusted-live-arena-transition" data-state="transition" className="grid min-h-screen place-items-center bg-[var(--quizare-arena-canvas)] px-4 py-10 text-white">
         <section className={`w-full max-w-md p-8 text-center ${panel}`}>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">QUIZARE · LIVE CHALLENGE</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--quizare-accent-ink)]">QUIZARE · LIVE CHALLENGE</p>
           <h1 className="mt-5 font-display text-2xl font-semibold">Get ready.</h1>
           <p className="mt-2 text-sm text-white/60">Next question</p>
-          <div aria-live="off" data-testid="arena-transition-timer" className="mx-auto mt-6 grid h-24 w-24 place-items-center rounded-full border-4 border-[#F3B76B] bg-[#15251E] font-mono text-4xl font-bold tabular-nums text-[#F3B76B]">{seconds}</div>
+          <div aria-live="off" data-testid="arena-transition-timer" className="mx-auto mt-6 grid h-24 w-24 place-items-center rounded-full border-4 border-[var(--quizare-accent-ink)] bg-[var(--quizare-arena-panel-raised)] font-mono text-4xl font-bold tabular-nums text-[var(--quizare-accent-ink)]">{seconds}</div>
         </section>
         {exitConfirmationOpen && <ExitConfirmationModal onContinue={() => setExitConfirmationOpen(false)} onLeave={() => { const confirmExit = pendingExitRef.current; pendingExitRef.current = null; setExitConfirmationOpen(false); confirmExit?.(); }} />}
       </main>
@@ -447,20 +447,20 @@ export const TrustedLiveArenaView: React.FC = () => {
   }
 
   if (phase === "loading") return (
-    <main className="relative grid min-h-screen place-items-center bg-[#0B1511] p-6 text-white">
-      <div className="text-center"><div className="mx-auto h-9 w-9 animate-spin motion-reduce:animate-none rounded-full border-2 border-[#F3B76B] border-r-transparent" /><p className="mt-6 text-xs font-bold uppercase tracking-[0.2em] text-neutral-500">CHALLENGE</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Preparing your challenge</h1><p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Your secure challenge session is being loaded from the server.</p></div>
+    <main className="relative grid min-h-screen place-items-center bg-[var(--quizare-arena-canvas)] p-6 text-white">
+      <div className="text-center"><div className="mx-auto h-9 w-9 animate-spin motion-reduce:animate-none rounded-full border-2 border-[var(--quizare-accent-ink)] border-r-transparent" /><p className="mt-6 text-xs font-bold uppercase tracking-[0.2em] text-neutral-500">CHALLENGE</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Preparing your challenge</h1><p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Your secure challenge session is being loaded from the server.</p></div>
       {exitConfirmationOpen && <ExitConfirmationModal onContinue={() => setExitConfirmationOpen(false)} onLeave={() => { const confirmExit = pendingExitRef.current; pendingExitRef.current = null; setExitConfirmationOpen(false); confirmExit?.(); }} />}
     </main>
   );
 
   if (phase === "error") return (
-    <main className="grid min-h-screen place-items-center bg-[#FBFAF6] p-6 dark:bg-[#090A0D]">
-      <section className={`w-full max-w-md p-6 sm:p-8 ${panel}`}><p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9A672B]">Session connection</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Unable to continue</h1><p role="alert" className="mt-3 text-sm leading-6 text-red-300">{error}</p><button type="button" onClick={() => void beginQuiz()} className="mt-6 w-full rounded-xl bg-[#172D29] px-4 py-3 text-sm font-semibold text-white dark:bg-[#F3B76B] dark:text-[#172D29]">Reconnect to challenge</button><PageBreadcrumb label="Challenge details" mobileLabel="Challenge" onBack={() => navigate("quiz-details", quiz.id)} tone="dark" className="mt-3 justify-start" /></section>
+    <main className="grid min-h-screen place-items-center bg-[var(--quizare-page-surface-light)] p-6 dark:bg-[var(--quizare-page-surface-dark)]">
+      <section className={`w-full max-w-md p-6 sm:p-8 ${panel}`}><p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--quizare-arena-accent-deep)]">Session connection</p><h1 className="mt-2 font-display text-2xl font-semibold text-white">Unable to continue</h1><p role="alert" className="mt-3 text-sm leading-6 text-red-300">{error}</p><button type="button" onClick={() => void beginQuiz()} className="mt-6 w-full rounded-xl bg-[var(--quizare-brand-ink)] px-4 py-3 text-sm font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Reconnect to challenge</button><PageBreadcrumb label="Challenge details" mobileLabel="Challenge" onBack={() => navigate("quiz-details", quiz.id)} tone="dark" className="mt-3 justify-start" /></section>
       {exitConfirmationOpen && <ExitConfirmationModal onContinue={() => setExitConfirmationOpen(false)} onLeave={() => { const confirmExit = pendingExitRef.current; pendingExitRef.current = null; setExitConfirmationOpen(false); confirmExit?.(); }} />}
     </main>
   );
 
-  if (!question) return <main className="grid min-h-screen place-items-center bg-[#0B1511] p-6 text-sm text-neutral-400">Preparing your challenge…</main>;
+  if (!question) return <main className="grid min-h-screen place-items-center bg-[var(--quizare-arena-canvas)] p-6 text-sm text-neutral-400">Preparing your challenge…</main>;
 
   const secondsLeft = Math.ceil(remainingMs / 1000);
   const durationMs = question.timerSeconds * 1000;
@@ -468,23 +468,23 @@ export const TrustedLiveArenaView: React.FC = () => {
   const urgent = secondsLeft <= 3;
 
   return (
-    <main data-testid="trusted-live-arena" data-state={phase} className="min-h-screen bg-[#0B1511] px-3 py-4 text-white sm:px-6 sm:py-6">
+    <main data-testid="trusted-live-arena" data-state={phase} className="min-h-screen bg-[var(--quizare-arena-canvas)] px-3 py-4 text-white sm:px-6 sm:py-6">
       <div className="mx-auto flex min-h-[calc(100vh-3.5rem)] w-full max-w-4xl flex-col">
         <header className="flex items-center justify-between gap-3 border-b border-white/10 pb-4 sm:gap-4 sm:pb-5">
-          <div className="min-w-0"><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F3B76B]">{isAdminPreview ? "QUIZARE · ADMIN PREVIEW · NOT RANKED" : "QUIZARE · LIVE CHALLENGE"}</p><h1 className="mt-1 truncate font-display text-sm font-bold text-white sm:text-base">{quiz.title}</h1></div>
+          <div className="min-w-0"><p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--quizare-accent-ink)]">{isAdminPreview ? "QUIZARE · ADMIN PREVIEW · NOT RANKED" : "QUIZARE · LIVE CHALLENGE"}</p><h1 className="mt-1 truncate font-display text-sm font-bold text-white sm:text-base">{quiz.title}</h1></div>
           <div className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold tracking-wider ${isOnline ? "border-emerald-400/20 bg-emerald-400/10 text-emerald-300" : "border-red-400/30 bg-red-400/10 text-red-200"}`}><Wifi className="h-3.5 w-3.5" />{!isOnline ? "CONNECTION LOST" : isAdminPreview ? "PREVIEW SESSION" : "SECURE SESSION"}</div>
         </header>
         {!isOnline && <div role="status" className="mt-4 rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-3 text-xs leading-5 text-red-100">Your device is offline. The official timer continues on the server. Reconnect to submit or confirm your response.</div>}
         <section className="mt-5 flex items-center justify-between gap-3 sm:mt-7 sm:gap-4">
           <div><p className="font-display text-sm font-bold tracking-wide text-white">QUESTION {String(question.questionIndex + 1).padStart(2, "0")} <span className="mx-1 text-neutral-300">/</span> {String(question.questionCount).padStart(2, "0")}</p><p className="mt-1 text-[11px] text-white/45">{isAdminPreview ? "Timed participant preview · Not scored" : "Server-timed · FairPlay enabled"}</p></div>
-          <div role="progressbar" aria-label="Question time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-valuetext={`${secondsLeft} seconds remaining`} aria-live="off" data-testid="arena-timer" className={`relative flex h-[68px] w-[68px] shrink-0 flex-col sm:h-20 sm:w-20 items-center justify-center rounded-full bg-[#15251E] font-mono tabular-nums shadow-[0_0_35px_rgba(243,183,107,0.12)] ${urgent ? "text-red-300" : "text-[#F3B76B]"}`}><svg aria-hidden="true" viewBox="0 0 80 80" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"><circle cx="40" cy="40" r="36" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="4" /><circle cx="40" cy="40" r="36" fill="none" stroke={urgent ? "#F87171" : "#F3B76B"} strokeWidth="4" strokeLinecap="round" strokeDasharray="226.195" strokeDashoffset={226.195 * (1 - progress / 100)} className="transition-[stroke-dashoffset] duration-100 motion-reduce:transition-none" /></svg><span className="text-sm font-bold leading-none sm:text-2xl">{String(secondsLeft).padStart(2, "0")}</span><span className="mt-1 text-[9px] font-sans font-bold tracking-[0.16em] sm:text-[11px]">SECONDS</span></div>
+          <div role="progressbar" aria-label="Question time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} aria-valuetext={`${secondsLeft} seconds remaining`} aria-live="off" data-testid="arena-timer" className={`relative flex h-[68px] w-[68px] shrink-0 flex-col sm:h-20 sm:w-20 items-center justify-center rounded-full bg-[var(--quizare-arena-panel-raised)] font-mono tabular-nums shadow-[0_0_35px_rgba(243,183,107,0.12)] ${urgent ? "text-red-300" : "text-[var(--quizare-accent-ink)]"}`}><svg aria-hidden="true" viewBox="0 0 80 80" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90"><circle cx="40" cy="40" r="36" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="4" /><circle cx="40" cy="40" r="36" fill="none" stroke={urgent ? "var(--quizare-arena-danger)" : "var(--quizare-accent-ink)"} strokeWidth="4" strokeLinecap="round" strokeDasharray="226.195" strokeDashoffset={226.195 * (1 - progress / 100)} className="transition-[stroke-dashoffset] duration-100 motion-reduce:transition-none" /></svg><span className="text-sm font-bold leading-none sm:text-2xl">{String(secondsLeft).padStart(2, "0")}</span><span className="mt-1 text-[10px] font-sans font-bold tracking-[0.16em] sm:text-[11px]">SECONDS</span></div>
         </section>
         
-        <section className="my-auto mt-5 rounded-2xl border border-white/10 bg-gradient-to-br from-[#183329] to-[#102019] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.25)] sm:mt-7 sm:rounded-[28px] sm:p-9">
-          <div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-full bg-[#F3B76B]/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#F3B76B]">{question.categoryTag}</span><span className="text-xs text-white/45">{phase === "submitting" ? "Locking your answer…" : "Select your response"}</span></div>
+        <section className="my-auto mt-5 rounded-2xl border border-white/10 bg-gradient-to-br from-[var(--quizare-arena-gradient-start)] to-[var(--quizare-arena-gradient-end)] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.25)] sm:mt-7 sm:rounded-[28px] sm:p-9">
+          <div className="flex flex-wrap items-center justify-between gap-2"><span className="rounded-full bg-[var(--quizare-accent-ink)]/15 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--quizare-accent-ink)]">{question.categoryTag}</span><span className="text-xs text-white/45">{phase === "submitting" ? "Locking your answer…" : "Select your response"}</span></div>
           <h2 id="arena-question-prompt" className="mt-5 max-w-3xl font-display text-[15px] font-bold leading-snug tracking-tight text-white sm:mt-7 sm:text-[1.6875rem] sm:leading-tight">{question.prompt}</h2>
-          <div role="group" aria-labelledby="arena-question-prompt" className="mt-5 grid gap-2.5 sm:mt-8 sm:grid-cols-2 sm:gap-3">{question.options.map((option, index) => <button key={`${question.id}_${index}`} type="button" aria-label={option} disabled={phase !== "active"} aria-pressed={selectedChoice === index} onClick={() => void submitChoice(index)} className={`group flex min-h-[68px] items-center gap-3 rounded-xl border px-3 py-3 text-left text-[0.8125rem] font-semibold text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F3B76B] disabled:cursor-not-allowed disabled:opacity-70 sm:px-5 ${selectedChoice === index ? "border-[#F3B76B] bg-[#F3B76B]/15 ring-2 ring-[#F3B76B]/40" : "border-white/10 bg-white/[0.045] hover:-translate-y-0.5 hover:border-[#F3B76B]/70 hover:bg-[#F3B76B]/[0.08]"}` }><span aria-hidden="true" className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border font-mono text-xs font-bold ${selectedChoice === index ? "border-[#F3B76B] bg-[#F3B76B] text-[#172D29]" : "border-white/10 bg-black/20 text-[#F3B76B] group-hover:border-[#F3B76B]/60"}`}>{selectedChoice === index ? <Check className="h-4 w-4" /> : String.fromCharCode(65 + index)}</span><span className="min-w-0 break-words leading-6">{option}</span></button>)}</div>
-          {phase === "submitting" && <p role="status" className="mt-5 text-xs text-[#F3B76B]">{selectedChoice === null ? "Time expired. Recording this question as unanswered…" : `Response ${String.fromCharCode(65 + selectedChoice)} selected. Your response is locked while the server confirms it.`}</p>}
+          <div role="group" aria-labelledby="arena-question-prompt" className="mt-5 grid gap-2.5 sm:mt-8 sm:grid-cols-2 sm:gap-3">{question.options.map((option, index) => <button key={`${question.id}_${index}`} type="button" aria-label={option} disabled={phase !== "active"} aria-pressed={selectedChoice === index} onClick={() => void submitChoice(index)} className={`group flex min-h-[68px] items-center gap-3 rounded-xl border px-3 py-3 text-left text-[0.8125rem] font-semibold text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-ink)] disabled:cursor-not-allowed disabled:opacity-70 sm:px-5 ${selectedChoice === index ? "border-[var(--quizare-accent-ink)] bg-[var(--quizare-accent-ink)]/15 ring-2 ring-[var(--quizare-accent-ink)]/40" : "border-white/10 bg-white/[0.045] hover:-translate-y-0.5 hover:border-[var(--quizare-accent-ink)]/70 hover:bg-[var(--quizare-accent-ink)]/[0.08]"}` }><span aria-hidden="true" className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border font-mono text-xs font-bold ${selectedChoice === index ? "border-[var(--quizare-accent-ink)] bg-[var(--quizare-accent-ink)] text-[var(--quizare-brand-ink)]" : "border-white/10 bg-black/20 text-[var(--quizare-accent-ink)] group-hover:border-[var(--quizare-accent-ink)]/60"}`}>{selectedChoice === index ? <Check className="h-4 w-4" /> : String.fromCharCode(65 + index)}</span><span className="min-w-0 break-words leading-6">{option}</span></button>)}</div>
+          {phase === "submitting" && <p role="status" className="mt-5 text-xs text-[var(--quizare-accent-ink)]">{selectedChoice === null ? "Time expired. Recording this question as unanswered…" : `Response ${String.fromCharCode(65 + selectedChoice)} selected. Your response is locked while the server confirms it.`}</p>}
         </section>
         <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-[10px] text-white/45 sm:mt-7 sm:text-[11px]"><span className="inline-flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5" />{isAdminPreview ? "ADMIN PREVIEW · NOT RANKED" : "FAIRPLAY ACTIVE"}</span><span className="inline-flex items-center gap-1.5"><Clock3 className="h-3.5 w-3.5" />Question {question.questionIndex + 1} of {question.questionCount}</span></footer>
       </div>

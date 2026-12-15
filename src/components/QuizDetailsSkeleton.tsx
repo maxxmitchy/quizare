@@ -9,7 +9,7 @@ export const QuizDetailsSkeleton: React.FC = () => (
     aria-label="Loading challenge details"
     aria-busy="true"
     role="status"
-    className="mx-auto max-w-[1100px] space-y-5 bg-[#FBFAF6] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7"
+    className="mx-auto max-w-[1100px] space-y-5 bg-[var(--quizare-page-surface-light)] px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7"
   >
     <span className="sr-only">Loading challenge details</span>
     <div className="flex min-h-8 items-center justify-between gap-3">
@@ -22,7 +22,7 @@ export const QuizDetailsSkeleton: React.FC = () => (
 
     <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
       <div className="min-w-0 space-y-5">
-        <div className="space-y-4 rounded-2xl border border-neutral-200/80 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713] sm:p-6">
+        <div className="space-y-4 rounded-2xl border border-neutral-200/80 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)] sm:p-6">
           <div className="flex flex-wrap items-center gap-2">
             <Bar className="h-2.5 w-28" />
             <Bar className="h-5 w-20 rounded-full" />
@@ -42,7 +42,7 @@ export const QuizDetailsSkeleton: React.FC = () => (
           </div>
         </div>
 
-        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111713] sm:p-6">
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)] sm:p-6">
           <div className="flex items-start gap-3">
             <Bar className="h-9 w-9 shrink-0 rounded-xl" />
             <div className="flex-1 space-y-2">
@@ -59,7 +59,7 @@ export const QuizDetailsSkeleton: React.FC = () => (
       </div>
 
       <aside className="space-y-5">
-        <div className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-[#111318] sm:p-5">
+        <div className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] sm:p-5">
           <div className="flex items-center justify-between border-b border-neutral-100 pb-4 dark:border-neutral-800">
             <div className="space-y-2">
               <Bar className="h-3 w-16" />

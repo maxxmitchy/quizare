@@ -452,6 +452,8 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 **Phase 10 visual migration — administration and question governance (15 December 2026):** Admin Console, Review Moderation, Master Question Admin and Question Bank now use the shared theme tokens for their surfaces and controls. The canonical question review/import workflow retains its distinct editorial amber/green status palette through dedicated tokens. This is a presentation-only migration: role checks, independent-review requirements, publication states, immutable versioning, import staging and moderation decisions are unchanged. Visual screenshot review remains outstanding.
 
+**Phase 10 visual migration — live arena, results and remaining shared surfaces (15 December 2026):** Trusted Live Arena and Results/Leaderboard now use named palette tokens, preserving the dedicated live-challenge dark surface and the gold/bronze podium hierarchy. Master Question Picker, breadcrumbs, quiz-detail skeletons and the global error boundary have also been tokenized. The arena's smallest 9px label is raised to 10px, the question-picker add action meets a 44px minimum height, and breadcrumbs now provide a full-size touch target. Authentication's remaining secondary/warning actions, account verification statuses and segmented controls now use shared component primitives. No challenge timing, answer submission, FairPlay review, appeals, tie-break, finalization, question selection, navigation, authentication or account logic was altered. Responsive and visual screenshot review remains the final acceptance gate.
+
 ### Phase 11 — Performance, scalability and cost control
 
 **Scope**

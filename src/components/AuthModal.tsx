@@ -156,7 +156,7 @@ export const AuthModal: React.FC = () => {
           <button
             type="button"
             onClick={toggleTheme}
-            className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
+            className="ui-button-secondary text-xs"
           >
             {theme === 'light' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
             {theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
@@ -169,9 +169,9 @@ export const AuthModal: React.FC = () => {
                 setAuthModalOpen(false);
                 navigate('admin');
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-900"
+              className="ui-button-secondary text-xs"
             >
-              <Shield className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+              <Shield className="h-3.5 w-3.5 text-[var(--color-brand)]" />
               Open Admin Console
             </button>
           )}
@@ -191,7 +191,7 @@ export const AuthModal: React.FC = () => {
                   Secure account connection active
                 </p>
                 {isFirebaseAuthenticated && currentUser.email && (
-                  <p className={`mt-1 text-xs ${currentUser.emailVerified ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}`}>
+                  <p className={`mt-1 text-xs ${currentUser.emailVerified ? 'ui-status-success' : 'ui-status-warning'}`}>
                     {currentUser.emailVerified ? 'Email verified' : 'Verify your email to participate in challenges'}
                   </p>
                 )}
@@ -202,14 +202,14 @@ export const AuthModal: React.FC = () => {
                   setAuthModalOpen(false);
                   navigate('dashboard');
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
+                className="ui-button-secondary text-xs"
               >
                 Open Dashboard
               </button>
               <button
                 type="button"
                 onClick={signOutUser}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-900"
+                className="ui-button-secondary text-xs"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign out
@@ -232,7 +232,7 @@ export const AuthModal: React.FC = () => {
                       setSubmitting(false);
                     }
                   }}
-                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-60 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+                  className="ui-button-warning disabled:opacity-60"
                 >
                   Resend verification email
                 </button>
@@ -250,7 +250,7 @@ export const AuthModal: React.FC = () => {
                       setSubmitting(false);
                     }
                   }}
-                  className="rounded-lg border border-neutral-200 px-3 py-2.5 text-xs font-semibold text-neutral-800 hover:bg-neutral-50 disabled:opacity-60 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-900"
+                  className="ui-button-secondary text-xs disabled:opacity-60"
                 >
                   I've verified — refresh
                 </button>
@@ -267,13 +267,13 @@ export const AuthModal: React.FC = () => {
             type="button"
             disabled={submitting}
             onClick={handleGoogle}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-neutral-900 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:hover:bg-neutral-800 disabled:opacity-60"
+            className="ui-button-secondary w-full text-sm disabled:opacity-60"
           >
-            <KeyRound className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <KeyRound className="h-4 w-4 text-[var(--color-brand)]" />
             Continue with Google
           </button>
 
-          <div className="flex items-center gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900">
+          <div className="flex items-center gap-1 rounded-lg ui-segmented-control">
             <button
               type="button"
               onClick={() => {
@@ -282,8 +282,8 @@ export const AuthModal: React.FC = () => {
               }}
               className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
                 mode === 'signin'
-                  ? 'bg-white text-neutral-950 shadow-xs dark:bg-neutral-800 dark:text-white'
-                  : 'text-neutral-600 dark:text-neutral-400'
+                  ? 'ui-segmented-control-active'
+                  : 'ui-segmented-control-option'
               }`}
             >
               Sign in
@@ -296,8 +296,8 @@ export const AuthModal: React.FC = () => {
               }}
               className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
                 mode === 'register'
-                  ? 'bg-white text-neutral-950 shadow-xs dark:bg-neutral-800 dark:text-white'
-                  : 'text-neutral-600 dark:text-neutral-400'
+                  ? 'ui-segmented-control-active'
+                  : 'ui-segmented-control-option'
               }`}
             >
               Register
@@ -310,8 +310,8 @@ export const AuthModal: React.FC = () => {
               }}
               className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
                 mode === 'reset'
-                  ? 'bg-white text-neutral-950 shadow-xs dark:bg-neutral-800 dark:text-white'
-                  : 'text-neutral-600 dark:text-neutral-400'
+                  ? 'ui-segmented-control-active'
+                  : 'ui-segmented-control-option'
               }`}
             >
               Recover

@@ -26,16 +26,16 @@ export const PageBreadcrumb: React.FC<PageBreadcrumbProps> = ({
         type="button"
         onClick={onBack}
         aria-label={`Back to ${label}`}
-        className={`group inline-flex min-w-0 items-center gap-1.5 rounded-full py-1 pr-2 text-[10px] font-semibold leading-4 tracking-[0.01em] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B7834B]/50 sm:gap-2 sm:text-[11px] ${
+        className={`group inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-full py-1 pr-2 text-[10px] font-semibold leading-4 tracking-[0.01em] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)]/50 sm:gap-2 sm:text-[11px] ${
           isDark
             ? "text-white/65 hover:bg-white/[0.07] hover:text-white"
-            : "text-neutral-600 hover:bg-neutral-100 hover:text-[#172D29] dark:text-neutral-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
+            : "text-neutral-600 hover:bg-neutral-100 hover:text-[var(--quizare-brand-ink)] dark:text-neutral-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
         }`}
       >
         <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border transition ${
           isDark
             ? "border-white/15 bg-white/[0.04] text-white/70 group-hover:border-white/25 group-hover:text-white"
-            : "border-neutral-200 bg-white text-neutral-500 shadow-sm group-hover:border-[#B7834B]/40 group-hover:text-[#172D29] dark:border-white/10 dark:bg-[#111713] dark:text-neutral-400 dark:group-hover:text-white"
+            : "border-neutral-200 bg-white text-neutral-500 shadow-sm group-hover:border-[var(--quizare-accent-strong)]/40 group-hover:text-[var(--quizare-brand-ink)] dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] dark:text-neutral-400 dark:group-hover:text-white"
         }`}>
           <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />
         </span>
