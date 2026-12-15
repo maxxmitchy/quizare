@@ -92,6 +92,21 @@ async function validatePublishedLearnReferences(courseIds: string[], lessonIds: 
   return null;
 }
 
+async function validatePublishedTopicReferences(topicIds: string[]): Promise<string | null> {
+  if (topicIds.length > 30 || topicIds.some((id) => typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) ||
+      new Set(topicIds).size !== topicIds.length) return "Choose up to 30 unique, valid challenge topics.";
+  if (!topicIds.length) return null;
+  const snapshots = await readInBatches(
+    topicIds.map((id) => adminDb.collection("question_taxonomy").doc(id)),
+    (refs) => adminDb.getAll(...refs),
+    100,
+  );
+  if (snapshots.some((snapshot) => !snapshot.exists || snapshot.data()?.active !== true || snapshot.data()?.level !== "TOPIC")) {
+    return "Challenge topics must reference active published topics.";
+  }
+  return null;
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -194,6 +209,8 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
   const input = validation.value;
   const learnReferenceError = await validatePublishedLearnReferences(input.learningCourseIds ?? [], input.learningLessonIds ?? []);
   if (learnReferenceError) return fail(res, 400, "INVALID_LEARNING_LINKS", learnReferenceError);
+  const topicReferenceError = await validatePublishedTopicReferences(input.learningTopicIds ?? []);
+  if (topicReferenceError) return fail(res, 400, "INVALID_LEARNING_TOPICS", topicReferenceError);
   if (input.challengeType === "REWARD" && !canCreateOrActivateRewardChallenges(process.env)) {
     return fail(res, 503, "REWARD_CHALLENGES_DISABLED", "Reward Challenges are not enabled in this environment. New reward challenges are restricted to approved non-production testing.");
   }
@@ -898,12 +915,15 @@ quizzesRouter.patch("/:quizId/learning-links", asyncRoute(async (req, res) => {
   const quizId = String(req.params.quizId || "");
   const lessonIds = req.body?.learningLessonIds ?? [];
   const courseIds = req.body?.learningCourseIds ?? [];
+  const topicIds = req.body?.learningTopicIds ?? [];
   const expectedRevision = req.body?.expectedRevision;
-  if (!Array.isArray(lessonIds) || lessonIds.length > 30 || !Array.isArray(courseIds) || courseIds.length > 30) return fail(res, 400, "INVALID_LEARNING_LINKS", "Choose up to 30 courses and 30 individual lessons.");
+  if (!Array.isArray(lessonIds) || lessonIds.length > 30 || !Array.isArray(courseIds) || courseIds.length > 30 || !Array.isArray(topicIds) || topicIds.length > 30) return fail(res, 400, "INVALID_LEARNING_LINKS", "Choose up to 30 courses, 30 individual lessons and 30 topics.");
   const validList = (ids: unknown[]) => ids.every((id) => typeof id === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(id)) && new Set(ids).size === ids.length;
   if (!validList(lessonIds) || !validList(courseIds)) return fail(res, 400, "INVALID_LEARNING_LINKS", "Course and lesson links must use unique valid IDs.");
   const referenceError = await validatePublishedLearnReferences(courseIds as string[], lessonIds as string[]);
   if (referenceError) return fail(res, 400, "INVALID_LEARNING_LINKS", referenceError);
+  const topicReferenceError = await validatePublishedTopicReferences(topicIds as string[]);
+  if (topicReferenceError) return fail(res, 400, "INVALID_LEARNING_TOPICS", topicReferenceError);
   if (!Number.isSafeInteger(expectedRevision)) return fail(res, 400, "INVALID_LEARNING_LINKS", "A question-set revision is required.");
   const ref = adminDb.collection("quizzes").doc(quizId), now = Date.now();
   const result = await adminDb.runTransaction(async (tx) => {
@@ -914,9 +934,9 @@ quizzesRouter.patch("/:quizId/learning-links", asyncRoute(async (req, res) => {
     if (Number(quiz.questionSetRevision || 1) !== expectedRevision) throw Object.assign(new Error("Reload the challenge before editing learning links."), { status: 409, code: "QUESTION_SET_REVISION_CONFLICT" });
     const attempts = await tx.get(adminDb.collection("quiz_attempts").where("quizId", "==", quizId).limit(1));
     if (!canEditQuizQuestionSet(quiz.status, quiz.creatorId, user.uid, Number(quiz.startTimeMs), now, !attempts.empty)) throw Object.assign(new Error("Learning links are locked."), { status: 409, code: "QUESTION_SET_LOCKED" });
-    tx.update(ref, { learningCourseIds: courseIds, learningLessonIds: lessonIds, learningLinksUpdatedAtMs: now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
-    tx.create(adminDb.collection("audit_logs").doc(), { actorId: user.uid, actorName: user.displayName, action: "QUIZ_LEARNING_LINKS_UPDATED", targetId: quizId, summary: "Updated challenge preparation course and lesson links.", createdAt: FieldValue.serverTimestamp() });
-    return { learningCourseIds: courseIds as string[], learningLessonIds: lessonIds as string[] };
+    tx.update(ref, { learningCourseIds: courseIds, learningLessonIds: lessonIds, learningTopicIds: topicIds, learningLinksUpdatedAtMs: now, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: now });
+    tx.create(adminDb.collection("audit_logs").doc(), { actorId: user.uid, actorName: user.displayName, action: "QUIZ_LEARNING_LINKS_UPDATED", targetId: quizId, summary: "Updated challenge preparation course, lesson and topic links.", createdAt: FieldValue.serverTimestamp() });
+    return { learningCourseIds: courseIds as string[], learningLessonIds: lessonIds as string[], learningTopicIds: topicIds as string[] };
   });
   return res.json({ ...result, message: "Preparation course and lesson links updated." });
 }));
