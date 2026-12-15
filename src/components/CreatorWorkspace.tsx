@@ -389,6 +389,12 @@ export const CreatorWorkspace: React.FC = () => {
       setQuestions(mapWorkspaceQuestionSet(questionSet.questions, questionSet.answerKeys));
       setEditingOriginalQuestions(mapWorkspaceQuestionSet(questionSet.questions, questionSet.answerKeys));
       setEditingOriginalTimerSeconds(quiz.questionTimerSeconds || BRAND_CONFIG.platformRules.defaultQuestionTimerSeconds);
+      setLearningCourseIds(Array.isArray(quiz.learningCourseIds) ? [...quiz.learningCourseIds] : []);
+      setEditingOriginalLearningCourseIds(Array.isArray(quiz.learningCourseIds) ? [...quiz.learningCourseIds] : []);
+      setLearningLessonIds(Array.isArray(quiz.learningLessonIds) ? [...quiz.learningLessonIds] : []);
+      setEditingOriginalLearningLessonIds(Array.isArray(quiz.learningLessonIds) ? [...quiz.learningLessonIds] : []);
+      setLearningTopicIds(Array.isArray(quiz.learningTopicIds) ? [...quiz.learningTopicIds] : []);
+      setEditingOriginalLearningTopicIds(Array.isArray(quiz.learningTopicIds) ? [...quiz.learningTopicIds] : []);
       setEditingRevision(quiz.questionSetRevision ?? 1);
       setEditConflict(false);
       setEditError('');
