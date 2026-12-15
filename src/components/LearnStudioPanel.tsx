@@ -18,6 +18,11 @@ export const LearnStudioPanel: React.FC = () => {
   const [mode, setMode] = useState<Mode>("courses");
   const [courses, setCourses] = useState<StudioCourse[]>([]);
   const [lessons, setLessons] = useState<StudioLesson[]>([]);
+  const [courseCursor, setCourseCursor] = useState<string | null>(null);
+  const [lessonCursor, setLessonCursor] = useState<string | null>(null);
+  const [hasMoreCourses, setHasMoreCourses] = useState(false);
+  const [hasMoreLessons, setHasMoreLessons] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<string>("");
   const [selectedLesson, setSelectedLesson] = useState<string>("");
   const [courseForm, setCourseForm] = useState<CourseForm>(blankCourse());
@@ -32,9 +37,39 @@ export const LearnStudioPanel: React.FC = () => {
 
   const refresh = async () => {
     setLoading(true); setError("");
-    try { const data = await fetchLearnStudioContent(); setCourses(data.courses); setLessons(data.lessons); }
-    catch (e) { setError(e instanceof Error ? e.message : "Unable to load Learn content."); }
+    try {
+      const [coursePage, lessonPage] = await Promise.all([
+        fetchLearnStudioContent("courses"),
+        fetchLearnStudioContent("lessons"),
+      ]);
+      setCourses(coursePage.items as StudioCourse[]);
+      setLessons(lessonPage.items as StudioLesson[]);
+      setCourseCursor(coursePage.nextCursor);
+      setLessonCursor(lessonPage.nextCursor);
+      setHasMoreCourses(coursePage.hasMore);
+      setHasMoreLessons(lessonPage.hasMore);
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to load Learn content."); }
     finally { setLoading(false); }
+  };
+  const loadMore = async () => {
+    if (loadingMore) return;
+    const kind = mode;
+    const cursor = kind === "courses" ? courseCursor : lessonCursor;
+    if (!cursor) return;
+    setLoadingMore(true); setError("");
+    try {
+      const page = await fetchLearnStudioContent(kind, cursor);
+      if (kind === "courses") {
+        setCourses((previous) => [...previous, ...(page.items as StudioCourse[])].filter((item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index));
+        setCourseCursor(page.nextCursor);
+        setHasMoreCourses(page.hasMore);
+      } else {
+        setLessons((previous) => [...previous, ...(page.items as StudioLesson[])].filter((item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index));
+        setLessonCursor(page.nextCursor);
+        setHasMoreLessons(page.hasMore);
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to load more Learn content."); }
+    finally { setLoadingMore(false); }
   };
   useEffect(() => { void refresh(); }, []);
   const selectedCourseDoc = courses.find((item) => item.id === selectedCourse) ?? null;
@@ -179,7 +214,7 @@ export const LearnStudioPanel: React.FC = () => {
       <aside className="space-y-3 rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">
         <div className="grid grid-cols-2 gap-1 rounded-lg bg-neutral-100 p-1 dark:bg-neutral-900"><button type="button" onClick={() => setMode("courses")} className={`rounded-md px-2 py-2 text-xs font-semibold ${mode === "courses" ? "bg-white shadow-sm dark:bg-neutral-800" : "text-neutral-500"}`}>Courses</button><button type="button" onClick={() => setMode("lessons")} className={`rounded-md px-2 py-2 text-xs font-semibold ${mode === "lessons" ? "bg-white shadow-sm dark:bg-neutral-800" : "text-neutral-500"}`}>Lessons</button></div>
         <button type="button" onClick={() => mode === "courses" ? resetCourse() : resetLesson()} className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-3 py-2.5 text-xs font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"><Plus className="h-3.5 w-3.5"/>New {mode === "courses" ? "course" : "lesson"}</button>
-        {loading ? <p className="p-3 text-xs text-neutral-500">Loading content…</p> : <div className="max-h-[520px] space-y-1 overflow-y-auto">{(mode === "courses" ? courses : lessons).map((item) => <button key={item.id} type="button" onClick={() => mode === "courses" ? editCourse(item as StudioCourse) : editLesson(item as StudioLesson)} className={`w-full rounded-lg border p-3 text-left ${(mode === "courses" ? selectedCourse : selectedLesson) === item.id ? "border-[var(--quizare-accent-strong)] bg-[var(--quizare-accent-ink)]/10" : "border-transparent hover:bg-neutral-50 dark:hover:bg-neutral-900"}`}><span className="block truncate text-xs font-semibold text-neutral-900 dark:text-white">{item.title}</span><span className="mt-1 block text-[10px] text-neutral-500">{item.status} · v{item.version}</span></button>)}</div>}
+        {loading ? <p className="p-3 text-xs text-neutral-500">Loading content…</p> : <div className="max-h-[520px] space-y-1 overflow-y-auto">{(mode === "courses" ? courses : lessons).map((item) => <button key={item.id} type="button" onClick={() => mode === "courses" ? editCourse(item as StudioCourse) : editLesson(item as StudioLesson)} className={`w-full rounded-lg border p-3 text-left ${(mode === "courses" ? selectedCourse : selectedLesson) === item.id ? "border-[var(--quizare-accent-strong)] bg-[var(--quizare-accent-ink)]/10" : "border-transparent hover:bg-neutral-50 dark:hover:bg-neutral-900"}`}><span className="block truncate text-xs font-semibold text-neutral-900 dark:text-white">{item.title}</span><span className="mt-1 block text-[10px] text-neutral-500">{item.status} · v{item.version}</span></button>)}{(mode === "courses" ? hasMoreCourses : hasMoreLessons) && <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="w-full rounded-lg border border-dashed border-neutral-300 px-3 py-2.5 text-[11px] font-semibold text-neutral-600 disabled:opacity-50 dark:border-neutral-700 dark:text-neutral-300">{loadingMore ? "Loading…" : `Load more ${mode}`}</button>}</div>}
       </aside>
       {mode === "courses" ? <div className="space-y-4 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] sm:p-5">
         <div className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-[var(--quizare-accent-strong)]"/><h3 className="text-sm font-semibold">{selectedCourseDoc ? "Edit course draft" : "Create a course"}</h3></div>
