@@ -124,6 +124,8 @@ progressionRouter.post("/admin/rulesets/:rulesetId/activate", async (req, res, n
     const actor = req.firebaseUser!;
     if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
     if (req.body?.confirm !== true) return fail(res, 400, "EXPLICIT_CONFIRMATION_REQUIRED", "Explicit confirmation is required to activate progression.");
+    const reason = clean(req.body?.reason, 500);
+    if (reason.length < 8) return fail(res, 400, "PROGRESSION_REASON_REQUIRED", "Provide an explanation of at least eight characters before activating progression.");
     const rulesetId = clean(req.params.rulesetId, 128);
     const ref = adminDb.collection("progression_rulesets").doc(rulesetId);
     const globalRef = configRef();
@@ -144,7 +146,7 @@ progressionRouter.post("/admin/rulesets/:rulesetId/activate", async (req, res, n
       tx.set(globalRef, { enabled: true, activeRulesetId: rulesetId, updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       tx.create(adminDb.collection("audit_logs").doc(), {
         actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_ACTIVATED", targetId: rulesetId,
-        summary: `Activated progression ruleset ${ruleset.version}; previous ruleset: ${String(previousId ?? "none")}.`,
+        summary: `Activated progression ruleset ${ruleset.version}; previous ruleset: ${String(previousId ?? "none")}. Reason: ${reason}`,
         createdAt: FieldValue.serverTimestamp(),
       });
     });
@@ -157,6 +159,8 @@ progressionRouter.post("/admin/enable", async (req, res, next) => {
     const actor = req.firebaseUser!;
     if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
     if (req.body?.confirm !== true) return fail(res, 400, "EXPLICIT_CONFIRMATION_REQUIRED", "Explicit confirmation is required to enable progression.");
+    const reason = clean(req.body?.reason, 500);
+    if (reason.length < 8) return fail(res, 400, "PROGRESSION_REASON_REQUIRED", "Provide an explanation of at least eight characters before enabling progression.");
     await adminDb.runTransaction(async (tx) => {
       const global = await tx.get(configRef());
       const rulesetId = global.data()?.activeRulesetId;
@@ -165,7 +169,7 @@ progressionRouter.post("/admin/enable", async (req, res, next) => {
       const ruleset = await tx.get(rulesetRef);
       if (!ruleset.exists || ruleset.data()?.status !== "ACTIVE") throw Object.assign(new Error("The configured progression ruleset is unavailable."), { status: 409, code: "ACTIVE_RULESET_MISSING" });
       tx.set(configRef(), { enabled: true, updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-      tx.create(adminDb.collection("audit_logs").doc(), { actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_ENABLED", targetId: rulesetId, summary: `Re-enabled progression using ruleset ${String(ruleset.data()?.version)}.`, createdAt: FieldValue.serverTimestamp() });
+      tx.create(adminDb.collection("audit_logs").doc(), { actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_ENABLED", targetId: rulesetId, summary: `Re-enabled progression using ruleset ${String(ruleset.data()?.version)}. Reason: ${reason}`, createdAt: FieldValue.serverTimestamp() });
     });
     return res.json({ enabled: true, message: "Progression awards enabled using the currently active ruleset." });
   } catch (error) { next(error); }
@@ -175,10 +179,13 @@ progressionRouter.post("/admin/disable", async (req, res, next) => {
   try {
     const actor = req.firebaseUser!;
     if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    if (req.body?.confirm !== true) return fail(res, 400, "EXPLICIT_CONFIRMATION_REQUIRED", "Explicit confirmation is required to disable progression.");
+    const reason = clean(req.body?.reason, 500);
+    if (reason.length < 8) return fail(res, 400, "PROGRESSION_REASON_REQUIRED", "Provide an explanation of at least eight characters before disabling progression.");
     await adminDb.runTransaction(async (tx) => {
       const global = await tx.get(configRef());
       tx.set(configRef(), { enabled: false, activeRulesetId: global.data()?.activeRulesetId ?? null, updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-      tx.create(adminDb.collection("audit_logs").doc(), { actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_DISABLED", targetId: "global", summary: "Disabled new progression awards. Historical ledger entries remain unchanged.", createdAt: FieldValue.serverTimestamp() });
+      tx.create(adminDb.collection("audit_logs").doc(), { actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_DISABLED", targetId: "global", summary: `Disabled new progression awards. Historical ledger entries remain unchanged. Reason: ${reason}`, createdAt: FieldValue.serverTimestamp() });
     });
     return res.json({ enabled: false, message: "Progression awards disabled. Historical records were preserved." });
   } catch (error) { next(error); }
