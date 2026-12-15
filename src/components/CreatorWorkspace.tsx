@@ -850,6 +850,33 @@ export const CreatorWorkspace: React.FC = () => {
           </div>}
         </header>
 
+        {!editingQuizId && (
+          <section aria-label="Challenge pipeline overview" className="quizare-creator-overview">
+            <div className="quizare-creator-overview-heading">
+              <p className="type-eyebrow">Your workspace</p>
+              <p className="text-xs ui-text-muted">A snapshot of your challenge pipeline</p>
+            </div>
+            <div className="quizare-creator-overview-grid">
+              <div className="quizare-creator-metric">
+                <span className="type-meta">Total challenges</span>
+                <strong className="font-display text-xl tabular-nums">{myQuizzes.length}</strong>
+              </div>
+              <div className="quizare-creator-metric">
+                <span className="type-meta">In preparation</span>
+                <strong className="font-display text-xl tabular-nums">{myQuizzes.filter((quiz) => ['DRAFT', 'CHANGES_REQUESTED'].includes(String(quiz.status))).length}</strong>
+              </div>
+              <div className="quizare-creator-metric">
+                <span className="type-meta">Under review</span>
+                <strong className="font-display text-xl tabular-nums">{myQuizzes.filter((quiz) => ['SUBMITTED_FOR_REVIEW', 'REVIEW_IN_PROGRESS'].includes(String(quiz.status))).length}</strong>
+              </div>
+              <div className="quizare-creator-metric">
+                <span className="type-meta">Published / scheduled</span>
+                <strong className="font-display text-xl tabular-nums">{myQuizzes.filter((quiz) => ['APPROVED', 'PUBLISHED', 'REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'LIVE'].includes(String(quiz.status))).length}</strong>
+              </div>
+            </div>
+          </section>
+        )}
+
         {tab === 'store' ? (
           <QuestionBankPanel categories={categories} isModerator={currentUser.roles.some((role) => role === 'MODERATOR' || role === 'ADMIN')} onImport={importBankQuestion} onAddMasterQuestions={addMasterQuestions} masterSelectedCount={questions.filter((item) => item.sourceMasterQuestionId).length} remainingCapacity={200 - questions.length} showToast={showToast} />
         ) : tab === 'pipeline' ? (
