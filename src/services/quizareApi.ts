@@ -859,11 +859,6 @@ export async function fetchCategoryProposals(params: { q?: string; status?: stri
 export async function decideCategoryProposal(id: string, decision: "APPROVED" | "REJECTED", note = ""): Promise<void> {
   await apiRequest(`/v1/admin/categories/proposals/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ decision, note }) });
 }
-export async function fetchAdminAuditHistory(): Promise<AuditLogEntry[]> {
-  const result = await apiRequest<{ entries: AuditLogEntry[] }>("/v1/admin/audit");
-  return result.entries;
-}
-
 export async function submitCategoryProposal(input: { name: string; description: string; tags?: string[] }): Promise<ApiCategoryProposal> {
   const result = await apiRequest<{ proposal: ApiCategoryProposal }>("/v1/admin/categories/proposals", {
     method: "POST", body: JSON.stringify(input),
