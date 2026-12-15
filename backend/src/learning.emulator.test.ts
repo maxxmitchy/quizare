@@ -194,6 +194,11 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   assert.equal(reloaded.body.lessons[1].progress, "in_progress");
   assert.equal(reloaded.body.lessons[1].currentSlideIndex, 1);
 
+  const resume = await request(app).get("/v1/learn/dashboard").set(auth(owner));
+  assert.equal(resume.status, 200);
+  assert.equal(resume.body.lesson.id, "research-buyer-demand");
+  assert.equal(resume.body.lesson.currentSlideIndex, 1);
+
   const stored = await adminDb.collection(progressCollection).doc(`${owner.uid}_find-a-real-problem`).get();
   assert.equal(stored.data()?.uid, owner.uid);
   assert.equal(stored.data()?.lessonId, "find-a-real-problem");
