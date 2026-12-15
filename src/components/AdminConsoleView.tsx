@@ -27,9 +27,15 @@ export const AdminConsoleView: React.FC = () => {
   const isReviewer = isFirebaseAuthenticated && (currentUser?.roles.includes('REVIEWER') ?? false) && !isModerator && !isAdmin;
   const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage' | 'reward-payouts' | 'reward-refunds' | 'reward-operations' | 'reward-reconciliation' | 'campaign-oversight' | 'disputes' | 'obligations' | 'learn-studio'>(isReviewer ? 'master-questions' : 'users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
+  const [memberSearch, setMemberSearch] = useState('');
+  const [memberNextCursor, setMemberNextCursor] = useState<string | null>(null);
   const [proposals, setProposals] = useState<ApiCategoryProposal[]>([]);
   const [audit, setAudit] = useState<AuditLogEntry[]>([]);
   const [transactions, setTransactions] = useState<ApiAdminTransaction[]>([]);
+  const [transactionSearch, setTransactionSearch] = useState('');
+  const [transactionStatus, setTransactionStatus] = useState('');
+  const [transactionProvider, setTransactionProvider] = useState('');
+  const [transactionNextCursor, setTransactionNextCursor] = useState<string | null>(null);
   const [rewardPayouts, setRewardPayouts] = useState<ApiRewardPayoutQueueItem[]>([]);
   const [rewardRefunds, setRewardRefunds] = useState<ApiRewardRefundQueueItem[]>([]);
   const [rewardReconciliation, setRewardReconciliation] = useState<ApiRewardReconciliationPage | null>(null);
@@ -84,8 +90,8 @@ export const AdminConsoleView: React.FC = () => {
         return;
       }
       const [nextMembers, nextProposals, nextAudit, nextTransactions, nextRulesets, progressionStatus, nextRewardPayouts, nextRewardRefunds, nextRewardReconciliation, nextCampaignOversight, nextDisputes, nextObligations] = await Promise.all([fetchAdminUsers(), fetchCategoryProposals(), fetchAdminAuditHistoryPage(), fetchAdminTransactions(), fetchProgressionRulesets(), fetchProgressionAdminStatus(), fetchAdminRewardPayouts(), fetchAdminRewardRefunds(), fetchAdminRewardReconciliation(), fetchAdminCampaignOversight(), fetchAdminRewardDisputes(), fetchAdminRewardObligations()]);
-      setMembers(nextMembers); setProposals(nextProposals); setAudit(nextAudit.entries); setAuditNextCursor(nextAudit.nextCursor);
-      setTransactions(nextTransactions); setRulesets(nextRulesets); setRewardPayouts(nextRewardPayouts); setRewardRefunds(nextRewardRefunds); setRewardReconciliation(nextRewardReconciliation); setCampaignOversight(nextCampaignOversight); setDisputes(nextDisputes.disputes); setDisputeNextCursor(nextDisputes.nextCursor); setObligations(nextObligations.rows); setObligationNextCursor(nextObligations.nextCursor);
+      setMembers(nextMembers.users); setMemberNextCursor(nextMembers.nextCursor); setProposals(nextProposals); setAudit(nextAudit.entries); setAuditNextCursor(nextAudit.nextCursor);
+      setTransactions(nextTransactions.transactions); setTransactionNextCursor(nextTransactions.nextCursor); setRulesets(nextRulesets); setRewardPayouts(nextRewardPayouts); setRewardRefunds(nextRewardRefunds); setRewardReconciliation(nextRewardReconciliation); setCampaignOversight(nextCampaignOversight); setDisputes(nextDisputes.disputes); setDisputeNextCursor(nextDisputes.nextCursor); setObligations(nextObligations.rows); setObligationNextCursor(nextObligations.nextCursor);
       setProgressionEnabled(progressionStatus.enabled); setProgressionActiveRulesetId(progressionStatus.activeRulesetId);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load trusted administration data.');
@@ -115,6 +121,49 @@ export const AdminConsoleView: React.FC = () => {
       </main>
     );
   }
+
+  const searchMembers = async () => {
+    setBusy(true); setError('');
+    try {
+      const page = await fetchAdminUsers({ q: memberSearch.trim() });
+      setMembers(page.users); setMemberNextCursor(page.nextCursor);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to search the member directory.'); }
+    finally { setBusy(false); }
+  };
+
+  const loadMoreMembers = async () => {
+    if (!memberNextCursor) return;
+    setBusy(true); setError('');
+    try {
+      const page = await fetchAdminUsers({ q: memberSearch.trim(), cursor: memberNextCursor });
+      setMembers((previous) => [...previous, ...page.users]); setMemberNextCursor(page.nextCursor);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load more members.'); }
+    finally { setBusy(false); }
+  };
+
+  const searchTransactions = async () => {
+    setBusy(true); setError('');
+    try {
+      const page = await fetchAdminTransactions({
+        q: transactionSearch.trim(), status: transactionStatus.trim(), provider: transactionProvider.trim(),
+      });
+      setTransactions(page.transactions); setTransactionNextCursor(page.nextCursor);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to search transactions.'); }
+    finally { setBusy(false); }
+  };
+
+  const loadMoreTransactions = async () => {
+    if (!transactionNextCursor) return;
+    setBusy(true); setError('');
+    try {
+      const page = await fetchAdminTransactions({
+        q: transactionSearch.trim(), status: transactionStatus.trim(), provider: transactionProvider.trim(),
+        cursor: transactionNextCursor,
+      });
+      setTransactions((previous) => [...previous, ...page.transactions]); setTransactionNextCursor(page.nextCursor);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to load more transactions.'); }
+    finally { setBusy(false); }
+  };
 
   const changeRole = async (member: ApiAdminUser, role: ManagedRole) => {
     if (!MANAGED_ROLES.includes(role)) return;
@@ -413,11 +462,16 @@ export const AdminConsoleView: React.FC = () => {
 
       {tab === 'users' && <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
         <div className="flex items-center gap-2 border-b border-neutral-200 px-5 py-4 text-sm font-semibold dark:border-neutral-800"><Users className="h-4 w-4" /> Member access and role assignments</div>
+        <div className="flex flex-col gap-2 border-b border-neutral-100 p-4 dark:border-neutral-800 sm:flex-row">
+          <input value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void searchMembers(); }} placeholder="Search name, handle, email or member ID" className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700" />
+          <button type="button" disabled={busy} onClick={() => void searchMembers()} className="rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Search members</button>
+        </div>
         {members.map((member) => <article key={member.uid} className="flex flex-col gap-3 border-b border-neutral-100 p-4 text-xs last:border-0 dark:border-neutral-800 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0"><p className="font-semibold text-neutral-950 dark:text-white">{member.displayName} <span className="font-normal text-neutral-500">@{member.handle}</span></p><p className="break-all text-neutral-500">{member.email || member.uid}</p><p className="mt-1 text-neutral-400">{member.emailVerified ? 'Email verified' : 'Email unverified'} · {member.disabled || member.suspended ? 'Suspended' : 'Active'}</p></div>
           <div className="flex flex-wrap items-center gap-1.5"><span className="rounded border border-neutral-200 px-2 py-1 text-[11px] text-neutral-500 dark:border-neutral-700">PARTICIPANT</span>{MANAGED_ROLES.map((role) => <button key={role} type="button" onClick={() => void changeRole(member, role)} className={`rounded border px-2 py-1 text-[11px] font-medium ${member.roles.includes(role) ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-950/40 dark:text-blue-300' : 'border-neutral-200 text-neutral-500 dark:border-neutral-700'}`}>{role}</button>)}<button type="button" onClick={() => void changeSuspension(member)} className={`rounded border px-2.5 py-1 text-[11px] font-medium ${member.suspended ? 'border-emerald-300 text-emerald-700' : 'border-red-300 text-red-700 dark:border-red-900 dark:text-red-400'}`}>{member.suspended ? 'Reinstate' : 'Suspend'}</button></div>
         </article>)}
-        {!members.length && <p className="p-5 text-xs text-neutral-500">No member records were returned.</p>}
+        {!members.length && <p className="p-5 text-xs text-neutral-500">No member records matched this search.</p>}
+        {memberNextCursor && <div className="flex justify-end border-t border-neutral-100 p-3 dark:border-neutral-800"><button type="button" disabled={busy} onClick={() => void loadMoreMembers()} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">{busy ? 'Loading…' : 'Load more members'}</button></div>}
       </section>}
 
       {tab === 'categories' && <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[#111318]">
@@ -590,7 +644,15 @@ export const AdminConsoleView: React.FC = () => {
           {!rewardRefunds.length && <p className="p-5 text-xs text-neutral-500">No expired Reward Challenges currently require refund action.</p>}
         </div>
       </section>}
-      {tab === 'transactions' && <section className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{transactions.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-mono font-semibold">{item.reference}</p><p className="text-neutral-500">{item.provider} · {item.status} · {item.quizId || 'Unassigned challenge'}</p></div><div className="text-right"><p className="font-semibold">{formatMinorCurrency(item.amountMinor, item.currency)}</p><p className="text-neutral-500">User {item.userId || 'Unknown'}</p></div></article>)}{!transactions.length && <p className="p-5 text-neutral-500">No trusted transaction records have been recorded yet. Payment settlement remains disabled.</p>}</section>}
+      {tab === 'transactions' && <section className="space-y-3">
+        <div className="grid gap-2 rounded-xl border border-neutral-200 bg-white p-4 sm:grid-cols-2 dark:border-neutral-800 dark:bg-[#111318]">
+          <input value={transactionSearch} onChange={(event) => setTransactionSearch(event.target.value)} placeholder="Search reference, member ID or challenge ID" className="rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700" />
+          <div className="flex gap-2"><input value={transactionStatus} onChange={(event) => setTransactionStatus(event.target.value)} placeholder="Exact status" className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700" /><input value={transactionProvider} onChange={(event) => setTransactionProvider(event.target.value)} placeholder="Provider" className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-transparent px-3 py-2 text-xs dark:border-neutral-700" /></div>
+          <div className="sm:col-span-2 flex justify-end"><button type="button" disabled={busy} onClick={() => void searchTransactions()} className="rounded-lg bg-[#172D29] px-4 py-2 text-xs font-semibold text-white disabled:opacity-40 dark:bg-[#F3B76B] dark:text-[#172D29]">Search transactions</button></div>
+        </div>
+        <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white text-xs dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#111318]">{transactions.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="font-mono font-semibold">{item.reference}</p><p className="text-neutral-500">{item.provider} · {item.status} · {item.quizId || 'Unassigned challenge'}</p></div><div className="text-right"><p className="font-semibold">{formatMinorCurrency(item.amountMinor, item.currency)}</p><p className="text-neutral-500">User {item.userId || 'Unknown'}</p></div></article>)}{!transactions.length && <p className="p-5 text-neutral-500">No trusted transaction records matched this search. Payment settlement remains disabled.</p>}</div>
+        {transactionNextCursor && <div className="flex justify-end"><button type="button" disabled={busy} onClick={() => void loadMoreTransactions()} className="rounded-lg border border-neutral-300 px-3 py-2 text-xs font-semibold dark:border-neutral-700">{busy ? 'Loading…' : 'Load more transactions'}</button></div>}
+      </section>}
 
       {tab === 'progression' && isAdmin && <section className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318]">
