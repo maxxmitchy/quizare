@@ -8,6 +8,7 @@ import {
   normalizeCreatedItems,
   normalizeResultsForUser,
   runIndexedQueryWithFallback,
+  readInBatches,
 } from "./firestore-queries.js";
 
 describe("Firestore index resilience helpers", () => {
@@ -180,5 +181,26 @@ describe("large fallback result sets", () => {
       (error: unknown) => typeof error === "object" && error !== null
         && "code" in error && (error as { code?: unknown }).code === "FINANCIAL_INDEX_REQUIRED",
     );
+  });
+});
+
+
+describe("bounded Firestore document reads", () => {
+  it("chunks references, preserves order and skips empty reads", async () => {
+    const batches: number[][] = [];
+    const values = Array.from({ length: 7 }, (_, index) => index);
+    const result = await readInBatches(values, async (batch) => {
+      batches.push([...batch]);
+      return batch.map((value) => value * 10);
+    }, 3);
+
+    assert.deepEqual(batches, [[0, 1, 2], [3, 4, 5], [6]]);
+    assert.deepEqual(result, [0, 10, 20, 30, 40, 50, 60]);
+    let emptyReadCalled = false;
+    assert.deepEqual(await readInBatches([], async () => {
+      emptyReadCalled = true;
+      return [];
+    }), []);
+    assert.equal(emptyReadCalled, false);
   });
 });
