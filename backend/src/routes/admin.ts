@@ -98,6 +98,8 @@ adminRouter.patch("/users/:uid/roles", async (req, res, next) => {
     if (!Array.isArray(req.body?.roles) || req.body.roles.some((role: unknown) => !roles.includes(role as ManagedRole))) {
       return fail(res, 400, "INVALID_ROLES", "Roles must contain only REVIEWER, MODERATOR or ADMIN.");
     }
+    const reason = clean(req.body?.reason, 500);
+    if (reason.length < 8) return fail(res, 400, "ROLE_CHANGE_REASON_REQUIRED", "Provide an explanation of at least eight characters for every privileged role change.");
     const nextRoles = [...new Set(req.body.roles as ManagedRole[])];
     const target = await adminAuth.getUser(uid);
     const currentClaims = target.customClaims ?? {};
@@ -118,7 +120,7 @@ adminRouter.patch("/users/:uid/roles", async (req, res, next) => {
     batch.set(assignmentRef, {
       uid, roles: nextRoles, updatedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
     });
-    batch.create(adminDb.collection("audit_logs").doc(), audit(actor, "USER_ROLES_UPDATED", uid, `Updated privileged roles for ${uid}: ${nextRoles.join(", ") || "none"}.`));
+    batch.create(adminDb.collection("audit_logs").doc(), audit(actor, "USER_ROLES_UPDATED", uid, `Updated privileged roles for ${uid}: ${nextRoles.join(", ") || "none"}. Reason: ${reason}`));
     try {
       await adminAuth.setCustomUserClaims(uid, nextClaims);
       await adminAuth.revokeRefreshTokens(uid);
