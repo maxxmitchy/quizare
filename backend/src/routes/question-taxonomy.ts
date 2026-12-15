@@ -1,5 +1,4 @@
 import { Router, type Request } from "express";
-import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
@@ -27,7 +26,7 @@ function requireAdministrator(actor: Actor, res: import("express").Response): bo
 function toNodePayload(body: unknown): Omit<QuestionTaxonomyNode, "createdAtMs" | "updatedAtMs"> | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const data = body as Record<string, unknown>;
-  const allowed = ["id", "name", "slug", "level", "parentId", "description", "active", "sortOrder"];
+  const allowed = ["id", "name", "slug", "level", "parentId", "description", "active", "sortOrder", "reason"];
   if (Object.keys(data).some((key) => !allowed.includes(key))) return null;
   if (typeof data.id !== "string" || typeof data.name !== "string" || typeof data.slug !== "string" ||
       !["SUBJECT", "TOPIC", "SUBTOPIC"].includes(String(data.level)) ||
@@ -45,17 +44,6 @@ function toNodePayload(body: unknown): Omit<QuestionTaxonomyNode, "createdAtMs" 
     active: data.active === undefined ? true : data.active as boolean,
     sortOrder: data.sortOrder === undefined ? 0 : data.sortOrder as number,
   };
-}
-
-async function writeAudit(actor: Actor, action: string, targetId: string, summary: string) {
-  await adminDb.collection("audit_logs").add({
-    actorId: actor.uid,
-    actorName: clean(actor.name || actor.email?.split("@")[0] || "QUIZARE administrator", 80),
-    action,
-    targetId,
-    summary,
-    createdAt: FieldValue.serverTimestamp(),
-  });
 }
 
 function handleStoreError(error: unknown, res: import("express").Response) {
@@ -89,11 +77,12 @@ questionTaxonomyRouter.post("/", async (req, res, next) => {
   try {
     const actor = req.firebaseUser!;
     if (!requireAdministrator(actor, res)) return;
+    const reason = clean(req.body?.reason, 500);
+    if (reason.length < 8) return fail(res, 400, "TAXONOMY_REASON_REQUIRED", "Provide a governance reason of at least eight characters.");
     const node = toNodePayload(req.body);
     if (!node) return fail(res, 400, "INVALID_TAXONOMY_PAYLOAD", "Provide only supported taxonomy fields with valid types.");
-    const created = await store.createNode({ node, actorId: actor.uid });
-    await writeAudit(actor, "QUESTION_TAXONOMY_CREATED", created.id, `Created ${created.level.toLowerCase()} taxonomy node “${created.name}”.`);
-    return res.status(201).json({ node: created });
+    const created = await store.createNode({ node, actorId: actor.uid, reason });
+    return res.status(201).json({ node: created, alreadyApplied: false });
   } catch (error) {
     if (handleStoreError(error, res)) return;
     next(error);
@@ -107,18 +96,22 @@ questionTaxonomyRouter.patch("/:nodeId", async (req, res, next) => {
     if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
       return fail(res, 400, "INVALID_TAXONOMY_UPDATE", "Provide supported taxonomy metadata changes.");
     }
-    const changes = req.body as Record<string, unknown>;
+    const body = req.body as Record<string, unknown>;
+    const reason = clean(body.reason, 500);
+    if (reason.length < 8) return fail(res, 400, "TAXONOMY_REASON_REQUIRED", "Provide a governance reason of at least eight characters.");
+    const changes = { ...body };
+    delete changes.reason;
     const allowed = ["name", "description", "sortOrder", "active"];
     if (Object.keys(changes).length === 0 || Object.keys(changes).some((key) => !allowed.includes(key))) {
       return fail(res, 400, "INVALID_TAXONOMY_UPDATE", "Only name, description, sortOrder and active may be changed; stable identity and hierarchy are immutable.");
     }
-    const updated = await store.updateNode({
+    const result = await store.updateNode({
       id: clean(req.params.nodeId, 80),
       actorId: actor.uid,
+      reason,
       changes: changes as { name?: string; description?: string; sortOrder?: number; active?: boolean },
     });
-    await writeAudit(actor, "QUESTION_TAXONOMY_UPDATED", updated.id, `Updated taxonomy node “${updated.name}”.`);
-    return res.json({ node: updated });
+    return res.json({ node: result.node, alreadyApplied: result.alreadyApplied });
   } catch (error) {
     if (handleStoreError(error, res)) return;
     next(error);
