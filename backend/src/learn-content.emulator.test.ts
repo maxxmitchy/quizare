@@ -187,7 +187,7 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   assert.equal(archivedCourse.body.content.status, "ARCHIVED");
 
   const archivedSource = await request(app).post("/v1/admin/learn/lessons/" + sourceId + "/archive")
-    .set(headers(owner)).send({ expectedVersion: 2 });
+    .set(headers(owner)).send({ expectedVersion: 3 });
   assert.equal(archivedSource.status, 200);
   const archivedDestination = await request(app).post("/v1/admin/learn/lessons/" + destinationId + "/archive")
     .set(headers(owner)).send({ expectedVersion: 2 });
