@@ -129,3 +129,21 @@ export function requireCompleteFinancialFallback<T>(items: T[], maxItems: number
   }
   return items;
 }
+
+/**
+ * Reads document references in bounded batches while preserving input order.
+ * Firestore getAll accepts multiple references per RPC; chunking prevents an
+ * unbounded fan-out when a record contains a large question set.
+ */
+export async function readInBatches<TItem, TResult>(
+  items: readonly TItem[],
+  readBatch: (batch: readonly TItem[]) => Promise<readonly TResult[]>,
+  batchSize = 100,
+): Promise<TResult[]> {
+  const size = Math.max(1, Math.floor(batchSize));
+  const results: TResult[] = [];
+  for (let offset = 0; offset < items.length; offset += size) {
+    results.push(...await readBatch(items.slice(offset, offset + size)));
+  }
+  return results;
+}
