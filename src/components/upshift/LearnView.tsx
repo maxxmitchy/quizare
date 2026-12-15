@@ -29,6 +29,7 @@ import {
   fetchLearningPracticeSummary,
   completeLearningLesson,
   fetchLearningCatalog,
+  fetchLatestLearningResume,
   fetchLearningCourse,
   fetchLearningLesson,
   saveLearningLessonSlide,
@@ -72,6 +73,7 @@ const progressForModules = (modules: LearningCourseModule[]) => {
 export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; topicIds?: string[]; title?: string; description?: string; embedded?: boolean; initialLessonId?: string; standalone?: boolean }> = ({ courseIds, lessonIds = [], topicIds = [], title, description, embedded = false, initialLessonId, standalone = false }) => {
   const { currentUser, authReady, setAuthModalOpen } = useQuizare();
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
+  const [latestResumeLesson, setLatestResumeLesson] = useState<LearningLesson | null>(null);
   const [taxonomy, setTaxonomy] = useState<LearningTaxonomyNode[]>([]);
   const [practiceSession, setPracticeSession] = useState<LearningPracticeSession | null>(null);
   const [practiceSummary, setPracticeSummary] = useState<LearningPracticeSummary | null>(null);
@@ -151,8 +153,14 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   }, [currentUser, loadCatalog]);
 
   useEffect(() => {
-    if (currentUser) void Promise.all([fetchLearningPracticeSummary(), fetchLearningMistakes()]).then(([summary, mistakes]) => { setPracticeSummary(summary); setSavedMistakes(mistakes); }).catch(() => {});
-    else { setPracticeSummary(null); setSavedMistakes([]); }
+    if (currentUser) {
+      void Promise.all([fetchLearningPracticeSummary(), fetchLearningMistakes()])
+        .then(([summary, mistakes]) => { setPracticeSummary(summary); setSavedMistakes(mistakes); })
+        .catch(() => {});
+      void fetchLatestLearningResume().then(setLatestResumeLesson).catch(() => setLatestResumeLesson(null));
+    } else {
+      setPracticeSummary(null); setSavedMistakes([]); setLatestResumeLesson(null);
+    }
   }, [currentUser]);
 
   useEffect(() => {
@@ -591,6 +599,32 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             <h1 className="mt-2 text-[13px] font-semibold leading-[1.3] tracking-tight text-[var(--quizare-brand-ink)] dark:text-white sm:text-2xl">{title ?? "Prepare with purpose."}</h1>
             <p className="mt-1.5 max-w-2xl text-[10px] leading-[1.55] text-neutral-600 dark:text-neutral-400 sm:text-sm sm:leading-6">{description ?? "Follow the challenge syllabus, study its lessons and build confidence before competition day."}</p>
           </header>
+          {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (() => {
+            const totalLessons = catalog?.summary.totalLessons ?? 0;
+            const completedLessons = Math.min(totalLessons, catalog?.summary.completedLessons ?? 0);
+            const completion = totalLessons ? Math.round(completedLessons / totalLessons * 100) : 0;
+            const firstCourse = visibleCourses[0];
+            const continueLabel = latestResumeLesson ? "Continue your lesson" : firstCourse ? "Explore your learning path" : "Explore lessons";
+            return (
+              <section className="mt-5 overflow-hidden rounded-2xl bg-[var(--quizare-brand-ink)] p-5 text-white sm:mt-6 sm:grid sm:grid-cols-[1.2fr_.8fr] sm:items-center sm:gap-6 sm:p-7" aria-label="Learning overview">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--quizare-accent-ink)]">YOUR LEARNING SPACE</p>
+                  <h2 className="mt-2 text-xl font-bold leading-tight tracking-tight sm:text-2xl">{title ?? "Get ready to compete."}</h2>
+                  <p className="mt-2 max-w-xl text-xs leading-6 text-white/75 sm:text-sm">{description ?? "Build your understanding topic by topic, practise what you learn and prepare with confidence."}</p>
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <button type="button" disabled={courseLoading} onClick={() => latestResumeLesson ? void openStandaloneLesson(latestResumeLesson.id) : firstCourse ? void openCourse(firstCourse.id) : individualLessons[0] ? void openStandaloneLesson(individualLessons[0].id) : undefined} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-[var(--quizare-brand-ink)] disabled:opacity-60">{continueLabel}<ArrowRight className="h-4 w-4"/></button>
+                    <button type="button" onClick={() => { const topic = taxonomy.find((node) => node.level === "TOPIC" && (topicIds.length ? topicIds.includes(node.id) : visibleCourses.some((course) => course.topicIds.includes(node.id))); if (topic) void beginPractice(topic.id, "PRACTICE"); }} disabled={practiceBusy || !taxonomy.some((node) => node.level === "TOPIC")} className="inline-flex min-h-11 items-center rounded-xl border border-white/25 px-4 text-xs font-semibold text-white disabled:opacity-50">Try practice</button>
+                  </div>
+                </div>
+                <div className="mt-6 flex items-center justify-start gap-4 sm:mt-0 sm:justify-center">
+                  <div className="grid h-28 w-28 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(var(--quizare-accent-ink) ${completion * 3.6}deg, rgba(255,255,255,.18) 0deg)` }}>
+                    <div className="grid h-[88px] w-[88px] place-items-center rounded-full bg-[var(--quizare-brand-ink)] text-center"><strong className="block text-2xl tabular-nums">{completion}%</strong><span className="text-[9px] text-white/70">completed</span></div>
+                  </div>
+                  <p className="max-w-32 text-[11px] leading-5 text-white/75">{completion === 100 ? "You've completed this learning pathway. Revisit lessons or keep practising." : "Every lesson completed builds your preparation. Keep moving forward."}</p>
+                </div>
+              </section>
+            );
+          })()}
           {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (
             <section aria-label="Your preparation progress" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:mt-6 sm:gap-4 sm:p-4">
               <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Lessons</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{catalog?.summary.totalLessons ?? 0}</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">in this pathway</p></div>
