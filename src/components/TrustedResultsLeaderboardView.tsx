@@ -253,9 +253,17 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
         <>
           {isModerator && workspace && effectiveStatus !== "RESULTS_FINALIZED" && (
             <section className="space-y-4 rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] sm:space-y-5 sm:p-7">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Moderator workspace</p><h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Result verification</h2><p className="mt-1 text-xs text-neutral-500">{workspace.results.length} of {workspace.totalResultsCount} results loaded · {workspace.registrationsCount} registered · {workspace.activeAttemptsCount} active attempts</p></div>
-                <span className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">{unresolvedCount} awaiting review</span>
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Moderator workspace</p><h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Result verification</h2><p className="mt-1 text-xs text-neutral-500">Review submitted attempts, resolve exceptions and publish only after every required check is complete.</p></div>
+                  <span className="rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 dark:border-neutral-700 dark:text-neutral-300">{workspace.results.length} of {workspace.totalResultsCount} results loaded</span>
+                </div>
+                <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="rounded-xl bg-neutral-50 px-3 py-3 dark:bg-neutral-900/70"><dt className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Awaiting review</dt><dd className="mt-1 font-display text-xl font-bold tabular-nums text-neutral-950 dark:text-white">{unresolvedCount}</dd></div>
+                  <div className="rounded-xl bg-neutral-50 px-3 py-3 dark:bg-neutral-900/70"><dt className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Registered</dt><dd className="mt-1 font-display text-xl font-bold tabular-nums text-neutral-950 dark:text-white">{workspace.registrationsCount.toLocaleString()}</dd></div>
+                  <div className="rounded-xl bg-neutral-50 px-3 py-3 dark:bg-neutral-900/70"><dt className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Active attempts</dt><dd className="mt-1 font-display text-xl font-bold tabular-nums text-neutral-950 dark:text-white">{workspace.activeAttemptsCount.toLocaleString()}</dd></div>
+                  <div className="rounded-xl bg-neutral-50 px-3 py-3 dark:bg-neutral-900/70"><dt className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">FairPlay unresolved</dt><dd className="mt-1 font-display text-xl font-bold tabular-nums text-neutral-950 dark:text-white">{workspace.unresolvedFairPlayCasesCount.toLocaleString()}</dd></div>
+                </dl>
               </div>
               {effectiveStatus === "LIVE" && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/20">
