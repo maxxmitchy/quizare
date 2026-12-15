@@ -146,7 +146,7 @@ export const DashboardView: React.FC = () => {
       {nextQuiz && (
         <section className="flex flex-col gap-4 rounded-2xl ui-accent-panel border p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="space-y-1">
-            <p className="type-eyebrow text-[#9A672B] dark:ui-brand-accent">
+            <p className="type-eyebrow ui-brand-accent">
               {registeredQuizzes.some((r) => r.id === nextQuiz.id)
                 ? 'Next Registered Challenge'
                 : 'Suggested Next Step'}
@@ -175,12 +175,12 @@ export const DashboardView: React.FC = () => {
         <section className="ui-card rounded-2xl px-4 py-3 sm:px-5">
           {progressionLoading ? <p className="text-xs text-neutral-500">Loading progress…</p> : progressionError ? <p role="status" className="text-xs text-[var(--color-warning)]">Progress temporarily unavailable.</p> : progression?.enabled ? (
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <div><span className="text-[11px] uppercase tracking-wider text-neutral-500">Level</span><strong className="ml-2 text-sm text-[#172D29] dark:ui-brand-accent">{progression.level ? String(progression.level.level) + ' · ' + progression.level.title : '—'}</strong></div>
+              <div><span className="text-[11px] uppercase tracking-wider text-neutral-500">Level</span><strong className="ml-2 text-sm ui-brand-accent">{progression.level ? String(progression.level.level) + ' · ' + progression.level.title : '—'}</strong></div>
               <div><span className="text-[11px] uppercase tracking-wider text-neutral-500">Points</span><strong className="ml-2 font-display text-lg tabular-nums ui-text">{progression.totalPoints.toLocaleString()}</strong></div>
               <div className="min-w-[130px] flex-1"><div className="mb-1 flex justify-between text-[11px] ui-text-subtle"><span>Next level</span><span>{progression.level?.pointsToNextLevel?.toLocaleString() ?? '—'} to go</span></div><div className="h-1.5 overflow-hidden rounded-full ui-progress-track"><div className="h-full rounded-full ui-progress-accent" style={{ width: (progression.level?.progressPercent ?? 0) + '%' }} /></div></div>
               {milestoneProgress.some((item) => !item.earned) && (() => { const next = [...milestoneProgress].filter((item) => !item.earned).sort((a, b) => b.progressPercent - a.progressPercent)[0]; return next ? <div className="min-w-[145px]"><div className="mb-1 flex justify-between gap-2 text-[11px] ui-text-subtle"><span className="truncate">{next.title}</span><span>{next.progressPercent}%</span></div><div className="h-1.5 overflow-hidden rounded-full ui-progress-track"><div className="h-full rounded-full bg-emerald-500" style={{ width: next.progressPercent + '%' }} /></div></div> : null; })()}
               {progression.ledger[0] && <div className="text-[11px] text-neutral-500"><span className="block uppercase tracking-wider">Latest points</span><strong className={Number(progression.ledger[0].pointsDelta) >= 0 ? "text-[var(--color-success)]" : "text-red-600"}>{Number(progression.ledger[0].pointsDelta) > 0 ? "+" : ""}{Number(progression.ledger[0].pointsDelta).toLocaleString()} pts</strong></div>}
-              <button type="button" onClick={() => navigate('profile')} className="text-[11px] font-semibold text-[#8A592A] hover:underline dark:ui-brand-accent">Participation record <ArrowRight className="ml-1 inline h-3 w-3" /></button>
+              <button type="button" onClick={() => navigate('profile')} className="text-[11px] font-semibold ui-brand-accent hover:underline">Participation record <ArrowRight className="ml-1 inline h-3 w-3" /></button>
             </div>
           ) : <div className="space-y-1.5"><p className="text-xs font-semibold text-neutral-700 dark:text-neutral-200">Points and levels are not enabled in this environment.</p><p className="max-w-2xl text-xs leading-5 ui-text-muted">No progression awards are being issued here yet. You can still take part in challenges and keep your verified participation history; this setting does not affect challenge results.</p></div>}
         </section>
