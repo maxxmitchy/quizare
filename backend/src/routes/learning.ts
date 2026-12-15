@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { DocumentSnapshot } from "firebase-admin/firestore";
 import { optionalAuth, requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { LEARNING_PATH_VERSION, getLearningLesson, UPSHIFT_LESSONS, type LearningLessonWithProgress } from "../domain/learning.js";
@@ -214,7 +215,7 @@ async function getDynamicProgressMap(uid: string | undefined, lessonIds: readonl
   return result;
 }
 
-function projectDynamicLessonSnapshot(snapshot: FirebaseFirestore.DocumentSnapshot, progress: ReturnType<typeof defaultDynamicProgress>) {
+function projectDynamicLessonSnapshot(snapshot: DocumentSnapshot, progress: ReturnType<typeof defaultDynamicProgress>) {
   if (!snapshot.exists || snapshot.data()?.status !== "PUBLISHED") return null;
   const data = snapshot.data()!;
   return {
@@ -264,7 +265,7 @@ learningRouter.get("/catalog", async (req, res, next) => {
     const dynamicLessonIds = new Set(dynamicLessonDocs.filter((doc) => doc.exists).map((doc) => doc.id));
     const publishedLessonDocs = dynamicLessonDocs.filter((doc) => doc.exists && doc.data()?.status === "PUBLISHED");
     const archivedLessonIds = dynamicLessonDocs.filter((doc) => doc.exists && doc.data()?.status === "ARCHIVED").map((doc) => doc.id);
-    const slideCounts = new Map<string, number>(publishedLessonDocs.map((doc) => [doc.id, Array.isArray(doc.data()?.slides) ? doc.data()!.slides.length : 0]));
+    const slideCounts = new Map<string, number>(publishedLessonDocs.map((doc): [string, number] => [doc.id, Array.isArray(doc.data()?.slides) ? doc.data()!.slides.length : 0]));
     const progressIds = [...new Set([...linkedLessonIds].filter((id) => dynamicLessonIds.has(id)).concat(publishedLessonDocs.filter((doc) => standaloneRequestedIds.includes(doc.id)).map((doc) => doc.id)))];
     const progressByLessonId = await getDynamicProgressMap(uid, progressIds, slideCounts);
 
@@ -298,7 +299,6 @@ learningRouter.get("/catalog", async (req, res, next) => {
       .map((doc) => projectDynamicLessonSnapshot(doc, progressByLessonId.get(doc.id) ?? defaultDynamicProgress()))
       .filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson));
     const courses = [...legacyCourses.filter((course) => !dynamicCourseIds.has(course.id)), ...dynamicCourses];
-    const dynamicStandaloneIds = new Set(standaloneLessons.map((lesson) => lesson.id));
     const catalogLessons = [
       ...lessons.filter((lesson) => !dynamicLessonIds.has(lesson.id)),
       ...standaloneLessons,
