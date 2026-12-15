@@ -42,8 +42,10 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
     if (await existingSignOut.isVisible()) {
       await existingSignOut.click();
       await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeVisible();
+      await page.getByRole('button', { name: 'Open navigation menu' }).click();
     }
-    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    // If no user is signed in, the menu is already open from the first click.
+    // Do not click the now-hidden "Open" control a second time.
     await page.getByRole('navigation', { name: 'Mobile navigation' })
       .getByRole('button', { name: 'Sign in / Register' }).click();
   } else {
@@ -299,7 +301,8 @@ test('creator and reviewer complete publishing while platform moderation remains
     await expect.poll(async () => (await db.collection('master_questions').doc(masterQuestionId).get()).data()?.reviewState)
       .toBe('APPROVED');
     const masterPublished = await request.post(`/v1/master-questions/${masterQuestionId}/publish`, {
-      headers: { Authorization: `Bearer ${masterAdminToken}` }, data: { expectedVersion: 1 },
+      headers: { Authorization: `Bearer ${masterAdminToken}` },
+      data: { expectedVersion: 1, reason: 'Publish independently reviewed canonical question.' },
     });
     expect(masterPublished.status(), await masterPublished.text()).toBe(200);
     const masterSearch = await request.get('/v1/master-questions/search', {
