@@ -776,3 +776,56 @@
     box-shadow: var(--shadow-card);
   }
 }
+
+
+/* Member dashboard: make the overview scannable before the detailed activity feeds. */
+@layer components {
+  .quizare-dashboard-overview {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .75rem;
+  }
+  .quizare-dashboard-stat {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: .3rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    padding: .875rem 1rem;
+    box-shadow: var(--shadow-card);
+  }
+  .quizare-dashboard-stat .type-meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .quizare-dashboard-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(18rem, .85fr);
+    align-items: start;
+    gap: 1rem;
+  }
+  .quizare-dashboard-panel {
+    min-width: 0;
+    height: 100%;
+  }
+  @media (max-width: 767px) {
+    .quizare-dashboard-columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 479px) {
+    .quizare-dashboard-overview {
+      gap: .5rem;
+    }
+    .quizare-dashboard-stat {
+      padding: .75rem .625rem;
+    }
+    .quizare-dashboard-stat .type-meta {
+      white-space: normal;
+      line-height: 1.3;
+    }
+  }
+}
