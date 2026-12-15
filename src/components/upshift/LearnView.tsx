@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
 import {
+  fetchLearningTaxonomy,
+  type LearningTaxonomyNode,
   completeLearningLesson,
   fetchLearningCatalog,
   fetchLearningCourse,
@@ -61,6 +63,7 @@ const progressForModules = (modules: LearningCourseModule[]) => {
 export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; title?: string; description?: string; embedded?: boolean }> = ({ courseIds, lessonIds = [], title, description, embedded = false }) => {
   const { currentUser, authReady, setAuthModalOpen } = useQuizare();
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
+  const [taxonomy, setTaxonomy] = useState<LearningTaxonomyNode[]>([]);
   const linkedLessonIds = useMemo(() => new Set(lessonIds), [lessonIds]);
   const linkedCourseIds = useMemo(() => new Set(courseIds ?? (catalog?.courses ?? []).filter((course) => { const ids = (course.modules ?? []).flatMap((module) => module.lessonIds); return ids.length > 0 && ids.every((id) => linkedLessonIds.has(id)); }).map((course) => course.id)), [catalog, courseIds, linkedLessonIds]);
   const visibleCourseIds = useMemo(() => {
@@ -123,6 +126,14 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     setScreen("library");
     void loadCatalog();
   }, [currentUser, loadCatalog]);
+
+  useEffect(() => {
+    let active = true;
+    void fetchLearningTaxonomy().then((nodes) => { if (active) setTaxonomy(nodes); }).catch(() => {
+      // The study library remains usable when taxonomy is not yet configured.
+    });
+    return () => { active = false; };
+  }, []);
 
   const courseLessons = useMemo(
     () => courseResponse?.modules.flatMap((module) => module.lessons) ?? [],
@@ -457,10 +468,36 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       {screen === "library" && (
         <>
           <header className="max-w-3xl">
-            <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">LEARN</p>
-            <h1 className="mt-2 text-[13px] font-semibold leading-[1.3] tracking-tight text-[var(--quizare-brand-ink)] dark:text-white sm:text-2xl">{title ?? "Your learning library."}</h1>
-            <p className="mt-1.5 max-w-2xl text-[10px] leading-[1.55] text-neutral-600 dark:text-neutral-400 sm:text-sm sm:leading-6">{description ?? "Practical courses to help you build capability and move meaningful work forward."}</p>
+            <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">PREPARE · STUDY · COMPETE</p>
+            <h1 className="mt-2 text-[13px] font-semibold leading-[1.3] tracking-tight text-[var(--quizare-brand-ink)] dark:text-white sm:text-2xl">{title ?? "Prepare with purpose."}</h1>
+            <p className="mt-1.5 max-w-2xl text-[10px] leading-[1.55] text-neutral-600 dark:text-neutral-400 sm:text-sm sm:leading-6">{description ?? "Follow the challenge syllabus, study its lessons and build confidence before competition day."}</p>
           </header>
+          {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (
+            <section aria-label="Your preparation progress" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:mt-6 sm:gap-4 sm:p-4">
+              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Lessons</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{catalog?.summary.totalLessons ?? 0}</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">in this pathway</p></div>
+              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Completed</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{catalog?.summary.completedLessons ?? 0}</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">lessons finished</p></div>
+              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Progress</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{catalog?.summary.totalLessons ? Math.round((catalog.summary.completedLessons / catalog.summary.totalLessons) * 100) : 0}%</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">completed</p></div>
+            </section>
+          )}
+          {taxonomy.some((node) => node.level === "SUBJECT") && (
+            <section className="mt-6" aria-label="Challenge subjects and topics">
+              <div className="mb-3"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">CHALLENGE SYLLABUS</p><h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Study by subject</h2><p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">Topics come from QUIZARE's published subject taxonomy.</p></div>
+              <div className="space-y-3">
+                {taxonomy.filter((node) => node.level === "SUBJECT").map((subject) => {
+                  const topics = taxonomy.filter((node) => node.level === "TOPIC" && node.parentId === subject.id);
+                  const matchingCourses = visibleCourses.filter((course) => topics.some((topic) => course.topicIds.includes(topic.id)) || course.topicIds.includes(subject.id));
+                  if (!topics.length || !matchingCourses.length) return null;
+                  return <article key={subject.id} className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:p-5">
+                    <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold text-[var(--quizare-brand-ink)] dark:text-white">{subject.name}</h3><span className="text-[10px] text-neutral-500 dark:text-neutral-400">{topics.length} topics</span></div>
+                    <div className="mt-3 flex flex-wrap gap-2">{topics.map((topic) => {
+                      const course = matchingCourses.find((item) => item.topicIds.includes(topic.id));
+                      return <button key={topic.id} type="button" disabled={!course} onClick={() => course && void openCourse(course.id)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--quizare-accent-strong)]/30 bg-[var(--quizare-accent-ink)]/10 px-3 py-1.5 text-[11px] font-semibold text-[var(--quizare-accent-deep)] disabled:cursor-default disabled:opacity-55 dark:text-[var(--quizare-accent-ink)]">{topic.name}{course && <ArrowRight className="h-3 w-3" />}</button>;
+                    })}</div>
+                  </article>;
+                })}
+              </div>
+            </section>
+          )}
 
           {loading ? (
             <div className="mt-8 flex min-h-48 items-center justify-center gap-2 text-sm text-neutral-500">
