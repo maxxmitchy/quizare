@@ -317,10 +317,12 @@ export const AdminConsoleView: React.FC = () => {
   };
 
   const releaseRewardPayout = async (item: ApiRewardPayoutQueueItem) => {
-    if (!window.confirm(`Release the full ${formatMinorCurrency(item.amountMinor, item.currency)} reward to ${item.winnerName} for “${item.title}”? This creates the one permitted payout request.`)) return;
+    const reason = window.prompt(`Explain why the ${formatMinorCurrency(item.amountMinor, item.currency)} reward should be released to ${item.winnerName} (minimum 8 characters):`) ?? "";
+    if (reason.trim().length < 8) return;
+    if (!window.confirm(`Confirm the one permitted payout request for “${item.title}”? Provider acceptance is not proof of settlement.`)) return;
     setPayoutBusyQuizId(item.quizId); setPayoutMessage(''); setError('');
     try {
-      const result = await releaseAdminRewardPayout(item.quizId);
+      const result = await releaseAdminRewardPayout(item.quizId, reason.trim());
       setPayoutMessage(result.message);
       await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to release the reward payout.'); }
@@ -328,9 +330,12 @@ export const AdminConsoleView: React.FC = () => {
   };
 
   const requeryRewardPayout = async (item: ApiRewardPayoutQueueItem) => {
+    const reason = window.prompt("Explain why this existing payout needs provider reconciliation (minimum 8 characters):") ?? "";
+    if (reason.trim().length < 8) return;
+    if (!window.confirm("Query the provider for the existing payout reference? This will not submit another transfer.")) return;
     setPayoutBusyQuizId(item.quizId); setPayoutMessage(''); setError('');
     try {
-      const result = await requeryAdminRewardPayout(item.quizId);
+      const result = await requeryAdminRewardPayout(item.quizId, reason.trim());
       setPayoutMessage(result.message);
       await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to reconcile the reward payout.'); }
@@ -358,9 +363,11 @@ export const AdminConsoleView: React.FC = () => {
   };
 
   const releaseRewardRefund = async (item: ApiRewardRefundQueueItem) => {
+    const reason = window.prompt("Explain why this expired, unclaimed Reward Challenge should be refunded (minimum 8 characters):") ?? "";
+    if (reason.trim().length < 8) return;
     if (!window.confirm('Request a full refund of ' + formatMinorCurrency(item.amountMinor, item.currency) + ' for “' + item.title + '”? The provider response will remain pending until independently verified.')) return;
     setRefundBusyQuizId(item.quizId); setRefundMessage(''); setError('');
-    try { const result = await releaseAdminRewardRefund(item.quizId); setRefundMessage(result.message); await refresh(); }
+    try { const result = await releaseAdminRewardRefund(item.quizId, reason.trim()); setRefundMessage(result.message); await refresh(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to request the reward refund.'); }
     finally { setRefundBusyQuizId(null); }
   };
