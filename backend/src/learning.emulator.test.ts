@@ -215,6 +215,38 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
 });
 
 
+test("learner dashboard returns the latest unfinished lesson without crossing user boundaries", async () => {
+  const owner = await createActor("dashboard_resume_owner");
+  const other = await createActor("dashboard_resume_other");
+  const dynamicLessonId = `dashboard-resume-${suffix}`;
+  createdLessonIds.push(dynamicLessonId);
+  await adminDb.collection("learn_lessons").doc(dynamicLessonId).set({
+    id: dynamicLessonId, title: "Latest dynamic lesson", summary: "Resume fixture.",
+    objective: "Verify the latest resume target.", estimatedMinutes: 6, version: 1, status: "PUBLISHED",
+    slides: [{ id: "slide-one", heading: "Resume", body: "Continue here.", takeaways: [], images: [], links: [] }],
+    exercise: { prompt: "Continue.", deliverable: "A response." },
+  });
+  await adminDb.collection(progressCollection).doc(`${owner.uid}_find-a-real-problem`).set({
+    id: `${owner.uid}_find-a-real-problem`, uid: owner.uid, lessonId: "find-a-real-problem",
+    pathVersion: 1, status: "in_progress", startedAtMs: 100, completedAtMs: null,
+    currentSlideIndex: 1, updatedAtMs: 100,
+  });
+  await adminDb.collection(dynamicProgressCollection).doc(`${owner.uid}_${dynamicLessonId}`).set({
+    id: `${owner.uid}_${dynamicLessonId}`, uid: owner.uid, lessonId: dynamicLessonId,
+    status: "in_progress", startedAtMs: 200, completedAtMs: null, currentSlideIndex: 1,
+  });
+
+  const latest = await request(app).get("/v1/learn/dashboard").set(auth(owner));
+  assert.equal(latest.status, 200);
+  assert.equal(latest.body.lesson.id, dynamicLessonId);
+  assert.equal(latest.body.lesson.title, "Latest dynamic lesson");
+  assert.equal(latest.body.lesson.currentSlideIndex, 1);
+
+  const isolated = await request(app).get("/v1/learn/dashboard").set(auth(other));
+  assert.equal(isolated.status, 200);
+  assert.equal(isolated.body.lesson, null);
+});
+
 test("UPSHIFT catalog scopes dynamic content to linked IDs and batches private progress safely", async () => {
   const owner = await createActor("catalog_owner");
   const other = await createActor("catalog_other");
