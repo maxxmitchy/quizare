@@ -89,16 +89,18 @@ async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Ra
 }
 
 async function openDiscoveredChallenge(page: Page, title: string): Promise<void> {
-  // Discovery promotes one registration-open challenge into a featured hero.
-  // That hero uses "View challenge" rather than the card's "Open <title>" label.
-  // Prefer the matching featured section when present; otherwise use its result card.
-  const featuredSection = page.locator('section').filter({
-    has: page.getByRole('heading', { name: title, exact: true }),
-  }).filter({ has: page.getByRole('button', { name: 'View challenge', exact: true }) });
+  // The same challenge can appear as a featured hero or as a discovery card.
+  // Their accessible button names differ, so locate the button that contains
+  // the exact challenge heading instead of depending on presentation copy.
+  const challengeHeading = page.getByRole('heading', { name: title, exact: true });
+  const featuredSection = page.locator('section').filter({ has: challengeHeading })
+    .filter({ has: page.getByRole('button', { name: 'View challenge', exact: true }) });
   if (await featuredSection.count()) {
     await featuredSection.getByRole('button', { name: 'View challenge', exact: true }).click();
   } else {
-    await page.getByRole('button', { name: `Open ${title}`, exact: true }).click();
+    const challengeCard = page.getByRole('button').filter({ has: challengeHeading });
+    await expect(challengeCard).toHaveCount(1);
+    await challengeCard.click();
   }
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
 }
@@ -568,7 +570,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     await participantSession.page.getByLabel('Search challenges').fill(title);
     await openDiscoveredChallenge(participantSession.page, title);
     await navigate(participantSession.page, 'Rankings');
-    await expect(participantSession.page.getByRole('heading', { name: 'Your competition result' })).toBeVisible();
+    await expect(participantSession.page.getByRole('heading', { name: 'Your challenge result', exact: true })).toBeVisible();
     await expect(participantSession.page.getByText(/human FairPlay review/i)).toBeVisible();
     const appealNote = participantSession.page.getByPlaceholder('Explain any circumstances the moderator should consider…');
     await appealNote.fill('I experienced an unstable connection during the timed attempt; please review the session context.');
