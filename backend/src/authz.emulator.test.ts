@@ -2353,6 +2353,18 @@ test("administrator member, transaction and audit directories are searchable and
   assert.equal(canonicalPublishWithoutReason.status, 400);
   assert.equal(canonicalPublishWithoutReason.body.error.code, "INVALID_PUBLICATION");
 
+  const taxonomyCreateWithoutReason = await request(app).post("/v1/question-taxonomy")
+    .set(auth(administrator)).send({
+      id: `phase9_taxonomy_${suffix}`, name: "Phase 9 Taxonomy", slug: "phase-9-taxonomy",
+      level: "SUBJECT", parentId: null,
+    });
+  const taxonomyUpdateWithoutReason = await request(app).patch("/v1/question-taxonomy/nonexistent")
+    .set(auth(administrator)).send({ name: "Renamed taxonomy" });
+  assert.equal(taxonomyCreateWithoutReason.status, 400);
+  assert.equal(taxonomyCreateWithoutReason.body.error.code, "TAXONOMY_REASON_REQUIRED");
+  assert.equal(taxonomyUpdateWithoutReason.status, 400);
+  assert.equal(taxonomyUpdateWithoutReason.body.error.code, "TAXONOMY_REASON_REQUIRED");
+
   const previouslyFeatured = await adminDb.collection("quizzes").where("featuredOnHome", "==", true).get();
   const featureQuizId = `phase9_featured_two_actor_${suffix}`;
   await adminDb.collection("quizzes").doc(featureQuizId).set({
