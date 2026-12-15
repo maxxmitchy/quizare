@@ -493,7 +493,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (active) console.warn('Verified member results are not available yet:', error);
     });
     return () => { active = false; };
-  }, [authReady, firebaseUser, quizzes]);
+  }, [authReady, firebaseUser]);
 
   const currentUser: UserProfile | null = useMemo(() => {
     if (!firebaseUser) return null;
