@@ -82,6 +82,7 @@ interface QuizareContextValue {
   registrations: QuizRegistration[];
   transactions: PaymentTransaction[];
   leaderboardsByQuiz: Record<string, LeaderboardEntry[]>;
+  verifiedResultsStatus: 'loading' | 'ready' | 'error';
   achievements: AchievementRecord[];
   auditLogs: AuditLogEntry[];
   getAnswerKeysForAuthorizedActor: (quizId: string) => QuizAnswerKey[];
@@ -173,6 +174,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [registrations, setRegistrations] = useState<QuizRegistration[]>([]);
   const [transactions] = useState<PaymentTransaction[]>([]);
   const [leaderboardsByQuiz, setLeaderboardsByQuiz] = useState<Record<string, LeaderboardEntry[]>>({});
+  const [verifiedResultsStatus, setVerifiedResultsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [achievements] = useState<AchievementRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
 
@@ -210,6 +212,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setQuestionsByQuiz({});
         setAnswerKeysByQuiz({});
         setLeaderboardsByQuiz({});
+        setVerifiedResultsStatus('ready');
         setAuditLogs([]);
         // Only a subsequent sign-out should reset the current route. The
         // initial signed-out session check can finish after public navigation.
@@ -463,8 +466,11 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Hydrate verified standings for authenticated members from the trusted results API.
   useEffect(() => {
-    if (!authReady || !firebaseUser || !isTrustedApiConfigured) return;
+    if (!authReady) return;
+    if (!firebaseUser) { setVerifiedResultsStatus('ready'); return; }
+    if (!isTrustedApiConfigured) { setVerifiedResultsStatus('error'); return; }
     let active = true;
+    setVerifiedResultsStatus('loading');
     void fetchMyResults().then(async (results) => {
       const safeResults = Array.isArray(results) ? results : [];
       if (!active) return;
@@ -489,8 +495,12 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
         return next;
       });
+      setVerifiedResultsStatus('ready');
     }).catch((error: unknown) => {
-      if (active) console.warn('Verified member results are not available yet:', error);
+      if (active) {
+        setVerifiedResultsStatus('error');
+        console.warn('Verified member results are not available yet:', error);
+      }
     });
     return () => { active = false; };
   }, [authReady, firebaseUser]);
@@ -852,6 +862,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         registrations,
         transactions,
         leaderboardsByQuiz,
+        verifiedResultsStatus,
         achievements,
         auditLogs,
         getAnswerKeysForAuthorizedActor,
