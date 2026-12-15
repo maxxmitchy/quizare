@@ -241,13 +241,11 @@ export const QuizDetailsView: React.FC = () => {
             <div><p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Hosted by</p><p className="mt-1 text-xs font-semibold text-neutral-900 dark:text-white">{quiz.creatorName}</p></div>
           </div>
           <details className="mt-3 border-t border-neutral-100 pt-3 dark:border-neutral-800">
-            <summary className="cursor-pointer text-xs font-bold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Review & participation details</summary>
-            <dl className="mt-3 grid gap-2 text-xs">
-              <div><dt className="text-neutral-400">Registration closes</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{new Date(quiz.registrationDeadlineMs).toLocaleString()}</dd></div>
-              <div><dt className="text-neutral-400">Host</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.creatorName}</dd></div>
-              <div><dt className="text-neutral-400">Independent question reviewer</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.reviewerName} · {quiz.reviewerApproved ? 'Approved' : 'Pending'}</dd></div>
-              <div><dt className="text-neutral-400">Independent reviewer</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.reviewerName} · {quiz.reviewerApproved ? 'Approved' : 'Pending'}</dd></div>
-              <div><dt className="text-neutral-400">Tie-break</dt><dd className="font-medium text-neutral-700 dark:text-neutral-200">{quiz.scoringConfig.tieBreakerRule.replace(/_/g, ' ').toLowerCase()}</dd></div>
+            <summary className="cursor-pointer text-xs font-bold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Challenge rules &amp; review</summary>
+            <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+              <div><dt className="text-neutral-400">Registration closes</dt><dd className="mt-0.5 font-medium text-neutral-700 dark:text-neutral-200">{new Date(quiz.registrationDeadlineMs).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })}</dd></div>
+              <div><dt className="text-neutral-400">Independent question review</dt><dd className="mt-0.5 font-medium text-neutral-700 dark:text-neutral-200">{quiz.reviewerName} · {quiz.reviewerApproved ? 'Approved' : 'Pending'}</dd></div>
+              <div className="sm:col-span-2"><dt className="text-neutral-400">Tie-break rule</dt><dd className="mt-0.5 font-medium capitalize text-neutral-700 dark:text-neutral-200">{quiz.scoringConfig.tieBreakerRule.replace(/_/g, ' ').toLowerCase()}</dd></div>
             </dl>
           </details>
         </div>
