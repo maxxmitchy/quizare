@@ -157,8 +157,8 @@ function parseCatalogIds(value: unknown, maximum: number): string[] | null {
   if (value === undefined) return [];
   if (typeof value !== "string" || value.length > maximum * 129) return null;
   const ids = value.split(",").map((id) => id.trim());
-  if (ids.some((id) => !/^[A-Za-z0-9_-]{1,128}$/.test(id))) return null;
-  return [...new Set(ids)].slice(0, maximum);
+  if (ids.length > maximum || ids.some((id) => !/^[A-Za-z0-9_-]{1,128}$/.test(id))) return null;
+  return [...new Set(ids)];
 }
 
 async function getDocumentsByIds(collectionName: string, ids: readonly string[]) {
@@ -251,7 +251,7 @@ learningRouter.get("/catalog", async (req, res, next) => {
     const lessons = uid ? await store.getPath(uid) : anonymousLegacyProgress();
     const legacyCourses = projectLearningCatalog(lessons);
     const courseDocs = await getDocumentsByIds("learn_courses", courseIds);
-    const dynamicCourseIds = new Set(courseDocs.map((doc) => doc.id));
+    const dynamicCourseIds = new Set(courseDocs.filter((doc) => doc.exists).map((doc) => doc.id));
     const publishedCourseDocs = courseDocs.filter((doc) => doc.exists && doc.data()?.status === "PUBLISHED");
     const courseModulesById = new Map<string, Array<Record<string, unknown> & { lessonIds: string[] }>>();
     const linkedLessonIds = new Set<string>();
