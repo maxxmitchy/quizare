@@ -42,6 +42,7 @@ export type AppView =
   | 'create'
   | 'review'
   | 'dashboard'
+  | 'learn'
   | 'profile'
   | 'admin'
   | 'learn-studio';
