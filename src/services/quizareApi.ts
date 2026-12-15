@@ -827,10 +827,10 @@ export interface ApiAdminTransaction {
 export interface ApiAdminTransactionPage {
   transactions: ApiAdminTransaction[]; scanned: number; nextCursor: string | null; scope: "CURRENT_PAGE_ONLY";
 }
-export async function setHomepageFeaturedQuiz(quizId: string | null): Promise<{ message: string }> {
+export async function setHomepageFeaturedQuiz(quizId: string | null, reason: string): Promise<{ message: string }> {
   return apiRequest("/v1/admin/homepage/featured-quiz", {
     method: "PATCH",
-    body: JSON.stringify({ quizId }),
+    body: JSON.stringify({ quizId, reason }),
   });
 }
 export async function fetchAdminTransactions(params: {
