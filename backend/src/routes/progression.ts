@@ -4,7 +4,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import { calculateMilestoneProgress, calculateProgressionLevel, eligibleProgressionEntries, progressionAwardId, validateProgressionRuleset, type MilestoneDefinition, type ProgressionEvent } from "../domain/progression.js";
-import { collectAllQueryPages, normalizeCreatedItems, runIndexedQueryWithFallback } from "../domain/firestore-queries.js";
+import { collectBoundedQueryPages, normalizeCreatedItems, runIndexedQueryWithFallback } from "../domain/firestore-queries.js";
 
 export const progressionRouter = Router();
 progressionRouter.use(requireAuth, requireVerifiedEmail);
@@ -24,15 +24,22 @@ progressionRouter.get("/me", async (req, res, next) => {
       runIndexedQueryWithFallback(
         () => adminDb.collection("progression_ledger").where("uid", "==", uid).orderBy("createdAt", "desc").limit(50).get(),
         async () => {
-          const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
-            let query = adminDb.collection("progression_ledger").where("uid", "==", uid).limit(500);
+          const docs = await collectBoundedQueryPages(async (
+            cursor: FirebaseFirestore.QueryDocumentSnapshot | null, pageSize: number,
+          ) => {
+            let query = adminDb.collection("progression_ledger").where("uid", "==", uid).limit(pageSize);
             if (cursor) query = query.startAfter(cursor);
             const snapshot = await query.get();
             return {
               items: snapshot.docs,
-              nextCursor: snapshot.size === 500 ? snapshot.docs[snapshot.docs.length - 1] ?? null : null,
+              nextCursor: snapshot.size === pageSize ? snapshot.docs[snapshot.docs.length - 1] ?? null : null,
             };
-          });
+          }, 5000, 500);
+          if (docs.length > 5000) {
+            throw Object.assign(new Error("Progression history is temporarily unavailable while its Firestore index is being prepared. Please retry shortly."), {
+              status: 503, code: "PROGRESSION_HISTORY_INDEX_REQUIRED",
+            });
+          }
           return { docs };
         },
       ),
@@ -185,15 +192,22 @@ progressionRouter.get("/admin/accounts/:uid", async (req, res, next) => {
       runIndexedQueryWithFallback(
         () => adminDb.collection("progression_ledger").where("uid", "==", uid).orderBy("createdAt", "desc").limit(100).get(),
         async () => {
-          const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
-            let query = adminDb.collection("progression_ledger").where("uid", "==", uid).limit(500);
+          const docs = await collectBoundedQueryPages(async (
+            cursor: FirebaseFirestore.QueryDocumentSnapshot | null, pageSize: number,
+          ) => {
+            let query = adminDb.collection("progression_ledger").where("uid", "==", uid).limit(pageSize);
             if (cursor) query = query.startAfter(cursor);
             const snapshot = await query.get();
             return {
               items: snapshot.docs,
-              nextCursor: snapshot.size === 500 ? snapshot.docs[snapshot.docs.length - 1] ?? null : null,
+              nextCursor: snapshot.size === pageSize ? snapshot.docs[snapshot.docs.length - 1] ?? null : null,
             };
-          });
+          }, 5000, 500);
+          if (docs.length > 5000) {
+            throw Object.assign(new Error("Progression history is temporarily unavailable while its Firestore index is being prepared. Please retry shortly."), {
+              status: 503, code: "PROGRESSION_HISTORY_INDEX_REQUIRED",
+            });
+          }
           return { docs };
         },
       ),
