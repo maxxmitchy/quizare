@@ -124,6 +124,16 @@ learningPracticeRouter.post("/sessions/:sessionId/answers", async (req, res, nex
       const answeredCount = questions.filter((question: any) => Boolean(question.answeredAtMs)).length;
       const correctCount = questions.filter((question: any) => question.correct === true).length;
       const completed = answeredCount === questions.length;
+      if (!correct) {
+        const mistakeRef = adminDb.collection("learn_practice_mistakes").doc(uid + "_" + sessionId + "_" + index);
+        tx.set(mistakeRef, {
+          id: mistakeRef.id, uid, sessionId, questionIndex: index,
+          topicId: session.topicId, topicName: session.topicName,
+          question: item.question, selectedOptionIds: [...body.selectedOptionIds],
+          correctOptionIds: [...item.correctOptionIds], explanation: item.explanation,
+          status: "OPEN", createdAtMs: now, updatedAtMs: now,
+        }, { merge: true });
+      }
       tx.update(ref, {
         questions, answeredCount, correctCount,
         status: completed ? "COMPLETED" : "IN_PROGRESS",
@@ -176,3 +186,48 @@ learningPracticeRouter.get("/sessions", async (req, res, next) => {
     });
   } catch (error) { return next(error); }
 });
+
+learningPracticeRouter.get("/mistakes", async (req, res, next) => {
+  try {
+    const snapshot = await adminDb.collection("learn_practice_mistakes")
+      .where("uid", "==", req.firebaseUser!.uid)
+      .where("status", "==", "OPEN")
+      .orderBy("createdAtMs", "desc").limit(100).get();
+    const mistakes = snapshot.docs.map((doc) => {
+      const item = doc.data();
+      return {
+        id: doc.id, topicId: item.topicId, topicName: item.topicName,
+        question: item.question, selectedOptionIds: item.selectedOptionIds,
+        correctOptionIds: item.correctOptionIds, explanation: item.explanation,
+        createdAtMs: item.createdAtMs,
+      };
+    });
+    return res.json({ mistakes });
+  } catch (error) { return next(error); }
+});
+
+learningPracticeRouter.post("/mistakes/:mistakeId/reviewed", async (req, res, next) => {
+  try {
+    const id = String(req.params.mistakeId ?? "");
+    if (!/^[-A-Za-z0-9_]{1,200}$/.test(id) || !isRecord(req.body) || Object.keys(req.body).length !== 0) {
+      return fail(res, 400, "INVALID_MISTAKE_REVIEW", "This mistake review request is invalid.");
+    }
+    const ref = adminDb.collection("learn_practice_mistakes").doc(id);
+    const result = await adminDb.runTransaction(async (tx) => {
+      const snapshot = await tx.get(ref);
+      const item = snapshot.data();
+      if (!snapshot.exists || item?.uid !== req.firebaseUser!.uid) throw Object.assign(new Error("Saved mistake not found."), { status: 404, code: "MISTAKE_NOT_FOUND" });
+      if (item.status === "REVIEWED") return false;
+      tx.update(ref, { status: "REVIEWED", reviewedAtMs: Date.now(), updatedAtMs: Date.now() });
+      return true;
+    });
+    return res.json({ reviewed: true, alreadyReviewed: !result });
+  } catch (error) {
+    if (error instanceof Error && "status" in error && "code" in error) {
+      const value = error as Error & { status: number; code: string };
+      return fail(res, value.status, value.code, value.message);
+    }
+    return next(error);
+  }
+});
+
