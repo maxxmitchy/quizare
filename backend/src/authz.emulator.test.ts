@@ -363,7 +363,10 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(activate.status, 200);
   const progressionQuizId = `quiz_progression_${suffix}`;
   await adminDb.collection("quizzes").doc(progressionQuizId).set({ id: progressionQuizId, status: "RESULTS_FINALIZED", moderatorId: moderator.uid });
-  await adminDb.collection("leaderboards").doc(progressionQuizId).set({ id: progressionQuizId, quizId: progressionQuizId, status: "FINALIZED", entries: [{ userId: participant.uid, userName: "Participant", rank: 1, score: 100 }] });
+  await adminDb.collection("leaderboards").doc(progressionQuizId).set({ id: progressionQuizId, quizId: progressionQuizId, status: "FINALIZED" });
+  await adminDb.collection("leaderboards").doc(progressionQuizId).collection("entries").doc("attempt_participant").set({
+    userId: participant.uid, userName: "Participant", rank: 1, score: 100, completionStatus: "VERIFIED",
+  });
   const processDenied = await request(app).post(`/v1/progression/admin/process-quiz/${progressionQuizId}`).set(auth(participant)).send({});
   assert.equal(processDenied.status, 403);
   const processProgression = await request(app).post(`/v1/progression/admin/process-quiz/${progressionQuizId}`).set(auth(moderator)).send({});
