@@ -194,7 +194,7 @@ export const PlayerProfileView: React.FC = () => {
   };
 
   return (
-    <main className="quizare-workspace mx-auto w-full max-w-[1050px] space-y-6 bg-[var(--quizare-canvas-warm)] px-3 py-6 dark:bg-transparent sm:space-y-8 sm:px-6 sm:py-9">
+    <main className="quizare-workspace mx-auto w-full max-w-[1050px] space-y-6 bg-[var(--quizare-canvas-warm)] px-4 py-6 dark:bg-transparent sm:space-y-8 sm:px-6 sm:py-9">
       {!phoneRequired && <PageBreadcrumb label="My activity" mobileLabel="Activity" onBack={() => navigate("dashboard")} />}
       {phoneRequired && <section className="rounded-xl border border-[var(--quizare-accent-ink)]/40 bg-[var(--quizare-accent-ink)]/10 px-4 py-3"><p className="text-sm font-semibold text-[var(--quizare-brand-ink)] dark:text-[var(--quizare-accent-ink)]">Complete your account setup</p><p className="mt-1 text-xs leading-5 text-neutral-700 dark:text-neutral-300">Add a Nigerian mobile number to continue. It is saved privately to your account and used for payment verification when Reward Challenges become available.</p></section>}
       <section className="overflow-hidden rounded-2xl border border-[var(--quizare-brand-ink)]/10 bg-[var(--quizare-brand-ink)] text-white dark:border-[var(--quizare-accent-ink)]/15 dark:bg-[var(--quizare-brand-deep)] sm:rounded-3xl">
