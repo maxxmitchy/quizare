@@ -108,17 +108,17 @@ describe("trusted quiz lifecycle domain", () => {
     });
     assert.equal(ordinaryEdit, 5);
 
-    const maximumSafeEdit = calculateQuestionSetMutationWriteCount({
-      changedQuestionCount: 200,
-      removedQuestionCount: 0,
-      reorderedUnchangedQuestionCount: 97,
+    const maximumSafeReplacement = calculateQuestionSetMutationWriteCount({
+      changedQuestionCount: 124,
+      removedQuestionCount: 124,
+      reorderedUnchangedQuestionCount: 0,
       resubmittedForReview: true,
     });
-    assert.equal(maximumSafeEdit, MAX_QUESTION_SET_TRANSACTION_WRITES);
+    assert.equal(maximumSafeReplacement, 499);
 
     const oversizedReplacement = calculateQuestionSetMutationWriteCount({
-      changedQuestionCount: 200,
-      removedQuestionCount: 200,
+      changedQuestionCount: 125,
+      removedQuestionCount: 125,
       reorderedUnchangedQuestionCount: 0,
       resubmittedForReview: true,
     });
