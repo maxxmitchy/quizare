@@ -610,3 +610,8 @@ Removed an unnecessary nested content wrapper from the Challenge Details two-col
 ### Phase 10 discovery composition — filtered result focus
 
 The featured challenge panel and its unfiltered lobby fallback are now hidden while any discovery filter is active. Previously, a featured challenge could remain visually prominent even when it did not match the selected search or filters, and could appear both as a hero and in the filtered result grid. The filtered state now moves directly from the page heading into the active-filter summary and matching results; the featured panel returns when filters are cleared. This is presentation-only: featured selection, query/filter semantics, visibility rules, result ordering, pagination and challenge actions are unchanged. Phase 10 remains open pending browser screenshot and responsive/theme acceptance.
+
+
+### Phase 10 accessibility continuation — discovery feedback announcements
+
+Discovery's featured and result-list loading placeholders now expose a polite status to assistive technology, rather than relying on a visual skeleton with an `aria-label` alone. The visible result count is also a polite, atomic live region so filter-driven result changes are announced without moving focus. These changes do not alter query timing, pagination, filter behavior, challenge visibility or result ordering. Phase 10 remains open pending full keyboard, screen-reader, viewport and theme acceptance.
