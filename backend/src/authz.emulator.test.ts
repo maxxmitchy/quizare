@@ -2370,6 +2370,32 @@ test("administrator member, transaction and audit directories are searchable and
   assert.equal(filteredTransactions.body.transactions.length, 1);
   assert.equal(filteredTransactions.body.transactions[0].status, "VERIFIED");
 
+  const proposalCollection = adminDb.collection("category_proposals");
+  await Promise.all([
+    proposalCollection.doc(`directory_category_a_${suffix}`).set({
+      name: `Directory Category A ${suffix}`, description: "Searchable category proposal fixture A.",
+      tags: ["directory"], status: "PENDING", proposedBy: participant.uid, proposedByName: "Directory member A",
+      createdAt: new Date(Date.now() + 5),
+    }),
+    proposalCollection.doc(`directory_category_b_${suffix}`).set({
+      name: `Directory Category B ${suffix}`, description: "Searchable category proposal fixture B.",
+      tags: ["directory"], status: "PENDING", proposedBy: secondParticipant.uid, proposedByName: "Directory member B",
+      createdAt: new Date(Date.now() + 6),
+    }),
+  ]);
+  const categoryFirst: SupertestResponse = await request(app).get("/v1/admin/categories/proposals")
+    .query({ q: suffix, status: "PENDING", limit: 1 }).set(auth(administrator));
+  assert.equal(categoryFirst.status, 200, JSON.stringify(categoryFirst.body));
+  assert.equal(categoryFirst.body.proposals.length, 1);
+  assert.ok(categoryFirst.body.nextCursor);
+  const categorySecond: SupertestResponse = await request(app).get("/v1/admin/categories/proposals")
+    .query({ q: suffix, status: "PENDING", limit: 1, cursor: categoryFirst.body.nextCursor })
+    .set(auth(administrator));
+  assert.equal(categorySecond.status, 200, JSON.stringify(categorySecond.body));
+  assert.equal(categorySecond.body.proposals.length, 1);
+  assert.equal(categorySecond.body.nextCursor, null);
+  assert.notEqual(categoryFirst.body.proposals[0].id, categorySecond.body.proposals[0].id);
+
   const auditCollection = adminDb.collection("audit_logs");
   await Promise.all([
     auditCollection.doc(`directory_audit_a_${suffix}`).set({
