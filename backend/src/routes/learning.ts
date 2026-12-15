@@ -151,47 +151,169 @@ function projectLessonAccess(lesson: LearningLessonWithProgress, progress: reado
   };
 }
 
+
+function parseCatalogIds(value: unknown, maximum: number): string[] | null {
+  if (value === undefined) return [];
+  if (typeof value !== "string" || value.length > maximum * 129) return null;
+  const ids = value.split(",").map((id) => id.trim());
+  if (ids.some((id) => !/^[A-Za-z0-9_-]{1,128}$/.test(id))) return null;
+  return [...new Set(ids)].slice(0, maximum);
+}
+
+async function getDocumentsByIds(collectionName: string, ids: readonly string[]) {
+  const snapshots = [];
+  for (let index = 0; index < ids.length; index += 100) {
+    const batch = ids.slice(index, index + 100);
+    if (!batch.length) continue;
+    snapshots.push(...await adminDb.getAll(...batch.map((id) => adminDb.collection(collectionName).doc(id))));
+  }
+  return snapshots;
+}
+
+function defaultDynamicProgress() {
+  return { progress: "not_started" as const, startedAtMs: null, completedAtMs: null, currentSlideIndex: 0 };
+}
+
+async function getDynamicProgressMap(uid: string | undefined, lessonIds: readonly string[], slideCounts: ReadonlyMap<string, number>) {
+  const result = new Map<string, ReturnType<typeof defaultDynamicProgress>>();
+  for (const id of lessonIds) result.set(id, defaultDynamicProgress());
+  if (!uid || lessonIds.length === 0) return result;
+
+  const currentSnapshots = await getDocumentsByIds("learn_content_progress", lessonIds.map((id) => uid + "_" + id));
+  const currentById = new Map(currentSnapshots.map((snapshot) => [snapshot.id, snapshot]));
+  const missingIds = lessonIds.filter((id) => !currentById.get(uid + "_" + id)?.exists);
+  const legacySnapshots = await getDocumentsByIds("upshift_learning_progress", missingIds.map((id) => uid + "_" + id));
+  const legacyById = new Map(legacySnapshots.map((snapshot) => [snapshot.id, snapshot]));
+
+  for (const lessonId of lessonIds) {
+    const current = currentById.get(uid + "_" + lessonId);
+    const data = current?.data();
+    const slideCount = slideCounts.get(lessonId) ?? 0;
+    if (current?.exists) {
+      if (data?.uid === uid && data?.lessonId === lessonId && (data.status === "in_progress" || data.status === "completed")) {
+        result.set(lessonId, {
+          progress: data.status,
+          startedAtMs: data.startedAtMs ?? null,
+          completedAtMs: data.completedAtMs ?? null,
+          currentSlideIndex: clampSlideIndex(data.currentSlideIndex, slideCount),
+        });
+      }
+      continue;
+    }
+    const legacy = legacyById.get(uid + "_" + lessonId);
+    const old = legacy?.data();
+    if (legacy?.exists && old?.uid === uid && old?.lessonId === lessonId && (old.status === "in_progress" || old.status === "completed")) {
+      result.set(lessonId, {
+        progress: old.status,
+        startedAtMs: old.startedAtMs ?? null,
+        completedAtMs: old.completedAtMs ?? null,
+        currentSlideIndex: clampSlideIndex(old.currentSlideIndex, slideCount),
+      });
+    }
+  }
+  return result;
+}
+
+function projectDynamicLessonSnapshot(snapshot: FirebaseFirestore.DocumentSnapshot, progress: ReturnType<typeof defaultDynamicProgress>) {
+  if (!snapshot.exists || snapshot.data()?.status !== "PUBLISHED") return null;
+  const data = snapshot.data()!;
+  return {
+    id: data.id, title: data.title, summary: data.summary, objective: data.objective,
+    estimatedMinutes: data.estimatedMinutes,
+    sections: (Array.isArray(data.slides) ? data.slides : []).map((slide: Record<string, unknown>) => ({
+      id: slide.id, heading: String(slide.heading ?? ""), body: String(slide.body ?? ""), takeaways: Array.isArray(slide.takeaways) ? slide.takeaways : [],
+      images: Array.isArray(slide.images) ? slide.images : [], links: Array.isArray(slide.links) ? slide.links : [],
+    })),
+    exercise: { prompt: String(data.exercise?.prompt ?? ""), deliverable: String(data.exercise?.deliverable ?? "") },
+    contentVersion: Number.isSafeInteger(data.version) ? data.version : 1,
+    ...progress,
+    locked: false,
+  };
+}
+
 learningRouter.get("/catalog", async (req, res, next) => {
   try {
+    const courseIds = parseCatalogIds(req.query.courseIds, 50);
+    const lessonIds = parseCatalogIds(req.query.lessonIds, 100);
+    if (!courseIds || !lessonIds) {
+      return res.status(400).json({ error: { code: "INVALID_LEARNING_CATALOG_FILTER", message: "Provide at most 50 course IDs and 100 lesson IDs using valid content IDs." } });
+    }
+
     const uid = req.firebaseUser?.uid;
     const lessons = uid ? await store.getPath(uid) : anonymousLegacyProgress();
     const legacyCourses = projectLearningCatalog(lessons);
-    const [allCourseDocs, allLessonDocs] = await Promise.all([adminDb.collection("learn_courses").limit(300).get(), adminDb.collection("learn_lessons").limit(500).get()]);
-    const courseDocs = { docs: allCourseDocs.docs.filter((doc) => doc.data().status === "PUBLISHED") };
-    const dynamicLessonDocs = { docs: allLessonDocs.docs.filter((doc) => doc.data().status === "PUBLISHED") };
-    const dynamicLessonIds = new Set(allLessonDocs.docs.map((doc) => doc.id));
-    const archivedLessonIds = allLessonDocs.docs.filter((doc) => doc.data().status === "ARCHIVED").map((doc) => doc.id);
-    const dynamicCourseIds = new Set(allCourseDocs.docs.map((doc) => doc.id));
-    const projectLesson = createDynamicLessonProjector(uid);
-    const dynamicCourses = await mapWithConcurrency(courseDocs.docs, 4, async (doc) => {
-      const course = doc.data();
-      const courseModules = (Array.isArray(course.modules) ? course.modules : []).map((module: Record<string, unknown>) => ({
+    const courseDocs = await getDocumentsByIds("learn_courses", courseIds);
+    const dynamicCourseIds = new Set(courseDocs.map((doc) => doc.id));
+    const publishedCourseDocs = courseDocs.filter((doc) => doc.exists && doc.data()?.status === "PUBLISHED");
+    const courseModulesById = new Map<string, Array<Record<string, unknown> & { lessonIds: string[] }>>();
+    const linkedLessonIds = new Set<string>();
+
+    for (const doc of publishedCourseDocs) {
+      const course = doc.data()!;
+      const modules = (Array.isArray(course.modules) ? course.modules : []).map((module: Record<string, unknown>) => ({
         ...module,
-        lessonIds: Array.isArray(module.lessonIds) ? module.lessonIds.filter((id): id is string => typeof id === "string") : [],
+        lessonIds: Array.isArray(module.lessonIds) ? module.lessonIds.filter((id): id is string => typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id)) : [],
       }));
-      const moduleIds = courseModules.flatMap((module) => module.lessonIds).filter((id: string) => dynamicLessonIds.has(id));
-      const projected = await mapWithConcurrency(moduleIds, 8, (id: string) => projectLesson(id));
-      const completed = projected.filter((item) => item?.progress === "completed").length;
-      const inProgress = projected.filter((item) => item?.progress === "in_progress").length;
-      return { ...course, prerequisiteCourseIds: [], relatedCourseIds: [], moduleCount: (course.modules ?? []).length, lessonCount: moduleIds.length,
-        progress: { totalLessons: moduleIds.length, completedLessons: completed, inProgressLessons: inProgress, percentComplete: moduleIds.length ? Math.round(completed / moduleIds.length * 100) : 0, nextLessonId: projected.find((item) => item && item.progress !== "completed")?.id ?? null },
-        modules: courseModules };
+      courseModulesById.set(doc.id, modules);
+      for (const module of modules) for (const id of module.lessonIds) linkedLessonIds.add(id);
+    }
+
+    const standaloneRequestedIds = lessonIds.filter((id) => !linkedLessonIds.has(id));
+    const requestedDynamicLessonIds = [...new Set([...linkedLessonIds, ...standaloneRequestedIds])];
+    const dynamicLessonDocs = await getDocumentsByIds("learn_lessons", requestedDynamicLessonIds);
+    const dynamicLessonIds = new Set(dynamicLessonDocs.filter((doc) => doc.exists).map((doc) => doc.id));
+    const publishedLessonDocs = dynamicLessonDocs.filter((doc) => doc.exists && doc.data()?.status === "PUBLISHED");
+    const archivedLessonIds = dynamicLessonDocs.filter((doc) => doc.exists && doc.data()?.status === "ARCHIVED").map((doc) => doc.id);
+    const slideCounts = new Map<string, number>(publishedLessonDocs.map((doc) => [doc.id, Array.isArray(doc.data()?.slides) ? doc.data()!.slides.length : 0]));
+    const progressIds = [...new Set([...linkedLessonIds].filter((id) => dynamicLessonIds.has(id)).concat(publishedLessonDocs.filter((doc) => standaloneRequestedIds.includes(doc.id)).map((doc) => doc.id)))];
+    const progressByLessonId = await getDynamicProgressMap(uid, progressIds, slideCounts);
+
+    const dynamicCourses = publishedCourseDocs.map((doc) => {
+      const course = doc.data()!;
+      const modules = courseModulesById.get(doc.id) ?? [];
+      const moduleIds = modules.flatMap((module) => module.lessonIds).filter((id) => dynamicLessonIds.has(id));
+      const publishedIds = new Set(publishedLessonDocs.map((lesson) => lesson.id));
+      const completed = moduleIds.filter((id) => publishedIds.has(id) && progressByLessonId.get(id)?.progress === "completed").length;
+      const inProgress = moduleIds.filter((id) => publishedIds.has(id) && progressByLessonId.get(id)?.progress === "in_progress").length;
+      const nextLessonId = moduleIds.find((id) => publishedIds.has(id) && progressByLessonId.get(id)?.progress !== "completed") ?? null;
+      return {
+        ...course,
+        prerequisiteCourseIds: [],
+        relatedCourseIds: [],
+        moduleCount: modules.length,
+        lessonCount: moduleIds.length,
+        progress: {
+          totalLessons: moduleIds.length,
+          completedLessons: completed,
+          inProgressLessons: inProgress,
+          percentComplete: moduleIds.length ? Math.round(completed / moduleIds.length * 100) : 0,
+          nextLessonId,
+        },
+        modules,
+      };
     });
-    const linkedLessonIds = new Set(courseDocs.docs.flatMap((doc) => (Array.isArray(doc.data().modules) ? doc.data().modules : []).flatMap((module: { lessonIds?: string[] }) => Array.isArray(module.lessonIds) ? module.lessonIds : [])));
-    const dynamicLessons = (await mapWithConcurrency(dynamicLessonDocs.docs, 8, (doc) => projectLesson(doc.id))).filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson));
-    const standaloneLessons = dynamicLessons.filter((lesson) => !linkedLessonIds.has(lesson.id));
+
+    const standaloneLessons = publishedLessonDocs
+      .filter((doc) => standaloneRequestedIds.includes(doc.id))
+      .map((doc) => projectDynamicLessonSnapshot(doc, progressByLessonId.get(doc.id) ?? defaultDynamicProgress()))
+      .filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson));
     const courses = [...legacyCourses.filter((course) => !dynamicCourseIds.has(course.id)), ...dynamicCourses];
+    const dynamicStandaloneIds = new Set(standaloneLessons.map((lesson) => lesson.id));
+    const catalogLessons = [
+      ...lessons.filter((lesson) => !dynamicLessonIds.has(lesson.id)),
+      ...standaloneLessons,
+    ];
     return res.status(200).json({
       schemaVersion: CURRICULUM_SCHEMA_VERSION,
       courses,
-      lessons: [...lessons.filter((lesson) => !dynamicLessonIds.has(lesson.id)), ...dynamicLessons],
+      lessons: catalogLessons,
       archivedLessonIds,
       standaloneLessons,
       summary: {
         publishedCourses: courses.length,
-        totalLessons: courses.reduce((total, course) => total + course.progress.totalLessons, 0) + standaloneLessons.filter(Boolean).length,
-        completedLessons: courses.reduce((total, course) => total + course.progress.completedLessons, 0) + standaloneLessons.filter((item) => item?.progress === "completed").length
-      }
+        totalLessons: courses.reduce((total, course) => total + course.progress.totalLessons, 0) + standaloneLessons.length,
+        completedLessons: courses.reduce((total, course) => total + course.progress.completedLessons, 0) + standaloneLessons.filter((item) => item.progress === "completed").length,
+      },
     });
   } catch (error) {
     return next(error);
