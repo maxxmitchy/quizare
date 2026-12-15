@@ -82,8 +82,9 @@ async function navigate(page: Page, view: 'Create' | 'Review' | 'Discover' | 'Ra
       await page.getByRole('navigation', { name: 'Workspace navigation' })
         .getByRole('button', { name: view === 'Create' ? 'Create a challenge' : view === 'Review' ? 'Review challenges' : 'Admin & governance', exact: true }).click();
     } else {
+      const navigationLabel = view === 'Rankings' ? 'Results' : view;
       await page.getByRole('navigation', { name: 'Primary navigation' })
-        .getByRole('button', { name: view, exact: true }).click();
+        .getByRole('button', { name: navigationLabel, exact: true }).click();
     }
   }
 }
