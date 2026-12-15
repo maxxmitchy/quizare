@@ -323,7 +323,7 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 ### Phase 6 — Learn experience and slide asset lifecycle
 
-**Status:** R2 migration IMPLEMENTATION IN PROGRESS — Learn content and learner-experience acceptance remains complete; Firebase Storage has been removed from the application. Cloudflare R2 upload signing, ticket lifecycle, server-side object verification and client direct upload are implemented on `main`. Live R2 verification and production activation are pending Cloudflare bucket/domain/CORS setup and server-side credentials.
+**Status:** LEARNER EXPERIENCE IMPLEMENTATION COMPLETE; R2 production activation remains externally blocked. Challenge-linked courses, lessons and explicit topic links are connected to the learner view. Practice, timed mock sessions, server-authoritative mock expiry, mock results and saved-mistake retry are implemented with isolated learning records. Firebase Storage has been removed from the application. Cloudflare R2 upload signing, ticket lifecycle, server-side object verification and client direct upload are implemented on `main`; live R2 verification and production activation still require Cloudflare bucket/domain/CORS setup and server-side credentials.
 
 **Scope delivered**
 - Public read-only access to published legacy and Learn Studio courses/lessons for anonymous visitors. Authenticated visitors receive their own progress; progress writes, feedback and personal path access remain authenticated and UID-scoped.
@@ -356,6 +356,20 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 ### Phase 7 — Question Bank and Master Question Library
 
+**Status:** Core implementation is already present on `main`; final acceptance remains tied to large-library operational evidence and the outstanding browser workflow verification.
+
+**Implementation evidence**
+- Canonical question authoring, immutable revisions, protected answer keys, independent review/publication and indexed search are implemented in the trusted backend.
+- Taxonomy supports subject/topic/subtopic hierarchy with administrator-only governance and audit history.
+- Duplicate detection covers exact and likely matches while keeping protected answers out of search identity.
+- CSV import validates provenance and rights metadata, persists preview batches, keeps answer keys in a protected subcollection, stages unpublished drafts, reports row-level outcomes and supports restart/retry after interruption.
+- Creator question selection resolves approved published canonical versions on the server; client-supplied content cannot replace canonical question data.
+- The Learn practice API also consumes only approved published master-question versions and does not reveal protected answer keys before submission.
+
+**Remaining acceptance**
+- Record representative large-library search/import performance and bounded Firestore read evidence.
+- Verify the complete author → independent review → publish → creator selection flow in browser acceptance on desktop, tablet and mobile. Do not weaken existing assertions to obtain a green run.
+
 **Scope**
 - Taxonomy, contribution, duplicate detection, editorial review, source/provenance, immutable versions, protected answer keys, search, import and creator selection.
 - Large library query/index efficiency and bulk import recovery.
@@ -369,6 +383,8 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 - Copyright/provenance requirements remain enforced.
 
 ### Phase 8 — Profile, dashboard and progression
+
+**Next implementation phase:** review profile editing, account activity, dashboard data loading and progression presentation as one member-facing workflow. Preserve UID scoping, server-authoritative counters and ledger-backed awards; prioritize unnecessary parallel reads and clear loading/error/empty states.
 
 **Scope**
 - Profile editing, account activity, personal results, achievements/progression, progression rulesets and member-facing explanations.
