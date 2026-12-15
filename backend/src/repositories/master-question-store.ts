@@ -1,4 +1,5 @@
 import type { Firestore } from "firebase-admin/firestore";
+import { readInBatches } from "../domain/firestore-queries.js";
 import { buildMasterQuestionSearchTokens } from "../domain/master-question-search.js";
 import { buildQuestionDuplicateCandidateTokens, buildQuestionDuplicateFingerprint, scoreQuestionDuplicateSimilarity } from "../domain/master-question-duplicate.js";
 import {
@@ -280,6 +281,35 @@ export class MasterQuestionStore {
     }
     possible.sort((a, b) => b.similarity - a.similarity || a.questionId.localeCompare(b.questionId));
     return { exact, possible: possible.slice(0, 5) };
+  }
+
+  /** Batch-fetches canonical question records while preserving caller order. */
+  async getQuestions(questionIds: readonly string[]): Promise<Array<CanonicalQuestionRecord | null>> {
+    const refs = questionIds.map((id) => this.db.collection("master_questions").doc(id));
+    const snapshots = await readInBatches(refs, (batch) => this.db.getAll(...batch), 100);
+    return snapshots.map((snapshot) => snapshot.exists ? snapshot.data() as CanonicalQuestionRecord : null);
+  }
+
+  /** Batch-fetches immutable versions and their separate protected answer keys. */
+  async getVersionsAndProtectedAnswerKeys(
+    requests: readonly Array<{ questionId: string; version: number }>,
+  ): Promise<Array<{ version: CanonicalQuestionVersion | null; answerKey: ProtectedCanonicalAnswerKey | null }>> {
+    const refs = requests.flatMap(({ questionId, version }) => {
+      const questionRef = this.db.collection("master_questions").doc(questionId);
+      return [
+        questionRef.collection("versions").doc(String(version)),
+        questionRef.collection("answer_keys").doc(String(version)),
+      ];
+    });
+    const snapshots = await readInBatches(refs, (batch) => this.db.getAll(...batch), 100);
+    return requests.map((_, index) => {
+      const versionSnapshot = snapshots[index * 2]!;
+      const answerKeySnapshot = snapshots[index * 2 + 1]!;
+      return {
+        version: versionSnapshot.exists ? versionSnapshot.data() as CanonicalQuestionVersion : null,
+        answerKey: answerKeySnapshot.exists ? answerKeySnapshot.data() as ProtectedCanonicalAnswerKey : null,
+      };
+    });
   }
 
   async getQuestion(questionId: string): Promise<CanonicalQuestionRecord | null> {
