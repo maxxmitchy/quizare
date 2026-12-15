@@ -113,3 +113,16 @@ export async function submitLearningPracticeAnswer(sessionId: string, questionIn
 export async function fetchLearningPracticeSummary(): Promise<LearningPracticeSummary> {
   return request<LearningPracticeSummary>("/v1/learn/practice/sessions");
 }
+
+export interface LearningMistake {
+  id: string; topicId: string; topicName: string;
+  question: LearningPracticeQuestion; selectedOptionIds: string[];
+  correctOptionIds: string[]; explanation: string; createdAtMs: number;
+}
+export async function fetchLearningMistakes(): Promise<LearningMistake[]> {
+  const response = await request<{ mistakes: LearningMistake[] }>("/v1/learn/practice/mistakes");
+  return response.mistakes;
+}
+export async function markLearningMistakeReviewed(mistakeId: string): Promise<void> {
+  await request<{ reviewed: boolean }>(`/v1/learn/practice/mistakes/${encodeURIComponent(mistakeId)}/reviewed`, { method: "POST", body: "{}" });
+}
