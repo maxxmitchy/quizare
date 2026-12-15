@@ -809,6 +809,9 @@ export interface ApiAdminUser {
   emailVerified: boolean; disabled: boolean; suspended: boolean;
   roles: Array<"REVIEWER" | "MODERATOR" | "ADMIN">;
 }
+export interface ApiAdminUserPage {
+  users: ApiAdminUser[]; scanned: number; nextCursor: string | null; scope: "CURRENT_PAGE_ONLY";
+}
 export interface ApiCategoryProposal {
   id: string; name: string; description: string; tags: string[];
   status: "PENDING" | "APPROVED" | "REJECTED"; proposedByName?: string;
@@ -818,17 +821,26 @@ export interface ApiAdminTransaction {
   id: string; quizId: string; userId: string; provider: string; status: string;
   reference: string; amountMinor: number; currency: string; createdAtMs: number;
 }
+export interface ApiAdminTransactionPage {
+  transactions: ApiAdminTransaction[]; scanned: number; nextCursor: string | null; scope: "CURRENT_PAGE_ONLY";
+}
 export async function setHomepageFeaturedQuiz(quizId: string | null): Promise<{ message: string }> {
   return apiRequest("/v1/admin/homepage/featured-quiz", {
     method: "PATCH",
     body: JSON.stringify({ quizId }),
   });
 }
-export async function fetchAdminTransactions(): Promise<ApiAdminTransaction[]> {
-  return (await apiRequest<{ transactions: ApiAdminTransaction[] }>("/v1/admin/transactions")).transactions;
+export async function fetchAdminTransactions(params: {
+  q?: string; status?: string; provider?: string; cursor?: string | null;
+} = {}): Promise<ApiAdminTransactionPage> {
+  const query = new URLSearchParams({ limit: "50" });
+  Object.entries(params).forEach(([key, value]) => { if (value) query.set(key, value); });
+  return apiRequest<ApiAdminTransactionPage>(`/v1/admin/transactions?${query.toString()}`);
 }
-export async function fetchAdminUsers(): Promise<ApiAdminUser[]> {
-  return (await apiRequest<{ users: ApiAdminUser[] }>("/v1/admin/users")).users;
+export async function fetchAdminUsers(params: { q?: string; cursor?: string | null } = {}): Promise<ApiAdminUserPage> {
+  const query = new URLSearchParams({ limit: "50" });
+  Object.entries(params).forEach(([key, value]) => { if (value) query.set(key, value); });
+  return apiRequest<ApiAdminUserPage>(`/v1/admin/users?${query.toString()}`);
 }
 export async function updateMemberRoles(uid: string, roles: ApiAdminUser["roles"], reason: string): Promise<void> {
   await apiRequest(`/v1/admin/users/${encodeURIComponent(uid)}/roles`, { method: "PATCH", body: JSON.stringify({ roles, reason }) });
@@ -1224,7 +1236,7 @@ export interface ApiAdminAuditPage {
 export async function fetchAdminAuditHistoryPage(params: {
   q?: string; action?: string; actorId?: string; targetId?: string; cursor?: string | null;
 } = {}): Promise<ApiAdminAuditPage> {
-  const query = new URLSearchParams({ limit: "100" });
+  const query = new URLSearchParams({ limit: "50" });
   Object.entries(params).forEach(([key, value]) => { if (value) query.set(key, value); });
   return apiRequest<ApiAdminAuditPage>(`/v1/admin/audit-history?${query.toString()}`);
 }
