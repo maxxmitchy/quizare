@@ -133,7 +133,7 @@ export const HomeView: React.FC = () => {
   const openCount = openQuizzes.length;
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[var(--quizare-canvas-warm)] text-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-canvas-ink)] dark:text-[var(--quizare-text-on-ink)]">
+    <main className="quizare-public-view min-h-screen overflow-hidden bg-[var(--quizare-canvas-warm)] text-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-canvas-ink)] dark:text-[var(--quizare-text-on-ink)]">
       <section className="relative isolate overflow-hidden bg-[var(--quizare-brand-ink)] text-white">
         <div className="absolute inset-0 opacity-70"><ChallengeArt quiz={featured ?? undefined} /></div>
         <div className="absolute inset-0 bg-gradient-to-r from-[var(--quizare-brand-deep)] via-[var(--quizare-brand-deep)]/95 to-[var(--quizare-brand-deep)]/55" />
@@ -161,7 +161,7 @@ export const HomeView: React.FC = () => {
         </div>
       </section>
 
-      <section className="mx-auto max-w-[1240px] space-y-5 px-4 py-7 sm:px-8 lg:px-10 lg:py-9">
+      <section className="quizare-page-frame mx-auto max-w-[1240px] space-y-6 py-8 sm:space-y-7 sm:py-9 lg:py-10">
         <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">Explore professional knowledge</p><h2 className="mt-2 type-section-title">Knowledge worth engaging with.</h2></div><button type="button" onClick={() => navigate('discover')} className="inline-flex items-center gap-2 text-xs font-bold text-[var(--quizare-accent-deep)] hover:gap-3 dark:text-[var(--quizare-accent-ink)]">Explore all <ArrowRight className="h-4 w-4" /></button></div>
         {challenges.length ? <div className="grid gap-3 lg:grid-cols-2">{challenges.map((quiz) => <HomeChallengeCard key={quiz.id} quiz={quiz} onOpen={() => navigate('quiz-details', quiz.id)} />)}</div> : <FeaturedQuizCard quiz={null} onOpen={(quizId) => navigate('quiz-details', quizId)} onBrowse={() => navigate('discover')} compact />}
       </section>
@@ -175,7 +175,7 @@ export const HomeView: React.FC = () => {
         </div>
       </section>
 
-      <section className="mx-auto max-w-[1240px] px-4 py-7 sm:px-8 lg:px-10">
+      <section className="quizare-page-frame mx-auto max-w-[1240px] py-8 sm:py-9 lg:py-10">
         <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">Explore your professional interests</p><h2 className="mt-2 type-section-title">Explore knowledge areas.</h2><p className="mt-2 max-w-xl text-xs leading-6 text-neutral-500 dark:text-neutral-400">Discover the knowledge areas represented on QUIZARE. We are starting with pharmacy and intend to welcome more professional communities over time.</p></div><span className="text-[11px] text-neutral-500">{approvedCategories.length} available</span></div>
         <div className="mt-6 flex flex-wrap gap-2">{approvedCategories.slice(0, 12).map((category) => <button key={category.id} type="button" onClick={() => { navigate('discover'); const params = new URLSearchParams(window.location.search); params.set('category', category.id); window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params.toString()}`); }} className="rounded-full border border-[var(--quizare-brand-ink)]/15 bg-white px-4 py-2.5 text-xs font-bold transition hover:border-[var(--quizare-accent-strong)]/60 hover:bg-[var(--quizare-accent-ink)]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)] dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] dark:hover:bg-white/10">{category.name}</button>)}</div>
       </section>
