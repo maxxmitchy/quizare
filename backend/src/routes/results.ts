@@ -1454,7 +1454,44 @@ resultsRouter.get("/mine/verified", async (req, res, next) => {
         return normalizeResultsForUser(docs.map(mapUserResult).filter((item) => item.finalized === true), { verifiedOnly: true, limit: 100 });
       },
     );
-    return res.json({ results });
+    // Attach each participant's own published standing in this one response.
+    // This replaces a client-side request fan-out of one leaderboard call per quiz.
+    const quizIds = [...new Set(results.map((item) => String(item.quizId ?? "")).filter(Boolean))];
+    const entryRefs = results.map((item) =>
+      adminDb.collection("leaderboards").doc(String(item.quizId)).collection("entries").doc(item.attemptId)
+    );
+    const boardRefs = quizIds.map((quizId) => adminDb.collection("leaderboards").doc(quizId));
+    const relatedSnapshots = entryRefs.length || boardRefs.length
+      ? await adminDb.getAll(...entryRefs, ...boardRefs)
+      : [];
+    const entrySnapshots = relatedSnapshots.slice(0, entryRefs.length);
+    const boardSnapshots = relatedSnapshots.slice(entryRefs.length);
+    const boardByQuiz = new Map(quizIds.map((quizId, index) => [quizId, boardSnapshots[index]?.data()]));
+    const withStandings = results.map((item, index) => {
+      const stored = entrySnapshots[index]?.exists ? entrySnapshots[index]!.data() : null;
+      const legacy = boardByQuiz.get(String(item.quizId))?.entries;
+      const legacyEntry = !stored && Array.isArray(legacy)
+        ? legacy.find((entry: unknown) => entry && typeof entry === "object"
+          && (String((entry as Record<string, unknown>).attemptId ?? "") === item.attemptId
+            || String((entry as Record<string, unknown>).userId ?? "") === uid))
+        : null;
+      const entry = stored ?? (legacyEntry && typeof legacyEntry === "object" ? legacyEntry as Record<string, unknown> : null);
+      const leaderboardEntry = entry ? {
+        rank: entry.rank,
+        userId: entry.userId,
+        userName: entry.userName,
+        handle: entry.handle,
+        score: entry.score,
+        correctCount: entry.correctCount,
+        totalQuestions: entry.totalQuestions,
+        totalResponseMs: entry.totalResponseMs,
+        completedAtMs: entry.completedAtMs,
+        completionStatus: entry.completionStatus,
+        prizeAllocationMinor: entry.prizeAllocationMinor,
+      } : null;
+      return { ...item, leaderboardEntry };
+    });
+    return res.json({ results: withStandings });
   } catch (error) { next(error); }
 });
 
