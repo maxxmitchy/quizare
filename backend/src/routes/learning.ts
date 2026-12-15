@@ -259,14 +259,18 @@ learningRouter.get("/dashboard", requireAuth, async (req, res, next) => {
         completedAtMs: null, currentSlideIndex: clampSlideIndex(progress.currentSlideIndex, dynamicLesson.sections.length),
       } });
     }
-    const legacyPath = await store.getPath(uid);
-    const legacyLesson = legacyPath.find((item) => item.id === lessonId);
+    const legacyLesson = getLearningLesson(lessonId);
     if (!legacyLesson) return res.status(200).json({ lesson: null });
-    const accessibleLesson = projectLessonAccess(legacyLesson, legacyPath);
-    if (accessibleLesson.locked) return res.status(200).json({ lesson: null });
+    const previousLessonId = getPreviousLessonId(lessonId);
+    if (previousLessonId) {
+      const prerequisite = await adminDb.collection("upshift_learning_progress").doc(uid + "_" + previousLessonId).get();
+      if (!prerequisite.exists || prerequisite.data()?.uid !== uid || prerequisite.data()?.status !== "completed") {
+        return res.status(200).json({ lesson: null });
+      }
+    }
     return res.status(200).json({ lesson: {
-      ...accessibleLesson, progress: "in_progress", startedAtMs: Number(progress.startedAtMs),
-      completedAtMs: null, currentSlideIndex: clampSlideIndex(progress.currentSlideIndex, accessibleLesson.sections.length),
+      ...legacyLesson, progress: "in_progress", startedAtMs: Number(progress.startedAtMs),
+      completedAtMs: null, currentSlideIndex: clampSlideIndex(progress.currentSlideIndex, legacyLesson.sections.length),
     } });
   } catch (error) { return next(error); }
 });
