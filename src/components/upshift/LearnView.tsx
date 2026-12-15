@@ -391,7 +391,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     if (!initialLessonId || loading || !catalog || initialResumeHandled.current) return;
     initialResumeHandled.current = true;
     void openStandaloneLesson(initialLessonId);
-  }, [initialLessonId, loading, catalog]);
+  }, [initialLessonId, loading, catalog, openStandaloneLesson]);
 
   const openLesson = async (lesson: LearningLesson) => {
     if (embedded) embeddedScrollPosition.current = window.scrollY;
