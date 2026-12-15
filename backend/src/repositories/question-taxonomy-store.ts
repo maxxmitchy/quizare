@@ -1,4 +1,5 @@
-import type { Firestore } from "firebase-admin/firestore";
+import { randomUUID } from "node:crypto";
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import {
   validateQuestionTaxonomyNode,
   type QuestionTaxonomyNode,
@@ -14,11 +15,13 @@ export class QuestionTaxonomyStoreError extends Error {
 export interface CreateQuestionTaxonomyNodeInput {
   node: Omit<QuestionTaxonomyNode, "createdAtMs" | "updatedAtMs">;
   actorId: string;
+  reason: string;
 }
 
 export interface UpdateQuestionTaxonomyNodeInput {
   id: string;
   actorId: string;
+  reason: string;
   changes: {
     name?: string;
     description?: string;
@@ -62,6 +65,9 @@ export class QuestionTaxonomyStore {
     if (!validActor(input.actorId)) {
       throw new QuestionTaxonomyStoreError("A valid authenticated actor is required.", "INVALID_ACTOR", 401);
     }
+    if (typeof input.reason !== "string" || input.reason.trim().length < 8 || input.reason.trim().length > 500) {
+      throw new QuestionTaxonomyStoreError("Provide a governance reason of 8–500 characters.", "TAXONOMY_REASON_REQUIRED", 400);
+    }
     const timestamp = this.now();
     if (!Number.isSafeInteger(timestamp) || timestamp < 0) {
       throw new QuestionTaxonomyStoreError("The persistence clock returned an invalid timestamp.", "INVALID_TIMESTAMP", 500);
@@ -70,6 +76,7 @@ export class QuestionTaxonomyStore {
     assertNode(node);
 
     const ref = this.db.collection("question_taxonomy").doc(node.id);
+    const auditRef = this.db.collection("audit_logs").doc(randomUUID());
     await this.db.runTransaction(async (transaction) => {
       const existing = await transaction.get(ref);
       if (existing.exists) {
@@ -93,6 +100,11 @@ export class QuestionTaxonomyStore {
         }
       }
       transaction.create(ref, node);
+      transaction.create(auditRef, {
+        actorId: input.actorId, action: "QUESTION_TAXONOMY_CREATED", targetId: node.id,
+        summary: `Created ${node.level.toLowerCase()} taxonomy node “${node.name}”. Reason: ${input.reason.trim()}`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
     });
     return node;
   }
@@ -124,9 +136,12 @@ export class QuestionTaxonomyStore {
       .sort(compareNodes);
   }
 
-  async updateNode(input: UpdateQuestionTaxonomyNodeInput): Promise<QuestionTaxonomyNode> {
+  async updateNode(input: UpdateQuestionTaxonomyNodeInput): Promise<{ node: QuestionTaxonomyNode; alreadyApplied: boolean }> {
     if (!validActor(input.actorId)) {
       throw new QuestionTaxonomyStoreError("A valid authenticated actor is required.", "INVALID_ACTOR", 401);
+    }
+    if (typeof input.reason !== "string" || input.reason.trim().length < 8 || input.reason.trim().length > 500) {
+      throw new QuestionTaxonomyStoreError("Provide a governance reason of 8–500 characters.", "TAXONOMY_REASON_REQUIRED", 400);
     }
     if (typeof input.id !== "string" || !/^[a-z0-9][a-z0-9_-]{1,79}$/.test(input.id)) {
       throw new QuestionTaxonomyStoreError("A valid stable taxonomy ID is required.", "INVALID_TAXONOMY_ID", 400);
@@ -152,6 +167,8 @@ export class QuestionTaxonomyStore {
 
     const ref = this.db.collection("question_taxonomy").doc(input.id);
     let updated!: QuestionTaxonomyNode;
+    let alreadyApplied = false;
+    const auditRef = this.db.collection("audit_logs").doc(randomUUID());
     await this.db.runTransaction(async (transaction) => {
       const snapshot = await transaction.get(ref);
       const current = snapshot.data();
@@ -162,20 +179,30 @@ export class QuestionTaxonomyStore {
       if (current.id !== input.id) {
         throw new QuestionTaxonomyStoreError("The taxonomy document ID does not match its stored identity.", "TAXONOMY_ID_MISMATCH", 422);
       }
-      updated = {
-        ...current,
+      const normalized = {
         ...(changes.name !== undefined ? { name: changes.name.trim() } : {}),
         ...(changes.description !== undefined ? { description: changes.description.trim() } : {}),
         ...(changes.sortOrder !== undefined ? { sortOrder: changes.sortOrder } : {}),
         ...(changes.active !== undefined ? { active: changes.active } : {}),
-        updatedAtMs: this.now(),
       };
+      const changed = Object.entries(normalized).some(([key, value]) => (current as Record<string, unknown>)[key] !== value);
+      if (!changed) {
+        updated = current;
+        alreadyApplied = true;
+        return;
+      }
+      updated = { ...current, ...normalized, updatedAtMs: this.now() };
       if (!Number.isSafeInteger(updated.updatedAtMs) || updated.updatedAtMs < current.updatedAtMs) {
         throw new QuestionTaxonomyStoreError("The persistence clock returned an invalid timestamp.", "INVALID_TIMESTAMP", 500);
       }
       assertNode(updated);
       transaction.update(ref, updated);
+      transaction.create(auditRef, {
+        actorId: input.actorId, action: "QUESTION_TAXONOMY_UPDATED", targetId: updated.id,
+        summary: `Updated taxonomy node “${updated.name}”. Reason: ${input.reason.trim()}`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
     });
-    return updated;
+    return { node: updated, alreadyApplied };
   }
 }
