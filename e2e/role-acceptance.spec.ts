@@ -106,9 +106,9 @@ async function openDiscoveredChallenge(page: Page, title: string): Promise<void>
   if (await featuredSection.count()) {
     await featuredSection.getByRole('button', { name: 'View challenge', exact: true }).click();
   } else {
-    const challengeCard = page.getByRole('button').filter({ has: challengeHeading });
+    const challengeCard = page.locator('article').filter({ has: challengeHeading });
     await expect(challengeCard).toHaveCount(1);
-    await challengeCard.click();
+    await challengeCard.getByRole('button', { name: 'Open ' + title, exact: true }).click();
   }
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
 }
