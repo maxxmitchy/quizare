@@ -228,23 +228,29 @@ export const AdminConsoleView: React.FC = () => {
   };
 
   const activateRuleset = async (ruleset: ApiProgressionRuleset) => {
+    const reason = window.prompt(`Explain why progression ruleset "${ruleset.name}" should be activated (minimum 8 characters):`) ?? "";
+    if (reason.trim().length < 8) return;
     if (!window.confirm(`Activate progression ruleset "${ruleset.name}" (${ruleset.version})? This enables its configured points and milestone rules for subsequent finalized quizzes.`)) return;
     try {
-      await activateProgressionRuleset(ruleset.id);
+      await activateProgressionRuleset(ruleset.id, reason.trim());
       setProgressionMessage(`Activated ${ruleset.name}.`);
       await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to activate progression ruleset.'); }
   };
 
   const turnOnProgression = async () => {
+    const reason = window.prompt("Explain why progression awards should be re-enabled (minimum 8 characters):") ?? "";
+    if (reason.trim().length < 8) return;
     if (!window.confirm('Re-enable progression using the currently active ruleset? New finalized quizzes will receive its configured awards.')) return;
-    try { await enableProgression(); setProgressionMessage('Progression awards enabled.'); await refresh(); }
+    try { await enableProgression(reason.trim()); setProgressionMessage('Progression awards enabled.'); await refresh(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to enable progression.'); }
   };
 
   const turnOffProgression = async () => {
+    const reason = window.prompt("Explain why new progression awards should be disabled (minimum 8 characters):") ?? "";
+    if (reason.trim().length < 8) return;
     if (!window.confirm('Disable new progression awards? Existing points and milestones will be preserved.')) return;
-    try { await disableProgression(); setProgressionMessage('Progression awards disabled. Historical records were preserved.'); await refresh(); }
+    try { await disableProgression(reason.trim()); setProgressionMessage('Progression awards disabled. Historical records were preserved.'); await refresh(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to disable progression.'); }
   };
 
