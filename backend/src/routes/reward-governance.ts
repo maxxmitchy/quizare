@@ -37,14 +37,7 @@ type RewardDisputeDocument = {
   evidenceReferences?: unknown;
   decision?: { outcome?: unknown; note?: unknown; decidedAt?: TimestampLike } | null;
 };
-type AuditLogDocument = {
-  action?: unknown;
-  actorId?: unknown;
-  targetId?: unknown;
-  summary?: unknown;
-  actorName?: unknown;
-  createdAt?: TimestampLike;
-};
+
 
 /**
  * Dispute records preserve participant statements and opaque evidence references.
@@ -339,35 +332,6 @@ rewardGovernanceRouter.get("/admin/reward-obligations", async (req, res, next) =
       followUpCount: rows.filter((row) => row.attention === "FOLLOW_UP").length,
       nextCursor: challenges.size === pageSize ? challenges.docs[challenges.docs.length - 1]?.id ?? null : null,
       scope: "CURRENT_PAGE_ONLY", slaPolicy: "ADVISORY_24_HOUR_AGE_INDICATOR_NOT_A_SETTLEMENT_SLA",
-    });
-  } catch (error) { next(error); }
-});
-
-rewardGovernanceRouter.get("/admin/audit-history", async (req, res, next) => {
-  try {
-    if (!isAdmin(req)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required to search audit history.");
-    const requestedLimit = Number.parseInt(String(req.query.limit ?? "100"), 10);
-    const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 100;
-    const cursor = clean(req.query.cursor, 128);
-    let query = adminDb.collection("audit_logs").orderBy("createdAt", "desc").limit(pageSize);
-    if (cursor) {
-      const cursorSnapshot = await adminDb.collection("audit_logs").doc(cursor).get();
-      if (cursorSnapshot.exists) query = query.startAfter(cursorSnapshot);
-    }
-    const snapshot = await query.get();
-    const action = clean(req.query.action, 100).toLowerCase();
-    const actorId = clean(req.query.actorId, 128);
-    const targetId = clean(req.query.targetId, 128);
-    const q = clean(req.query.q, 120).toLowerCase();
-    const entries = snapshot.docs.map((doc) => ({ ...(doc.data() as AuditLogDocument), id: doc.id, createdAtMs: doc.data().createdAt?.toMillis?.() ?? 0 }))
-      .filter((entry) => (!action || clean(entry.action, 100).toLowerCase().includes(action))
-        && (!actorId || clean(entry.actorId, 128) === actorId)
-        && (!targetId || clean(entry.targetId, 128) === targetId)
-        && (!q || `${clean(entry.action, 100)} ${clean(entry.summary, 500)} ${clean(entry.actorName, 100)}`.toLowerCase().includes(q)));
-    return res.json({
-      entries, scanned: snapshot.size,
-      nextCursor: snapshot.size === pageSize ? snapshot.docs[snapshot.docs.length - 1]?.id ?? null : null,
-      scope: "CURRENT_PAGE_ONLY",
     });
   } catch (error) { next(error); }
 });
