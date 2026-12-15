@@ -271,6 +271,10 @@ test("UPSHIFT catalog scopes dynamic content to linked IDs and batches private p
   assert.equal(dynamicCourse.progress.completedLessons, 1);
   assert.equal(dynamicCourse.progress.percentComplete, 50);
   assert.equal(dynamicCourse.modules[0].lessonIds.length, 2);
+  const dynamicCourseDetail = await request(app).get(`/v1/learn/courses/${courseId}`).set(auth(owner));
+  assert.equal(dynamicCourseDetail.status, 200);
+  assert.deepEqual(dynamicCourseDetail.body.modules[0].lessons.map((lesson: { id: string }) => lesson.id), [linkedPublishedId]);
+  assert.equal(dynamicCourseDetail.body.course.progress.completedLessons, 1);
   assert.deepEqual(response.body.standaloneLessons.map((lesson: { id: string }) => lesson.id), [standaloneId]);
   assert.equal(response.body.standaloneLessons[0].progress, "in_progress");
   assert.equal(response.body.lessons.some((lesson: { id: string }) => lesson.id === linkedPublishedId), false);
