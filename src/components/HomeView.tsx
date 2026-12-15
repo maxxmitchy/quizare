@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Clock3, Play, ShieldCheck, Sparkles, Trophy, Users } from 'lucide-react';
 import { useQuizare } from '../services/QuizareContext';
 import { formatMinorCurrency } from '../config/brand';
@@ -104,6 +104,103 @@ const FeaturedQuizCard: React.FC<{
   );
 };
 
+
+
+type ExplainerKind = 'discover' | 'participate' | 'verify' | 'progress';
+
+const ExplainerVisual: React.FC<{ kind: ExplainerKind }> = ({ kind }) => {
+  if (kind === 'discover') return (
+    <div className="quizare-story-visual quizare-story-discovery" aria-hidden="true">
+      <div className="quizare-story-windowbar"><i/><i/><i/><span>CHALLENGE DISCOVERY</span></div>
+      <div className="quizare-story-search"><span>⌕</span> Find a knowledge challenge <kbd>⌘ K</kbd></div>
+      <div className="quizare-story-challenge"><div className="quizare-story-subject">PHARMACY · CLINICAL KNOWLEDGE</div><strong>Clinical practice challenge</strong><div className="quizare-story-meta"><span>20 questions</span><span>Intermediate</span><span>Registration open</span></div></div>
+      <div className="quizare-story-chiprow"><span>Pharmacy</span><span>Clinical</span><span>Open to join</span></div>
+    </div>
+  );
+  if (kind === 'participate') return (
+    <div className="quizare-story-visual quizare-story-question" aria-hidden="true">
+      <div className="quizare-story-windowbar"><i/><i/><i/><span>LIVE CHALLENGE</span></div>
+      <div className="quizare-story-question-top"><span>QUESTION 08 / 20</span><span className="quizare-story-timer">◷ 00:24</span></div>
+      <strong className="quizare-story-question-title">Which factor is most important when evaluating a patient's medication adherence?</strong>
+      <div className="quizare-story-answer">A <span>Medication cost alone</span></div>
+      <div className="quizare-story-answer quizare-story-answer-active">B <span>Patient understanding and barriers</span><b>✓</b></div>
+      <div className="quizare-story-answer">C <span>Prescription length</span></div>
+      <div className="quizare-story-progress"><span/></div>
+    </div>
+  );
+  if (kind === 'verify') return (
+    <div className="quizare-story-visual quizare-story-result" aria-hidden="true">
+      <div className="quizare-story-windowbar"><i/><i/><i/><span>CHALLENGE RESULT</span></div>
+      <div className="quizare-story-result-body"><div><span className="quizare-story-result-kicker">YOUR RESULT</span><strong className="quizare-story-score">18<span>/20</span></strong><span className="quizare-story-result-label">90% · Score recorded</span></div><div className="quizare-story-verified"><ShieldCheck size={23}/><b>VERIFIED</b><small>Review completed</small></div></div>
+      <div className="quizare-story-result-foot"><span>Independent review</span><b>✓ Complete</b></div>
+    </div>
+  );
+  return (
+    <div className="quizare-story-visual quizare-story-progress" aria-hidden="true">
+      <div className="quizare-story-windowbar"><i/><i/><i/><span>YOUR PARTICIPATION</span></div>
+      <div className="quizare-story-profile"><div className="quizare-story-avatar">Q</div><div><b>Learning in motion</b><small>Your progress, over time</small></div></div>
+      <div className="quizare-story-milestone"><span className="quizare-story-medal">✦</span><div><b>Consistent participant</b><small>Milestone earned</small></div><span className="quizare-story-earned">EARNED</span></div>
+      <div className="quizare-story-progress-track"><span/></div>
+      <div className="quizare-story-progress-caption"><span>Participation record</span><b>Growing with every challenge</b></div>
+    </div>
+  );
+};
+
+const ExplainerStep: React.FC<{
+  number: string;
+  eyebrow: string;
+  title: string;
+  description: string;
+  kind: ExplainerKind;
+  reverse?: boolean;
+}> = ({ number, eyebrow, title, description, kind, reverse = false }) => {
+  const stepRef = useRef<HTMLElement | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => {
+    const node = stepRef.current;
+    if (!node) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
+      setRevealed(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setRevealed(true);
+        observer.disconnect();
+      }
+    }, { threshold: 0.18, rootMargin: '0px 0px -8% 0px' });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <article ref={stepRef} className={'quizare-story-step' + (revealed ? ' is-revealed' : '') + (reverse ? ' quizare-story-step-reverse' : '')}>
+      <div className="quizare-story-rail"><span>{number}</span><i/></div>
+      <div className="quizare-story-copy">
+        <p className="type-eyebrow">{eyebrow}</p>
+        <h3>{title}</h3>
+        <p>{description}</p>
+      </div>
+      <div className="quizare-story-demo"><ExplainerVisual kind={kind}/></div>
+    </article>
+  );
+};
+
+const ParticipationStory: React.FC = () => (
+  <section className="quizare-participation-story" aria-labelledby="quizare-story-title">
+    <div className="quizare-story-intro">
+      <p className="type-eyebrow">THE QUIZARE EXPERIENCE</p>
+      <h2 id="quizare-story-title">From knowledge to recognition.</h2>
+      <p>Every challenge is part of a bigger journey. Here is how QUIZARE brings discovery, participation and meaningful progress together.</p>
+    </div>
+    <div className="quizare-story-steps">
+      <ExplainerStep number="01" eyebrow="FIND YOUR NEXT CHALLENGE" title="Discover what you want to know." description="Explore knowledge challenges by subject, difficulty and availability. Find the right place to put your knowledge into practice." kind="discover"/>
+      <ExplainerStep number="02" eyebrow="TAKE PART" title="Put your knowledge to the test." description="Join a challenge and work through focused, timed questions. Your participation is recorded as you progress." kind="participate" reverse/>
+      <ExplainerStep number="03" eyebrow="TRUST THE OUTCOME" title="Results built on fair review." description="Independent review and fair-play safeguards support reliable challenge outcomes before results are finalized." kind="verify"/>
+      <ExplainerStep number="04" eyebrow="KEEP MOVING FORWARD" title="Build a record of progress." description="Your profile brings together participation history, verified results and milestones you have actually earned." kind="progress" reverse/>
+    </div>
+  </section>
+);
+
 export const HomeView: React.FC = () => {
   const { quizzes, categories, leaderboardsByQuiz, navigate, currentUser, setAuthModalOpen } = useQuizare();
   const publicQuizzes = useMemo(() => quizzes.filter((quiz) =>
@@ -166,14 +263,7 @@ export const HomeView: React.FC = () => {
         {challenges.length ? <div className="grid gap-3 lg:grid-cols-2">{challenges.map((quiz) => <HomeChallengeCard key={quiz.id} quiz={quiz} onOpen={() => navigate('quiz-details', quiz.id)} />)}</div> : <FeaturedQuizCard quiz={null} onOpen={(quizId) => navigate('quiz-details', quizId)} onBrowse={() => navigate('discover')} compact />}
       </section>
 
-      <section className="border-y border-[var(--quizare-brand-ink)]/10 bg-[var(--quizare-surface-warm)] dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]">
-        <div className="mx-auto grid max-w-[1240px] gap-4 px-4 py-6 sm:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:px-10 lg:py-7">
-          <div><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">How participation works</p><h2 className="mt-2 type-section-title">Knowledge brings us together.</h2><p className="mt-4 max-w-sm text-xs leading-6 text-neutral-600 dark:text-neutral-400">Discover professional challenges, take part, learn from every experience and build a record of participation.</p></div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[{n:'01',title:'Discover',desc:'Find a knowledge challenge'},{n:'02',title:'Join',desc:'Take your place'},{n:'03',title:'Participate',desc:'Put knowledge into action'},{n:'04',title:'Grow',desc:'Learn and build recognition'}].map((step) => <div key={step.n} className="rounded-xl border border-[var(--quizare-brand-ink)]/10 bg-white p-3 dark:border-white/10 dark:bg-[var(--quizare-canvas-ink)]"><p className="font-mono text-[11px] font-bold text-[var(--quizare-accent-strong)]">{step.n}</p><h3 className="mt-3 font-display text-sm font-semibold">{step.title}</h3><p className="mt-1 text-[11px] text-neutral-500">{step.desc}</p></div>)}
-          </div>
-        </div>
-      </section>
+      <ParticipationStory />
 
       <section className="quizare-page-frame mx-auto max-w-[1240px] py-8 sm:py-9 lg:py-10">
         <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">Explore your professional interests</p><h2 className="mt-2 type-section-title">Explore knowledge areas.</h2><p className="mt-2 max-w-xl text-xs leading-6 text-neutral-500 dark:text-neutral-400">Discover the knowledge areas represented on QUIZARE. We are starting with pharmacy and intend to welcome more professional communities over time.</p></div><span className="text-[11px] text-neutral-500">{approvedCategories.length} available</span></div>
