@@ -877,3 +877,64 @@
     }
   }
 }
+
+
+/* Governance workspaces: expose workload before deep operational controls. */
+@layer components {
+  .quizare-governance-overview,
+  .quizare-review-overview {
+    display: grid;
+    grid-template-columns: minmax(11rem, .8fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+    padding: .875rem 1rem;
+    box-shadow: var(--shadow-card);
+  }
+  .quizare-governance-intro,
+  .quizare-review-overview-heading {
+    display: grid;
+    gap: .25rem;
+  }
+  .quizare-governance-metrics,
+  .quizare-review-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .5rem;
+  }
+  .quizare-governance-metrics > div,
+  .quizare-review-overview-grid > div {
+    display: grid;
+    min-width: 0;
+    gap: .2rem;
+    border-left: 1px solid var(--color-border);
+    padding-left: .75rem;
+  }
+  .quizare-governance-metrics strong,
+  .quizare-review-overview-grid strong {
+    color: var(--color-text);
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+  @media (max-width: 767px) {
+    .quizare-governance-overview,
+    .quizare-review-overview {
+      grid-template-columns: minmax(0, 1fr);
+      gap: .75rem;
+    }
+    .quizare-governance-metrics,
+    .quizare-review-overview-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .quizare-governance-metrics > div,
+    .quizare-review-overview-grid > div {
+      border-left: 0;
+      border-top: 1px solid var(--color-border);
+      padding: .625rem .25rem 0;
+    }
+  }
+}
