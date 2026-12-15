@@ -103,11 +103,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 async function resolveMasterQuestionSnapshots(raw: unknown): Promise<unknown> {
   if (!isRecord(raw) || !Array.isArray(raw.questions)) return raw;
   const seen = new Set<string>();
-  const questions = await Promise.all(raw.questions.map(async (candidate, index) => {
-    if (!isRecord(candidate)) return candidate;
+  const references: Array<{ index: number; candidate: Record<string, unknown>; id: string; version: number }> = [];
+
+  raw.questions.forEach((candidate, index) => {
+    if (!isRecord(candidate)) return;
     const id = candidate.sourceMasterQuestionId;
     const version = candidate.sourceMasterQuestionVersion;
-    if (id === undefined && version === undefined) return candidate;
+    if (id === undefined && version === undefined) return;
     if (typeof id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{1,127}$/.test(id) ||
         !Number.isSafeInteger(version) || Number(version) < 1) {
       throw Object.assign(new Error(`Question ${index + 1}: canonical library source reference is invalid.`), { status: 400, code: "INVALID_MASTER_QUESTION_REFERENCE" });
@@ -117,16 +119,28 @@ async function resolveMasterQuestionSnapshots(raw: unknown): Promise<unknown> {
       throw Object.assign(new Error("The same canonical library version cannot be added twice."), { status: 400, code: "DUPLICATE_MASTER_QUESTION" });
     }
     seen.add(refKey);
-    const record = await masterQuestionStore.getQuestion(id);
+    references.push({ index, candidate, id, version: Number(version) });
+  });
+
+  if (!references.length) return raw;
+
+  const records = await masterQuestionStore.getQuestions(references.map((item) => item.id));
+  references.forEach((reference, index) => {
+    const record = records[index];
     if (!record || record.publicationState !== "PUBLISHED" || record.reviewState !== "APPROVED" ||
-        record.publishedVersion !== version) {
+        record.publishedVersion !== reference.version) {
       throw Object.assign(new Error("A selected library question is no longer published at the requested version. Refresh the library and select it again."), { status: 409, code: "MASTER_QUESTION_VERSION_UNAVAILABLE" });
     }
-    const [snapshot, answerKey] = await Promise.all([
-      masterQuestionStore.getVersion(id, Number(version)),
-      masterQuestionStore.getProtectedAnswerKey(id, Number(version)),
-    ]);
-    if (!snapshot || !answerKey || snapshot.version !== version ||
+  });
+
+  const versionData = await masterQuestionStore.getVersionsAndProtectedAnswerKeys(
+    references.map(({ id, version }) => ({ questionId: id, version })),
+  );
+  const questions = [...raw.questions];
+  references.forEach((reference, index) => {
+    const snapshot = versionData[index]!.version;
+    const answerKey = versionData[index]!.answerKey;
+    if (!snapshot || !answerKey || snapshot.version !== reference.version ||
         snapshot.content.questionType === "MULTIPLE_CHOICE" || answerKey.correctOptionIds.length !== 1) {
       throw Object.assign(new Error("The selected library question is incompatible with the current single-answer quiz format."), { status: 422, code: "MASTER_QUESTION_FORMAT_UNSUPPORTED" });
     }
@@ -134,24 +148,23 @@ async function resolveMasterQuestionSnapshots(raw: unknown): Promise<unknown> {
     if (correctOptionIndex < 0) {
       throw Object.assign(new Error("The selected library question has an invalid protected answer key."), { status: 422, code: "MASTER_QUESTION_ANSWER_KEY_INVALID" });
     }
-    const { sourceBankId: _ignoredSourceBankId, ...candidateFields } = candidate;
-    return {
+    const { sourceBankId: _ignoredSourceBankId, ...candidateFields } = reference.candidate;
+    questions[reference.index] = {
       ...candidateFields,
-      id: typeof candidate.id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(candidate.id) ? candidate.id : `qm_${randomUUID().replace(/-/g, "")}`,
+      id: typeof reference.candidate.id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(reference.candidate.id) ? reference.candidate.id : `qm_${randomUUID().replace(/-/g, "")}`,
       prompt: snapshot.content.stem,
       options: snapshot.content.options.map((option) => option.text),
       difficulty: snapshot.content.difficulty,
       categoryTag: snapshot.content.tags[0] ?? snapshot.content.taxonomy.topicId,
       correctOptionIndex,
       explanation: snapshot.content.explanation,
-      sourceReference: ((typeof snapshot.provenance.sourceReference === "string" && snapshot.provenance.sourceReference.trim()) || (typeof snapshot.provenance.sourceTitle === "string" && snapshot.provenance.sourceTitle.trim()) || `QUIZARE Master Question Library: ${id} (published version ${version})`).slice(0, 280),
-      sourceMasterQuestionId: id,
-      sourceMasterQuestionVersion: Number(version),
+      sourceReference: ((typeof snapshot.provenance.sourceReference === "string" && snapshot.provenance.sourceReference.trim()) || (typeof snapshot.provenance.sourceTitle === "string" && snapshot.provenance.sourceTitle.trim()) || `QUIZARE Master Question Library: ${reference.id} (published version ${reference.version})`).slice(0, 280),
+      sourceMasterQuestionId: reference.id,
+      sourceMasterQuestionVersion: reference.version,
     };
-  }));
+  });
   return { ...raw, questions };
 }
-
 const quizFromDoc = (data: FirebaseFirestore.DocumentData): FirebaseFirestore.DocumentData => ({
   ...data,
   createdAtMs: data.createdAtMs ?? data.createdAt?.toMillis?.() ?? Date.now(),
