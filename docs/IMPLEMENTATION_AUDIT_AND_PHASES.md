@@ -547,3 +547,13 @@ Update this document as work proceeds:
 | Production readiness | NO-GO pending R2 activation and live runtime/operational evidence |
 
 **Phase 10 CI correction — role acceptance and result workspace (15 December 2026):** CI run `49464351038` passed the TypeScript, lint, unit, Firestore rules, authorization, recovery and build job. The Playwright job timed out in `e2e/role-acceptance.spec.ts` after reaching the moderator result-verification screen. The creator/reviewer workflow assertions and revision-conflict guard complete before the final result-flow timeout. The test targeted the obsolete accessible button name `Close competition`, while the current results UI exposes `Close challenge`. Align the acceptance locator without changing the API, role checks, result closure rules or independent-review safeguards. The responsive/theme screenshot matrix still requires a successful full browser run and visual review; Phase 10 remains open until that evidence exists.
+
+### Phase 10 redesign continuation — member and creator workspaces
+
+The next composition pass adds information hierarchy rather than changing the typography or design tokens:
+
+- Member dashboard (src/components/DashboardView.tsx): added a derived activity overview for joined challenges, verified results, and earned milestones; replaced the equal two-column activity layout with a wider participation feed and a narrower results panel, stacking at tablet/mobile widths.
+- Creator Studio (src/components/CreatorWorkspace.tsx): added a derived pipeline snapshot for total challenges, preparation, review, and published/scheduled work. The snapshot is shown above the selected Create / My challenges / Question Store view and uses existing challenge state only.
+- Shared styles (src/index.css): added responsive layout rules for both summaries, using existing surface, border, radius, shadow, and typography tokens/roles. No typography definitions were changed.
+
+These are UI-only, derived summaries. No API contracts, challenge lifecycle transitions, permissions, payment/funding logic, scoring, or question-answer handling were changed. This is another incremental redesign pass, not Phase 10 completion. Visual verification and the remaining page-by-page composition work are still outstanding.
