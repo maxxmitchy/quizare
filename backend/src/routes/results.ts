@@ -339,7 +339,8 @@ resultsRouter.post("/quizzes/:quizId/reconcile-missing-results", async (req, res
           ...batch.map((id) => quizRef.collection("answer_keys").doc(id)),
         ), 100),
       ]);
-      const [profileSnapshot, existingResult] = identitySnapshots;
+      const profileSnapshot = identitySnapshots[0]!;
+      const existingResult = identitySnapshots[1]!;
       if (existingResult.exists) return { safe: false as const, attemptId: attemptDoc.id, reason: "RESULT_ALREADY_EXISTS" };
       if (!profileSnapshot.exists) return { safe: false as const, attemptId: attemptDoc.id, reason: "PARTICIPANT_PROFILE_MISSING" };
       if (questionSnapshots.some((item) => !item.exists)) return { safe: false as const, attemptId: attemptDoc.id, reason: "QUESTION_RECORD_MISSING" };
