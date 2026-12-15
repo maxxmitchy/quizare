@@ -394,8 +394,14 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     ],
   });
   assert.equal(draftRuleset.status, 201);
-  const activate = await request(app).post(`/v1/progression/admin/rulesets/${draftRuleset.body.id}/activate`).set(auth(admin)).send({ confirm: true });
+  const activate = await request(app).post(`/v1/progression/admin/rulesets/${draftRuleset.body.id}/activate`).set(auth(admin)).send({ confirm: true, reason: "Approved after reviewing the complete progression rules." });
   assert.equal(activate.status, 200);
+  const activationAuditBeforeRetry = await adminDb.collection("audit_logs").where("targetId", "==", draftRuleset.body.id).get();
+  const activationRetry = await request(app).post(`/v1/progression/admin/rulesets/${draftRuleset.body.id}/activate`).set(auth(admin)).send({ confirm: true, reason: "Retry the unchanged active progression ruleset." });
+  assert.equal(activationRetry.status, 200);
+  assert.equal(activationRetry.body.alreadyApplied, true);
+  const activationAuditAfterRetry = await adminDb.collection("audit_logs").where("targetId", "==", draftRuleset.body.id).get();
+  assert.equal(activationAuditAfterRetry.size, activationAuditBeforeRetry.size);
   const progressionQuizId = `quiz_progression_${suffix}`;
   await adminDb.collection("quizzes").doc(progressionQuizId).set({ id: progressionQuizId, status: "RESULTS_FINALIZED", moderatorId: moderator.uid });
   await adminDb.collection("leaderboards").doc(progressionQuizId).set({ id: progressionQuizId, quizId: progressionQuizId, status: "FINALIZED" });
@@ -438,14 +444,20 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(adjustmentConflict.status, 409);
   const adjustedAccount = await adminDb.collection("progression_accounts").doc(participant.uid).get();
   assert.equal(adjustedAccount.data()?.totalPoints, 13);
-  const disableProgression = await request(app).post("/v1/progression/admin/disable").set(auth(admin)).send({});
+  const disableProgression = await request(app).post("/v1/progression/admin/disable").set(auth(admin)).send({ confirm: true, reason: "Pause progression while reviewing award configuration." });
   assert.equal(disableProgression.status, 200);
+  const disableRetry = await request(app).post("/v1/progression/admin/disable").set(auth(admin)).send({ confirm: true, reason: "Retry the already completed progression pause." });
+  assert.equal(disableRetry.status, 200);
+  assert.equal(disableRetry.body.alreadyApplied, true);
   const disabledProgression = await request(app).get("/v1/progression/me").set(auth(participant));
   assert.equal(disabledProgression.body.enabled, false);
   const reenableDenied = await request(app).post("/v1/progression/admin/enable").set(auth(participant)).send({ confirm: true });
   assert.equal(reenableDenied.status, 403);
-  const reenableProgression = await request(app).post("/v1/progression/admin/enable").set(auth(admin)).send({ confirm: true });
+  const reenableProgression = await request(app).post("/v1/progression/admin/enable").set(auth(admin)).send({ confirm: true, reason: "Resume progression after the award configuration review." });
   assert.equal(reenableProgression.status, 200);
+  const reenableRetry = await request(app).post("/v1/progression/admin/enable").set(auth(admin)).send({ confirm: true, reason: "Retry the already enabled progression state." });
+  assert.equal(reenableRetry.status, 200);
+  assert.equal(reenableRetry.body.alreadyApplied, true);
   const enabledProgression = await request(app).get("/v1/progression/me").set(auth(participant));
   assert.equal(enabledProgression.body.enabled, true);
 
