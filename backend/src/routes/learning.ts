@@ -66,6 +66,31 @@ async function projectDynamicLesson(uid: string | undefined, lessonId: string) {
   if (!lesson) return null;
   return { ...lesson, ...(await dynamicProgress(uid, lessonId, lesson.sections.length)), locked: false };
 }
+async function mapWithConcurrency<T, R>(items: readonly T[], concurrency: number, mapper: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(items.length, Math.max(1, Math.floor(concurrency)));
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index]!, index);
+    }
+  }));
+  return results;
+}
+
+function createDynamicLessonProjector(uid: string | undefined) {
+  const cache = new Map<string, ReturnType<typeof projectDynamicLesson>>();
+  return (lessonId: string) => {
+    let pending = cache.get(lessonId);
+    if (!pending) {
+      pending = projectDynamicLesson(uid, lessonId);
+      cache.set(lessonId, pending);
+    }
+    return pending;
+  };
+}
 async function startDynamicLesson(uid: string, lessonId: string) {
   const lesson = await getDynamicLesson(lessonId);
   if (!lesson) return null;
@@ -137,22 +162,23 @@ learningRouter.get("/catalog", async (req, res, next) => {
     const dynamicLessonIds = new Set(allLessonDocs.docs.map((doc) => doc.id));
     const archivedLessonIds = allLessonDocs.docs.filter((doc) => doc.data().status === "ARCHIVED").map((doc) => doc.id);
     const dynamicCourseIds = new Set(allCourseDocs.docs.map((doc) => doc.id));
-    const dynamicCourses = await Promise.all(courseDocs.docs.map(async (doc) => {
+    const projectLesson = createDynamicLessonProjector(uid);
+    const dynamicCourses = await mapWithConcurrency(courseDocs.docs, 4, async (doc) => {
       const course = doc.data();
       const courseModules = (Array.isArray(course.modules) ? course.modules : []).map((module: Record<string, unknown>) => ({
         ...module,
         lessonIds: Array.isArray(module.lessonIds) ? module.lessonIds.filter((id): id is string => typeof id === "string") : [],
       }));
       const moduleIds = courseModules.flatMap((module) => module.lessonIds).filter((id: string) => dynamicLessonIds.has(id));
-      const projected = await Promise.all(moduleIds.map((id: string) => projectDynamicLesson(uid, id)));
+      const projected = await mapWithConcurrency(moduleIds, 8, (id: string) => projectLesson(id));
       const completed = projected.filter((item) => item?.progress === "completed").length;
       const inProgress = projected.filter((item) => item?.progress === "in_progress").length;
       return { ...course, prerequisiteCourseIds: [], relatedCourseIds: [], moduleCount: (course.modules ?? []).length, lessonCount: moduleIds.length,
         progress: { totalLessons: moduleIds.length, completedLessons: completed, inProgressLessons: inProgress, percentComplete: moduleIds.length ? Math.round(completed / moduleIds.length * 100) : 0, nextLessonId: projected.find((item) => item && item.progress !== "completed")?.id ?? null },
         modules: courseModules };
-    }));
+    });
     const linkedLessonIds = new Set(courseDocs.docs.flatMap((doc) => (Array.isArray(doc.data().modules) ? doc.data().modules : []).flatMap((module: { lessonIds?: string[] }) => Array.isArray(module.lessonIds) ? module.lessonIds : [])));
-    const dynamicLessons = (await Promise.all(dynamicLessonDocs.docs.map((doc) => projectDynamicLesson(uid, doc.id)))).filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson));
+    const dynamicLessons = (await mapWithConcurrency(dynamicLessonDocs.docs, 8, (doc) => projectLesson(doc.id))).filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson));
     const standaloneLessons = dynamicLessons.filter((lesson) => !linkedLessonIds.has(lesson.id));
     const courses = [...legacyCourses.filter((course) => !dynamicCourseIds.has(course.id)), ...dynamicCourses];
     return res.status(200).json({
@@ -178,11 +204,20 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
     if (dynamicCourseSnap.exists && dynamicCourseSnap.data()?.status !== "PUBLISHED") return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
     if (dynamicCourseSnap.exists && dynamicCourseSnap.data()?.status === "PUBLISHED") {
       const uid = req.firebaseUser?.uid, course = dynamicCourseSnap.data()!;
-      const modules: Array<{ lessons: any[]; [key: string]: any }> = await Promise.all((Array.isArray(course.modules) ? course.modules : []).map(async (module: { lessonIds?: string[] }) => ({
-        ...module,
-        lessonIds: Array.isArray(module.lessonIds) ? module.lessonIds : [],
-        lessons: (await Promise.all((Array.isArray(module.lessonIds) ? module.lessonIds : []).map((id: string) => projectDynamicLesson(uid, id)))).filter(Boolean),
-      })));
+      const projectLesson = createDynamicLessonProjector(uid);
+      const modules: Array<{ lessons: any[]; [key: string]: any }> = await mapWithConcurrency(
+        Array.isArray(course.modules) ? course.modules : [],
+        4,
+        async (module: { lessonIds?: string[] }) => ({
+          ...module,
+          lessonIds: Array.isArray(module.lessonIds) ? module.lessonIds : [],
+          lessons: (await mapWithConcurrency(
+            Array.isArray(module.lessonIds) ? module.lessonIds : [],
+            8,
+            (id: string) => projectLesson(id),
+          )).filter(Boolean),
+        }),
+      );
       return res.status(200).json({ schemaVersion: CURRICULUM_SCHEMA_VERSION, course: { ...course, prerequisiteCourseIds: [], relatedCourseIds: [], moduleCount: modules.length, lessonCount: modules.reduce((n, m) => n + m.lessons.length, 0), progress: { totalLessons: modules.reduce((n, m) => n + m.lessons.length, 0), completedLessons: modules.reduce((n, m) => n + m.lessons.filter((l: any) => l.progress === "completed").length, 0), inProgressLessons: modules.reduce((n, m) => n + m.lessons.filter((l: any) => l.progress === "in_progress").length, 0), percentComplete: modules.reduce((n, m) => n + m.lessons.filter((l) => l.progress === "completed").length, 0) ? Math.round(modules.reduce((n, m) => n + m.lessons.filter((l) => l.progress === "completed").length, 0) / Math.max(1, modules.reduce((n, m) => n + m.lessons.length, 0)) * 100) : 0, nextLessonId: modules.flatMap((m: { lessons: any[] }) => m.lessons).find((l) => l.progress !== "completed")?.id ?? null } }, modules });
     }
     const course = getPublishedCourse(req.params.courseId);
