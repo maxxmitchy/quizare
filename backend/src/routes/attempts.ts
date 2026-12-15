@@ -9,6 +9,7 @@ import { allocateRewardAcceptanceOrdinal, considerRewardQualifier, isRewardParti
 import { canParticipantViewResult } from "../domain/result-visibility.js";
 import { calculateQuizDurationSeconds, resolveQuestionTimerSeconds } from "../domain/quiz-lifecycle.js";
 import { attemptCollectionName, hasAdminPreviewAccess, isAdminPreviewAttemptId } from "../domain/admin-preview.js";
+import { readInBatches } from "../domain/firestore-queries.js";
 
 async function finalizeAttemptResult(
   attemptRef: DocumentReference,
@@ -31,13 +32,19 @@ async function finalizeAttemptResult(
     const quiz = quizSnapshot.data()!;
     // Answers are stored in the top-level protected collection. Fetch the exact
     // answer documents in the question order, without exposing answer keys.
-    const allAnswerRefs = (attempt.questionOrder as string[]).map((questionId: string) =>
+    const questionIds = attempt.questionOrder as string[];
+    const allAnswerRefs = questionIds.map((questionId: string) =>
       adminDb.collection("quiz_answers").doc(answerDocumentId(attemptRef.id, questionId))
     );
-    const allAnswerSnapshots = await Promise.all(allAnswerRefs.map((ref) => ref.get()));
-    const keySnapshots = await Promise.all((attempt.questionOrder as string[]).map((questionId: string) =>
-      quizRef.collection("answer_keys").doc(questionId).get()
-    ));
+    const answerKeyRefs = questionIds.map((questionId: string) =>
+      quizRef.collection("answer_keys").doc(questionId)
+    );
+    // Keep the two protected collections separate while reducing N individual
+    // reads to bounded getAll batches. Snapshot order remains aligned to questionOrder.
+    const [allAnswerSnapshots, keySnapshots] = await Promise.all([
+      readInBatches(allAnswerRefs, (batch) => adminDb.getAll(...batch)),
+      readInBatches(answerKeyRefs, (batch) => adminDb.getAll(...batch)),
+    ]);
     const scoring = calculateAttemptScore(
       attempt.questionOrder as string[],
       allAnswerSnapshots.filter((item) => item.exists).map((item) => {
