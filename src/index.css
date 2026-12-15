@@ -162,14 +162,6 @@
   }
 }
 
-@media (max-width: 380px) {
-  /* Give very small phones a little more usable content width. */
-  main {
-    padding-left: 0.875rem !important;
-    padding-right: 0.875rem !important;
-  }
-}
-
 
 /* Strict narrow-viewport containment. Avoid oversized grid children widening the page. */
 @layer base {
@@ -691,7 +683,7 @@
     color: inherit;
   }
   .quizare-page-frame {
-    width: min(100% - 2rem, 78rem);
+    width: min(100% - 3rem, 78rem);
     margin-inline: auto;
   }
   .quizare-section {
@@ -724,7 +716,7 @@
   }
 }
 @media (max-width: 639px) {
-  .quizare-page-frame { width: min(100% - 1.5rem, 78rem); }
+  .quizare-page-frame { width: min(100% - 2rem, 78rem); }
   .quizare-section { border-radius: 1rem; }
 }
 
