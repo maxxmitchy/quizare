@@ -1056,7 +1056,7 @@ test("master-question review is independent, version-bound and publication is ad
     .set(auth(reviewer)).send({ questionVersion: 2, decision: "APPROVED", note: "Replacement wording and answer are accurate.", selectedOptionIds: ["option_a"] });
   assert.equal(approvedReplacement.status, 200);
   const republished = await request(app).post(`/v1/master-questions/${questionId}/publish`)
-    .set(auth(admin)).send({ expectedVersion: 2 });
+    .set(auth(admin)).send({ expectedVersion: 2, reason: "Republish the approved revised canonical question." });
   assert.equal(republished.status, 200);
   assert.equal(republished.body.question.publishedVersion, 2);
   const newPublishedSearch = await request(app).get("/v1/master-questions/search").query({ q: "Acetaminophen" }).set(auth(participant));
@@ -1106,7 +1106,7 @@ test("master-question review is independent, version-bound and publication is ad
     .set(auth(reviewer)).send({ questionVersion: 2, decision: "APPROVED", note: "Version two now meets the review standard.", selectedOptionIds: ["option_a"] });
   assert.equal(secondVersionReview.status, 200);
   const publishVersionTwo = await request(app).post(`/v1/master-questions/${returnedId}/publish`)
-    .set(auth(admin)).send({ expectedVersion: 2 });
+    .set(auth(admin)).send({ expectedVersion: 2, reason: "Publish the newly reviewed canonical question version." });
   assert.equal(publishVersionTwo.status, 200);
   assert.equal(publishVersionTwo.body.question.publishedVersion, 2);
   const versionOneReview = await adminDb.collection("master_questions").doc(returnedId).collection("reviews").doc("v1_" + reviewer.uid).get();
