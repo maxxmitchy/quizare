@@ -315,9 +315,13 @@ learningRouter.get("/catalog", async (req, res, next) => {
     const dynamicCourses = publishedCourseDocs.map((doc) => {
       const course = doc.data()!;
       const modules = courseModulesById.get(doc.id) ?? [];
-      const moduleIds = modules.flatMap((module) => module.lessonIds).filter((id) => dynamicLessonIds.has(id));
       const publishedIds = new Set(publishedLessonDocs.map((lesson) => lesson.id));
-      const completed = moduleIds.filter((id) => publishedIds.has(id) && progressByLessonId.get(id)?.progress === "completed").length;
+      // Count each currently published lesson once, even if referenced by
+      // multiple modules. Archived or missing lesson records are not part of
+      // the learner's active pathway.
+      const moduleIds = [...new Set(modules.flatMap((module) => module.lessonIds)
+        .filter((id) => publishedIds.has(id)))];
+      const completed = moduleIds.filter((id) => progressByLessonId.get(id)?.progress === "completed").length;
       const inProgress = moduleIds.filter((id) => publishedIds.has(id) && progressByLessonId.get(id)?.progress === "in_progress").length;
       const nextLessonId = moduleIds.find((id) => publishedIds.has(id) && progressByLessonId.get(id)?.progress !== "completed") ?? null;
       return {
