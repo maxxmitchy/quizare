@@ -109,7 +109,7 @@ export const DashboardView: React.FC = () => {
     .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
   return (
-    <main className="mx-auto max-w-[1100px] space-y-5 ui-page px-4 py-5 dark:bg-transparent sm:px-6 sm:py-7">
+    <main className="quizare-workspace mx-auto w-full max-w-[1100px] space-y-6 ui-page px-4 py-6 dark:bg-transparent sm:px-6 sm:py-8">
       {/* Header & Admin Entry */}
       <div className="flex flex-col gap-5 overflow-hidden rounded-[26px] ui-brand-panel border px-5 py-5 text-white  sm:flex-row sm:items-center sm:justify-between sm:px-7 sm:py-6">
         <div>
