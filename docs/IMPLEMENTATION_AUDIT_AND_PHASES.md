@@ -414,11 +414,15 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 **Regression coverage added:** Auth/Firestore emulator tests now cover member, transaction, category and audit authorization/search/pagination boundaries, stale cursors, required reasons for financial, taxonomy, canonical-publication and governance actions, two-actor campaign oversight, homepage-feature idempotency and progression idempotency. Repository tests cover reasoned/idempotent taxonomy updates and canonical publication. Existing tests cover role-assignment retries, suspension recovery, beneficiary masking, independent refund confirmation and provider-state reconciliation.
 
-**Verification boundary:** Quality Gate run `49449738968` passed on implementation baseline `aeb5577cc0be87eafa805965969b7cedafe026e2`: backend TypeScript, backend tests/build, frontend TypeScript/unit tests, Firestore rules lint, Auth + Firestore emulator authorization suite and frontend production build all passed. Subsequent documentation-only commits caused the earlier queued full CI run to be cancelled. A new full CI run is queued on the final documentation commit; no completed browser result is available yet. An older workflow run `49449506243` remains in progress without available step details. The three previously deferred browser role-acceptance failures remain a separate known issue. Do not mark Phase 9 VERIFIED until the full CI/browser verification is reconciled.
+**Verification boundary (updated 15 December 2026):** Quality Gate run `49451900124` passed on code baseline `148faca0c8889cb4356891f9d471b69eae499603`. Full CI run `49451900251` on the same SHA completed with the TypeScript/unit/security/build job successful, including `npm run test:authz` and `npm run test:recovery-drill`, but the Playwright job failed: 46 browser tests passed and 5 failed. Three failures are the creator/reviewer publishing journey on desktop, tablet and mobile. Two additional failures are tablet/mobile participant dispute-and-appeal browser tests timing out while waiting for the mobile navigation menu during sign-in. The browser job ran for approximately 20 minutes. Phase 9 remains implementation-complete but NOT VERIFIED until these browser failures are investigated and the full browser suite passes. Do not weaken assertions or skip these journeys.
 
 **Separate production release gates remain NO-GO:** authenticated provider webhooks, written merchant-contract acceptance, real merchant sandbox lifecycle rehearsal, legal/compliance approval, production scheduler identity/deployment, monitoring alert delivery, backup/restore rehearsal and private dispute-evidence retention still require separate implementation or external evidence. Sandbox-only provider behavior and production kill switches must remain unchanged.
 
 ### Phase 10 — Product-wide UI/UX and accessibility
+
+**Status: IN PROGRESS — first accessibility increment committed on 15 December 2026.**
+
+**Initial implementation:** `src/components/TrustedLiveArenaView.tsx` now exposes the countdown's remaining seconds through `aria-valuetext`, groups answer choices under their question heading for assistive technology, and disables the loading spinner animation when reduced motion is requested. Commit: `15aed27e765381c0ee0cae5a7e79f9aec34fcd48`. Automated verification for this increment is pending CI.
 
 **Scope**
 - Full visual pass across all listed product surfaces, roles, viewport widths and light/dark themes.
@@ -509,12 +513,13 @@ Update this document as work proceeds:
 
 | Field | Value |
 |---|---|
-| Current implementation phase | Phase 9 — Administration, governance and financial controls |
-| Phase 9 implementation baseline SHA | `aeb5577cc0be87eafa805965969b7cedafe026e2` |
-| Latest completed Quality Gate | Passed — run `49449738968` on code baseline `aeb5577`; final documentation head has a new run queued |
-| Latest full CI | Queued on final `main` documentation head; no completed browser result yet. Older run `49449506243` remains in progress. |
-| Current deferred issue | Three previously deferred browser role-acceptance failures; tests retained unchanged. Phase 9 verification is also pending. |
-| Visual audit | Not yet completed; Learn mobile visual review remains in Phase 10 |
+| Current implementation phase | Phase 10 — Product-wide UI/UX and accessibility (in progress) |
+| Phase 9 implementation baseline SHA | `148faca0c8889cb4356891f9d471b69eae499603` |
+| Latest completed Quality Gate | Passed — run `49451900124` on code baseline `148faca` |
+| Latest full CI | Run `49451900251`: backend/security/build passed; Playwright failed (46 passed, 5 failed). |
+| Current deferred issue | Phase 9 browser failures: reviewer publishing journey across desktop/tablet/mobile; participant dispute/appeal setup timeouts on tablet/mobile. |
+| Phase 10 latest implementation | `15aed27e765381c0ee0cae5a7e79f9aec34fcd48` — live arena accessibility and reduced-motion improvements; CI pending. |
+| Visual audit | Not yet completed; full viewport/theme screenshot review and Learn mobile visual review remain outstanding. |
 | Load/capacity audit | Source risks identified; measurements outstanding |
 | Production indexes | Deployed to `quizare-prod` on 14 December 2026 (owner-confirmed) |
 | Firebase Storage | Removed from app config, SDK initialization, emulator setup, rules and CI |
