@@ -81,17 +81,6 @@ async function mapWithConcurrency<T, R>(items: readonly T[], concurrency: number
   return results;
 }
 
-function createDynamicLessonProjector(uid: string | undefined) {
-  const cache = new Map<string, ReturnType<typeof projectDynamicLesson>>();
-  return (lessonId: string) => {
-    let pending = cache.get(lessonId);
-    if (!pending) {
-      pending = projectDynamicLesson(uid, lessonId);
-      cache.set(lessonId, pending);
-    }
-    return pending;
-  };
-}
 async function startDynamicLesson(uid: string, lessonId: string) {
   const lesson = await getDynamicLesson(lessonId);
   if (!lesson) return null;
@@ -330,24 +319,53 @@ learningRouter.get("/catalog", async (req, res, next) => {
 learningRouter.get("/courses/:courseId", async (req, res, next) => {
   try {
     const dynamicCourseSnap = await adminDb.collection("learn_courses").doc(req.params.courseId).get();
-    if (dynamicCourseSnap.exists && dynamicCourseSnap.data()?.status !== "PUBLISHED") return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
+    if (dynamicCourseSnap.exists && dynamicCourseSnap.data()?.status !== "PUBLISHED") {
+      return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
+    }
     if (dynamicCourseSnap.exists && dynamicCourseSnap.data()?.status === "PUBLISHED") {
-      const uid = req.firebaseUser?.uid, course = dynamicCourseSnap.data()!;
-      const projectLesson = createDynamicLessonProjector(uid);
-      const modules: Array<{ lessons: any[]; [key: string]: any }> = await mapWithConcurrency(
-        Array.isArray(course.modules) ? course.modules : [],
-        4,
-        async (module: { lessonIds?: string[] }) => ({
-          ...module,
-          lessonIds: Array.isArray(module.lessonIds) ? module.lessonIds : [],
-          lessons: (await mapWithConcurrency(
-            Array.isArray(module.lessonIds) ? module.lessonIds : [],
-            8,
-            (id: string) => projectLesson(id),
-          )).filter(Boolean),
-        }),
-      );
-      return res.status(200).json({ schemaVersion: CURRICULUM_SCHEMA_VERSION, course: { ...course, prerequisiteCourseIds: [], relatedCourseIds: [], moduleCount: modules.length, lessonCount: modules.reduce((n, m) => n + m.lessons.length, 0), progress: { totalLessons: modules.reduce((n, m) => n + m.lessons.length, 0), completedLessons: modules.reduce((n, m) => n + m.lessons.filter((l: any) => l.progress === "completed").length, 0), inProgressLessons: modules.reduce((n, m) => n + m.lessons.filter((l: any) => l.progress === "in_progress").length, 0), percentComplete: modules.reduce((n, m) => n + m.lessons.filter((l) => l.progress === "completed").length, 0) ? Math.round(modules.reduce((n, m) => n + m.lessons.filter((l) => l.progress === "completed").length, 0) / Math.max(1, modules.reduce((n, m) => n + m.lessons.length, 0)) * 100) : 0, nextLessonId: modules.flatMap((m: { lessons: any[] }) => m.lessons).find((l) => l.progress !== "completed")?.id ?? null } }, modules });
+      const uid = req.firebaseUser?.uid;
+      const course = dynamicCourseSnap.data()!;
+      const modules = (Array.isArray(course.modules) ? course.modules : []).map((module: Record<string, unknown>) => ({
+        ...module,
+        lessonIds: Array.isArray(module.lessonIds) ? module.lessonIds.filter((id): id is string => typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id)) : [],
+      }));
+      const courseLessonIds = [...new Set(modules.flatMap((module) => module.lessonIds))];
+      const lessonDocs = await getDocumentsByIds("learn_lessons", courseLessonIds);
+      const lessonDocsById = new Map(lessonDocs.map((doc) => [doc.id, doc]));
+      const publishedLessonDocs = lessonDocs.filter((doc) => doc.exists && doc.data()?.status === "PUBLISHED");
+      const slideCounts = new Map<string, number>(publishedLessonDocs.map((doc): [string, number] => [doc.id, Array.isArray(doc.data()?.slides) ? doc.data()!.slides.length : 0]));
+      const progressByLessonId = await getDynamicProgressMap(uid, publishedLessonDocs.map((doc) => doc.id), slideCounts);
+      const projectedModules = modules.map((module) => ({
+        ...module,
+        lessons: module.lessonIds
+          .map((id) => {
+            const doc = lessonDocsById.get(id);
+            return doc ? projectDynamicLessonSnapshot(doc, progressByLessonId.get(id) ?? defaultDynamicProgress()) : null;
+          })
+          .filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson)),
+      }));
+      const courseLessons = projectedModules.flatMap((module) => module.lessons);
+      const completedLessons = courseLessons.filter((lesson) => lesson.progress === "completed").length;
+      const inProgressLessons = courseLessons.filter((lesson) => lesson.progress === "in_progress").length;
+      const progress = {
+        totalLessons: courseLessons.length,
+        completedLessons,
+        inProgressLessons,
+        percentComplete: courseLessons.length ? Math.round(completedLessons / courseLessons.length * 100) : 0,
+        nextLessonId: courseLessons.find((lesson) => lesson.progress !== "completed")?.id ?? null,
+      };
+      return res.status(200).json({
+        schemaVersion: CURRICULUM_SCHEMA_VERSION,
+        course: {
+          ...course,
+          prerequisiteCourseIds: [],
+          relatedCourseIds: [],
+          moduleCount: projectedModules.length,
+          lessonCount: courseLessons.length,
+          progress,
+        },
+        modules: projectedModules,
+      });
     }
     const course = getPublishedCourse(req.params.courseId);
     if (!course) return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
