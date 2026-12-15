@@ -203,7 +203,8 @@ export const AdminConsoleView: React.FC = () => {
     const suspended = !member.suspended;
     const reason = suspended ? window.prompt('Reason for suspension (minimum 8 characters):') ?? '' : '';
     if (suspended && reason.trim().length < 8) return;
-    try { await setMemberSuspension(member.uid, suspended, reason); await refresh(); }
+    if (!window.confirm(`Confirm ${suspended ? 'suspension' : 'reinstatement'} of ${member.displayName}?`)) return;
+    try { await setMemberSuspension(member.uid, suspended, reason.trim()); await refresh(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to update account status.'); }
   };
 
