@@ -1077,7 +1077,7 @@ test("master-question review is independent, version-bound and publication is ad
     .set(auth(reviewer)).send({ questionVersion: 1, decision: "APPROVED", note: "Content is accurate and sourced.", selectedOptionIds: ["option_a"] });
   assert.equal(nonCommercialReview.status, 200);
   const blockedRightsPublication = await request(app).post(`/v1/master-questions/${nonCommercialId}/publish`)
-    .set(auth(admin)).send({ expectedVersion: 1 });
+    .set(auth(admin)).send({ expectedVersion: 1, reason: "Attempt publication despite the non-commercial source restriction." });
   assert.equal(blockedRightsPublication.status, 422);
   assert.equal(blockedRightsPublication.body.error.code, "QUESTION_NOT_PUBLISHABLE");
 
