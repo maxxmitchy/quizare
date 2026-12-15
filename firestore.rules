@@ -445,6 +445,11 @@ service cloud.firestore {
       }
     }
 
+    match /learn_practice_mistakes/{mistakeId} {
+      // Saved practice mistakes and answer explanations are served by the trusted API.
+      allow read, write: if false;
+    }
+
     match /learn_practice_sessions/{sessionId} {
       // Practice sessions contain server-side answer keys and are exposed only through trusted APIs.
       allow read, write: if false;
