@@ -1057,9 +1057,9 @@ export async function decideMasterQuestionReview(
     method: "POST", body: JSON.stringify({ questionVersion, decision, note, selectedOptionIds }),
   });
 }
-export async function publishMasterQuestion(id: string, expectedVersion: number) {
+export async function publishMasterQuestion(id: string, expectedVersion: number, reason: string) {
   return apiRequest("/v1/master-questions/" + encodeURIComponent(id) + "/publish", {
-    method: "POST", body: JSON.stringify({ expectedVersion }),
+    method: "POST", body: JSON.stringify({ expectedVersion, reason }),
   });
 }
 export interface ApiMasterQuestionImportRow {
