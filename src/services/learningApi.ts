@@ -76,3 +76,40 @@ export async function completeLearningLesson(lessonId: string): Promise<Learning
 export async function submitLearningLessonFeedback(lessonId: string, rating: "helpful" | "not_helpful", comment = ""): Promise<{ message: string }> {
   return request<{ message: string }>(`/v1/learn/lessons/${encodeURIComponent(lessonId)}/feedback`, { method: "POST", body: JSON.stringify({ rating, comment }) });
 }
+
+export interface LearningPracticeQuestion {
+  index: number; id: string; version: number;
+  questionType: "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "TRUE_FALSE";
+  stem: string; options: Array<{ id: string; text: string }>;
+  difficulty: string; taxonomy: { subjectId: string; topicId: string; subtopicId?: string }; tags: string[];
+}
+export interface LearningPracticeSession {
+  id: string; topicId: string; topicName: string; mode: "PRACTICE" | "MOCK";
+  status: "IN_PROGRESS" | "COMPLETED"; questionCount: number; correctCount: number;
+  answeredCount: number; createdAtMs: number; questions: LearningPracticeQuestion[];
+}
+export interface LearningPracticeResult {
+  correct: boolean; explanation: string; correctOptionIds: string[];
+  answeredCount: number; questionCount: number; correctCount: number;
+  status: "IN_PROGRESS" | "COMPLETED";
+}
+export interface LearningPracticeSummary {
+  sessions: Array<{ id: string; topicId: string; topicName: string; mode: "PRACTICE" | "MOCK"; status: string; questionCount: number; answeredCount: number; correctCount: number; createdAtMs: number; completedAtMs: number | null }>;
+  summary: { completedSessions: number; answered: number; correct: number; accuracyPercent: number };
+  topics: Array<{ topicId: string; topicName: string; answered: number; correct: number; sessions: number; accuracyPercent: number }>;
+}
+export async function startLearningPracticeSession(topicId: string, mode: "PRACTICE" | "MOCK" = "PRACTICE", questionCount = 10): Promise<LearningPracticeSession> {
+  const response = await request<{ session: LearningPracticeSession }>("/v1/learn/practice/sessions", {
+    method: "POST", body: JSON.stringify({ topicId, mode, questionCount }),
+  });
+  return response.session;
+}
+export async function submitLearningPracticeAnswer(sessionId: string, questionIndex: number, selectedOptionIds: string[]): Promise<LearningPracticeResult> {
+  const response = await request<{ result: LearningPracticeResult }>(`/v1/learn/practice/sessions/${encodeURIComponent(sessionId)}/answers`, {
+    method: "POST", body: JSON.stringify({ questionIndex, selectedOptionIds }),
+  });
+  return response.result;
+}
+export async function fetchLearningPracticeSummary(): Promise<LearningPracticeSummary> {
+  return request<LearningPracticeSummary>("/v1/learn/practice/sessions");
+}
