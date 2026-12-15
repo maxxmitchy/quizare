@@ -81,14 +81,38 @@ export const PlayerProfileView: React.FC = () => {
     setPayoutsLoading(true);
     setPayoutErrors((previous) => ({ ...previous, _load: "" }));
     const ids = confirmedRewardQuizIds.split(",");
-    void Promise.all(ids.map(async (quizId) => [quizId, await fetchRewardPayoutStatus(quizId)] as const))
-      .then((entries) => { if (active) setRewardPayouts(Object.fromEntries(entries)); })
-      .catch((reason: unknown) => {
-        if (active) setPayoutErrors((previous) => ({ ...previous, _load: reason instanceof Error ? reason.message : "Unable to load reward payout status." }));
+    void Promise.allSettled(ids.map(async (quizId) => [quizId, await fetchRewardPayoutStatus(quizId)] as const))
+      .then((settled) => {
+        if (!active) return;
+        const loaded: Record<string, ApiRewardPayoutStatus> = {};
+        const errors: Record<string, string> = {};
+        settled.forEach((result, index) => {
+          const quizId = ids[index];
+          if (result.status === "fulfilled") loaded[result.value[0]] = result.value[1];
+          else errors[quizId] = result.reason instanceof Error ? result.reason.message : "Unable to load this reward payout status.";
+        });
+        setRewardPayouts(loaded);
+        setPayoutErrors(errors);
       })
       .finally(() => { if (active) setPayoutsLoading(false); });
     return () => { active = false; };
   }, [currentUser?.uid, confirmedRewardQuizIds]);
+
+  const retryRewardPayoutStatus = async (quizId: string) => {
+    setPayoutBusyQuizId(quizId);
+    setPayoutErrors((previous) => ({ ...previous, [quizId]: "" }));
+    try {
+      const status = await fetchRewardPayoutStatus(quizId);
+      setRewardPayouts((previous) => ({ ...previous, [quizId]: status }));
+    } catch (reason) {
+      setPayoutErrors((previous) => ({
+        ...previous,
+        [quizId]: reason instanceof Error ? reason.message : "Unable to load this reward payout status.",
+      }));
+    } finally {
+      setPayoutBusyQuizId(null);
+    }
+  };
 
   const saveRewardBeneficiary = async (quizId: string) => {
     const bankCode = (payoutBankCodes[quizId] ?? "").trim();
@@ -208,7 +232,19 @@ export const PlayerProfileView: React.FC = () => {
                   <div className="min-w-0"><h3 className="font-semibold text-neutral-950 dark:text-white">{quiz.title}</h3><p className="mt-1 text-xs text-neutral-500">{quiz.rewardChallenge?.amountMinor ? (quiz.rewardChallenge.amountMinor / 100).toLocaleString(undefined, { style: "currency", currency: quiz.rewardChallenge.currency || "NGN" }) : "Reward"} · First perfect score</p></div>
                   <span className="rounded-full border border-[var(--quizare-accent-muted)]/50 bg-[var(--quizare-accent-ink)]/10 px-2.5 py-1 text-[10px] font-semibold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">{transfer?.status?.replaceAll("_", " ") ?? "PAYOUT NOT RELEASED"}</span>
                 </div>
-                {beneficiary?.verified ? (
+                {payoutErrors[quiz.id] ? (
+                  <div role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200">
+                    <p className="font-semibold">Payout status could not be confirmed.</p>
+                    <p className="mt-1">{payoutErrors[quiz.id]}</p>
+                    <p className="mt-1">Bank details are hidden until the existing payout record has been retrieved.</p>
+                    <button type="button" disabled={payoutBusyQuizId === quiz.id} onClick={() => void retryRewardPayoutStatus(quiz.id)} className="mt-3 rounded-lg border border-current/25 px-3 py-2 font-semibold disabled:opacity-50">{payoutBusyQuizId === quiz.id ? "Checking status…" : "Retry status check"}</button>
+                  </div>
+                ) : !payoutsLoading && !payout ? (
+                  <div role="status" className="mt-4 rounded-xl border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
+                    Payout status is not available yet. Refresh the status before submitting beneficiary details.
+                    <button type="button" disabled={payoutBusyQuizId === quiz.id} onClick={() => void retryRewardPayoutStatus(quiz.id)} className="ml-2 underline underline-offset-2 disabled:opacity-50">Check status</button>
+                  </div>
+                ) : beneficiary?.verified ? (
                   <div className="mt-4 rounded-xl bg-neutral-50 p-3 text-xs dark:bg-neutral-900">
                     <p className="font-semibold text-neutral-900 dark:text-white"><ShieldCheck className="mr-1 inline h-3.5 w-3.5 text-emerald-600" />Verified beneficiary</p>
                     <p className="mt-1 text-neutral-600 dark:text-neutral-300">{beneficiary.accountName} · Account ending {beneficiary.accountNumberLast4}</p>
