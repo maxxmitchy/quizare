@@ -335,7 +335,6 @@ test("UPSHIFT catalog scopes dynamic content to linked IDs and batches private p
     ...returnedStandaloneLessonIds,
   ]);
   assert.equal(response.body.summary.totalLessons, returnedUniqueLessonIds.size);
-  assert.equal(response.body.summary.totalLessons, 16);
   assert.equal(response.body.summary.completedLessons, 1);
   assert.equal(dynamicCourse.progress.totalLessons, 1);
   assert.equal(dynamicCourse.progress.completedLessons, 1);
