@@ -450,6 +450,8 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 
 **Phase 10 visual migration — Learn experience (15 December 2026):** The learning library, course overview, lesson slides, teleport navigation, feedback controls and full-screen lesson reader now use named theme tokens. Previously tiny 7–9px metadata labels were raised to 10px, and compact lesson actions/feedback controls now meet a 44px minimum height. The full-screen reader, slide progression, teleport stack, completion and feedback behavior are unchanged. Screenshot and device review remain outstanding.
 
+**Phase 10 visual migration — administration and question governance (15 December 2026):** Admin Console, Review Moderation, Master Question Admin and Question Bank now use the shared theme tokens for their surfaces and controls. The canonical question review/import workflow retains its distinct editorial amber/green status palette through dedicated tokens. This is a presentation-only migration: role checks, independent-review requirements, publication states, immutable versioning, import staging and moderation decisions are unchanged. Visual screenshot review remains outstanding.
+
 ### Phase 11 — Performance, scalability and cost control
 
 **Scope**

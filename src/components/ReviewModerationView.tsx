@@ -281,7 +281,7 @@ export const ReviewModerationView: React.FC = () => {
       {workspaceTab === 'reviewer' && (
         <section className="space-y-3 sm:space-y-4">
           {reviewQueue.length === 0 ? (
-            <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
+            <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">
               No knowledge challenges are currently awaiting independent question review.
             </div>
           ) : (
@@ -295,7 +295,7 @@ export const ReviewModerationView: React.FC = () => {
               return (
                 <article
                   key={quiz.id}
-                  className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] space-y-4 sm:p-5"
+                  className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] space-y-4 sm:p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4 border-b border-neutral-100 pb-4 dark:border-neutral-800">
                     <div>
@@ -437,13 +437,13 @@ export const ReviewModerationView: React.FC = () => {
       {isGlobalModerator && workspaceTab === 'oversight' && (
         <section className="space-y-3 sm:space-y-4">
           {moderationQueue.length === 0 ? (
-            <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
+            <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">
               No active challenges currently require platform oversight. Publication is opened directly by independent reviewer approval.
             </div>
           ) : moderationQueue.map((quiz) => (
             <div
               key={quiz.id}
-              className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#111318] space-y-3 sm:p-5 sm:space-y-4"
+              className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] space-y-3 sm:p-5 sm:space-y-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -619,7 +619,7 @@ export const ReviewModerationView: React.FC = () => {
       {/* FairPlay Evidence & Appeal Queue */}
       {isGlobalModerator && workspaceTab === 'fairplay' && (
         <section className="space-y-4">
-          <div className="rounded-xl border border-neutral-200 bg-white p-4 text-xs text-neutral-600 dark:border-neutral-800 dark:bg-[#111318] dark:text-neutral-400 flex items-start gap-2.5">
+          <div className="rounded-xl border border-neutral-200 bg-white p-4 text-xs text-neutral-600 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] dark:text-neutral-400 flex items-start gap-2.5">
             <Scale className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
             <span>
               FairPlay provides advisory signals only (such as timing clusters, duplicate sessions and focus-loss counts). A human moderator must review the underlying evidence and any participant appeal before making an eligibility decision.
@@ -629,7 +629,7 @@ export const ReviewModerationView: React.FC = () => {
           {fairPlayError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{fairPlayError}</p>}
           {fairPlayLoading && <p className="text-xs text-neutral-500">Loading trusted FairPlay evidence…</p>}
           {!fairPlayLoading && fairPlayQueue.length === 0 && !fairPlayError && (
-            <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[#111318]">
+            <div className="rounded-xl border border-neutral-200 bg-white p-8 text-center text-xs text-neutral-500 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">
               No open FairPlay cases require a moderator decision.
             </div>
           )}
@@ -639,7 +639,7 @@ export const ReviewModerationView: React.FC = () => {
             return (
               <div
                 key={fp.attemptId}
-                className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318] space-y-3"
+                className="rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
