@@ -199,7 +199,9 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/release", async (r
   try {
     const uid = req.firebaseUser!.uid;
     const quizId = clean(req.params.quizId, 80);
+    const reason = clean(req.body?.reason, 500);
     if (!isAdmin(req)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator approval is required to release a Reward Challenge refund.");
+    if (reason.length < 8) return fail(res, 400, "REFUND_RELEASE_REASON_REQUIRED", "Provide an explanation of at least eight characters before requesting a refund.");
     if (!validId(quizId)) return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid challenge reference is required.");
     let client: TransactPaySandboxClient;
     try { client = sandboxClient(); }
@@ -256,7 +258,7 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/release", async (r
       });
       if (!intent.ok) throw Object.assign(new Error(intent.message), { status: 409, code: intent.code });
       tx.create(refundRef(quizId), {
-        ...intent.value, createdAt: FieldValue.serverTimestamp(),
+        ...intent.value, requestReason: reason, createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
       tx.update(fundingRef(quizId), { ...preparedFunding.value, updatedAt: FieldValue.serverTimestamp() });
@@ -266,7 +268,7 @@ rewardRefundRouter.post("/admin/quizzes/:quizId/reward-refund/release", async (r
         updatedAt: FieldValue.serverTimestamp(),
       });
       tx.create(adminDb.collection("audit_logs").doc(randomUUID()), audit(uid, "REWARD_REFUND_REQUESTED", quizId,
-        `Administrator requested a full NGN reward refund of ${funding.amountMinor} minor units.`));
+        `Administrator requested a full NGN reward refund of ${funding.amountMinor} minor units. Reason: ${reason}`));
       return { existing: false as const, data: intent.value };
     });
 
