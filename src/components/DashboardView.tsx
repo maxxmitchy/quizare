@@ -195,7 +195,15 @@ export const DashboardView: React.FC = () => {
             </h2>
             <Calendar className="h-4 w-4 text-neutral-400" />
           </div>
-          {registeredQuizzes.length === 0 ? (
+          {registeredQuizzes.length === 0 && registrationsLoading ? (
+            <p role="status" className="text-xs text-neutral-500">
+              Loading your registered challenges…
+            </p>
+          ) : registeredQuizzes.length === 0 && registrationsError ? (
+            <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">
+              Your registered challenges could not be loaded. Use Retry above to try again.
+            </p>
+          ) : registeredQuizzes.length === 0 ? (
             <p className="text-xs text-neutral-500">
               You haven't joined a challenge yet. Discover a subject and take part.
             </p>
