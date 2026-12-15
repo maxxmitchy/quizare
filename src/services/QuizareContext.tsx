@@ -732,7 +732,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setRegistrations(Array.isArray(remoteRegistrations) ? remoteRegistrations : []);
   }, [firebaseUser]);
 
-  const refreshMyQuizWorkspace = async () => {
+  const refreshMyQuizWorkspace = useCallback(async () => {
     if (!firebaseUser) throw new Error('Sign in to refresh your quiz workspace.');
     const workspace = await fetchMyQuizWorkspace();
     const workspaceQuizzes = Array.isArray(workspace?.quizzes) ? workspace.quizzes : [];
@@ -759,7 +759,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
     setQuestionsByQuiz((previous) => ({ ...(previous && typeof previous === 'object' ? previous : {}), ...questionsByQuiz }));
     setAnswerKeysByQuiz((previous) => ({ ...(previous && typeof previous === 'object' ? previous : {}), ...answerKeysByQuiz }));
-  };
+  }, [firebaseUser]);
 
   const registerForQuiz = async (quizId: string, inviteCode?: string) => {
     const quiz = quizzes.find((item) => item.id === quizId);
