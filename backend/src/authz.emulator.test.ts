@@ -502,8 +502,8 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     request(app).get("/v1/admin/transactions").set(auth(moderator)),
     request(app).get("/v1/admin/transactions").set(auth(admin)),
     request(app).get("/v1/admin/audit-history").set(auth(participant)),
-    request(app).get("/v1/admin/audit").set(auth(moderator)),
-    request(app).get("/v1/admin/audit").set(auth(admin)),
+    request(app).get("/v1/admin/audit-history").set(auth(moderator)),
+    request(app).get("/v1/admin/audit-history").set(auth(admin)),
   ]);
   assert.deepEqual(adminRecordsMatrix.map((response) => response.status), [403, 403, 200, 403, 403, 200]);
   const unverifiedAdminResponse = await request(app).get("/v1/admin/users").set(auth(unverified));
