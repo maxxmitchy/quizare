@@ -465,16 +465,19 @@ export const AdminConsoleView: React.FC = () => {
         const eligibleQuizzes = quizzes.filter((quiz) => quiz.visibility === 'PUBLIC' && ['REGISTRATION_OPEN', 'LIVE'].includes(quiz.status) && quiz.reviewerApproved);
         const selectedQuiz = eligibleQuizzes.find((quiz) => quiz.id === featuredQuizId);
         const saveFeaturedQuiz = async () => {
+          const reason = window.prompt("Explain why the homepage featured challenge should change (minimum 8 characters):") ?? "";
+          if (reason.trim().length < 8) return;
+          if (!window.confirm("Confirm the homepage featured challenge change?")) return;
           setFeaturedQuizBusy(true); setFeaturedQuizMessage(''); setError('');
           try {
-            const result = await setHomepageFeaturedQuiz(featuredQuizId || null);
+            const result = await setHomepageFeaturedQuiz(featuredQuizId || null, reason.trim());
             setFeaturedQuizMessage(result.message);
           } catch (cause) {
             setError(cause instanceof Error ? cause.message : 'Unable to update the homepage featured quiz.');
           } finally { setFeaturedQuizBusy(false); }
         };
         return <section className="max-w-2xl space-y-4 rounded-xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#111318]">
-          <div><h2 className="text-base font-semibold text-neutral-950 dark:text-white">Featured knowledge challenge</h2><p className="mt-1 text-xs leading-5 text-neutral-500">Choose the public, independently reviewed and moderated challenge highlighted on the homepage. Saving a new choice replaces the current feature.</p></div>
+          <div><h2 className="text-base font-semibold text-neutral-950 dark:text-white">Featured knowledge challenge</h2><p className="mt-1 text-xs leading-5 text-neutral-500">Choose the public, independently reviewed challenge highlighted on the homepage. Saving a new choice replaces the current feature.</p></div>
           <label className="block space-y-2 text-xs font-medium"><span className="text-neutral-600 dark:text-neutral-300">Featured challenge</span>
             <select value={featuredQuizId} onChange={(event) => setFeaturedQuizId(event.target.value)} className="w-full rounded-lg border border-neutral-200 bg-transparent px-3 py-3 text-xs dark:border-neutral-700">
               <option value="">Automatic selection (no manual feature)</option>
