@@ -116,6 +116,7 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
     const note = reviewNotes.__bulk?.trim() ?? "";
     if (selectedIds.length === 0) return;
     if (note.length < 8) { showToast("Add a bulk review note of at least eight characters.", "error"); return; }
+    if (!window.confirm(`Confirm ${decision.toLowerCase().replaceAll("_", " ")} for ${selectedIds.length} selected questions? This records a moderation decision for each question.`)) return;
     setBusy(true);
     try {
       const result = await bulkReviewQuestionBankItems(selectedIds, decision, note);
@@ -131,6 +132,7 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
   const decide = async (item: ApiQuestionBankItem, decision: "APPROVED" | "REJECTED" | "CHANGES_REQUESTED") => {
     const note = reviewNotes[item.id]?.trim() ?? "";
     if (note.length < 8) { showToast("Add a review note of at least eight characters.", "error"); return; }
+    if (!window.confirm(`Confirm ${decision.toLowerCase().replaceAll("_", " ")} for “${item.prompt}”?`)) return;
     setBusy(true);
     try {
       const result = await reviewQuestionBankItem(item.id, decision, note);
