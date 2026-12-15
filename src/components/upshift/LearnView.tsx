@@ -20,6 +20,9 @@ import {
   type LearningTaxonomyNode,
   type LearningPracticeSession,
   type LearningPracticeSummary,
+  type LearningMistake,
+  fetchLearningMistakes,
+  markLearningMistakeReviewed,
   startLearningPracticeSession,
   submitLearningPracticeAnswer,
   fetchLearningPracticeSummary,
@@ -71,6 +74,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const [taxonomy, setTaxonomy] = useState<LearningTaxonomyNode[]>([]);
   const [practiceSession, setPracticeSession] = useState<LearningPracticeSession | null>(null);
   const [practiceSummary, setPracticeSummary] = useState<LearningPracticeSummary | null>(null);
+  const [savedMistakes, setSavedMistakes] = useState<LearningMistake[]>([]);
   const [practiceTopicId, setPracticeTopicId] = useState("");
   const [practiceMode, setPracticeMode] = useState<"PRACTICE" | "MOCK">("PRACTICE");
   const [practiceSelection, setPracticeSelection] = useState<string[]>([]);
@@ -141,8 +145,8 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   }, [currentUser, loadCatalog]);
 
   useEffect(() => {
-    if (currentUser) void fetchLearningPracticeSummary().then(setPracticeSummary).catch(() => {});
-    else setPracticeSummary(null);
+    if (currentUser) void Promise.all([fetchLearningPracticeSummary(), fetchLearningMistakes()]).then(([summary, mistakes]) => { setPracticeSummary(summary); setSavedMistakes(mistakes); }).catch(() => {});
+    else { setPracticeSummary(null); setSavedMistakes([]); }
   }, [currentUser]);
 
   useEffect(() => {
@@ -191,7 +195,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
   const refreshPracticeSummary = async () => {
     if (!currentUser) return;
-    try { setPracticeSummary(await fetchLearningPracticeSummary()); }
+    try { const [summary, mistakes] = await Promise.all([fetchLearningPracticeSummary(), fetchLearningMistakes()]); setPracticeSummary(summary); setSavedMistakes(mistakes); }
     catch (err) { setError(err instanceof Error ? err.message : "Practice progress could not be loaded."); }
   };
 
@@ -215,6 +219,11 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       if (result.status === "COMPLETED") await refreshPracticeSummary();
     } catch (err) { setError(err instanceof Error ? err.message : "Your answer could not be submitted."); }
     finally { setPracticeBusy(false); }
+  };
+
+  const markMistakeReviewed = async (mistakeId: string) => {
+    try { await markLearningMistakeReviewed(mistakeId); setSavedMistakes((items) => items.filter((item) => item.id !== mistakeId)); }
+    catch (err) { setError(err instanceof Error ? err.message : "The saved mistake could not be updated."); }
   };
 
   const nextPracticeQuestion = () => {
@@ -536,6 +545,12 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
               <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Progress</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{catalog?.summary.totalLessons ? Math.round((catalog.summary.completedLessons / catalog.summary.totalLessons) * 100) : 0}%</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">completed</p></div>
             </section>
           )}
+          {currentUser && savedMistakes.length > 0 && (
+            <section className="mt-7" aria-label="Saved mistakes">
+              <div className="mb-3"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">REVISION LIST</p><h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Mistakes to revisit</h2><p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">Questions you missed in practice, saved with their explanations.</p></div>
+              <div className="space-y-2">{savedMistakes.map((mistake) => <article key={mistake.id} className="rounded-xl border border-neutral-200 bg-white p-3.5 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-semibold text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{mistake.topicName}</p><p className="mt-1 text-xs font-semibold leading-5 text-[var(--quizare-brand-ink)] dark:text-white">{mistake.question.stem}</p><p className="mt-2 text-[11px] leading-5 text-neutral-600 dark:text-neutral-300">{mistake.explanation}</p></div><button type="button" onClick={() => void markMistakeReviewed(mistake.id)} className="shrink-0 rounded-lg border border-neutral-200 px-2.5 py-2 text-[10px] font-semibold text-neutral-600 dark:border-white/10 dark:text-neutral-300">Reviewed</button></div></article>)}</div>
+            </section>
+          )}
           {taxonomy.some((node) => node.level === "SUBJECT") && (
             <section className="mt-7" aria-label="Practice and mock challenges">
               <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
@@ -543,8 +558,8 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                 {practiceSummary && <div className="rounded-xl bg-[var(--quizare-learn-surface-soft)] px-3 py-2 text-right dark:bg-[var(--quizare-learn-surface-dark)]"><p className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">Practice accuracy</p><p className="text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{practiceSummary.summary.accuracyPercent}%</p><p className="text-[9px] text-neutral-500">{practiceSummary.summary.answered} answered</p></div>}
               </div>
               <div className="space-y-2">
-                {taxonomy.filter((node) => node.level === "TOPIC").map((topic) => {
-                  const subject = taxonomy.find((node) => node.id === taxonomy.find((parent) => parent.id === topic.parentId)?.id);
+                {taxonomy.filter((node) => node.level === "TOPIC" && visibleCourses.some((course) => course.topicIds.includes(node.id))).map((topic) => {
+                  const subject = taxonomy.find((node) => node.id === topic.parentId);
                   const stats = practiceSummary?.topics.find((item) => item.topicId === topic.id);
                   return <article key={topic.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-3.5 py-3 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]">
                     <div className="min-w-0"><h3 className="text-xs font-semibold text-[var(--quizare-brand-ink)] dark:text-white">{topic.name}</h3><p className="mt-1 text-[10px] text-neutral-500 dark:text-neutral-400">{subject?.name ?? "Challenge topic"}{stats ? " · " + stats.accuracyPercent + "% accuracy · " + stats.answered + " answers" : " · Start with a practice set"}</p></div>
