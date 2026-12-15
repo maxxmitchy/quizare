@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowRight, BookOpen, Brain, RotateCcw } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
 import type { Quiz } from "../types/domain";
 import {
-  fetchLearningCatalog, fetchLearningCourse, fetchLearningMistakes, fetchLearningPath,
+  fetchLatestLearningResume, fetchLearningCatalog, fetchLearningMistakes,
   fetchLearningPracticeSummary, fetchLearningTaxonomy,
   type LearningCatalog, type LearningLesson, type LearningMistake,
   type LearningPracticeSummary, type LearningTaxonomyNode,
@@ -36,30 +36,19 @@ export const DashboardLearningOverview: React.FC<Props> = ({ registeredChallenge
       const [catalogResult, taxonomyResult, pathResult, practiceResult, mistakesResult] = await Promise.allSettled([
         fetchLearningCatalog(courseIds, lessonIds),
         fetchLearningTaxonomy(),
-        fetchLearningPath(),
+        fetchLatestLearningResume(),
         fetchLearningPracticeSummary(),
         fetchLearningMistakes(),
       ]);
       if (!active) return;
       const nextCatalog = catalogResult.status === "fulfilled" ? catalogResult.value : null;
       const nextTaxonomy = taxonomyResult.status === "fulfilled" ? taxonomyResult.value : [];
-      const pathLessons = pathResult.status === "fulfilled" ? pathResult.value.lessons : [];
+      const latestResume = pathResult.status === "fulfilled" ? pathResult.value : null;
       setCatalog(nextCatalog); setTaxonomy(nextTaxonomy);
       setPractice(practiceResult.status === "fulfilled" ? practiceResult.value : null);
       setMistakes(mistakesResult.status === "fulfilled" ? mistakesResult.value : []);
 
-      const inProgressCourses = (nextCatalog?.courses ?? []).filter((course) => course.progress.inProgressLessons > 0).slice(0, 3);
-      const courseResults = await Promise.allSettled(inProgressCourses.map((course) => fetchLearningCourse(course.id)));
-      if (!active) return;
-      const courseLessons = courseResults.flatMap((result) => result.status === "fulfilled"
-        ? result.value.modules.flatMap((module) => module.lessons) : []);
-      const standaloneLessons = nextCatalog?.standaloneLessons ?? nextCatalog?.lessons ?? [];
-      const byId = new Map<string, LearningLesson>();
-      [...pathLessons, ...standaloneLessons, ...courseLessons].forEach((lesson) => byId.set(lesson.id, lesson));
-      const latest = [...byId.values()]
-        .filter((lesson) => lesson.progress === "in_progress")
-        .sort((a, b) => (b.startedAtMs ?? 0) - (a.startedAtMs ?? 0))[0] ?? null;
-      setResumeLesson(latest);
+      setResumeLesson(latestResume);
       if (catalogResult.status === "rejected") setError("Your learning catalogue is temporarily unavailable.");
     };
     void load().catch(() => { if (active) setError("Your learning overview could not be loaded."); })
@@ -82,8 +71,8 @@ export const DashboardLearningOverview: React.FC<Props> = ({ registeredChallenge
       {loading ? <p role="status" className="text-xs text-neutral-500">Loading your learning progress…</p> : error && !catalog ? <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200">{error}</p> : <>
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/60"><p className="type-meta">Lessons completed</p><p className="mt-1 font-display text-xl font-semibold tabular-nums ui-text">{catalog?.summary.completedLessons ?? 0}</p></div>
-          <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/60"><p className="type-meta">Practice sessions</p><p className="mt-1 font-display text-xl font-semibold tabular-nums ui-text">{practice?.summary.completedSessions ?? 0}</p></div>
-          <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/60"><p className="type-meta">Mistakes to review</p><p className="mt-1 font-display text-xl font-semibold tabular-nums ui-text">{mistakes.length}</p></div>
+          <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/60"><p className="type-meta">Recent completed practice sessions</p><p className="mt-1 font-display text-xl font-semibold tabular-nums ui-text">{practice?.summary.completedSessions ?? 0}</p></div>
+          <div className="rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/60"><p className="type-meta">Saved mistakes (up to 100 recent)</p><p className="mt-1 font-display text-xl font-semibold tabular-nums ui-text">{mistakes.length}</p></div>
         </div>
         {resumeLesson && <div className="flex flex-col gap-3 rounded-xl border border-[var(--quizare-accent-strong)]/30 bg-[var(--quizare-accent-ink)]/10 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">CONTINUE LEARNING</p><h3 className="mt-1 truncate text-sm font-semibold ui-text">{resumeLesson.title}</h3><p className="mt-1 text-xs ui-text-muted">Resume from slide {resumeLesson.currentSlideIndex + 1} · {resumeLesson.estimatedMinutes} min</p></div>
@@ -91,9 +80,9 @@ export const DashboardLearningOverview: React.FC<Props> = ({ registeredChallenge
         </div>}
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="min-w-0">
-            <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold ui-text">Your learning paths</h3><span className="type-meta">{catalog?.courses.length ?? 0} linked courses</span></div>
+            <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold ui-text">Your learning paths</h3><span className="type-meta">{catalog?.courses.length ?? 0} available courses</span></div>
             {(catalog?.courses ?? []).slice(0, 4).map((course) => <button key={course.id} type="button" onClick={() => navigate("learn")} className="mt-2 flex min-h-14 w-full items-center justify-between gap-3 rounded-lg border border-neutral-200 px-3 py-2 text-left dark:border-neutral-700"><span className="min-w-0"><span className="block truncate text-xs font-semibold ui-text">{course.title}</span><span className="mt-1 block text-[10px] text-neutral-500">{course.progress.completedLessons}/{course.progress.totalLessons} lessons complete</span></span><span className="shrink-0 text-xs font-semibold tabular-nums ui-brand-accent">{course.progress.percentComplete}%</span></button>)}
-            {(catalog?.courses.length ?? 0) === 0 && <p className="mt-2 text-xs text-neutral-500">No challenge-linked courses yet. Explore the learning library to get started.</p>}
+            {(catalog?.courses.length ?? 0) === 0 && <p className="mt-2 text-xs text-neutral-500">No courses are available in this catalogue yet. Explore Learn for published content.</p>}
             {taxonomy.filter((node) => node.level === "SUBJECT").slice(0, 3).map((subject) => {
               const topics = taxonomy.filter((node) => node.level === "TOPIC" && node.parentId === subject.id);
               return <div key={subject.id} className="mt-3"><p className="text-xs font-semibold ui-text">{subject.name}</p><p className="mt-1 text-[10px] leading-4 text-neutral-500">{topics.slice(0, 4).map((topic) => topic.name).join(" · ") || "Topics are being added."}</p></div>;
