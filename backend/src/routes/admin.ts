@@ -454,6 +454,7 @@ adminRouter.get("/categories/proposals", async (req, res, next) => {
       return {
         ...data, id: doc.id,
         name: clean(data.name, 70), description: clean(data.description, 300),
+        proposedByName: clean(data.proposedByName, 100),
         tags: Array.isArray(data.tags) ? data.tags.filter((tag: unknown): tag is string => typeof tag === "string").slice(0, 8) : [],
         status: clean(data.status, 20).toUpperCase(),
       };
