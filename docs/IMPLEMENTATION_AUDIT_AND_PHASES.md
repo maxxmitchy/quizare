@@ -583,3 +583,8 @@ Discovery now displays the active search, discipline, difficulty and status filt
 - Reorganized the moderator result-verification header into a concise task-oriented introduction and four workload measures: unresolved result reviews, registered participants, active attempts and unresolved FairPlay cases. The loaded-results count remains explicit and separate from total registrations, so a partially paginated queue is not misrepresented as complete.
 - All values come from the existing result-review workspace response. No queue loading, pagination, review decisions, FairPlay semantics, tie-break ordering, finalization gates or server authority changed.
 - Phase 10 remains open pending visual review and responsive/accessibility acceptance.
+
+
+### Phase 10 redesign continuation — profile summary accuracy
+
+The participant profile’s hero summary now reports **Milestones earned** using the earned state of the milestone progress records, rather than counting every configured milestone (including locked milestones). This keeps the headline metric consistent with the achievements panel and avoids presenting available milestones as completed achievements. The progression model, milestone thresholds, earned-state calculation and API data are unchanged. Phase 10 remains open pending visual and responsive acceptance.
