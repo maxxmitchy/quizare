@@ -79,6 +79,8 @@ export const AdminConsoleView: React.FC = () => {
   const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
+    setMemberSearch(''); setCategorySearch(''); setCategoryStatus('');
+    setTransactionSearch(''); setTransactionStatus(''); setTransactionProvider('');
     setBusy(true); setError('');
     try {
       if (!currentUserId || !isFirebaseAuthenticated) return;
