@@ -935,11 +935,11 @@ export async function fetchProgressionRulesets(): Promise<ApiProgressionRuleset[
 export async function createProgressionRuleset(input: unknown): Promise<{ id: string; status: string; message: string }> {
   return apiRequest("/v1/progression/admin/rulesets", { method: "POST", body: JSON.stringify(input) });
 }
-export async function activateProgressionRuleset(rulesetId: string): Promise<void> {
-  await apiRequest(`/v1/progression/admin/rulesets/${encodeURIComponent(rulesetId)}/activate`, { method: "POST", body: JSON.stringify({ confirm: true }) });
+export async function activateProgressionRuleset(rulesetId: string, reason: string): Promise<void> {
+  await apiRequest(`/v1/progression/admin/rulesets/${encodeURIComponent(rulesetId)}/activate`, { method: "POST", body: JSON.stringify({ confirm: true, reason }) });
 }
-export async function disableProgression(): Promise<void> {
-  await apiRequest("/v1/progression/admin/disable", { method: "POST", body: "{}" });
+export async function disableProgression(reason: string): Promise<void> {
+  await apiRequest("/v1/progression/admin/disable", { method: "POST", body: JSON.stringify({ confirm: true, reason }) });
 }
 export async function processFinalizedQuizProgression(quizId: string): Promise<{ processed: number; alreadyProcessed: number; skipped?: boolean; message: string }> {
   return apiRequest(`/v1/progression/admin/process-quiz/${encodeURIComponent(quizId)}`, { method: "POST", body: "{}" });
@@ -949,8 +949,8 @@ export async function fetchProgressionAdminStatus(): Promise<{ enabled: boolean;
   return apiRequest("/v1/progression/admin/status");
 }
 
-export async function enableProgression(): Promise<void> {
-  await apiRequest("/v1/progression/admin/enable", { method: "POST", body: JSON.stringify({ confirm: true }) });
+export async function enableProgression(reason: string): Promise<void> {
+  await apiRequest("/v1/progression/admin/enable", { method: "POST", body: JSON.stringify({ confirm: true, reason }) });
 }
 
 export interface ApiProgressionAccount {
