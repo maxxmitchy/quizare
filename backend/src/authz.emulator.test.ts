@@ -618,6 +618,13 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.deepEqual(persistentAssignment.data()?.roles, ["REVIEWER", "MODERATOR", "ADMIN"]);
   const roleAudit = await adminDb.collection("audit_logs").where("targetId", "==", target.uid).get();
   assert.ok(roleAudit.docs.some((entry) => entry.data().action === "USER_ROLES_UPDATED"));
+  const roleAuditCount = roleAudit.size;
+  const repeatedPromotion = await request(app).patch(`/v1/admin/users/${target.uid}/roles`)
+    .set(auth(admin)).send({ roles: ["REVIEWER", "MODERATOR", "ADMIN"], reason: "Repeat the already active role assignment." });
+  assert.equal(repeatedPromotion.status, 200);
+  assert.equal(repeatedPromotion.body.alreadyApplied, true);
+  const roleAuditAfterRetry = await adminDb.collection("audit_logs").where("targetId", "==", target.uid).get();
+  assert.equal(roleAuditAfterRetry.size, roleAuditCount, "repeating an unchanged role assignment must not create duplicate audit actions");
   let targetRecord = await adminAuth.getUser(target.uid);
   assert.deepEqual(targetRecord.customClaims?.roles, ["LEGACY", "REVIEWER", "MODERATOR", "ADMIN"]);
   assert.equal(targetRecord.customClaims?.admin, true);
