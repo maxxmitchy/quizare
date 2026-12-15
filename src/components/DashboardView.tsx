@@ -99,6 +99,7 @@ export const DashboardView: React.FC = () => {
 
 
   const milestoneProgress = progression?.milestoneProgress ?? [];
+  const earnedMilestoneCount = milestoneProgress.filter((item) => item.earned).length;
 
   const completedEntries = Object.entries(leaderboardsByQuiz)
     .map(([quizId, rows]) => {
@@ -152,7 +153,7 @@ export const DashboardView: React.FC = () => {
         </div>
         <div className="quizare-dashboard-stat">
           <span className="type-eyebrow">Achievements</span>
-          <strong className="font-display text-xl tabular-nums ui-text">{progression?.enabled ? progression.milestones.length : 0}</strong>
+          <strong className="font-display text-xl tabular-nums ui-text">{progression?.enabled ? earnedMilestoneCount : 0}</strong>
           <span className="type-meta">Earned milestones</span>
         </div>
       </section>
