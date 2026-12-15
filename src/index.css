@@ -757,3 +757,22 @@
     scroll-margin-block: 6rem;
   }
 }
+
+
+/* Consistent navigation and metric treatment across role workspaces. */
+@layer components {
+  .quizare-workspace-tabs {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+  .quizare-workspace-tabs > button {
+    min-height: 2.5rem;
+    border-radius: .625rem;
+    transition: background-color .16s ease, color .16s ease, box-shadow .16s ease;
+  }
+  .quizare-stat-card {
+    border-color: var(--color-border);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+}
