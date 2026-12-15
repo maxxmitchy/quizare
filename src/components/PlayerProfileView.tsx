@@ -4,7 +4,7 @@ import { useQuizare } from "../services/QuizareContext";
 import { PageBreadcrumb } from "./PageBreadcrumb";
 import { auth } from "../services/firebase";
 import {
-  fetchMyProgression, fetchMyVerifiedResults, fetchRewardPayoutStatus, submitRewardPayoutBeneficiary,
+  fetchMyActivity, fetchMyProgression, fetchMyVerifiedResults, fetchRewardPayoutStatus, submitRewardPayoutBeneficiary,
   type ApiModerationResult, type ApiMyProgression, type ApiRewardPayoutStatus,
 } from "../services/quizareApi";
 
@@ -33,6 +33,11 @@ export const PlayerProfileView: React.FC = () => {
   const [verifiedResults, setVerifiedResults] = useState<ApiModerationResult[]>([]);
   const [resultsLoading, setResultsLoading] = useState(false);
   const [resultsError, setResultsError] = useState("");
+  const [activity, setActivity] = useState<Array<{ id: string; action: string; summary: string; createdAtMs: number }>>([]);
+  const [activityCursor, setActivityCursor] = useState<string | null>(null);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState("");
+  const [activityMoreLoading, setActivityMoreLoading] = useState(false);
   const [copyingToken, setCopyingToken] = useState(false);
   const [rewardPayouts, setRewardPayouts] = useState<Record<string, ApiRewardPayoutStatus>>({});
   const [payoutsLoading, setPayoutsLoading] = useState(false);
@@ -65,6 +70,38 @@ export const PlayerProfileView: React.FC = () => {
     }).finally(() => { if (active) setResultsLoading(false); });
     return () => { active = false; };
   }, [currentUser?.uid]);
+
+  useEffect(() => {
+    let active = true;
+    if (!currentUser) {
+      setActivity([]); setActivityCursor(null); setActivityLoading(false); setActivityError("");
+      return () => { active = false; };
+    }
+    setActivityLoading(true); setActivityError("");
+    void fetchMyActivity().then((page) => {
+      if (!active) return;
+      setActivity(page.entries);
+      setActivityCursor(page.nextCursor);
+    }).catch((reason: unknown) => {
+      if (active) setActivityError(reason instanceof Error ? reason.message : "Unable to load account activity.");
+    }).finally(() => { if (active) setActivityLoading(false); });
+    return () => { active = false; };
+  }, [currentUser?.uid]);
+
+  const loadMoreActivity = async () => {
+    if (!activityCursor || activityMoreLoading) return;
+    setActivityMoreLoading(true); setActivityError("");
+    try {
+      const page = await fetchMyActivity(activityCursor);
+      setActivity((previous) => {
+        const seen = new Set(previous.map((item) => item.id));
+        return [...previous, ...page.entries.filter((item) => !seen.has(item.id))];
+      });
+      setActivityCursor(page.nextCursor);
+    } catch (reason) {
+      setActivityError(reason instanceof Error ? reason.message : "Unable to load more account activity.");
+    } finally { setActivityMoreLoading(false); }
+  };
 
   const confirmedRewardQuizzes = quizzes.filter((quiz) =>
     quiz.challengeType === "REWARD" && quiz.rewardChallenge?.confirmedWinnerUserId === currentUser?.uid
@@ -341,6 +378,18 @@ export const PlayerProfileView: React.FC = () => {
             </div> : <div className="mt-3 space-y-1.5 text-xs leading-5 text-neutral-500"><p className="font-semibold text-neutral-700 dark:text-neutral-200">Points and levels are not enabled in this environment.</p><p>No progression awards are being issued here yet. Your verified challenge results remain available and are not affected by this setting. Assessment-period standings will only appear after their scoring policy is approved.</p></div>}
           </section>
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] sm:p-6">
+        <div className="flex items-center justify-between gap-3">
+          <div><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">Account history</p><h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Recent activity</h2><p className="mt-1 text-xs text-neutral-500">A private record of actions associated with your account.</p></div>
+          <CalendarDays className="h-5 w-5 text-[var(--quizare-accent-strong)]"/>
+        </div>
+        {activityLoading ? <p role="status" className="mt-4 text-xs text-neutral-500">Loading account activity…</p> : activityError && !activity.length ? <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300">{activityError}</div> : activity.length ? <div className="mt-4 divide-y divide-neutral-100 dark:divide-neutral-800">
+          {activity.map((entry) => <article key={entry.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-5"><div className="min-w-0"><p className="text-xs font-semibold text-neutral-800 dark:text-neutral-100">{entry.summary || entry.action.replaceAll("_", " ").toLowerCase()}</p><p className="mt-1 text-[10px] uppercase tracking-wide text-neutral-400">{entry.action.replaceAll("_", " ")}</p></div><time className="shrink-0 text-[10px] tabular-nums text-neutral-500" dateTime={entry.createdAtMs ? new Date(entry.createdAtMs).toISOString() : undefined}>{entry.createdAtMs ? new Date(entry.createdAtMs).toLocaleString() : "Date unavailable"}</time></article>)}
+        </div> : !activityLoading ? <p className="mt-4 rounded-xl border border-dashed border-neutral-200 px-4 py-6 text-center text-xs text-neutral-500 dark:border-neutral-700">Account activity will appear here as you use QUIZARE.</p> : null}
+        {activityError && activity.length > 0 && <p role="alert" className="mt-3 text-xs text-red-600 dark:text-red-300">{activityError}</p>}
+        {activityCursor && <div className="mt-4 flex justify-center"><button type="button" onClick={() => void loadMoreActivity()} disabled={activityMoreLoading} className="min-h-10 rounded-xl border border-neutral-200 px-4 text-xs font-semibold text-[var(--quizare-brand-ink)] disabled:opacity-50 dark:border-neutral-700 dark:text-white">{activityMoreLoading ? "Loading…" : "Load more activity"}</button></div>}
       </section>
     </main>
   );
