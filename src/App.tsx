@@ -42,7 +42,7 @@ const QuizareShell: React.FC = () => {
   const blockedView = isProtectedView && (!authReady || access?.allowed !== true || !hasLiveRegistration);
 
   return (
-    <div className="min-h-screen flex w-full min-w-0 flex-col overflow-x-clip bg-[#FAFAFB] text-[#0F1115] dark:bg-[#090A0D] dark:text-[#F4F5F7]">
+    <div className="quizare-app-shell min-h-screen flex w-full min-w-0 flex-col overflow-x-clip ui-page">
       {!accountSuspended && <Navbar />}
 
       <Suspense fallback={<main aria-label="Loading page" className="mx-auto min-h-[55vh] w-full max-w-[1100px] flex-1 space-y-4 px-4 py-8 sm:px-6"><div className="h-5 w-32 animate-pulse rounded bg-neutral-200 dark:bg-neutral-800"/><div className="h-8 w-2/3 max-w-md animate-pulse rounded bg-neutral-200 dark:bg-neutral-800"/><div className="grid gap-3 sm:grid-cols-2"><div className="h-36 animate-pulse rounded-2xl bg-neutral-100 dark:bg-neutral-900"/><div className="h-36 animate-pulse rounded-2xl bg-neutral-100 dark:bg-neutral-900"/></div></main>}>
