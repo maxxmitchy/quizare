@@ -406,7 +406,7 @@ learningRouter.get("/courses/:courseId", async (req, res, next) => {
       const progressByLessonId = await getDynamicProgressMap(uid, publishedLessonDocs.map((doc) => doc.id), slideCounts);
       const projectedModules = modules.map((module) => ({
         ...module,
-        lessons: module.lessonIds
+        lessons: [...new Set(module.lessonIds)]
           .map((id) => {
             const doc = lessonDocsById.get(id);
             return doc ? projectDynamicLessonSnapshot(doc, progressByLessonId.get(id) ?? defaultDynamicProgress()) : null;
