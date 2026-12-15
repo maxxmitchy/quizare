@@ -137,11 +137,11 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const lessonIdKey = lessonIds.join(",");
 
   useEffect(() => {
-    if (screen !== "library" || !embedded || embeddedScrollPosition.current === null) return;
+    if (screen !== "library" || embeddedScrollPosition.current === null) return;
     const restorePosition = embeddedScrollPosition.current;
     embeddedScrollPosition.current = null;
-    window.scrollTo({ top: restorePosition, behavior: "instant" });
-  }, [screen, embedded]);
+    window.requestAnimationFrame(() => window.scrollTo({ top: restorePosition, behavior: "instant" }));
+  }, [screen]);
 
   const loadCatalog = useCallback(async () => {
     setLoading(true);
@@ -357,6 +357,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   };
 
   const openCourse = async (courseId: string) => {
+    embeddedScrollPosition.current = window.scrollY;
     setActiveCourseId(courseId);
     setCourseLoading(true);
     setCourseResponse(null);
@@ -388,7 +389,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   });
 
   const openStandaloneLesson = async (lessonId: string) => {
-    if (embedded) embeddedScrollPosition.current = window.scrollY;
+    embeddedScrollPosition.current = window.scrollY;
     setOpeningLessonId(lessonId);
     setCourseLoading(true); setError("");
     try {
@@ -412,7 +413,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   }, [initialLessonId, loading, catalog, openStandaloneLesson]);
 
   const openLesson = async (lesson: LearningLesson) => {
-    if (embedded) embeddedScrollPosition.current = window.scrollY;
+    embeddedScrollPosition.current = window.scrollY;
     setSaving(true);
     setError("");
     try {
@@ -540,8 +541,9 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
         }
       } else {
         setLessonIntroOpen(false);
+        // Keep the learner in the completed course so they can move directly
+        // to another course instead of being sent back to the library.
         setScreen(!activeCourseId && embedded ? "library" : "course");
-        if (activeCourseId || !embedded) window.scrollTo({ top: 0, behavior: "instant" });
         void loadCatalog();
       }
     } catch (err) {
@@ -553,10 +555,17 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
   const continueCourse = () => {
     if (!courseResponse) return;
-    const lessons = courseResponse.modules.flatMap((module) => module.lessons);
+    const lessons = [...new Map(courseResponse.modules.flatMap((module) => module.lessons).map((lesson) => [lesson.id, lesson])).values()];
     const next = lessons.find((lesson) => lesson.progress !== "completed") ?? lessons[0];
     if (next) void openLesson(next);
   };
+
+  const nextPathwayCourse = useMemo(() => {
+    if (!activeCourseId || !visibleCourses.length) return null;
+    const currentIndex = visibleCourses.findIndex((course) => course.id === activeCourseId);
+    if (currentIndex < 0) return null;
+    return visibleCourses.slice(currentIndex + 1).find((course) => course.id !== activeCourseId) ?? null;
+  }, [activeCourseId, visibleCourses]);
 
   // Firebase restores the persisted session asynchronously. Do not interpret
   // the initial null user as a signed-out visitor until authReady is true.
@@ -800,7 +809,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
         <div className="mx-auto max-w-[920px]">
           <div className="mb-5 flex flex-wrap items-center gap-2">
             {teleportStack.length > 0 && <button type="button" onClick={returnFromTeleport} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--quizare-accent-strong)]/40 bg-[var(--quizare-accent-ink)]/10 px-3 py-2 text-xs font-semibold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]"><CornerUpLeft className="h-3.5 w-3.5"/>Return to previous slide</button>}
-            <button type="button" onClick={() => { setScreen("library"); window.scrollTo({ top: 0, behavior: "instant" }); }} className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 transition hover:text-[var(--quizare-brand-ink)] dark:text-neutral-400 dark:hover:text-white">
+            <button type="button" onClick={() => { embeddedScrollPosition.current = window.scrollY; setScreen("library"); }} className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 transition hover:text-[var(--quizare-brand-ink)] dark:text-neutral-400 dark:hover:text-white">
               <ArrowLeft className="h-4 w-4" /> Learning library
             </button>
           </div>
@@ -883,9 +892,18 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
               </section>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--quizare-learn-surface-soft)] p-3.5 dark:bg-[var(--quizare-surface-ink)] sm:p-4">
                 <p className="type-helper leading-5 text-neutral-600 dark:text-neutral-400">Pick up where you left off. Your lesson and slide progress follows your account.</p>
-                <button type="button" onClick={continueCourse} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-3.5 py-2 type-helper font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">
-                  {courseResponse.course.progress.completedLessons === courseResponse.course.progress.totalLessons ? "Review lessons" : "Continue learning"} <ArrowRight className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={continueCourse} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-3.5 py-2 type-helper font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">
+                    {courseResponse.course.progress.completedLessons === courseResponse.course.progress.totalLessons ? "Review lessons" : "Continue learning"} <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                  {courseResponse.course.progress.totalLessons > 0 &&
+                    courseResponse.course.progress.completedLessons === courseResponse.course.progress.totalLessons &&
+                    nextPathwayCourse && (
+                      <button type="button" onClick={() => void openCourse(nextPathwayCourse.id)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--quizare-accent-strong)]/50 px-3.5 py-2 type-helper font-semibold text-[var(--quizare-brand-ink)] dark:text-[var(--quizare-accent-ink)]">
+                        Next course: {nextPathwayCourse.title} <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                </div>
               </div>
             </>
           )}
