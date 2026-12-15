@@ -31,7 +31,7 @@ import type {
   UserProfile,
   UserRole,
 } from '../types/domain';
-import { ApiRequestError, createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchPrivateChallenge, fetchPublicChallenge, fetchPublicChallenges, fetchVerifiedLeaderboard, registerForCompetition, submitPlatformModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
+import { ApiRequestError, createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchPrivateChallenge, fetchPublicChallenge, fetchPublicChallenges, registerForCompetition, submitPlatformModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
 
 export type AppView =
   | 'home'
