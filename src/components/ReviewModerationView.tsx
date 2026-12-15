@@ -243,7 +243,7 @@ export const ReviewModerationView: React.FC = () => {
   };
 
   return (
-    <main className="mx-auto max-w-[1100px] px-3 py-5 sm:px-6 sm:py-7 space-y-5 sm:space-y-7">
+    <main className="quizare-workspace mx-auto w-full max-w-[1100px] px-3 py-6 sm:px-6 sm:py-8 space-y-6 sm:space-y-8">
       <div className="flex flex-col gap-3 border-b border-neutral-200 pb-4 dark:border-neutral-800 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:pb-5">
         <div>
           <h1 className="type-page-title text-neutral-950 dark:text-white">
