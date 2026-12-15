@@ -57,6 +57,23 @@ export type Validation<T> = { ok: true; value: T } | { ok: false; message: strin
 
 export const QUESTION_SET_EDIT_LEAD_MS = 86_400_000;
 
+export const MAX_QUESTION_SET_TRANSACTION_WRITES = 500;
+
+/** Counts every write in the targeted question-set transaction before it starts mutating documents. */
+export function calculateQuestionSetMutationWriteCount(input: {
+  changedQuestionCount: number;
+  removedQuestionCount: number;
+  reorderedUnchangedQuestionCount: number;
+  resubmittedForReview: boolean;
+}): number {
+  return input.changedQuestionCount * 2
+    + input.removedQuestionCount * 2
+    + input.reorderedUnchangedQuestionCount
+    + 1 // quiz document
+    + (input.resubmittedForReview ? 1 : 0) // review document
+    + 1; // audit log
+}
+
 /** Enforces the hard 24-hour registration cutoff on the trusted server. */
 export function computeEnforcedRegistrationDeadline(startTimeMs: unknown, requestedDeadlineMs?: unknown): number {
   const start = typeof startTimeMs === "number" ? startTimeMs : Number.NaN;
