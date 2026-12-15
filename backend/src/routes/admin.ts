@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
-import { FieldPath, FieldValue, Timestamp } from "firebase-admin/firestore";
+import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
@@ -39,27 +39,9 @@ const audit = (actor: Actor, action: string, targetId: string, summary: string) 
   createdAt: FieldValue.serverTimestamp(),
 });
 
-type AdminCursor = { seconds: number; nanoseconds: number; id: string };
-const encodeAdminCursor = (cursor: AdminCursor) => Buffer.from(JSON.stringify(cursor)).toString("base64url");
-const decodeAdminCursor = (value: unknown): AdminCursor | null => {
-  if (typeof value !== "string" || value.length > 512) return null;
-  try {
-    const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as Record<string, unknown>;
-    if (!Number.isSafeInteger(parsed.seconds) || Number(parsed.seconds) < 0
-      || !Number.isInteger(parsed.nanoseconds) || Number(parsed.nanoseconds) < 0
-      || Number(parsed.nanoseconds) >= 1_000_000_000
-      || typeof parsed.id !== "string" || !/^[A-Za-z0-9_-]{1,180}$/.test(parsed.id)) return null;
-    return { seconds: Number(parsed.seconds), nanoseconds: Number(parsed.nanoseconds), id: parsed.id };
-  } catch { return null; }
-};
 const pageSizeFrom = (value: unknown, fallback = 50) => {
   const parsed = Number.parseInt(String(value ?? fallback), 10);
   return Number.isFinite(parsed) ? Math.min(50, Math.max(1, parsed)) : fallback;
-};
-const timestampCursor = (doc: FirebaseFirestore.QueryDocumentSnapshot): AdminCursor | null => {
-  const timestamp = doc.get("createdAt");
-  if (!timestamp || typeof timestamp.seconds !== "number" || typeof timestamp.nanoseconds !== "number") return null;
-  return { seconds: timestamp.seconds, nanoseconds: timestamp.nanoseconds, id: doc.id };
 };
 const matchesAdminSearch = (values: unknown[], query: string) =>
   !query || values.some((value) => String(value ?? "").toLowerCase().includes(query));
@@ -113,12 +95,15 @@ adminRouter.get("/transactions", async (req, res, next) => {
     const queryText = clean(req.query.q, 120).toLowerCase();
     const status = clean(req.query.status, 40).toUpperCase();
     const provider = clean(req.query.provider, 40).toUpperCase();
-    const cursor = req.query.cursor ? decodeAdminCursor(req.query.cursor) : null;
-    if (req.query.cursor && !cursor) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The transaction cursor is invalid. Refresh the directory.");
+    const cursor = clean(req.query.cursor, 180);
+    if (req.query.cursor && (!cursor || !/^[A-Za-z0-9_-]{1,180}$/.test(cursor))) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The transaction cursor is invalid. Refresh the directory.");
     const scanLimit = queryText || status || provider ? 250 : pageSize + 1;
-    let query = adminDb.collection("transactions")
-      .orderBy("createdAt", "desc").orderBy(FieldPath.documentId(), "asc").limit(scanLimit);
-    if (cursor) query = query.startAfter(new Timestamp(cursor.seconds, cursor.nanoseconds), cursor.id);
+    let query = adminDb.collection("transactions").orderBy("createdAt", "desc").limit(scanLimit);
+    if (cursor) {
+      const cursorSnapshot = await adminDb.collection("transactions").doc(cursor).get();
+      if (!cursorSnapshot.exists) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The transaction cursor is no longer available. Refresh the directory.");
+      query = query.startAfter(cursorSnapshot);
+    }
     const snapshot = await query.get();
     const candidates = snapshot.docs.map((doc) => {
       const data = doc.data();
@@ -144,7 +129,7 @@ adminRouter.get("/transactions", async (req, res, next) => {
     const next = cursorDoc ? timestampCursor(cursorDoc) : null;
     return res.json({
       transactions: visible.map(({ _createdAt, ...item }) => item),
-      scanned: snapshot.size, nextCursor: next ? encodeAdminCursor(next) : null,
+      scanned: snapshot.size, nextCursor: cursorDoc?.id ?? null,
       scope: "CURRENT_PAGE_ONLY",
     });
   } catch (error) { next(error); }
@@ -158,12 +143,15 @@ adminRouter.get("/audit-history", async (req, res, next) => {
     const action = clean(req.query.action, 100).toUpperCase();
     const actorId = clean(req.query.actorId, 128);
     const targetId = clean(req.query.targetId, 128);
-    const cursor = req.query.cursor ? decodeAdminCursor(req.query.cursor) : null;
-    if (req.query.cursor && !cursor) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The audit cursor is invalid. Refresh audit history.");
+    const cursor = clean(req.query.cursor, 180);
+    if (req.query.cursor && (!cursor || !/^[A-Za-z0-9_-]{1,180}$/.test(cursor))) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The audit cursor is invalid. Refresh audit history.");
     const scanLimit = queryText || action || actorId || targetId ? 250 : pageSize + 1;
-    let query = adminDb.collection("audit_logs")
-      .orderBy("createdAt", "desc").orderBy(FieldPath.documentId(), "asc").limit(scanLimit);
-    if (cursor) query = query.startAfter(new Timestamp(cursor.seconds, cursor.nanoseconds), cursor.id);
+    let query = adminDb.collection("audit_logs").orderBy("createdAt", "desc").limit(scanLimit);
+    if (cursor) {
+      const cursorSnapshot = await adminDb.collection("audit_logs").doc(cursor).get();
+      if (!cursorSnapshot.exists) return fail(res, 400, "INVALID_ADMIN_CURSOR", "The audit cursor is no longer available. Refresh audit history.");
+      query = query.startAfter(cursorSnapshot);
+    }
     const snapshot = await query.get();
     const candidates = snapshot.docs.map((doc) => {
       const data = doc.data();
@@ -186,7 +174,7 @@ adminRouter.get("/audit-history", async (req, res, next) => {
       : snapshot.size === scanLimit ? lastScanned : undefined;
     const next = cursorDoc ? timestampCursor(cursorDoc) : null;
     return res.json({
-      entries: visible, scanned: snapshot.size, nextCursor: next ? encodeAdminCursor(next) : null,
+      entries: visible, scanned: snapshot.size, nextCursor: cursorDoc?.id ?? null,
       scope: "CURRENT_PAGE_ONLY",
     });
   } catch (error) { next(error); }
