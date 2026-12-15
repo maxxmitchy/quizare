@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { calculateQuizDurationSeconds, canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, computeEnforcedRegistrationDeadline, createQuizDocument, resolveQuestionTimerSeconds, resolveQuizReviewTransition, resolveVerifiedRewardFundingTransition, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
+import { calculateQuestionSetMutationWriteCount, MAX_QUESTION_SET_TRANSACTION_WRITES, calculateQuizDurationSeconds, canEditQuizQuestionSet, canReviewQuiz, canSubmitQuiz, computeEnforcedRegistrationDeadline, createQuizDocument, resolveQuestionTimerSeconds, resolveQuizReviewTransition, resolveVerifiedRewardFundingTransition, validateCreateQuizInput, type CreateQuizInput } from "./quiz-lifecycle.js";
 
 const validInput = (): CreateQuizInput => ({
   title: "A proper pharmacology challenge",
@@ -97,6 +97,32 @@ describe("trusted quiz lifecycle domain", () => {
       assert.equal(changes.value.status, "CHANGES_REQUESTED");
       assert.equal(changes.value.rewardStatus, "DRAFT");
     }
+  });
+
+  it("counts targeted question-set writes and enforces Firestore's transaction write ceiling", () => {
+    const ordinaryEdit = calculateQuestionSetMutationWriteCount({
+      changedQuestionCount: 1,
+      removedQuestionCount: 0,
+      reorderedUnchangedQuestionCount: 0,
+      resubmittedForReview: true,
+    });
+    assert.equal(ordinaryEdit, 5);
+
+    const maximumSafeEdit = calculateQuestionSetMutationWriteCount({
+      changedQuestionCount: 200,
+      removedQuestionCount: 0,
+      reorderedUnchangedQuestionCount: 97,
+      resubmittedForReview: true,
+    });
+    assert.equal(maximumSafeEdit, MAX_QUESTION_SET_TRANSACTION_WRITES);
+
+    const oversizedReplacement = calculateQuestionSetMutationWriteCount({
+      changedQuestionCount: 200,
+      removedQuestionCount: 200,
+      reorderedUnchangedQuestionCount: 0,
+      resubmittedForReview: true,
+    });
+    assert.ok(oversizedReplacement > MAX_QUESTION_SET_TRANSACTION_WRITES);
   });
 
   it("uses a question override when present and otherwise inherits the competition timer", () => {
