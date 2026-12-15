@@ -222,7 +222,7 @@ export const TrustedResultsLeaderboardView: React.FC = () => {
   );
 
   return (
-    <main className="mx-auto max-w-[1100px] space-y-4 bg-[var(--quizare-page-surface-light)] px-3 py-5 dark:bg-transparent sm:space-y-5 sm:px-6 sm:py-7">
+    <main className="quizare-workspace mx-auto w-full max-w-[1100px] space-y-6 bg-[var(--quizare-page-surface-light)] px-3 py-6 dark:bg-transparent sm:space-y-7 sm:px-6 sm:py-8">
       <PageBreadcrumb
         label="Challenge details"
         mobileLabel="Challenge"
