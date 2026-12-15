@@ -61,7 +61,7 @@ test("practice sessions reveal answers only after submission and never cross use
   for (const [index, id] of questionIds.entries()) {
     const content = {
       questionType: "SINGLE_CHOICE", stem: `Which option is correct for practice item number ${index + 1}?`,
-      options: [{ id: "a", text: "Correct option" }, { id: "b", text: "Incorrect option" }],
+      options: [{ id: "opt-a", text: "Correct option" }, { id: "opt-b", text: "Incorrect option" }],
       explanation: "The first option is correct because this is the published test explanation.",
       difficulty: "FOUNDATIONAL",
       taxonomy: { subjectId: "practice-subject", topicId },
@@ -75,7 +75,7 @@ test("practice sessions reveal answers only after submission and never cross use
       questionId: id, version: 1, content,
     });
     await adminDb.collection("master_questions").doc(id).collection("answer_keys").doc("1").set({
-      questionId: id, version: 1, correctOptionIds: ["a"],
+      questionId: id, version: 1, correctOptionIds: ["opt-a"],
     });
   }
 
@@ -88,15 +88,15 @@ test("practice sessions reveal answers only after submission and never cross use
   assert.equal(JSON.stringify(session).includes("explanation"), false);
 
   const crossUser = await request(app).post(`/v1/learn/practice/sessions/${session.id}/answers`)
-    .set(auth(other)).send({ questionIndex: 0, selectedOptionIds: ["b"] });
+    .set(auth(other)).send({ questionIndex: 0, selectedOptionIds: ["opt-b"] });
   assert.equal(crossUser.status, 404);
 
   const answered = await request(app).post(`/v1/learn/practice/sessions/${session.id}/answers`)
-    .set(auth(learner)).send({ questionIndex: 0, selectedOptionIds: ["b"] });
+    .set(auth(learner)).send({ questionIndex: 0, selectedOptionIds: ["opt-b"] });
   assert.equal(answered.status, 200);
   assert.equal(answered.body.result.correct, false);
   assert.equal(answered.body.result.explanation.length > 0, true);
-  assert.deepEqual(answered.body.result.correctOptionIds, ["a"]);
+  assert.deepEqual(answered.body.result.correctOptionIds, ["opt-a"]);
 
   const mistakes = await request(app).get("/v1/learn/practice/mistakes").set(auth(learner));
   assert.equal(mistakes.status, 200);
@@ -104,7 +104,7 @@ test("practice sessions reveal answers only after submission and never cross use
   assert.equal(mistakes.body.mistakes[0].question.id.length > 0, true);
 
   const duplicateAnswer = await request(app).post(`/v1/learn/practice/sessions/${session.id}/answers`)
-    .set(auth(learner)).send({ questionIndex: 0, selectedOptionIds: ["a"] });
+    .set(auth(learner)).send({ questionIndex: 0, selectedOptionIds: ["opt-a"] });
   assert.equal(duplicateAnswer.status, 409);
 
   const retryStarted = await request(app).post("/v1/learn/practice/mistakes/retry").set(auth(learner)).send({});
@@ -112,7 +112,7 @@ test("practice sessions reveal answers only after submission and never cross use
   assert.equal(retryStarted.body.session.questions.length, 1);
   assert.equal(JSON.stringify(retryStarted.body.session).includes("correctOptionIds"), false);
   const retriedCorrectly = await request(app).post(`/v1/learn/practice/sessions/${retryStarted.body.session.id}/answers`)
-    .set(auth(learner)).send({ questionIndex: 0, selectedOptionIds: ["a"] });
+    .set(auth(learner)).send({ questionIndex: 0, selectedOptionIds: ["opt-a"] });
   assert.equal(retriedCorrectly.status, 200);
   assert.equal(retriedCorrectly.body.result.correct, true);
   const clearedMistakes = await request(app).get("/v1/learn/practice/mistakes").set(auth(learner));
@@ -126,7 +126,7 @@ test("practice sessions reveal answers only after submission and never cross use
   await adminDb.collection("learn_practice_sessions").doc(mockStarted.body.session.id)
     .update({ expiresAtMs: Date.now() - 1 });
   const lateAnswer = await request(app).post(`/v1/learn/practice/sessions/${mockStarted.body.session.id}/answers`)
-    .set(auth(learner)).send({ questionIndex: 0, selectedOptionIds: ["a"] });
+    .set(auth(learner)).send({ questionIndex: 0, selectedOptionIds: ["opt-a"] });
   assert.equal(lateAnswer.status, 409);
   assert.equal(lateAnswer.body.error.code, "MOCK_SESSION_EXPIRED");
   const summary = await request(app).get("/v1/learn/practice/sessions").set(auth(learner));
