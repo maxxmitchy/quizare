@@ -234,7 +234,7 @@ export const HomeView: React.FC = () => {
       <section className="relative isolate overflow-hidden bg-[var(--quizare-brand-ink)] text-white">
         <div className="absolute inset-0 opacity-70"><ChallengeArt quiz={featured ?? undefined} /></div>
         <div className="absolute inset-0 bg-gradient-to-r from-[var(--quizare-brand-deep)] via-[var(--quizare-brand-deep)]/95 to-[var(--quizare-brand-deep)]/55" />
-        <div className="relative mx-auto grid min-h-[340px] max-w-[1240px] items-center gap-5 px-4 py-6 sm:px-8 sm:py-8 lg:min-h-[460px] lg:grid-cols-[1.08fr_0.92fr] lg:px-10 lg:py-12">
+        <div className="relative mx-auto grid min-h-[340px] max-w-[1240px] items-center gap-5 px-4 py-6 sm:px-6 sm:py-8 lg:min-h-[460px] lg:grid-cols-[1.08fr_0.92fr] lg:px-10 lg:py-12">
           <div className="max-w-2xl">
             <h1 className="max-w-2xl font-display text-[1.5rem] font-semibold leading-[1.16] tracking-[-0.03em] sm:text-[1.75rem] lg:text-[1.875rem]">Where professionals come together <span className="text-[var(--quizare-accent-ink)]">through knowledge.</span></h1>
             <p className="mt-3 max-w-lg text-[13px] leading-5 text-white/70 sm:text-sm">Learn. Participate. Grow.</p>
