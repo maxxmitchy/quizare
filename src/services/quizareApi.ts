@@ -722,11 +722,11 @@ export async function fetchAdminRewardPayouts(): Promise<ApiRewardPayoutQueueIte
   }
   throw new Error("The Reward Challenge payout queue exceeds the safe pagination limit. Narrow the queue before retrying.");
 }
-export async function releaseAdminRewardPayout(quizId: string): Promise<{ payout: { status: string; amountMinor: number }; message: string }> {
-  return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/reward-payout/release`, { method: "POST", body: "{}" });
+export async function releaseAdminRewardPayout(quizId: string, reason: string): Promise<{ payout: { status: string; amountMinor: number }; message: string }> {
+  return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/reward-payout/release`, { method: "POST", body: JSON.stringify({ reason }) });
 }
-export async function requeryAdminRewardPayout(quizId: string): Promise<{ status: string; message: string }> {
-  return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/reward-payout/requery`, { method: "POST", body: "{}" });
+export async function requeryAdminRewardPayout(quizId: string, reason: string): Promise<{ status: string; message: string }> {
+  return apiRequest(`/v1/quizzes/${encodeURIComponent(quizId)}/reward-payout/requery`, { method: "POST", body: JSON.stringify({ reason }) });
 }
 
 export interface ApiRewardRefundQueueItem {
@@ -767,8 +767,8 @@ export async function expireRewardChallenges(cursor?: string | null): Promise<{ 
   if (cursor) params.set("cursor", cursor);
   return apiRequest<{ scanned: number; expired: number; waitingForScoring: number; protectedClaims: number; nextCursor: string | null; message: string }>(`/v1/admin/reward-challenges/expire-sweep?${params.toString()}`, { method: "POST", body: "{}" });
 }
-export async function releaseAdminRewardRefund(quizId: string): Promise<{ refund: { status: string; amountMinor: number; refundReference?: string | null }; duplicate?: boolean; message: string }> {
-  return apiRequest<{ refund: { status: string; amountMinor: number; refundReference?: string | null }; duplicate?: boolean; message: string }>(`/v1/admin/quizzes/${encodeURIComponent(quizId)}/reward-refund/release`, { method: "POST", body: "{}" });
+export async function releaseAdminRewardRefund(quizId: string, reason: string): Promise<{ refund: { status: string; amountMinor: number; refundReference?: string | null }; duplicate?: boolean; message: string }> {
+  return apiRequest<{ refund: { status: string; amountMinor: number; refundReference?: string | null }; duplicate?: boolean; message: string }>(`/v1/admin/quizzes/${encodeURIComponent(quizId)}/reward-refund/release`, { method: "POST", body: JSON.stringify({ reason }) });
 }
 export async function confirmAdminRewardRefund(quizId: string, evidenceReference: string, note: string): Promise<{ status: string; duplicate: boolean; message: string }> {
   return apiRequest<{ status: string; duplicate: boolean; message: string }>(`/v1/admin/quizzes/${encodeURIComponent(quizId)}/reward-refund/confirm`, {
