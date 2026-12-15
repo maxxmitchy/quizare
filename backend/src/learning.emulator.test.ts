@@ -15,6 +15,9 @@ const suffix = randomUUID().replace(/-/g, "").slice(0, 12);
 const createdUids: string[] = [];
 const progressCollection = "upshift_learning_progress";
 const feedbackCollection = "upshift_learning_feedback";
+const dynamicProgressCollection = "learn_content_progress";
+const createdCourseIds: string[] = [];
+const createdLessonIds: string[] = [];
 
 type Actor = { uid: string; email: string; password: string; token: string };
 
@@ -49,9 +52,12 @@ async function cleanup(): Promise<void> {
   for (const uid of createdUids) {
     const records = await adminDb.collection(progressCollection).where("uid", "==", uid).get();
     const feedback = await adminDb.collection(feedbackCollection).where("uid", "==", uid).get();
-    for (const record of [...records.docs, ...feedback.docs]) await record.ref.delete();
+    const dynamicProgress = await adminDb.collection(dynamicProgressCollection).where("uid", "==", uid).get();
+    for (const record of [...records.docs, ...feedback.docs, ...dynamicProgress.docs]) await record.ref.delete();
     await adminAuth.deleteUser(uid).catch(() => {});
   }
+  for (const id of createdCourseIds) await adminDb.collection("learn_courses").doc(id).delete().catch(() => {});
+  for (const id of createdLessonIds) await adminDb.collection("learn_lessons").doc(id).delete().catch(() => {});
 }
 
 after(async () => { await cleanup(); });
@@ -206,4 +212,78 @@ test("UPSHIFT Learn persists private lesson progress and enforces valid transiti
   const inconsistentPath = await request(app).get("/v1/learn/path").set(auth(owner));
   assert.equal(inconsistentPath.status, 503);
   assert.equal(inconsistentPath.body.error.code, "LEARNING_PROGRESS_INCONSISTENT");
+});
+
+
+test("UPSHIFT catalog scopes dynamic content to linked IDs and batches private progress safely", async () => {
+  const owner = await createActor("catalog_owner");
+  const other = await createActor("catalog_other");
+  const courseId = `catalog-course-${suffix}`;
+  const linkedPublishedId = `catalog-linked-${suffix}`;
+  const linkedArchivedId = `catalog-linked-archived-${suffix}`;
+  const standaloneId = `catalog-standalone-${suffix}`;
+  const archivedStandaloneId = `catalog-standalone-archived-${suffix}`;
+  const draftId = `catalog-draft-${suffix}`;
+  const unrelatedId = `catalog-unrelated-${suffix}`;
+  createdCourseIds.push(courseId);
+  createdLessonIds.push(linkedPublishedId, linkedArchivedId, standaloneId, archivedStandaloneId, draftId, unrelatedId);
+
+  await adminDb.collection("learn_courses").doc(courseId).set({
+    id: courseId, title: "Scoped catalogue fixture", summary: "A course used to verify challenge-scoped catalog reads.",
+    audience: "Test participants", outcomes: ["Understand scoped learning content"], level: "introductory",
+    estimatedMinutes: 20, topicIds: [], skillIds: [], version: 1, status: "PUBLISHED",
+    modules: [{ id: "module-one", title: "Module one", purpose: "Verify linked lessons.", lessonIds: [linkedPublishedId, linkedArchivedId] }],
+  });
+  const publishedLesson = (id: string, status: string) => ({
+    id, title: id, summary: "Fixture lesson", objective: "Verify catalog projection.",
+    estimatedMinutes: 5, version: 1, status,
+    slides: [{ id: "slide-one", heading: "A heading", body: "A short lesson body.", takeaways: [], images: [], links: [] }],
+    exercise: { prompt: "Apply the idea.", deliverable: "A short response." },
+  });
+  await Promise.all([
+    adminDb.collection("learn_lessons").doc(linkedPublishedId).set(publishedLesson(linkedPublishedId, "PUBLISHED")),
+    adminDb.collection("learn_lessons").doc(linkedArchivedId).set(publishedLesson(linkedArchivedId, "ARCHIVED")),
+    adminDb.collection("learn_lessons").doc(standaloneId).set(publishedLesson(standaloneId, "PUBLISHED")),
+    adminDb.collection("learn_lessons").doc(archivedStandaloneId).set(publishedLesson(archivedStandaloneId, "ARCHIVED")),
+    adminDb.collection("learn_lessons").doc(draftId).set(publishedLesson(draftId, "DRAFT")),
+    adminDb.collection("learn_lessons").doc(unrelatedId).set(publishedLesson(unrelatedId, "PUBLISHED")),
+  ]);
+
+  await adminDb.collection(dynamicProgressCollection).doc(`${owner.uid}_${linkedPublishedId}`).set({
+    id: `${owner.uid}_${linkedPublishedId}`, uid: owner.uid, lessonId: linkedPublishedId,
+    status: "completed", startedAtMs: 100, completedAtMs: 200, currentSlideIndex: 1,
+  });
+  await adminDb.collection(progressCollection).doc(`${owner.uid}_${standaloneId}`).set({
+    id: `${owner.uid}_${standaloneId}`, uid: owner.uid, lessonId: standaloneId,
+    status: "in_progress", startedAtMs: 300, completedAtMs: null, currentSlideIndex: 1,
+  });
+
+  const query = new URLSearchParams({
+    courseIds: courseId,
+    lessonIds: [linkedPublishedId, standaloneId, archivedStandaloneId, draftId].join(","),
+  });
+  const response = await request(app).get(`/v1/learn/catalog?${query.toString()}`).set(auth(owner));
+  assert.equal(response.status, 200);
+  const dynamicCourse = response.body.courses.find((course: { id: string }) => course.id === courseId);
+  assert.ok(dynamicCourse);
+  assert.equal(dynamicCourse.progress.totalLessons, 2);
+  assert.equal(dynamicCourse.progress.completedLessons, 1);
+  assert.equal(dynamicCourse.progress.percentComplete, 50);
+  assert.equal(dynamicCourse.modules[0].lessonIds.length, 2);
+  assert.deepEqual(response.body.standaloneLessons.map((lesson: { id: string }) => lesson.id), [standaloneId]);
+  assert.equal(response.body.standaloneLessons[0].progress, "in_progress");
+  assert.equal(response.body.lessons.some((lesson: { id: string }) => lesson.id === linkedPublishedId), false);
+  assert.equal(response.body.lessons.some((lesson: { id: string }) => lesson.id === unrelatedId), false);
+  assert.equal(response.body.lessons.some((lesson: { id: string }) => lesson.id === draftId), false);
+  assert.deepEqual(new Set(response.body.archivedLessonIds), new Set([linkedArchivedId, archivedStandaloneId]));
+
+  const otherResponse = await request(app).get(`/v1/learn/catalog?${query.toString()}`).set(auth(other));
+  assert.equal(otherResponse.status, 200);
+  const otherCourse = otherResponse.body.courses.find((course: { id: string }) => course.id === courseId);
+  assert.equal(otherCourse.progress.completedLessons, 0);
+  assert.equal(otherResponse.body.standaloneLessons[0].progress, "not_started");
+
+  const malformed = await request(app).get("/v1/learn/catalog?courseIds=invalid%2Fdocument").set(auth(owner));
+  assert.equal(malformed.status, 400);
+  assert.equal(malformed.body.error.code, "INVALID_LEARNING_CATALOG_FILTER");
 });
