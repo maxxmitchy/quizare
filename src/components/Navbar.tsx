@@ -72,7 +72,7 @@ export const Navbar: React.FC = () => {
 
   return (
     <header className="sticky top-0 z-40 ui-nav-header border-b">
-      <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-5 px-4 py-3.5 sm:px-6">
+      <div className="mx-auto flex max-w-[1360px] items-center justify-between gap-5 px-4 py-3 sm:px-6">
         {/* Zone 1: Single-element Brand wordmark */}
         <button
           type="button"
@@ -83,7 +83,7 @@ export const Navbar: React.FC = () => {
         </button>
 
         {/* Zone 2: 5 concise single-line text navigation links */}
-        <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-4 text-sm xl:gap-6">
+        <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-4 text-sm xl:gap-6">
           {primaryNavItems.map((item) => {
             const isActive =
               activeView === item.id ||
@@ -112,7 +112,7 @@ export const Navbar: React.FC = () => {
           <button
             type="button"
             onClick={() => currentUser ? navigate('profile') : setAuthModalOpen(true)}
-            className="hidden xl:inline-flex items-center justify-center ui-nav-primary-action rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="hidden lg:inline-flex items-center justify-center ui-nav-primary-action rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
             {currentUser ? getShortDisplayName(currentUser.displayName) : 'Sign in'}
           </button>
@@ -121,7 +121,7 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={() => void signOutUser()}
-              className="hidden xl:inline-flex items-center gap-1.5 ui-nav-secondary-action rounded-lg border px-3 py-2 text-xs font-medium"
+              className="hidden lg:inline-flex items-center gap-1.5 ui-nav-secondary-action rounded-lg border px-3 py-2 text-xs font-medium"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign out
@@ -136,14 +136,14 @@ export const Navbar: React.FC = () => {
             onClick={() => setMobileOpen((o) => !o)}
             className="ui-nav-menu-button inline-flex h-11 w-11 items-center justify-center rounded-lg border"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}<span className="hidden text-xs font-semibold xl:inline">Workspaces</span>
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}<span className="hidden text-xs font-semibold lg:inline">Workspaces</span>
           </button>
         </div>
       </div>
 
       {mobileOpen && (
         <div className="ui-nav-menu-panel border-t px-4 py-3">
-          <nav aria-label="Mobile navigation" className="flex flex-col gap-1 xl:hidden">
+          <nav aria-label="Mobile navigation" className="flex flex-col gap-1 lg:hidden">
             {primaryNavItems.map((item) => {
               const isActive = activeView === item.id || (item.id === 'discover' && activeView === 'quiz-details');
               return (
@@ -210,7 +210,7 @@ export const Navbar: React.FC = () => {
               {currentUser ? `Profile · ${currentUser.displayName}` : 'Sign in / Register'}
             </button>
           </nav>
-          <div className="hidden xl:block">
+          <div className="hidden lg:block">
             <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] ui-nav-meta">Create, manage and review</p>
             {workspaceNavItems.length > 0 ? (
               <nav aria-label="Workspace navigation" className="grid gap-1 sm:grid-cols-2">
