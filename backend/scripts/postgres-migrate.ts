@@ -13,7 +13,7 @@ const fail = (message: string): never => { throw new Error(message); };
 
 function targetDatabase() {
   const url = (process.env.QUIZARE_LOCAL_DATABASE === "true"
-    ? process.env.QUIZARE_TEST_DATABASE_URL
+    ? process.env.QUIZARE_TEST_DATABASE_URL ?? ""
     : process.env.DATABASE_URL ?? process.env.QUIZARE_TEST_DATABASE_URL ?? "").trim();
   if (!url) fail("DATABASE_URL (or QUIZARE_TEST_DATABASE_URL) is required.");
   const parsed = new URL(url);
