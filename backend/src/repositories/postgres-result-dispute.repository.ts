@@ -235,7 +235,7 @@ export class PostgresResultDisputeRepository implements ResultDisputeRepository 
     }
     const result = await this.pool.query<DisputeRow>(
       `${SELECT_DISPUTE}
-       WHERE d.status='OPEN' AND ($1::text IS NULL OR (d.created_at, d.id) <
+       WHERE ($1::text IS NULL OR (d.created_at, d.id) <
          (SELECT c.created_at, c.id FROM result_disputes c WHERE c.id=$1))
        ORDER BY d.created_at DESC, d.id DESC LIMIT $2`,
       [cursor ?? null, limit + 1],
