@@ -110,6 +110,18 @@ Phase 12 is complete only when the seven gates below have dated evidence, the ev
 - Keep production Reward Challenges and all live-money paths disabled. A free-entry pilot does not imply authorization for financial features.
 - Any failed or unproven mandatory gate keeps the external pilot at **NO-GO**.
 
+## Operator inventory evidence — 16 December 2026
+
+The owner executed `npm run ops:inspect-runtime` from an authenticated operator workstation against the explicitly targeted `quizare-prod` project. Sanitized findings:
+
+- Project access succeeded; project ID `quizare-prod`, project number `162299343645`, lifecycle `ACTIVE`.
+- Billing inspection succeeded and returned `billingEnabled: false` with an empty billing account name.
+- The Cloud Run inspection then failed with `SERVICE_DISABLED`: the Cloud Run Admin API (`run.googleapis.com`) has not been used in this project or is disabled.
+- The corrected script did not offer an interactive enablement prompt and did not enable the API. It stopped at the unavailable Cloud Run API as designed.
+- The operator's active gcloud project remained `conv-studio-prod-26`; the inspection explicitly targeted `quizare-prod` without changing global configuration.
+
+**Interpretation:** Cloud Run option B cannot currently be inspected through this project while its API is disabled. This is not proof that Quizare's live application is unavailable and does not distinguish option A (AI Studio same-origin) from option B (Cloud Run). Do not enable the API or attach billing as an inspection workaround. The runtime owner must confirm the deployed topology; if option A is selected, inspect its AI Studio server runtime and server-side Firebase Admin identity in that platform. If option B is selected, enabling Cloud Run and any required billing/services requires separate explicit owner approval.
+
 ## Runtime inventory tooling added
 
 The repository now includes `scripts/inspect-production-runtime.sh`, exposed as `npm run ops:inspect-runtime` and syntax-checked by the CI workflow.
