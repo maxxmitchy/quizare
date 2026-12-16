@@ -22,7 +22,8 @@
     "smoke:production": "bash scripts/production-smoke.sh",
     "test:recovery-drill": "bash scripts/recovery-drill.sh",
     "ops:inspect-production": "bash scripts/inspect-production-ops.sh",
-    "acceptance:sweep": "bash scripts/acceptance-sweep.sh"
+    "acceptance:sweep": "bash scripts/acceptance-sweep.sh",
+    "ops:inspect-runtime": "bash scripts/inspect-production-runtime.sh"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
