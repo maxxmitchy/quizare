@@ -549,30 +549,32 @@ Every scheduled CI-watch run is an implementation cycle, not a status-only repor
 
 ## 8. Immediate starting point
 
-Quality Gate has passed for Phase 9 implementation baseline `aeb5577`. Resolve the queued full CI run on the final `main` SHA and inspect browser results. Preserve the three previously deferred browser role-acceptance failures as a separate known issue unless new evidence changes their status. Do not enable live-money movement or bypass the separate Reward Challenge production release gate.
+**Phase 11 implementation is complete on main.** The bounded pagination, workspace hydration, result/leaderboard read paths and emulator scalability baseline are committed. See [Phase 11 Scalability Baseline](PHASE11_SCALABILITY_BASELINE.md) for measured results and limits.
 
-The next phases should be driven by verified defects and measured user impact, not by a desire to rewrite working screens or exhaustively refactor files without a product benefit.
+The latest code-validation commit is `96663be1160c924c670ce56a9504f1cf8f143e9a`: Quality Gate run `49692561283` passed, and the main TypeScript/unit/security/build job in CI run `49692561276` passed. The Playwright responsive-browser job is still pending behind an older run whose `npm run test:e2e` step remains in progress. Per the project decision, this browser queue is tracked separately and does not block Phase 11 implementation closure; do not claim full CI green until it completes.
+
+**Next: Phase 12 — Runtime, observability, recovery and release readiness.** This is the final phase defined in this roadmap. It must verify the real production topology, Firebase/Auth/API identity, domains/CORS/rules/indexes, deployment and rollback, backup restoration, monitoring/alert delivery, scheduler identity, incident/support process, legal/privacy readiness and a controlled free-entry pilot rehearsal. The production pilot remains NO-GO until every gate is evidenced and the owner explicitly authorizes it.
+
+Phase 10 visual screenshot/accessibility acceptance remains a separate open workstream. Do not enable live-money movement or bypass the Reward Challenge production release gate.
 
 ---
 
 ## 9. Audit maintenance record
 
-Update this document as work proceeds:
-
 | Field | Value |
 |---|---|
-| Current implementation phase | Phase 11 — Performance, scalability and cost (in progress); Phase 10 visual/accessibility acceptance remains open |
-| Phase 9 implementation baseline SHA | `148faca0c8889cb4356891f9d471b69eae499603` |
-| Latest completed Quality Gate | Run `49581424843` is queued on baseline `c55d18a`; no result claimed yet |
-| Latest full CI | Run `49581424895` is queued on baseline `c55d18a`; no result claimed yet. |
-| Current deferred issue | Phase 9 browser failures: reviewer publishing journey across desktop/tablet/mobile; participant dispute/appeal setup timeouts on tablet/mobile. |
-| Phase 10 latest implementation | `15aed27e765381c0ee0cae5a7e79f9aec34fcd48` — live arena accessibility and reduced-motion improvements; CI pending. |
-| Visual audit | Not yet completed; full viewport/theme screenshot review and Learn mobile visual review remain outstanding. |
-| Load/capacity audit | Source risks identified; measurements outstanding |
-| Production indexes | Deployed to `quizare-prod` on 14 December 2026 (owner-confirmed) |
-| Firebase Storage | Removed from app config, SDK initialization, emulator setup, rules and CI |
-| Cloudflare R2 | Code and tests committed; bucket, public custom domain, CORS, server credentials and live smoke test pending |
-| Production readiness | NO-GO pending R2 activation and live runtime/operational evidence |
+| Current implementation phase | Phase 11 implementation complete; Phase 12 runtime/observability/recovery/release readiness is next. Phase 10 visual/accessibility acceptance remains open. |
+| Latest code-validation SHA | `96663be1160c924c670ce56a9504f1cf8f143e9a` — pagination, bounded workspace hydration and emulator scalability benchmark. |
+| Latest documentation SHA | `96d61d1e0f52e9ac698106443bc9414090af6cb8` — Phase 11 measured baseline and exit record. |
+| Latest completed Quality Gate | Run `49692561283` passed on code SHA `96663be`. A documentation-only follow-up is queued separately. |
+| Latest full CI | Run `49692561276`: TypeScript, unit, security, authorization/emulator tests, recovery and builds passed; Playwright responsive browser job remains pending. |
+| Current deferred browser issue | Older run `49688370354` remains in `npm run test:e2e`; the newer Playwright job is queued. Keep this separate from Phase 11 pagination/scalability acceptance and do not report full CI green. |
+| Visual audit | Still open: full viewport/theme screenshot review and Learn mobile visual review. |
+| Load/capacity audit | Emulator baseline measured 12 concurrent live participants and 48 simultaneous read requests. Production cold starts, peak memory, billed Firestore reads/writes and higher-concurrency capacity remain unverified; see the baseline document. |
+| Production indexes | Deployed to `quizare-prod` on 14 December 2026 (owner-confirmed). Phase 11 cursor additions use document-ID ordering and require no new composite indexes. |
+| Firebase Storage | Removed from app config, SDK initialization, emulator setup, rules and CI. |
+| Cloudflare R2 | Code and tests committed; bucket, public custom domain, CORS, server credentials and live smoke test pending. |
+| Production readiness | NO-GO pending Phase 12 live runtime/operational evidence, R2 activation, required legal/privacy/support approvals and explicit owner authorization. |
 
 **Phase 10 CI correction — role acceptance and result workspace (15 December 2026):** CI run `49464351038` passed the TypeScript, lint, unit, Firestore rules, authorization, recovery and build job. The Playwright job timed out in `e2e/role-acceptance.spec.ts` after reaching the moderator result-verification screen. The creator/reviewer workflow assertions and revision-conflict guard complete before the final result-flow timeout. The test targeted the obsolete accessible button name `Close competition`, while the current results UI exposes `Close challenge`. Align the acceptance locator without changing the API, role checks, result closure rules or independent-review safeguards. The responsive/theme screenshot matrix still requires a successful full browser run and visual review; Phase 10 remains open until that evidence exists.
 
