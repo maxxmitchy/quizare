@@ -68,7 +68,7 @@ The first three portable persistence slices are learning progress, progression a
 - migrations/0002_learning_progress.sql, migrations/0003_progression.sql and migrations/0004_quiz_attempts.sql define these relational slices.
 - Backend CI runs learning-progress, progression-award and attempt-answer adapter integration tests against a real PostgreSQL 16 service database. Unit contract tests also exercise learning SQL mapping through a deterministic fake.
 
-The versioned schema migrations are migrations/0001_migration_staging.sql through migrations/0004_quiz_attempts.sql. Preview the migration plan with npm run db:migrate --; apply only to a database explicitly named for migration/staging/test using --apply --confirm-target=quizare-migration-staging and QUIZARE_MIGRATION_APPROVED=true. The runner records SHA-256 checksums and refuses changed applied migrations.
+The versioned schema migrations are migrations/0001_migration_staging.sql through migrations/0004_quiz_attempts.sql. Preview the migration plan with npm run db:migrate --. To apply against an isolated staging/test database, set DATABASE_URL and QUIZARE_MIGRATION_APPROVED=true, then run npm run db:migrate -- --apply --confirm-target=quizare-migration-staging. The runner records SHA-256 checksums and refuses changed applied migrations.
 
 The guarded Firestore tool supports recursive inventory, local JSONL export, checksum validation and import into the PostgreSQL staging table only:
 
