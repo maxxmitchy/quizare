@@ -63,16 +63,18 @@ gcloud run services describe "$SERVICE_NAME" \
   awk 'BEGIN { print "ENV_NAME\tSECRET_NAME\tSECRET_VERSION" } { print }'
 echo
 
-echo "=== Runtime service-account IAM policy ==="
+echo "=== Project-level role bindings for runtime service account ==="
 RUNTIME_ACCOUNT="$(gcloud run services describe "$SERVICE_NAME" \
   --project="$PROJECT_ID" --region="$REGION" \
   --format='value(spec.template.spec.serviceAccountName)')"
 if [[ -n "$RUNTIME_ACCOUNT" ]]; then
   echo "Runtime service account: $RUNTIME_ACCOUNT"
-  gcloud iam service-accounts get-iam-policy "$RUNTIME_ACCOUNT" \
-    --project="$PROJECT_ID" --format='yaml(bindings)'
+  gcloud projects get-iam-policy "$PROJECT_ID" \
+    --flatten='bindings[].members' \
+    --filter="bindings.members:serviceAccount:$RUNTIME_ACCOUNT" \
+    --format='table(bindings.role,bindings.members)'
 else
-  echo "No explicit runtime service account was returned; inspect the effective default identity."
+  echo "No explicit runtime service account was returned; inspect the effective default identity and its inherited grants."
 fi
 echo
 
@@ -102,5 +104,5 @@ fi
 
 echo
 echo "Inventory complete. All commands above are read-only."
-echo "This does not prove live HTTP/authentication acceptance, deployed Firestore rules,"
+echo "Project-level role bindings do not include inherited organization/folder grants or every resource-level policy."\necho "This does not prove live HTTP/authentication acceptance, deployed Firestore rules,"
 echo "alert delivery, backup restoration, or legal approval."
