@@ -11,16 +11,36 @@
 | Web Auth domain | `quizare-prod.firebaseapp.com` | Must verify authorized domains |
 | Hosting origin | Initial Firebase Hosting origin `https://quizare-prod.web.app` | Must verify actual domain/DNS |
 | Auth providers | Email/Password and Google | Must test on final domain |
-| API | Same-origin `/v1` on AI Studio full-stack server is the documented default; standalone Cloud Run `quizare-api` is prepared but deferred | Owner must select one |
+| API | AI Studio full-stack, same-origin `/v1` | Confirmed by owner as current test runtime; not the future dedicated-server architecture |
 | Cloud Run | Project `quizare-prod`, region `europe-west3`, Node 22, port 8080 | Deployment blocked pending separate billing approval |
 | Admin identity | AI Studio server-side service-account secret or Cloud Run ADC/runtime service account | Must verify active runtime identity and project |
 | CORS | Same-origin mode for AI Studio; explicit `CORS_ORIGINS` for standalone API | Must verify exact origin behavior |
 
 Do not infer an actual production runtime from `server.ts`, `firebase.json`, documentation or a successful local build.
 
+## 1A. Confirmed interim and target deployment direction — 16 December 2026
+
+The owner has confirmed that the current test deployment is hosted directly through Google AI Studio. Treat this as **Option A (interim test runtime)**. The Cloud Run service is not the current application runtime, and the read-only Cloud Run inventory failure (Cloud Run Admin API disabled; billing not enabled) is expected for this topology. Do not enable the API, link billing, or deploy Cloud Run to make the inventory command succeed.
+
+The owner intends to move Quizare to dedicated infrastructure when a VPS is affordable, using a dedicated domain and PostgreSQL. The working planning horizon is approximately two weeks from 16 December 2026; this is a target for readiness planning, not a guaranteed launch date or authorization to deploy. Until the owner confirms the VPS, domain, database and migration choices, all exact provider, region, hostname, sizing, cost and cutover details remain undecided.
+
+**Interim operating rule:** continue controlled testing on AI Studio. Do not treat the AI Studio test deployment as approval for public production traffic, and do not make production data changes merely to complete this checklist.
+
+**Dedicated-infrastructure preparation workstream:** before cutover, produce and review:
+- a target architecture and costed VPS specification (CPU, RAM, disk, bandwidth, backups and recovery headroom);
+- a dedicated domain/DNS/TLS plan, including canonical host, redirects, email/action-link domains and environment separation;
+- a PostgreSQL data model and explicit migration plan from the currently deployed persistence layer, including data mapping, IDs, constraints, indexes, transactions, rollback and reconciliation;
+- a decision on whether Firebase Authentication remains the identity provider or is replaced, with session/token validation and role/claims migration specified;
+- server-side secret management, least-privilege service identities, firewall/SSH hardening, patching and deployment access;
+- automated CI/CD, health/readiness checks, structured logs, monitoring, alert delivery and an incident owner;
+- encrypted automated backups, retention, off-host copies and a tested restore rehearsal;
+- staging acceptance, production smoke tests, a low-risk cutover plan, rollback criteria and an explicit owner go/no-go.
+
+Do not assume PostgreSQL is a drop-in replacement for Firestore. The migration requires an application/data-access review; no schema conversion or data migration is authorized by this planning note. Keep AI Studio available as the test environment until the dedicated environment has passed acceptance and the owner approves cutover.
+
 ## 2. Required owner decision
 
-Select exactly one of:
+**Current confirmed test topology:** Option A. The owner has confirmed the AI Studio deployment. Option B below remains a deferred alternative, not the current runtime. The future dedicated VPS + dedicated domain + PostgreSQL target is a separate migration workstream described above; it is not yet fully specified or authorized. For any future deployment, record the final architecture and owner approval before execution. The following options document the current AI Studio setup and the previously prepared Cloud Run alternative:
 
 - **A — AI Studio full-stack:** one HTTPS origin serves the React app and trusted API; configure the server-side Firebase Admin service-account secret for `quizare-prod`; leave `VITE_QUIZARE_API_URL` empty; verify `QUIZARE_SAME_ORIGIN_MODE` is active through the server bootstrap. If the hosted process runs with `NODE_ENV` other than `production`, production Firebase access remains blocked unless the owner deliberately sets `QUIZARE_ALLOW_PRODUCTION_FIREBASE=true` in the server-only environment. AI Studio runtime detection does not grant this permission automatically.
 - **B — Firebase Hosting + standalone Cloud Run API:** owner separately approves billing; Cloud Run uses a dedicated least-privilege runtime service account and `FIREBASE_PROJECT_ID=quizare-prod`, `FIRESTORE_DATABASE_ID=(default)`; configure exact `CORS_ORIGINS`; set `VITE_QUIZARE_API_URL` to the exact deployed Cloud Run URL; rebuild and deploy Hosting.
