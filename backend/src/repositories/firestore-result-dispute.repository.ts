@@ -4,6 +4,7 @@ import { adminDb } from "../firebase.js";
 import {
   buildRewardDisputeDocumentId,
   isIndependentDisputeReviewer,
+  isConfirmedQuizRegistrationStatus,
   isValidRewardEvidenceReference,
 } from "../domain/reward-governance.js";
 import type {
@@ -78,7 +79,7 @@ export class FirestoreResultDisputeRepository implements ResultDisputeRepository
       && parentSnapshot.data()?.submittedBy === submittedBy
       && parentSnapshot.data()?.quizId === quizId && parentSnapshot.data()?.type === type);
     const hasConfirmedRegistration = registrationSnapshot.exists
-      && ["FREE_CONFIRMED", "VERIFIED_PAID"].includes(String(registrationSnapshot.data()?.paymentStatus));
+      && isConfirmedQuizRegistrationStatus(registrationSnapshot.data()?.paymentStatus);
     if (!hasConfirmedRegistration && !ownsAttempt && !ownsParent && quiz.creatorId !== submittedBy) {
       throw fail("Only a challenge participant or its creator can submit a dispute.", "DISPUTE_PARTICIPATION_REQUIRED", 403);
     }

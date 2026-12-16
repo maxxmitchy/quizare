@@ -2,6 +2,11 @@ import { createHash } from "node:crypto";
 
 export type RewardDisputeDecision = "UPHELD" | "OVERTURNED" | "DISMISSED";
 export type RewardObligationKind = "PAYOUT" | "REFUND";
+
+export function isConfirmedQuizRegistrationStatus(value: unknown): boolean {
+  return value === "FREE_CONFIRMED" || value === "VERIFIED_PAID";
+}
+
 export type RewardObligationAttention = "RECONCILIATION_REQUIRED" | "OLDER_THAN_24_HOURS" | "FOLLOW_UP";
 
 export function buildRewardDisputeDocumentId(input: {
