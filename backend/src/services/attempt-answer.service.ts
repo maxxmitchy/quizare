@@ -1,10 +1,7 @@
 import { allocateRewardAcceptanceOrdinal, isRewardParticipationOpen } from "../domain/reward-challenges.js";
 import { resolveQuestionTimerSeconds } from "../domain/quiz-lifecycle.js";
-import type {
-  AttemptAnswerRepository,
-  AttemptAnswerRecord,
-  attemptAnswerDocumentId,
-} from "../repositories/attempt-answer.repository.js";
+import { attemptAnswerDocumentId } from "../repositories/attempt-answer.repository.js";
+import type { AttemptAnswerRepository, AttemptAnswerRecord } from "../repositories/attempt-answer.repository.js";
 
 export class AttemptAnswerError extends Error {
   constructor(message: string, readonly code: string, readonly status: number) {
