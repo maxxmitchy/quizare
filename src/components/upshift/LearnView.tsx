@@ -138,9 +138,6 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const [courseResponse, setCourseResponse] = useState<CourseResponse | null>(null);
   const [screen, setScreen] = useState<Screen>("library");
   const [activeLearnSection, setActiveLearnSection] = useState<"study" | "practice" | "progress">("study");
-  useEffect(() => {
-    if (!hasLearningTopics) setActiveLearnSection("progress");
-  }, [hasLearningTopics]);
   const [activeCourseId, setActiveCourseId] = useState("");
   const [activeLessonId, setActiveLessonId] = useState("");
   const [slideIndex, setSlideIndex] = useState(0);
@@ -157,6 +154,9 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const [teleportStack, setTeleportStack] = useState<Array<{ courseResponse: CourseResponse | null; screen: Screen; activeCourseId: string; activeLessonId: string; slideIndex: number; lessonIntroOpen: boolean }>>([]);
   const embeddedScrollPosition = useRef<number | null>(null);
   const hasLearningTopics = taxonomy.some((node) => node.level === "SUBJECT");
+  useEffect(() => {
+    if (!hasLearningTopics) setActiveLearnSection("progress");
+  }, [hasLearningTopics]);
   useEffect(() => {
     if (screen !== "library") return;
     const sectionIds = [
