@@ -1,5 +1,5 @@
 import { FieldValue, type Firestore, type Transaction } from "firebase-admin/firestore";
-import { attemptCollectionName } from "../domain/admin-preview.js";
+import { attemptCollectionName, isAdminPreviewAttemptId } from "../domain/admin-preview.js";
 import type {
   AttemptAnswerAttempt,
   AttemptAnswerQuestion,
@@ -33,7 +33,7 @@ export class FirestoreAttemptAnswerRepository implements AttemptAnswerRepository
             currentQuestionIndex: Number(data.currentQuestionIndex ?? 0),
             questionStartedAtMs: Number.isSafeInteger(data.questionStartedAtMs) ? Number(data.questionStartedAtMs) : null,
             quizEndsAtMs: data.quizEndsAtMs === null || data.quizEndsAtMs === undefined ? null : Number.isFinite(Number(data.quizEndsAtMs)) ? Number(data.quizEndsAtMs) : null,
-            isAdminPreview: data.isAdminPreview === true,
+            isAdminPreview: isAdminPreviewAttemptId(snapshot.id),
           };
         },
         getAnswer: async (attemptId, questionId, isAdminPreview) => {
