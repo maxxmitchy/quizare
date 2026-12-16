@@ -64,6 +64,14 @@ test("PostgreSQL result publication is resumable, atomic and idempotent", {
     );
 
     const service = new ResultPublicationService(new PostgresResultPublicationRepository(pool as unknown as SqlPool));
+    const outOfOrderFirstBatch = () => service.publishBatch({
+      quizId, finalizedBy: moderator, entries: [standing(second,1), standing(first,2)],
+      complete: false, expectedEntryCount: 3, processedCount: 0, participantCount: 3,
+      disqualifiedCount: 0, prizePoolMinor: 1000, currency: "NGN", tieBreakerRule: "FASTEST_TOTAL_TIME",
+    });
+    await assert.rejects(outOfOrderFirstBatch, (error: unknown) =>
+      error instanceof Error && "code" in error && error.code === "FINALIZATION_BATCH_ORDER_INVALID");
+
     const firstBatch = await service.publishBatch({
       quizId, finalizedBy: moderator, entries: [standing(first,1), standing(second,2)],
       complete: false, expectedEntryCount: 3, processedCount: 0, participantCount: 3,
@@ -71,6 +79,14 @@ test("PostgreSQL result publication is resumable, atomic and idempotent", {
     });
     assert.equal(firstBatch.complete, false);
     assert.equal(firstBatch.processedCount, 2);
+
+    const cursorRewind = () => service.publishBatch({
+      quizId, finalizedBy: moderator, entries: [standing(first,3)],
+      complete: true, expectedEntryCount: 3, processedCount: 2, participantCount: 3,
+      disqualifiedCount: 0, prizePoolMinor: 1000, currency: "NGN", tieBreakerRule: "FASTEST_TOTAL_TIME",
+    });
+    await assert.rejects(cursorRewind, (error: unknown) =>
+      error instanceof Error && "code" in error && error.code === "FINALIZATION_CURSOR_REWIND");
 
     const finalBatch = await service.publishBatch({
       quizId, finalizedBy: moderator, entries: [standing(third,3)],
