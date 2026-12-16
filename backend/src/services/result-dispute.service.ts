@@ -8,7 +8,6 @@ import {
   type DisputeDecisionOutcome,
   type DisputeWriteOutcome,
   type ResultDisputeRepository,
-  type ResultDisputeType,
   type SubmitResultDisputeCommand,
 } from "../repositories/result-dispute.repository.js";
 
