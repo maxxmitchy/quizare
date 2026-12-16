@@ -1,5 +1,6 @@
 import { attemptCollectionName } from "../domain/admin-preview.js";
 import type { SqlPool } from "./postgres-learning-progress.repository.js";
+import { attemptAnswerDocumentId } from "./attempt-answer.repository.js";
 import type {
   AttemptAnswerAttempt,
   AttemptAnswerQuestion,
@@ -62,7 +63,7 @@ export class PostgresAttemptAnswerRepository implements AttemptAnswerRepository 
           const table = isAdminPreview ? "quiz_preview_answers" : "quiz_answers";
           const result = await connection.query(
             `SELECT selected_option_index, response_ms FROM ${table} WHERE id = $1 FOR UPDATE`,
-            [`answer_${(await import("node:crypto")).createHash("sha256").update(`${attemptId}:${questionId}`).digest("hex").slice(0, 48)}`],
+            [attemptAnswerDocumentId(attemptId, questionId)],
           );
           const row = result.rows[0];
           return row ? {
