@@ -87,6 +87,18 @@ npm run migration:staging -- stage --input=./tmp/quizare-firestore.jsonl --apply
 
 Production Firestore export additionally requires explicit production-source flags and the approval environment variable. Do not set these during routine development. The tool imports only into migration_staging_documents; it never writes application tables, enables dual writes or changes Firestore authority. The first production data export/import remains unapproved.
 
+After staging, use the separate PostgreSQL operations command for read-only reconciliation, staging-only rollback, custom-format backup verification and restore into a separately named restore-test database:
+
+```bash
+npm run ops:postgres-staging -- reconcile --run-id=YOUR_EXPORT_RUN_ID
+npm run ops:postgres-staging -- backup --apply --confirm-target=quizare-backup-staging --output=./backups/quizare-staging.dump
+npm run ops:postgres-staging -- verify-backup --input=./backups/quizare-staging.dump
+npm run ops:postgres-staging -- restore-test --apply --confirm-target=quizare-restore-test --input=./backups/quizare-staging.dump
+npm run ops:postgres-staging -- rollback --apply --confirm-target=quizare-migration-staging --run-id=YOUR_EXPORT_RUN_ID
+```
+
+The backup and restore commands require a non-production DATABASE_URL with a database name clearly marked staging/test/restore-test and explicit approval flags. None of these operations has been run against a real database in this work.
+
 The initial relational design and remaining table catalogue are documented in [POSTGRESQL_RELATIONAL_MODEL.md](../docs/POSTGRESQL_RELATIONAL_MODEL.md). The source inventory and observed schema drift are documented in [POSTGRESQL_MIGRATION_DATA_DICTIONARY.md](../docs/POSTGRESQL_MIGRATION_DATA_DICTIONARY.md).
 
 ## Initial data setup
