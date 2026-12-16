@@ -163,6 +163,10 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
           prizePoolMinor: expected.prizePoolMinor,
         };
       }
+      if (batch.entries.length > 0 && expected.lastAttemptId !== null &&
+          batch.entries[0]!.attemptId.localeCompare(expected.lastAttemptId) <= 0) {
+        throw Object.assign(new Error("The batch must continue after the persisted attempt cursor."), { code: "FINALIZATION_CURSOR_REWIND", status: 409 });
+      }
       if (batch.processedCount !== expected.processedCount) {
         throw Object.assign(new Error("Finalization batch cursor does not match the persisted job cursor."), { code: "FINALIZATION_CURSOR_MISMATCH", status: 409 });
       }
