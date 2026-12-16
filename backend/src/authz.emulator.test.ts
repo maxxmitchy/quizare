@@ -680,6 +680,35 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal((await request(app).get("/v1/quizzes/mine").query({ cursor: "not-a-valid-cursor" }).set(auth(workspaceOwner))).status, 400);
   assert.equal((await request(app).get("/v1/quizzes/mine").query({ cursor: workspacePageOne.body.nextCursor }).set(auth(participant))).status, 400);
 
+  const registrationBatch = adminDb.batch();
+  const registrationIds = Array.from({ length: 55 }, (_, index) => `workspace_registration_${suffix}_${String(index).padStart(2, "0")}`);
+  registrationIds.forEach((id, index) => registrationBatch.set(adminDb.collection("quiz_registrations").doc(id), {
+    id, userId: workspaceOwner.uid, quizId: `registered_quiz_${index}`,
+    paymentStatus: "FREE", createdAt: new Date(1_000 + index),
+  }));
+  await registrationBatch.commit();
+  const registrationPageOne = await request(app).get("/v1/registrations/mine").query({ limit: 25 }).set(auth(workspaceOwner));
+  assert.equal(registrationPageOne.status, 200, JSON.stringify(registrationPageOne.body));
+  assert.equal(registrationPageOne.body.registrations.length, 25);
+  assert.ok(registrationPageOne.body.nextCursor);
+  const registrationPageTwo = await request(app).get("/v1/registrations/mine")
+    .query({ limit: 25, cursor: registrationPageOne.body.nextCursor }).set(auth(workspaceOwner));
+  assert.equal(registrationPageTwo.status, 200, JSON.stringify(registrationPageTwo.body));
+  assert.equal(registrationPageTwo.body.registrations.length, 25);
+  assert.ok(registrationPageTwo.body.nextCursor);
+  const registrationPageThree = await request(app).get("/v1/registrations/mine")
+    .query({ limit: 25, cursor: registrationPageTwo.body.nextCursor }).set(auth(workspaceOwner));
+  assert.equal(registrationPageThree.status, 200, JSON.stringify(registrationPageThree.body));
+  assert.equal(registrationPageThree.body.registrations.length, 5);
+  assert.equal(registrationPageThree.body.nextCursor, null);
+  const returnedRegistrationIds = [...registrationPageOne.body.registrations, ...registrationPageTwo.body.registrations, ...registrationPageThree.body.registrations]
+    .map((registration: { id: string }) => registration.id);
+  assert.equal(returnedRegistrationIds.length, 55);
+  assert.equal(new Set(returnedRegistrationIds).size, 55);
+  assert.deepEqual(new Set(returnedRegistrationIds), new Set(registrationIds));
+  assert.equal((await request(app).get("/v1/registrations/mine")
+    .query({ cursor: registrationPageOne.body.nextCursor }).set(auth(participant))).status, 400);
+
   await seedQuiz(`quiz_review_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "SUBMITTED_FOR_REVIEW");
   const reviewMatrix = await Promise.all([
     request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(participant)).send({ decision: "APPROVED", note: "Reviewed for role matrix.", expectedRevision: 1 }),

@@ -272,8 +272,27 @@ export async function registerForCompetition(quizId: string, inviteCode?: string
 }
 
 export async function fetchMyRegistrations(): Promise<QuizRegistration[]> {
-  const result = await apiRequest<{ registrations: QuizRegistration[] }>("/v1/registrations/mine");
-  return result.registrations;
+  const registrations = new Map<string, QuizRegistration>();
+  const visitedCursors = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const params = new URLSearchParams({ limit: "50" });
+    if (cursor) params.set("cursor", cursor);
+    const page = await apiRequest<{ registrations: QuizRegistration[]; nextCursor: string | null }>(
+      `/v1/registrations/mine?${params.toString()}`,
+    );
+    if (!Array.isArray(page.registrations) || !(page.nextCursor === null || typeof page.nextCursor === "string")) {
+      throw new Error("Your competition registrations could not be loaded completely. Refresh and try again.");
+    }
+    page.registrations.forEach((registration) => registrations.set(registration.id, registration));
+    cursor = page.nextCursor;
+    if (cursor) {
+      if (visitedCursors.has(cursor)) throw new Error("The registration cursor repeated. Refresh and try again.");
+      visitedCursors.add(cursor);
+    }
+  } while (cursor);
+  return Array.from(registrations.values()).sort((a, b) =>
+    b.registeredAtMs - a.registeredAtMs || b.id.localeCompare(a.id));
 }
 
 export interface ApiModerationResult {
