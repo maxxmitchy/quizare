@@ -17,18 +17,21 @@ for command_name in gcloud jq; do
 done
 
 ACTIVE_PROJECT="$(gcloud config get-value project 2>/dev/null | tr -d '\r')"
-if [[ "$ACTIVE_PROJECT" != "$PROJECT_ID" ]]; then
-  echo "ERROR: active gcloud project is '$ACTIVE_PROJECT'; expected '$PROJECT_ID'." >&2
-  echo "This script will not switch projects or change configuration." >&2
-  exit 2
-fi
 
 echo "READ-ONLY QUIZARE runtime inventory"
-echo "Project: $PROJECT_ID"
+echo "Target project: $PROJECT_ID"
+echo "Active gcloud project (not changed): ${ACTIVE_PROJECT:-unset}"
 echo "Cloud Run: $SERVICE_NAME ($REGION)"
 echo "Firestore: $DATABASE_ID"
 echo "Active gcloud identity:"
 gcloud auth list --filter='status:ACTIVE' --format='value(account)'
+echo
+
+echo "=== Verify access to the explicitly targeted project ==="
+# Every subsequent resource command passes --project explicitly. Do not require
+# or mutate the user's global gcloud project selection.
+gcloud projects describe "$PROJECT_ID" \
+  --format='yaml(projectId,projectNumber,lifecycleState,parent)'
 echo
 
 echo "=== Project identity and lifecycle ==="
