@@ -180,7 +180,7 @@ npm run db:local:down
 
 `db:local:down` stops the container but retains its named volume. To deliberately delete the local database and all local test data, run `docker compose -f docker-compose.postgres.yml down --volumes` from this directory.
 
-The migration runner applies the numbered migrations with checksums. Its target-name guard still rejects production database names. The local Compose credentials are for loopback development only; do not reuse them for any network-accessible deployment.
+The migration runner applies the numbered migrations with checksums. Its target-name guard still rejects production database names. The `db:local:migrate` command explicitly selects `QUIZARE_TEST_DATABASE_URL` and will not fall back to `DATABASE_URL`. The local Compose credentials are for loopback development only; do not reuse them for any network-accessible deployment.
 
 ### Local adapter tests
 
@@ -196,7 +196,7 @@ PostgreSQL integration tests are skipped when `QUIZARE_TEST_DATABASE_URL` is abs
 
 ### Local registration reconciliation
 
-The registration reconciliation command accepts `QUIZARE_TEST_DATABASE_URL` as its local comparison target when `DATABASE_URL` is not set. It reads the configured Firestore project and compares that snapshot with the local PostgreSQL tables; it does not populate PostgreSQL.
+The registration reconciliation command prefers `QUIZARE_TEST_DATABASE_URL` when it is set, so the local target wins even if a separate `DATABASE_URL` is present. It reads the configured Firestore project and compares that snapshot with the local PostgreSQL tables; it does not populate PostgreSQL.
 
 For a genuinely local-only run, configure the Firebase Auth/Firestore emulators and use `FIREBASE_PROJECT_ID=demo-quizare` plus `FIRESTORE_EMULATOR_HOST` and the emulator credentials expected by the Firebase Admin SDK. Seed the emulator with a non-sensitive, deterministic fixture dataset and load the matching fixture into the local PostgreSQL tables before running reconciliation. Do not set `QUIZARE_ALLOW_PRODUCTION_FIREBASE`, `QUIZARE_MIGRATION_APPROVED`, or production-source flags for this local workflow.
 
