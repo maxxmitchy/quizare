@@ -80,7 +80,7 @@ const progressForModules = (modules: LearningCourseModule[]) => {
 };
 
 export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; topicIds?: string[]; title?: string; description?: string; embedded?: boolean; initialLessonId?: string; standalone?: boolean }> = ({ courseIds, lessonIds = [], topicIds = [], title, description, embedded = false, initialLessonId, standalone = false }) => {
-  const { currentUser, authReady, setAuthModalOpen } = useQuizare();
+  const { currentUser, authReady, setAuthModalOpen, navigate } = useQuizare();
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
   const [latestResumeLesson, setLatestResumeLesson] = useState<LearningLesson | null>(null);
   const [taxonomy, setTaxonomy] = useState<LearningTaxonomyNode[]>([]);
@@ -660,6 +660,15 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
       {screen === "library" && (
         <>
+          {standalone && (
+            <PageBreadcrumb
+              label={currentUser ? "My dashboard" : "Home"}
+              mobileLabel={currentUser ? "Dashboard" : "Home"}
+              onBack={() => navigate(currentUser ? "dashboard" : "home")}
+              trailing={<span className="text-[10px] font-semibold text-[var(--quizare-brand-ink)] dark:text-white" aria-current="page">Learn</span>}
+              className="mb-4"
+            />
+          )}
           <header className="max-w-3xl">
             <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">PREPARE · STUDY · COMPETE</p>
             <h1 className="mt-2 text-[13px] font-semibold leading-[1.3] tracking-tight text-[var(--quizare-brand-ink)] dark:text-white sm:text-2xl">{title ?? "Prepare with purpose."}</h1>
