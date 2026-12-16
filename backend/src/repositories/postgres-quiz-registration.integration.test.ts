@@ -74,7 +74,7 @@ test("PostgreSQL registration enforces lifecycle checks and atomically records c
     const privateRegistration=await service.register({quizId,userId:`private-${suffix}`,userName,inviteCode:"secret",nowMs});
     assert.equal(privateRegistration.registration.paymentStatus,"FREE_CONFIRMED");
 
-    await pool.query("UPDATE quizzes SET status='COMPLETED' WHERE id=$1", [quizId]);
+    await pool.query("UPDATE quizzes SET status='COMPLETED',visibility='PUBLIC' WHERE id=$1", [quizId]);
     await pool.query("INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,$2,false)", [`closed-${suffix}`,userName]);
     await assert.rejects(() => service.register({ quizId, userId: `closed-${suffix}`, userName, nowMs }),
       (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "REGISTRATION_CLOSED"));
