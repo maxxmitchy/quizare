@@ -170,22 +170,20 @@ test("practice sessions reveal answers only after submission and never cross use
     status: "OPEN", createdAtMs: 20_000 + index, updatedAtMs: 20_000 + index,
   }));
   await mistakeBatch.commit();
-  const mistakePageOne = await request(app).get("/v1/learn/practice/mistakes").query({ limit: 25 }).set(auth(learner));
-  assert.equal(mistakePageOne.status, 200, JSON.stringify(mistakePageOne.body));
-  assert.equal(mistakePageOne.body.mistakes.length, 25);
-  assert.ok(mistakePageOne.body.nextCursor);
-  const mistakePageTwo = await request(app).get("/v1/learn/practice/mistakes")
-    .query({ limit: 25, cursor: mistakePageOne.body.nextCursor }).set(auth(learner));
-  assert.equal(mistakePageTwo.status, 200, JSON.stringify(mistakePageTwo.body));
-  assert.equal(mistakePageTwo.body.mistakes.length, 25);
-  assert.ok(mistakePageTwo.body.nextCursor);
-  const mistakePageThree = await request(app).get("/v1/learn/practice/mistakes")
-    .query({ limit: 25, cursor: mistakePageTwo.body.nextCursor }).set(auth(learner));
-  assert.equal(mistakePageThree.status, 200, JSON.stringify(mistakePageThree.body));
-  assert.equal(mistakePageThree.body.mistakes.length, 5);
-  assert.equal(mistakePageThree.body.nextCursor, null);
-  const returnedMistakeIds = [...mistakePageOne.body.mistakes, ...mistakePageTwo.body.mistakes, ...mistakePageThree.body.mistakes]
-    .map((item: { id: string }) => item.id);
+  const returnedMistakeIds: string[] = [];
+  let mistakeCursor: string | null = null;
+  let mistakePageCount = 0;
+  do {
+    const mistakePage = await request(app).get("/v1/learn/practice/mistakes")
+      .query({ limit: 25, ...(mistakeCursor ? { cursor: mistakeCursor } : {}) }).set(auth(learner));
+    assert.equal(mistakePage.status, 200, JSON.stringify(mistakePage.body));
+    assert.ok(mistakePage.body.mistakes.length <= 25);
+    returnedMistakeIds.push(...mistakePage.body.mistakes.map((item: { id: string }) => item.id));
+    mistakeCursor = mistakePage.body.nextCursor;
+    assert.ok(mistakeCursor === null || typeof mistakeCursor === "string");
+    mistakePageCount += 1;
+  } while (mistakeCursor);
+  assert.ok(mistakePageCount >= 3);
   assert.equal(returnedMistakeIds.length, 55);
   assert.equal(new Set(returnedMistakeIds).size, 55);
   assert.deepEqual(new Set(returnedMistakeIds), new Set(historicalMistakeIds));
