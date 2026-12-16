@@ -2,7 +2,7 @@
 
 > **Working Product Name:** `QUIZARE` (configurable via `src/config/brand.ts`)  
 > **Philosophy:** LEARN. PARTICIPATE. IMPROVE.  
-> **Target Environment:** React + TypeScript + Vite + Tailwind CSS + Firebase Authentication/Firestore + trusted Node.js API on Google Cloud Run (Blaze billing required for production server operations)
+> **Current test environment:** Google AI Studio full-stack (React + TypeScript + Vite + trusted Node.js/Express API, Firebase Authentication and Firestore). **Future dedicated target under assessment:** VPS + dedicated domain + PostgreSQL, with Firebase Authentication retention evaluated separately. Cloud Run is deferred and is not the current runtime.
 
 ---
 
