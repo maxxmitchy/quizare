@@ -99,7 +99,10 @@ export class PostgresResultDisputeRepository implements ResultDisputeRepository 
           ) {
           throw fail("An appeal is available only to the original participant after a decision, and only once.", "APPEAL_NOT_AVAILABLE");
         }
-        linkedAttemptId = linkedAttemptId ?? parent.attempt_id;
+        if (command.attemptId && command.attemptId !== parent.attempt_id) {
+          throw fail("An appeal must preserve the original dispute attempt.", "APPEAL_ATTEMPT_MISMATCH");
+        }
+        linkedAttemptId = parent.attempt_id;
         if (["RESULT", "FAIRPLAY"].includes(command.type) && !linkedAttemptId) {
           throw fail("The original result or FairPlay dispute has no linked attempt to carry into the appeal.", "APPEAL_ATTEMPT_LINK_MISSING");
         }
