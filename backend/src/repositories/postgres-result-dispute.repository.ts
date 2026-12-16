@@ -151,16 +151,23 @@ export class PostgresResultDisputeRepository implements ResultDisputeRepository 
     const connection = await this.pool.connect();
     try {
       await connection.query("BEGIN");
-      const result = await connection.query<DisputeRow & {
+      const target = await connection.query<{ quiz_id: string }>(
+        "SELECT quiz_id FROM result_disputes WHERE id = $1", [command.disputeId],
+      );
+      if (!target.rows[0]) throw fail("Dispute not found.", "DISPUTE_NOT_FOUND", 404);
+      const quizResult = await connection.query<{
         creator_id: string | null; reviewer_id: string | null; moderator_id: string | null;
       }>(
-        `${SELECT_COLUMNS}, q.creator_id, q.reviewer_id, q.moderator_id
-         FROM result_disputes d JOIN quizzes q ON q.id = d.quiz_id
-         LEFT JOIN result_dispute_decisions dec ON dec.dispute_id = d.id
-         WHERE d.id = $1 FOR UPDATE OF d, q`,
+        "SELECT creator_id, reviewer_id, moderator_id FROM quizzes WHERE id = $1 FOR UPDATE",
+        [target.rows[0].quiz_id],
+      );
+      const quiz = quizResult.rows[0];
+      const result = await connection.query<DisputeRow>(
+        `${SELECT_DISPUTE} WHERE d.id = $1 FOR UPDATE OF d`,
         [command.disputeId],
       );
       const dispute = result.rows[0];
+      if (!quiz) throw fail("The associated challenge no longer exists.", "CHALLENGE_NOT_FOUND", 404);
       if (!dispute) throw fail("Dispute not found.", "DISPUTE_NOT_FOUND", 404);
       if (dispute.status === "DECIDED") {
         if (dispute.decision_outcome === command.outcome && dispute.decision_note === command.note
@@ -184,8 +191,8 @@ export class PostgresResultDisputeRepository implements ResultDisputeRepository 
       }
       if (!isIndependentReviewer({
         actorId: command.actorId, submittedBy: dispute.submitted_by,
-        creatorId: dispute.creator_id ?? undefined, reviewerId: dispute.reviewer_id ?? undefined,
-        moderatorId: dispute.moderator_id ?? undefined, originalDecisionBy,
+        creatorId: quiz.creator_id ?? undefined, reviewerId: quiz.reviewer_id ?? undefined,
+        moderatorId: quiz.moderator_id ?? undefined, originalDecisionBy,
       })) {
         throw fail("A dispute must be decided by an administrator independent of the submitter, creator, assigned moderator, reviewer and original decision-maker on appeals.", "DISPUTE_REVIEW_CONFLICT", 403);
       }
@@ -217,6 +224,12 @@ export class PostgresResultDisputeRepository implements ResultDisputeRepository 
   }
 
   async listForReview(limit: number, cursor?: string): Promise<{ disputes: ResultDisputeRecord[]; nextCursor: string | null }> {
+    if (cursor) {
+      const cursorExists = await this.pool.query<{ id: string }>(
+        "SELECT id FROM result_disputes WHERE id = $1", [cursor],
+      );
+      if (!cursorExists.rows[0]) throw fail("The dispute page cursor is no longer available. Refresh the queue.", "INVALID_DISPUTE_CURSOR", 400);
+    }
     const result = await this.pool.query<DisputeRow>(
       `${SELECT_DISPUTE}
        WHERE d.status='OPEN' AND ($1::text IS NULL OR (d.created_at, d.id) <
