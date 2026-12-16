@@ -5,11 +5,13 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
-import { allocateRewardAcceptanceOrdinal, considerRewardQualifier, isRewardParticipationOpen, type RewardClaim } from "../domain/reward-challenges.js";
+import { considerRewardQualifier, isRewardParticipationOpen, type RewardClaim } from "../domain/reward-challenges.js";
 import { canParticipantViewResult } from "../domain/result-visibility.js";
 import { calculateQuizDurationSeconds, resolveQuestionTimerSeconds } from "../domain/quiz-lifecycle.js";
 import { attemptCollectionName, hasAdminPreviewAccess, isAdminPreviewAttemptId } from "../domain/admin-preview.js";
 import { readInBatches } from "../domain/firestore-queries.js";
+import { FirestoreAttemptAnswerRepository } from "../repositories/firestore-attempt-answer.repository.js";
+import { AttemptAnswerService } from "../services/attempt-answer.service.js";
 
 async function finalizeAttemptResult(
   attemptRef: DocumentReference,
@@ -202,6 +204,8 @@ async function finalizeAttemptResult(
     });
 
 }
+
+const attemptAnswerService = new AttemptAnswerService(new FirestoreAttemptAnswerRepository(adminDb));
 
 export const attemptsRouter = Router();
 attemptsRouter.use(requireAuth, requireVerifiedEmail);
@@ -530,131 +534,12 @@ attemptsRouter.post("/:attemptId/answer", async (req, res, next) => {
       return fail(res, 400, "QUESTION_CONTEXT_REQUIRED", "Reload the active question before submitting your answer.");
     }
 
-    const result = await adminDb.runTransaction(async (tx) => {
-      const attemptSnapshot = await tx.get(attemptRef);
-      if (!attemptSnapshot.exists || attemptSnapshot.data()?.userId !== uid) {
-        throw Object.assign(new Error("Competition attempt not found."), { status: 404, code: "ATTEMPT_NOT_FOUND" });
-      }
-      const attempt = attemptSnapshot.data()!;
-      const order = Array.isArray(attempt.questionOrder) ? attempt.questionOrder as string[] : [];
-      if (order[expectedQuestionIndex] !== expectedQuestionId) {
-        throw Object.assign(new Error("This question does not belong to the active attempt sequence."), { status: 409, code: "STALE_QUESTION" });
-      }
-      const index = Number(attempt.currentQuestionIndex ?? 0);
-      const answerRef = adminDb.collection(attempt.isAdminPreview === true ? "quiz_preview_answers" : "quiz_answers").doc(answerDocumentId(attemptRef.id, expectedQuestionId));
-      const existingAnswer = await tx.get(answerRef);
-      if (expectedQuestionIndex < index && existingAnswer.exists) {
-        if (attempt.status !== "IN_PROGRESS" && attempt.status !== "SUBMITTED") {
-          throw Object.assign(new Error("This competition attempt is already closed."), { status: 409, code: "ATTEMPT_CLOSED" });
-        }
-        const saved = existingAnswer.data()!;
-        if (Number(saved.selectedOptionIndex) !== selectedOptionIndex) {
-          throw Object.assign(new Error("A different answer has already been recorded for this question."), { status: 409, code: "ANSWER_ALREADY_RECORDED" });
-        }
-        return {
-          accepted: true,
-          duplicate: true,
-          nextQuestionIndex: index,
-          complete: attempt.status === "SUBMITTED",
-          responseMs: Number(saved.responseMs ?? 0),
-        };
-      }
-      if (attempt.status !== "IN_PROGRESS") throw Object.assign(new Error("This competition attempt is already closed."), { status: 409, code: "ATTEMPT_CLOSED" });
-      if (expectedQuestionIndex !== index) {
-        throw Object.assign(new Error("The active question has changed. Reload before answering."), { status: 409, code: "STALE_QUESTION" });
-      }
-      const questionId = order[index];
-      if (!questionId) throw Object.assign(new Error("There are no unanswered questions remaining."), { status: 409, code: "NO_ACTIVE_QUESTION" });
-
-      const quizRef = adminDb.collection("quizzes").doc(String(attempt.quizId));
-      const questionRef = quizRef.collection("questions").doc(questionId);
-      const [quizSnapshot, questionSnapshot] = await Promise.all([tx.get(quizRef), tx.get(questionRef)]);
-      const quizEndsAtMs = Number(attempt.quizEndsAtMs);
-      const nowMs = Date.now();
-      if (Number.isFinite(quizEndsAtMs) && nowMs >= quizEndsAtMs) {
-        tx.update(attemptRef, { status: "EXPIRED", expiredAtMs: nowMs, updatedAt: FieldValue.serverTimestamp() });
-        if (attempt.isAdminPreview !== true && quizSnapshot.exists && quizSnapshot.data()?.status === "LIVE") {
-          tx.update(quizRef, { status: "COMPLETED", completedAtMs: nowMs, updatedAt: FieldValue.serverTimestamp(), updatedAtMs: nowMs });
-        }
-        return { expired: true as const, accepted: false, complete: true, nextQuestionIndex: index };
-      }
-      if (!quizSnapshot.exists || (!attempt.isAdminPreview && quizSnapshot.data()?.status !== "LIVE")) throw Object.assign(new Error("This competition is no longer live."), { status: 409, code: "COMPETITION_NOT_LIVE" });
-      if (!attempt.isAdminPreview && !isRewardParticipationOpen({
-        challengeType: quizSnapshot.data()?.challengeType,
-        challengeStatus: quizSnapshot.data()?.rewardChallenge?.status,
-        fundingStatus: quizSnapshot.data()?.rewardChallenge?.fundingStatus,
-        endsAtMs: quizSnapshot.data()?.rewardChallenge?.endsAtMs,
-        nowMs: Date.now(),
-      })) throw Object.assign(new Error("This Reward Challenge has closed and no longer accepts answers."), { status: 409, code: "REWARD_CHALLENGE_CLOSED" });
-      if (!questionSnapshot.exists) throw Object.assign(new Error("The active question is unavailable."), { status: 409, code: "QUESTION_UNAVAILABLE" });
-      if (existingAnswer.exists) throw Object.assign(new Error("An answer has already been recorded for this question."), { status: 409, code: "ANSWER_ALREADY_RECORDED" });
-
-      const question = questionSnapshot.data()!;
-      const options = Array.isArray(question.options) ? question.options : [];
-      if (selectedOptionIndex >= options.length) throw Object.assign(new Error("Choose a valid answer option."), { status: 400, code: "INVALID_ANSWER" });
-      const timerMs = resolveQuestionTimerSeconds(question.timerSeconds, quizSnapshot.data()?.questionTimerSeconds) * 1000;
-      const startedAtMs = Number(attempt.questionStartedAtMs ?? 0);
-      if (!startedAtMs) throw Object.assign(new Error("The active question timer has not started."), { status: 409, code: "QUESTION_TIMER_NOT_STARTED" });
-      const elapsedMs = Math.max(0, Date.now() - startedAtMs);
-      if (selectedOptionIndex === -1 && elapsedMs < timerMs - 250) {
-        throw Object.assign(new Error("The question timer has not expired yet."), { status: 409, code: "QUESTION_TIME_REMAINING" });
-      }
-      if (selectedOptionIndex >= 0 && elapsedMs > timerMs + 300) {
-        throw Object.assign(new Error("The answer arrived after the question deadline."), { status: 409, code: "ANSWER_TOO_LATE" });
-      }
-
-      const responseMs = selectedOptionIndex === -1 ? timerMs : Math.min(timerMs, elapsedMs);
-      const submittedAtMs = Date.now();
-      const rewardChallenge = quizSnapshot.data()?.rewardChallenge;
-      const rewardAcceptedOrdinal = allocateRewardAcceptanceOrdinal({
-        challengeType: quizSnapshot.data()?.challengeType,
-        challengeStatus: rewardChallenge?.status,
-        fundingStatus: rewardChallenge?.fundingStatus,
-        endsAtMs: rewardChallenge?.endsAtMs,
-        acceptedSubmissionCount: rewardChallenge?.acceptedSubmissionCount,
-        isAdminPreview: attempt.isAdminPreview === true,
-        isFinalSubmission: index + 1 >= order.length,
-        acceptedAtMs: submittedAtMs,
-      });
-      tx.create(answerRef, {
-        id: answerRef.id,
-        attemptId: attemptRef.id,
-        quizId: attempt.quizId,
-        userId: uid,
-        questionId,
-        selectedOptionIndex,
-        responseMs,
-        timedOut: selectedOptionIndex === -1,
-        submittedAtMs,
-        submittedAt: FieldValue.serverTimestamp(),
-      });
-      const nextIndex = index + 1;
-      tx.update(attemptRef, {
-        currentQuestionIndex: nextIndex,
-        questionStartedAtMs: null,
-        updatedAt: FieldValue.serverTimestamp(),
-        ...(nextIndex >= order.length ? {
-          status: "SUBMITTED",
-          completedAtMs: submittedAtMs,
-          ...(rewardAcceptedOrdinal !== null ? {
-            rewardAcceptedOrdinal,
-            rewardAcceptedAtMs: submittedAtMs,
-          } : {}),
-        } : {}),
-      });
-      if (rewardAcceptedOrdinal !== null) {
-        tx.update(quizRef, {
-          "rewardChallenge.acceptedSubmissionCount": rewardAcceptedOrdinal,
-          updatedAt: FieldValue.serverTimestamp(),
-        });
-      }
-      return {
-        accepted: true,
-        nextQuestionIndex: nextIndex,
-        complete: nextIndex >= order.length,
-        responseMs,
-        ...(rewardAcceptedOrdinal !== null ? { rewardAcceptedOrdinal } : {}),
-      };
+    const result = await attemptAnswerService.submit({
+      attemptId: attemptRef.id,
+      uid,
+      selectedOptionIndex,
+      expectedQuestionId,
+      expectedQuestionIndex,
     });
 
     if ("expired" in result && result.expired) {
