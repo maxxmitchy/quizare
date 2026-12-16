@@ -1,6 +1,3 @@
--- Result publication contract and PostgreSQL adapter smoke suite.
--- Use the disposable database configured by QUIZARE_TEST_DATABASE_URL only.
-
 const fs=require("fs");
 const path=require("path");
 const pkg=require("./package.json");
