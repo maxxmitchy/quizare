@@ -137,8 +137,10 @@ export class PostgresAttemptAnswerRepository implements AttemptAnswerRepository 
           };
           if (patch.status !== undefined) {
             add("status", patch.status);
-            if (patch.completedAtMs !== undefined) add("completed_at_ms", patch.completedAtMs);
-            assignments.push(`updated_at_ms = ${values.length}`);
+            if (patch.completedAtMs !== undefined) {
+              add("completed_at_ms", patch.completedAtMs);
+              assignments.push(`updated_at_ms = ${values.length}`);
+            }
           }
           if (patch.acceptedSubmissionCount !== undefined) {
             values.push(patch.acceptedSubmissionCount);
