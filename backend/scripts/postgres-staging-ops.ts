@@ -50,6 +50,7 @@ async function backup(): Promise<void> {
   try { await access(output); fail("Backup output already exists; choose a new path rather than overwriting it."); }
   catch (error) {
     if (error instanceof Error && error.message.startsWith("Backup output already exists")) throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   run("pg_dump", ["--format=custom", "--no-owner", "--no-acl", "--file", output, target.url]);
   run("pg_restore", ["--list", output], false);
