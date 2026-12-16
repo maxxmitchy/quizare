@@ -210,6 +210,10 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
       userId: participant.uid, quizId: "history_quiz", score: 70, correctCount: 7,
       totalQuestions: 10, completedAtMs: 2000, completionStatus: "VERIFIED", finalized: true,
     }),
+    adminDb.collection("quiz_results").doc("history_newest_" + suffix).set({
+      userId: participant.uid, quizId: "history_quiz", score: 95, correctCount: 9,
+      totalQuestions: 10, completedAtMs: 3000, completionStatus: "UNDER_REVIEW", finalized: false,
+    }),
     adminDb.collection("quiz_results").doc("pending_" + suffix).set({
       userId: participant.uid, quizId: "pending_quiz", score: 90, correctCount: 9,
       totalQuestions: 10, completedAtMs: 3000, completionStatus: "UNDER_REVIEW", finalized: false,
@@ -243,21 +247,35 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     .query({ limit: 1, quizId: "history_quiz" }).set(auth(participant));
   assert.equal(myResultsPageOne.status, 200, JSON.stringify(myResultsPageOne.body));
   assert.equal(myResultsPageOne.body.results.length, 1);
-  assert.equal(myResultsPageOne.body.totalCount, 2);
+  assert.equal(myResultsPageOne.body.totalCount, 3);
+  assert.equal(myResultsPageOne.body.results[0].attemptId, "history_newest_" + suffix, "the newest attempt must be returned first");
   assert.ok(myResultsPageOne.body.nextCursor);
   const myResultsPageTwo = await request(app).get("/v1/results/mine")
     .query({ limit: 1, quizId: "history_quiz", cursor: myResultsPageOne.body.nextCursor }).set(auth(participant));
   assert.equal(myResultsPageTwo.status, 200, JSON.stringify(myResultsPageTwo.body));
   assert.equal(myResultsPageTwo.body.results.length, 1);
-  assert.equal(myResultsPageTwo.body.nextCursor, null);
+  assert.equal(myResultsPageTwo.body.results[0].attemptId, "verified_second_" + suffix, "equal timestamps must use descending attempt ID as a stable tie-breaker");
+  assert.ok(myResultsPageTwo.body.nextCursor);
+  const myResultsPageThree = await request(app).get("/v1/results/mine")
+    .query({ limit: 1, quizId: "history_quiz", cursor: myResultsPageTwo.body.nextCursor }).set(auth(participant));
+  assert.equal(myResultsPageThree.status, 200, JSON.stringify(myResultsPageThree.body));
+  assert.equal(myResultsPageThree.body.results.length, 1);
+  assert.equal(myResultsPageThree.body.results[0].attemptId, "verified_" + suffix);
+  assert.equal(myResultsPageThree.body.nextCursor, null);
   assert.deepEqual(
-    [...myResultsPageOne.body.results, ...myResultsPageTwo.body.results]
-      .map((item: { attemptId: string }) => item.attemptId).sort(),
-    ["verified_" + suffix, "verified_second_" + suffix].sort(),
+    [...myResultsPageOne.body.results, ...myResultsPageTwo.body.results, ...myResultsPageThree.body.results]
+      .map((item: { attemptId: string }) => item.attemptId),
+    ["history_newest_" + suffix, "verified_second_" + suffix, "verified_" + suffix],
   );
   const invalidMyResultsCursor = await request(app).get("/v1/results/mine")
     .query({ cursor: "not-a-valid-cursor" }).set(auth(participant));
   assert.equal(invalidMyResultsCursor.status, 400);
+  for (const invalidLimit of ["abc", "0", "-1", "10xyz", "1.5", "101"]) {
+    const invalidLimitResponse = await request(app).get("/v1/results/mine")
+      .query({ limit: invalidLimit, quizId: "history_quiz" }).set(auth(participant));
+    assert.equal(invalidLimitResponse.status, 400, "invalid limit must be rejected: " + invalidLimit);
+    assert.equal(invalidLimitResponse.body.error.code, "INVALID_RESULT_HISTORY_LIMIT");
+  }
 
   const activityIds = [`activity_one_${suffix}`, `activity_two_${suffix}`, `activity_three_${suffix}`];
   const activityBase = Date.now() - 10_000;
