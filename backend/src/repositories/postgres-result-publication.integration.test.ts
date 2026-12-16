@@ -18,11 +18,14 @@ test("PostgreSQL result publication is resumable, atomic and idempotent", {
   const quizId = `result-quiz-${suffix}`;
   const attemptIds: [string, string, string] = [`result-attempt-a-${suffix}`, `result-attempt-b-${suffix}`, `result-attempt-c-${suffix}`];
   const uid = `result-user-${suffix}`;
+  const userIds: [string, string, string] = [`${uid}-1`, `${uid}-2`, `${uid}-3`];
+  const userIdByAttempt = new Map(attemptIds.map((attemptId, index) => [attemptId, userIds[index]!]));
+  const userIdFor = (attemptId: string) => userIdByAttempt.get(attemptId)!;
   const moderator = `result-moderator-${suffix}`;
   const [first, second, third] = attemptIds;
 
   const standing = (attemptId: string, rank: number): FinalStanding => ({
-    attemptId, userId: uid, userName: `Participant ${rank}`, handle: "",
+    attemptId, userId: userIdFor(attemptId), userName: `Participant ${rank}`, handle: "",
     score: 100 - rank, correctCount: 10 - rank, totalQuestions: 10,
     totalResponseMs: 1000 + rank, completedAtMs: 1_800_000_000_000 + rank,
     completionStatus: "VERIFIED", rank,
@@ -45,14 +48,14 @@ test("PostgreSQL result publication is resumable, atomic and idempotent", {
         `INSERT INTO quiz_attempts
           (id, quiz_id, user_id, status, question_order, current_question_index, is_admin_preview)
          VALUES ($1,$2,$3,'VERIFIED',ARRAY['question-${index}']::text[],1,false)`,
-        [attemptId, quizId, uid],
+        [attemptId, quizId, userIdFor(attemptId)],
       );
       await pool.query(
         `INSERT INTO quiz_results
           (id, quiz_id, attempt_id, user_id, score, correct_count, total_questions,
            total_response_ms, completed_at_ms, completion_status)
          VALUES ($1,$2,$3,$4,$5,1,1,1000,1800000000000,'VERIFIED')`,
-        [attemptId, quizId, attemptId, uid, 10 - index],
+        [attemptId, quizId, attemptId, userIdFor(attemptId), 10 - index],
       );
     }
     await pool.query(
