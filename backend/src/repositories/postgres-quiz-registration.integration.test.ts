@@ -80,7 +80,7 @@ test("PostgreSQL registration enforces lifecycle checks and atomically records c
     await pool.query("DELETE FROM audit_logs WHERE target_id=$1", [quizId]);
     await pool.query("DELETE FROM quiz_registrations WHERE quiz_id=$1", [quizId]);
     await pool.query("DELETE FROM quiz_invitations WHERE quiz_id=$1", [quizId]);
-    await pool.query("DELETE FROM users WHERE firebase_uid LIKE $1", [`%registration-%`]).catch(() => undefined);
+    await pool.query("DELETE FROM users WHERE firebase_uid = ANY($1::text[])", [[userId, `private-${suffix}`, `closed-${suffix}`]]);
     await pool.query("DELETE FROM quizzes WHERE id=$1", [quizId]);
     await pool.end();
   }
