@@ -38,6 +38,51 @@ The owner intends to move Quizare to dedicated infrastructure when a VPS is affo
 
 Do not assume PostgreSQL is a drop-in replacement for Firestore. The migration requires an application/data-access review; no schema conversion or data migration is authorized by this planning note. Keep AI Studio available as the test environment until the dedicated environment has passed acceptance and the owner approves cutover.
 
+## 1B. Architecture decision principles — Quizare-first
+
+All infrastructure and architecture decisions for Quizare must be evaluated in the best long-term interests of the product, its learners, creators, operators and business—not merely for short-term implementation convenience. The target is a system that can grow safely and economically without premature complexity or avoidable vendor lock-in.
+
+Use these principles when comparing options and recording architecture decisions:
+
+1. **Scalability:** support growth in learners, courses, lessons, quizzes, competitions and concurrent exam traffic. Identify bottlenecks and provide a credible path to scale.
+2. **Data integrity:** preserve correctness and consistency for accounts, course progress, lesson completion, quiz attempts, scores, competition entries, rewards and moderation/audit records. Use transactions and constraints where the chosen datastore supports them.
+3. **Security and privacy:** protect learner information, credentials, administrative privileges and competition integrity. Apply least privilege, secure secret handling, appropriate data retention and privacy-by-design.
+4. **Performance:** keep navigation, learning flows, quiz delivery and result processing responsive under both normal and peak loads. Measure before optimizing.
+5. **Maintainability:** prefer clear modules, explicit service boundaries, documented contracts, automated tests and code that the team can confidently operate.
+6. **Cost efficiency:** compare total operating cost—including backups, bandwidth, monitoring, storage, support and recovery capacity—without sacrificing essential reliability or security.
+7. **Portability:** avoid unnecessary provider-specific coupling. Keep deployment, data access and integrations replaceable where doing so is practical and does not create needless abstraction.
+8. **Recoverability:** require automated backups, off-host copies, tested restoration, monitoring, alert delivery, incident ownership and documented rollback procedures.
+
+### Initial target architecture to evaluate
+
+These are preferred directions for investigation, not final technology approvals:
+
+| Area | Initial direction | Decision guardrail |
+|---|---|---|
+| Hosting | Dedicated VPS initially | Size from measured workload and provide a credible scale-out path; do not assume one VPS is sufficient indefinitely. |
+| Database | PostgreSQL candidate | Validate the real data model, query patterns, consistency needs and migration effort. PostgreSQL is not a drop-in replacement for Firestore. |
+| Backend | Structured API with clear service boundaries | Prefer a well-structured modular monolith initially unless measured scale or independent deployment needs justify services. |
+| Frontend | Retain the existing frontend where technically sound | Avoid a rewrite without evidence that the current frontend blocks product goals. |
+| Authentication | Evaluate retaining Firebase Authentication | Compare security, operational burden, portability and migration complexity before deciding to replace it. |
+| File storage | Dedicated object storage | Keep uploads/media separate from the VPS filesystem; define access control, lifecycle and backup policies. |
+| Cache and queues | Evaluate Redis where justified | Introduce only for concrete caching, rate-limiting, background-job or coordination needs. |
+| Deployment | Docker-based deployment and automated CI/CD | Reproducible builds, environment separation, rollback and controlled secrets are mandatory. |
+| Monitoring | Centralized logs, uptime/health checks and error monitoring | Include actionable alerts, ownership and a tested response path. |
+
+### Architecture decision process
+
+For each material decision, document:
+- the user and product problem being solved;
+- realistic options, including keeping the current approach;
+- impact on reliability, security, performance, scalability, portability and total cost;
+- migration and operational complexity, including data compatibility and rollback;
+- evidence from the existing codebase, workload, tests or measured usage;
+- the chosen option, why it best serves Quizare, known trade-offs and conditions that would trigger reconsideration.
+
+Do not choose microservices, Redis, a particular VPS provider, or an authentication replacement simply because they are common technologies. Equally, do not retain Firestore or Firebase Auth solely to avoid migration work if evidence shows another option better serves Quizare. Make the decision from product requirements and verified trade-offs.
+
+**Guiding principle:** Build Quizare for where it is going, not merely where it is today—while keeping the architecture as simple as the product can responsibly operate.
+
 ## 2. Required owner decision
 
 **Current confirmed test topology:** Option A. The owner has confirmed the AI Studio deployment. Option B below remains a deferred alternative, not the current runtime. The future dedicated VPS + dedicated domain + PostgreSQL target is a separate migration workstream described above; it is not yet fully specified or authorized. For any future deployment, record the final architecture and owner approval before execution. The following options document the current AI Studio setup and the previously prepared Cloud Run alternative:
