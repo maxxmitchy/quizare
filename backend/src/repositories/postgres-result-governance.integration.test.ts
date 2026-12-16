@@ -73,11 +73,13 @@ test("PostgreSQL result governance records review decisions and ordered tie-brea
     assert.deepEqual(events.rows.map((row) => row.event_type), ["RESULT_DISQUALIFIED", "TIE_BREAK_RECORDED"]);
     const quiz = await pool.query("SELECT result_review_version FROM quizzes WHERE id=$1", [quizId]);
     assert.equal(Number(quiz.rows[0]?.result_review_version), 2);
+    await assert.rejects(
+      () => pool.query("DELETE FROM result_governance_events WHERE quiz_id=$1", [quizId]),
+      /append-only/,
+    );
   } finally {
-    await pool.query("DELETE FROM result_governance_events WHERE quiz_id=$1", [quizId]);
-    await pool.query("DELETE FROM quiz_results WHERE quiz_id=$1", [quizId]);
-    await pool.query("DELETE FROM quiz_attempts WHERE quiz_id=$1", [quizId]);
-    await pool.query("DELETE FROM quizzes WHERE id=$1", [quizId]);
+    // Governance events are immutable; these randomized fixtures remain isolated
+    // in the disposable PostgreSQL database used by CI.
     await pool.end();
   }
 });
