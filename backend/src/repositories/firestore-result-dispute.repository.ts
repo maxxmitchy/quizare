@@ -101,7 +101,11 @@ export class FirestoreResultDisputeRepository implements ResultDisputeRepository
           || freshParent.data()?.appealSubmittedAt) {
           throw fail("The original decision is no longer eligible for appeal.", "APPEAL_NOT_AVAILABLE");
         }
-        linkedAttemptId = linkedAttemptId || clean(freshParent.data()?.attemptId, 100);
+        const parentAttemptId = clean(freshParent.data()?.attemptId, 100);
+        if (linkedAttemptId && linkedAttemptId !== parentAttemptId) {
+          throw fail("An appeal must preserve the original dispute attempt.", "APPEAL_ATTEMPT_MISMATCH");
+        }
+        linkedAttemptId = parentAttemptId;
         if (["RESULT", "FAIRPLAY"].includes(type) && !linkedAttemptId) {
           throw fail("The original result or FairPlay dispute has no linked attempt to carry into the appeal.", "APPEAL_ATTEMPT_LINK_MISSING");
         }
