@@ -25,7 +25,12 @@
     "ops:postgres-staging": "tsx scripts/postgres-staging-ops.ts",
     "db:migrate": "tsx scripts/postgres-migrate.ts",
     "validate:result-publication": "node scripts/validate-result-publication-slice.cjs",
-    "reconcile:registrations": "tsx scripts/reconcile-quiz-registrations.ts"
+    "reconcile:registrations": "tsx scripts/reconcile-quiz-registrations.ts",
+    "db:local:up": "docker compose -f docker-compose.postgres.yml up -d --wait",
+    "db:local:down": "docker compose -f docker-compose.postgres.yml down",
+    "db:local:status": "docker compose -f docker-compose.postgres.yml ps",
+    "db:local:logs": "docker compose -f docker-compose.postgres.yml logs -f postgres",
+    "db:local:migrate": "DATABASE_URL=${QUIZARE_TEST_DATABASE_URL:-postgresql://quizare_test:quizare_test@127.0.0.1:54329/quizare_test} QUIZARE_MIGRATION_APPROVED=true tsx scripts/postgres-migrate.ts --apply --confirm-target=quizare-migration-staging"
   },
   "dependencies": {
     "cors": "^2.8.5",
