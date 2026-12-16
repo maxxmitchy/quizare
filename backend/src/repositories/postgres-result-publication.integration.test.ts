@@ -66,9 +66,9 @@ test("PostgreSQL result publication processes disqualified rows and publishes ve
         `INSERT INTO quiz_results
           (id, quiz_id, attempt_id, user_id, user_name, handle, score, correct_count, total_questions,
            total_response_ms, completed_at_ms, completion_status)
-         VALUES ($1,$2,$3,$4,$5,'',$6,$7,10,$8,$9,$10)`,
+         VALUES ($1,$2,$3,$4,$5,'',$6,$7,$8,$9,$10,$11)`,
         [attemptId, quizId, attemptId, userIdFor(attemptId), userName, score, correctCount,
-          totalResponseMs, completedAtMs, isDisqualified ? "DISQUALIFIED" : "VERIFIED"],
+          10, totalResponseMs, completedAtMs, isDisqualified ? "DISQUALIFIED" : "VERIFIED"],
       );
     }
     await pool.query(
