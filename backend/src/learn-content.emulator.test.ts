@@ -168,7 +168,11 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   const safeCourse = catalog.body.courses.find((item: { id: string }) => item.id === courseId);
   assert.equal(safeCourse.progress.completedLessons, 0);
   assert.ok(catalog.body.courses.some((item: { id: string }) => item.id === courseId));
-  assert.ok(catalog.body.lessons.some((item: { id: string }) => item.id === sourceId), "course-linked published lessons must appear in the top-level catalog lesson collection");
+  assert.ok(
+    safeCourse.modules.some((module: { lessonIds: string[] }) => module.lessonIds.includes(sourceId)),
+    "course-linked published lessons must remain attached to their course module",
+  );
+  assert.equal(catalog.body.lessons.some((item: { id: string }) => item.id === sourceId), false, "course-linked lessons must not leak into the standalone top-level lesson collection");
   assert.ok(catalog.body.lessons.some((item: { id: string }) => item.id === standaloneId), "published standalone lessons must appear in the top-level catalog lesson collection");
   assert.ok(catalog.body.standaloneLessons.some((item: { id: string }) => item.id === standaloneId), "genuinely unlinked published lessons must appear in standaloneLessons");
   assert.equal(catalog.body.standaloneLessons.some((item: { id: string }) => item.id === sourceId), false, "a course-linked lesson must not be classified as standalone");
