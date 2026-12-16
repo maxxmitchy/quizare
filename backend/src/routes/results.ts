@@ -1556,7 +1556,7 @@ resultsRouter.get("/mine", async (req, res, next) => {
     const rawLimit = req.query.limit;
     let pageSize = 50;
     if (rawLimit !== undefined) {
-      if (typeof rawLimit !== "string" || !/^[1-9]\\d*$/.test(rawLimit)) {
+      if (typeof rawLimit !== "string" || !/^[1-9]\d*$/.test(rawLimit)) {
         return fail(res, 400, "INVALID_RESULT_HISTORY_LIMIT", "The result history limit must be an integer from 1 to 100.");
       }
       const requestedLimit = Number(rawLimit);
