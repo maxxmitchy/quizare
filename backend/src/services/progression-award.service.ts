@@ -36,6 +36,8 @@ export class ProgressionAwardService {
         transaction.hasLedgerEntries(awardIds),
       ]);
       if (processed) return false;
+      const milestoneIds = ruleset.milestones.map((item) => item.id);
+      const existingMilestones = await transaction.hasMilestones(uid, milestoneIds);
 
       const current = accountRecord ?? { uid, totalPoints: 0, quizzesCompleted: 0, quizzesWon: 0 };
       const nextCompleted = current.quizzesCompleted + 1;
@@ -71,8 +73,6 @@ export class ProgressionAwardService {
       }
 
       const level = calculateProgressionLevel(totalPoints, ruleset.levels);
-      const milestoneIds = ruleset.milestones.map((item) => item.id);
-      const existingMilestones = await transaction.hasMilestones(uid, milestoneIds);
       for (let index = 0; index < ruleset.milestones.length; index += 1) {
         const definition = ruleset.milestones[index]!;
         const count = definition.event === "QUIZZES_WON" ? nextWon : nextCompleted;
