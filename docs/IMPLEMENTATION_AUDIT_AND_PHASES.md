@@ -565,7 +565,7 @@ Phase 10 visual screenshot/accessibility acceptance remains a separate open work
 |---|---|
 | Current implementation phase | Phase 11 implementation complete; Phase 12 runtime/observability/recovery/release readiness is next. Phase 10 visual/accessibility acceptance remains open. |
 | Latest code-validation SHA | `96663be1160c924c670ce56a9504f1cf8f143e9a` — pagination, bounded workspace hydration and emulator scalability benchmark. |
-| Latest documentation SHA | `96d61d1e0f52e9ac698106443bc9414090af6cb8` — Phase 11 measured baseline and exit record. |
+| Phase 11 baseline document commit | `96d61d1e0f52e9ac698106443bc9414090af6cb8` — measured emulator baseline and limitations. |
 | Latest completed Quality Gate | Run `49692561283` passed on code SHA `96663be`. A documentation-only follow-up is queued separately. |
 | Latest full CI | Run `49692561276`: TypeScript, unit, security, authorization/emulator tests, recovery and builds passed; Playwright responsive browser job remains pending. |
 | Current deferred browser issue | Older run `49688370354` remains in `npm run test:e2e`; the newer Playwright job is queued. Keep this separate from Phase 11 pagination/scalability acceptance and do not report full CI green. |
