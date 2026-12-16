@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
 import { randomUUID, createHash } from "node:crypto";
 import { Pool } from "pg";
 
@@ -21,9 +20,8 @@ test("PostgreSQL disputes preserve immutable submissions and require independent
   const parentId = disputeId(`parent:${suffix}`);
   const appealId = disputeId(`appeal:${suffix}`);
   try {
-    for (const path of ["0004_quiz_attempts.sql", "0005_results_publication.sql", "0006_result_governance.sql", "0007_fairplay_disputes.sql"]) {
-      await pool.query(await readFile(new URL(`../../migrations/${path}`, import.meta.url), "utf8"));
-    }
+    const schema = await pool.query("SELECT to_regclass('public.result_disputes') IS NOT NULL AS ready");
+    assert.equal(schema.rows[0]?.ready, true, "Apply numbered migrations before running PostgreSQL integration tests.");
     await pool.query(
       "INSERT INTO quizzes (id,status,challenge_type,creator_id,reviewer_id,moderator_id) VALUES ($1,'COMPLETED','FREE',$2,$3,$4)",
       [quizId, creator, reviewer, moderator],
