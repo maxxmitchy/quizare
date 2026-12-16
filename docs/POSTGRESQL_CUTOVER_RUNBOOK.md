@@ -62,7 +62,7 @@ The current tool stores a raw Firestore snapshot in migration_staging_documents 
 - Record restore duration, backup age, RPO/RTO achieved and any manual recovery steps.
 - Retain the Firestore source untouched and available throughout the initial migration window.
 
-The repository's guarded staging operations support custom-format dump creation, dump readability checks, isolated restore and staging-run rollback. They have not yet been exercised against a real database in this work.
+The repository's guarded staging operations support custom-format dump creation, dump readability checks, isolated restore and staging-run rollback. The local dump is owner-only but not encrypted by the script; use the approved encryption/key-management process before off-host storage. JSONL exports and temporary SQL files are also owner-only and must be kept on encrypted local storage. These operations have not yet been exercised against a real database outside ephemeral CI.
 
 ## 6. Production cutover sequence (future, approval required)
 
