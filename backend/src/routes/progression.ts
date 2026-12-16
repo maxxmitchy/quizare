@@ -297,8 +297,138 @@ progressionRouter.post("/admin/ledger/:entryId/reversal", async (req, res, next)
       }
       const uid = clean(sourceData.uid, 128);
       if (!uid) throw Object.assign(new Error("The source ledger entry has no participant."), { status: 409, code: "INVALID_SOURCE_ENTRY" });
+      const accountRef = adminDb.collection("progression_accounts").doc(uid);
+      const milestoneQuery = adminDb.collection("progression_milestones").where("uid", "==", uid).limit(100);
+      const [existing, account, milestoneSnapshot] = await Promise.all([
+        tx.get(reversalRef),
+        tx.get(accountRef),
+        tx.get(milestoneQuery),
+      ]);
+      if (existing.exists) {
+        const previous = existing.data()!;
+        if (previous.sourceEntryId !== sourceEntryId || previous.idempotencyKey !== idempotencyKey || previous.reason !== reason) {
+          throw Object.assign(new Error("This award already has a reversal with different request details."), { status: 409, code: "REVERSAL_ALREADY_EXISTS" });
+        }
+        alreadyApplied = true;
+        return;
+      }
+      const delta = -Number(sourceData.pointsDelta);
+      const accountData = account.data() ?? {};
+      const total = Number(accountData.totalPoints ?? 0) + delta;
+      if (!Number.isSafeInteger(total) || total < 0) throw Object.assign(new Error("The reversal would make the participant's points balance negative or unsafe."), { status: 409, code: "INVALID_RESULTING_BALANCE" });
+      const counterField = sourceData.event === "QUIZ_WON" ? "quizzesWon" : "quizzesCompleted";
+      const currentCounter = Number(accountData[counterField] ?? 0);
+      if (!Number.isSafeInteger(currentCounter) || currentCounter < 1) throw Object.assign(new Error("The participant's progression counter is inconsistent with this award; manual reconciliation is required."), { status: 409, code: "INVALID_PROGRESSION_COUNTER" });
+      const nextCounter = currentCounter - 1;
+      const updatedCounters = {
+        quizzesCompleted: counterField === "quizzesCompleted" ? nextCounter : Number(accountData.quizzesCompleted ?? 0),
+        quizzesWon: counterField === "quizzesWon" ? nextCounter : Number(accountData.quizzesWon ?? 0),
+      };
+      const revokedMilestones = milestoneSnapshot.docs.filter((doc) => {
+        const milestone = doc.data();
+        const eventCounter = milestone.event === "QUIZZES_WON" ? updatedCounters.quizzesWon : updatedCounters.quizzesCompleted;
+        return milestone.status !== "REVOKED" && Number.isSafeInteger(milestone.threshold) && eventCounter < Number(milestone.threshold);
+      });
+      tx.create(reversalRef, {
+        uid, pointsDelta: delta, event: "AWARD_REVERSAL", sourceId: sourceData.sourceId ?? sourceEntryId,
+        sourceEntryId, reversalOf: sourceEntryId, idempotencyKey, reason, actorId: actor.uid,
+        ruleVersion: sourceData.ruleVersion ?? "UNKNOWN", createdAt: FieldValue.serverTimestamp(),
+      });
+      tx.set(accountRef, { uid, totalPoints: total, ...updatedCounters, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      for (const milestone of revokedMilestones) tx.update(milestone.ref, { status: "REVOKED", revokedAt: FieldValue.serverTimestamp(), revokedBy: actor.uid, reversalEntryId: reversalRef.id });
+      tx.create(adminDb.collection("audit_logs").doc(), {
+        actorId: actor.uid, actorName: actorName(actor), action: "PROGRESSION_AWARD_REVERSED", targetId: uid,
+        summary: `Reversed ${Math.abs(delta)} points from ledger entry ${sourceEntryId}; decremented ${counterField} and revoked ${revokedMilestones.length} milestone(s). Reason: ${reason}`,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+    });
+    return res.json({ sourceEntryId, alreadyApplied, message: alreadyApplied ? "This award reversal was already applied." : "A compensating award-reversal entry was recorded." });
+  } catch (error) { next(error); }
+});
+
+progressionRouter.get("/admin/assessment-periods", async (req, res, next) => {
+  try {
+    if (!isAdmin(req.firebaseUser!)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const snapshot = await adminDb.collection("assessment_periods").limit(100).get();
+    return res.json({ periods: snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) });
+  } catch (error) { next(error); }
+});
+
+progressionRouter.post("/admin/assessment-periods", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    if (!isAdmin(actor)) return fail(res, 403, "ADMIN_REQUIRED", "Administrator access is required.");
+    const name = clean(req.body?.name, 80);
+    const startAtMs = req.body?.startAtMs;
+    const endAtMs = req.body?.endAtMs;
+    const timezone = clean(req.body?.timezone, 80);
+    if (name.length < 3 || !Number.isSafeInteger(startAtMs) || !Number.isSafeInteger(endAtMs) || Number(endAtMs) <= Number(startAtMs) || !timezone) return fail(res, 400, "INVALID_ASSESSMENT_PERIOD", "Provide a name, valid start/end timestamps and an IANA timezone.");
+    try { new Intl.DateTimeFormat("en", { timeZone: timezone }); } catch { return fail(res, 400, "INVALID_TIMEZONE", "Provide a valid IANA timezone."); }
+    const ref = adminDb.collection("assessment_periods").doc();
+    await adminDb.runTransaction(async (tx) => {
+      tx.create(ref, { id: ref.id, name, startAtMs, endAtMs, timezone, status: "DRAFT", standingsFormula: null, createdBy: actor.uid, createdAt: FieldValue.serverTimestamp() });
+      tx.create(adminDb.collection("audit_logs").doc(), { actorId: actor.uid, actorName: actorName(actor), action: "ASSESSMENT_PERIOD_CREATED", targetId: ref.id, summary: `Created draft assessment period ${name}; standings remain inactive until a formula is approved.`, createdAt: FieldValue.serverTimestamp() });
+    });
+    return res.status(201).json({ id: ref.id, status: "DRAFT", message: "Draft assessment period created. Standings are not active without an approved aggregation formula." });
+  } catch (error) { next(error); }
+});
+
+progressionRouter.post("/admin/process-quiz/:quizId", async (req, res, next) => {
+  try {
+    const actor = req.firebaseUser!;
+    const quizId = clean(req.params.quizId, 128);
+    const [quiz, board] = await Promise.all([
+      adminDb.collection("quizzes").doc(quizId).get(),
+      adminDb.collection("leaderboards").doc(quizId).get(),
+    ]);
+    if (!quiz.exists || quiz.data()?.status !== "RESULTS_FINALIZED" || !board.exists || board.data()?.status !== "FINALIZED") return fail(res, 409, "RESULTS_NOT_FINALIZED", "Progression can only process a finalized quiz with a verified leaderboard.");
+    if (!isModerator(actor) && quiz.data()?.moderatorId !== actor.uid) return fail(res, 403, "MODERATOR_REQUIRED", "The appointed quiz moderator or a platform moderator is required to process progression.");
+    const jobRef = adminDb.collection("progression_jobs").doc(quizId);
+    const requestedProcessingDayUtc = new Date().toISOString().slice(0, 10);
+    const job = await adminDb.runTransaction(async (tx) => {
+      const [existingJob, global] = await Promise.all([tx.get(jobRef), tx.get(configRef())]);
+      if (existingJob.exists) return { rulesetId: String(existingJob.data()?.rulesetId ?? ""), version: String(existingJob.data()?.rulesetVersion ?? ""), processingDayUtc: String(existingJob.data()?.processingDayUtc ?? requestedProcessingDayUtc) };
+      if (global.data()?.enabled !== true || typeof global.data()?.activeRulesetId !== "string") return null;
+      const rulesetRef = adminDb.collection("progression_rulesets").doc(global.data()!.activeRulesetId);
+      const rulesetSnapshot = await tx.get(rulesetRef);
+      if (!rulesetSnapshot.exists || rulesetSnapshot.data()?.status !== "ACTIVE") throw Object.assign(new Error("The active progression ruleset is unavailable."), { status: 409, code: "ACTIVE_RULESET_MISSING" });
+      const version = String(rulesetSnapshot.data()?.version ?? "");
+      tx.create(jobRef, { quizId, rulesetId: rulesetRef.id, rulesetVersion: version, processingDayUtc: requestedProcessingDayUtc, createdAt: FieldValue.serverTimestamp() });
+      return { rulesetId: rulesetRef.id, version, processingDayUtc: requestedProcessingDayUtc };
+    });
+    if (!job) return res.json({ processed: 0, skipped: true, message: "Progression is disabled; no awards were created." });
+    const rulesetSnapshot = await adminDb.collection("progression_rulesets").doc(job.rulesetId).get();
+    if (!rulesetSnapshot.exists) return fail(res, 409, "PINNED_RULESET_MISSING", "The ruleset pinned to this finalized quiz is unavailable.");
+    const ruleset = rulesetSnapshot.data()!;
+    const leaderboardEntryDocs = await collectBoundedQueryPages(async (
+      cursor: FirebaseFirestore.QueryDocumentSnapshot | null, pageSize: number,
+    ) => {
+      let query = adminDb.collection("leaderboards").doc(quizId).collection("entries")
+        .orderBy(FieldPath.documentId()).limit(pageSize);
+      if (cursor) query = query.startAfter(cursor);
+      const page = await query.get();
+      return {
+        items: page.docs,
+        nextCursor: page.size === pageSize ? page.docs[page.docs.length - 1] ?? null : null,
+      };
+    }, 5000, 500);
+    if (leaderboardEntryDocs.length > 5000) {
+      throw Object.assign(new Error("This finalized leaderboard exceeds the safe progression processing limit."), {
+        status: 503, code: "PROGRESSION_LEADERBOARD_TOO_LARGE",
+      });
+    }
+    const storedEntries = leaderboardEntryDocs.length
+      ? leaderboardEntryDocs.map((doc) => doc.data())
+      : Array.isArray(board.data()?.entries) ? board.data()!.entries as Array<Record<string, unknown>> : [];
+    const entries = eligibleProgressionEntries(storedEntries);
+    const utcDay = job.processingDayUtc;
+    let processed = 0;
+    let alreadyProcessed = 0;
+    for (const entry of entries) {
+      const uid = clean(entry.userId, 128);
+      if (!uid) continue;
       const progressionRuleset: ProgressionAwardRuleset = {
-        version: String(ruleset.version),
+        version: String(ruleset.version ?? job.version),
         pointsByEvent: ruleset.pointsByEvent ?? {},
         caps: {
           perQuizPoints: Number(ruleset.caps?.perQuizPoints ?? 0),
