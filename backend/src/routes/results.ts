@@ -1553,8 +1553,18 @@ resultsRouter.get("/mine", async (req, res, next) => {
     if (req.query.quizId !== undefined && !/^[A-Za-z0-9_-]{1,80}$/.test(requestedQuizId)) {
       return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid challenge reference is required.");
     }
-    const requestedLimit = Number.parseInt(String(req.query.limit ?? "50"), 10);
-    const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+    const rawLimit = req.query.limit;
+    let pageSize = 50;
+    if (rawLimit !== undefined) {
+      if (typeof rawLimit !== "string" || !/^[1-9]\\d*$/.test(rawLimit)) {
+        return fail(res, 400, "INVALID_RESULT_HISTORY_LIMIT", "The result history limit must be an integer from 1 to 100.");
+      }
+      const requestedLimit = Number(rawLimit);
+      if (!Number.isSafeInteger(requestedLimit) || requestedLimit > 100) {
+        return fail(res, 400, "INVALID_RESULT_HISTORY_LIMIT", "The result history limit must be an integer from 1 to 100.");
+      }
+      pageSize = requestedLimit;
+    }
     const cursorValue = typeof req.query.cursor === "string" ? req.query.cursor.trim() : "";
     let cursor: { completedAtMs: number; attemptId: string } | null = null;
     if (req.query.cursor !== undefined && typeof req.query.cursor !== "string") {
