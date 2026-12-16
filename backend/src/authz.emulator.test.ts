@@ -409,7 +409,7 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal((await request(app).get("/v1/admin/categories/proposals/mine")
     .query({ cursor: "missing_proposal_cursor" }).set(auth(participant))).status, 400);
   assert.equal((await request(app).get("/v1/admin/categories/proposals/mine")
-    .query({ cursor: myProposalPageOne.body.nextCursor }).set(auth(secondParticipant))).status, 400);
+    .query({ cursor: myProposalPageOne.body.nextCursor }).set(auth(otherParticipant))).status, 400);
   await adminDb.collection("categories").doc(`cat_authz_${suffix}`).set({
     id: `cat_authz_${suffix}`, name: "Authorization test", moderationStatus: "APPROVED",
   });
