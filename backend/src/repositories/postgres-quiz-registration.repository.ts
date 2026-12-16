@@ -15,7 +15,7 @@ type QuizRow = Record<string, unknown> & {
   id: string; status: string; creator_id: string | null; visibility: string | null;
   start_time_ms: number | string | null; registration_deadline_ms: number | string | null;
   entry_fee_minor: number | string | null; registered_count: number | string | null;
-  invite_code: string | null; title: string | null;
+  title: string | null;
 };
 type RegistrationRow = Record<string, unknown> & {
   id: string; quiz_id: string; user_id: string; payment_status: string;
@@ -50,7 +50,7 @@ export class PostgresQuizRegistrationRepository implements QuizRegistrationRepos
       const quizResult = await connection.query<QuizRow>(
         `SELECT id, status, creator_id, visibility, start_time_ms,
            registration_deadline_ms, entry_fee_minor, registered_count,
-           invite_code, title
+           title
          FROM quizzes WHERE id=$1 FOR UPDATE`, [command.quizId],
       );
       const quiz = quizResult.rows[0];
