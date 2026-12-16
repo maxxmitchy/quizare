@@ -110,6 +110,9 @@ export class PostgresResultDisputeRepository implements ResultDisputeRepository 
         ...(linkedAttemptId ? { attemptId: linkedAttemptId } : {}),
         ...(command.appealOf ? { appealOf: command.appealOf } : {}),
       });
+      // Serialize deterministic IDs before the existence check so concurrent exact retries
+      // return the committed row instead of racing into a primary-key violation.
+      await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [id]);
       const existing = await connection.query<DisputeRow>(`${SELECT_DISPUTE} WHERE d.id = $1 FOR UPDATE OF d`, [id]);
       if (parent?.appeal_case_id && parent.appeal_case_id !== id) {
         throw fail('An appeal has already been submitted for this decision.', 'APPEAL_NOT_AVAILABLE');
