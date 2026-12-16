@@ -93,15 +93,15 @@ export class PostgresResultGovernanceRepository implements ResultGovernanceRepos
     try {
       await connection.query("BEGIN");
       const quizResult = await connection.query<{
-        status: string; challenge_type: string | null; result_review_version: number | string; tie_breaker_rule: string | null;
+        status: string; challenge_type: string | null; result_review_version: number | string; tie_breaker_rule: string;
       }>(
-        "SELECT q.status, q.challenge_type, q.result_review_version, NULL::text AS tie_breaker_rule FROM quizzes q WHERE q.id = $1 FOR UPDATE",
+        "SELECT status, challenge_type, result_review_version, tie_breaker_rule FROM quizzes WHERE id = $1 FOR UPDATE",
         [command.quizId],
       );
       const quiz = quizResult.rows[0];
       if (!quiz) throw fail("Competition not found.", "QUIZ_NOT_FOUND", 404);
-      if (quiz.status !== "COMPLETED" || quiz.challenge_type === "REWARD") {
-        throw fail("Tie-breaks are available only before standard competition publication.", "TIE_BREAK_UNAVAILABLE");
+      if (quiz.status !== "COMPLETED" || quiz.challenge_type === "REWARD" || quiz.tie_breaker_rule !== "MODERATOR_REVIEW") {
+        throw fail("Tie-breaks are available only for completed standard competitions configured for moderator review.", "TIE_BREAK_UNAVAILABLE");
       }
       const version = Number(quiz.result_review_version);
       if (version !== command.expectedReviewVersion) {
