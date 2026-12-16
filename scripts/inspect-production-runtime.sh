@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Never allow gcloud to offer or attempt interactive API/service enablement.
+# This keeps inventory commands non-interactive and prevents accidental writes.
+export CLOUDSDK_CORE_DISABLE_PROMPTS=1
+
 # Read-only inventory for the intended QUIZARE production project.
 # Never prints environment-variable values or Secret Manager payloads.
 
@@ -30,7 +34,7 @@ echo
 echo "=== Verify access to the explicitly targeted project ==="
 # Every subsequent resource command passes --project explicitly. Do not require
 # or mutate the user's global gcloud project selection.
-gcloud projects describe "$PROJECT_ID" \
+gcloud projects describe "$PROJECT_ID" --quiet \
   --format='yaml(projectId,projectNumber,lifecycleState,parent)'
 echo
 
@@ -40,19 +44,19 @@ gcloud projects describe "$PROJECT_ID" \
 echo
 
 echo "=== Billing linkage (read-only) ==="
-gcloud beta billing projects describe "$PROJECT_ID" \
+gcloud beta billing projects describe "$PROJECT_ID" --quiet \
   --format='yaml(projectId,billingAccountName,billingEnabled)'
 echo
 
 echo "=== Cloud Run service configuration (no env values) ==="
 gcloud run services describe "$SERVICE_NAME" \
-  --project="$PROJECT_ID" --region="$REGION" \
+  --project="$PROJECT_ID" --region="$REGION" --quiet \
   --format='yaml(metadata.name,status.url,status.latestReadyRevisionName,status.conditions,spec.template.spec.serviceAccountName,spec.template.spec.containers[].ports,spec.template.spec.containers[].resources,spec.template.metadata.annotations)'
 echo
 
 echo "=== Cloud Run revision history ==="
 gcloud run revisions list --service="$SERVICE_NAME" \
-  --project="$PROJECT_ID" --region="$REGION" \
+  --project="$PROJECT_ID" --region="$REGION" --quiet \
   --format='table(metadata.name,status.conditions[0].status,metadata.creationTimestamp,spec.serviceAccountName)'
 echo
 
@@ -83,7 +87,7 @@ echo
 
 echo "=== Firestore database identity and location ==="
 gcloud firestore databases describe --database="$DATABASE_ID" \
-  --project="$PROJECT_ID" \
+  --project="$PROJECT_ID" --quiet \
   --format='yaml(name,uid,locationId,type,concurrencyMode,appEngineIntegrationMode,deleteProtectionState)'
 echo
 
