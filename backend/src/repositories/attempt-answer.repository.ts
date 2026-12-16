@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+export const attemptAnswerDocumentId = (attemptId: string, questionId: string) =>
+  `answer_${createHash("sha256").update(`${attemptId}:${questionId}`).digest("hex").slice(0, 48)}`;
+
 export type AttemptAnswerRecord = {
   id: string;
   attemptId: string;
