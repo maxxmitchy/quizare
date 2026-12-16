@@ -247,7 +247,7 @@ async function stageSnapshot(): Promise<void> {
       option("--confirm-target") !== "quizare-migration-staging") {
     fail("PostgreSQL staging writes are blocked. Require --apply, --confirm-target=quizare-migration-staging and QUIZARE_MIGRATION_APPROVED=true.");
   }
-  const databaseUrl = process.env.DATABASE_URL?.trim();
+  const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
   if (!databaseUrl) fail("DATABASE_URL is required for the explicitly approved staging import.");
   const parsed = new URL(databaseUrl);
   const databaseName = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
