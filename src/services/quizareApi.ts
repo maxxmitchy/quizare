@@ -586,10 +586,42 @@ export interface ApiQuizWorkspace {
   questionsByQuiz: Record<string, QuizQuestionPublic[]>;
   answerKeysByQuiz: Record<string, QuizAnswerKey[]>;
   inviteCodesByQuiz: Record<string, string>;
+  nextCursor: string | null;
 }
 
 export async function fetchMyQuizWorkspace(): Promise<ApiQuizWorkspace> {
-  return apiRequest<ApiQuizWorkspace>("/v1/quizzes/mine");
+  const quizzes = new Map<string, Quiz>();
+  const questionsByQuiz: Record<string, QuizQuestionPublic[]> = {};
+  const answerKeysByQuiz: Record<string, QuizAnswerKey[]> = {};
+  const inviteCodesByQuiz: Record<string, string> = {};
+  const visitedCursors = new Set<string>();
+  let cursor: string | null = null;
+
+  do {
+    const params = new URLSearchParams({ limit: "50" });
+    if (cursor) params.set("cursor", cursor);
+    const page = await apiRequest<ApiQuizWorkspace>(`/v1/quizzes/mine?${params.toString()}`);
+    if (!Array.isArray(page.quizzes) || !page.questionsByQuiz || !page.answerKeysByQuiz ||
+        !page.inviteCodesByQuiz || !(page.nextCursor === null || typeof page.nextCursor === "string")) {
+      throw new Error("The quiz workspace returned an incomplete page. Refresh and try again.");
+    }
+    page.quizzes.forEach((quiz) => quizzes.set(quiz.id, quiz));
+    Object.assign(questionsByQuiz, page.questionsByQuiz);
+    Object.assign(answerKeysByQuiz, page.answerKeysByQuiz);
+    Object.assign(inviteCodesByQuiz, page.inviteCodesByQuiz);
+
+    cursor = page.nextCursor;
+    if (cursor) {
+      if (visitedCursors.has(cursor)) throw new Error("The quiz workspace pagination cursor repeated. Refresh and try again.");
+      visitedCursors.add(cursor);
+    }
+  } while (cursor);
+
+  return {
+    quizzes: Array.from(quizzes.values()).sort((a, b) =>
+      Number(b.createdAtMs ?? 0) - Number(a.createdAtMs ?? 0) || b.id.localeCompare(a.id)),
+    questionsByQuiz, answerKeysByQuiz, inviteCodesByQuiz, nextCursor: null,
+  };
 }
 
 export interface ApiQuizQuestionSet {

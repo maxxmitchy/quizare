@@ -614,6 +614,39 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.ok(moderatorWorkspace.body.quizzes.some((quiz: { id: string }) => quiz.id === `quiz_private_${suffix}`));
   assert.equal(moderatorWorkspace.body.answerKeysByQuiz[`quiz_private_${suffix}`], undefined);
 
+  const workspaceOwner = await createActor("workspaceowner");
+  const workspaceBatch = adminDb.batch();
+  const workspaceQuizIds = Array.from({ length: 55 }, (_, index) => `workspace_${suffix}_${String(index).padStart(2, "0")}`);
+  workspaceQuizIds.forEach((id, index) => workspaceBatch.set(adminDb.collection("quizzes").doc(id), {
+    id, title: `Workspace pagination ${index}`, creatorId: workspaceOwner.uid,
+    status: "COMPLETED", visibility: "PUBLIC", createdAtMs: 1_000 + index, updatedAtMs: 1_000 + index,
+  }));
+  await workspaceBatch.commit();
+
+  const workspacePageOne = await request(app).get("/v1/quizzes/mine").query({ limit: 25 }).set(auth(workspaceOwner));
+  assert.equal(workspacePageOne.status, 200, JSON.stringify(workspacePageOne.body));
+  assert.equal(workspacePageOne.body.quizzes.length, 25);
+  assert.ok(workspacePageOne.body.nextCursor);
+  const workspacePageTwo = await request(app).get("/v1/quizzes/mine")
+    .query({ limit: 25, cursor: workspacePageOne.body.nextCursor }).set(auth(workspaceOwner));
+  assert.equal(workspacePageTwo.status, 200, JSON.stringify(workspacePageTwo.body));
+  assert.equal(workspacePageTwo.body.quizzes.length, 25);
+  assert.ok(workspacePageTwo.body.nextCursor);
+  const workspacePageThree = await request(app).get("/v1/quizzes/mine")
+    .query({ limit: 25, cursor: workspacePageTwo.body.nextCursor }).set(auth(workspaceOwner));
+  assert.equal(workspacePageThree.status, 200, JSON.stringify(workspacePageThree.body));
+  assert.equal(workspacePageThree.body.quizzes.length, 5);
+  assert.equal(workspacePageThree.body.nextCursor, null);
+  const pagedWorkspaceIds = [...workspacePageOne.body.quizzes, ...workspacePageTwo.body.quizzes, ...workspacePageThree.body.quizzes]
+    .map((quiz: { id: string }) => quiz.id);
+  assert.equal(pagedWorkspaceIds.length, 55);
+  assert.equal(new Set(pagedWorkspaceIds).size, 55);
+  assert.deepEqual(new Set(pagedWorkspaceIds), new Set(workspaceQuizIds));
+  assert.equal((await request(app).get("/v1/quizzes/mine").query({ limit: 0 }).set(auth(workspaceOwner))).status, 400);
+  assert.equal((await request(app).get("/v1/quizzes/mine").query({ limit: 101 }).set(auth(workspaceOwner))).status, 400);
+  assert.equal((await request(app).get("/v1/quizzes/mine").query({ cursor: "not-a-valid-cursor" }).set(auth(workspaceOwner))).status, 400);
+  assert.equal((await request(app).get("/v1/quizzes/mine").query({ cursor: workspacePageOne.body.nextCursor }).set(auth(participant))).status, 400);
+
   await seedQuiz(`quiz_review_${suffix}`, assignedReviewer.uid, assignedModerator.uid, "SUBMITTED_FOR_REVIEW");
   const reviewMatrix = await Promise.all([
     request(app).post(`/v1/quizzes/quiz_review_${suffix}/review`).set(auth(participant)).send({ decision: "APPROVED", note: "Reviewed for role matrix.", expectedRevision: 1 }),

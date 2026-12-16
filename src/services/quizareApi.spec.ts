@@ -194,3 +194,42 @@ describe('quizareApi question-set editing transport', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe('quizareApi workspace pagination', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it('follows every workspace cursor and merges quiz and protected workspace data', async () => {
+    const firstPage = {
+      quizzes: [{ id: 'quiz-old', createdAtMs: 1000 }, { id: 'quiz-new', createdAtMs: 3000 }],
+      questionsByQuiz: { 'quiz-old': [{ id: 'question-old' }] },
+      answerKeysByQuiz: { 'quiz-old': [{ questionId: 'question-old' }] },
+      inviteCodesByQuiz: { 'quiz-old': 'OLD-CODE' },
+      nextCursor: 'cursor-page-two',
+    };
+    const secondPage = {
+      quizzes: [{ id: 'quiz-middle', createdAtMs: 2000 }],
+      questionsByQuiz: { 'quiz-middle': [{ id: 'question-middle' }] },
+      answerKeysByQuiz: { 'quiz-middle': [{ questionId: 'question-middle' }] },
+      inviteCodesByQuiz: { 'quiz-middle': 'MIDDLE-CODE' },
+      nextCursor: null,
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(firstPage), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(secondPage), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { fetchMyQuizWorkspace } = await import('./quizareApi');
+    const result = await fetchMyQuizWorkspace();
+
+    expect(result.quizzes.map((quiz) => quiz.id)).toEqual(['quiz-new', 'quiz-middle', 'quiz-old']);
+    expect(result.questionsByQuiz['quiz-middle']).toEqual(secondPage.questionsByQuiz['quiz-middle']);
+    expect(result.answerKeysByQuiz['quiz-old']).toEqual(firstPage.answerKeysByQuiz['quiz-old']);
+    expect(result.inviteCodesByQuiz['quiz-middle']).toBe('MIDDLE-CODE');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/v1/quizzes/mine?limit=50');
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/v1/quizzes/mine?limit=50&cursor=cursor-page-two');
+  });
+});

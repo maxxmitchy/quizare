@@ -186,6 +186,52 @@ const quizFromDoc = (data: FirebaseFirestore.DocumentData): FirebaseFirestore.Do
   updatedAtMs: data.updatedAtMs ?? data.updatedAt?.toMillis?.() ?? Date.now(),
 });
 
+type WorkspaceCursorPosition = string | null | "DONE";
+type QuizWorkspaceCursor = {
+  version: 1;
+  uid: string;
+  createdBy: WorkspaceCursorPosition;
+  assignedReviewer: WorkspaceCursorPosition;
+  legacyModerator: WorkspaceCursorPosition;
+  globalModeration: WorkspaceCursorPosition;
+};
+
+const WORKSPACE_PAGE_DEFAULT = 50;
+const WORKSPACE_PAGE_MAX = 100;
+
+function parseQuizWorkspaceCursor(value: unknown, uid: string, isModerator: boolean): QuizWorkspaceCursor | null {
+  if (value === undefined) {
+    return { version: 1, uid, createdBy: null, assignedReviewer: null, legacyModerator: null, globalModeration: isModerator ? null : "DONE" };
+  }
+  if (typeof value !== "string" || value.length < 1 || value.length > 2048) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as Record<string, unknown>;
+    const validPosition = (position: unknown): position is WorkspaceCursorPosition =>
+      position === null || position === "DONE" || (typeof position === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(position));
+    if (parsed.version !== 1 || parsed.uid !== uid ||
+        !validPosition(parsed.createdBy) || !validPosition(parsed.assignedReviewer) ||
+        !validPosition(parsed.legacyModerator) || !validPosition(parsed.globalModeration) ||
+        (!isModerator && parsed.globalModeration !== "DONE")) return null;
+    return parsed as QuizWorkspaceCursor;
+  } catch {
+    return null;
+  }
+}
+
+async function readQuizWorkspaceStream(
+  baseQuery: FirebaseFirestore.Query,
+  position: WorkspaceCursorPosition,
+  pageSize: number,
+): Promise<{ docs: FirebaseFirestore.QueryDocumentSnapshot[]; nextPosition: WorkspaceCursorPosition }> {
+  if (position === "DONE") return { docs: [], nextPosition: "DONE" };
+  let query = baseQuery.orderBy(FieldPath.documentId()).limit(pageSize + 1);
+  if (typeof position === "string") query = query.startAfter(position);
+  const snapshot = await query.get();
+  const hasMore = snapshot.size > pageSize;
+  const docs = hasMore ? snapshot.docs.slice(0, pageSize) : snapshot.docs;
+  return { docs, nextPosition: hasMore ? docs[docs.length - 1]?.id ?? "DONE" : "DONE" };
+}
+
 const activeQuestionDocumentIds = (quiz: FirebaseFirestore.DocumentData): Set<string> | null =>
   Array.isArray(quiz.questionDocumentIds)
     ? new Set(quiz.questionDocumentIds.filter((id: unknown): id is string => typeof id === "string"))
@@ -281,19 +327,39 @@ quizzesRouter.post("/", asyncRoute(async (req, res) => {
 quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   const user = actor(req);
   if (!user.uid) return fail(res, 401, "UNAUTHENTICATED", "Authentication is required.");
+
+  const rawLimit = req.query.limit;
+  let pageSize = WORKSPACE_PAGE_DEFAULT;
+  if (rawLimit !== undefined) {
+    if (typeof rawLimit !== "string" || !/^[1-9][0-9]*$/.test(rawLimit)) {
+      return fail(res, 400, "INVALID_WORKSPACE_LIMIT", "The workspace page limit must be an integer from 1 to 100.");
+    }
+    const parsedLimit = Number(rawLimit);
+    if (!Number.isSafeInteger(parsedLimit) || parsedLimit > WORKSPACE_PAGE_MAX) {
+      return fail(res, 400, "INVALID_WORKSPACE_LIMIT", "The workspace page limit must be an integer from 1 to 100.");
+    }
+    pageSize = parsedLimit;
+  }
+
+  const cursor = parseQuizWorkspaceCursor(req.query.cursor, user.uid, user.isModerator);
+  if (!cursor) return fail(res, 400, "INVALID_WORKSPACE_CURSOR", "The workspace cursor is invalid or belongs to another account.");
+
   const [created, reviewing, legacyAssignments, globalModeration] = await Promise.all([
-    adminDb.collection("quizzes").where("creatorId", "==", user.uid).limit(50).get(),
-    adminDb.collection("quizzes").where("reviewerId", "==", user.uid).limit(50).get(),
-    // Read-only compatibility for older private competitions that still carry a moderatorId.
-    adminDb.collection("quizzes").where("moderatorId", "==", user.uid).limit(50).get(),
+    readQuizWorkspaceStream(adminDb.collection("quizzes").where("creatorId", "==", user.uid), cursor.createdBy, pageSize),
+    readQuizWorkspaceStream(adminDb.collection("quizzes").where("reviewerId", "==", user.uid), cursor.assignedReviewer, pageSize),
+    readQuizWorkspaceStream(adminDb.collection("quizzes").where("moderatorId", "==", user.uid), cursor.legacyModerator, pageSize),
     user.isModerator
-      ? adminDb.collection("quizzes").where("status", "in", ["APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED", "LIVE", "COMPLETED"]).limit(50).get()
-      : Promise.resolve(null),
+      ? readQuizWorkspaceStream(adminDb.collection("quizzes").where("status", "in", ["APPROVED", "PUBLISHED", "REGISTRATION_OPEN", "REGISTRATION_CLOSED", "LIVE", "COMPLETED"]), cursor.globalModeration, pageSize)
+      : Promise.resolve({ docs: [], nextPosition: "DONE" as const }),
   ]);
+
   const unique = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
-  for (const snapshot of [created, reviewing, legacyAssignments]) for (const item of snapshot.docs) unique.set(item.id, item);
-  if (globalModeration) for (const item of globalModeration.docs) unique.set(item.id, item);
-  const quizzes = Array.from(unique.values()).map((item) => quizFromDoc(item.data())).sort((a, b) => b.createdAtMs - a.createdAtMs);
+  for (const page of [created, reviewing, legacyAssignments, globalModeration]) {
+    for (const item of page.docs) unique.set(item.id, item);
+  }
+  const quizzes = Array.from(unique.values())
+    .map((item) => quizFromDoc(item.data()))
+    .sort((a, b) => b.createdAtMs - a.createdAtMs || String(b.id).localeCompare(String(a.id)));
   const questionsByQuiz: Record<string, unknown[]> = {};
   const answerKeysByQuiz: Record<string, unknown[]> = {};
   const inviteCodesByQuiz: Record<string, string> = {};
@@ -308,12 +374,8 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
         item.ref.collection("answer_keys").get(),
       ]);
       const currentQuestionIds = activeQuestionDocumentIds(data);
-      questionsByQuiz[item.id] = questions.docs
-        .filter((doc) => !currentQuestionIds || currentQuestionIds.has(doc.id))
-        .map((doc) => doc.data());
-      answerKeysByQuiz[item.id] = keys.docs
-        .filter((doc) => !currentQuestionIds || currentQuestionIds.has(doc.id))
-        .map((doc) => doc.data());
+      questionsByQuiz[item.id] = questions.docs.filter((doc) => !currentQuestionIds || currentQuestionIds.has(doc.id)).map((doc) => doc.data());
+      answerKeysByQuiz[item.id] = keys.docs.filter((doc) => !currentQuestionIds || currentQuestionIds.has(doc.id)).map((doc) => doc.data());
     }
     if (data.creatorId === user.uid && data.visibility === "PRIVATE") {
       const invitation = await adminDb.collection("quiz_invitations").doc(item.id).get();
@@ -321,7 +383,18 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
     }
     return item.id;
   });
-  return res.json({ quizzes, questionsByQuiz, answerKeysByQuiz, inviteCodesByQuiz });
+
+  const nextState: QuizWorkspaceCursor = {
+    version: 1, uid: user.uid,
+    createdBy: created.nextPosition,
+    assignedReviewer: reviewing.nextPosition,
+    legacyModerator: legacyAssignments.nextPosition,
+    globalModeration: globalModeration.nextPosition,
+  };
+  const hasMore = [nextState.createdBy, nextState.assignedReviewer, nextState.legacyModerator, nextState.globalModeration]
+    .some((position) => typeof position === "string" && position !== "DONE");
+  const nextCursor = hasMore ? Buffer.from(JSON.stringify(nextState)).toString("base64url") : null;
+  return res.json({ quizzes, questionsByQuiz, answerKeysByQuiz, inviteCodesByQuiz, nextCursor });
 }));
 
 quizzesRouter.patch("/:quizId/question-changes", asyncRoute(async (req, res) => {
