@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS result_finalization_jobs (
   completed_at timestamptz,
   updated_at timestamptz NOT NULL DEFAULT now(),
   CHECK (processed_count <= entry_count),
-  CHECK (participant_count + disqualified_count <= entry_count)
+  CHECK (participant_count + disqualified_count = entry_count)
 );
 
 CREATE TABLE IF NOT EXISTS leaderboards (
