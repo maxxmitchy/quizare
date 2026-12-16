@@ -143,10 +143,36 @@ const seed = async () => {
     await setDoc(doc(db, 'result_finalization_jobs/quiz_live/entries/result_published'), {
       attemptId: 'result_published', completionStatus: 'VERIFIED',
     });
+    await setDoc(doc(db, 'users/victim_1'), {
+      uid: 'victim_1',
+      displayName: 'Victim One',
+      handle: 'victim_one',
+      phoneNumber: '+2348000000001',
+      quizzesPlayed: 2,
+      quizzesWon: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
     await setDoc(doc(db, 'users/victim_1/private/contact'), {
       uid: 'victim_1',
       email: 'victim@example.com',
       createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await setDoc(doc(db, 'achievements/ach_victim'), {
+      id: 'ach_victim',
+      userId: 'victim_1',
+      code: 'FIRST_WIN',
+      title: 'First Win',
+      awardedAt: new Date(),
+    });
+    await setDoc(doc(db, 'prize_pools/quiz_private'), {
+      quizId: 'quiz_private',
+      grossPoolMinor: 50000,
+      platformFeeMinor: 5000,
+      processingFeeMinor: 1000,
+      netDistributableMinor: 44000,
+      currency: 'NGN',
       updatedAt: new Date(),
     });
   });
@@ -217,9 +243,15 @@ test('participant can read their result only after official publication', async 
   assert.equal(snapshot.data()?.score, 90);
 });
 
-test('user cannot read another user private profile data', async () => {
-  const db = userDb('attacker_1');
-  await assertFails(getDoc(doc(db, 'users/victim_1/private/contact')));
+test('user cannot read another user profile, private profile data, or achievements directly', async () => {
+  const attackerDb = userDb('attacker_1');
+  const victimDb = userDb('victim_1');
+  await assertFails(getDoc(doc(attackerDb, 'users/victim_1')));
+  await assertSucceeds(getDoc(doc(victimDb, 'users/victim_1')));
+  await assertFails(getDoc(doc(attackerDb, 'users/victim_1/private/contact')));
+  await assertFails(getDoc(doc(attackerDb, 'achievements/ach_victim')));
+  await assertSucceeds(getDoc(doc(victimDb, 'achievements/ach_victim')));
+  await assertFails(getDoc(doc(attackerDb, 'prize_pools/quiz_private')));
 });
 
 test('participant cannot create a self-verified sandbox transaction', async () => {
@@ -363,7 +395,7 @@ test('participant cannot create a free registration directly in Firestore', asyn
   );
 });
 
-test('registered participant can create a pending transaction but cannot verify it', async () => {
+test('participant cannot create or verify transactions directly in Firestore', async () => {
   const db = userDb('pending_payer');
   const tx = {
     id: 'tx_pending',
@@ -377,7 +409,7 @@ test('registered participant can create a pending transaction but cannot verify 
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
-  await assertSucceeds(setDoc(doc(db, 'transactions/tx_pending'), tx));
+  await assertFails(setDoc(doc(db, 'transactions/tx_pending'), tx));
   await assertFails(
     setDoc(doc(db, 'transactions/tx_pending'), { ...tx, status: 'VERIFIED' })
   );

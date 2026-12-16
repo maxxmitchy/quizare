@@ -5,6 +5,7 @@ import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { buildRewardDisputeDocumentId, classifyRewardObligation, isIndependentDisputeReviewer, isValidRewardDisputeCursor, isValidRewardEvidenceReference } from "../domain/reward-governance.js";
+import { readInBatches } from "../domain/firestore-queries.js";
 
 export const rewardGovernanceRouter = Router();
 rewardGovernanceRouter.use(["/admin", "/quizzes"], requireAuth, requireVerifiedEmail);
@@ -287,13 +288,38 @@ rewardGovernanceRouter.get("/admin/reward-obligations", async (req, res, next) =
     if (cursor) query = query.startAfter(cursor);
     const challenges = await query.get();
     const nowMs = Date.now();
-    const rows = (await Promise.all(challenges.docs.map(async (doc) => {
-      const [payoutSnapshot, refundSnapshot, claimSnapshot, beneficiarySnapshot] = await Promise.all([
-        adminDb.collection("reward_payouts").doc(`reward_payout_${doc.id}`).get(),
-        adminDb.collection("reward_refunds").doc(doc.id).get(),
-        adminDb.collection("reward_challenge_claims").doc(doc.id).get(),
-        adminDb.collection("reward_payout_private").doc(doc.id).get(),
-      ]);
+    const challengeDocs = challenges.docs;
+    const [payoutSnapshots, refundSnapshots, claimSnapshots] = challengeDocs.length
+      ? await Promise.all([
+          readInBatches(challengeDocs.map((doc) => adminDb.collection("reward_payouts").doc(`reward_payout_${doc.id}`)), (refs) => adminDb.getAll(...refs), 100),
+          readInBatches(challengeDocs.map((doc) => adminDb.collection("reward_refunds").doc(doc.id)), (refs) => adminDb.getAll(...refs), 100),
+          readInBatches(challengeDocs.map((doc) => adminDb.collection("reward_challenge_claims").doc(doc.id)), (refs) => adminDb.getAll(...refs), 100),
+        ])
+      : [[], [], []];
+    const beneficiaryQuizIds = challengeDocs
+      .filter((_doc, index) => {
+        const payoutSnapshot = payoutSnapshots[index]!;
+        const refundSnapshot = refundSnapshots[index]!;
+        const claimSnapshot = claimSnapshots[index]!;
+        return !payoutSnapshot.exists
+          && !refundSnapshot.exists
+          && Boolean(claimSnapshot.data()?.confirmedWinnerUserId)
+          && String(claimSnapshot.data()?.status) === "CONFIRMED";
+      })
+      .map((doc) => doc.id);
+    const beneficiarySnapshots = beneficiaryQuizIds.length
+      ? await readInBatches(
+          beneficiaryQuizIds.map((quizId) => adminDb.collection("reward_payout_private").doc(quizId)),
+          (refs) => adminDb.getAll(...refs),
+          100,
+        )
+      : [];
+    const beneficiaryByQuizId = new Map(beneficiaryQuizIds.map((quizId, index) => [quizId, beneficiarySnapshots[index]]));
+    const rows = challengeDocs.map((doc, index) => {
+      const payoutSnapshot = payoutSnapshots[index]!;
+      const refundSnapshot = refundSnapshots[index]!;
+      const claimSnapshot = claimSnapshots[index]!;
+      const beneficiarySnapshot = beneficiaryByQuizId.get(doc.id);
       const quiz = doc.data();
       const candidates = [
         payoutSnapshot.exists ? { kind: "PAYOUT", data: payoutSnapshot.data()! } : null,
@@ -303,7 +329,7 @@ rewardGovernanceRouter.get("/admin/reward-obligations", async (req, res, next) =
           ? {
             kind: "PAYOUT",
             data: {
-              status: beneficiarySnapshot.data()?.verified === true ? "AWAITING_ADMIN_RELEASE" : "AWAITING_BENEFICIARY",
+              status: beneficiarySnapshot?.data()?.verified === true ? "AWAITING_ADMIN_RELEASE" : "AWAITING_BENEFICIARY",
               amountMinor: claimSnapshot.data()?.amountMinor,
               currency: claimSnapshot.data()?.currency,
               confirmedAtMs: claimSnapshot.data()?.confirmedAtMs,
@@ -324,7 +350,7 @@ rewardGovernanceRouter.get("/admin/reward-obligations", async (req, res, next) =
           attention: classification.attention, guidance: classification.guidance,
         };
       });
-    }))).flat().filter((row): row is NonNullable<typeof row> => row !== null);
+    }).flat().filter((row): row is NonNullable<typeof row> => row !== null);
     return res.json({
       rows, scanned: challenges.size,
       reconciliationCount: rows.filter((row) => row.attention === "RECONCILIATION_REQUIRED").length,

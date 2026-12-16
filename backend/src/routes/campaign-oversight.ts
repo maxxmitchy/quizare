@@ -3,6 +3,7 @@ import { FieldPath } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+import { readInBatches } from "../domain/firestore-queries.js";
 
 export const campaignOversightRouter = Router();
 campaignOversightRouter.use("/admin", requireAuth, requireVerifiedEmail);
@@ -28,7 +29,25 @@ campaignOversightRouter.get("/admin/campaign-oversight", async (req, res, next) 
     if (cursor) query = query.startAfter(cursor);
     const snapshot = await query.get();
 
-    const rows = await Promise.all(snapshot.docs.map(async (doc) => {
+    const rewardQuizIds = snapshot.docs
+      .filter((doc) => {
+        const quiz = doc.data();
+        const reward = quiz.rewardChallenge && typeof quiz.rewardChallenge === "object" ? quiz.rewardChallenge : null;
+        return clean(quiz.challengeType, 20) === "REWARD" || Boolean(reward);
+      })
+      .map((doc) => doc.id);
+    const fundingSnapshots = rewardQuizIds.length
+      ? await readInBatches(
+          rewardQuizIds.map((quizId) => adminDb.collection("reward_funding").doc(quizId)),
+          (refs) => adminDb.getAll(...refs),
+          100,
+        )
+      : [];
+    const fundingByQuizId = new Map<string, FirebaseFirestore.DocumentData | undefined>(
+      rewardQuizIds.map((quizId, index) => [quizId, fundingSnapshots[index]?.data()]),
+    );
+
+    const rows = snapshot.docs.map((doc) => {
       const quiz = doc.data();
       const quizId = doc.id;
       const status = clean(quiz.status, 48);
@@ -53,8 +72,7 @@ campaignOversightRouter.get("/admin/campaign-oversight", async (req, res, next) 
 
       let funding: FirebaseFirestore.DocumentData | undefined;
       if (clean(quiz.challengeType, 20) === "REWARD" || reward) {
-        const fundingSnapshot = await adminDb.collection("reward_funding").doc(quizId).get();
-        funding = fundingSnapshot.data();
+        funding = fundingByQuizId.get(quizId);
         if (!reward) {
           signals.push({ code: "REWARD_CONFIGURATION_MISSING", severity: "HIGH", explanation: "The challenge is marked as a Reward Challenge but its reward configuration is missing." });
         } else {
@@ -96,7 +114,7 @@ campaignOversightRouter.get("/admin/campaign-oversight", async (req, res, next) 
         fundingStatus: reward ? clean(reward.fundingStatus, 48) : "NOT_APPLICABLE",
         signalCount: signals.length, severity: severityRank, signals,
       };
-    }));
+    });
 
     const flagged = rows.filter((row) => row.signalCount > 0);
     return res.json({

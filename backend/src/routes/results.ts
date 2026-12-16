@@ -1372,16 +1372,17 @@ resultsRouter.post("/attempts/:attemptId/appeal", async (req, res, next) => {
     const fairPlayRef = adminDb.collection("fairplay_cases").doc(`fp_${attemptId}`);
     const profileRef = adminDb.collection("users").doc(uid);
     await adminDb.runTransaction(async (tx) => {
-      const quizId = String((await tx.get(resultRef)).data()?.quizId ?? "");
-      if (!quizId) {
+      const resultSnapshot = await tx.get(resultRef);
+      const quizId = String(resultSnapshot.data()?.quizId ?? "");
+      if (!resultSnapshot.exists || !quizId) {
         throw Object.assign(new Error("No appealable FairPlay review was found for this attempt."), { status: 404, code: "APPEAL_NOT_FOUND" });
       }
       const quizRef = adminDb.collection("quizzes").doc(quizId);
       const finalizationJobRef = adminDb.collection("result_finalization_jobs").doc(quizId);
-      const [resultSnapshot, fairPlaySnapshot, profileSnapshot, quizSnapshot, finalizationJob] = await Promise.all([
-        tx.get(resultRef), tx.get(fairPlayRef), tx.get(profileRef), tx.get(quizRef), tx.get(finalizationJobRef),
+      const [fairPlaySnapshot, profileSnapshot, quizSnapshot, finalizationJob] = await Promise.all([
+        tx.get(fairPlayRef), tx.get(profileRef), tx.get(quizRef), tx.get(finalizationJobRef),
       ]);
-      if (!resultSnapshot.exists || resultSnapshot.data()?.userId !== uid || !fairPlaySnapshot.exists
+      if (resultSnapshot.data()?.userId !== uid || !fairPlaySnapshot.exists
         || fairPlaySnapshot.data()?.attemptId !== attemptId
         || fairPlaySnapshot.data()?.quizId !== quizId
         || fairPlaySnapshot.data()?.userId !== uid) {
@@ -1507,17 +1508,23 @@ resultsRouter.get("/mine/verified", async (req, res, next) => {
 
     // Attach each participant's own published standing in this one response.
     // This replaces a client-side request fan-out of one leaderboard call per quiz.
-    const quizIds = [...new Set(results.map((item) => String(item.quizId ?? "")).filter(Boolean))];
     const entryRefs = results.map((item) =>
       adminDb.collection("leaderboards").doc(String(item.quizId)).collection("entries").doc(item.attemptId)
     );
-    const boardRefs = quizIds.map((quizId) => adminDb.collection("leaderboards").doc(quizId));
-    const relatedSnapshots = entryRefs.length || boardRefs.length
-      ? await adminDb.getAll(...entryRefs, ...boardRefs)
+    const entrySnapshots = entryRefs.length
+      ? await adminDb.getAll(...entryRefs)
       : [];
-    const entrySnapshots = relatedSnapshots.slice(0, entryRefs.length);
-    const boardSnapshots = relatedSnapshots.slice(entryRefs.length);
-    const boardByQuiz = new Map(quizIds.map((quizId, index) => [quizId, boardSnapshots[index]?.data()]));
+    // Only fetch legacy parent leaderboard docs for quizzes where no subcollection entry was found.
+    const missingQuizIds = [...new Set(
+      results
+        .filter((_item, index) => !entrySnapshots[index]?.exists)
+        .map((item) => String(item.quizId ?? ""))
+        .filter(Boolean),
+    )];
+    const boardSnapshots = missingQuizIds.length
+      ? await adminDb.getAll(...missingQuizIds.map((quizId) => adminDb.collection("leaderboards").doc(quizId)))
+      : [];
+    const boardByQuiz = new Map(missingQuizIds.map((quizId, index) => [quizId, boardSnapshots[index]?.data()]));
     const withStandings = results.map((item, index) => {
       const stored = entrySnapshots[index]?.exists ? entrySnapshots[index]!.data() : null;
       const legacy = boardByQuiz.get(String(item.quizId))?.entries;

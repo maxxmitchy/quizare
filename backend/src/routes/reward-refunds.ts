@@ -16,6 +16,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { TransactPaySandboxClient } from "../integrations/transactpay-sandbox-client.js";
 import { emitRewardReconciliationEvent } from "../observability/operational-events.js";
+import { readInBatches } from "../domain/firestore-queries.js";
 
 export const rewardRefundRouter = Router();
 rewardRefundRouter.use("/admin", requireAuth, requireVerifiedEmail);
@@ -63,6 +64,14 @@ rewardRefundRouter.post("/admin/reward-challenges/expire-sweep", async (req, res
     let waitingForScoring = 0;
     let protectedClaims = 0;
     for (const snapshot of challenges.docs) {
+      const preQuiz = snapshot.data();
+      const preReward = preQuiz.rewardChallenge ?? {};
+      if (preQuiz.status === "SUSPENDED"
+        || !["LIVE", "WINNER_PENDING_VERIFICATION"].includes(String(preReward.status))
+        || !Number.isSafeInteger(preReward.endsAtMs) || preReward.endsAtMs < 1 || nowMs <= preReward.endsAtMs
+        || preReward.fundingStatus !== "VERIFIED") {
+        continue;
+      }
       const ref = quizRef(snapshot.id);
       const result = await adminDb.runTransaction(async (tx) => {
         const [freshQuiz, claimSnapshot, fundingSnapshot, candidateSnapshot] = await Promise.all([
@@ -148,10 +157,19 @@ rewardRefundRouter.get("/admin/reward-refunds", async (req, res, next) => {
       .orderBy(FieldPath.documentId()).limit(pageSize);
     if (cursor) challengeQuery = challengeQuery.startAfter(cursor);
     const challenges = await challengeQuery.get();
-    const rows = await Promise.all(challenges.docs.map(async (snapshot) => {
-      const [claimSnapshot, fundingSnapshot, refundSnapshot] = await Promise.all([
-        claimRef(snapshot.id).get(), fundingRef(snapshot.id).get(), refundRef(snapshot.id).get(),
-      ]);
+    const challengeDocs = challenges.docs;
+    const [claimSnapshots, fundingSnapshots, refundSnapshots] = challengeDocs.length
+      ? await Promise.all([
+          readInBatches(challengeDocs.map((snapshot) => claimRef(snapshot.id)), (refs) => adminDb.getAll(...refs), 100),
+          readInBatches(challengeDocs.map((snapshot) => fundingRef(snapshot.id)), (refs) => adminDb.getAll(...refs), 100),
+          readInBatches(challengeDocs.map((snapshot) => refundRef(snapshot.id)), (refs) => adminDb.getAll(...refs), 100),
+        ])
+      : [[], [], []];
+    const nowMs = Date.now();
+    const rows = challengeDocs.map((snapshot, index) => {
+      const claimSnapshot = claimSnapshots[index]!;
+      const fundingSnapshot = fundingSnapshots[index]!;
+      const refundSnapshot = refundSnapshots[index]!;
       const quiz = snapshot.data();
       const funding = fundingSnapshot.data();
       const refund = refundSnapshot.data();
@@ -170,7 +188,7 @@ rewardRefundRouter.get("/admin/reward-refunds", async (req, res, next) => {
         && Number(quiz.rewardChallenge?.acceptedSubmissionCount) === Number(quiz.rewardChallenge?.scoredSubmissionCount)
         && Number.isSafeInteger(Number(quiz.rewardChallenge?.endsAtMs ?? 0))
         && Number(quiz.rewardChallenge?.endsAtMs ?? 0) > 0
-        && Date.now() > Number(quiz.rewardChallenge?.endsAtMs ?? Number.MAX_SAFE_INTEGER);
+        && nowMs > Number(quiz.rewardChallenge?.endsAtMs ?? Number.MAX_SAFE_INTEGER);
       if (!eligible && !refund) return null;
       return {
         quizId: snapshot.id, title: clean(quiz.title, 140) || "Reward Challenge",
@@ -189,7 +207,7 @@ rewardRefundRouter.get("/admin/reward-refunds", async (req, res, next) => {
           confirmedBy: clean(refund.confirmedBy, 128) || null,
         } : null,
       };
-    }));
+    });
     return res.json({ refunds: rows.filter((item): item is NonNullable<typeof item> => item !== null),
       nextCursor: challenges.size === pageSize ? challenges.docs[challenges.docs.length - 1]?.id ?? null : null });
   } catch (error) { next(error); }

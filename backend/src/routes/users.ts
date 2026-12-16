@@ -3,22 +3,7 @@ import { FieldPath } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminAuth, adminDb } from "../firebase.js";
-
-async function mapWithConcurrency<T, R>(items: readonly T[], concurrency: number, mapper: (item: T, index: number) => Promise<R>): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let nextIndex = 0;
-  const workerCount = Math.min(items.length, Math.max(1, Math.floor(concurrency)));
-  await Promise.all(Array.from({ length: workerCount }, async () => {
-    while (true) {
-      const index = nextIndex++;
-      if (index >= items.length) return;
-      results[index] = await mapper(items[index]!, index);
-    }
-  }));
-  return results;
-}
-
-
+import { readInBatches } from "../domain/firestore-queries.js";
 
 export const usersRouter = Router();
 usersRouter.use(requireAuth, requireVerifiedEmail);
@@ -57,18 +42,27 @@ usersRouter.get("/eligible", async (req, res, next) => {
         hasMore = false;
         break;
       }
-      const candidates = await mapWithConcurrency(assignments.docs, 8, async (assignment) => {
+      const candidateIds = assignments.docs
+        .map((assignment) => assignment.id)
+        .filter((candidateId) => candidateId !== uid);
+      const [profileSnapshots, authResult] = candidateIds.length
+        ? await Promise.all([
+            readInBatches(
+              candidateIds.map((candidateId) => adminDb.collection("users").doc(candidateId)),
+              (refs) => adminDb.getAll(...refs),
+              100,
+            ),
+            adminAuth.getUsers(candidateIds.map((candidateId) => ({ uid: candidateId }))),
+          ])
+        : [[], { users: [] }];
+      const profilesById = new Map(profileSnapshots.map((snapshot) => [snapshot.id, snapshot]));
+      const accountsById = new Map(authResult.users.map((account) => [account.uid, account]));
+      const candidates = assignments.docs.map((assignment) => {
         const candidateId = assignment.id;
         if (candidateId === uid) return null;
-        const [profile, account] = await Promise.all([
-          adminDb.collection("users").doc(candidateId).get(),
-          adminAuth.getUser(candidateId).catch((error: unknown) => {
-            if (typeof error === "object" && error !== null && "code" in error
-              && error.code === "auth/user-not-found") return null;
-            throw error;
-          }),
-        ]);
-        if (!profile.exists || !account || account.disabled || !account.emailVerified
+        const profile = profilesById.get(candidateId);
+        const account = accountsById.get(candidateId) ?? null;
+        if (!profile?.exists || !account || account.disabled || !account.emailVerified
           || profile.data()?.suspended === true
           || !Array.isArray(account.customClaims?.roles)
           || !account.customClaims.roles.includes("REVIEWER")) return null;

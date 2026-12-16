@@ -122,7 +122,10 @@ export class QuestionTaxonomyStore {
   }
 
   async listNodes(options: { includeInactive?: boolean } = {}): Promise<QuestionTaxonomyNode[]> {
-    const snapshot = await this.db.collection("question_taxonomy").get();
+    const baseQuery: FirebaseFirestore.Query = options.includeInactive === true
+      ? this.db.collection("question_taxonomy").limit(1000)
+      : this.db.collection("question_taxonomy").where("active", "==", true).limit(500);
+    const snapshot = await baseQuery.get();
     const nodes = snapshot.docs.map((document) => {
       const node = document.data();
       assertNode(node);

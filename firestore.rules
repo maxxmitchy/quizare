@@ -222,7 +222,8 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if isValidId(userId) && isSignedIn();
+      // Member profiles can carry private contact fields (e.g. phoneNumber); restrict direct reads to owner/admin.
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
       // Public profiles are provisioned and updated through the trusted API only.
       // This prevents browser clients from racing username uniqueness or altering counters.
@@ -233,12 +234,14 @@ service cloud.firestore {
         allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
         allow list: if isOwner(userId) || isAdmin();
         allow create: if isValidId(userId) && isValidId(docId)
+          && isVerifiedUser()
           && isOwner(userId)
           && isValidUserPrivate(incoming())
           && incoming().uid == request.auth.uid
           && incoming().createdAt == request.time
           && incoming().updatedAt == request.time;
         allow update: if isValidId(userId) && isValidId(docId)
+          && isVerifiedUser()
           && isValidUserPrivate(incoming())
           && (isOwner(userId) || isAdmin())
           && incoming().uid == existing().uid
@@ -338,21 +341,8 @@ service cloud.firestore {
     match /transactions/{txId} {
       allow get: if isValidId(txId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow create: if isValidId(txId)
-        && isVerifiedUser()
-        && isValidTransaction(incoming())
-        && incoming().id == txId
-        && incoming().userId == request.auth.uid
-        && incoming().status in ['INITIATED', 'PENDING_VERIFICATION']
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && isRegistrationOpen(incoming().quizId)
-        && get(/databases/$(database)/documents/quizzes/$(incoming().quizId)).data.entryFeeMinor > 0
-        && incoming().amountMinor == get(/databases/$(database)/documents/quizzes/$(incoming().quizId)).data.entryFeeMinor
-        && incoming().currency == get(/databases/$(database)/documents/quizzes/$(incoming().quizId)).data.currency
-        && incoming().idempotencyKey == (('reg_' + incoming().quizId) + ('_' + request.auth.uid));
-      // Payment verification and transaction state changes are backend-only.
-      allow update, delete: if false;
+      // Payment initiation, verification and transaction state changes are backend-only.
+      allow create, update, delete: if false;
     }
 
     match /quiz_attempts/{attemptId} {
@@ -401,8 +391,12 @@ service cloud.firestore {
     }
 
     match /prize_pools/{quizId} {
-      allow get: if isValidId(quizId);
-      allow list: if resource.data.grossPoolMinor >= 0;
+      allow get: if isValidId(quizId) && isSignedIn() && (
+        (exists(/databases/$(database)/documents/quizzes/$(quizId))
+          && get(/databases/$(database)/documents/quizzes/$(quizId)).data.visibility == 'PUBLIC') ||
+        isAdmin()
+      );
+      allow list: if isAdmin();
       allow create, update, delete: if isAdmin();
     }
 
@@ -474,7 +468,7 @@ service cloud.firestore {
     }
 
     match /achievements/{achievementId} {
-      allow get: if isValidId(achievementId) && isSignedIn();
+      allow get: if isValidId(achievementId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create, update, delete: if isAdmin();
     }
@@ -484,14 +478,14 @@ service cloud.firestore {
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isAdmin() && isValidNotification(incoming());
       allow update: if isValidId(notificationId)
-        && isSignedIn()
+        && isVerifiedUser()
         && isValidNotification(incoming())
         && existing().userId == request.auth.uid
         && incoming().userId == existing().userId
         && incoming().id == existing().id
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
-      allow delete: if isValidId(notificationId) && (existing().userId == request.auth.uid || isAdmin());
+      allow delete: if isValidId(notificationId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
     }
 
     // Reward funding attempts, idempotency records and provider references are backend-only.
@@ -537,6 +531,113 @@ service cloud.firestore {
       allow list: if isAdmin();
       // Audit events are written only by trusted backend services.
       allow create, update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Explicit Server-Only Collections (Defense-in-Depth over Default Deny)
+    // -------------------------------------------------------------------------
+    match /account_security_operations/{operationId} {
+      allow read, write: if false;
+    }
+
+    match /account_security_states/{userId} {
+      allow read, write: if false;
+    }
+
+    match /assessment_periods/{periodId} {
+      allow read, write: if false;
+    }
+
+    match /category_proposals/{proposalId} {
+      allow read, write: if false;
+    }
+
+    match /fairplay_cases/{caseId} {
+      allow read, write: if false;
+    }
+
+    match /learn_asset_uploads/{uploadId} {
+      allow read, write: if false;
+    }
+
+    match /learn_assets/{assetId} {
+      allow read, write: if false;
+    }
+
+    match /learn_content_progress/{progressId} {
+      allow read, write: if false;
+    }
+
+    match /learn_courses/{courseId} {
+      allow read, write: if false;
+
+      match /{nestedCollection}/{nestedDocument} {
+        allow read, write: if false;
+      }
+    }
+
+    match /learn_lessons/{lessonId} {
+      allow read, write: if false;
+
+      match /{nestedCollection}/{nestedDocument} {
+        allow read, write: if false;
+      }
+    }
+
+    match /progression_accounts/{userId} {
+      allow read, write: if false;
+    }
+
+    match /progression_config/{configId} {
+      allow read, write: if false;
+    }
+
+    match /progression_daily_totals/{totalId} {
+      allow read, write: if false;
+    }
+
+    match /progression_jobs/{quizId} {
+      allow read, write: if false;
+    }
+
+    match /progression_ledger/{entryId} {
+      allow read, write: if false;
+    }
+
+    match /progression_milestones/{milestoneId} {
+      allow read, write: if false;
+    }
+
+    match /progression_processed_events/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /progression_rulesets/{rulesetId} {
+      allow read, write: if false;
+    }
+
+    match /reward_challenge_claims/{quizId} {
+      allow read, write: if false;
+
+      match /{nestedCollection}/{nestedDocument} {
+        allow read, write: if false;
+      }
+    }
+
+    match /role_assignments/{userId} {
+      allow read, write: if false;
+    }
+
+    match /upshift_learning_feedback/{feedbackId} {
+      allow read, write: if false;
+    }
+
+    match /upshift_learning_progress/{progressId} {
+      allow read, write: if false;
+    }
+
+    match /user_handles/{handle} {
+      allow read, write: if false;
     }
   }
 }

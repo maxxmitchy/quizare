@@ -62,12 +62,14 @@ test('Production quiz governance is server-only: clients cannot write quizzes, q
 });
 
 
-test('Public member profiles are read-only to browser clients and managed through the trusted API', () => {
+test('Member profiles are owner/admin-readable only and managed through the trusted API', () => {
   const rules = fs.readFileSync(rulesPath, 'utf8');
   const usersBlock = rules.match(/match \/users\/\{userId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
-  assert.match(usersBlock, /allow get: if isValidId\(userId\) && isSignedIn\(\);/);
+  assert.match(usersBlock, /allow get: if isValidId\(userId\) && \(isOwner\(userId\) \|\| isAdmin\(\)\);/);
   assert.match(usersBlock, /allow create, update: if false;/);
   assert.match(usersBlock, /allow delete: if isValidId\(userId\) && isAdmin\(\);/);
+  assert.match(usersBlock, /allow create: if isValidId\(userId\) && isValidId\(docId\)\s+&& isVerifiedUser\(\)/);
+  assert.match(usersBlock, /allow update: if isValidId\(userId\) && isValidId\(docId\)\s+&& isVerifiedUser\(\)/);
 });
 
 
@@ -119,9 +121,15 @@ test('Trusted result lifecycle composite queries have declared Firestore indexes
     );
   assert.equal(hasIndex('quiz_attempts', ['quizId', 'status']), true);
   assert.equal(hasIndex('transactions', ['quizId', 'status']), true);
+  assert.equal(hasIndex('audit_logs', ['actorId', 'createdAt', '__name__']), true);
   assert.equal(hasIndex('quiz_results', ['userId', 'completedAtMs']), true);
   assert.equal(hasIndex('quiz_results', ['userId', 'completionStatus', 'finalized', 'completedAtMs']), true);
   assert.equal(hasIndex('progression_ledger', ['uid', 'createdAt']), true);
+  assert.equal(hasIndex('learn_practice_sessions', ['uid', 'createdAtMs', '__name__']), true);
+  assert.equal(hasIndex('learn_practice_mistakes', ['uid', 'status', 'createdAtMs', '__name__']), true);
+  assert.equal(hasIndex('question_bank', ['status', 'updatedAt', '__name__']), true);
+  assert.equal(hasIndex('question_bank', ['createdBy', 'updatedAt', '__name__']), true);
+  assert.equal(hasIndex('question_bank', ['status', 'categoryId', 'updatedAt', '__name__']), true);
 });
 
 
@@ -176,4 +184,56 @@ test('Dispute cases and immutable decision history are backend-only', () => {
   const disputeBlock = rules.match(/match \/reward_disputes\/\{disputeId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
   assert.match(disputeBlock, /allow read, write: if false;/);
   assert.match(disputeBlock, /match \/decisions\/\{decisionId\} \{\s*allow read, write: if false;/);
+});
+
+test('Transactions are backend-only, achievements are owner-scoped, prize pools require sign-in, and notifications require verified users for mutations', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  const txBlock = rules.match(/match \/transactions\/\{txId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  assert.match(txBlock, /allow create, update, delete: if false;/);
+
+  const achievementsBlock = rules.match(/match \/achievements\/\{achievementId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  assert.match(achievementsBlock, /allow get: if isValidId\(achievementId\) && isSignedIn\(\) && \(existing\(\)\.userId == request\.auth\.uid \|\| isAdmin\(\)\);/);
+
+  const prizePoolBlock = rules.match(/match \/prize_pools\/\{quizId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  assert.match(prizePoolBlock, /allow get: if isValidId\(quizId\) && isSignedIn\(\)/);
+  assert.match(prizePoolBlock, /allow list: if isAdmin\(\);/);
+
+  const notificationsBlock = rules.match(/match \/notifications\/\{notificationId\} \{[\s\S]*?\n    \}/)?.[0] ?? '';
+  assert.match(notificationsBlock, /allow update: if isValidId\(notificationId\)\s+&& isVerifiedUser\(\)/);
+  assert.match(notificationsBlock, /allow delete: if isValidId\(notificationId\) && isVerifiedUser\(\) && \(existing\(\)\.userId == request\.auth\.uid \|\| isAdmin\(\)\);/);
+});
+
+test('Active backend-only collections explicitly deny direct browser access', () => {
+  const rules = fs.readFileSync(rulesPath, 'utf8');
+  for (const collection of [
+    'account_security_operations',
+    'account_security_states',
+    'assessment_periods',
+    'category_proposals',
+    'fairplay_cases',
+    'learn_asset_uploads',
+    'learn_assets',
+    'learn_content_progress',
+    'learn_courses',
+    'learn_lessons',
+    'progression_accounts',
+    'progression_config',
+    'progression_daily_totals',
+    'progression_jobs',
+    'progression_ledger',
+    'progression_milestones',
+    'progression_processed_events',
+    'progression_rulesets',
+    'reward_challenge_claims',
+    'role_assignments',
+    'upshift_learning_feedback',
+    'upshift_learning_progress',
+    'user_handles',
+  ]) {
+    const start = rules.indexOf('match /' + collection + '/');
+    assert.notEqual(start, -1, `Expected explicit rule block for ${collection}`);
+    const next = rules.indexOf('\n    match /', start + 1);
+    const block = rules.slice(start, next === -1 ? rules.length : next);
+    assert.match(block, /allow read, write: if false;/);
+  }
 });

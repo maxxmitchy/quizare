@@ -363,25 +363,39 @@ quizzesRouter.get("/mine", asyncRoute(async (req, res) => {
   const questionsByQuiz: Record<string, unknown[]> = {};
   const answerKeysByQuiz: Record<string, unknown[]> = {};
   const inviteCodesByQuiz: Record<string, string> = {};
-  await mapWithConcurrency(Array.from(unique.values()), 6, async (item) => {
-    const data = item.data();
-    const creatorNeedsDraft = data.creatorId === user.uid && ["DRAFT", "CHANGES_REQUESTED"].includes(data.status);
-    const reviewerNeedsReview = data.reviewerId === user.uid && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(data.status);
-    const adminNeedsReview = user.isAdmin && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(data.status);
-    if (creatorNeedsDraft || reviewerNeedsReview || adminNeedsReview) {
-      const [questions, keys] = await Promise.all([
-        item.ref.collection("questions").orderBy("orderIndex").get(),
-        item.ref.collection("answer_keys").get(),
-      ]);
-      const currentQuestionIds = activeQuestionDocumentIds(data);
-      questionsByQuiz[item.id] = questions.docs.filter((doc) => !currentQuestionIds || currentQuestionIds.has(doc.id)).map((doc) => doc.data());
-      answerKeysByQuiz[item.id] = keys.docs.filter((doc) => !currentQuestionIds || currentQuestionIds.has(doc.id)).map((doc) => doc.data());
+  const uniqueDocs = Array.from(unique.values());
+  const privateInviteQuizIds = uniqueDocs
+    .filter((item) => item.data().creatorId === user.uid && item.data().visibility === "PRIVATE")
+    .map((item) => item.id);
+  const [, invitationSnapshots] = await Promise.all([
+    mapWithConcurrency(uniqueDocs, 6, async (item) => {
+      const data = item.data();
+      const creatorNeedsDraft = data.creatorId === user.uid && ["DRAFT", "CHANGES_REQUESTED"].includes(data.status);
+      const reviewerNeedsReview = data.reviewerId === user.uid && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(data.status);
+      const adminNeedsReview = user.isAdmin && ["SUBMITTED_FOR_REVIEW", "REVIEW_IN_PROGRESS"].includes(data.status);
+      if (creatorNeedsDraft || reviewerNeedsReview || adminNeedsReview) {
+        const [questions, keys] = await Promise.all([
+          item.ref.collection("questions").orderBy("orderIndex").get(),
+          item.ref.collection("answer_keys").get(),
+        ]);
+        const currentQuestionIds = activeQuestionDocumentIds(data);
+        questionsByQuiz[item.id] = questions.docs.filter((doc) => !currentQuestionIds || currentQuestionIds.has(doc.id)).map((doc) => doc.data());
+        answerKeysByQuiz[item.id] = keys.docs.filter((doc) => !currentQuestionIds || currentQuestionIds.has(doc.id)).map((doc) => doc.data());
+      }
+      return item.id;
+    }),
+    privateInviteQuizIds.length
+      ? readInBatches(
+          privateInviteQuizIds.map((quizId) => adminDb.collection("quiz_invitations").doc(quizId)),
+          (refs) => adminDb.getAll(...refs),
+          100,
+        )
+      : Promise.resolve([]),
+  ]);
+  invitationSnapshots.forEach((invitation, index) => {
+    if (invitation.exists && typeof invitation.data()?.inviteCode === "string") {
+      inviteCodesByQuiz[privateInviteQuizIds[index]!] = invitation.data()!.inviteCode as string;
     }
-    if (data.creatorId === user.uid && data.visibility === "PRIVATE") {
-      const invitation = await adminDb.collection("quiz_invitations").doc(item.id).get();
-      if (invitation.exists && typeof invitation.data()?.inviteCode === "string") inviteCodesByQuiz[item.id] = invitation.data()!.inviteCode as string;
-    }
-    return item.id;
   });
 
   const nextState: QuizWorkspaceCursor = {

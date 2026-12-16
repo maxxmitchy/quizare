@@ -227,8 +227,45 @@ learnContentRouter.get("/content", async (req, res, next) => {
     return next(error);
   }
 });
-learnContentRouter.post("/courses", async (req, res, next) => { try { const data = parseCourse(req.body); if (!data) return fail(res, 400, "INVALID_LEARN_COURSE", "Complete course details and add at least one module with lessons."); const now = Date.now(), id = makeId(data.title), course = { ...data, id, status: "DRAFT", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: req.firebaseUser!.uid, updatedBy: req.firebaseUser!.uid, publishedAtMs: null }; const ref = adminDb.collection("learn_courses").doc(id); await ref.create(course); await ref.collection("versions").doc("1").create({ ...course, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_COURSE_CREATED", id, "Created draft course " + course.title + "."); return res.status(201).json({ course }); } catch (e) { return next(e); } });
-learnContentRouter.post("/lessons", async (req, res, next) => { try { const data = parseLesson(req.body); if (!data) return fail(res, 400, "INVALID_LEARN_LESSON", "Add a title, summary, objective, slides and exercise."); if (!(await verifyRegisteredSlideAssets(data.slides))) return fail(res, 422, "INVALID_LEARN_ASSET", "One or more slide images are not registered Learn assets."); const now = Date.now(), id = makeId(data.title), lesson = { ...data, id, status: "DRAFT", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: req.firebaseUser!.uid, updatedBy: req.firebaseUser!.uid, publishedAtMs: null }; const ref = adminDb.collection("learn_lessons").doc(id); await ref.create(lesson); await ref.collection("versions").doc("1").create({ ...lesson, savedAt: FieldValue.serverTimestamp() }); await audit(req.firebaseUser!, "LEARN_LESSON_CREATED", id, "Created draft lesson " + lesson.title + "."); return res.status(201).json({ lesson }); } catch (e) { return next(e); } });
+learnContentRouter.post("/courses", async (req, res, next) => {
+  try {
+    const data = parseCourse(req.body);
+    if (!data) return fail(res, 400, "INVALID_LEARN_COURSE", "Complete course details and add at least one module with lessons.");
+    const now = Date.now(), id = makeId(data.title), course = { ...data, id, status: "DRAFT", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: req.firebaseUser!.uid, updatedBy: req.firebaseUser!.uid, publishedAtMs: null };
+    const ref = adminDb.collection("learn_courses").doc(id);
+    const batch = adminDb.batch();
+    batch.create(ref, course);
+    batch.create(ref.collection("versions").doc("1"), { ...course, savedAt: FieldValue.serverTimestamp() });
+    batch.create(adminDb.collection("audit_logs").doc(), {
+      actorId: req.firebaseUser!.uid,
+      actorName: clean(req.firebaseUser!.name || req.firebaseUser!.email?.split("@")[0], 80) || "QUIZARE administrator",
+      action: "LEARN_COURSE_CREATED", targetId: id, summary: "Created draft course " + course.title + ".",
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+    return res.status(201).json({ course });
+  } catch (e) { return next(e); }
+});
+learnContentRouter.post("/lessons", async (req, res, next) => {
+  try {
+    const data = parseLesson(req.body);
+    if (!data) return fail(res, 400, "INVALID_LEARN_LESSON", "Add a title, summary, objective, slides and exercise.");
+    if (!(await verifyRegisteredSlideAssets(data.slides))) return fail(res, 422, "INVALID_LEARN_ASSET", "One or more slide images are not registered Learn assets.");
+    const now = Date.now(), id = makeId(data.title), lesson = { ...data, id, status: "DRAFT", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: req.firebaseUser!.uid, updatedBy: req.firebaseUser!.uid, publishedAtMs: null };
+    const ref = adminDb.collection("learn_lessons").doc(id);
+    const batch = adminDb.batch();
+    batch.create(ref, lesson);
+    batch.create(ref.collection("versions").doc("1"), { ...lesson, savedAt: FieldValue.serverTimestamp() });
+    batch.create(adminDb.collection("audit_logs").doc(), {
+      actorId: req.firebaseUser!.uid,
+      actorName: clean(req.firebaseUser!.name || req.firebaseUser!.email?.split("@")[0], 80) || "QUIZARE administrator",
+      action: "LEARN_LESSON_CREATED", targetId: id, summary: "Created draft lesson " + lesson.title + ".",
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
+    return res.status(201).json({ lesson });
+  } catch (e) { return next(e); }
+});
 async function updateDraft(req: import("express").Request, res: import("express").Response, kind: "courses" | "lessons") {
   const data = kind === "courses" ? parseCourse(req.body) : parseLesson(req.body), id = clean(req.params.id, 128), expected = req.body?.expectedVersion;
   if (!data || !Number.isSafeInteger(expected)) return fail(res, 400, "INVALID_LEARN_CONTENT", "Provide valid content and expectedVersion.");
@@ -315,25 +352,35 @@ learnContentRouter.post("/import-legacy", async (req, res, next) => {
   try {
     const now = Date.now(), batch = adminDb.batch();
     let importedLessons = 0, importedCourses = 0;
-    const lessonSnapshots = await Promise.all(UPSHIFT_LESSONS.map((lesson) => adminDb.collection("learn_lessons").doc(lesson.id).get()));
+    const lessonRefs = UPSHIFT_LESSONS.map((lesson) => adminDb.collection("learn_lessons").doc(lesson.id));
+    const courseRefs = UPSHIFT_COURSES.map((course) => adminDb.collection("learn_courses").doc(course.id));
+    const [lessonSnapshots, courseSnapshots] = await Promise.all([
+      lessonRefs.length ? adminDb.getAll(...lessonRefs) : Promise.resolve([]),
+      courseRefs.length ? adminDb.getAll(...courseRefs) : Promise.resolve([]),
+    ]);
     for (let i = 0; i < UPSHIFT_LESSONS.length; i += 1) {
       const source = UPSHIFT_LESSONS[i]!, snapshot = lessonSnapshots[i]!;
       if (snapshot.exists) continue;
       const slides = source.sections.map((section, index) => ({ id: source.id + "-slide-" + (index + 1), heading: section.heading, body: section.body, takeaways: [...section.takeaways], images: (section.images ?? []).map((image) => ({ ...image })), links: [] }));
       const lesson = { id: source.id, title: source.title, summary: source.summary, objective: source.objective, estimatedMinutes: source.estimatedMinutes, slides, exercise: { ...source.exercise }, sources: source.sources ?? [], status: "PUBLISHED", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: "system:legacy-import", updatedBy: req.firebaseUser!.uid, publishedAtMs: now };
-      const ref = adminDb.collection("learn_lessons").doc(source.id);
+      const ref = lessonRefs[i]!;
       batch.create(ref, lesson); batch.create(ref.collection("versions").doc("1"), { ...lesson, savedAt: FieldValue.serverTimestamp() }); importedLessons += 1;
     }
-    const courseSnapshots = await Promise.all(UPSHIFT_COURSES.map((course) => adminDb.collection("learn_courses").doc(course.id).get()));
     for (let i = 0; i < UPSHIFT_COURSES.length; i += 1) {
       const source = UPSHIFT_COURSES[i]!, snapshot = courseSnapshots[i]!;
       if (snapshot.exists) continue;
       const course = { ...source, status: "PUBLISHED", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: "system:legacy-import", updatedBy: req.firebaseUser!.uid, publishedAtMs: now };
-      const ref = adminDb.collection("learn_courses").doc(source.id);
+      const ref = courseRefs[i]!;
       batch.create(ref, course); batch.create(ref.collection("versions").doc("1"), { ...course, savedAt: FieldValue.serverTimestamp() }); importedCourses += 1;
     }
+    batch.create(adminDb.collection("audit_logs").doc(), {
+      actorId: req.firebaseUser!.uid,
+      actorName: clean(req.firebaseUser!.name || req.firebaseUser!.email?.split("@")[0], 80) || "QUIZARE administrator",
+      action: "LEARN_LEGACY_CONTENT_IMPORTED", targetId: "legacy-library",
+      summary: "Imported " + importedCourses + " courses and " + importedLessons + " lessons into Firestore.",
+      createdAt: FieldValue.serverTimestamp(),
+    });
     await batch.commit();
-    await audit(req.firebaseUser!, "LEARN_LEGACY_CONTENT_IMPORTED", "legacy-library", "Imported " + importedCourses + " courses and " + importedLessons + " lessons into Firestore.");
     return res.json({ importedCourses, importedLessons, message: "Existing Learn library imported into Firestore. Existing content IDs are preserved." });
   } catch (error) { return next(error); }
 });
@@ -348,8 +395,17 @@ learnContentRouter.post("/:kind/:id/duplicate", async (req, res, next) => {
     const old = snapshot.data()!, now = Date.now(), id = makeId(clean(old.title, 150) + " draft");
     const copy = { ...old, id, title: clean(old.title, 145) + " (draft copy)", status: "DRAFT", version: 1, createdAtMs: now, updatedAtMs: now, createdBy: req.firebaseUser!.uid, updatedBy: req.firebaseUser!.uid, publishedAtMs: null };
     const ref = adminDb.collection(collection).doc(id);
-    await ref.create(copy); await ref.collection("versions").doc("1").create({ ...copy, savedAt: FieldValue.serverTimestamp() });
-    await audit(req.firebaseUser!, kind === "courses" ? "LEARN_COURSE_DUPLICATED" : "LEARN_LESSON_DUPLICATED", id, "Created a draft copy of " + clean(old.title, 160) + ".");
+    const batch = adminDb.batch();
+    batch.create(ref, copy);
+    batch.create(ref.collection("versions").doc("1"), { ...copy, savedAt: FieldValue.serverTimestamp() });
+    batch.create(adminDb.collection("audit_logs").doc(), {
+      actorId: req.firebaseUser!.uid,
+      actorName: clean(req.firebaseUser!.name || req.firebaseUser!.email?.split("@")[0], 80) || "QUIZARE administrator",
+      action: kind === "courses" ? "LEARN_COURSE_DUPLICATED" : "LEARN_LESSON_DUPLICATED",
+      targetId: id, summary: "Created a draft copy of " + clean(old.title, 160) + ".",
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    await batch.commit();
     return res.status(201).json(kind === "courses" ? { course: copy } : { lesson: copy });
   } catch (error) { return next(error); }
 });

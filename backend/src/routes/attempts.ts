@@ -302,26 +302,6 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       return fail(res, 409, "COMPETITION_NOT_LIVE", "This competition is not live yet.");
     }
 
-    const questionSnapshot = await quizRef.collection("questions").orderBy("orderIndex").get();
-    const activeQuestionIds = Array.isArray(quiz.questionDocumentIds)
-      ? new Set(quiz.questionDocumentIds.filter((id: unknown): id is string => typeof id === "string"))
-      : null;
-    const activeQuestionDocs = questionSnapshot.docs.filter((item) => !activeQuestionIds || activeQuestionIds.has(item.id));
-    const questions = activeQuestionDocs.map((item) => item.id);
-    if (questions.length !== Number(quiz.questionCount)) {
-      return fail(res, 409, "QUESTION_SET_UNAVAILABLE", "The approved question set is incomplete. Contact the competition host.");
-    }
-    const quizDurationSeconds = calculateQuizDurationSeconds(activeQuestionDocs.map((item) => item.data().timerSeconds), quiz.questionTimerSeconds);
-    const scheduledQuizEndsAtMs = Number(quiz.startTimeMs) + quizDurationSeconds * 1000;
-    if (Number(quiz.durationSeconds) !== quizDurationSeconds || Number(quiz.endTimeMs) !== scheduledQuizEndsAtMs) {
-      await quizRef.update({
-        durationSeconds: quizDurationSeconds,
-        endTimeMs: scheduledQuizEndsAtMs,
-        updatedAt: FieldValue.serverTimestamp(),
-        updatedAtMs: Date.now(),
-      });
-    }
-
     const existingAttempt = await attemptRef.get();
     if (existingAttempt.exists) {
       const data = existingAttempt.data()!;
@@ -332,13 +312,39 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
         return res.json({ attemptId, status: "EXPIRED", currentQuestionIndex: data.currentQuestionIndex, questionCount: data.questionOrder?.length ?? 0, isAdminPreview: data.isAdminPreview === true, quizEndsAtMs: data.quizEndsAtMs, serverNowMs: Date.now() });
       }
       if (data.status !== "IN_PROGRESS") return fail(res, 409, "ATTEMPT_CLOSED", "This competition attempt is already closed.");
-      const quizEndsAtMs = Number(data.quizEndsAtMs ?? (
-        isAdminPreview ? Number(data.startedAtMs ?? Date.now()) + quizDurationSeconds * 1000
-          : scheduledQuizEndsAtMs
-      ));
-      if (!Number.isFinite(data.quizEndsAtMs)) {
-        await attemptRef.update({ quizDurationSeconds, quizEndsAtMs, updatedAt: FieldValue.serverTimestamp() });
+
+      const hasValidTiming = Number.isFinite(data.quizEndsAtMs) && Number.isFinite(data.quizDurationSeconds);
+      let quizDurationSeconds = Number(data.quizDurationSeconds);
+      let quizEndsAtMs = Number(data.quizEndsAtMs);
+
+      if (!hasValidTiming) {
+        const questionSnapshot = await quizRef.collection("questions").orderBy("orderIndex").get();
+        const activeQuestionIds = Array.isArray(quiz.questionDocumentIds)
+          ? new Set(quiz.questionDocumentIds.filter((id: unknown): id is string => typeof id === "string"))
+          : null;
+        const activeQuestionDocs = questionSnapshot.docs.filter((item) => !activeQuestionIds || activeQuestionIds.has(item.id));
+        if (activeQuestionDocs.length !== Number(quiz.questionCount)) {
+          return fail(res, 409, "QUESTION_SET_UNAVAILABLE", "The approved question set is incomplete. Contact the competition host.");
+        }
+        quizDurationSeconds = calculateQuizDurationSeconds(activeQuestionDocs.map((item) => item.data().timerSeconds), quiz.questionTimerSeconds);
+        const scheduledQuizEndsAtMs = Number(quiz.startTimeMs) + quizDurationSeconds * 1000;
+        if (Number(quiz.durationSeconds) !== quizDurationSeconds || Number(quiz.endTimeMs) !== scheduledQuizEndsAtMs) {
+          await quizRef.update({
+            durationSeconds: quizDurationSeconds,
+            endTimeMs: scheduledQuizEndsAtMs,
+            updatedAt: FieldValue.serverTimestamp(),
+            updatedAtMs: Date.now(),
+          });
+        }
+        quizEndsAtMs = Number(data.quizEndsAtMs ?? (
+          isAdminPreview ? Number(data.startedAtMs ?? Date.now()) + quizDurationSeconds * 1000
+            : scheduledQuizEndsAtMs
+        ));
+        if (!Number.isFinite(data.quizEndsAtMs) || !Number.isFinite(data.quizDurationSeconds)) {
+          await attemptRef.update({ quizDurationSeconds, quizEndsAtMs, updatedAt: FieldValue.serverTimestamp() });
+        }
       }
+
       if (Date.now() >= quizEndsAtMs) {
         await adminDb.runTransaction(async (tx) => {
           const [current, currentQuiz] = await Promise.all([tx.get(attemptRef), tx.get(quizRef)]);
@@ -361,6 +367,26 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
         questionCount: data.questionOrder?.length ?? 0, resumed: true,
         isAdminPreview: data.isAdminPreview === true, quizDurationSeconds, quizEndsAtMs,
         serverNowMs: Date.now(),
+      });
+    }
+
+    const questionSnapshot = await quizRef.collection("questions").orderBy("orderIndex").get();
+    const activeQuestionIds = Array.isArray(quiz.questionDocumentIds)
+      ? new Set(quiz.questionDocumentIds.filter((id: unknown): id is string => typeof id === "string"))
+      : null;
+    const activeQuestionDocs = questionSnapshot.docs.filter((item) => !activeQuestionIds || activeQuestionIds.has(item.id));
+    const questions = activeQuestionDocs.map((item) => item.id);
+    if (questions.length !== Number(quiz.questionCount)) {
+      return fail(res, 409, "QUESTION_SET_UNAVAILABLE", "The approved question set is incomplete. Contact the competition host.");
+    }
+    const quizDurationSeconds = calculateQuizDurationSeconds(activeQuestionDocs.map((item) => item.data().timerSeconds), quiz.questionTimerSeconds);
+    const scheduledQuizEndsAtMs = Number(quiz.startTimeMs) + quizDurationSeconds * 1000;
+    if (Number(quiz.durationSeconds) !== quizDurationSeconds || Number(quiz.endTimeMs) !== scheduledQuizEndsAtMs) {
+      await quizRef.update({
+        durationSeconds: quizDurationSeconds,
+        endTimeMs: scheduledQuizEndsAtMs,
+        updatedAt: FieldValue.serverTimestamp(),
+        updatedAtMs: Date.now(),
       });
     }
 

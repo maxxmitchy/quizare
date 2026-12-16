@@ -4,6 +4,7 @@ import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { matchesQuestionBankSearch } from "../domain/question-bank-search.js";
+import { runIndexedQueryWithFallback } from "../domain/firestore-queries.js";
 
 export const questionBankRouter = Router();
 questionBankRouter.use(requireAuth, requireVerifiedEmail);
@@ -70,11 +71,7 @@ questionBankRouter.get("/", async (req, res, next) => {
       return fail(res, 400, "INVALID_STATUS_FILTER", "Choose a valid submission status.");
     }
 
-    let base = adminDb.collection("question_bank")
-      .orderBy("updatedAt", "desc")
-      .orderBy(FieldPath.documentId(), "desc");
-    if (cursor) base = base.startAfter(Timestamp.fromMillis(cursor.updatedAtMs), cursor.id) as typeof base;
-
+    const MAX_SCANS = 10;
     const matches = (doc: FirebaseFirestore.QueryDocumentSnapshot) => {
       const data = doc.data();
       const own = data.createdBy === user.uid;
@@ -87,35 +84,65 @@ questionBankRouter.get("/", async (req, res, next) => {
       return true;
     };
 
-    const rows: FirebaseFirestore.QueryDocumentSnapshot[] = [];
-    let scanCursor = cursor;
-    let exhausted = false;
-    while (rows.length <= PAGE_SIZE && !exhausted) {
-      let query = base.limit(SCAN_SIZE);
-      if (scanCursor) query = adminDb.collection("question_bank")
-        .orderBy("updatedAt", "desc")
-        .orderBy(FieldPath.documentId(), "desc")
-        .startAfter(Timestamp.fromMillis(scanCursor.updatedAtMs), scanCursor.id)
-        .limit(SCAN_SIZE);
-      const page = await query.get();
-      if (page.empty) { exhausted = true; break; }
-      for (const doc of page.docs) {
-        const updatedAtMs = doc.data().updatedAt?.toMillis?.() ?? 0;
-        scanCursor = { updatedAtMs, id: doc.id };
-        if (matches(doc)) rows.push(doc);
-        if (rows.length > PAGE_SIZE) break;
+    const buildFilteredQuery = (): FirebaseFirestore.Query => {
+      let query: FirebaseFirestore.Query = adminDb.collection("question_bank");
+      if (ownOnly) {
+        query = query.where("createdBy", "==", user.uid);
+      } else {
+        const effectiveStatus = isModerator(user) ? status : "APPROVED";
+        if (effectiveStatus) {
+          query = query.where("status", "==", effectiveStatus);
+          if (categoryId) query = query.where("categoryId", "==", categoryId);
+        }
       }
-      if (rows.length > PAGE_SIZE) break;
-      if (page.size < SCAN_SIZE) exhausted = true;
-    }
+      return query.orderBy("updatedAt", "desc").orderBy(FieldPath.documentId(), "desc");
+    };
 
-    const hasMore = rows.length > PAGE_SIZE;
+    const buildUnfilteredQuery = (): FirebaseFirestore.Query =>
+      adminDb.collection("question_bank")
+        .orderBy("updatedAt", "desc")
+        .orderBy(FieldPath.documentId(), "desc");
+
+    const scanWithQuery = async (baseQuery: FirebaseFirestore.Query) => {
+      const rows: FirebaseFirestore.QueryDocumentSnapshot[] = [];
+      let scanCursor = cursor;
+      let exhausted = false;
+      let scans = 0;
+      const needsInMemoryFilter = Boolean(search || difficulty || (ownOnly && (status || categoryId)) || (!ownOnly && isModerator(user) && !status && categoryId));
+      const batchSize = needsInMemoryFilter ? SCAN_SIZE : PAGE_SIZE + 1;
+      while (rows.length <= PAGE_SIZE && !exhausted && scans < MAX_SCANS) {
+        scans += 1;
+        let query = baseQuery.limit(batchSize);
+        if (scanCursor) {
+          query = baseQuery
+            .startAfter(Timestamp.fromMillis(scanCursor.updatedAtMs), scanCursor.id)
+            .limit(batchSize);
+        }
+        const page = await query.get();
+        if (page.empty) { exhausted = true; break; }
+        for (const doc of page.docs) {
+          const updatedAtMs = doc.data().updatedAt?.toMillis?.() ?? 0;
+          scanCursor = { updatedAtMs, id: doc.id };
+          if (matches(doc)) rows.push(doc);
+          if (rows.length > PAGE_SIZE) break;
+        }
+        if (rows.length > PAGE_SIZE) break;
+        if (page.size < batchSize) exhausted = true;
+      }
+      return { rows, scanCursor, exhausted };
+    };
+
+    const { rows, scanCursor, exhausted } = await runIndexedQueryWithFallback(
+      () => scanWithQuery(buildFilteredQuery()),
+      () => scanWithQuery(buildUnfilteredQuery()),
+    );
+
+    const hasMore = rows.length > PAGE_SIZE || !exhausted;
     const visible = rows.slice(0, PAGE_SIZE);
     const last = visible[visible.length - 1];
-    const lastCursor = last ? {
-      updatedAtMs: last.data().updatedAt?.toMillis?.() ?? 0,
-      id: last.id,
-    } : null;
+    const lastCursor = rows.length > PAGE_SIZE && last
+      ? { updatedAtMs: last.data().updatedAt?.toMillis?.() ?? 0, id: last.id }
+      : (!exhausted ? scanCursor : null);
     return res.json({
       questions: visible.map((doc) => publicQuestion(doc.id, doc.data())),
       nextCursor: hasMore && lastCursor ? encodeCursor(lastCursor) : null,

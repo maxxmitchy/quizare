@@ -8,6 +8,7 @@ import { applyRewardPayoutStatusLookup, prepareRewardPayout } from "../domain/re
 import type { RewardClaim } from "../domain/reward-challenges.js";
 import { TransactPaySandboxClient } from "../integrations/transactpay-sandbox-client.js";
 import { emitRewardReconciliationEvent } from "../observability/operational-events.js";
+import { readInBatches } from "../domain/firestore-queries.js";
 
 export const rewardPayoutRouter = Router();
 rewardPayoutRouter.use(["/admin", "/quizzes"], requireAuth, requireVerifiedEmail);
@@ -52,27 +53,41 @@ rewardPayoutRouter.get("/admin/reward-payouts", async (req, res, next) => {
       .orderBy(FieldPath.documentId()).limit(pageSize);
     if (cursor) challengeQuery = challengeQuery.startAfter(cursor);
     const challenges = await challengeQuery.get();
-    const rows = await Promise.all(challenges.docs.map(async (quizDoc) => {
+    const challengeDocs = challenges.docs;
+    const claimSnapshots = challengeDocs.length
+      ? await readInBatches(
+          challengeDocs.map((quizDoc) => adminDb.collection("reward_challenge_claims").doc(quizDoc.id)),
+          (refs) => adminDb.getAll(...refs),
+          100,
+        )
+      : [];
+    const eligibleEntries = challengeDocs
+      .map((quizDoc, index) => ({ quizDoc, claim: claimSnapshots[index]?.data() as RewardClaim | undefined }))
+      .filter((entry): entry is { quizDoc: FirebaseFirestore.QueryDocumentSnapshot; claim: RewardClaim & { confirmedWinnerUserId: string } } =>
+        Boolean(entry.claim?.confirmedWinnerUserId && ["CONFIRMED", "SETTLED"].includes(entry.claim.status)));
+    const winnerIds = [...new Set(eligibleEntries.map((entry) => entry.claim.confirmedWinnerUserId))];
+    const [fundingSnapshots, beneficiarySnapshots, payoutSnapshots, winnerSnapshots] = eligibleEntries.length
+      ? await Promise.all([
+          readInBatches(eligibleEntries.map(({ quizDoc }) => adminDb.collection("reward_funding").doc(quizDoc.id)), (refs) => adminDb.getAll(...refs), 100),
+          readInBatches(eligibleEntries.map(({ quizDoc }) => privateBeneficiaryRef(quizDoc.id)), (refs) => adminDb.getAll(...refs), 100),
+          readInBatches(eligibleEntries.map(({ quizDoc }) => payoutRef(quizDoc.id)), (refs) => adminDb.getAll(...refs), 100),
+          readInBatches(winnerIds.map((winnerId) => adminDb.collection("users").doc(winnerId)), (refs) => adminDb.getAll(...refs), 100),
+        ])
+      : [[], [], [], []];
+    const winnersById = new Map(winnerIds.map((winnerId, index) => [winnerId, winnerSnapshots[index]?.data()]));
+    const rows = eligibleEntries.map(({ quizDoc, claim }, index) => {
       const quiz = quizDoc.data();
       const quizId = quizDoc.id;
-      const [claimSnapshot, fundingSnapshot, beneficiarySnapshot, payoutSnapshot] = await Promise.all([
-        adminDb.collection("reward_challenge_claims").doc(quizId).get(),
-        adminDb.collection("reward_funding").doc(quizId).get(),
-        privateBeneficiaryRef(quizId).get(),
-        payoutRef(quizId).get(),
-      ]);
-      const claim = claimSnapshot.data() as RewardClaim | undefined;
-      if (!claim?.confirmedWinnerUserId || !["CONFIRMED", "SETTLED"].includes(claim.status)) return null;
-      const winner = await adminDb.collection("users").doc(claim.confirmedWinnerUserId).get();
-      const bank = beneficiarySnapshot.data();
-      const payout = payoutSnapshot.data();
-      const funding = fundingSnapshot.data();
+      const bank = beneficiarySnapshots[index]?.data();
+      const payout = payoutSnapshots[index]?.data();
+      const funding = fundingSnapshots[index]?.data();
+      const winner = winnersById.get(claim.confirmedWinnerUserId);
       return {
         quizId, title: clean(quiz.title, 140) || "Reward Challenge",
         quizStatus: clean(quiz.status, 40),
         rewardStatus: clean(quiz.rewardChallenge?.status, 40),
         winnerUserId: claim.confirmedWinnerUserId,
-        winnerName: clean(winner.data()?.displayName, 100) || "QUIZARE participant",
+        winnerName: clean(winner?.displayName, 100) || "QUIZARE participant",
         amountMinor: claim.amountMinor, currency: claim.currency,
         fundingStatus: clean(funding?.status, 40) || clean(quiz.rewardChallenge?.fundingStatus, 40),
         beneficiary: bank ? {
@@ -88,8 +103,8 @@ rewardPayoutRouter.get("/admin/reward-payouts", async (req, res, next) => {
           currency: clean(payout.currency, 3),
         } : null,
       };
-    }));
-    return res.json({ payouts: rows.filter((item): item is NonNullable<typeof item> => item !== null),
+    });
+    return res.json({ payouts: rows,
       nextCursor: challenges.size === pageSize ? challenges.docs[challenges.docs.length - 1]?.id ?? null : null });
   } catch (error) { next(error); }
 });

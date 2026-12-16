@@ -164,54 +164,79 @@ meRouter.get("/profile", async (req, res, next) => {
   try {
     const user = req.firebaseUser!;
     const ref = adminDb.collection("users").doc(user.uid);
-    await adminDb.runTransaction(async (tx) => {
-      const snapshot = await tx.get(ref);
-      if (snapshot.exists) {
-        const existing = snapshot.data()!;
-        const handle = typeof existing.handle === "string" ? existing.handle : defaultHandle(user.email, user.uid);
+    const initialSnapshot = await ref.get();
+    let profile: FirebaseFirestore.DocumentData | null = null;
+
+    if (initialSnapshot.exists) {
+      const existing = initialSnapshot.data()!;
+      const existingHandle = typeof existing.handle === "string" ? existing.handle : "";
+      if (existingHandle.length >= 2) {
+        if (existing.handleReserved === true) {
+          profile = existing;
+        } else {
+          const handleSnapshot = await adminDb.collection("user_handles").doc(existingHandle).get();
+          if (handleSnapshot.exists && handleSnapshot.data()?.uid === user.uid) {
+            profile = existing;
+          }
+        }
+      }
+    }
+
+    if (!profile) {
+      profile = await adminDb.runTransaction(async (tx) => {
+        const snapshot = await tx.get(ref);
+        if (snapshot.exists) {
+          const existing = snapshot.data()!;
+          const handle = typeof existing.handle === "string" && existing.handle.length >= 2
+            ? existing.handle
+            : defaultHandle(user.email, user.uid);
+          const handleRef = adminDb.collection("user_handles").doc(handle);
+          const handleSnapshot = await tx.get(handleRef);
+          if (!handleSnapshot.exists) {
+            tx.create(handleRef, { uid: user.uid, createdAt: FieldValue.serverTimestamp() });
+            tx.update(ref, { handle, handleReserved: true, updatedAt: FieldValue.serverTimestamp() });
+            return { ...existing, handle, handleReserved: true };
+          } else if (handleSnapshot.data()?.uid !== user.uid) {
+            const replacementHandle = defaultHandle(user.email, user.uid);
+            const replacementRef = adminDb.collection("user_handles").doc(replacementHandle);
+            const replacementSnapshot = await tx.get(replacementRef);
+            if (replacementSnapshot.exists && replacementSnapshot.data()?.uid !== user.uid) {
+              throw new Error("Unable to provision a unique username. Please contact support.");
+            }
+            if (!replacementSnapshot.exists) tx.create(replacementRef, { uid: user.uid, createdAt: FieldValue.serverTimestamp() });
+            tx.update(ref, { handle: replacementHandle, handleReserved: true, updatedAt: FieldValue.serverTimestamp() });
+            return { ...existing, handle: replacementHandle, handleReserved: true };
+          }
+          if (existing.handle !== handle || existing.handleReserved !== true) {
+            tx.update(ref, { handle, handleReserved: true, updatedAt: FieldValue.serverTimestamp() });
+          }
+          return { ...existing, handle, handleReserved: true };
+        }
+
+        const displayName = (user.name || user.email?.split("@")[0] || "QUIZARE member").trim().slice(0, 80);
+        const handle = defaultHandle(user.email, user.uid);
         const handleRef = adminDb.collection("user_handles").doc(handle);
         const handleSnapshot = await tx.get(handleRef);
-        if (!handleSnapshot.exists) {
-          tx.create(handleRef, { uid: user.uid, createdAt: FieldValue.serverTimestamp() });
-        } else if (handleSnapshot.data()?.uid !== user.uid) {
-          const replacementHandle = defaultHandle(user.email, user.uid);
-          const replacementRef = adminDb.collection("user_handles").doc(replacementHandle);
-          const replacementSnapshot = await tx.get(replacementRef);
-          if (replacementSnapshot.exists && replacementSnapshot.data()?.uid !== user.uid) {
-            throw new Error("Unable to provision a unique username. Please contact support.");
-          }
-          if (!replacementSnapshot.exists) tx.create(replacementRef, { uid: user.uid, createdAt: FieldValue.serverTimestamp() });
-          tx.update(ref, { handle: replacementHandle, updatedAt: FieldValue.serverTimestamp() });
-          return { ...existing, handle: replacementHandle };
+        if (handleSnapshot.exists && handleSnapshot.data()?.uid !== user.uid) {
+          throw new Error("Unable to provision a unique username. Please contact support.");
         }
-        if (existing.handle !== handle) {
-          tx.update(ref, { handle, updatedAt: FieldValue.serverTimestamp() });
-        }
-        return { ...existing, handle };
-      }
+        if (!handleSnapshot.exists) tx.create(handleRef, { uid: user.uid, createdAt: FieldValue.serverTimestamp() });
+        const initialProfile = {
+          uid: user.uid,
+          displayName: displayName.length >= 2 ? displayName : "QUIZARE member",
+          handle,
+          handleReserved: true,
+          bio: "",
+          quizzesPlayed: 0,
+          quizzesWon: 0,
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        };
+        tx.create(ref, initialProfile);
+        return initialProfile;
+      });
+    }
 
-      const displayName = (user.name || user.email?.split("@")[0] || "QUIZARE member").trim().slice(0, 80);
-      const handle = defaultHandle(user.email, user.uid);
-      const handleRef = adminDb.collection("user_handles").doc(handle);
-      const handleSnapshot = await tx.get(handleRef);
-      if (handleSnapshot.exists && handleSnapshot.data()?.uid !== user.uid) {
-        throw new Error("Unable to provision a unique username. Please contact support.");
-      }
-      if (!handleSnapshot.exists) tx.create(handleRef, { uid: user.uid, createdAt: FieldValue.serverTimestamp() });
-      const initialProfile = {
-        uid: user.uid,
-        displayName: displayName.length >= 2 ? displayName : "QUIZARE member",
-        handle,
-        bio: "",
-        quizzesPlayed: 0,
-        quizzesWon: 0,
-        createdAt: FieldValue.serverTimestamp(),
-        updatedAt: FieldValue.serverTimestamp(),
-      };
-      tx.create(ref, initialProfile);
-    });
-    const profileSnapshot = await ref.get();
-    const profile = profileSnapshot.data()!;
     return res.status(200).json(serializeOwnProfile(profile, {
       uid: user.uid,
       email: typeof user.email === "string" ? user.email : null,

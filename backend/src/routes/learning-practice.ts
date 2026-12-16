@@ -5,7 +5,7 @@ import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { answerSelectionMatchesProtectedKey, validateIndependentAnswerSelection } from "../domain/master-question.js";
-import { collectBoundedQueryPages } from "../domain/firestore-queries.js";
+import { collectBoundedQueryPages, readInBatches, runIndexedQueryWithFallback } from "../domain/firestore-queries.js";
 
 export const learningPracticeRouter = Router();
 learningPracticeRouter.use(requireAuth, requireVerifiedEmail);
@@ -54,15 +54,28 @@ learningPracticeRouter.post("/sessions", async (req, res, next) => {
     if (selected.length < 5) {
       return fail(res, 409, "INSUFFICIENT_PUBLISHED_QUESTIONS", "There are not yet enough approved questions for this topic. Try another topic later.");
     }
+    const selectedMeta = selected.map((questionDoc) => ({
+      questionDoc,
+      version: Number(questionDoc.data().publishedVersion),
+    }));
+    const [versionSnaps, keySnaps] = await Promise.all([
+      readInBatches(
+        selectedMeta.map(({ questionDoc, version }) => questionDoc.ref.collection("versions").doc(String(version))),
+        (refs) => adminDb.getAll(...refs),
+        100,
+      ),
+      readInBatches(
+        selectedMeta.map(({ questionDoc, version }) => questionDoc.ref.collection("answer_keys").doc(String(version))),
+        (refs) => adminDb.getAll(...refs),
+        100,
+      ),
+    ]);
     const items = [];
-    for (const questionDoc of selected) {
-      const record = questionDoc.data();
-      const version = Number(record.publishedVersion);
-      const [versionSnap, keySnap] = await Promise.all([
-        questionDoc.ref.collection("versions").doc(String(version)).get(),
-        questionDoc.ref.collection("answer_keys").doc(String(version)).get(),
-      ]);
-      if (!versionSnap.exists || !keySnap.exists) continue;
+    for (let index = 0; index < selectedMeta.length; index += 1) {
+      const { questionDoc, version } = selectedMeta[index]!;
+      const versionSnap = versionSnaps[index];
+      const keySnap = keySnaps[index];
+      if (!versionSnap?.exists || !keySnap?.exists) continue;
       const versionData = versionSnap.data()!;
       const keyData = keySnap.data()!;
       const content = versionData.content;
@@ -184,15 +197,29 @@ learningPracticeRouter.get("/sessions", async (req, res, next) => {
       return fail(res, 400, "INVALID_PRACTICE_SESSION_CURSOR", "The practice history cursor is invalid.");
     }
     const collection = adminDb.collection("learn_practice_sessions");
+    let cursorSnapshot: FirebaseFirestore.DocumentSnapshot | null = null;
     if (typeof cursor === "string") {
-      const cursorSnapshot = await collection.doc(cursor).get();
+      cursorSnapshot = await collection.doc(cursor).get();
       if (!cursorSnapshot.exists || cursorSnapshot.data()?.uid !== uid) {
         return fail(res, 400, "INVALID_PRACTICE_SESSION_CURSOR", "The practice history cursor is no longer available.");
       }
     }
-    let query = collection.where("uid", "==", uid).orderBy(FieldPath.documentId()).limit(pageSize + 1);
-    if (typeof cursor === "string") query = query.startAfter(cursor);
-    const snapshot = await query.get();
+    const snapshot = await runIndexedQueryWithFallback(
+      () => {
+        let query = collection
+          .where("uid", "==", uid)
+          .orderBy("createdAtMs", "desc")
+          .orderBy(FieldPath.documentId(), "desc")
+          .limit(pageSize + 1);
+        if (cursorSnapshot) query = query.startAfter(cursorSnapshot);
+        return query.get();
+      },
+      () => {
+        let query = collection.where("uid", "==", uid).orderBy(FieldPath.documentId()).limit(pageSize + 1);
+        if (typeof cursor === "string") query = query.startAfter(cursor);
+        return query.get();
+      },
+    );
     const hasMore = snapshot.size > pageSize;
     const visible = hasMore ? snapshot.docs.slice(0, pageSize) : snapshot.docs;
     const now = Date.now();
@@ -231,15 +258,30 @@ learningPracticeRouter.get("/mistakes", async (req, res, next) => {
       return fail(res, 400, "INVALID_PRACTICE_MISTAKE_CURSOR", "The saved mistakes cursor is invalid.");
     }
     const collection = adminDb.collection("learn_practice_mistakes");
+    let cursorSnapshot: FirebaseFirestore.DocumentSnapshot | null = null;
     if (typeof cursor === "string") {
-      const cursorSnapshot = await collection.doc(cursor).get();
+      cursorSnapshot = await collection.doc(cursor).get();
       if (!cursorSnapshot.exists || cursorSnapshot.data()?.uid !== uid) {
         return fail(res, 400, "INVALID_PRACTICE_MISTAKE_CURSOR", "The saved mistakes cursor is no longer available.");
       }
     }
-    let query = collection.where("uid", "==", uid).orderBy(FieldPath.documentId()).limit(pageSize + 1);
-    if (typeof cursor === "string") query = query.startAfter(cursor);
-    const snapshot = await query.get();
+    const snapshot = await runIndexedQueryWithFallback(
+      () => {
+        let query = collection
+          .where("uid", "==", uid)
+          .where("status", "==", "OPEN")
+          .orderBy("createdAtMs", "desc")
+          .orderBy(FieldPath.documentId(), "desc")
+          .limit(pageSize + 1);
+        if (cursorSnapshot) query = query.startAfter(cursorSnapshot);
+        return query.get();
+      },
+      () => {
+        let query = collection.where("uid", "==", uid).orderBy(FieldPath.documentId()).limit(pageSize + 1);
+        if (typeof cursor === "string") query = query.startAfter(cursor);
+        return query.get();
+      },
+    );
     const hasMore = snapshot.size > pageSize;
     const visible = hasMore ? snapshot.docs.slice(0, pageSize) : snapshot.docs;
     const mistakes = visible.filter((doc) => doc.data().status === "OPEN").map((doc) => {
@@ -259,25 +301,42 @@ learningPracticeRouter.post("/mistakes/retry", async (req, res, next) => {
   try {
     if (!isRecord(req.body) || Object.keys(req.body).length !== 0) return fail(res, 400, "INVALID_MISTAKE_RETRY", "This revision request is invalid.");
     const uid = req.firebaseUser!.uid;
-    const mistakeDocs = await collectBoundedQueryPages(async (
-      cursor: FirebaseFirestore.QueryDocumentSnapshot | null,
-      pageSize: number,
-    ) => {
-      let query = adminDb.collection("learn_practice_mistakes").where("uid", "==", uid)
-        .orderBy(FieldPath.documentId()).limit(pageSize);
-      if (cursor) query = query.startAfter(cursor);
-      const page = await query.get();
-      return {
-        items: page.docs,
-        nextCursor: page.size === pageSize ? page.docs[page.docs.length - 1] ?? null : null,
-      };
-    }, 5000, 200);
-    if (mistakeDocs.length > 5000) {
-      return fail(res, 503, "PRACTICE_MISTAKE_HISTORY_TOO_LARGE", "There are too many saved mistakes to prepare a safe retry session. Review or clear older mistakes first.");
-    }
-    const mistakes = mistakeDocs.filter((doc) => doc.data().status === "OPEN")
-      .sort((a, b) => Number(a.data().createdAtMs) - Number(b.data().createdAtMs) || a.id.localeCompare(b.id))
-      .slice(0, 20);
+    const mistakes = await runIndexedQueryWithFallback(
+      async () => {
+        const snapshot = await adminDb.collection("learn_practice_mistakes")
+          .where("uid", "==", uid)
+          .where("status", "==", "OPEN")
+          .orderBy("createdAtMs", "asc")
+          .orderBy(FieldPath.documentId(), "asc")
+          .limit(20)
+          .get();
+        return snapshot.docs;
+      },
+      async () => {
+        const mistakeDocs = await collectBoundedQueryPages(async (
+          cursor: FirebaseFirestore.QueryDocumentSnapshot | null,
+          pageSize: number,
+        ) => {
+          let query = adminDb.collection("learn_practice_mistakes").where("uid", "==", uid)
+            .orderBy(FieldPath.documentId()).limit(pageSize);
+          if (cursor) query = query.startAfter(cursor);
+          const page = await query.get();
+          return {
+            items: page.docs,
+            nextCursor: page.size === pageSize ? page.docs[page.docs.length - 1] ?? null : null,
+          };
+        }, 5000, 200);
+        if (mistakeDocs.length > 5000) {
+          throw Object.assign(
+            new Error("There are too many saved mistakes to prepare a safe retry session. Review or clear older mistakes first."),
+            { status: 503, code: "PRACTICE_MISTAKE_HISTORY_TOO_LARGE" },
+          );
+        }
+        return mistakeDocs.filter((doc) => doc.data().status === "OPEN")
+          .sort((a, b) => Number(a.data().createdAtMs) - Number(b.data().createdAtMs) || a.id.localeCompare(b.id))
+          .slice(0, 20);
+      },
+    );
     if (!mistakes.length) return fail(res, 409, "NO_OPEN_MISTAKES", "There are no saved mistakes to retry.");
     const now = Date.now();
     const id = "lps_" + randomUUID().replaceAll("-", "");
@@ -311,7 +370,13 @@ learningPracticeRouter.post("/mistakes/retry", async (req, res, next) => {
         questions: questions.map((item, index) => ({ ...item.question, index })),
       },
     });
-  } catch (error) { return next(error); }
+  } catch (error) {
+    if (error instanceof Error && "status" in error && "code" in error) {
+      const value = error as Error & { status: number; code: string };
+      return fail(res, value.status, value.code, value.message);
+    }
+    return next(error);
+  }
 });
 
 learningPracticeRouter.post("/mistakes/:mistakeId/reviewed", async (req, res, next) => {

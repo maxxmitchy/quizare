@@ -19,8 +19,7 @@ function anonymousLegacyProgress(): LearningLessonWithProgress[] {
     currentSlideIndex: 0,
   }));
 }
-async function getDynamicLesson(lessonId: string) {
-  const snapshot = await adminDb.collection("learn_lessons").doc(lessonId).get();
+function parsePublishedDynamicLesson(snapshot: DocumentSnapshot) {
   if (!snapshot.exists || snapshot.data()?.status !== "PUBLISHED") return null;
   const data = snapshot.data()!;
   return {
@@ -32,6 +31,10 @@ async function getDynamicLesson(lessonId: string) {
     })),
     exercise: { prompt: String(data.exercise?.prompt ?? ""), deliverable: String(data.exercise?.deliverable ?? "") }, contentVersion: Number.isSafeInteger(data.version) ? data.version : 1,
   };
+}
+async function getDynamicLesson(lessonId: string) {
+  const snapshot = await adminDb.collection("learn_lessons").doc(lessonId).get();
+  return parsePublishedDynamicLesson(snapshot);
 }
 function clampSlideIndex(value: unknown, slideCount: number): number {
   return Number.isSafeInteger(value) ? Math.min(slideCount, Math.max(0, Number(value))) : 0;
@@ -62,11 +65,7 @@ async function dynamicProgress(uid: string | undefined, lessonId: string, slideC
     currentSlideIndex: clampSlideIndex(data.currentSlideIndex, slideCount),
   };
 }
-async function projectDynamicLesson(uid: string | undefined, lessonId: string) {
-  const lesson = await getDynamicLesson(lessonId);
-  if (!lesson) return null;
-  return { ...lesson, ...(await dynamicProgress(uid, lessonId, lesson.sections.length)), locked: false };
-}
+type PublishedDynamicLesson = NonNullable<ReturnType<typeof parsePublishedDynamicLesson>>;
 function parseCatalogIds(value: unknown, maximum: number): string[] | null {
   if (value === undefined) return [];
   if (typeof value !== "string" || value.length > maximum * 129) return null;
@@ -155,9 +154,7 @@ function projectDynamicLessonSnapshot(snapshot: DocumentSnapshot, progress: Dyna
 }
 
 
-async function startDynamicLesson(uid: string, lessonId: string) {
-  const lesson = await getDynamicLesson(lessonId);
-  if (!lesson) return null;
+async function startDynamicLesson(uid: string, lessonId: string, lesson: PublishedDynamicLesson) {
   const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
   const progress: Record<string, any> = await adminDb.runTransaction(async (tx) => {
     const snapshot = await tx.get(ref), current = snapshot.data() as Record<string, any> | undefined;
@@ -178,9 +175,7 @@ async function startDynamicLesson(uid: string, lessonId: string) {
   return { ...lesson, progress: progress.status, startedAtMs: progress.startedAtMs, completedAtMs: progress.completedAtMs, currentSlideIndex: progress.currentSlideIndex ?? 0, locked: false };
 }
 
-async function updateDynamicSlide(uid: string, lessonId: string, currentSlideIndex: number) {
-  const lesson = await getDynamicLesson(lessonId);
-  if (!lesson) return null;
+async function updateDynamicSlide(uid: string, lessonId: string, currentSlideIndex: number, lesson: PublishedDynamicLesson) {
   if (currentSlideIndex < 0 || currentSlideIndex > lesson.sections.length) throw Object.assign(new Error("Choose a valid slide."), { status: 400, code: "INVALID_LEARNING_SLIDE" });
   const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
   const progress: Record<string, any> = await adminDb.runTransaction(async (tx) => {
@@ -191,9 +186,7 @@ async function updateDynamicSlide(uid: string, lessonId: string, currentSlideInd
   return { ...lesson, progress: progress.status, startedAtMs: progress.startedAtMs, completedAtMs: progress.completedAtMs, currentSlideIndex: progress.currentSlideIndex, locked: false };
 }
 
-async function completeDynamicLesson(uid: string, lessonId: string) {
-  const lesson = await getDynamicLesson(lessonId);
-  if (!lesson) return null;
+async function completeDynamicLesson(uid: string, lessonId: string, lesson: PublishedDynamicLesson) {
   const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
   const progress: Record<string, any> = await adminDb.runTransaction(async (tx) => {
     const snapshot = await tx.get(ref), current = snapshot.data();
@@ -213,7 +206,10 @@ function projectLessonAccess(lesson: LearningLessonWithProgress, progress: reado
 learningRouter.get("/taxonomy", async (_req, res, next) => {
   try {
     // Learner-facing taxonomy is read-only and contains no question or answer data.
-    const snapshot = await adminDb.collection("question_taxonomy").get();
+    const snapshot = await adminDb.collection("question_taxonomy")
+      .where("active", "==", true)
+      .limit(500)
+      .get();
     const nodes = snapshot.docs
       .map((document) => document.data())
       .filter((node) => node.active === true &&
@@ -491,8 +487,11 @@ learningRouter.get("/lessons/:lessonId", async (req, res, next) => {
     const lessonId = String(req.params.lessonId ?? "");
     if (!lessonId) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     const dynamicDoc = await adminDb.collection("learn_lessons").doc(lessonId).get();
-    const dynamic = await projectDynamicLesson(uid, lessonId);
-    if (dynamic) return res.status(200).json({ lesson: dynamic });
+    const publishedDynamic = parsePublishedDynamicLesson(dynamicDoc);
+    if (publishedDynamic) {
+      const progress = await dynamicProgress(uid, lessonId, publishedDynamic.sections.length);
+      return res.status(200).json({ lesson: { ...publishedDynamic, ...progress, locked: false } });
+    }
     if (dynamicDoc.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
     const lesson = (uid ? await store.getPath(uid) : anonymousLegacyProgress()).find((item) => item.id === lessonId);
     if (!lesson) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
@@ -508,10 +507,10 @@ learningRouter.post("/lessons/:lessonId/start", requireAuth, async (req, res, ne
     if (req.body !== undefined && (req.body === null || typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length > 0)) {
       return res.status(400).json({ error: { code: "INVALID_LESSON_START", message: "Lesson start does not accept request fields." } });
     }
-    const dynamic = await startDynamicLesson(uid, lessonId);
-    const dynamicDoc = dynamic ? null : await adminDb.collection("learn_lessons").doc(lessonId).get();
-    if (!dynamic && dynamicDoc?.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
-    const lesson = dynamic ?? await store.startLesson(uid, lessonId);
+    const dynamicDoc = await adminDb.collection("learn_lessons").doc(lessonId).get();
+    const publishedDynamic = parsePublishedDynamicLesson(dynamicDoc);
+    if (dynamicDoc.exists && !publishedDynamic) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
+    const lesson = publishedDynamic ? await startDynamicLesson(uid, lessonId, publishedDynamic) : await store.startLesson(uid, lessonId);
     return res.status(200).json({ lesson });
   } catch (error) {
     return next(error);
@@ -527,10 +526,12 @@ learningRouter.post("/lessons/:lessonId/slide", requireAuth, async (req, res, ne
         Object.keys(req.body).length !== 1 || !Number.isSafeInteger(req.body.currentSlideIndex)) {
       return res.status(400).json({ error: { code: "INVALID_LEARNING_SLIDE", message: "Provide one valid currentSlideIndex." } });
     }
-    const dynamic = await updateDynamicSlide(uid, lessonId, req.body.currentSlideIndex as number);
-    const dynamicDoc = dynamic ? null : await adminDb.collection("learn_lessons").doc(lessonId).get();
-    if (!dynamic && dynamicDoc?.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
-    const lesson = dynamic ?? await store.updateSlide(uid, lessonId, req.body.currentSlideIndex as number);
+    const dynamicDoc = await adminDb.collection("learn_lessons").doc(lessonId).get();
+    const publishedDynamic = parsePublishedDynamicLesson(dynamicDoc);
+    if (dynamicDoc.exists && !publishedDynamic) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
+    const lesson = publishedDynamic
+      ? await updateDynamicSlide(uid, lessonId, req.body.currentSlideIndex as number, publishedDynamic)
+      : await store.updateSlide(uid, lessonId, req.body.currentSlideIndex as number);
     return res.status(200).json({ lesson });
   } catch (error) {
     return next(error);
@@ -543,7 +544,7 @@ learningRouter.post("/lessons/:lessonId/feedback", requireAuth, async (req, res,
     const lessonId = String(req.params.lessonId ?? "");
     if (!lessonId) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     const dynamicDoc = await adminDb.collection("learn_lessons").doc(lessonId).get();
-    const dynamicLesson = await getDynamicLesson(lessonId);
+    const dynamicLesson = parsePublishedDynamicLesson(dynamicDoc);
     if ((dynamicDoc.exists && !dynamicLesson) || (!getLearningLesson(lessonId) && !dynamicLesson)) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     const body = req.body;
     if (body === null || typeof body !== "object" || Array.isArray(body) || Object.keys(body).some((key) => !["rating", "comment"].includes(key)) || (body.rating !== "helpful" && body.rating !== "not_helpful") || (body.comment !== undefined && (typeof body.comment !== "string" || body.comment.trim().length > 500))) return res.status(400).json({ error: { code: "INVALID_LEARNING_FEEDBACK", message: "Choose helpful or not helpful and optionally add a comment of up to 500 characters." } });
@@ -566,10 +567,10 @@ learningRouter.post("/lessons/:lessonId/complete", requireAuth, async (req, res,
     if (req.body !== undefined && (typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length > 0)) {
       return res.status(400).json({ error: { code: "INVALID_LESSON_COMPLETION", message: "Lesson completion does not accept request fields." } });
     }
-    const dynamic = await completeDynamicLesson(uid, lessonId);
-    const dynamicDoc = dynamic ? null : await adminDb.collection("learn_lessons").doc(lessonId).get();
-    if (!dynamic && dynamicDoc?.exists) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
-    const lesson = dynamic ?? await store.completeLesson(uid, lessonId);
+    const dynamicDoc = await adminDb.collection("learn_lessons").doc(lessonId).get();
+    const publishedDynamic = parsePublishedDynamicLesson(dynamicDoc);
+    if (dynamicDoc.exists && !publishedDynamic) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested published lesson does not exist." } });
+    const lesson = publishedDynamic ? await completeDynamicLesson(uid, lessonId, publishedDynamic) : await store.completeLesson(uid, lessonId);
     return res.status(200).json({ lesson });
   } catch (error) {
     return next(error);

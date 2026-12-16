@@ -3,6 +3,7 @@ import { FieldPath } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
+import { readInBatches } from "../domain/firestore-queries.js";
 
 export const rewardReconciliationRouter = Router();
 rewardReconciliationRouter.use("/admin", requireAuth, requireVerifiedEmail);
@@ -32,15 +33,22 @@ rewardReconciliationRouter.get("/admin/reward-reconciliation", async (req, res, 
       .orderBy(FieldPath.documentId()).limit(pageSize);
     if (cursor) query = query.startAfter(cursor);
     const snapshot = await query.get();
-    const rows = await Promise.all(snapshot.docs.map(async (doc) => {
+    const docs = snapshot.docs;
+    const [fundingSnapshots, claimSnapshots, refundSnapshots, payoutSnapshots] = docs.length
+      ? await Promise.all([
+          readInBatches(docs.map((doc) => adminDb.collection("reward_funding").doc(doc.id)), (refs) => adminDb.getAll(...refs), 100),
+          readInBatches(docs.map((doc) => adminDb.collection("reward_challenge_claims").doc(doc.id)), (refs) => adminDb.getAll(...refs), 100),
+          readInBatches(docs.map((doc) => adminDb.collection("reward_refunds").doc(doc.id)), (refs) => adminDb.getAll(...refs), 100),
+          readInBatches(docs.map((doc) => adminDb.collection("reward_payouts").doc(`reward_payout_${doc.id}`)), (refs) => adminDb.getAll(...refs), 100),
+        ])
+      : [[], [], [], []];
+    const rows = docs.map((doc, index) => {
       const quiz = doc.data();
       const quizId = doc.id;
-      const [fundingSnapshot, claimSnapshot, refundSnapshot, payoutSnapshot] = await Promise.all([
-        adminDb.collection("reward_funding").doc(quizId).get(),
-        adminDb.collection("reward_challenge_claims").doc(quizId).get(),
-        adminDb.collection("reward_refunds").doc(quizId).get(),
-        adminDb.collection("reward_payouts").doc(`reward_payout_${quizId}`).get(),
-      ]);
+      const fundingSnapshot = fundingSnapshots[index]!;
+      const claimSnapshot = claimSnapshots[index]!;
+      const refundSnapshot = refundSnapshots[index]!;
+      const payoutSnapshot = payoutSnapshots[index]!;
       const reward = quiz.rewardChallenge ?? {};
       const funding = fundingSnapshot.data();
       const claim = claimSnapshot.data();
@@ -88,7 +96,7 @@ rewardReconciliationRouter.get("/admin/reward-reconciliation", async (req, res, 
         payout: payout ? { status: clean(payout.status, 40), amountMinor: minor(payout.amountMinor) } : null,
         issues,
       };
-    }));
+    });
     const populated = rows.filter((row) => row.issues.length > 0);
     const totalsByCurrency: Record<string, { challengeCount: number; expectedAmountMinor: number }> = {};
     for (const row of rows) {

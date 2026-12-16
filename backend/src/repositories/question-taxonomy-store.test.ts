@@ -11,13 +11,26 @@ class FakeRef {
   async get() { return this.db.snapshot(this.path); }
 }
 class FakeCollection {
-  constructor(private readonly db: FakeFirestore, private readonly path: string) {}
+  constructor(
+    private readonly db: FakeFirestore,
+    private readonly path: string,
+    private readonly filters: Array<{ field: string; value: unknown }> = [],
+    private readonly maxResults?: number,
+  ) {}
   doc(id: string) { return new FakeRef(this.db, this.path + "/" + id); }
+  where(field: string, _op: string, value: unknown) {
+    return new FakeCollection(this.db, this.path, [...this.filters, { field, value }], this.maxResults);
+  }
+  limit(count: number) {
+    return new FakeCollection(this.db, this.path, this.filters, count);
+  }
   async get() {
     const prefix = this.path + "/";
-    const docs = [...this.db.documents.entries()]
+    let docs = [...this.db.documents.entries()]
       .filter(([path]) => path.startsWith(prefix) && !path.slice(prefix.length).includes("/"))
+      .filter(([, value]) => this.filters.every((filter) => value[filter.field] === filter.value))
       .map(([path, value]) => ({ id: path.slice(prefix.length), data: () => structuredClone(value) }));
+    if (this.maxResults !== undefined) docs = docs.slice(0, this.maxResults);
     return { docs };
   }
 }

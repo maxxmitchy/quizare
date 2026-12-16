@@ -1725,6 +1725,93 @@
         "$ref": "#/entities/AssessmentPeriod"
       },
       "description": "Draft and future active assessment periods."
+    },
+    "/account_security_operations/{operationId}": {
+      "description": "Server-only account security verification and recovery operations."
+    },
+    "/account_security_states/{userId}": {
+      "description": "Server-only account security state and cooldown metadata."
+    },
+    "/category_proposals/{proposalId}": {
+      "description": "Server-only user-submitted category proposals awaiting moderation."
+    },
+    "/fairplay_cases/{caseId}": {
+      "description": "Server-only FairPlay investigation cases and appeal records."
+    },
+    "/learn_asset_uploads/{uploadId}": {
+      "description": "Server-only staged R2 image upload sessions for Learn content."
+    },
+    "/learn_assets/{assetId}": {
+      "description": "Server-only verified Learn media asset metadata."
+    },
+    "/learn_content_progress/{progressId}": {
+      "description": "Server-only learner progress records for published Learn lessons."
+    },
+    "/learn_courses/{courseId}": {
+      "description": "Server-only authored Learn courses and version subcollections."
+    },
+    "/learn_lessons/{lessonId}": {
+      "description": "Server-only authored Learn lessons and version subcollections."
+    },
+    "/learn_practice_mistakes/{mistakeId}": {
+      "description": "Server-only saved practice mistakes for learner revision."
+    },
+    "/learn_practice_sessions/{sessionId}": {
+      "description": "Server-only practice sessions with protected grading keys."
+    },
+    "/master_question_fingerprint_meta/{metaId}": {
+      "description": "Server-only canonical question fingerprint metadata."
+    },
+    "/master_question_fingerprints/{fingerprintId}": {
+      "description": "Server-only canonical question deduplication fingerprints."
+    },
+    "/master_question_imports/{batchId}": {
+      "description": "Server-only staged question import batches, rows, and answer keys."
+    },
+    "/master_questions/{questionId}": {
+      "description": "Server-only canonical question library, immutable versions, and answer keys."
+    },
+    "/question_bank/{questionId}": {
+      "description": "Moderated question bank items with isolated server-only answer_key subcollections."
+    },
+    "/question_taxonomy/{nodeId}": {
+      "description": "Server-only subject, topic, and subtopic taxonomy nodes."
+    },
+    "/result_finalization_jobs/{quizId}": {
+      "description": "Server-only resumable result finalization job state and staged entries."
+    },
+    "/reward_challenge_claims/{quizId}": {
+      "description": "Server-only Reward Challenge winner claims and candidate records."
+    },
+    "/reward_disputes/{disputeId}": {
+      "description": "Server-only Reward Challenge dispute cases and decision history."
+    },
+    "/reward_funding/{quizId}": {
+      "description": "Server-only Reward Challenge funding ledger and payment attempts."
+    },
+    "/reward_funding_idempotency/{idempotencyId}": {
+      "description": "Server-only idempotency keys for Reward Challenge funding."
+    },
+    "/reward_payout_private/{quizId}": {
+      "description": "Server-only encrypted/protected winner payout bank details."
+    },
+    "/reward_payouts/{payoutId}": {
+      "description": "Server-only Reward Challenge payout settlement records."
+    },
+    "/reward_refunds/{refundId}": {
+      "description": "Server-only Reward Challenge refund records and reconciliation data."
+    },
+    "/role_assignments/{userId}": {
+      "description": "Server-only audit record of platform role claim assignments."
+    },
+    "/upshift_learning_feedback/{feedbackId}": {
+      "description": "Server-only learner feedback on completed lessons."
+    },
+    "/upshift_learning_progress/{progressId}": {
+      "description": "Server-only legacy UPSHIFT lesson progress records."
+    },
+    "/user_handles/{handle}": {
+      "description": "Server-only unique username handle reservation index."
     }
   }
 }
