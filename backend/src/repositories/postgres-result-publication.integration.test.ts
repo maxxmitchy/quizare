@@ -16,7 +16,7 @@ test("PostgreSQL result publication is resumable, atomic and idempotent", {
   const pool = new Pool({ connectionString: databaseUrl, max: 4 });
   const suffix = randomUUID().replace(/-/g, "");
   const quizId = `result-quiz-${suffix}`;
-  const attemptIds = [`result-attempt-a-${suffix}`, `result-attempt-b-${suffix}`, `result-attempt-c-${suffix}`];
+  const attemptIds: [string, string, string] = [`result-attempt-a-${suffix}`, `result-attempt-b-${suffix}`, `result-attempt-c-${suffix}`];
   const uid = `result-user-${suffix}`;
   const moderator = `result-moderator-${suffix}`;
   const [first, second, third] = attemptIds;
