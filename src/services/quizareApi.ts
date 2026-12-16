@@ -462,11 +462,29 @@ export async function submitFairPlayAppealThroughApi(attemptId: string, reason: 
 }
 
 export async function fetchMyResults(quizId?: string): Promise<ApiModerationResult[]> {
-  const params = new URLSearchParams();
-  if (quizId) params.set("quizId", quizId);
-  const query = params.size ? `?${params.toString()}` : "";
-  const response = await apiRequest<{ results: ApiModerationResult[] }>(`/v1/results/mine${query}`);
-  return response.results;
+  const results: ApiModerationResult[] = [];
+  const seen = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const params = new URLSearchParams({ limit: "100" });
+    if (quizId) params.set("quizId", quizId);
+    if (cursor) params.set("cursor", cursor);
+    const response = await apiRequest<{ results?: unknown; nextCursor?: unknown }>(
+      `/v1/results/mine?${params.toString()}`,
+    );
+    if (!Array.isArray(response?.results)
+      || (response.nextCursor !== null && typeof response.nextCursor !== "string")) {
+      throw new Error("The server returned an invalid challenge result history response.");
+    }
+    for (const item of response.results as ApiModerationResult[]) {
+      if (!seen.has(item.attemptId)) {
+        seen.add(item.attemptId);
+        results.push(item);
+      }
+    }
+    cursor = response.nextCursor as string | null;
+  } while (cursor);
+  return results;
 }
 
 export interface ApiVerifiedResultsPage {
