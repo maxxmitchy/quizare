@@ -1468,6 +1468,7 @@ resultsRouter.get("/mine/verified", async (req, res, next) => {
       .where("userId", "==", uid)
       .where("completionStatus", "==", "VERIFIED")
       .where("finalized", "==", true)
+      .orderBy("completedAtMs", "desc")
       .count().get();
     const pagePromise = runIndexedQueryWithFallback(
       async () => {
