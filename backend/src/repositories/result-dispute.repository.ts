@@ -31,6 +31,7 @@ export type SubmitResultDisputeCommand = {
   attemptId?: string;
   appealOf?: string;
   evidenceReferences: string[];
+  submittedByName?: string;
 };
 
 export type DecideResultDisputeCommand = {
