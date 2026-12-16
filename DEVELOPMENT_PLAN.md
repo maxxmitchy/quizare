@@ -178,11 +178,11 @@ QUIZARE is a professional quiz and assessment platform where anyone can host ver
 
 ### Phase 9 — Trusted Server Boundary & Production Payment Settlement
 **Status:** `IN PROGRESS`  
-**Objective:** Move sensitive competition authority, payment webhooks, and prize custody onto a dedicated Node.js/TypeScript API on Google Cloud Run, retaining Firebase Authentication and Firestore.
+**Objective:** Move sensitive competition authority, answer submission, result calculation and future financial workflows behind a trusted Node.js/TypeScript API. The current interim deployment is Google AI Studio full-stack/same-origin; the future dedicated target is a VPS, dedicated domain and PostgreSQL. Firebase Authentication remains a separate retention/replacement decision. Cloud Run is deferred, not the current runtime.
 
-- [x] Establish Cloud Run API scaffold: Node.js 22, TypeScript, Express, Dockerfile, health endpoints, Firebase Admin initialization, Firebase ID-token verification, exact-origin CORS, Helmet, bounded JSON, rate limiting, and generic error responses (local verification pending)
+- [x] Establish the portable trusted API scaffold: Node.js 22, TypeScript, Express, Dockerfile, health endpoints, Firebase Admin initialization, Firebase ID-token verification, exact-origin CORS, Helmet, bounded JSON, rate limiting and generic error responses.
 - [x] Implement trusted Firestore-backed quiz lifecycle endpoints: atomic quiz/question/answer-key creation, private invitation secret, creator and assigned-reviewer workspaces, submit-for-review, reviewer decision and direct registration opening; retain separate global platform-oversight endpoints
-- [x] Integrate authenticated frontend creator/reviewer publishing actions and separate platform moderator/admin oversight actions with the Cloud Run API client; retain local-only demo persona flows
+- [x] Integrate authenticated frontend creator/reviewer publishing actions and separate platform moderator/admin oversight actions with the trusted API client; the API is currently mounted same-origin by AI Studio. Retain local-only demo persona flows.
 - [x] Add authenticated eligible-member directory for independent reviewer selection; platform-wide privileged roles are managed separately by administrators
 - [x] Deny all browser writes to quiz documents, question pools, answer keys, review decisions, moderation decisions and invitation secrets; add emulator regression tests
 - [x] Add trusted Firestore-backed member profile provisioning and editing, transactional username registry, and custom-claim-only role response; remove browser writes to public profile documents
@@ -260,30 +260,33 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 
 ### Production delivery decisions — 23 November 2026
 
-- **Hosting:** Google Cloud Run for the trusted Node.js/TypeScript API; retain Firebase Authentication and Firestore.
+- **Current interim runtime:** Google AI Studio full-stack/same-origin, serving the React frontend and trusted Node.js API.
+- **Future dedicated target:** VPS + dedicated domain + PostgreSQL, subject to cost, security and migration acceptance.
+- **Identity candidate:** retain Firebase Authentication while moving application data to PostgreSQL, subject to a separate lifecycle/roles assessment.
+- **Current data authority:** Firestore `(default)` in the intended `quizare-prod` project; PostgreSQL is not authoritative.
 - **Payment provider:** Paystack first; Flutterwave remains a later provider option.
 - **Launch strategy:** Controlled beta before public launch.
 - **Production branch:** `main`; do not create feature branches or PRs unless explicitly requested.
 
-### First production delivery — Cloud Run API foundation
+### First trusted API delivery — portable service foundation (Cloud Run deferred)
 
 **Status:** `IN PROGRESS — IMPLEMENTED, LOCAL VERIFICATION PENDING`
 
 - [x] Add isolated `backend/` Node.js 22 / TypeScript service with Express.
-- [x] Add Docker multi-stage build for Cloud Run.
+- [x] Add Docker multi-stage build for portable deployment; Cloud Run remains a deferred alternative.
 - [x] Add Firebase Admin SDK initialization using Application Default Credentials (no committed service-account key).
 - [x] Add Firebase ID-token middleware with revocation checking and authenticated `GET /v1/me`.
 - [x] Add liveness and readiness endpoints.
 - [x] Add Helmet, exact-origin CORS allowlist, bounded JSON body parsing, API rate limiting, and generic error responses.
-- [x] Add environment template and Cloud Run deployment guide.
+- [x] Add environment template and deferred Cloud Run deployment guide.
 - [x] Add initial API tests for health, authentication rejection, verified identity and 404 behavior.
 - [ ] Install backend dependencies and generate a committed lockfile.
 - [ ] Run backend typecheck, tests and production build locally.
-- [ ] Review IAM/service-account permissions and choose Cloud Run region after confirming Firestore database location.
-- [ ] Deploy a non-production Cloud Run service and verify health/authentication end-to-end.
+- [ ] Review runtime identity/secret permissions and select the dedicated hosting region after confirming Firestore and PostgreSQL location requirements.
+- [ ] Deploy a non-production dedicated staging runtime only after hosting approval; verify health/authentication end-to-end.
 - [ ] Implement Firestore repositories and migrate the first persisted user/quiz workflows.
 
-**Important boundary:** This is an API foundation, not yet a production deployment. No Cloud Run service, billing change, service account, live Paystack credential, payment flow, or real-money settlement has been provisioned. The readiness endpoint currently confirms process configuration only; Firestore connectivity probes are deferred until repository services are added.
+**Important boundary:** This is a portable API foundation, not a dedicated production deployment. The current interim runtime is AI Studio; Cloud Run is deferred. No VPS, PostgreSQL production database, dedicated domain, billing change, live Paystack credential, payment flow or real-money settlement has been provisioned.
 
 ## Active Release — Security Baseline & Premium Product Experience
 
@@ -395,9 +398,9 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [x] Return HTTP 503 with a generic dependency error when Firestore readiness fails; do not expose IAM, credential, or provider details.
 - [x] Add injectable readiness probes and tests for both healthy and unavailable dependency outcomes.
 - [x] Pull the latest `main` and run backend typecheck, tests, and build locally (29/29 backend tests passed; zero npm audit vulnerabilities).
-- [ ] Once billing is separately authorized, provision a least-privilege Cloud Run runtime identity, deploy, and verify the real readiness probe against `quizare-prod`.
+- [ ] If Cloud Run is ever selected as a separate alternative, obtain explicit billing approval, provision least-privilege identity and verify the live readiness probe. This is not required for the AI Studio test runtime.
 
-**Status:** Readiness implementation is committed and locally verified. The injected tests verify both successful and failed dependency probes; production IAM/Firestore connectivity remains unverified until a Cloud Run runtime identity is provisioned and deployed. No billing account was linked, no APIs were enabled, and no Cloud Run resources were created.
+**Status:** Readiness implementation and tests are committed. AI Studio runtime identity/secret binding and live readiness still require platform-level evidence. Cloud Run remains deferred; no billing account was linked, no APIs were enabled and no Cloud Run resources were created.
 
 
 ### Firebase environment and discovery hardening — 24 November 2026
@@ -425,13 +428,13 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] Pull the changes and run frontend TypeScript, unit tests, and production build.
 - [ ] Verify the full browser journey: verify email, return to QUIZARE, refresh verification status if needed, and confirm the profile/dashboard opens.
 
-**Status:** UX correction committed directly to `main`; local checks and browser verification are pending. Profile editing and other trusted API-backed features still require the Cloud Run API, which remains deferred.
+**Status:** UX correction committed directly to `main`; browser verification remains separate. Profile editing and other trusted API-backed features use the trusted API, currently mounted by AI Studio; dedicated runtime cutover remains deferred.
 
 ### Cloud Run deployment preparation — 24 November 2026
 
-- [x] Reconfirm production target: `quizare-prod`, `europe-west3`, Firestore `(default)`, Cloud Run service `quizare-api`.
+- [x] Reconfirm data target: `quizare-prod`, Firestore `(default)`. The current runtime is AI Studio; Cloud Run service `quizare-api` is a deferred alternative, not evidence of deployment.
 - [x] Harden the multi-stage backend image to use the committed npm lockfile with `npm ci` in build and runtime stages.
-- [x] Document a dedicated Cloud Run runtime identity and the API's Firestore/Firebase Authentication permission requirements.
+- [x] Document least-privilege trusted API identity and Firestore/Firebase Authentication permission requirements; a future VPS runtime still needs its own final identity design.
 - [x] Preserve scale-to-zero configuration (`min 0`, bounded maximum instances) in the deployment runbook.
 - [ ] Build the container locally and run it with production-shaped environment variables and local ADC; verify root, liveness, and readiness endpoints.
 - [ ] Confirm the final production frontend origin and the API's exact CORS allowlist.
@@ -439,7 +442,7 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] After billing approval, create the runtime identity, deploy the service, capture its actual HTTPS URL, and verify Firestore readiness.
 - [ ] Set `VITE_QUIZARE_API_URL` to the deployed URL, rebuild/deploy Hosting, and run production acceptance journeys.
 
-**Status:** Deployment preparation is underway. Dockerfile and runbook hardening are committed to `main`; no billing account was linked, no APIs were enabled, and no Cloud Run resources were created. Production deployment remains blocked by the previously stated no-billing decision.
+**Status:** Portable deployment preparation is committed. The owner has selected AI Studio for the interim test period and VPS/domain/PostgreSQL as the future target under assessment. No Cloud Run service or dedicated infrastructure has been provisioned.
 
 
 ---
