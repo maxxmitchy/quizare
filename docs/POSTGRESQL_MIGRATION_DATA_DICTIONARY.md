@@ -89,7 +89,7 @@ The source audit covered all 22 API routers mounted by backend/src/app.ts, the b
 | API route module | Collections / aggregates referenced | Main access patterns and transactional behavior |
 |---|---|---|
 | admin | users, transactions, audit_logs, role_assignments, account_security_states, account_security_operations, categories, category_proposals, quizzes | Role-scoped listing, normalized-name lookups, audit feeds, account operations; transactions and batches. |
-| attempts | quiz_results, quizzes, users, quiz_answers, answer_keys, reward_challenge_claims, candidates, audit_logs, fairplay_cases, quiz_registrations, questions, quiz_attempts | Attempt state, answer-key reads, result and FairPlay checks; transaction boundaries. |
+| attempts | quiz_results, quizzes, users, quiz_answers, answer_keys, reward_challenge_claims, candidates, audit_logs, fairplay_cases, quiz_registrations, questions, quiz_attempts | Answer submission now runs through a Firestore-backed repository/service boundary with a PostgreSQL adapter and integration test. Attempt start, timer lifecycle, finalization/scoring, result publication and reward qualification still use Firestore directly. |
 | campaign-oversight | quizzes, reward_funding | Cursor-paged campaign and funding oversight. |
 | discovery | quizzes | Public visibility/status/category/difficulty/featured filters; createdAtMs + document ID stable cursors. |
 | learn-content | audit_logs, learn_assets, learn_asset_uploads, learn_courses, learn_lessons, nested versions | Status filters, updatedAtMs ordering, course/lesson version updates, batches and transactions. |
