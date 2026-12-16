@@ -20,7 +20,7 @@ class RecordingRepository implements QuizRegistrationRepository {
 }
 
 const valid = (): RegisterForQuizCommand => ({
-  quizId: "quiz_1", userId: "member_1", userName: "Member One", nowMs: 1_800_000_000_000,
+  quizId: "quiz_1", userId: "member_1", userName: "Member One", emailVerified: true, nowMs: 1_800_000_000_000,
 });
 
 test("registration service validates, trims and bounds authenticated registration input", async () => {
@@ -28,6 +28,8 @@ test("registration service validates, trims and bounds authenticated registratio
   await new QuizRegistrationService(repository).register({ ...valid(), quizId: " quiz_1 ", userName: " Member One " });
   assert.equal(repository.commands[0]?.quizId, "quiz_1");
   assert.equal(repository.commands[0]?.userName, "Member One");
+  await assert.rejects(() => new QuizRegistrationService(repository).register({ ...valid(), emailVerified: false }),
+    (error: unknown) => error instanceof QuizRegistrationServiceError && error.code === "EMAIL_VERIFICATION_REQUIRED");
   await assert.rejects(() => new QuizRegistrationService(repository).register({ ...valid(), quizId: "../quiz" }),
     (error: unknown) => error instanceof QuizRegistrationServiceError && error.code === "INVALID_REGISTRATION");
   await assert.rejects(() => new QuizRegistrationService(repository).register({ ...valid(), inviteCode: "x\ny" }),
