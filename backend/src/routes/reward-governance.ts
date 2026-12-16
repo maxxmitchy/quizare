@@ -95,6 +95,9 @@ rewardGovernanceRouter.get("/admin/disputes", async (req, res, next) => {
   try {
     const requestedLimit = Number.parseInt(String(req.query.limit ?? "50"), 10);
     const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+    if (req.query.cursor !== undefined && typeof req.query.cursor !== "string") {
+      throw Object.assign(new Error("The dispute page cursor is invalid."), { status: 400, code: "INVALID_DISPUTE_CURSOR" });
+    }
     const cursor = typeof req.query.cursor === "string" ? req.query.cursor.trim() : undefined;
     const page = await disputeService.listForReview({
       isAdministrator: isAdmin(req), isVerifiedEmail: true,
