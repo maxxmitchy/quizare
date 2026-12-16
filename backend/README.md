@@ -1,6 +1,6 @@
 # QUIZARE API
 
-The trusted server boundary for QUIZARE. This service is designed for Google Cloud Run and uses Firebase Authentication for identity verification and the Firebase Admin SDK for privileged server-side data access.
+The trusted server boundary for QUIZARE. The owner-confirmed interim test deployment runs this Express API through the Google AI Studio full-stack Node.js server alongside the frontend. The API uses Firebase Authentication for identity verification and Firebase Admin SDK for privileged server-side data access. A future dedicated VPS + domain + PostgreSQL deployment is under architecture and migration assessment; Cloud Run is deferred and is not the current runtime.
 
 ## Production Firebase target
 
@@ -29,19 +29,19 @@ The API listens on port 8080 by default. The Firebase Admin SDK uses Application
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `NODE_ENV` | No | `development` locally; Cloud Run sets `production` |
+| `NODE_ENV` | No | `development` locally; set to the explicitly intended environment in the hosting platform |
 | `PORT` | No | HTTP port; defaults to 8080 |
 | `FIREBASE_PROJECT_ID` | Yes | Explicit Firebase project for every backend process; production must be `quizare-prod` |
 | `FIRESTORE_DATABASE_ID` | No | Firestore database ID; defaults to `(default)` |
 | `QUIZARE_ALLOW_PRODUCTION_FIREBASE` | Local only | Must be `true` to deliberately connect a non-production process to `quizare-prod`; omit/false by default |
-| `CORS_ORIGINS` | Production | Comma-separated exact HTTPS origins allowed to call the API |
+| `CORS_ORIGINS` | Split-origin deployments | Comma-separated exact HTTPS origins allowed to call the API; AI Studio same-origin mode is configured separately with `QUIZARE_SAME_ORIGIN_MODE=true` |
 
-Production startup intentionally fails when the trusted CORS origins are missing.
+Production startup intentionally fails when neither trusted CORS origins nor the deliberate same-origin mode is configured.
 
 ## Current endpoints
 
-- `GET /health/live` — process liveness for Cloud Run.
-- `GET /health/ready` — process configuration/readiness. Firestore dependency probes remain pending.
+- `GET /health/live` — process liveness for the hosting platform.
+- `GET /health/ready` — read-only Firestore dependency probe using the configured runtime identity.
 - `GET /v1/me` — verifies a Firebase ID token (including revocation check) and returns the caller's verified identity.
 - `GET /v1/users/eligible` — lists registered, non-suspended member profiles for independent reviewer/moderator assignment.
 - `POST /v1/quizzes` — creates a persistent draft or submits a complete quiz, question pool, protected answer keys, private invitation secret and audit event in one atomic batch.
@@ -54,7 +54,7 @@ Production startup intentionally fails when the trusted CORS origins are missing
 - `/v1/progression/admin/*` — administrator-only ruleset drafts/activation, enable/re-enable/disable, participant ledger inspection and reasoned idempotent adjustments; appointed or platform moderators can process finalized quizzes idempotently. Administrators can also reverse an individual positive quiz award through an append-only compensating ledger entry; this reverses points only and does not rewrite verified quiz counts or milestone history.
 - `GET/POST /v1/progression/admin/assessment-periods` — create and inspect draft assessment periods; no standings are calculated until an aggregation formula is approved.
 
-The browser uses `VITE_QUIZARE_API_URL` to reach the service. Set it to `http://localhost:8080` for local API testing or the deployed Cloud Run URL in the frontend build environment. Authenticated quiz creation and governance use this API; unauthenticated demo personas remain local-only.
+The browser uses `VITE_QUIZARE_API_URL` to reach the service. Leave it blank for the current AI Studio same-origin deployment; set it to `http://localhost:8080` for a separate local API process. A future split-origin deployment must set the exact API URL and matching CORS allowlist. Authenticated quiz creation and governance use this API; unauthenticated demo personas remain local-only.
 
 Protected routes require `Authorization: Bearer <Firebase ID token>`. Never send a Firebase Admin credential or Paystack secret to the browser.
 
@@ -76,9 +76,9 @@ npm test
 npm run build
 ```
 
-## Cloud Run deployment
+## Deferred Cloud Run deployment option
 
-Billing and deployment are intentionally deferred. When explicitly authorized:
+Cloud Run is not the current runtime. Billing and deployment are intentionally deferred and are not required for the current AI Studio test deployment. This template is retained only if the owner later selects Cloud Run and explicitly approves the costs. When separately authorized:
 
 1. Enable billing for `quizare-prod` and configure billing alerts.
 2. Use the existing Firestore location `europe-west3`; deploy Cloud Run in `europe-west3` to keep the API near Firestore.
