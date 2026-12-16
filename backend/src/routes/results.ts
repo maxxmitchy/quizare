@@ -1588,7 +1588,7 @@ resultsRouter.get("/mine", async (req, res, next) => {
       },
       async () => {
         const docs = await collectAllQueryPages(async (documentCursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
-          let query = baseQuery().orderBy(FieldPath.documentId()).limit(500);
+          let query = baseQuery().limit(500);
           if (documentCursor) query = query.startAfter(documentCursor);
           const snapshot = await query.get();
           return {
