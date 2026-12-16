@@ -56,7 +56,7 @@ export class PostgresAttemptAnswerRepository implements AttemptAnswerRepository 
             currentQuestionIndex: Number(row.current_question_index),
             questionStartedAtMs: row.question_started_at_ms === null ? null : Number(row.question_started_at_ms),
             quizEndsAtMs: row.quiz_ends_at_ms === null ? null : Number(row.quiz_ends_at_ms),
-            isAdminPreview: table === "quiz_preview_attempts",
+            isAdminPreview: row.is_admin_preview === true,
           };
         },
         getAnswer: async (attemptId, questionId, isAdminPreview) => {
