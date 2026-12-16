@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import type { SqlPool } from "./postgres-learning-progress.repository.js";
@@ -38,11 +37,18 @@ test("PostgreSQL result publication processes disqualified rows and publishes ve
   });
 
   try {
-    const migrations = [
-      await readFile(new URL("../../migrations/0004_quiz_attempts.sql", import.meta.url), "utf8"),
-      await readFile(new URL("../../migrations/0005_results_publication.sql", import.meta.url), "utf8"),
-    ];
-    for (const migration of migrations) await pool.query(migration);
+    const schema = await pool.query(
+      `SELECT
+         to_regclass('public.quizzes') IS NOT NULL
+         AND to_regclass('public.quiz_attempts') IS NOT NULL
+         AND to_regclass('public.quiz_results') IS NOT NULL
+         AND to_regclass('public.result_finalization_jobs') IS NOT NULL AS ready`,
+    );
+    assert.equal(
+      schema.rows[0]?.ready,
+      true,
+      "Apply the numbered PostgreSQL migrations before running adapter integration tests.",
+    );
 
     await pool.query(
       "INSERT INTO quizzes (id, status, challenge_type) VALUES ($1,'COMPLETED','FREE')",
