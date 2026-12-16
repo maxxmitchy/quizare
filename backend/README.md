@@ -60,12 +60,12 @@ Protected routes require `Authorization: Bearer <Firebase ID token>`. Never send
 
 ## PostgreSQL migration preparation (non-production)
 
-The first portable persistence slice is learning progress:
+The first three portable persistence slices are learning progress, progression award processing and attempt-answer submission:
 
-- Learning invariants are in LearningStore, independent of Firestore; progression award rules are in ProgressionAwardService.
-- FirestoreLearningProgressRepository and FirestoreProgressionAwardRepository remain the current/default adapters.
-- PostgresLearningProgressRepository and PostgresProgressionAwardRepository use an injected pg Pool-compatible SQL interface.
-- migrations/0002_learning_progress.sql and migrations/0003_progression.sql define the first two relational slices.
+- Learning invariants are in LearningStore, independent of Firestore; progression award rules are in ProgressionAwardService; answer timing/idempotency rules are in AttemptAnswerService.
+- FirestoreLearningProgressRepository, FirestoreProgressionAwardRepository and FirestoreAttemptAnswerRepository remain the current/default adapters.
+- PostgresLearningProgressRepository, PostgresProgressionAwardRepository and PostgresAttemptAnswerRepository use an injected pg Pool-compatible SQL interface.
+- migrations/0002_learning_progress.sql, migrations/0003_progression.sql and migrations/0004_quiz_attempts.sql define these relational slices.
 - Backend CI runs learning-progress, progression-award and attempt-answer adapter integration tests against a real PostgreSQL 16 service database. Unit contract tests also exercise learning SQL mapping through a deterministic fake.
 
 The versioned schema migrations are migrations/0001_migration_staging.sql through migrations/0004_quiz_attempts.sql. Preview the migration plan with npm run db:migrate --; apply only to a database explicitly named for migration/staging/test using --apply --confirm-target=quizare-migration-staging and QUIZARE_MIGRATION_APPROVED=true. The runner records SHA-256 checksums and refuses changed applied migrations.
