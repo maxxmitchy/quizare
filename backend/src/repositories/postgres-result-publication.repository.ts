@@ -117,7 +117,7 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
         const byId = new Map(results.rows.map((row) => [row.id, row]));
         for (const entry of batch.entries) {
           const row = byId.get(entry.attemptId);
-          if (!row || row.user_id !== entry.user_id || row.completion_status !== "VERIFIED" ||
+          if (!row || row.user_id !== entry.userId || row.completion_status !== "VERIFIED" ||
               (row.finalized && row.finalization_job_id !== batch.quizId)) {
             throw Object.assign(new Error("A result changed after moderation or was finalized by another job."), { code: "FINALIZATION_RESULT_CHANGED", status: 409 });
           }
@@ -203,7 +203,7 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
             `INSERT INTO prize_allocations
               (id, quiz_id, attempt_id, user_id, user_name, rank, amount_minor, currency, status)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'ALLOCATED')`,
-            [`prize_${batch.quizId}_${entry.userId}`, batch.quizId, entry.attempt_id,
+            [`prize_${batch.quizId}_${entry.user_id}`, batch.quizId, entry.attempt_id,
               entry.user_id, entry.user_name, Number(entry.rank), Number(entry.prize_allocation_minor), batch.currency],
           );
         }
