@@ -76,6 +76,11 @@ jobs:
       - run: npm run test:recovery-drill
       - run: npm run typecheck
         working-directory: backend
+      - name: Apply checksummed migrations to ephemeral PostgreSQL
+        run: npm run db:migrate -- --apply --confirm-target=quizare-migration-staging
+        working-directory: backend
+        env:
+          QUIZARE_MIGRATION_APPROVED: "true"
       - run: npm test
         working-directory: backend
       - name: Build frontend and backend
