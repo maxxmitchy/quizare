@@ -198,3 +198,46 @@ DROP TRIGGER IF EXISTS result_disputes_independent_decider ON result_disputes;
 CREATE TRIGGER result_disputes_independent_decider
   BEFORE UPDATE OF status, decision_outcome, decision_note, reviewed_by, reviewed_at ON result_disputes
   FOR EACH ROW EXECUTE FUNCTION enforce_result_dispute_case_decision_independence();
+
+CREATE OR REPLACE FUNCTION validate_result_dispute_appeal_parent()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  parent result_disputes%ROWTYPE;
+BEGIN
+  IF NEW.appeal_of IS NOT NULL THEN
+    SELECT * INTO parent FROM result_disputes WHERE id = NEW.appeal_of FOR UPDATE;
+    IF NOT FOUND OR parent.status <> 'DECIDED' OR parent.appeal_of IS NOT NULL
+      OR parent.appeal_submitted_at IS NOT NULL OR parent.appeal_case_id IS NOT NULL
+      OR parent.quiz_id <> NEW.quiz_id OR parent.submitted_by <> NEW.submitted_by
+      OR parent.type <> NEW.type OR parent.attempt_id IS DISTINCT FROM NEW.attempt_id THEN
+      RAISE EXCEPTION 'An appeal must be the original submitter\'s one-time appeal of a decided matching dispute.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS result_disputes_appeal_parent_validation ON result_disputes;
+CREATE TRIGGER result_disputes_appeal_parent_validation
+  BEFORE INSERT ON result_disputes
+  FOR EACH ROW EXECUTE FUNCTION validate_result_dispute_appeal_parent();
+
+CREATE OR REPLACE FUNCTION validate_result_dispute_appeal_pointer()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  appeal result_disputes%ROWTYPE;
+BEGIN
+  IF OLD.appeal_submitted_at IS NULL AND NEW.appeal_submitted_at IS NOT NULL THEN
+    SELECT * INTO appeal FROM result_disputes WHERE id = NEW.appeal_case_id;
+    IF NOT FOUND OR appeal.appeal_of <> NEW.id OR appeal.quiz_id <> NEW.quiz_id
+      OR appeal.submitted_by <> NEW.submitted_by OR appeal.type <> NEW.type
+      OR appeal.attempt_id IS DISTINCT FROM NEW.attempt_id OR NEW.status <> 'DECIDED' THEN
+      RAISE EXCEPTION 'Appeal pointer must reference the matching linked appeal case.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS result_disputes_appeal_pointer_validation ON result_disputes;
+CREATE TRIGGER result_disputes_appeal_pointer_validation
+  BEFORE UPDATE OF appeal_submitted_at, appeal_case_id ON result_disputes
+  FOR EACH ROW EXECUTE FUNCTION validate_result_dispute_appeal_pointer();
