@@ -355,14 +355,17 @@ learningRouter.get("/catalog", async (req, res, next) => {
       };
     });
 
-    const standaloneLessons = publishedLessonDocs
-      .filter((doc) => standaloneRequestedIds.includes(doc.id))
+    // The top-level catalog exposes all published lessons in the requested
+    // pathway, including course-linked lessons. standaloneLessons is the
+    // strict subset that is not linked from a requested published course.
+    const dynamicLessons = publishedLessonDocs
       .map((doc) => projectDynamicLessonSnapshot(doc, progressByLessonId.get(doc.id) ?? defaultDynamicProgress()))
       .filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson));
+    const standaloneLessons = dynamicLessons.filter((lesson) => standaloneRequestedIds.includes(lesson.id));
     const courses = [...legacyCourses.filter((course) => !dynamicCourseIds.has(course.id)), ...dynamicCourses];
     const catalogLessons = [
       ...lessons.filter((lesson) => !dynamicLessonIds.has(lesson.id)),
-      ...standaloneLessons,
+      ...dynamicLessons,
     ];
     return res.status(200).json({
       schemaVersion: CURRICULUM_SCHEMA_VERSION,
