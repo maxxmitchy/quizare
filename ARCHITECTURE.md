@@ -8,8 +8,8 @@
    Brand name, currency formatting, fee basis points, timer bounds (`5–10s`), and registration cutoff (`24h`) are centralized so the platform can be rebranded or tuned without architectural rewrites.
 3. **Trusted-Server Boundary Readiness:**
    Operations that cannot be trusted to a browser client in production (real payment webhook verification, answer-key withholding during active rounds, authoritative question timestamps, and financial payout settlement) are cleanly isolated behind service interfaces.
-4. **Trusted Cloud Run Runtime:**
-   The production target is a dedicated Node.js/TypeScript API on Google Cloud Run using Firebase Admin SDK and Application Default Credentials. Browser clients authenticate with Firebase Auth and send ID tokens; the API verifies tokens and owns privileged Firestore operations. Local/demo state remains a development aid, never a production source of truth.
+4. **Trusted API boundary, portable runtime:**
+   The current interim test deployment is Google AI Studio full-stack: the Node.js server mounts the React application and trusted `/v1` API on one origin. Browser clients authenticate with Firebase Auth and send ID tokens; the API verifies tokens and owns privileged Firestore operations. The owner’s future target is dedicated hosting on a VPS with a dedicated domain and PostgreSQL, subject to a Quizare-first architecture and migration assessment. Cloud Run is a deferred alternative, not the current runtime. Local/demo state remains a development aid, never a production source of truth.
 
 ---
 
@@ -20,7 +20,7 @@
 ├── firestore.rules               # Hardened Zero-Trust Firestore Security Rules
 ├── security_spec.md              # Payload-first security specification ("Dirty Dozen")
 ├── DEVELOPMENT_PLAN.md           # Synchronized multi-phase roadmap
-├── backend/                     # Trusted Node.js API deployed to Cloud Run
+├── backend/                     # Trusted Node.js API mounted by AI Studio today; portable deployment target
 │   ├── Dockerfile
 │   ├── package.json
 │   ├── README.md
@@ -96,16 +96,36 @@
 - `audit_logs/{logId}` — Append-only governance & moderation audit trail
 
 
-## 5. Production Runtime — Cloud Run
+## 5. Runtime topology and dedicated-infrastructure direction
 
-The first production delivery establishes `backend/` as the trusted API boundary.
+### Current interim test runtime — Google AI Studio
 
-- Runtime: Node.js 22, TypeScript, Express, Google Cloud Run.
-- Identity: Firebase Authentication ID tokens verified by Firebase Admin SDK, including token revocation checks.
-- Data authority: server-side Firestore repositories will be introduced in the next delivery; browser-side local/demo state is not production persistence.
-- Runtime identity: dedicated Cloud Run service account with least-privilege IAM; Application Default Credentials, never a committed service-account key.
-- Transport controls: Helmet, exact-origin CORS allowlist, bounded JSON bodies, API rate limiting, generic client errors, and liveness/readiness routes.
-- Configuration: production startup requires `FIREBASE_PROJECT_ID` and `CORS_ORIGINS`.
-- Payments: Paystack secrets and webhook verification will be added only in a later payment delivery, stored in Secret Manager.
+The owner has confirmed that Quizare is currently deployed directly through Google AI Studio. The root `server.ts` full-stack Node.js server mounts the React frontend and trusted Express API on the same origin.
 
-The current API scaffold exposes `GET /health/live`, `GET /health/ready`, and authenticated `GET /v1/me`. Readiness currently verifies process configuration only; Firestore dependency probes are intentionally deferred until repository services are implemented. See [backend/README.md](./backend/README.md) for local and Cloud Run instructions.
+- Runtime: Node.js, TypeScript, Express and Vite/static frontend serving.
+- Identity: Firebase Authentication ID tokens verified by Firebase Admin SDK; revocation-aware verification is part of the trusted API boundary.
+- Data authority: server-side Firestore access through Firebase Admin SDK. Sensitive competition, answer-key, attempt, result and governance operations must remain server-authoritative.
+- Credentials: Firebase Admin credentials are server-only; never place service-account material in the browser build, repository or chat.
+- Transport controls: Helmet, same-origin or exact-origin CORS, bounded JSON bodies, API rate limiting, generic client errors, and liveness/readiness routes.
+- This is the controlled test environment, not an assertion that the final dedicated production environment is ready.
+
+### Future dedicated environment — target under assessment
+
+The owner intends to move Quizare to a dedicated VPS, dedicated domain and PostgreSQL when infrastructure is affordable. This target is not yet provisioned or approved for cutover.
+
+- Keep the existing React frontend and trusted Node.js/TypeScript API where they remain fit for purpose; avoid an unnecessary rewrite.
+- Evaluate PostgreSQL against the actual Firestore data model, query patterns, transaction boundaries, authorization requirements and operational cost. PostgreSQL is not a drop-in replacement for Firestore.
+- Evaluate retaining Firebase Authentication independently from the database decision. The API may continue verifying Firebase ID tokens and use the stable Firebase UID as an external identity key, subject to a documented roles, suspension, revocation and account-lifecycle design.
+- Use object storage for media rather than relying on the VPS filesystem. Review the existing R2-oriented learning-asset integration and its signed URL, access and lifecycle behavior.
+- Start with a modular monolith and clear domain/repository boundaries. Introduce Redis or separately deployed services only when measured workload or operational requirements justify them.
+- Require Docker-based reproducible deployment, automated CI/CD, TLS, hardened SSH/firewall, server-side secret management, monitoring, alert delivery, encrypted off-host backups, tested restore and documented rollback.
+
+### Data-access migration status
+
+The current backend is still materially Firestore-coupled. Some persistence adapters exist (including learning and master-question stores), but route handlers and other persistence paths also use Firestore Admin SDK types and operations directly. Firestore document/subcollection structure, collection-group queries, document-ID cursors, array filters, batches, transactions and timestamp semantics must be mapped deliberately before PostgreSQL implementation.
+
+The recommended migration sequence is: inventory collections and access patterns; define the relational data dictionary and constraints; establish repository interfaces and contract tests; implement PostgreSQL adapters incrementally; build a repeatable dry-run export/import and reconciliation tool; rehearse cutover and rollback in isolated staging. Do not introduce dual writes before consistency, idempotency and recovery semantics are proven.
+
+Cloud Run remains a prepared/deferred option and is not the current AI Studio runtime. Do not enable Cloud Run APIs, link billing or deploy it as a workaround for current runtime inspection.
+
+The API exposes `GET /health/live`, `GET /health/ready` and authenticated `GET /v1/me`, alongside the product routes described in [backend/README.md](./backend/README.md). A passing build or emulator test does not establish live runtime, backup, monitoring or production acceptance evidence.
