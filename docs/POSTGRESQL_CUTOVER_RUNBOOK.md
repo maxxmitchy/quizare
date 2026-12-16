@@ -118,8 +118,8 @@ The release record must include:
 
 - Current application datastore: Firestore.
 - Current interim runtime: Google AI Studio full-stack.
-- PostgreSQL relational model: draft documented.
+- PostgreSQL relational model: draft documented; SQL migrations 0001–0004 cover staging, learning progress, progression and quiz attempt/answer slices.
 - PostgreSQL adapters: implemented for learning progress, progression award processing and attempt-answer submission; other domains remain Firestore-coupled.
-- Raw export/validation/staging and staging operations: implemented, not executed against production.
+- Versioned migration runner with checksums, raw export/validation/staging, manifest reconciliation, staging-only rollback and custom-format backup/isolated-restore commands: implemented and CI-tested against ephemeral PostgreSQL; no real backup/restore or production export has been executed.
 - Live collection census: pending owner-approved source inspection.
 - Production data export/import, dual-write and cutover: not authorized.
