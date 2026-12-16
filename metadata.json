@@ -1,6 +1,0 @@
-{
-  "name": "QUIZARE",
-  "description": "Competitive knowledge arena — Learn, Challenge, Compete, Discuss, Win.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

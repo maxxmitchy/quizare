@@ -1,6 +1,0 @@
-{
-  "projects": {
-    "default": "quizare-prod",
-    "production": "quizare-prod"
-  }
-}
