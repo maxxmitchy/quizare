@@ -110,3 +110,33 @@ Phase 12 is complete only when the seven gates below have dated evidence, the ev
 - Never request or store service-account private keys, ID tokens, passwords, reset links, verification codes or provider secrets in chat, commits or CI logs.
 - Keep production Reward Challenges and all live-money paths disabled. A free-entry pilot does not imply authorization for financial features.
 - Any failed or unproven mandatory gate keeps the external pilot at **NO-GO**.
+
+## Runtime inventory tooling added
+
+The repository now includes `scripts/inspect-production-runtime.sh`, exposed as `npm run ops:inspect-runtime` and syntax-checked by the CI workflow.
+
+The script is deliberately read-only and:
+- Refuses to run unless the active gcloud project matches `quizare-prod` (or the explicitly configured `QUIZARE_GCP_PROJECT_ID`).
+- Reports the active gcloud identity, project lifecycle and billing linkage.
+- Inspects the Cloud Run service URL, ready revision, conditions, resource envelope and runtime service account without printing environment-variable values.
+- Lists Cloud Run revisions and reports only environment-variable names and Secret Manager reference names/versions.
+- Inspects the runtime service-account IAM policy, Firestore database identity/location, composite indexes and Cloud Run domain mappings.
+- Lists Firebase Hosting site IDs when the Firebase CLI is installed.
+- Does not change the active project, deploy resources, enable APIs/billing, alter IAM, expose secret values, or mutate production data.
+
+Run it from an authenticated operator workstation:
+
+```bash
+npm run ops:inspect-runtime
+```
+
+Then run the existing backup/monitoring inventory separately:
+
+```bash
+npm run ops:inspect-production
+```
+
+Capture the sanitized output with the UTC timestamp, operator identity and reviewed project ID. Review before sharing; remove personal email addresses if the evidence is being circulated beyond the operational owners. Do not paste tokens, credentials, private keys or secret values.
+
+**Evidence boundary:** the new script has been added to source control and CI shell-syntax validation. It has not been executed against `quizare-prod` in this environment because no authenticated Google Cloud CLI session is available here. Its output is therefore still required to close the live topology/identity/index gate. The command reports Hosting site IDs, not proof of custom-domain ownership, DNS or TLS; verify those separately in Firebase Hosting and the authoritative DNS provider.
+
