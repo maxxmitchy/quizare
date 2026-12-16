@@ -81,7 +81,7 @@ async function reconcile(): Promise<void> {
   const query = `SELECT r.document_count::text, r.export_sha256, r.source_project_id, r.source_database_id, COUNT(d.document_path)::text, COUNT(DISTINCT d.document_path)::text, COUNT(*) FILTER (WHERE d.source_project_id = r.source_project_id)::text, COUNT(*) FILTER (WHERE d.source_database_id = r.source_database_id)::text, COUNT(*) FILTER (WHERE d.payload_sha256 ~ '^[0-9a-f]{64}$')::text FROM migration_staging_runs r LEFT JOIN migration_staging_documents d ON d.run_id = r.run_id WHERE r.run_id = ${sqlLiteral(runId)} GROUP BY r.run_id`;
   const output = psqlQuery(target.url, query);
   if (!output) fail("The requested migration run does not exist in this staging database.");
-  const [expectedRaw, storedHash, sourceProject, sourceDatabase, actualRaw, distinctRaw, projectMatchesRaw, databaseMatchesRaw, validHashesRaw] = output.split("\\t");
+  const [expectedRaw, storedHash, sourceProject, sourceDatabase, actualRaw, distinctRaw, projectMatchesRaw, databaseMatchesRaw, validHashesRaw] = output.split("\t");
   const expected = Number(expectedRaw);
   const actual = Number(actualRaw);
   const distinctPaths = Number(distinctRaw);
