@@ -11,7 +11,7 @@ const fail = (message: string): never => { throw new Error(message); };
 const sqlLiteral = (value: string) => "'" + value.replace(/'/g, "''") + "'";
 
 function targetDatabase(): { url: string; name: string } {
-  const url = process.env.DATABASE_URL?.trim();
+  const url = (process.env.DATABASE_URL ?? "").trim();
   if (!url) fail("DATABASE_URL is required.");
   const parsed = new URL(url);
   const name = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
