@@ -128,6 +128,9 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
       }
 
       if (batch.entries.length > 0) {
+        if (expected.lastAttemptId === null && batch.processedCount !== 0) {
+          throw Object.assign(new Error("The persisted finalization cursor is inconsistent."), { code: "FINALIZATION_CURSOR_MISMATCH", status: 409 });
+        }
         await connection.query(
           `UPDATE quiz_results SET finalized = true, finalization_job_id = $3,
              finalized_at = now(), updated_at = now()
@@ -191,15 +194,20 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
         [batch.quizId, batch.participantCount, batch.disqualifiedCount, batch.prizePoolMinor,
           batch.currency, batch.finalizedBy],
       );
-      if (batch.entries.length > 0) {
-        const topAllocations = batch.entries.filter((entry) => entry.rank <= 3 && entry.prizeAllocationMinor > 0);
-        for (const entry of topAllocations) {
+      const topEntries = await connection.query<{
+        attempt_id: string; user_id: string; user_name: string; rank: number | string; prize_allocation_minor: number | string;
+      }>(
+        "SELECT attempt_id, user_id, user_name, rank, prize_allocation_minor FROM leaderboard_entries WHERE quiz_id = $1 AND rank <= 3 AND prize_allocation_minor > 0 ORDER BY rank",
+        [batch.quizId],
+      );
+      if (topEntries.rows.length > 0) {
+        for (const entry of topEntries.rows) {
           await connection.query(
             `INSERT INTO prize_allocations
               (id, quiz_id, attempt_id, user_id, user_name, rank, amount_minor, currency, status)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'ALLOCATED')`,
-            [`prize_${batch.quizId}_${entry.userId}`, batch.quizId, entry.attemptId,
-              entry.userId, entry.userName, entry.rank, entry.prizeAllocationMinor, batch.currency],
+            [`prize_${batch.quizId}_${entry.userId}`, batch.quizId, entry.attempt_id,
+              entry.user_id, entry.user_name, Number(entry.rank), Number(entry.prize_allocation_minor), batch.currency],
           );
         }
       }
