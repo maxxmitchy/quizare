@@ -69,17 +69,19 @@ async function readFirestoreCollection(collectionName: string): Promise<Firebase
 async function readFirestoreSnapshot(): Promise<{
   registrations: ReconciliationRegistration[];
   quizzes: ReconciliationQuiz[];
+  invalidRegistrationCount: number;
 }> {
   const [registrationDocs, quizDocs] = await Promise.all([
     readFirestoreCollection("quiz_registrations"),
     readFirestoreCollection("quizzes"),
   ]);
   const registrations: ReconciliationRegistration[] = [];
+  let invalidRegistrationCount = 0;
   for (const doc of registrationDocs) {
     const data = doc.data();
     const quizId = typeof data.quizId === "string" ? data.quizId.trim() : "";
     const userId = typeof data.userId === "string" ? data.userId.trim() : "";
-    if (!quizId || !userId) continue;
+    if (!quizId || !userId) { invalidRegistrationCount += 1; continue; }
     registrations.push({
       id: doc.id,
       quizId,
@@ -96,12 +98,13 @@ async function readFirestoreSnapshot(): Promise<{
       registeredCount: typeof count === "number" && Number.isSafeInteger(count) ? count : null,
     };
   });
-  return { registrations, quizzes };
+  return { registrations, quizzes, invalidRegistrationCount };
 }
 
 async function readPostgresSnapshot(url: string): Promise<{
   registrations: ReconciliationRegistration[];
   quizzes: ReconciliationQuiz[];
+  invalidRegistrationCount: number;
 }> {
   const pool = new Pool({ connectionString: url, max: 2 });
   const client = await pool.connect();
@@ -119,8 +122,16 @@ async function readPostgresSnapshot(url: string): Promise<{
       ),
     ]);
     await client.query("COMMIT");
+    const validRows = registrationsResult.rows.filter((row) =>
+      typeof row.quiz_id === "string" && row.quiz_id.trim().length > 0 &&
+      typeof row.user_id === "string" && row.user_id.trim().length > 0 &&
+      typeof row.id === "string" && row.id.length > 0 &&
+      typeof row.payment_status === "string" && row.payment_status.trim().length > 0 &&
+      Number.isFinite(Number(row.registered_at_ms)),
+    );
     return {
-      registrations: registrationsResult.rows.map((row) => ({
+      invalidRegistrationCount: registrationsResult.rows.length - validRows.length,
+      registrations: validRows.map((row) => ({
         id: row.id,
         quizId: row.quiz_id,
         userId: row.user_id,
@@ -161,6 +172,8 @@ async function main(): Promise<void> {
     firestoreQuizzes: firestore.quizzes,
     postgresQuizzes: postgres.quizzes,
     timestampToleranceMs: tolerance,
+    invalidFirestoreRegistrationCount: firestore.invalidRegistrationCount,
+    invalidPostgresRegistrationCount: postgres.invalidRegistrationCount,
   });
   const output = {
     ...report,
