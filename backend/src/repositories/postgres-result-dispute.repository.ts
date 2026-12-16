@@ -21,7 +21,7 @@ type DisputeRow = Record<string, unknown> & {
   id: string; quiz_id: string; attempt_id: string | null; submitted_by: string;
   type: ResultDisputeType; status: "OPEN" | "DECIDED"; reason: string;
   evidence_references: unknown; appeal_of: string | null;
-  appeal_submitted_at: Date | string | null; created_at: Date | string;
+  appeal_submitted_at: Date | string | null; appeal_case_id: string | null; created_at: Date | string;
   decision_outcome: "UPHELD" | "OVERTURNED" | "DISMISSED" | null;
   decision_note: string | null; reviewed_by: string | null; reviewed_at: Date | string | null;
   reviewed_by_name?: string | null;
@@ -48,11 +48,11 @@ function toRecord(row: DisputeRow): ResultDisputeRecord {
   };
 }
 
-const SELECT_DISPUTE = `SELECT d.id, d.quiz_id, d.attempt_id, d.submitted_by, d.type, d.status,
-  d.reason, d.evidence_references, d.appeal_of, d.appeal_submitted_at, d.created_at,
+const SELECT_COLUMNS = `d.id, d.quiz_id, d.attempt_id, d.submitted_by, d.type, d.status,
+  d.reason, d.evidence_references, d.appeal_of, d.appeal_submitted_at, d.appeal_case_id, d.created_at,
   d.decision_outcome, d.decision_note, d.reviewed_by, d.reviewed_at,
-  COALESCE(dec.reviewed_by_name, 'QUIZARE administrator') AS reviewed_by_name
-  FROM result_disputes d
+  COALESCE(dec.reviewed_by_name, 'QUIZARE administrator') AS reviewed_by_name`;
+const SELECT_DISPUTE = `SELECT ${SELECT_COLUMNS} FROM result_disputes d
   LEFT JOIN result_dispute_decisions dec ON dec.dispute_id = d.id`;
 
 const decisionId = (disputeId: string) =>
@@ -96,7 +96,7 @@ export class PostgresResultDisputeRepository implements ResultDisputeRepository 
         parent = parentResult.rows[0];
         if (!parent || parent.submitted_by !== command.submittedBy || parent.quiz_id !== command.quizId
           || parent.type !== command.type || parent.status !== "DECIDED" || parent.appeal_of
-          || parent.appeal_submitted_at) {
+          ) {
           throw fail("An appeal is available only to the original participant after a decision, and only once.", "APPEAL_NOT_AVAILABLE");
         }
         linkedAttemptId = linkedAttemptId ?? parent.attempt_id;
@@ -111,6 +111,9 @@ export class PostgresResultDisputeRepository implements ResultDisputeRepository 
         ...(command.appealOf ? { appealOf: command.appealOf } : {}),
       });
       const existing = await connection.query<DisputeRow>(`${SELECT_DISPUTE} WHERE d.id = $1 FOR UPDATE OF d`, [id]);
+      if (parent?.appeal_case_id && parent.appeal_case_id !== id) {
+        throw fail('An appeal has already been submitted for this decision.', 'APPEAL_NOT_AVAILABLE');
+      }
       if (existing.rows[0]) {
         const record = toRecord(existing.rows[0]);
         const matches = record.quizId === command.quizId && record.submittedBy === command.submittedBy
@@ -151,7 +154,7 @@ export class PostgresResultDisputeRepository implements ResultDisputeRepository 
       const result = await connection.query<DisputeRow & {
         creator_id: string | null; reviewer_id: string | null; moderator_id: string | null;
       }>(
-        `${SELECT_DISPUTE}, q.creator_id, q.reviewer_id, q.moderator_id
+        `${SELECT_COLUMNS}, q.creator_id, q.reviewer_id, q.moderator_id
          FROM result_disputes d JOIN quizzes q ON q.id = d.quiz_id
          LEFT JOIN result_dispute_decisions dec ON dec.dispute_id = d.id
          WHERE d.id = $1 FOR UPDATE OF d, q`,
