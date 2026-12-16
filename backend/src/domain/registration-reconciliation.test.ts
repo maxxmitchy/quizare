@@ -61,7 +61,7 @@ test("registration reconciliation detects duplicate pairs and timestamp/transact
   const report = buildRegistrationReconciliationReport({
     firestoreRegistrations: [
       firestoreRegistration(),
-      firestoreRegistration({ id: "duplicate-firestore-id" }),
+      firestoreRegistration({ id: "z-duplicate-firestore-id" }),
     ],
     postgresRegistrations: [
       postgresRegistration({ transactionId: "tx-1", registeredAtMs: 1_800_000_010_000 }),
