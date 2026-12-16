@@ -8,9 +8,6 @@ import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { spawnSync } from "node:child_process";
 import { FieldPath } from "firebase-admin/firestore";
-import { adminDb } from "../src/firebase.js";
-import { config } from "../src/config.js";
-import { AUTHORITATIVE_FIREBASE_PROJECT_ID } from "../src/firebase-init.js";
 
 type ExportRow = {
   documentPath: string;
@@ -80,6 +77,8 @@ async function walkCollection(
   parentPath: string,
   depth: number,
   exportedAt: string,
+  sourceProjectId: string,
+  sourceDatabaseId: string,
   collectionCounts: Record<string, number>,
   emit: (row: ExportRow) => Promise<void>,
 ): Promise<number> {
@@ -101,8 +100,8 @@ async function walkCollection(
         documentId: document.id,
         payload,
         payloadSha256: hash(payloadText),
-        sourceProjectId: config.projectId,
-        sourceDatabaseId: config.firestoreDatabaseId,
+        sourceProjectId,
+        sourceDatabaseId,
         exportedAt,
       };
       await emit(row);
@@ -110,7 +109,7 @@ async function walkCollection(
       collectionCounts[collection.id] = (collectionCounts[collection.id] ?? 0) + 1;
       const children = await document.ref.listCollections();
       for (const child of children) {
-        count += await walkCollection(child, documentPath, depth + 1, exportedAt, collectionCounts, emit);
+        count += await walkCollection(child, documentPath, depth + 1, exportedAt, sourceProjectId, sourceDatabaseId, collectionCounts, emit);
       }
     }
     if (page.size < PAGE_SIZE) break;
@@ -120,34 +119,51 @@ async function walkCollection(
   return count;
 }
 
-function assertProductionSourceApproval(): void {
-  if (config.projectId !== AUTHORITATIVE_FIREBASE_PROJECT_ID) return;
+async function getSourceRuntime() {
+  const [firebase, configModule, initModule] = await Promise.all([
+    import("../src/firebase.js"),
+    import("../src/config.js"),
+    import("../src/firebase-init.js"),
+  ]);
+  return {
+    adminDb: firebase.adminDb,
+    projectId: configModule.config.projectId,
+    databaseId: configModule.config.firestoreDatabaseId,
+    authoritativeProjectId: initModule.AUTHORITATIVE_FIREBASE_PROJECT_ID,
+  };
+}
+
+function assertProductionSourceApproval(projectId: string, authoritativeProjectId: string): void {
+  if (projectId !== authoritativeProjectId) return;
   if (!flag("--allow-production-source") ||
-      option("--confirm-source") !== AUTHORITATIVE_FIREBASE_PROJECT_ID ||
+      option("--confirm-source") !== authoritativeProjectId ||
       process.env.QUIZARE_MIGRATION_APPROVED !== "true") {
     fail("Production Firestore export is blocked. A separately approved run requires --allow-production-source, --confirm-source=quizare-prod and QUIZARE_MIGRATION_APPROVED=true.");
   }
 }
 
 async function inventory(): Promise<void> {
-  assertProductionSourceApproval();
+  const source = await getSourceRuntime();
+  assertProductionSourceApproval(source.projectId, source.authoritativeProjectId);
   const counts: Record<string, number> = {};
   let documentCount = 0;
-  const collections = await adminDb.listCollections();
+  const collections = await source.adminDb.listCollections();
   for (const collection of collections) {
-    documentCount += await walkCollection(collection, "", 0, new Date().toISOString(), counts, async () => {});
+    documentCount += await walkCollection(collection, "", 0, new Date().toISOString(),
+      source.projectId, source.databaseId, counts, async () => {});
   }
   process.stdout.write(JSON.stringify({
     mode: "READ_ONLY_INVENTORY",
-    sourceProjectId: config.projectId,
-    sourceDatabaseId: config.firestoreDatabaseId,
+    sourceProjectId: source.projectId,
+    sourceDatabaseId: source.databaseId,
     documentCount,
     collectionCounts: counts,
   }, null, 2) + "\n");
 }
 
 async function exportSnapshot(): Promise<void> {
-  assertProductionSourceApproval();
+  const source = await getSourceRuntime();
+  assertProductionSourceApproval(source.projectId, source.authoritativeProjectId);
   if (!flag("--write")) fail("Export writes are disabled by default. Add --write to create a local JSONL snapshot.");
   const output = resolve(option("--output") ?? fail("Provide --output=/absolute/or/relative/path.jsonl."));
   const manifestPath = resolve(option("--manifest") ?? `${output}.manifest.json`);
@@ -159,12 +175,13 @@ async function exportSnapshot(): Promise<void> {
   const stream = createWriteStream(output, { encoding: "utf8", flags: "wx" });
   let documentCount = 0;
   try {
-    for (const collection of await adminDb.listCollections()) {
-      documentCount += await walkCollection(collection, "", 0, exportedAt, collectionCounts, async (row) => {
-        const line = JSON.stringify(row) + "\n";
-        fileHash.update(line);
-        await writeLine(stream, line);
-      });
+    for (const collection of await source.adminDb.listCollections()) {
+      documentCount += await walkCollection(collection, "", 0, exportedAt,
+        source.projectId, source.databaseId, collectionCounts, async (row) => {
+          const line = JSON.stringify(row) + "\n";
+          fileHash.update(line);
+          await writeLine(stream, line);
+        });
     }
     stream.end();
     await once(stream, "finish");
@@ -175,8 +192,8 @@ async function exportSnapshot(): Promise<void> {
   const manifest: ExportManifest = {
     formatVersion: 1,
     runId,
-    sourceProjectId: config.projectId,
-    sourceDatabaseId: config.firestoreDatabaseId,
+    sourceProjectId: source.projectId,
+    sourceDatabaseId: source.databaseId,
     exportedAt,
     documentCount,
     collectionCounts,
@@ -185,6 +202,7 @@ async function exportSnapshot(): Promise<void> {
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { flag: "wx" });
   process.stdout.write(JSON.stringify({ output, manifestPath, ...manifest }, null, 2) + "\n");
 }
+
 
 async function validateSnapshot(): Promise<ExportManifest> {
   const input = resolve(option("--input") ?? fail("Provide --input=export.jsonl."));
