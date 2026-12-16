@@ -3,6 +3,7 @@
 -- any domain-specific relational import is approved.
 CREATE TABLE IF NOT EXISTS migration_staging_documents (
   document_path text PRIMARY KEY,
+  run_id text NOT NULL,
   collection_name text NOT NULL,
   parent_path text NOT NULL,
   document_id text NOT NULL,
