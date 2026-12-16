@@ -98,6 +98,9 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
         if (expected.lastAttemptId && orderedIds[0]!.localeCompare(expected.lastAttemptId) <= 0) {
           throw Object.assign(new Error("The batch must continue after the last committed attempt ID."), { code: "FINALIZATION_CURSOR_REWIND", status: 409 });
         }
+        if (batch.entries.some((entry, index) => entry.rank !== batch.processedCount + index + 1)) {
+          throw Object.assign(new Error("Finalization ranks must be contiguous across committed batches."), { code: "FINALIZATION_RANK_SEQUENCE_INVALID", status: 409 });
+        }
       }
 
       const attemptIds = batch.entries.map((entry) => entry.attemptId);
@@ -168,6 +171,13 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
 
       if (processedCount !== batch.expectedEntryCount) {
         throw Object.assign(new Error("Finalization count does not match the complete staged result set."), { code: "FINALIZATION_COUNT_MISMATCH", status: 409 });
+      }
+      const committed = await connection.query<{ count: number | string }>(
+        "SELECT count(*)::integer AS count FROM leaderboard_entries WHERE quiz_id = $1",
+        [batch.quizId],
+      );
+      if (Number(committed.rows[0]?.count ?? 0) !== processedCount) {
+        throw Object.assign(new Error("Persisted leaderboard rows do not match the finalization cursor."), { code: "FINALIZATION_ENTRY_COUNT_MISMATCH", status: 409 });
       }
       const existingBoard = await connection.query("SELECT quiz_id FROM leaderboards WHERE quiz_id = $1", [batch.quizId]);
       if (existingBoard.rows.length > 0) {
