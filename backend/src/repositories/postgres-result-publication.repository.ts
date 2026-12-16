@@ -95,18 +95,11 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
         if (orderedIds.some((id, index) => id !== sortedIds[index])) {
           throw Object.assign(new Error("Finalization batches must be ordered by attempt ID."), { code: "FINALIZATION_BATCH_ORDER_INVALID", status: 400 });
         }
-        if (expected.lastAttemptId && orderedIds[0]!.localeCompare(expected.lastAttemptId) <= 0) {
-          throw Object.assign(new Error("The batch must continue after the last committed attempt ID."), { code: "FINALIZATION_CURSOR_REWIND", status: 409 });
-        }
         if (batch.entries.some((entry, index) => entry.rank !== batch.processedCount + index + 1)) {
           throw Object.assign(new Error("Finalization ranks must be contiguous across committed batches."), { code: "FINALIZATION_RANK_SEQUENCE_INVALID", status: 409 });
         }
       }
 
-      if (batch.entries.length > 0 && expected.lastAttemptId !== null &&
-          batch.entries[0]!.attemptId.localeCompare(expected.lastAttemptId) <= 0) {
-        throw Object.assign(new Error("The batch must continue after the persisted attempt cursor."), { code: "FINALIZATION_CURSOR_REWIND", status: 409 });
-      }
       const attemptIds = batch.entries.map((entry) => entry.attemptId);
       if (attemptIds.length > 0) {
         const results = await connection.query<{
