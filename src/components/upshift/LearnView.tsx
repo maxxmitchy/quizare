@@ -106,6 +106,18 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     return ids;
   }, [catalog, linkedCourseIds]);
   const visibleCourses = useMemo(() => (Array.isArray(catalog?.courses) ? catalog.courses : []).filter((course) => course && typeof course.id === "string" && visibleCourseIds.has(course.id)), [catalog, visibleCourseIds]);
+  // Resolve the practice target once and use the same eligibility check for
+  // both the button state and its click handler. Checking for any TOPIC in
+  // the global taxonomy can enable a button that has no topic in this pathway.
+  const practiceTopic = useMemo(
+    () => taxonomy.find((node) =>
+      node.level === "TOPIC" &&
+      (topicIds.length > 0
+        ? topicIds.includes(node.id)
+        : visibleCourses.some((course) => course.topicIds.includes(node.id))),
+    ) ?? null,
+    [taxonomy, topicIds, visibleCourses],
+  );
   const linkedCourseLessonIds = useMemo(() => new Set((catalog?.courses ?? []).filter((course) => visibleCourseIds.has(course.id)).flatMap((course) => (Array.isArray(course.modules) ? course.modules : []).flatMap((module) => Array.isArray(module.lessonIds) ? module.lessonIds : []))), [catalog, visibleCourseIds]);
   const individualLessons = useMemo(() => (Array.isArray(catalog?.lessons) ? catalog.lessons : Array.isArray(catalog?.standaloneLessons) ? catalog.standaloneLessons : []).filter((lesson) => lesson && typeof lesson.id === "string" && linkedLessonIds.has(lesson.id) && !linkedCourseLessonIds.has(lesson.id)), [catalog, linkedLessonIds, linkedCourseLessonIds]);
   const pathwayStats = useMemo(() => {
@@ -634,22 +646,19 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                     <button type="button" disabled={courseLoading} onClick={() => latestResumeLesson ? void openStandaloneLesson(latestResumeLesson.id) : firstCourse ? void openCourse(firstCourse.id) : individualLessons[0] ? void openStandaloneLesson(individualLessons[0].id) : undefined} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-[var(--quizare-brand-ink)] disabled:opacity-60">{continueLabel}<ArrowRight className="h-4 w-4"/></button>
                     <button
                       type="button"
-                      onClick={() => {
-                        const topic = taxonomy.find(
-                          (node) =>
-                            node.level === "TOPIC" &&
-                            (topicIds.length > 0
-                              ? topicIds.includes(node.id)
-                              : visibleCourses.some((course) => course.topicIds.includes(node.id))),
-                        );
-                        if (topic) void beginPractice(topic.id, "PRACTICE");
-                      }}
-                      disabled={practiceBusy || !taxonomy.some((node) => node.level === "TOPIC")}
+                      onClick={() => { if (practiceTopic) void beginPractice(practiceTopic.id, "PRACTICE"); }}
+                      disabled={practiceBusy || !practiceTopic}
+                      aria-describedby={!practiceTopic && taxonomy.length > 0 ? "learn-practice-unavailable" : undefined}
                       className="inline-flex min-h-11 items-center rounded-xl border border-white/25 px-4 text-xs font-semibold text-white disabled:opacity-50"
                     >
                       Try practice
                     </button>
                   </div>
+                  {!practiceTopic && taxonomy.length > 0 && (
+                    <p id="learn-practice-unavailable" className="mt-2 text-[10px] leading-4 text-white/65">
+                      Practice is not configured for this learning pathway yet.
+                    </p>
+                  )}
                 </div>
                 <div className="mt-6 flex items-center justify-start gap-4 sm:mt-0 sm:justify-center">
                   <div className="grid h-28 w-28 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(var(--quizare-accent-ink) ${completion * 3.6}deg, rgba(255,255,255,.18) 0deg)` }}>
