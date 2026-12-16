@@ -32,7 +32,7 @@ export class FirestoreAttemptAnswerRepository implements AttemptAnswerRepository
             questionOrder: Array.isArray(data.questionOrder) ? data.questionOrder.map(String) : [],
             currentQuestionIndex: Number(data.currentQuestionIndex ?? 0),
             questionStartedAtMs: Number.isSafeInteger(data.questionStartedAtMs) ? Number(data.questionStartedAtMs) : null,
-            quizEndsAtMs: Number.isFinite(Number(data.quizEndsAtMs)) ? Number(data.quizEndsAtMs) : null,
+            quizEndsAtMs: data.quizEndsAtMs === null || data.quizEndsAtMs === undefined ? null : Number.isFinite(Number(data.quizEndsAtMs)) ? Number(data.quizEndsAtMs) : null,
             isAdminPreview: data.isAdminPreview === true,
           };
         },
@@ -54,7 +54,7 @@ export class FirestoreAttemptAnswerRepository implements AttemptAnswerRepository
             id: snapshot.id,
             status: String(data.status ?? ""),
             challengeType: typeof data.challengeType === "string" ? data.challengeType : undefined,
-            questionTimerSeconds: Number.isFinite(Number(data.questionTimerSeconds)) ? Number(data.questionTimerSeconds) : undefined,
+            questionTimerSeconds: data.questionTimerSeconds === null || data.questionTimerSeconds === undefined ? undefined : Number.isFinite(Number(data.questionTimerSeconds)) ? Number(data.questionTimerSeconds) : undefined,
             rewardChallenge: data.rewardChallenge && typeof data.rewardChallenge === "object"
               ? data.rewardChallenge as AttemptAnswerQuiz["rewardChallenge"]
               : undefined,
@@ -69,7 +69,7 @@ export class FirestoreAttemptAnswerRepository implements AttemptAnswerRepository
           return {
             id: snapshot.id,
             options: Array.isArray(data.options) ? data.options : [],
-            timerSeconds: Number.isFinite(Number(data.timerSeconds)) ? Number(data.timerSeconds) : undefined,
+            timerSeconds: data.timerSeconds === null || data.timerSeconds === undefined ? undefined : Number.isFinite(Number(data.timerSeconds)) ? Number(data.timerSeconds) : undefined,
           };
         },
         createAnswer: async (record: AttemptAnswerRecord, isAdminPreview) => {
