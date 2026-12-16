@@ -42,12 +42,25 @@ test("PostgreSQL dispute repository submits idempotently, decides independently 
     ]);
     assert.notEqual(created.alreadyApplied, retry.alreadyApplied);
     assert.equal(retry.dispute.id, created.dispute.id);
+    const openQueue = await service.listForReview({ isAdministrator: true, isVerifiedEmail: true });
+    assert.equal(openQueue.disputes.some((row) => row.id === created.dispute.id), true);
+    assert.equal((await service.listMine(quizId, submitter)).length, 1);
+
+    await assert.rejects(() => service.decide({
+      disputeId: created.dispute.id, actorId: creator, actorName: "Challenge Creator",
+      outcome: "UPHELD", note: "Creator cannot independently review this participant dispute.",
+    }, { isAdministrator: true, isVerifiedEmail: true }), /independent|conflict/i);
 
     const decided = await service.decide({
       disputeId: created.dispute.id, actorId: firstAdmin, actorName: "Independent Admin",
       outcome: "UPHELD", note: "The original evidence supports the FairPlay decision.",
     }, { isAdministrator: true, isVerifiedEmail: true });
     assert.equal(decided.alreadyApplied, false);
+    const decisionRetry = await service.decide({
+      disputeId: created.dispute.id, actorId: firstAdmin, actorName: "Independent Admin",
+      outcome: "UPHELD", note: "The original evidence supports the FairPlay decision.",
+    }, { isAdministrator: true, isVerifiedEmail: true });
+    assert.equal(decisionRetry.alreadyApplied, true);
 
     const appealCommand = {
       ...submission, reason: "I appeal the original decision because additional session context was not considered.",
