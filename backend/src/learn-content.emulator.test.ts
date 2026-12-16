@@ -94,7 +94,7 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   const courseResponse = await request(app).post("/v1/admin/learn/courses").set(headers(owner)).send({
     title: "A course " + suffix, summary: "A course containing reusable lessons.", audience: "All learners.", level: "introductory",
     estimatedMinutes: 12, outcomes: ["Understand the structure."], topicIds: [], skillIds: [],
-    modules: [{ title: "First module", purpose: "A module with a published lesson.", lessonIds: [destinationId] }],
+    modules: [{ title: "First module", purpose: "A module with ordered published lessons.", lessonIds: [sourceId, destinationId] }],
   });
   assert.equal(courseResponse.status, 201);
   const courseId = courseResponse.body.course.id as string;
@@ -138,6 +138,7 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
 
   const publicCourse = await request(app).get("/v1/learn/courses/" + courseId);
   assert.equal(publicCourse.status, 200);
+  assert.deepEqual(publicCourse.body.modules[0].lessons.map((item: { id: string }) => item.id), [sourceId, destinationId]);
   assert.equal(publicCourse.body.modules[0].lessons[0].progress, "not_started");
   const publicLesson = await request(app).get("/v1/learn/lessons/" + destinationId);
   assert.equal(publicLesson.status, 200);
