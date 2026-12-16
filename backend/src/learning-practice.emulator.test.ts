@@ -132,4 +132,63 @@ test("practice sessions reveal answers only after submission and never cross use
   const summary = await request(app).get("/v1/learn/practice/sessions").set(auth(learner));
   assert.equal(summary.status, 200);
   assert.equal(summary.body.sessions.find((item: { id: string }) => item.id === mockStarted.body.session.id)?.status, "EXPIRED");
+
+  const sessionBatch = adminDb.batch();
+  const historicalSessionIds = Array.from({ length: 55 }, (_, index) => `history_session_${suffix}_${String(index).padStart(2, "0")}`);
+  historicalSessionIds.forEach((id, index) => sessionBatch.set(adminDb.collection("learn_practice_sessions").doc(id), {
+    id, uid: learner.uid, topicId, topicName: "Practice Topic", mode: "PRACTICE",
+    status: "COMPLETED", questionCount: 5, answeredCount: 5, correctCount: index % 5,
+    createdAtMs: 10_000 + index, completedAtMs: 10_000 + index,
+  }));
+  await sessionBatch.commit();
+  const sessionPageOne = await request(app).get("/v1/learn/practice/sessions").query({ limit: 25 }).set(auth(learner));
+  assert.equal(sessionPageOne.status, 200, JSON.stringify(sessionPageOne.body));
+  assert.equal(sessionPageOne.body.sessions.length, 25);
+  assert.ok(sessionPageOne.body.nextCursor);
+  const sessionPageTwo = await request(app).get("/v1/learn/practice/sessions")
+    .query({ limit: 25, cursor: sessionPageOne.body.nextCursor }).set(auth(learner));
+  assert.equal(sessionPageTwo.status, 200, JSON.stringify(sessionPageTwo.body));
+  assert.equal(sessionPageTwo.body.sessions.length, 25);
+  assert.ok(sessionPageTwo.body.nextCursor);
+  const sessionPageThree = await request(app).get("/v1/learn/practice/sessions")
+    .query({ limit: 25, cursor: sessionPageTwo.body.nextCursor }).set(auth(learner));
+  assert.equal(sessionPageThree.status, 200, JSON.stringify(sessionPageThree.body));
+  assert.equal(sessionPageThree.body.sessions.length, 8);
+  assert.equal(sessionPageThree.body.nextCursor, null);
+  const returnedSessionIds = [...sessionPageOne.body.sessions, ...sessionPageTwo.body.sessions, ...sessionPageThree.body.sessions]
+    .map((item: { id: string }) => item.id);
+  assert.equal(returnedSessionIds.length, 58);
+  assert.equal(new Set(returnedSessionIds).size, 58);
+  assert.deepEqual(new Set(returnedSessionIds), new Set([...historicalSessionIds, session.id, retryStarted.body.session.id, mockStarted.body.session.id]));
+
+  const mistakeBatch = adminDb.batch();
+  const historicalMistakeIds = Array.from({ length: 55 }, (_, index) => `history_mistake_${suffix}_${String(index).padStart(2, "0")}`);
+  historicalMistakeIds.forEach((id, index) => mistakeBatch.set(adminDb.collection("learn_practice_mistakes").doc(id), {
+    id, uid: learner.uid, sessionId: session.id, questionIndex: index,
+    topicId, topicName: "Practice Topic", question: { id: questionIds[index % questionIds.length], stem: "Historical practice question", options: [] },
+    selectedOptionIds: ["opt-b"], correctOptionIds: ["opt-a"], explanation: "Review the correct option.",
+    status: "OPEN", createdAtMs: 20_000 + index, updatedAtMs: 20_000 + index,
+  }));
+  await mistakeBatch.commit();
+  const mistakePageOne = await request(app).get("/v1/learn/practice/mistakes").query({ limit: 25 }).set(auth(learner));
+  assert.equal(mistakePageOne.status, 200, JSON.stringify(mistakePageOne.body));
+  assert.equal(mistakePageOne.body.mistakes.length, 25);
+  assert.ok(mistakePageOne.body.nextCursor);
+  const mistakePageTwo = await request(app).get("/v1/learn/practice/mistakes")
+    .query({ limit: 25, cursor: mistakePageOne.body.nextCursor }).set(auth(learner));
+  assert.equal(mistakePageTwo.status, 200, JSON.stringify(mistakePageTwo.body));
+  assert.equal(mistakePageTwo.body.mistakes.length, 25);
+  assert.ok(mistakePageTwo.body.nextCursor);
+  const mistakePageThree = await request(app).get("/v1/learn/practice/mistakes")
+    .query({ limit: 25, cursor: mistakePageTwo.body.nextCursor }).set(auth(learner));
+  assert.equal(mistakePageThree.status, 200, JSON.stringify(mistakePageThree.body));
+  assert.equal(mistakePageThree.body.mistakes.length, 5);
+  assert.equal(mistakePageThree.body.nextCursor, null);
+  const returnedMistakeIds = [...mistakePageOne.body.mistakes, ...mistakePageTwo.body.mistakes, ...mistakePageThree.body.mistakes]
+    .map((item: { id: string }) => item.id);
+  assert.equal(returnedMistakeIds.length, 55);
+  assert.equal(new Set(returnedMistakeIds).size, 55);
+  assert.deepEqual(new Set(returnedMistakeIds), new Set(historicalMistakeIds));
+  assert.equal((await request(app).get("/v1/learn/practice/mistakes")
+    .query({ cursor: mistakePageOne.body.nextCursor }).set(auth(other))).status, 400);
 });

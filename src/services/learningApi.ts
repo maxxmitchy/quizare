@@ -114,7 +114,46 @@ export async function submitLearningPracticeAnswer(sessionId: string, questionIn
   return response.result;
 }
 export async function fetchLearningPracticeSummary(): Promise<LearningPracticeSummary> {
-  return request<LearningPracticeSummary>("/v1/learn/practice/sessions");
+  const sessions = new Map<string, LearningPracticeSummary["sessions"][number]>();
+  const visitedCursors = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const params = new URLSearchParams({ limit: "50" });
+    if (cursor) params.set("cursor", cursor);
+    const page = await request<{ sessions: LearningPracticeSummary["sessions"]; nextCursor: string | null }>(
+      `/v1/learn/practice/sessions?${params.toString()}`,
+    );
+    if (!Array.isArray(page.sessions) || !(page.nextCursor === null || typeof page.nextCursor === "string")) {
+      throw new Error("Your practice history could not be loaded completely. Refresh and try again.");
+    }
+    page.sessions.forEach((session) => sessions.set(session.id, session));
+    cursor = page.nextCursor;
+    if (cursor) {
+      if (visitedCursors.has(cursor)) throw new Error("The practice history cursor repeated. Refresh and try again.");
+      visitedCursors.add(cursor);
+    }
+  } while (cursor);
+
+  const allSessions = Array.from(sessions.values()).sort((a, b) =>
+    b.createdAtMs - a.createdAtMs || b.id.localeCompare(a.id));
+  const completed = allSessions.filter((item) => item.status === "COMPLETED");
+  const answered = completed.reduce((total, item) => total + item.answeredCount, 0);
+  const correct = completed.reduce((total, item) => total + item.correctCount, 0);
+  const byTopic = new Map<string, { topicId: string; topicName: string; answered: number; correct: number; sessions: number }>();
+  for (const item of completed) {
+    const entry = byTopic.get(item.topicId) ?? { topicId: item.topicId, topicName: item.topicName, answered: 0, correct: 0, sessions: 0 };
+    entry.answered += item.answeredCount;
+    entry.correct += item.correctCount;
+    entry.sessions += 1;
+    byTopic.set(item.topicId, entry);
+  }
+  return {
+    sessions: allSessions,
+    summary: { completedSessions: completed.length, answered, correct, accuracyPercent: answered ? Math.round(correct / answered * 100) : 0 },
+    topics: [...byTopic.values()].map((item) => ({
+      ...item, accuracyPercent: item.answered ? Math.round(item.correct / item.answered * 100) : 0,
+    })),
+  };
 }
 
 export interface LearningMistake {
@@ -129,8 +168,27 @@ export async function startLearningMistakeReviewSession(): Promise<LearningPract
   return response.session;
 }
 export async function fetchLearningMistakes(): Promise<LearningMistake[]> {
-  const response = await request<{ mistakes: LearningMistake[] }>("/v1/learn/practice/mistakes");
-  return response.mistakes;
+  const mistakes = new Map<string, LearningMistake>();
+  const visitedCursors = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const params = new URLSearchParams({ limit: "50" });
+    if (cursor) params.set("cursor", cursor);
+    const page = await request<{ mistakes: LearningMistake[]; nextCursor: string | null }>(
+      `/v1/learn/practice/mistakes?${params.toString()}`,
+    );
+    if (!Array.isArray(page.mistakes) || !(page.nextCursor === null || typeof page.nextCursor === "string")) {
+      throw new Error("Your saved mistakes could not be loaded completely. Refresh and try again.");
+    }
+    page.mistakes.forEach((mistake) => mistakes.set(mistake.id, mistake));
+    cursor = page.nextCursor;
+    if (cursor) {
+      if (visitedCursors.has(cursor)) throw new Error("The saved mistakes cursor repeated. Refresh and try again.");
+      visitedCursors.add(cursor);
+    }
+  } while (cursor);
+  return Array.from(mistakes.values()).sort((a, b) =>
+    b.createdAtMs - a.createdAtMs || b.id.localeCompare(a.id));
 }
 export async function markLearningMistakeReviewed(mistakeId: string): Promise<void> {
   await request<{ reviewed: boolean }>(`/v1/learn/practice/mistakes/${encodeURIComponent(mistakeId)}/reviewed`, { method: "POST", body: "{}" });

@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Request } from "express";
+import { FieldPath } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { answerSelectionMatchesProtectedKey, validateIndependentAnswerSelection } from "../domain/master-question.js";
+import { collectBoundedQueryPages } from "../domain/firestore-queries.js";
 
 export const learningPracticeRouter = Router();
 learningPracticeRouter.use(requireAuth, requireVerifiedEmail);
@@ -171,47 +173,76 @@ learningPracticeRouter.post("/sessions/:sessionId/answers", async (req, res, nex
 learningPracticeRouter.get("/sessions", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const snapshot = await adminDb.collection("learn_practice_sessions")
-      .where("uid", "==", uid).limit(50).get();
+    const rawLimit = req.query.limit;
+    const pageSize = rawLimit === undefined ? 50 : Number(rawLimit);
+    if ((rawLimit !== undefined && (typeof rawLimit !== "string" || !/^[1-9][0-9]*$/.test(rawLimit))) ||
+        !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+      return fail(res, 400, "INVALID_PRACTICE_CURSOR_LIMIT", "The practice history page limit must be an integer from 1 to 100.");
+    }
+    const cursor = req.query.cursor;
+    if (cursor !== undefined && (typeof cursor !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(cursor))) {
+      return fail(res, 400, "INVALID_PRACTICE_SESSION_CURSOR", "The practice history cursor is invalid.");
+    }
+    const collection = adminDb.collection("learn_practice_sessions");
+    if (typeof cursor === "string") {
+      const cursorSnapshot = await collection.doc(cursor).get();
+      if (!cursorSnapshot.exists || cursorSnapshot.data()?.uid !== uid) {
+        return fail(res, 400, "INVALID_PRACTICE_SESSION_CURSOR", "The practice history cursor is no longer available.");
+      }
+    }
+    let query = collection.where("uid", "==", uid).orderBy(FieldPath.documentId()).limit(pageSize + 1);
+    if (typeof cursor === "string") query = query.startAfter(cursor);
+    const snapshot = await query.get();
+    const hasMore = snapshot.size > pageSize;
+    const visible = hasMore ? snapshot.docs.slice(0, pageSize) : snapshot.docs;
     const now = Date.now();
-    const expired = snapshot.docs.filter((doc) => doc.data().status === "IN_PROGRESS" &&
+    const expired = visible.filter((doc) => doc.data().status === "IN_PROGRESS" &&
       doc.data().mode === "MOCK" && Number.isFinite(doc.data().expiresAtMs) && now >= doc.data().expiresAtMs);
     if (expired.length) {
       const batch = adminDb.batch();
       for (const doc of expired) batch.update(doc.ref, { status: "EXPIRED", completedAtMs: now, updatedAtMs: now });
       await batch.commit();
     }
-    const sessions = snapshot.docs.map((doc) => {
+    const sessions = visible.map((doc) => {
       const item = doc.data();
       return {
         id: doc.id, topicId: item.topicId, topicName: item.topicName, mode: item.mode,
-        status: expired.some((entry) => entry.id === doc.id) ? "EXPIRED" : item.status, questionCount: item.questionCount, answeredCount: item.answeredCount,
+        status: expired.some((entry) => entry.id === doc.id) ? "EXPIRED" : item.status,
+        questionCount: item.questionCount, answeredCount: item.answeredCount,
         correctCount: item.correctCount, createdAtMs: item.createdAtMs,
         completedAtMs: item.completedAtMs, expiresAtMs: item.expiresAtMs ?? null,
       };
-    }).sort((a, b) => b.createdAtMs - a.createdAtMs);
-    const completed = sessions.filter((item) => item.status === "COMPLETED");
-    const answered = completed.reduce((total, item) => total + item.answeredCount, 0);
-    const correct = completed.reduce((total, item) => total + item.correctCount, 0);
-    const byTopic = new Map<string, { topicId: string; topicName: string; answered: number; correct: number; sessions: number }>();
-    for (const item of completed) {
-      const entry = byTopic.get(item.topicId) ?? { topicId: item.topicId, topicName: item.topicName, answered: 0, correct: 0, sessions: 0 };
-      entry.answered += item.answeredCount; entry.correct += item.correctCount; entry.sessions += 1;
-      byTopic.set(item.topicId, entry);
-    }
-    return res.json({
-      sessions,
-      summary: { completedSessions: completed.length, answered, correct, accuracyPercent: answered ? Math.round(correct / answered * 100) : 0 },
-      topics: [...byTopic.values()].map((item) => ({ ...item, accuracyPercent: item.answered ? Math.round(item.correct / item.answered * 100) : 0 })),
-    });
+    }).sort((a, b) => b.createdAtMs - a.createdAtMs || b.id.localeCompare(a.id));
+    return res.json({ sessions, nextCursor: hasMore ? visible[visible.length - 1]?.id ?? null : null });
   } catch (error) { return next(error); }
 });
 
 learningPracticeRouter.get("/mistakes", async (req, res, next) => {
   try {
-    const snapshot = await adminDb.collection("learn_practice_mistakes")
-      .where("uid", "==", req.firebaseUser!.uid).limit(100).get();
-    const mistakes = snapshot.docs.filter((doc) => doc.data().status === "OPEN").sort((a, b) => Number(b.data().createdAtMs) - Number(a.data().createdAtMs)).map((doc) => {
+    const uid = req.firebaseUser!.uid;
+    const rawLimit = req.query.limit;
+    const pageSize = rawLimit === undefined ? 50 : Number(rawLimit);
+    if ((rawLimit !== undefined && (typeof rawLimit !== "string" || !/^[1-9][0-9]*$/.test(rawLimit))) ||
+        !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+      return fail(res, 400, "INVALID_PRACTICE_CURSOR_LIMIT", "The saved mistakes page limit must be an integer from 1 to 100.");
+    }
+    const cursor = req.query.cursor;
+    if (cursor !== undefined && (typeof cursor !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(cursor))) {
+      return fail(res, 400, "INVALID_PRACTICE_MISTAKE_CURSOR", "The saved mistakes cursor is invalid.");
+    }
+    const collection = adminDb.collection("learn_practice_mistakes");
+    if (typeof cursor === "string") {
+      const cursorSnapshot = await collection.doc(cursor).get();
+      if (!cursorSnapshot.exists || cursorSnapshot.data()?.uid !== uid) {
+        return fail(res, 400, "INVALID_PRACTICE_MISTAKE_CURSOR", "The saved mistakes cursor is no longer available.");
+      }
+    }
+    let query = collection.where("uid", "==", uid).orderBy(FieldPath.documentId()).limit(pageSize + 1);
+    if (typeof cursor === "string") query = query.startAfter(cursor);
+    const snapshot = await query.get();
+    const hasMore = snapshot.size > pageSize;
+    const visible = hasMore ? snapshot.docs.slice(0, pageSize) : snapshot.docs;
+    const mistakes = visible.filter((doc) => doc.data().status === "OPEN").map((doc) => {
       const item = doc.data();
       return {
         id: doc.id, topicId: item.topicId, topicName: item.topicName,
@@ -219,8 +250,8 @@ learningPracticeRouter.get("/mistakes", async (req, res, next) => {
         correctOptionIds: item.correctOptionIds, explanation: item.explanation,
         createdAtMs: item.createdAtMs,
       };
-    });
-    return res.json({ mistakes });
+    }).sort((a, b) => b.createdAtMs - a.createdAtMs || b.id.localeCompare(a.id));
+    return res.json({ mistakes, nextCursor: hasMore ? visible[visible.length - 1]?.id ?? null : null });
   } catch (error) { return next(error); }
 });
 
@@ -228,9 +259,25 @@ learningPracticeRouter.post("/mistakes/retry", async (req, res, next) => {
   try {
     if (!isRecord(req.body) || Object.keys(req.body).length !== 0) return fail(res, 400, "INVALID_MISTAKE_RETRY", "This revision request is invalid.");
     const uid = req.firebaseUser!.uid;
-    const snapshot = await adminDb.collection("learn_practice_mistakes").where("uid", "==", uid).limit(100).get();
-    const mistakes = snapshot.docs.filter((doc) => doc.data().status === "OPEN")
-      .sort((a, b) => Number(a.data().createdAtMs) - Number(b.data().createdAtMs)).slice(0, 20);
+    const mistakeDocs = await collectBoundedQueryPages(async (
+      cursor: FirebaseFirestore.QueryDocumentSnapshot | null,
+      pageSize: number,
+    ) => {
+      let query = adminDb.collection("learn_practice_mistakes").where("uid", "==", uid)
+        .orderBy(FieldPath.documentId()).limit(pageSize);
+      if (cursor) query = query.startAfter(cursor);
+      const page = await query.get();
+      return {
+        items: page.docs,
+        nextCursor: page.size === pageSize ? page.docs[page.docs.length - 1] ?? null : null,
+      };
+    }, 5000, 200);
+    if (mistakeDocs.length > 5000) {
+      return fail(res, 503, "PRACTICE_MISTAKE_HISTORY_TOO_LARGE", "There are too many saved mistakes to prepare a safe retry session. Review or clear older mistakes first.");
+    }
+    const mistakes = mistakeDocs.filter((doc) => doc.data().status === "OPEN")
+      .sort((a, b) => Number(a.data().createdAtMs) - Number(b.data().createdAtMs) || a.id.localeCompare(b.id))
+      .slice(0, 20);
     if (!mistakes.length) return fail(res, 409, "NO_OPEN_MISTAKES", "There are no saved mistakes to retry.");
     const now = Date.now();
     const id = "lps_" + randomUUID().replaceAll("-", "");
