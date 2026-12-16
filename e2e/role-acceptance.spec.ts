@@ -658,6 +658,13 @@ test('creator and reviewer complete publishing while platform moderation remains
     // it must not inherit the first preview's answered question.
     await adminPreviewSession.page.goBack();
     await expect(adminPreviewSession.page.getByRole('heading', { name: title })).toBeVisible();
+    // Browser history can restore the details page from BFCache with its
+    // pre-preview React snapshot. Reload the returned details route so the
+    // trusted admin profile and challenge actions are rehydrated before the
+    // second independent preview session is started.
+    await adminPreviewSession.page.reload();
+    await expect(adminPreviewSession.page.getByRole('heading', { name: title })).toBeVisible();
+    await expect(adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true })).toBeVisible();
     await adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true }).click();
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
     await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
