@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS leaderboards (
 );
 
 CREATE TABLE IF NOT EXISTS leaderboard_entries (
-  quiz_id text NOT NULL REFERENCES leaderboards(quiz_id),
+  quiz_id text NOT NULL REFERENCES quizzes(id),
   attempt_id text NOT NULL REFERENCES quiz_attempts(id),
   user_id text NOT NULL,
   user_name text NOT NULL,
