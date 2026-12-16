@@ -417,7 +417,7 @@ Important separation: a global REVIEWER claim does not grant access to every qui
 - [ ] Verify the email verification action link separately; frontend environment changes do not repair a malformed server-generated Firebase email action link.
 - [ ] Keep Cloud Run deployment and billing disabled until separately approved.
 
-**Status:** Code and regression coverage committed to `main`; local verification and live Firebase/AI Studio confirmation remain pending. No production Firestore rules deployment, Hosting deployment, Cloud Run deployment, or billing change was performed.
+**Historical status at the time:** Code and regression coverage were committed to `main`; live Firebase/AI Studio confirmation was pending. The owner subsequently confirmed AI Studio as the interim full-stack test runtime. No production Firestore rules deployment, Hosting deployment, Cloud Run deployment or billing change was performed.
 
 ### Verified-member profile navigation — 24 November 2026
 
