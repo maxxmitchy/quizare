@@ -3,6 +3,8 @@ import { access, mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
+process.umask(0o077);
+
 const args = process.argv.slice(2);
 const command = args[0] ?? "help";
 const flag = (name: string) => args.includes(name);
