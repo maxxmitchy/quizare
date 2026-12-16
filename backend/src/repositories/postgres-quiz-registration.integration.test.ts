@@ -40,7 +40,7 @@ test("PostgreSQL registration enforces lifecycle checks and atomically records c
 
     const [first, duplicate] = await Promise.all([
       service.register({ quizId, userId, userName, emailVerified: true, nowMs }),
-      service.register({ quizId, userId, userName, nowMs }),
+      service.register({ quizId, userId, userName, emailVerified: true, nowMs }),
     ]);
     assert.equal(first.registration.paymentStatus, "FREE_CONFIRMED");
     assert.equal(duplicate.registration.paymentStatus, "FREE_CONFIRMED");
