@@ -55,6 +55,22 @@ jobs:
     name: Trusted API typecheck, tests and build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: quizare_test
+          POSTGRES_PASSWORD: quizare_test
+          POSTGRES_DB: quizare_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quizare_test -d quizare_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      QUIZARE_TEST_DATABASE_URL: postgresql://quizare_test:quizare_test@localhost:5432/quizare_test
     defaults:
       run:
         working-directory: backend
@@ -69,7 +85,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: TypeScript
         run: npm run typecheck
-      - name: Backend tests
+      - name: Backend tests (including real PostgreSQL adapter integration)
         run: npm test
       - name: Production build
         run: npm run build
