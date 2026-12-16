@@ -17,9 +17,9 @@ This slice adds a storage-independent `ResultDisputeRepository` contract, valida
 
 ## API and production authority
 
-The existing `/v1/quizzes/:quizId/disputes`, `/v1/quizzes/:quizId/disputes/mine`, `/v1/admin/disputes` and `/v1/admin/disputes/:disputeId/decision` endpoints remain served by the existing Firestore route. That route already performs Firebase authentication, verified-email checks, administrator checks, participation checks and Firestore transaction writes. It is deliberately not redirected to PostgreSQL: the API's current authority and response behaviour remain unchanged.
+The existing `/v1/quizzes/:quizId/disputes`, `/v1/quizzes/:quizId/disputes/mine`, `/v1/admin/disputes` and `/v1/admin/disputes/:disputeId/decision` endpoints now delegate through `ResultDisputeService` to `FirestoreResultDisputeRepository`. Firebase authentication, verified-email checks, administrator checks, participation checks, audit writes, and the established Firestore transaction lifecycle remain in place. The PostgreSQL adapter is not selected by the route: Firestore remains the production authority and the public API response contract is preserved.
 
-The new service enforces verified-email and administrator access for decision operations when invoked by a trusted server-side caller. It is not a client-facing route and does not trust client-supplied role claims. A future runtime adapter selection requires a separately approved cutover design and a complete PostgreSQL registration/participation model.
+The shared service enforces request validation and verified-email/administrator access for decision operations. The route derives those access flags from the authenticated Firebase request; it does not trust client-supplied role claims. A future PostgreSQL route selection requires a separately approved cutover design and a complete PostgreSQL registration/participation model.
 
 ## Known parity boundary
 
