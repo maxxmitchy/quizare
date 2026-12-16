@@ -83,4 +83,8 @@ test("result publication service validates publication totals, currency and immu
     entries: [standing("attempt-z", 1), standing("attempt-a", 2)],
     complete: false, expectedEntryCount: 2, participantCount: 2,
   })), (error: unknown) => error instanceof ResultPublicationError && error.code === "FINALIZATION_BATCH_ORDER_INVALID");
+  await assert.rejects(() => service.publishBatch(input({
+    entries: [standing("attempt-1", 2)],
+    complete: false, expectedEntryCount: 2, participantCount: 2,
+  })), (error: unknown) => error instanceof ResultPublicationError && error.code === "FINALIZATION_RANK_SEQUENCE_INVALID");
 });
