@@ -120,7 +120,7 @@ The script is deliberately read-only and:
 - Reports the active gcloud identity, project lifecycle and billing linkage.
 - Inspects the Cloud Run service URL, ready revision, conditions, resource envelope and runtime service account without printing environment-variable values.
 - Lists Cloud Run revisions and reports only environment-variable names and Secret Manager reference names/versions.
-- Inspects the runtime service-account IAM policy, Firestore database identity/location, composite indexes and Cloud Run domain mappings.
+- Inspects project-level role bindings granted to the runtime service account (not inherited organization/folder or every resource-level grant), Firestore database identity/location, composite indexes and Cloud Run domain mappings.
 - Lists Firebase Hosting site IDs when the Firebase CLI is installed.
 - Does not change the active project, deploy resources, enable APIs/billing, alter IAM, expose secret values, or mutate production data.
 
