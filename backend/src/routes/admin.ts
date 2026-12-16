@@ -430,8 +430,27 @@ adminRouter.post("/categories/proposals", async (req, res, next) => {
 
 adminRouter.get("/categories/proposals/mine", async (req, res, next) => {
   try {
-    const snapshot = await adminDb.collection("category_proposals").where("proposedBy", "==", req.firebaseUser!.uid).limit(100).get();
-    return res.json({ proposals: snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id })) });
+    const uid = req.firebaseUser!.uid;
+    const pageSize = pageSizeFrom(req.query.limit);
+    const cursor = typeof req.query.cursor === "string" ? req.query.cursor : "";
+    if (req.query.cursor !== undefined && (typeof req.query.cursor !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(cursor))) {
+      return fail(res, 400, "INVALID_CATEGORY_PROPOSAL_CURSOR", "The category proposal cursor is invalid. Refresh your submissions.");
+    }
+    const collection = adminDb.collection("category_proposals");
+    if (cursor) {
+      const cursorSnapshot = await collection.doc(cursor).get();
+      if (!cursorSnapshot.exists || cursorSnapshot.data()?.proposedBy !== uid) {
+        return fail(res, 400, "INVALID_CATEGORY_PROPOSAL_CURSOR", "The category proposal cursor is no longer available. Refresh your submissions.");
+      }
+    }
+    let query = collection.where("proposedBy", "==", uid).orderBy(FieldPath.documentId()).limit(pageSize + 1);
+    if (cursor) query = query.startAfter(cursor);
+    const snapshot = await query.get();
+    const hasMore = snapshot.size > pageSize;
+    const proposals = (hasMore ? snapshot.docs.slice(0, pageSize) : snapshot.docs)
+      .map((doc) => ({ ...doc.data(), id: doc.id }));
+    const nextCursor = hasMore ? proposals[proposals.length - 1]?.id ?? null : null;
+    return res.json({ proposals, nextCursor });
   } catch (error) { next(error); }
 });
 

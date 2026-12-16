@@ -233,3 +233,29 @@ describe('quizareApi workspace pagination', () => {
     expect(fetchMock.mock.calls[1]?.[0]).toBe('/v1/quizzes/mine?limit=50&cursor=cursor-page-two');
   });
 });
+
+describe('quizareApi member category proposal pagination', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it('loads every cursor page of the signed-in member category proposals', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        proposals: [{ id: 'proposal-a', name: 'A' }], nextCursor: 'proposal-cursor-two',
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        proposals: [{ id: 'proposal-b', name: 'B' }], nextCursor: null,
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { fetchMyCategoryProposals } = await import('./quizareApi');
+    const proposals = await fetchMyCategoryProposals();
+
+    expect(proposals.map((proposal) => proposal.id)).toEqual(['proposal-a', 'proposal-b']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/v1/admin/categories/proposals/mine?limit=50');
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/v1/admin/categories/proposals/mine?limit=50&cursor=proposal-cursor-two');
+  });
+});

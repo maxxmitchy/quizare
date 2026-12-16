@@ -943,7 +943,26 @@ export async function submitCategoryProposal(input: { name: string; description:
   return result.proposal;
 }
 export async function fetchMyCategoryProposals(): Promise<ApiCategoryProposal[]> {
-  return (await apiRequest<{ proposals: ApiCategoryProposal[] }>("/v1/admin/categories/proposals/mine")).proposals;
+  const proposals = new Map<string, ApiCategoryProposal>();
+  const visitedCursors = new Set<string>();
+  let cursor: string | null = null;
+  do {
+    const params = new URLSearchParams({ limit: "50" });
+    if (cursor) params.set("cursor", cursor);
+    const page = await apiRequest<{ proposals: ApiCategoryProposal[]; nextCursor: string | null }>(
+      `/v1/admin/categories/proposals/mine?${params.toString()}`,
+    );
+    if (!Array.isArray(page.proposals) || !(page.nextCursor === null || typeof page.nextCursor === "string")) {
+      throw new Error("Your category proposals could not be loaded completely. Refresh and try again.");
+    }
+    page.proposals.forEach((proposal) => proposals.set(proposal.id, proposal));
+    cursor = page.nextCursor;
+    if (cursor) {
+      if (visitedCursors.has(cursor)) throw new Error("The category proposal cursor repeated. Refresh and try again.");
+      visitedCursors.add(cursor);
+    }
+  } while (cursor);
+  return Array.from(proposals.values());
 }
 
 export interface ApiProgressionLevel {

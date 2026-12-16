@@ -377,6 +377,39 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     description: "A proposal fixture for role authorization checks.", status: "PENDING",
     proposedBy: participant.uid, createdAt: new Date(),
   });
+
+  const ownProposalBatch = adminDb.batch();
+  const ownProposalIds = Array.from({ length: 104 }, (_, index) => `own_proposal_${suffix}_${String(index).padStart(3, "0")}`);
+  ownProposalIds.forEach((id, index) => ownProposalBatch.set(adminDb.collection("category_proposals").doc(id), {
+    id, name: `Own proposal ${index}`, description: "A paginated member category proposal fixture.",
+    status: "PENDING", proposedBy: participant.uid, createdAt: new Date(Date.now() + index),
+  }));
+  await ownProposalBatch.commit();
+  const myProposalIds = [`proposal_${suffix}`, ...ownProposalIds];
+  const myProposalPageOne = await request(app).get("/v1/admin/categories/proposals/mine")
+    .query({ limit: 50 }).set(auth(participant));
+  assert.equal(myProposalPageOne.status, 200, JSON.stringify(myProposalPageOne.body));
+  assert.equal(myProposalPageOne.body.proposals.length, 50);
+  assert.ok(myProposalPageOne.body.nextCursor);
+  const myProposalPageTwo = await request(app).get("/v1/admin/categories/proposals/mine")
+    .query({ limit: 50, cursor: myProposalPageOne.body.nextCursor }).set(auth(participant));
+  assert.equal(myProposalPageTwo.status, 200, JSON.stringify(myProposalPageTwo.body));
+  assert.equal(myProposalPageTwo.body.proposals.length, 50);
+  assert.ok(myProposalPageTwo.body.nextCursor);
+  const myProposalPageThree = await request(app).get("/v1/admin/categories/proposals/mine")
+    .query({ limit: 50, cursor: myProposalPageTwo.body.nextCursor }).set(auth(participant));
+  assert.equal(myProposalPageThree.status, 200, JSON.stringify(myProposalPageThree.body));
+  assert.equal(myProposalPageThree.body.proposals.length, 5);
+  assert.equal(myProposalPageThree.body.nextCursor, null);
+  const returnedProposalIds = [...myProposalPageOne.body.proposals, ...myProposalPageTwo.body.proposals, ...myProposalPageThree.body.proposals]
+    .map((proposal: { id: string }) => proposal.id);
+  assert.equal(returnedProposalIds.length, 105);
+  assert.equal(new Set(returnedProposalIds).size, 105);
+  assert.deepEqual(new Set(returnedProposalIds), new Set(myProposalIds));
+  assert.equal((await request(app).get("/v1/admin/categories/proposals/mine")
+    .query({ cursor: "missing_proposal_cursor" }).set(auth(participant))).status, 400);
+  assert.equal((await request(app).get("/v1/admin/categories/proposals/mine")
+    .query({ cursor: myProposalPageOne.body.nextCursor }).set(auth(secondParticipant))).status, 400);
   await adminDb.collection("categories").doc(`cat_authz_${suffix}`).set({
     id: `cat_authz_${suffix}`, name: "Authorization test", moderationStatus: "APPROVED",
   });
