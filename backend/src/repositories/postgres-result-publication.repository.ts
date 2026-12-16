@@ -100,8 +100,7 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
           expected.prizePoolMinor !== batch.prizePoolMinor ||
           expected.currency !== batch.currency ||
           expected.tieBreakerRule !== batch.tieBreakerRule ||
-          expected.finalizedBy !== batch.finalizedBy ||
-          expected.processedCount !== batch.processedCount) {
+          expected.finalizedBy !== batch.finalizedBy) {
         throw Object.assign(new Error("The supplied finalization batch does not match the persisted moderation snapshot."), { code: "FINALIZATION_SNAPSHOT_CHANGED", status: 409 });
       }
       if (batch.entries.length === 0 && !batch.complete) {
