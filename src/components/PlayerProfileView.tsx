@@ -31,7 +31,10 @@ export const PlayerProfileView: React.FC = () => {
   const [progressionLoading, setProgressionLoading] = useState(false);
   const [progressionError, setProgressionError] = useState("");
   const [verifiedResults, setVerifiedResults] = useState<ApiModerationResult[]>([]);
+  const [verifiedResultsCursor, setVerifiedResultsCursor] = useState<string | null>(null);
+  const [verifiedResultsTotalCount, setVerifiedResultsTotalCount] = useState(0);
   const [resultsLoading, setResultsLoading] = useState(false);
+  const [resultsMoreLoading, setResultsMoreLoading] = useState(false);
   const [resultsError, setResultsError] = useState("");
   const [activity, setActivity] = useState<Array<{ id: string; action: string; summary: string; createdAtMs: number }>>([]);
   const [activityCursor, setActivityCursor] = useState<string | null>(null);
@@ -58,13 +61,17 @@ export const PlayerProfileView: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    if (!currentUser) { setVerifiedResults([]); return () => { active = false; }; }
+    setVerifiedResults([]);
+    setVerifiedResultsCursor(null);
+    setVerifiedResultsTotalCount(0);
+    if (!currentUser) { setResultsLoading(false); return () => { active = false; }; }
     setResultsLoading(true);
     setResultsError("");
-    void fetchMyVerifiedResults().then((items) => {
-      if (active) setVerifiedResults(items
-        .filter((item) => item.finalized && item.completionStatus === "VERIFIED")
-        .sort((a, b) => b.completedAtMs - a.completedAtMs));
+    void fetchMyVerifiedResults().then((page) => {
+      if (!active) return;
+      setVerifiedResults(page.results.filter((item) => item.finalized && item.completionStatus === "VERIFIED"));
+      setVerifiedResultsCursor(page.nextCursor);
+      setVerifiedResultsTotalCount(page.totalCount);
     }).catch((reason: unknown) => {
       if (active) setResultsError(reason instanceof Error ? reason.message : "Unable to load verified results.");
     }).finally(() => { if (active) setResultsLoading(false); });
@@ -87,6 +94,22 @@ export const PlayerProfileView: React.FC = () => {
     }).finally(() => { if (active) setActivityLoading(false); });
     return () => { active = false; };
   }, [currentUser?.uid]);
+
+  const loadMoreVerifiedResults = async () => {
+    if (!verifiedResultsCursor || resultsMoreLoading) return;
+    setResultsMoreLoading(true); setResultsError("");
+    try {
+      const page = await fetchMyVerifiedResults(verifiedResultsCursor);
+      setVerifiedResults((previous) => {
+        const seen = new Set(previous.map((item) => item.attemptId));
+        return [...previous, ...page.results.filter((item) => item.finalized && item.completionStatus === "VERIFIED" && !seen.has(item.attemptId))];
+      });
+      setVerifiedResultsCursor(page.nextCursor);
+      setVerifiedResultsTotalCount(page.totalCount);
+    } catch (reason) {
+      setResultsError(reason instanceof Error ? reason.message : "Unable to load more verified results.");
+    } finally { setResultsMoreLoading(false); }
+  };
 
   const loadMoreActivity = async () => {
     if (!activityCursor || activityMoreLoading) return;
@@ -328,7 +351,7 @@ export const PlayerProfileView: React.FC = () => {
       <section aria-labelledby="profile-performance-heading" className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div><p className="type-eyebrow text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Verified record</p><h2 id="profile-performance-heading" className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white">Performance snapshot</h2></div>
-          <p className="text-[11px] text-neutral-500">Calculated from your latest 100 verified finishes</p>
+          <p className="text-[11px] text-neutral-500">{verifiedResultsCursor ? `Showing ${verifiedResults.length.toLocaleString()} of ${verifiedResultsTotalCount.toLocaleString()} verified finishes` : `Based on all ${verifiedResultsTotalCount.toLocaleString()} verified finishes`}</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]"><p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Average score</p><p className="mt-1 font-display text-2xl font-bold tabular-nums text-neutral-950 dark:text-white">{verifiedResults.length ? averageScore : "—"}</p><p className="mt-1 text-[11px] text-neutral-500">Mean score per verified finish</p></div>
@@ -353,8 +376,10 @@ export const PlayerProfileView: React.FC = () => {
 
       <section className="grid gap-4 sm:gap-5 lg:grid-cols-[1.3fr_0.7fr]">
         <div className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] sm:p-6">
-          <div className="flex items-center justify-between gap-3"><div><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">Participation record</p><h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white sm:text-xl">Verified challenge history</h2></div><Trophy className="h-5 w-5 text-[var(--quizare-accent-strong)]" /></div>
+          <div className="flex items-center justify-between gap-3"><div><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">Participation record</p><h2 className="mt-1 font-display text-lg font-semibold text-neutral-950 dark:text-white sm:text-xl">Verified challenge history</h2><p className="mt-1 text-[11px] text-neutral-500">{verifiedResults.length.toLocaleString()} of {verifiedResultsTotalCount.toLocaleString()} records loaded</p></div><Trophy className="h-5 w-5 text-[var(--quizare-accent-strong)]" /></div>
           {resultsLoading ? <p className="mt-5 text-xs text-neutral-500">Loading verified history…</p> : resultsError ? <p role="alert" className="mt-5 text-xs text-red-600 dark:text-red-300">{resultsError}</p> : results.length ? <div className="mt-5 divide-y divide-neutral-100 dark:divide-neutral-800">{results.map(({ item, quiz }) => <button key={item.attemptId} type="button" onClick={() => navigate("results", item.quizId)} className="flex w-full items-center gap-3 py-4 text-left first:pt-0 last:pb-0"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--quizare-accent-ink)]/20 font-display font-semibold text-[var(--quizare-brand-ink)] dark:text-[var(--quizare-accent-ink)]"><Trophy className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-neutral-950 dark:text-white">{quiz?.title ?? "Completed challenge"}</span><span className="mt-1 block text-xs text-neutral-500">{quiz?.categoryName ?? "QUIZARE"} · {item.correctCount}/{item.totalQuestions} correct · {new Date(item.completedAtMs).toLocaleDateString()}</span></span><span className="shrink-0 text-right"><span className="block font-display text-lg font-semibold tabular-nums text-neutral-950 dark:text-white">{item.score}<span className="ml-1 text-[11px] font-medium text-neutral-500">PTS</span></span><span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Verified</span></span></button>)}</div> : <div className="mt-5 rounded-xl border border-dashed border-neutral-200 px-5 py-8 text-center dark:border-neutral-700"><Trophy className="mx-auto h-6 w-6 text-neutral-400" /><p className="mt-3 text-sm font-semibold text-neutral-800 dark:text-neutral-200">Your participation record starts here</p><p className="mt-1 text-xs text-neutral-500">Your verified challenge results will appear here after the results are finalized.</p><button type="button" onClick={() => navigate("discover")} className="mt-4 rounded-lg bg-[var(--quizare-brand-ink)] px-4 py-2 text-xs font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Explore knowledge challenges</button></div>}
+          {verifiedResultsCursor && <div className="mt-4 flex justify-center"><button type="button" onClick={() => void loadMoreVerifiedResults()} disabled={resultsMoreLoading} className="min-h-10 rounded-xl border border-neutral-200 px-4 text-xs font-semibold text-[var(--quizare-brand-ink)] disabled:opacity-50 dark:border-neutral-700 dark:text-white">{resultsMoreLoading ? "Loading…" : "Load more results"}</button></div>}
+          {resultsError && verifiedResults.length > 0 && <p role="alert" className="mt-3 text-xs text-red-600 dark:text-red-300">{resultsError}</p>}
         </div>
         <div className="space-y-5">
           <section className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)] sm:p-5">
