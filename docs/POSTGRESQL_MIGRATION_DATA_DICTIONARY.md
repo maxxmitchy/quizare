@@ -80,7 +80,70 @@ The following collection names were found in the inspected learning, practice, r
 
 Additional nested collection names observed include `versions`, `answer_keys`, `decisions`, `candidates`, `attempts` and `questions`. These names are context-dependent and must be recorded with their parent document path; do not model them as global tables solely from their collection name.
 
-## 3. Cross-cutting data invariants to preserve
+## 3. Repository-wide source coverage and access patterns
+
+The source audit covered all 22 API routers mounted by backend/src/app.ts, the backend repository classes, the backend operational/seed/bootstrap scripts, root operational scripts, Firestore rules/index declarations, the root AI Studio server and the browser service layer.
+
+### API route-to-collection map
+
+| API route module | Collections / aggregates referenced | Main access patterns and transactional behavior |
+|---|---|---|
+| admin | users, transactions, audit_logs, role_assignments, account_security_states, account_security_operations, categories, category_proposals, quizzes | Role-scoped listing, normalized-name lookups, audit feeds, account operations; transactions and batches. |
+| attempts | quiz_results, quizzes, users, quiz_answers, answer_keys, reward_challenge_claims, candidates, audit_logs, fairplay_cases, quiz_registrations, questions, quiz_attempts | Attempt state, answer-key reads, result and FairPlay checks; transaction boundaries. |
+| campaign-oversight | quizzes, reward_funding | Cursor-paged campaign and funding oversight. |
+| discovery | quizzes | Public visibility/status/category/difficulty/featured filters; createdAtMs + document ID stable cursors. |
+| learn-content | audit_logs, learn_assets, learn_asset_uploads, learn_courses, learn_lessons, nested versions | Status filters, updatedAtMs ordering, course/lesson version updates, batches and transactions. |
+| learning-practice | question_taxonomy, master_questions, nested versions/answer_keys, learn_practice_sessions, learn_practice_mistakes | Published/review-state filters, topic filter, user-owned practice state, cursor pagination and transactional updates. |
+| learning | learn_lessons, learn_content_progress, upshift_learning_progress, question_taxonomy, learn_courses, upshift_learning_feedback | User-owned progress, status and startedAtMs ordering, course/lesson sequence and transaction-backed progress. |
+| master-questions | audit_logs, master_questions, nested reviews, question_taxonomy, nested versions | Search-token candidate query, active taxonomy and review-state ordering/cursors. |
+| me | audit_logs, users, user_handles | Actor-scoped audit history, profile and handle updates; transaction-backed handle reservation. |
+| progression | progression_config, progression_accounts, progression_ledger, progression_milestones, progression_rulesets, audit_logs, assessment_periods, quizzes, leaderboards, nested entries, progression_jobs, progression_processed_events, progression_daily_totals | UID-scoped ledger and totals, ruleset pointers, idempotency markers, assessment-period state; transaction-backed ledger/account changes. |
+| question-bank | question_bank, users, categories, nested answer_key, audit_logs | Normalized prompt duplicate lookup, updatedAt ordering, protected answer-key writes, transaction/batch. |
+| question-taxonomy | question_taxonomy and audit_logs through QuestionTaxonomyStore | Parent/child taxonomy validation and transactional create/update. |
+| quizzes | learn_courses, learn_lessons, question_taxonomy, users, categories, role_assignments, quizzes, nested questions/answer_keys, quiz_invitations, audit_logs, quiz_reviews, quiz_attempts, notifications, quiz_registrations, quiz_moderation | Role-scoped workspaces, status/reviewer/moderator queries, orderIndex, cursor pages, atomic quiz/question/key/review/moderation/audit writes. |
+| registrations | quiz_registrations, users | User-scoped registration reads and cursor paging. |
+| results | transactions, quizzes, reward_challenge_claims, quiz_results, quiz_attempts, fairplay_cases, nested candidates, result_finalization_jobs, users, questions, quiz_answers, answer_keys, audit_logs, leaderboards, nested entries, prize_allocations | Quiz/user/status/completion filters, deterministic rank/order, cursor paging, finalization jobs, transactional result/leaderboard/financial/progression interactions. |
+| reward-funding | quizzes, users, reward_funding_idempotency, reward_funding, nested attempts | Status lookup, idempotency marker and funding transaction. |
+| reward-governance | quizzes, quiz_registrations, quiz_attempts, reward_disputes, nested decisions, audit_logs, reward_payouts, reward_refunds, reward_challenge_claims, reward_payout_private | Quiz/submitter/challenge filters, createdAt ordering, decision and payout/refund transactions. |
+| reward-payouts | reward_payouts, reward_payout_private, quizzes, reward_challenge_claims, reward_funding, users, audit_logs | Challenge filters, cursor pages, payout and private destination transaction. |
+| reward-reconciliation | quizzes, reward_funding, reward_challenge_claims, reward_refunds, reward_payouts | Challenge-scoped reconciliation reads and cursor pages. |
+| reward-refunds | quizzes, reward_funding, reward_challenge_claims, reward_refunds, nested candidates, audit_logs | Challenge refund lifecycle, evidence/candidate lookups and transactional state changes. |
+| users | role_assignments, users | Role membership filters and eligible-user lookup. |
+| health | read-only _system/health point lookup | Runtime readiness probe only. |
+
+### Repository and script coverage
+
+- Persistence repositories inspected: LearningStore, MasterQuestionStore, MasterQuestionImportStore, MasterQuestionRevisionStore, MasterQuestionWorkflowStore and QuestionTaxonomyStore. The first repository boundary has now been introduced for learning progress with Firestore and PostgreSQL implementations.
+- Backend scripts inspected: fingerprint backfill, emulator recovery drill, category seed, question-taxonomy seed, question starter import, admin/reviewer bootstrap and R2 storage smoke test. The taxonomy/import scripts call trusted APIs rather than writing Firestore directly. Bootstrap scripts mutate identity/role state and must not be used as migration tooling.
+- Root operations scripts inspected: production smoke, production runtime inventory, production operations inventory, recovery drill and acceptance sweep. They are operational checks, not data migration code.
+- Browser services inspected: Firebase client initialization performs Auth setup and a Firestore connectivity probe; QuizareContext and quizareApi, learningApi, learnStudioApi and learnAssetStorage call the trusted API for product data and media upload. No browser-side direct writes to application collections were found in the inspected service layer. Firebase Authentication remains client-side for sign-in, with server-side ID-token verification.
+
+### Firestore rules path coverage
+
+The rules file includes explicit access rules for: admins; user_roles; users and nested private documents; categories; quizzes and nested questions/answer_keys; quiz_reviews; quiz_moderation; quiz_invitations; quiz_registrations; transactions; quiz_attempts; quiz_answers; quiz_results; leaderboards and nested entries; result_finalization_jobs and nested entries; prize_pools; prize_allocations; payouts; question_bank and nested answer_key; question_taxonomy; master_question_imports and generic nested documents; learn_practice_mistakes; learn_practice_sessions; master_questions and generic nested documents; master_question_fingerprints; master_question_fingerprint_meta; achievements; notifications; reward_funding and generic nested documents; reward_funding_idempotency; reward_payout_private; reward_payouts; reward_refunds; reward_disputes and nested decisions; audit_logs; and the global default-deny catch-all. The rules do not yet provide a complete declarative schema for every collection referenced by the backend; route authorization and Firestore rules must be compared individually during the final access-control migration.
+
+### Existing composite-index inventory
+
+The current firestore.indexes.json declares 19 composite indexes:
+
+- quiz_attempts: quizId + status.
+- transactions: quizId + status.
+- audit_logs: actorId + createdAt DESC.
+- quiz_results: userId + completionStatus + finalized + completedAtMs DESC; userId + completedAtMs DESC; quizId + completionStatus; userId + quizId + completedAtMs DESC.
+- progression_ledger: uid + createdAt DESC.
+- quizzes: visibility + status + createdAtMs DESC + document ID DESC; visibility + status + categoryId + createdAtMs DESC + document ID DESC; visibility + status + difficulty + createdAtMs DESC + document ID DESC; visibility + status + categoryId + difficulty + createdAtMs DESC + document ID DESC; visibility + featuredOnHome + status + createdAtMs DESC; status + visibility + createdAtMs DESC + document ID DESC.
+- reward_disputes: quizId + submittedBy + createdAt DESC.
+- fairplay_cases: quizId + status.
+- master_questions: publicationState + reviewState + taxonomy.topicId.
+- learn_content_progress and upshift_learning_progress: uid + status + startedAtMs DESC.
+
+PostgreSQL equivalents must be derived from these actual filter/order combinations and the route source. Do not mechanically create one index per Firestore index; validate with EXPLAIN against representative query plans and data volumes.
+
+### Remaining inventory closure items
+
+The route/source scan is comprehensive for the current tree, but the following evidence is still needed before calling the inventory production-complete: a live Firestore collection-group/document-path census; representative redacted documents or emulator fixtures for each observed collection; all runtime-generated dynamic collection names and feature flags; actual production index build state and rules deployment revision; TTL policies; and reconciliation of any deployed-only or legacy collections. The guarded migration tool can produce a local snapshot and manifest, but production export remains separately approval-gated.
+
+## 4. Cross-cutting data invariants to preserve
 
 - **Identity:** preserve stable user IDs and ownership boundaries; determine whether Firebase UID remains the external principal key.
 - **Privacy:** separate public profile data from private PII and payout data. Apply explicit access policies to every relational table and query.
@@ -93,7 +156,7 @@ Additional nested collection names observed include `versions`, `answer_keys`, `
 - **Media:** keep binary objects outside the relational database and application VPS; relational rows should store provider/key, ownership, content metadata, checksums and lifecycle state as appropriate.
 - **Time:** normalize timestamp semantics deliberately (UTC instants, created/updated times, event times, and deterministic ordering/tie-break keys).
 
-## 4. PostgreSQL design work still required
+## 5. PostgreSQL design work still required
 
 Before selecting an ORM or writing migrations, produce for each entity/table:
 1. canonical primary key and external ID mapping;
@@ -108,7 +171,7 @@ Before selecting an ORM or writing migrations, produce for each entity/table:
 
 Do not force every Firestore document into a one-table-per-collection design. Some nested collections may become relational child tables; some denormalized read models may be justified; JSONB should be used only for genuinely flexible payloads with a documented query/index strategy.
 
-## 5. Recommended next implementation sequence
+## 6. Recommended next implementation sequence
 
 1. Complete a repository-wide collection/path/query inventory, including every route, repository, script, scheduled task and frontend data service.
 2. Compare runtime collection references with `firebase-blueprint.json`, `firestore.rules`, `firestore.indexes.json` and any deployed-only collections; close schema drift.
@@ -117,7 +180,7 @@ Do not force every Firestore document into a one-table-per-collection design. So
 5. Choose the database driver/query layer only after schema, transaction and migration requirements are clear.
 6. Build a repeatable offline dry-run migration utility with counts, checksums, referential-integrity validation, resumability and redacted reports. Test with synthetic/emulator data before any production data is considered.
 
-## 6. Explicit non-goals
+## 7. Explicit non-goals
 
 - No VPS provider or plan selection is made here.
 - No final PostgreSQL schema, ORM, connection pool, hosting topology or domain is approved here.
