@@ -1,6 +1,6 @@
 # Quizare PostgreSQL Migration — Initial Data Dictionary and Inventory
 
-**Status:** IN PROGRESS — source inventory only; no PostgreSQL schema or migration approved.  
+**Status:** IN PROGRESS — source inventory with initial PostgreSQL slices versioned; no production schema or migration approved.  
 **Baseline:** `main`, 16 December 2026.  
 **Purpose:** establish a traceable starting point for the future dedicated VPS + PostgreSQL architecture without assuming Firestore can be replaced mechanically.
 
@@ -29,7 +29,7 @@ The tracked `firebase-blueprint.json` currently defines **32 entity schemas** an
 | `/quiz_registrations/{registrationId}` | QuizRegistration | id, quizId, userId, paymentStatus, transactionId, createdAt | id, quizId, userId, paymentStatus, createdAt | Participant registrations. |
 | `/quiz_attempts/{attemptId}` | QuizAttempt | id, quizId, userId, status, focusLossCount, startedAt, updatedAt | id, quizId, userId, status, focusLossCount, startedAt, updatedAt | Live competition sessions and FairPlay signals. |
 | `/quiz_answers/{answerId}` | QuizAnswer | id, quizId, attemptId, questionId, userId, selectedOptionIndex, responseMs, submittedAt | id, quizId, attemptId, questionId, userId, selectedOptionIndex, responseMs, submittedAt | Immutable participant answer submissions. |
-| `/quiz_results/{resultId}` | QuizResult | id, quizId, userId, score, rank, finalized, createdAt | id, quizId, userId, score, rank, finalized, createdAt | Final verified participant scores. |
+| `/quiz_results/{resultId}` | QuizResult | id, quizId, userId, score, completionStatus, finalized, createdAt | id, quizId, userId, score, completionStatus, finalized, createdAt | All result records, including disqualified participants; only verified results produce leaderboard entries. |
 | `/leaderboards/{quizId}` | Leaderboard | quizId, status, entries, updatedAt | quizId, status, entries, updatedAt | Published competition leaderboards. |
 | `/transactions/{txId}` | Transaction | id, quizId, userId, provider, idempotencyKey, amountMinor, currency, status, createdAt, updatedAt | id, quizId, userId, provider, idempotencyKey, amountMinor, currency, status, createdAt, updatedAt | Payment transactions in minor currency units. |
 | `/prize_pools/{quizId}` | PrizePool | quizId, grossPoolMinor, platformFeeMinor, processingFeeMinor, netDistributableMinor, currency, updatedAt | quizId, grossPoolMinor, platformFeeMinor, processingFeeMinor, netDistributableMinor, currency, updatedAt | Prize pool financial summary. |
@@ -107,7 +107,7 @@ The source audit covered all 22 API routers mounted by backend/src/app.ts, the b
 | API route module | Collections / aggregates referenced | Main access patterns and transactional behavior |
 |---|---|---|
 | admin | users, transactions, audit_logs, role_assignments, account_security_states, account_security_operations, categories, category_proposals, quizzes | Role-scoped listing, normalized-name lookups, audit feeds, account operations; transactions and batches. |
-| attempts | quiz_results, quizzes, users, quiz_answers, answer_keys, reward_challenge_claims, candidates, audit_logs, fairplay_cases, quiz_registrations, questions, quiz_attempts | Answer submission now runs through a Firestore-backed repository/service boundary with a PostgreSQL adapter and integration test. Attempt start, timer lifecycle, finalization/scoring, result publication and reward qualification still use Firestore directly. |
+| attempts | quiz_results, quizzes, users, quiz_answers, answer_keys, reward_challenge_claims, candidates, audit_logs, fairplay_cases, quiz_registrations, questions, quiz_attempts | Answer submission now runs through a Firestore-backed repository/service boundary with a PostgreSQL adapter and integration test. Attempt start, timer lifecycle, result preparation/scoring and reward qualification still use Firestore directly. A PostgreSQL result-publication service/adapter is implemented on an isolated feature branch; its batch cursor processes every staged result, while verified leaderboard entries are a subset. It is not wired to the live route. |
 | campaign-oversight | quizzes, reward_funding | Cursor-paged campaign and funding oversight. |
 | discovery | quizzes | Public visibility/status/category/difficulty/featured filters; createdAtMs + document ID stable cursors. |
 | learn-content | audit_logs, learn_assets, learn_asset_uploads, learn_courses, learn_lessons, nested versions | Status filters, updatedAtMs ordering, course/lesson version updates, batches and transactions. |
@@ -167,7 +167,7 @@ The current firestore.indexes.json declares 19 composite indexes:
 - quiz_attempts: quizId + status.
 - transactions: quizId + status.
 - audit_logs: actorId + createdAt DESC.
-- quiz_results: userId + completionStatus + finalized + completedAtMs DESC; userId + completedAtMs DESC; quizId + completionStatus; userId + quizId + completedAtMs DESC.
+- quiz_results: userId + completionStatus + finalized + completedAtMs DESC; userId + completedAtMs DESC; quizId + completionStatus; userId + quizId + completedAtMs DESC. SQL implementation adds quiz/status/id and user/time indexes.
 - progression_ledger: uid + createdAt DESC.
 - quizzes: visibility + status + createdAtMs DESC + document ID DESC; visibility + status + categoryId + createdAtMs DESC + document ID DESC; visibility + status + difficulty + createdAtMs DESC + document ID DESC; visibility + status + categoryId + difficulty + createdAtMs DESC + document ID DESC; visibility + featuredOnHome + status + createdAtMs DESC; status + visibility + createdAtMs DESC + document ID DESC.
 - reward_disputes: quizId + submittedBy + createdAt DESC.
