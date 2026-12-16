@@ -87,3 +87,18 @@ test("registration reconciliation rejects invalid timestamp tolerance", () => {
     timestampToleranceMs: -1,
   }), /non-negative safe integer/);
 });
+
+test("registration reconciliation treats malformed source rows as discrepancies", () => {
+  const report = buildRegistrationReconciliationReport({
+    firestoreRegistrations: [],
+    postgresRegistrations: [],
+    firestoreQuizzes: [],
+    postgresQuizzes: [],
+    invalidFirestoreRegistrationCount: 2,
+    invalidPostgresRegistrationCount: 1,
+  });
+  assert.equal(report.summary.invalidFirestoreRegistrationRecords, 2);
+  assert.equal(report.summary.invalidPostgresRegistrationRecords, 1);
+  assert.equal(report.summary.issueCount, 3);
+  assert.equal(report.summary.clean, false);
+});
