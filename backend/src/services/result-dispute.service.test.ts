@@ -40,7 +40,7 @@ test("dispute service rejects missing attempts for result and FairPlay disputes 
   await assert.rejects(() => service.submit({ ...valid(), attemptId: undefined }),
     (error: unknown) => error instanceof ResultDisputeServiceError && error.code === "ATTEMPT_REQUIRED_FOR_DISPUTE");
   await assert.rejects(() => service.submit({ ...valid(), evidenceReferences: ["https://example.com/evidence"] }),
-    (error: unknown) => error instanceof ResultDisputeServiceError && error.code === "INVALID_DISPUTE");
+    (error: unknown) => error instanceof ResultDisputeServiceError && error.code === "INVALID_EVIDENCE_REFERENCE");
   assert.equal(repository.submissions.length, 0);
 });
 
