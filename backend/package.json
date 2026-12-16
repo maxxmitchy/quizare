@@ -22,7 +22,8 @@
     "bootstrap:master-question-library": "tsx scripts/seed-master-question-taxonomy.ts --apply && tsx scripts/import-master-question-starter-batch.ts --stage",
     "r2:smoke": "tsx src/scripts/r2-smoke-test.ts",
     "migration:staging": "tsx scripts/firestore-migration-staging.ts",
-    "ops:postgres-staging": "tsx scripts/postgres-staging-ops.ts"
+    "ops:postgres-staging": "tsx scripts/postgres-staging-ops.ts",
+    "db:migrate": "tsx scripts/postgres-migrate.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",
