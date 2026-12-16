@@ -1553,29 +1553,64 @@ resultsRouter.get("/mine", async (req, res, next) => {
     if (req.query.quizId !== undefined && !/^[A-Za-z0-9_-]{1,80}$/.test(requestedQuizId)) {
       return fail(res, 400, "INVALID_QUIZ_REFERENCE", "A valid challenge reference is required.");
     }
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? "50"), 10);
+    const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+    const cursorValue = typeof req.query.cursor === "string" ? req.query.cursor.trim() : "";
+    let cursor: { completedAtMs: number; attemptId: string } | null = null;
+    if (req.query.cursor !== undefined && typeof req.query.cursor !== "string") {
+      return fail(res, 400, "INVALID_RESULT_HISTORY_CURSOR", "The result history cursor is invalid.");
+    }
+    if (cursorValue) {
+      try {
+        const decoded = JSON.parse(Buffer.from(cursorValue, "base64url").toString("utf8")) as unknown;
+        if (!decoded || typeof decoded !== "object") throw new Error("Invalid cursor");
+        const value = decoded as Record<string, unknown>;
+        if (!Number.isSafeInteger(value.completedAtMs) || typeof value.attemptId !== "string"
+          || !/^[A-Za-z0-9_-]{1,1500}$/.test(value.attemptId)) throw new Error("Invalid cursor");
+        cursor = { completedAtMs: Number(value.completedAtMs), attemptId: value.attemptId };
+      } catch {
+        return fail(res, 400, "INVALID_RESULT_HISTORY_CURSOR", "The result history cursor is invalid.");
+      }
+    }
     const baseQuery = () => {
       let query: FirebaseFirestore.Query = adminDb.collection("quiz_results").where("userId", "==", uid);
       if (requestedQuizId) query = query.where("quizId", "==", requestedQuizId);
       return query;
     };
-    const results = await runIndexedQueryWithFallback(
+    const countQuery = baseQuery();
+    const totalCountPromise = countQuery.count().get();
+    const pageResults = await runIndexedQueryWithFallback(
       async () => {
-        const snapshot = await baseQuery().orderBy("completedAtMs", "desc").limit(100).get();
+        let query = baseQuery().orderBy("completedAtMs", "desc").orderBy(FieldPath.documentId(), "desc").limit(pageSize + 1);
+        if (cursor) query = query.startAfter(cursor.completedAtMs, cursor.attemptId);
+        const snapshot = await query.get();
         return snapshot.docs.map(mapUserResult);
       },
       async () => {
-        const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
-          let query = baseQuery().limit(500);
-          if (cursor) query = query.startAfter(cursor);
+        const docs = await collectAllQueryPages(async (documentCursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+          let query = baseQuery().orderBy(FieldPath.documentId()).limit(500);
+          if (documentCursor) query = query.startAfter(documentCursor);
           const snapshot = await query.get();
           return {
             items: snapshot.docs,
             nextCursor: snapshot.size === 500 ? snapshot.docs[snapshot.docs.length - 1] ?? null : null,
           };
         });
-        return normalizeResultsForUser(docs.map(mapUserResult), { verifiedOnly: false, limit: 100 });
+        return docs.map(mapUserResult)
+          .map((item) => ({ ...item, completedAtMs: Number(item.completedAtMs ?? 0) }))
+          .sort((a, b) => b.completedAtMs - a.completedAtMs || b.attemptId.localeCompare(a.attemptId))
+          .filter((item) => !cursor || item.completedAtMs < cursor.completedAtMs
+            || (item.completedAtMs === cursor.completedAtMs && item.attemptId < cursor.attemptId))
+          .slice(0, pageSize + 1);
       },
     );
-    return res.json({ results });
+    const hasMore = pageResults.length > pageSize;
+    const results = pageResults.slice(0, pageSize);
+    const lastResult = results[results.length - 1];
+    const nextCursor = hasMore && lastResult
+      ? Buffer.from(JSON.stringify({ completedAtMs: Number(lastResult.completedAtMs), attemptId: lastResult.attemptId })).toString("base64url")
+      : null;
+    const totalCount = (await totalCountPromise).data().count;
+    return res.json({ results, nextCursor, totalCount });
   } catch (error) { next(error); }
 });
