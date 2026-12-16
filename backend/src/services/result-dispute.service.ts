@@ -1,7 +1,4 @@
-import {
-  isIndependentDisputeReviewer,
-  isValidRewardEvidenceReference,
-} from "../domain/reward-governance.js";
+import { isValidRewardEvidenceReference } from "../domain/reward-governance.js";
 import {
   RESULT_DISPUTE_TYPES,
   type DecideResultDisputeCommand,
@@ -81,9 +78,3 @@ export class ResultDisputeService {
   }
 }
 
-export function isDisputeReviewerIndependent(input: {
-  actorId: string; submittedBy: string; creatorId?: string; reviewerId?: string;
-  moderatorId?: string; originalDecisionBy?: string;
-}): boolean {
-  return isIndependentDisputeReviewer(input);
-}
