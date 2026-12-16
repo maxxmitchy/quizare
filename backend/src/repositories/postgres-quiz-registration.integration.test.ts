@@ -39,7 +39,7 @@ test("PostgreSQL registration enforces lifecycle checks and atomically records c
     );
 
     const [first, duplicate] = await Promise.all([
-      service.register({ quizId, userId, userName, nowMs }),
+      service.register({ quizId, userId, userName, emailVerified: true, nowMs }),
       service.register({ quizId, userId, userName, nowMs }),
     ]);
     assert.equal(first.registration.paymentStatus, "FREE_CONFIRMED");
@@ -59,24 +59,24 @@ test("PostgreSQL registration enforces lifecycle checks and atomically records c
     assert.equal(audit.rows[0]?.action, "REGISTRATION_CONFIRMED");
 
     await pool.query("INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,'Host',false)", [creatorId]);
-    await assert.rejects(() => service.register({ quizId, userId: creatorId, userName: "Host", nowMs }),
+    await assert.rejects(() => service.register({ quizId, userId: creatorId, userName: "Host", emailVerified: true, nowMs }),
       (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "HOST_CANNOT_REGISTER"));
     await pool.query("UPDATE quizzes SET entry_fee_minor=2500 WHERE id=$1", [quizId]);
     await pool.query("INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,$2,false)", [`paid-${suffix}`,userName]);
-    await assert.rejects(() => service.register({ quizId, userId: `paid-${suffix}`, userName, nowMs }),
+    await assert.rejects(() => service.register({ quizId, userId: `paid-${suffix}`, userName, emailVerified: true, nowMs }),
       (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "PAID_REGISTRATION_UNAVAILABLE"));
 
     await pool.query("UPDATE quizzes SET entry_fee_minor=0,visibility='PRIVATE' WHERE id=$1", [quizId]);
     await pool.query("INSERT INTO quiz_invitations (quiz_id,invite_code) VALUES ($1,'SECRET')", [quizId]);
     await pool.query("INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,$2,false)", [`private-${suffix}`,userName]);
-    await assert.rejects(() => service.register({ quizId, userId: `private-${suffix}`, userName, inviteCode:"wrong", nowMs }),
+    await assert.rejects(() => service.register({ quizId, userId: `private-${suffix}`, userName, emailVerified: true, inviteCode:"wrong", nowMs }),
       (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "INVITATION_INVALID"));
-    const privateRegistration=await service.register({quizId,userId:`private-${suffix}`,userName,inviteCode:"secret",nowMs});
+    const privateRegistration=await service.register({quizId,userId:`private-${suffix}`,userName,emailVerified:true,inviteCode:"secret",nowMs});
     assert.equal(privateRegistration.registration.paymentStatus,"FREE_CONFIRMED");
 
     await pool.query("UPDATE quizzes SET status='COMPLETED',visibility='PUBLIC' WHERE id=$1", [quizId]);
     await pool.query("INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,$2,false)", [`closed-${suffix}`,userName]);
-    await assert.rejects(() => service.register({ quizId, userId: `closed-${suffix}`, userName, nowMs }),
+    await assert.rejects(() => service.register({ quizId, userId: `closed-${suffix}`, userName, emailVerified: true, nowMs }),
       (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "REGISTRATION_CLOSED"));
   } finally {
     await pool.query("DELETE FROM audit_logs WHERE target_id=$1", [quizId]);
