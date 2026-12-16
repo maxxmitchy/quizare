@@ -122,6 +122,51 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
       }
 
       const attemptIds = batch.entries.map((entry) => entry.attemptId);
+      const replayedCommittedBatch =
+        batch.entries.length > 0 &&
+        expected.processedCount === batch.processedCount + batch.entries.length &&
+        expected.lastAttemptId === batch.entries[batch.entries.length - 1]!.attemptId;
+      if (replayedCommittedBatch) {
+        const committed = await connection.query<{
+          attempt_id: string; user_id: string; rank: number | string; score: number | string;
+          correct_count: number | string; total_questions: number | string;
+          total_response_ms: number | string; completed_at_ms: number | string;
+          prize_allocation_minor: number | string;
+        }>(
+          `SELECT attempt_id, user_id, rank, score, correct_count, total_questions,
+            total_response_ms, completed_at_ms, prize_allocation_minor
+           FROM leaderboard_entries WHERE quiz_id = $1 AND attempt_id = ANY($2::text[])
+           ORDER BY attempt_id`,
+          [batch.quizId, attemptIds],
+        );
+        const committedById = new Map(committed.rows.map((row) => [row.attempt_id, row]));
+        const isExactReplay = committed.rows.length === batch.entries.length && batch.entries.every((entry) => {
+          const row = committedById.get(entry.attemptId);
+          return row !== undefined &&
+            row.user_id === entry.userId &&
+            Number(row.rank) === entry.rank &&
+            Number(row.score) === entry.score &&
+            Number(row.correct_count) === entry.correctCount &&
+            Number(row.total_questions) === entry.totalQuestions &&
+            Number(row.total_response_ms) === entry.totalResponseMs &&
+            Number(row.completed_at_ms) === entry.completedAtMs &&
+            Number(row.prize_allocation_minor) === entry.prizeAllocationMinor;
+        });
+        if (!isExactReplay) {
+          throw Object.assign(new Error("The previously committed batch differs from this retry."), { code: "FINALIZATION_REPLAY_MISMATCH", status: 409 });
+        }
+        await connection.query("COMMIT");
+        return {
+          complete: false,
+          alreadyComplete: true,
+          processedCount: expected.processedCount,
+          participantCount: expected.participantCount,
+          prizePoolMinor: expected.prizePoolMinor,
+        };
+      }
+      if (batch.processedCount !== expected.processedCount) {
+        throw Object.assign(new Error("Finalization batch cursor does not match the persisted job cursor."), { code: "FINALIZATION_CURSOR_MISMATCH", status: 409 });
+      }
       if (attemptIds.length > 0) {
         const results = await connection.query<{
           id: string; quiz_id: string; user_id: string; completion_status: string;
