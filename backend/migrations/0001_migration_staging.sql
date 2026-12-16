@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS migration_staging_documents (
 
 CREATE INDEX IF NOT EXISTS migration_staging_collection_path_idx
   ON migration_staging_documents (collection_name, document_path);
+CREATE INDEX IF NOT EXISTS migration_staging_run_id_idx
+  ON migration_staging_documents (run_id, document_path);
 
 CREATE TABLE IF NOT EXISTS migration_staging_runs (
   run_id text PRIMARY KEY,
