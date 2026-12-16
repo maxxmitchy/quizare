@@ -65,6 +65,9 @@ export class ResultPublicationService {
     if (input.entries.some((entry, index) => index > 0 && entry.attemptId.localeCompare(input.entries[index - 1]!.attemptId) <= 0)) {
       throw new ResultPublicationError("Finalization entries must be strictly ordered by attempt ID.", "FINALIZATION_BATCH_ORDER_INVALID", 400);
     }
+    if (input.entries.some((entry, index) => entry.rank !== input.processedCount + index + 1)) {
+      throw new ResultPublicationError("Result ranks must be contiguous across staged publication batches.", "FINALIZATION_RANK_SEQUENCE_INVALID", 409);
+    }
     if (input.complete && input.processedCount + input.entries.length !== input.expectedEntryCount) {
       throw new ResultPublicationError("A finalization cannot complete before every staged row is processed.", "FINALIZATION_COUNT_MISMATCH", 409);
     }
