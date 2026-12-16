@@ -4,6 +4,7 @@ import {
   buildRewardDisputeDocumentId,
   classifyRewardObligation,
   isIndependentDisputeReviewer,
+  isConfirmedQuizRegistrationStatus,
   isIndependentFairPlayAppealReviewer,
   isValidRewardDisputeCursor,
   isValidRewardEvidenceReference,
@@ -70,6 +71,17 @@ describe("reward governance policies", () => {
     assert.equal(classifyRewardObligation({ kind: "REFUND", status: "REFUND_PENDING", ageMs: 86_399_999 })?.attention, "FOLLOW_UP");
     assert.equal(classifyRewardObligation({ kind: "REFUND", status: "REFUND_PENDING", ageMs: 86_400_000 })?.attention, "OLDER_THAN_24_HOURS");
     assert.equal(classifyRewardObligation({ kind: "PAYOUT", status: "PAID", ageMs: 200_000_000 }), null);
+  });
+});
+
+
+describe("quiz registration participation policy", () => {
+  it("accepts only the existing confirmed registration states", () => {
+    assert.equal(isConfirmedQuizRegistrationStatus("FREE_CONFIRMED"), true);
+    assert.equal(isConfirmedQuizRegistrationStatus("VERIFIED_PAID"), true);
+    for (const status of ["REFUNDED", "PENDING", "PAYMENT_FAILED", "CANCELLED", "", null, undefined]) {
+      assert.equal(isConfirmedQuizRegistrationStatus(status), false);
+    }
   });
 });
 

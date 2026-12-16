@@ -68,7 +68,7 @@ The first three portable persistence slices are learning progress, progression a
 - migrations/0002_learning_progress.sql, migrations/0003_progression.sql and migrations/0004_quiz_attempts.sql define these relational slices.
 - Backend CI runs learning-progress, progression-award and attempt-answer adapter integration tests against a real PostgreSQL 16 service database. Unit contract tests also exercise learning SQL mapping through a deterministic fake.
 
-The versioned schema migrations are migrations/0001_migration_staging.sql through migrations/0007_fairplay_disputes.sql. Migrations 0005–0007 add result publication, moderator result governance and the relational dispute/appeal audit model. Preview the migration plan with npm run db:migrate --. To apply against an isolated staging/test database, set DATABASE_URL and QUIZARE_MIGRATION_APPROVED=true, then run npm run db:migrate -- --apply --confirm-target=quizare-migration-staging. The runner records SHA-256 checksums and refuses changed applied migrations.
+The versioned schema migrations are migrations/0001_migration_staging.sql through migrations/0008_quiz_registrations.sql. Migrations 0005–0007 add result publication, moderator result governance and the relational dispute/appeal audit model; migration 0008 adds quiz registration and confirmed-participation records. Preview the migration plan with npm run db:migrate --. To apply against an isolated staging/test database, set DATABASE_URL and QUIZARE_MIGRATION_APPROVED=true, then run npm run db:migrate -- --apply --confirm-target=quizare-migration-staging. The runner records SHA-256 checksums and refuses changed applied migrations.
 
 The guarded Firestore tool supports recursive inventory, local JSONL export, checksum validation and import into the PostgreSQL staging table only:
 
@@ -100,6 +100,8 @@ npm run ops:postgres-staging -- rollback --apply --confirm-target=quizare-migrat
 ```
 
 The backup and restore commands require a non-production DATABASE_URL with a database name clearly marked staging/test/restore-test and explicit approval flags. The backup command creates a custom-format dump with owner-only local permissions but does not encrypt it; apply the approved encryption/key-management process before off-host storage. None of these operations has been run against a real database in this work.
+
+The PostgreSQL registration model uses the Firestore-compatible `reg_{quizId}_{userId}` identity and retains payment status, transaction reference, registration timestamp and bounded import metadata. Only `FREE_CONFIRMED` and `VERIFIED_PAID` establish participation eligibility. The PostgreSQL dispute adapter checks registrations transactionally; live registration endpoints remain Firestore-backed and no dual writes or live import are enabled.
 
 The PostgreSQL dispute model preserves the existing Firestore contract: a participant may appeal a decided dispute once; the appeal is a separate linked case; submission/evidence and decisions are immutable; and appeal reviewers must differ from the submitter, creator, assigned reviewer, assigned moderator and original decision-maker. Evidence is stored only as up to five opaque references, never arbitrary URLs or uploaded bytes. Appeal decisions do not rewrite finalized quiz results, leaderboards or prize allocations. The integration suite exercises these constraints against ephemeral PostgreSQL. This is schema and adapter preparation only: Firestore remains authoritative and no production data is moved.\n\nThe initial relational design and remaining table catalogue are documented in [POSTGRESQL_RELATIONAL_MODEL.md](../docs/POSTGRESQL_RELATIONAL_MODEL.md). The source inventory and observed schema drift are documented in [POSTGRESQL_MIGRATION_DATA_DICTIONARY.md](../docs/POSTGRESQL_MIGRATION_DATA_DICTIONARY.md).
 
@@ -150,4 +152,4 @@ This is a deployment template, not a completed deployment. No billing upgrade, C
 
 ## FairPlay dispute and appeal persistence
 
-The isolated PostgreSQL dispute repository, validation service, transaction guarantees, API authority boundary and remaining registration-parity limitation are documented in [POSTGRESQL_FAIRPLAY_DISPUTES.md](../docs/POSTGRESQL_FAIRPLAY_DISPUTES.md). The live governance API continues to use Firestore; PostgreSQL is not selected by the production runtime.
+The isolated PostgreSQL dispute repository, validation service, transaction guarantees, registration-backed participation parity and API authority boundary are documented in [POSTGRESQL_FAIRPLAY_DISPUTES.md](../docs/POSTGRESQL_FAIRPLAY_DISPUTES.md). The live governance API continues to use Firestore; PostgreSQL is not selected by the production runtime.

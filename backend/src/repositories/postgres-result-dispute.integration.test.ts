@@ -97,3 +97,66 @@ test("PostgreSQL dispute repository submits idempotently, decides independently 
     await pool.end();
   }
 });
+
+
+test("PostgreSQL dispute participation accepts only confirmed registration states", { skip: !databaseUrl }, async () => {
+  const pool = new Pool({ connectionString: databaseUrl, max: 4 });
+  const suffix = randomUUID().replace(/-/g, "");
+  const quizId = `registration-dispute-quiz-${suffix}`;
+  const creator = `registration-dispute-creator-${suffix}`;
+  const service = new ResultDisputeService(new PostgresResultDisputeRepository(pool as unknown as SqlPool));
+  const submit = (submittedBy: string) => service.submit({
+    quizId, submittedBy, type: "PAYOUT",
+    reason: "I am requesting a review of the reward payout eligibility and recorded settlement status.",
+    evidenceReferences: ["payment:case-opaque-1"],
+  });
+  try {
+    const ready = await pool.query("SELECT to_regclass('public.quiz_registrations') IS NOT NULL AS ready");
+    assert.equal(ready.rows[0]?.ready, true, "Migration 0008 must run before registration participation tests.");
+    await pool.query(
+      "INSERT INTO quizzes (id,status,challenge_type,creator_id) VALUES ($1,'COMPLETED','REWARD',$2)",
+      [quizId, creator],
+    );
+
+    for (const [index, paymentStatus] of ["FREE_CONFIRMED", "VERIFIED_PAID"].entries()) {
+      const userId = `confirmed-registration-${index}-${suffix}`;
+      await pool.query(
+        `INSERT INTO quiz_registrations (id,quiz_id,user_id,payment_status,registered_at_ms)
+         VALUES ($1,$2,$3,$4,$5)`,
+        [`reg_${quizId}_${userId}`, quizId, userId, paymentStatus, Date.now()],
+      );
+      const outcome = await submit(userId);
+      assert.equal(outcome.dispute.submittedBy, userId);
+      assert.equal(outcome.dispute.attemptId, null);
+      assert.equal(outcome.alreadyApplied, false);
+    }
+
+    for (const [index, paymentStatus] of ["REFUNDED", "PENDING", "PAYMENT_FAILED"].entries()) {
+      const userId = `ineligible-registration-${index}-${suffix}`;
+      await pool.query(
+        `INSERT INTO quiz_registrations (id,quiz_id,user_id,payment_status,registered_at_ms)
+         VALUES ($1,$2,$3,$4,$5)`,
+        [`reg_${quizId}_${userId}`, quizId, userId, paymentStatus, Date.now()],
+      );
+      await assert.rejects(
+        () => submit(userId),
+        (error: unknown) => Boolean(error && typeof error === "object"
+          && "code" in error && error.code === "DISPUTE_PARTICIPATION_REQUIRED"),
+      );
+    }
+
+    const creatorOutcome = await submit(creator);
+    assert.equal(creatorOutcome.dispute.submittedBy, creator);
+
+    await assert.rejects(
+      () => pool.query(
+        `INSERT INTO quiz_registrations (id,quiz_id,user_id,payment_status,registered_at_ms)
+         VALUES ($1,$2,$3,'FREE_CONFIRMED',$4)`,
+        [`reg-duplicate-${suffix}`, quizId, `confirmed-registration-0-${suffix}`, Date.now()],
+      ),
+      /quiz_registrations_quiz_id_user_id_key|duplicate key/i,
+    );
+  } finally {
+    await pool.end();
+  }
+});

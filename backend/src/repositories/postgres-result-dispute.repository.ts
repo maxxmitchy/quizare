@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   buildRewardDisputeDocumentId,
   isIndependentDisputeReviewer,
+  isConfirmedQuizRegistrationStatus,
   isValidRewardEvidenceReference,
 } from "../domain/reward-governance.js";
 import type { SqlPool } from "./postgres-learning-progress.repository.js";
@@ -76,17 +77,28 @@ export class PostgresResultDisputeRepository implements ResultDisputeRepository 
       }
 
       let linkedAttemptId = command.attemptId ?? null;
+      let ownsAttempt = false;
       if (linkedAttemptId) {
         const attempt = await connection.query<{ user_id: string; quiz_id: string }>(
           "SELECT user_id, quiz_id FROM quiz_attempts WHERE id = $1 FOR SHARE", [linkedAttemptId],
         );
-        if (!attempt.rows[0] || attempt.rows[0].quiz_id !== command.quizId || attempt.rows[0].user_id !== command.submittedBy) {
+        ownsAttempt = Boolean(attempt.rows[0]
+          && attempt.rows[0].quiz_id === command.quizId
+          && attempt.rows[0].user_id === command.submittedBy);
+        if (!ownsAttempt) {
           throw fail("The supplied attempt does not belong to this account and challenge.", "ATTEMPT_NOT_FOUND", 404);
         }
-      } else if (quiz.creator_id !== command.submittedBy && !command.appealOf) {
-        // Registration-backed disputes remain served by the existing Firestore route.
-        // The relational registration schema is not part of the approved migration slices yet.
-        throw fail("A linked participant attempt or challenge creator is required for this PostgreSQL dispute slice.", "DISPUTE_PARTICIPATION_REQUIRED", 403);
+      }
+      const registration = await connection.query<{ payment_status: string }>(
+        `SELECT payment_status FROM quiz_registrations
+         WHERE quiz_id = $1 AND user_id = $2 FOR SHARE`,
+        [command.quizId, command.submittedBy],
+      );
+      const paymentStatus = registration.rows[0]?.payment_status ?? null;
+      const hasConfirmedRegistration = isConfirmedQuizRegistrationStatus(paymentStatus);
+      const isChallengeCreator = quiz.creator_id === command.submittedBy;
+      if (!hasConfirmedRegistration && !ownsAttempt && !isChallengeCreator && !command.appealOf) {
+        throw fail("Only a confirmed participant or the challenge creator can submit a dispute.", "DISPUTE_PARTICIPATION_REQUIRED", 403);
       }
 
       let parent: DisputeRow | undefined;
