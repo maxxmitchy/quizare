@@ -58,6 +58,37 @@ The browser uses `VITE_QUIZARE_API_URL` to reach the service. Leave it blank for
 
 Protected routes require `Authorization: Bearer <Firebase ID token>`. Never send a Firebase Admin credential or Paystack secret to the browser.
 
+## PostgreSQL migration preparation (non-production)
+
+The first portable persistence slice is learning progress:
+
+- Application invariants are in LearningStore, independent of Firestore.
+- FirestoreLearningProgressRepository remains the current/default adapter.
+- PostgresLearningProgressRepository uses an injected pg Pool-compatible SQL interface.
+- migrations/0002_learning_progress.sql creates the initial relational table and constraints.
+- Backend CI runs the same progression contract against a real PostgreSQL 16 service database. Local unit tests also exercise the SQL adapter through a deterministic fake.
+
+The initial migration staging ledger is in migrations/0001_migration_staging.sql. The guarded tool supports recursive inventory, local JSONL export, checksum validation and import into the PostgreSQL staging table only:
+
+```bash
+# Read-only collection/document inventory. Configure FIREBASE_PROJECT_ID and credentials first.
+npm run migration:staging -- inventory
+
+# Export is local and write-protected by default; choose an explicit output path.
+npm run migration:staging -- export --write --output=./tmp/quizare-firestore.jsonl
+
+# Validate payload hashes, manifest counts and whole-file SHA-256.
+npm run migration:staging -- validate --input=./tmp/quizare-firestore.jsonl
+
+# Staging import requires a database name containing migration/staging/sandbox/test,
+# --apply, --confirm-target and QUIZARE_MIGRATION_APPROVED=true.
+npm run migration:staging -- stage --input=./tmp/quizare-firestore.jsonl --apply --confirm-target=quizare-migration-staging
+```
+
+Production Firestore export additionally requires explicit production-source flags and the approval environment variable. Do not set these during routine development. The tool imports only into migration_staging_documents; it never writes application tables, enables dual writes or changes Firestore authority. The first production data export/import remains unapproved.
+
+The initial relational design and remaining table catalogue are documented in [POSTGRESQL_RELATIONAL_MODEL.md](../docs/POSTGRESQL_RELATIONAL_MODEL.md). The source inventory and observed schema drift are documented in [POSTGRESQL_MIGRATION_DATA_DICTIONARY.md](../docs/POSTGRESQL_MIGRATION_DATA_DICTIONARY.md).
+
 ## Initial data setup
 
 Seed the 13 official subject categories once using an authenticated Google Cloud Application Default Credentials session:
