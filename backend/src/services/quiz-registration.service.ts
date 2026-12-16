@@ -15,7 +15,7 @@ export class QuizRegistrationServiceError extends Error {
 export class QuizRegistrationService {
   constructor(private readonly repository: QuizRegistrationRepository) {}
 
-  register(command: RegisterForQuizCommand) {
+  async register(command: RegisterForQuizCommand) {
     const quizId = command.quizId.trim();
     const userId = command.userId.trim();
     const userName = command.userName.trim().slice(0, 120);
@@ -32,7 +32,7 @@ export class QuizRegistrationService {
     return this.repository.register({ ...command, quizId, userId, userName, nowMs });
   }
 
-  listMine(query: ListRegistrationsQuery) {
+  async listMine(query: ListRegistrationsQuery) {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(query.userId)
       || !Number.isSafeInteger(query.limit) || query.limit < 1 || query.limit > 100
       || (query.cursor !== undefined && !/^[A-Za-z0-9_-]{1,128}$/.test(query.cursor))) {
