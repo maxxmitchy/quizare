@@ -210,7 +210,7 @@ BEGIN
       OR parent.appeal_submitted_at IS NOT NULL OR parent.appeal_case_id IS NOT NULL
       OR parent.quiz_id <> NEW.quiz_id OR parent.submitted_by <> NEW.submitted_by
       OR parent.type <> NEW.type OR parent.attempt_id IS DISTINCT FROM NEW.attempt_id THEN
-      RAISE EXCEPTION 'An appeal must be the original submitter\'s one-time appeal of a decided matching dispute.';
+      RAISE EXCEPTION 'An appeal must be the original submitter''s one-time appeal of a decided matching dispute.';
     END IF;
   END IF;
   RETURN NEW;
