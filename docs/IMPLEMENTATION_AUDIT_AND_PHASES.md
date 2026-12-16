@@ -704,3 +704,117 @@ Dynamic course detail hydration now fetches referenced lesson documents in batch
 The administrator Learn Studio content directory no longer stops at 300 courses and 500 lessons. Its API now returns stable cursor pages for one selected collection at a time, with a page size capped at 50 and a cursor derived from the updated timestamp plus document ID. The Learn Studio panel loads an initial page for courses and lessons independently and offers a Load more action for the active list; loaded items are appended without duplicates. Invalid kinds, limits and cursors are rejected. The emulator test checks page boundaries, cursor continuation, duplicate avoidance and malformed-cursor rejection.
 
 The latest Quality Gate and the backend/security/build job of full CI passed on baseline 28f03c5. The emulator authorization suite includes both the learning catalogue/course tests and Learn Studio content pagination tests. The full responsive browser suite is still running, and no production load or latency improvement is claimed. The next Phase 11 work should continue from measured query cost and remaining unbounded list paths rather than broad rewrites.
+
+# QUIZARE Phase 12 — Runtime, observability, recovery and release readiness
+
+**Status:** IN PROGRESS — production and external-pilot decision remains **NO-GO**.  
+**Started:** 16 December 2026  
+**Scope:** Verify the deployed service and operational controls using dated evidence. Source declarations, emulator tests and prior owner-reported smoke checks are not substitutes for live infrastructure evidence.
+
+## Exit standard
+
+Phase 12 is complete only when the seven gates below have dated evidence, the evidence has been reviewed by the appropriate owner, unresolved product/legal/security risks are explicitly dispositioned, and the owner authorizes the bounded free-entry pilot. Completion of this phase does not authorize payments or live prize disbursement.
+
+## Initial source audit and evidence boundary
+
+### 1. Production topology, Firebase identity, domains and CORS
+
+**Known from repository configuration/runbooks**
+- Intended Google Cloud project: `quizare-prod` (project number `162299343645`).
+- Intended Firestore database: `(default)`, region `europe-west3`.
+- Intended API: Cloud Run service `quizare-api`, region `europe-west3`, port `8080`; container is `backend/Dockerfile`.
+- Intended runtime envelope in the deployment runbook: 512 MiB, 1 CPU, scale-to-zero, maximum three instances, 60-second request timeout.
+- Backend production configuration rejects the wrong Firebase project/database and requires explicit trusted CORS origins.
+- The production acceptance record names `https://quizare.ai.studio` as the origin exercised. The Cloud Run example previously named `https://quizare-prod.web.app`. These must be reconciled against the actual deployed frontend and hosting configuration before deployment.
+- Firebase Admin uses ADC only when `FIREBASE_USE_ADC=true` in production (or a project-matched service-account secret is supplied). The deployment command omitted the explicit ADC flag; this was corrected in `CLOUD_RUN_DEPLOYMENT.md`. No service-account private key should be placed in the image, repository, browser build or chat.
+
+**Not yet evidenced**
+- Whether the intended Cloud Run service is deployed and serving the current revision.
+- Actual frontend hosting provider, custom-domain mapping, API base URL and complete allowed-origin list.
+- Effective Cloud Run service account, IAM bindings, secret references, revision environment and ingress/invoker settings.
+- Billing status. The deployment runbook explicitly says billing is not authorized/enabled and deployment is blocked pending owner approval.
+- Current live root/liveness/readiness and authenticated API checks for this release candidate. The production acceptance record contains prior owner-reported root 200, liveness 200, readiness 200, authenticated profile 200 and CORS preflight 204; these are historical evidence and must be repeated against the current revision.
+
+**Read-only actions:** verify active gcloud project, billing status, Cloud Run service/revisions, service account, IAM policy, service environment variable *names* (never values), Firebase project/database/location, Hosting domains and DNS/TLS. Run `npm run smoke:production` only with a fresh short-lived token held locally; never paste or log it.
+
+### 2. Firestore rules, indexes, deployment and rollback
+
+- `firestore.rules` and `firestore.indexes.json` are version-controlled.
+- The owner previously confirmed a production index deployment on 14 December 2026. That is not yet a fresh comparison of production index state with the current `main` definitions.
+- Cursor-pagination work added document-ID ordering and was designed not to require new composite indexes.
+- The latest Firestore rules deployment revision, deployed rules hash, index build states, TTL policies, rollback procedure and operator permissions remain to be captured.
+
+**Read-only actions:** inspect production composite indexes and database location; compare with the repository definitions; inspect recent Firebase/GCP deployment history and current rules release metadata. Do not deploy rules or indexes as part of inspection.
+
+### 3. Backup and isolated restore
+
+- `ops/backup` declares a daily Firestore backup with 14-day retention.
+- The Terraform module is explicitly **not applied**; creating scheduled backups incurs billing/storage/restore costs.
+- `scripts/inspect-production-ops.sh` is a read-only inspection of schedules, READY backups, uptime checks, alert policies and notification channels. It verifies the active gcloud project and does not switch it.
+- `scripts/recovery-drill.sh` is an emulator-only export/import test. It is not production backup/restore evidence.
+- No production schedule, READY backup, isolated restore, restored-data validation or measured RPO/RTO is currently evidenced.
+
+**Gate:** first obtain explicit billing/cost approval; then identify a READY backup and restore it to a unique non-default database, isolated from production traffic. Verify rules, IAM, indexes and TTL separately; validate core record relationships; test Firebase Auth recovery independently. Never restore over `(default)`.
+
+### 4. Health checks, monitoring and alert delivery
+
+- The API exposes `/health/live` (process liveness) and `/health/ready` (read-only Firestore dependency probe).
+- `.github/workflows/production-health.yml` checks the public homepage, API liveness and readiness every five minutes and can be manually dispatched.
+- `ops/monitoring` declares 60-second homepage and readiness uptime checks plus alert policies. The Terraform requires at least one supplied notification-channel ID.
+- The production acceptance record says no Terraform apply, Cloud Monitoring uptime-check creation, notification-channel test, budget alert or on-call assignment has been evidenced.
+
+**Gate:** verify GitHub monitor history and Cloud Monitoring resources; establish an operator-owned notification channel; review the plan/cost; apply only after explicit approval; send a test notification and record receipt; configure backup-failure and budget alerts; assign primary/secondary responders.
+
+### 5. Scheduler identity, incident and support operations
+
+- Reward Challenge expiry processing is currently described as administrator-triggered; scheduled processing and exception monitoring are not deployed.
+- Any scheduler must use a dedicated workload identity, least-privilege invocation, authenticated endpoint/task, bounded batches, idempotency and visible failure alerts. Do not expose an unauthenticated cron endpoint or grant broad administrator credentials to a scheduler.
+- Named primary/backup responders, severity definitions, provider escalation contacts, incident communication, support intake, data-breach triage and recovery runbooks remain unassigned or unverified in the production acceptance record.
+
+**Gate:** decide which scheduled work is required for the free-entry pilot; document owner and cadence; provision nothing until identity and cost are approved; rehearse failure/retry and escalation without mutating financial records.
+
+### 6. Legal, privacy and participant safeguards
+
+- `docs/PRODUCTION_ACCEPTANCE_AND_LEGAL_REVIEW.md` is an engineering checklist, not legal advice or approval.
+- Counsel must assess the actual legal entity, Nigerian Data Protection Act/GAID applicability, data-controller/processor obligations, cross-border processing (Firestore is documented in `europe-west3`), notices, lawful bases, retention, data-subject rights, breach response, vendor DPAs and transfer safeguards.
+- Until counsel approves an age/consent model and product safeguards, the proposed pilot must be adults-only; a checkbox is not sufficient age verification.
+- FairPlay must remain advisory with reasoned human review. The currently documented participant explanation is not a separate post-disqualification appeal process; do not claim that it is.
+- Terms, competition rules, privacy notice, retention schedule, complaint/support contacts, copyright/licensing and incident/breach templates require review and approval.
+
+**Gate:** obtain dated written sign-off from qualified Nigerian privacy/legal counsel and the business owner. Engineering cannot self-certify legal compliance.
+
+### 7. Controlled free-entry pilot rehearsal
+
+- Rehearse with four separate accounts and distinct roles: creator, reviewer/moderator and participants, covering publication approval, free registration, start/answer/reconnect/timeout, FairPlay explanation and human decision, tie resolution, official result publication and refresh/idempotency.
+- Keep entry fees, payment collection, reward funding, payouts and refunds disabled. Reward Challenge production activation remains separately NO-GO.
+- Record sanitized evidence, UTC timestamps, operator, reviewer, discrepancies, rollback/stop criteria and participant-support path. Never retain credentials or personal data in CI artifacts.
+
+## Phase 12 execution order
+
+1. **Source/runbook correctness:** keep deployment instructions aligned with production initialization requirements; validate Terraform formatting/plan without applying.
+2. **Read-only production inventory:** capture project, billing, Cloud Run, runtime identity/IAM, Firebase database/location, hosting domains/CORS, indexes/rules metadata, backups and monitoring.
+3. **Safe runtime acceptance:** repeat root/liveness/readiness/CORS and authenticated profile smoke checks with a fresh short-lived token held locally; witness real sign-in and session invalidation.
+4. **Backup/restore approval and rehearsal:** do not proceed to billable schedule creation or restore until explicit cost approval.
+5. **Monitoring and scheduler:** review plans, approve costs/recipients/identity, deploy only with explicit approval, and prove alert delivery and safe retry.
+6. **Legal and operational sign-off:** counsel, business owner and operations owner approve the documents, adult-only eligibility, support and incident arrangements.
+7. **Free-entry pilot rehearsal:** run the witnessed lifecycle and record a formal GO/NO-GO review. No payment or live-money activation is included.
+
+## Initial gate register
+
+| Gate | Initial status | Evidence needed to close |
+|---|---|---|
+| Production topology / identity / CORS | PARTIAL — intended topology documented; live service identity and exact origins unverified | Read-only GCP/Firebase inventory, revision config, IAM and live smoke evidence |
+| Rules / indexes / rollback | PARTIAL — source definitions exist; prior index deployment was owner-confirmed | Production-vs-repository comparison, deployed rules/index state and rollback record |
+| Managed backup / restore | BLOCKED — module not applied; billing approval absent | Approved schedule, READY backup, isolated restore and validation/RPO/RTO report |
+| Monitoring / alert delivery | BLOCKED — Terraform prepared, no apply or receipt evidence | Approved plan, deployed checks/policies, operator-owned channel and received test alert |
+| Scheduler / incident / support | OPEN — expiry remains admin-triggered; ownership not assigned | Approved scheduler identity/runbook, named responders and rehearsed escalation |
+| Legal / privacy / safeguards | BLOCKED — checklist only; no counsel sign-off | Written counsel/business approvals and final participant-facing policies |
+| Free-entry pilot rehearsal | NOT RUN | Four-account witnessed rehearsal and signed decision record |
+
+## Safety and approval boundaries
+
+- No billing enablement, paid service activation, Terraform apply, backup schedule creation, managed restore, production deployment, IAM change, rules/index deployment, scheduler creation, or production data mutation without the required explicit owner approval.
+- Never request or store service-account private keys, ID tokens, passwords, reset links, verification codes or provider secrets in chat, commits or CI logs.
+- Keep production Reward Challenges and all live-money paths disabled. A free-entry pilot does not imply authorization for financial features.
+- Any failed or unproven mandatory gate keeps the external pilot at **NO-GO**.
+

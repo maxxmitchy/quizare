@@ -65,10 +65,12 @@ Once billing is enabled by the owner and the project is confirmed in good standi
      --min 0 \
      --max 3 \
      --timeout 60 \
-     --set-env-vars NODE_ENV=production,FIREBASE_PROJECT_ID=quizare-prod,FIRESTORE_DATABASE_ID='(default)',CORS_ORIGINS=https://quizare-prod.web.app
+     --set-env-vars NODE_ENV=production,FIREBASE_PROJECT_ID=quizare-prod,FIRESTORE_DATABASE_ID='(default)',FIREBASE_USE_ADC=true,CORS_ORIGINS=YOUR_VERIFIED_FRONTEND_ORIGIN
    ```
    The API is publicly invokable at the transport layer because browser clients call it directly; application routes still enforce Firebase ID-token authentication and authorization. Do not remove those checks.
 5. Capture the HTTPS service URL returned by the deployment. Do not guess or hard-code a URL.
+
+The API uses Application Default Credentials on Cloud Run. Set `FIREBASE_USE_ADC=true` explicitly when no `FIREBASE_SERVICE_ACCOUNT_JSON` secret is supplied; production startup intentionally rejects an implicit ADC fallback. Replace `YOUR_VERIFIED_FRONTEND_ORIGIN` with the exact HTTPS origin confirmed for the deployed frontend (the production acceptance record names `https://quizare.ai.studio`, while the earlier example used the Firebase Hosting `web.app` origin). Do not copy a guessed or stale origin into CORS.
 6. Set `VITE_QUIZARE_API_URL` to that exact URL in the frontend build environment, rebuild, and deploy Firebase Hosting.
 7. Verify `/`, `/health/live`, and `/health/ready`; then run live authentication, authorization, quiz governance, registration, attempt, scoring, and results acceptance tests against production.
 8. Review Cloud Run request-based billing, minimum instances set to zero, maximum instances set to three, logs, and budget alerts. These controls reduce idle usage but are not a hard spending cap.
