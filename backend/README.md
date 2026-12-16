@@ -62,11 +62,11 @@ Protected routes require `Authorization: Bearer <Firebase ID token>`. Never send
 
 The first portable persistence slice is learning progress:
 
-- Application invariants are in LearningStore, independent of Firestore.
-- FirestoreLearningProgressRepository remains the current/default adapter.
-- PostgresLearningProgressRepository uses an injected pg Pool-compatible SQL interface.
-- migrations/0002_learning_progress.sql creates the initial relational table and constraints.
-- Backend CI runs the same progression contract against a real PostgreSQL 16 service database. Local unit tests also exercise the SQL adapter through a deterministic fake.
+- Learning invariants are in LearningStore, independent of Firestore; progression award rules are in ProgressionAwardService.
+- FirestoreLearningProgressRepository and FirestoreProgressionAwardRepository remain the current/default adapters.
+- PostgresLearningProgressRepository and PostgresProgressionAwardRepository use an injected pg Pool-compatible SQL interface.
+- migrations/0002_learning_progress.sql and migrations/0003_progression.sql define the first two relational slices.
+- Backend CI runs learning and progression adapter integration tests against a real PostgreSQL 16 service database. Unit contract tests also exercise learning SQL mapping through a deterministic fake.
 
 The initial migration staging ledger is in migrations/0001_migration_staging.sql. The guarded tool supports recursive inventory, local JSONL export, checksum validation and import into the PostgreSQL staging table only:
 
