@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { access, mkdir } from "node:fs/promises";
+import { access, mkdir, readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -65,26 +65,47 @@ function verifyBackup(): void {
   process.stdout.write(JSON.stringify({ backupReadable: true, input }, null, 2) + "\n");
 }
 
-function reconcile(): void {
+async function reconcile(): Promise<void> {
   const target = targetDatabase();
   const runId = option("--run-id") ?? fail("Provide --run-id=... .");
   if (!/^[a-zA-Z0-9_-]{8,64}$/.test(runId)) fail("Migration run ID has an invalid format.");
-  const query = `SELECT r.document_count::text, COUNT(d.document_path)::text, COUNT(DISTINCT d.document_path)::text, COUNT(*) FILTER (WHERE d.source_project_id = r.source_project_id)::text, COUNT(*) FILTER (WHERE d.source_database_id = r.source_database_id)::text FROM migration_staging_runs r LEFT JOIN migration_staging_documents d ON d.run_id = r.run_id WHERE r.run_id = ${sqlLiteral(runId)} GROUP BY r.run_id`;
+  const manifestPath = resolve(option("--manifest") ?? fail("Provide --manifest=/path/to/export.manifest.json."));
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as {
+    runId?: string;
+    sourceProjectId?: string;
+    sourceDatabaseId?: string;
+    documentCount?: number;
+    exportSha256?: string;
+  };
+  if (manifest.runId !== runId) fail("The supplied manifest runId does not match --run-id.");
+  const query = `SELECT r.document_count::text, r.export_sha256, r.source_project_id, r.source_database_id, COUNT(d.document_path)::text, COUNT(DISTINCT d.document_path)::text, COUNT(*) FILTER (WHERE d.source_project_id = r.source_project_id)::text, COUNT(*) FILTER (WHERE d.source_database_id = r.source_database_id)::text, COUNT(*) FILTER (WHERE d.payload_sha256 ~ '^[0-9a-f]{64}$')::text FROM migration_staging_runs r LEFT JOIN migration_staging_documents d ON d.run_id = r.run_id WHERE r.run_id = ${sqlLiteral(runId)} GROUP BY r.run_id`;
   const output = psqlQuery(target.url, query);
   if (!output) fail("The requested migration run does not exist in this staging database.");
-  const [expected, actual, distinctPaths, sourceProjectMatches, sourceDatabaseMatches] = output.split("\t").map(Number);
-  const valid = expected === actual && actual === distinctPaths &&
-    sourceProjectMatches === actual && sourceDatabaseMatches === actual;
+  const [expectedRaw, storedHash, sourceProject, sourceDatabase, actualRaw, distinctRaw, projectMatchesRaw, databaseMatchesRaw, validHashesRaw] = output.split("\\t");
+  const expected = Number(expectedRaw);
+  const actual = Number(actualRaw);
+  const distinctPaths = Number(distinctRaw);
+  const projectMatches = Number(projectMatchesRaw);
+  const databaseMatches = Number(databaseMatchesRaw);
+  const validHashes = Number(validHashesRaw);
+  const manifestMatches = manifest.documentCount === expected &&
+    manifest.exportSha256 === storedHash &&
+    manifest.sourceProjectId === sourceProject &&
+    manifest.sourceDatabaseId === sourceDatabase;
+  const valid = manifestMatches && expected === actual && actual === distinctPaths &&
+    projectMatches === actual && databaseMatches === actual && validHashes === actual;
   process.stdout.write(JSON.stringify({
     reconciled: valid,
     runId,
     targetDatabase: target.name,
+    manifestMatches,
     expectedDocuments: expected,
     stagedDocuments: actual,
     distinctDocumentPaths: distinctPaths,
-    sourceProjectMatches,
-    sourceDatabaseMatches,
-  }, null, 2) + "\n");
+    sourceProjectMatches: projectMatches,
+    sourceDatabaseMatches: databaseMatches,
+    rowsWithValidPayloadHashes: validHashes,
+  }, null, 2) + "\\n");
   if (!valid) process.exitCode = 2;
 }
 
