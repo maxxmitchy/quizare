@@ -119,7 +119,16 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
             (row.completion_status !== "VERIFIED" && row.completion_status !== "DISQUALIFIED") ||
             (row.completion_status === "VERIFIED" && !entry) ||
             (row.completion_status === "DISQUALIFIED" && entry) ||
-            (entry && row.user_id !== entry.userId)) {
+            (entry && (
+              row.user_id !== entry.userId ||
+              row.user_name !== entry.userName ||
+              row.handle !== entry.handle ||
+              Number(row.score) !== entry.score ||
+              Number(row.correct_count) !== entry.correctCount ||
+              Number(row.total_questions) !== entry.totalQuestions ||
+              Number(row.total_response_ms) !== entry.totalResponseMs ||
+              Number(row.completed_at_ms) !== entry.completedAtMs
+            ))) {
           throw fail("A staged result no longer matches its verified or disqualified publication state.", "FINALIZATION_RESULT_CHANGED");
         }
       }
