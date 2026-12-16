@@ -1,10 +1,9 @@
-import { randomUUID } from "node:crypto";
-import { Router, type Request, type Response } from "express";
-import { FieldPath, FieldValue } from "firebase-admin/firestore";
+import { Router, type Request } from "express";
+import { FieldPath } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
-import { buildRewardDisputeDocumentId, classifyRewardObligation, isIndependentDisputeReviewer, isValidRewardDisputeCursor, isValidRewardEvidenceReference } from "../domain/reward-governance.js";
+import { classifyRewardObligation } from "../domain/reward-governance.js";
 import { readInBatches } from "../domain/firestore-queries.js";
 import { FirestoreResultDisputeRepository } from "../repositories/firestore-result-dispute.repository.js";
 import { ResultDisputeService } from "../services/result-dispute.service.js";
@@ -14,34 +13,12 @@ const disputeService = new ResultDisputeService(new FirestoreResultDisputeReposi
 rewardGovernanceRouter.use(["/admin", "/quizzes"], requireAuth, requireVerifiedEmail);
 
 const clean = (value: unknown, max = 180) => typeof value === "string" ? value.trim().slice(0, max) : "";
-const fail = (res: Response, status: number, code: string, message: string) =>
-  res.status(status).json({ error: { code, message } });
 const isAdmin = (req: Request) => {
   const user = req.firebaseUser;
   const roles = Array.isArray(user?.roles) ? user.roles : [];
   return user?.admin === true || roles.includes("ADMIN");
 };
 const actorName = (req: Request) => clean(req.firebaseUser?.name, 100) || "QUIZARE administrator";
-const audit = (req: Request, action: string, targetId: string, summary: string) => ({
-  actorId: req.firebaseUser!.uid, actorName: actorName(req), action, targetId, summary,
-  createdAt: FieldValue.serverTimestamp(),
-});
-const allowedTypes = ["RESULT", "FAIRPLAY", "REWARD_WINNER", "PAYOUT", "REFUND", "CAMPAIGN"] as const;
-const allowedDecisions = ["UPHELD", "OVERTURNED", "DISMISSED"] as const;
-
-type TimestampLike = { toMillis?: () => number } | null | undefined;
-type RewardDisputeDocument = {
-  quizId?: unknown;
-  type?: unknown;
-  status?: unknown;
-  reason?: unknown;
-  appealOf?: unknown;
-  appealSubmittedAt?: TimestampLike;
-  createdAt?: TimestampLike;
-  evidenceReferences?: unknown;
-  decision?: { outcome?: unknown; note?: unknown; decidedAt?: TimestampLike } | null;
-};
-
 
 /**
  * Dispute records preserve participant statements and opaque evidence references.
