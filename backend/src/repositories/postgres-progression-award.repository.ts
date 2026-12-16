@@ -1,6 +1,5 @@
-import type { SqlConnection, SqlPool } from "./postgres-learning-progress.repository.js";
+import type { SqlPool } from "./postgres-learning-progress.repository.js";
 import type {
-  ProgressionAwardAccount,
   ProgressionAwardRepository,
   ProgressionAwardTransaction,
 } from "./progression-award.repository.js";
@@ -9,10 +8,6 @@ type AccountRow = Record<string, unknown> & {
   uid: string; total_points: number | string; quizzes_completed: number | string; quizzes_won: number | string;
 };
 type DailyRow = Record<string, unknown> & { points_awarded: number | string };
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
 
 export class PostgresProgressionAwardRepository implements ProgressionAwardRepository {
   constructor(private readonly pool: SqlPool) {}
