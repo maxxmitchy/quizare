@@ -107,7 +107,7 @@ test("PostgreSQL result publication is resumable, atomic and idempotent", {
       quizId, finalizedBy: moderator, entries: [],
       complete: true, expectedEntryCount: 3, processedCount: 3, participantCount: 3,
       disqualifiedCount: 0, prizePoolMinor: 999, currency: "NGN", tieBreakerRule: "FASTEST_TOTAL_TIME",
-    }), /./);
+    }), (error: unknown) => error instanceof Error && "code" in error && error.code === "FINALIZATION_SNAPSHOT_CHANGED");
   } finally {
     await pool.query("DELETE FROM prize_allocations WHERE quiz_id = $1", [quizId]);
     await pool.query("DELETE FROM leaderboard_entries WHERE quiz_id = $1", [quizId]);
