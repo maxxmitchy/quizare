@@ -29,9 +29,6 @@ export class ResultPublicationService {
     if (!/^[A-Z]{3}$/.test(input.currency)) {
       throw new ResultPublicationError("A three-letter ISO currency code is required.", "INVALID_FINALIZATION_CURRENCY", 400);
     }
-    if (input.participantCount + input.disqualifiedCount !== input.expectedEntryCount) {
-      throw new ResultPublicationError("Participant and disqualified totals must account for every staged result.", "INVALID_FINALIZATION_TOTALS", 400);
-    }
     if (input.entries.length > 200) {
       throw new ResultPublicationError("A finalization transaction may contain at most 200 entries.", "FINALIZATION_BATCH_TOO_LARGE", 400);
     }
