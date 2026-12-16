@@ -1438,30 +1438,70 @@ const mapUserResult = (item: FirebaseFirestore.QueryDocumentSnapshot): UserResul
 resultsRouter.get("/mine/verified", async (req, res, next) => {
   try {
     const uid = req.firebaseUser!.uid;
-    const results = await runIndexedQueryWithFallback(
+    const requestedLimit = Number.parseInt(String(req.query.limit ?? "50"), 10);
+    const pageSize = Number.isFinite(requestedLimit) ? Math.min(100, Math.max(1, requestedLimit)) : 50;
+    const cursorValue = typeof req.query.cursor === "string" ? req.query.cursor.trim() : "";
+    let cursor: { completedAtMs: number; attemptId: string } | null = null;
+    if (req.query.cursor !== undefined && typeof req.query.cursor !== "string") {
+      return fail(res, 400, "INVALID_VERIFIED_HISTORY_CURSOR", "The verified history cursor is invalid.");
+    }
+    if (cursorValue) {
+      try {
+        const decoded = JSON.parse(Buffer.from(cursorValue, "base64url").toString("utf8")) as unknown;
+        if (!decoded || typeof decoded !== "object") throw new Error("Invalid cursor");
+        const value = decoded as Record<string, unknown>;
+        if (!Number.isSafeInteger(value.completedAtMs) || typeof value.attemptId !== "string"
+          || !/^[A-Za-z0-9_-]{1,1500}$/.test(value.attemptId)) throw new Error("Invalid cursor");
+        cursor = { completedAtMs: Number(value.completedAtMs), attemptId: value.attemptId };
+      } catch {
+        return fail(res, 400, "INVALID_VERIFIED_HISTORY_CURSOR", "The verified history cursor is invalid.");
+      }
+    }
+
+    const baseQuery = () => adminDb.collection("quiz_results")
+      .where("userId", "==", uid)
+      .where("completionStatus", "==", "VERIFIED")
+      .where("finalized", "==", true)
+      .orderBy("completedAtMs", "desc")
+      .orderBy(FieldPath.documentId(), "desc");
+    const totalCountPromise = adminDb.collection("quiz_results")
+      .where("userId", "==", uid)
+      .where("completionStatus", "==", "VERIFIED")
+      .where("finalized", "==", true)
+      .count().get();
+    const pagePromise = runIndexedQueryWithFallback(
       async () => {
-        const snapshot = await adminDb.collection("quiz_results")
-          .where("userId", "==", uid)
-          .where("completionStatus", "==", "VERIFIED")
-          .where("finalized", "==", true)
-          .orderBy("completedAtMs", "desc")
-          .limit(100)
-          .get();
-        return snapshot.docs.map(mapUserResult).filter((item) => item.finalized === true);
+        let query = baseQuery().limit(pageSize + 1);
+        if (cursor) query = query.startAfter(cursor.completedAtMs, cursor.attemptId);
+        const snapshot = await query.get();
+        return snapshot.docs.map(mapUserResult);
       },
       async () => {
-        const docs = await collectAllQueryPages(async (cursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
-          let query = adminDb.collection("quiz_results").where("userId", "==", uid).limit(500);
-          if (cursor) query = query.startAfter(cursor);
+        const docs = await collectAllQueryPages(async (documentCursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
+          let query = adminDb.collection("quiz_results").where("userId", "==", uid)
+            .orderBy("completedAtMs", "desc").orderBy(FieldPath.documentId(), "desc").limit(500);
+          if (documentCursor) query = query.startAfter(documentCursor);
           const snapshot = await query.get();
           return {
             items: snapshot.docs,
             nextCursor: snapshot.size === 500 ? snapshot.docs[snapshot.docs.length - 1] ?? null : null,
           };
         });
-        return normalizeResultsForUser(docs.map(mapUserResult).filter((item) => item.finalized === true), { verifiedOnly: true, limit: 100 });
+        const filtered = docs.map(mapUserResult)
+          .filter((item) => item.finalized === true && item.completionStatus === "VERIFIED")
+          .filter((item) => !cursor || item.completedAtMs < cursor.completedAtMs
+            || (item.completedAtMs === cursor.completedAtMs && item.attemptId < cursor.attemptId));
+        return filtered.slice(0, pageSize + 1);
       },
     );
+    const [pageResults, totalCountSnapshot] = await Promise.all([pagePromise, totalCountPromise]);
+    const hasMore = pageResults.length > pageSize;
+    const results = pageResults.slice(0, pageSize);
+    const lastResult = results[results.length - 1];
+    const nextCursor = hasMore && lastResult
+      ? Buffer.from(JSON.stringify({ completedAtMs: lastResult.completedAtMs, attemptId: lastResult.attemptId })).toString("base64url")
+      : null;
+
     // Attach each participant's own published standing in this one response.
     // This replaces a client-side request fan-out of one leaderboard call per quiz.
     const quizIds = [...new Set(results.map((item) => String(item.quizId ?? "")).filter(Boolean))];
@@ -1499,7 +1539,7 @@ resultsRouter.get("/mine/verified", async (req, res, next) => {
       } : null;
       return { ...item, leaderboardEntry };
     });
-    return res.json({ results: withStandings });
+    return res.json({ results: withStandings, nextCursor, totalCount: totalCountSnapshot.data().count });
   } catch (error) { next(error); }
 });
 
