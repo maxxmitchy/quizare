@@ -65,10 +65,22 @@ test("result publication service refuses premature completion and oversized batc
   })), (error: unknown) => error instanceof ResultPublicationError && error.code === "FINALIZATION_BATCH_TOO_LARGE");
 });
 
-test("result publication service validates currency and non-negative integer totals", async () => {
+test("result publication service validates publication totals, currency and immutable result fields", async () => {
   const service = new ResultPublicationService(new RecordingRepository());
   await assert.rejects(() => service.publishBatch(input({ currency: "Naira" })),
     (error: unknown) => error instanceof ResultPublicationError && error.code === "INVALID_FINALIZATION_CURRENCY");
   await assert.rejects(() => service.publishBatch(input({ prizePoolMinor: -1 })),
     (error: unknown) => error instanceof ResultPublicationError && error.code === "INVALID_FINALIZATION_TOTALS");
+  await assert.rejects(() => service.publishBatch(input({ participantCount: 2 })),
+    (error: unknown) => error instanceof ResultPublicationError && error.code === "INVALID_FINALIZATION_TOTALS");
+  await assert.rejects(() => service.publishBatch(input({
+    entries: [standing("attempt-1", 1, { completionStatus: "PENDING_VERIFICATION" })],
+  })), (error: unknown) => error instanceof ResultPublicationError && error.code === "INVALID_FINALIZATION_ENTRY");
+  await assert.rejects(() => service.publishBatch(input({
+    entries: [standing("attempt-1", 2)],
+  })), (error: unknown) => error instanceof ResultPublicationError && error.code === "INVALID_FINALIZATION_ENTRY");
+  await assert.rejects(() => service.publishBatch(input({
+    entries: [standing("attempt-z", 1), standing("attempt-a", 2)],
+    complete: false, expectedEntryCount: 2, participantCount: 2,
+  })), (error: unknown) => error instanceof ResultPublicationError && error.code === "FINALIZATION_BATCH_ORDER_INVALID");
 });
