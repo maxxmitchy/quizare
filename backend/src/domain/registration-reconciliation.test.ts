@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildRegistrationReconciliationReport } from "./registration-reconciliation.js";
+import { buildRegistrationReconciliationReport, type ReconciliationRegistration } from "./registration-reconciliation.js";
 
-const firestoreRegistration = (overrides: Record<string, unknown> = {}) => ({
+const firestoreRegistration = (overrides: Partial<ReconciliationRegistration> = {}) => ({
   id: "reg_q1_user1",
   quizId: "q1",
   userId: "user1",
@@ -65,7 +65,7 @@ test("registration reconciliation detects duplicate pairs and timestamp/transact
     ],
     postgresRegistrations: [
       postgresRegistration({ transactionId: "tx-1", registeredAtMs: 1_800_000_010_000 }),
-      postgresRegistration({ id: "duplicate-postgres-id", transactionId: "tx-1" }),
+      postgresRegistration({ id: "z-duplicate-postgres-id", transactionId: "tx-1" }),
     ],
     firestoreQuizzes: [{ id: "q1", registeredCount: 2 }],
     postgresQuizzes: [{ id: "q1", registeredCount: 2 }],
