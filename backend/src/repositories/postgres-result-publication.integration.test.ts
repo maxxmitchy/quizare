@@ -80,6 +80,14 @@ test("PostgreSQL result publication is resumable, atomic and idempotent", {
     assert.equal(firstBatch.complete, false);
     assert.equal(firstBatch.processedCount, 2);
 
+    const replayedFirstBatch = await service.publishBatch({
+      quizId, finalizedBy: moderator, entries: [standing(first,1), standing(second,2)],
+      complete: false, expectedEntryCount: 3, processedCount: 0, participantCount: 3,
+      disqualifiedCount: 0, prizePoolMinor: 1000, currency: "NGN", tieBreakerRule: "FASTEST_TOTAL_TIME",
+    });
+    assert.equal(replayedFirstBatch.alreadyComplete, true);
+    assert.equal(replayedFirstBatch.processedCount, 2);
+
     const cursorRewind = () => service.publishBatch({
       quizId, finalizedBy: moderator, entries: [standing(first,3)],
       complete: true, expectedEntryCount: 3, processedCount: 2, participantCount: 3,
