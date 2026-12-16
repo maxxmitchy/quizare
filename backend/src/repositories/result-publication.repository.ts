@@ -19,9 +19,13 @@ export type ResultPublicationJob = {
 export type ResultPublicationBatch = {
   quizId: string;
   finalizedBy: string;
+  /** Every staged result ID in this page, including disqualified results. */
+  processedAttemptIds: string[];
+  /** Verified participants from this page only; disqualified results have no standing. */
   entries: FinalStanding[];
   complete: boolean;
   expectedEntryCount: number;
+  /** Number of all staged result rows committed before this page. */
   processedCount: number;
   participantCount: number;
   disqualifiedCount: number;
