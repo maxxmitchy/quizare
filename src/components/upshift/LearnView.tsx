@@ -590,7 +590,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
         setLessonIntroOpen(false);
         // Keep the learner in the completed course so they can move directly
         // to another course instead of being sent back to the library.
-        setScreen(!activeCourseId && embedded ? "library" : "course");
+        setScreen(!activeCourseId && (embedded || standalone) ? "library" : "course");
         void loadCatalog();
       }
     } catch (err) {
@@ -1051,7 +1051,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
               </div>
               <button type="button" aria-label="Close lesson introduction" onClick={() => {
                 setLessonIntroOpen(false);
-                setScreen(embedded && !activeCourseId ? "library" : "course");
+                setScreen((embedded || standalone) && !activeCourseId ? "library" : "course");
               }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 text-white/75 transition hover:bg-white/10 hover:text-white">
                 <X className="h-4 w-4" />
               </button>
@@ -1079,10 +1079,10 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
         <div className="mx-auto max-w-[780px]">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <PageBreadcrumb
-              label={embedded && !activeCourseId ? "Learning library" : courseResponse?.course.title ?? "Course overview"}
-              mobileLabel={embedded && !activeCourseId ? "Library" : "Course"}
+              label={(embedded || standalone) && !activeCourseId ? "Learning library" : courseResponse?.course.title ?? "Course overview"}
+              mobileLabel={(embedded || standalone) && !activeCourseId ? "Library" : "Course"}
               onBack={() => {
-                const returnToLibrary = embedded && !activeCourseId;
+                const returnToLibrary = (embedded || standalone) && !activeCourseId;
                 setScreen(returnToLibrary ? "library" : "course");
                 if (!returnToLibrary) window.scrollTo({ top: 0, behavior: "instant" });
               }}
@@ -1167,8 +1167,8 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                 {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null} Next slide <ChevronRight className="h-4 w-4" />
               </button>
             ) : activeLesson.progress === "completed" ? (
-              <button type="button" onClick={() => setScreen("course")} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">
-                Back to course <ArrowRight className="h-4 w-4" />
+              <button type="button" onClick={() => setScreen(!activeCourseId && (embedded || standalone) ? "library" : "course")} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">
+                {!activeCourseId && (embedded || standalone) ? "Back to Learn" : "Back to course"} <ArrowRight className="h-4 w-4" />
               </button>
             ) : (
               <button type="button" disabled={saving} onClick={() => void completeCurrentLesson()} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-sm font-semibold text-white disabled:opacity-60 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">
