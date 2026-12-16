@@ -5,7 +5,9 @@ ALTER TABLE quizzes
   ADD COLUMN IF NOT EXISTS creator_id text,
   ADD COLUMN IF NOT EXISTS reviewer_id text,
   ADD COLUMN IF NOT EXISTS result_review_version integer NOT NULL DEFAULT 0
-    CHECK (result_review_version >= 0);
+    CHECK (result_review_version >= 0),
+  ADD COLUMN IF NOT EXISTS tie_breaker_rule text NOT NULL DEFAULT 'FASTEST_TOTAL_TIME'
+    CHECK (tie_breaker_rule IN ('FASTEST_TOTAL_TIME','EARLIEST_SUBMISSION','MODERATOR_REVIEW'));
 
 ALTER TABLE quiz_attempts DROP CONSTRAINT IF EXISTS quiz_attempts_status_check;
 ALTER TABLE quiz_attempts ADD CONSTRAINT quiz_attempts_status_check
