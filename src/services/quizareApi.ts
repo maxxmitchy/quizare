@@ -469,12 +469,28 @@ export async function fetchMyResults(quizId?: string): Promise<ApiModerationResu
   return response.results;
 }
 
-export async function fetchMyVerifiedResults(): Promise<ApiModerationResult[]> {
-  const response = await apiRequest<{ results?: unknown }>("/v1/results/mine/verified");
-  if (!Array.isArray(response?.results)) {
+export interface ApiVerifiedResultsPage {
+  results: ApiModerationResult[];
+  nextCursor: string | null;
+  totalCount: number;
+}
+
+export async function fetchMyVerifiedResults(cursor?: string | null): Promise<ApiVerifiedResultsPage> {
+  const params = new URLSearchParams({ limit: "50" });
+  if (cursor) params.set("cursor", cursor);
+  const response = await apiRequest<{ results?: unknown; nextCursor?: unknown; totalCount?: unknown }>(
+    "/v1/results/mine/verified?" + params.toString(),
+  );
+  if (!Array.isArray(response?.results)
+    || (response.nextCursor !== null && typeof response.nextCursor !== "string")
+    || !Number.isSafeInteger(response.totalCount) || Number(response.totalCount) < 0) {
     throw new Error("The server returned an invalid verified challenge history response. Check that the staging API URL points to the QUIZARE staging backend.");
   }
-  return response.results as ApiModerationResult[];
+  return {
+    results: response.results as ApiModerationResult[],
+    nextCursor: response.nextCursor as string | null,
+    totalCount: Number(response.totalCount),
+  };
 }
 
 
