@@ -150,6 +150,58 @@ The service has a public HTTPS endpoint so the browser can reach it. This does n
 
 This is a deployment template, not a completed deployment. No billing upgrade, Cloud Run service, service account, or live payment credential is created by this repository scaffold.
 
+## Local PostgreSQL 16 (no cloud database required)
+
+The local development database is an isolated PostgreSQL 16 container. It binds only to loopback (`127.0.0.1`) and uses development-only credentials. It is not a production or staging service, and its data volume stays on the developer's machine.
+
+Requirements: Docker Engine with the Docker Compose v2 plugin.
+
+```bash
+cd backend
+cp .env.example .env
+npm run db:local:up
+npm run db:local:status
+npm run db:local:migrate
+```
+
+The local database is published on `127.0.0.1:54329` by default. To use another port, set `QUIZARE_POSTGRES_PORT` in the shell before starting the container and set the matching `QUIZARE_TEST_DATABASE_URL` in `.env`. The default connection string is:
+
+```text
+postgresql://quizare_test:quizare_test@127.0.0.1:54329/quizare_test
+```
+
+Useful commands:
+
+```bash
+npm run db:local:status
+npm run db:local:logs
+npm run db:local:down
+```
+
+`db:local:down` stops the container but retains its named volume. To deliberately delete the local database and all local test data, run `docker compose -f docker-compose.postgres.yml down --volumes` from this directory.
+
+The migration runner applies the numbered migrations with checksums. Its target-name guard still rejects production database names. The local Compose credentials are for loopback development only; do not reuse them for any network-accessible deployment.
+
+### Local adapter tests
+
+After migrations complete, run the backend tests with the local integration-test connection:
+
+```bash
+QUIZARE_TEST_DATABASE_URL=postgresql://quizare_test:quizare_test@127.0.0.1:54329/quizare_test npm test
+npm run typecheck
+npm run build
+```
+
+PostgreSQL integration tests are skipped when `QUIZARE_TEST_DATABASE_URL` is absent. Supplying it enables the real-adapter tests against this local database. The tests use uniquely generated fixture IDs; do not point this variable at production or a shared database.
+
+### Local registration reconciliation
+
+The registration reconciliation command accepts `QUIZARE_TEST_DATABASE_URL` as its local comparison target when `DATABASE_URL` is not set. It reads the configured Firestore project and compares that snapshot with the local PostgreSQL tables; it does not populate PostgreSQL.
+
+For a genuinely local-only run, configure the Firebase Auth/Firestore emulators and use `FIREBASE_PROJECT_ID=demo-quizare` plus `FIRESTORE_EMULATOR_HOST` and the emulator credentials expected by the Firebase Admin SDK. Seed the emulator with a non-sensitive, deterministic fixture dataset and load the matching fixture into the local PostgreSQL tables before running reconciliation. Do not set `QUIZARE_ALLOW_PRODUCTION_FIREBASE`, `QUIZARE_MIGRATION_APPROVED`, or production-source flags for this local workflow.
+
+The command is a comparison, not a migration/import command. An empty PostgreSQL database compared with a populated Firestore source is expected to report missing registrations and counter discrepancies; that result is not evidence of a successful migration. The production Firestore export/import workflow remains separately guarded and requires explicit authorization. Firestore remains the production authority.
+
 ## FairPlay dispute and appeal persistence
 
 The isolated PostgreSQL dispute repository, validation service, transaction guarantees, registration-backed participation parity and API authority boundary are documented in [POSTGRESQL_FAIRPLAY_DISPUTES.md](../docs/POSTGRESQL_FAIRPLAY_DISPUTES.md). The live governance API continues to use Firestore; PostgreSQL is not selected by the production runtime.
