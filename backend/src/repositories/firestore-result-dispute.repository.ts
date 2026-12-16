@@ -12,6 +12,8 @@ import type {
   DisputeWriteOutcome,
   ResultDisputeRecord,
   ResultDisputeRepository,
+  ResultDisputeOutcome,
+  ResultDisputeType,
   SubmitResultDisputeCommand,
 } from "./result-dispute.repository.js";
 
@@ -21,7 +23,17 @@ const clean = (value: unknown, max = 180) =>
   typeof value === "string" ? value.trim().slice(0, max) : "";
 type TimestampLike = { toMillis?: () => number } | null | undefined;
 
-function toRecord(id: string, value: Record<string, any>): ResultDisputeRecord {
+type FirestoreDecision = {
+  outcome?: unknown; note?: unknown; reviewedBy?: unknown; reviewedByName?: unknown; decidedAt?: TimestampLike;
+};
+type FirestoreDisputeData = {
+  quizId?: unknown; quizTitle?: unknown; attemptId?: unknown; submittedBy?: unknown;
+  type?: unknown; status?: unknown; reason?: unknown; evidenceReferences?: unknown;
+  appealOf?: unknown; appealSubmittedAt?: TimestampLike; createdAt?: TimestampLike;
+  decision?: FirestoreDecision | null;
+};
+
+function toRecord(id: string, value: FirestoreDisputeData): ResultDisputeRecord {
   const decision = value.decision && typeof value.decision === "object" ? value.decision : null;
   return {
     id,
@@ -29,20 +41,20 @@ function toRecord(id: string, value: Record<string, any>): ResultDisputeRecord {
     quizTitle: clean(value.quizTitle, 140),
     attemptId: clean(value.attemptId, 100) || null,
     submittedBy: clean(value.submittedBy, 128),
-    type: value.type,
-    status: value.status,
+    type: value.type as ResultDisputeType,
+    status: value.status as "OPEN" | "DECIDED",
     reason: clean(value.reason, 2000),
     evidenceReferences: Array.isArray(value.evidenceReferences)
       ? value.evidenceReferences.filter(isValidRewardEvidenceReference) : [],
     appealOf: clean(value.appealOf, 128) || null,
-    appealSubmittedAtMs: (value.appealSubmittedAt as TimestampLike)?.toMillis?.() ?? null,
-    createdAtMs: (value.createdAt as TimestampLike)?.toMillis?.() ?? 0,
+    appealSubmittedAtMs: value.appealSubmittedAt?.toMillis?.() ?? null,
+    createdAtMs: value.createdAt?.toMillis?.() ?? 0,
     decision: decision ? {
-      outcome: decision.outcome,
+      outcome: decision.outcome as ResultDisputeOutcome,
       note: clean(decision.note, 1000),
       reviewedBy: clean(decision.reviewedBy, 128),
       reviewedByName: clean(decision.reviewedByName, 100),
-      decidedAtMs: (decision.decidedAt as TimestampLike)?.toMillis?.() ?? 0,
+      decidedAtMs: decision.decidedAt?.toMillis?.() ?? 0,
     } : null,
   };
 }
@@ -129,7 +141,7 @@ export class FirestoreResultDisputeRepository implements ResultDisputeRepository
       });
     });
     const saved = await disputeRef.get();
-    return { dispute: toRecord(disputeId, saved.data() ?? {}), alreadyApplied: false };
+    return { dispute: toRecord(disputeId, (saved.data() ?? {}) as FirestoreDisputeData), alreadyApplied: false };
   }
 
   async decide(command: DecideResultDisputeCommand): Promise<DisputeDecisionOutcome> {
@@ -187,7 +199,7 @@ export class FirestoreResultDisputeRepository implements ResultDisputeRepository
     const snapshot = await adminDb.collection("reward_disputes")
       .where("quizId", "==", quizId).where("submittedBy", "==", submittedBy)
       .orderBy("createdAt", "desc").limit(limit).get();
-    return snapshot.docs.map((doc) => toRecord(doc.id, doc.data()));
+    return snapshot.docs.map((doc) => toRecord(doc.id, doc.data() as FirestoreDisputeData));
   }
 
   async listForReview(limit: number, cursor?: string): Promise<{ disputes: ResultDisputeRecord[]; nextCursor: string | null }> {
