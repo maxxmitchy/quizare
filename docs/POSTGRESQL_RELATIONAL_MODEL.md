@@ -1,0 +1,82 @@
+# Quizare PostgreSQL Relational Model — Draft v0.1
+
+**Status:** DESIGN BASELINE — not an approved production schema.  
+**Date:** 16 December 2026  
+**Authority:** Source-derived from main, Firestore rules, index declarations and the initial migration inventory.
+
+## Design decisions
+
+1. Preserve existing Firestore document IDs as stable text primary keys during migration. Do not regenerate IDs on import.
+2. Keep Firebase Authentication as the current identity provider candidate. Store its UID as users.firebase_uid; do not copy Firebase credentials or tokens into PostgreSQL.
+3. Normalize entities that are joined, authorized, filtered, ordered or transacted together. Use child tables for repeatable relationships (questions, answers, lesson modules, ledger entries).
+4. Use JSONB only for bounded editorial payloads or forward-compatible metadata, not as a substitute for relational keys, uniqueness, authorization or frequently filtered columns.
+5. Represent money as integer minor units plus ISO currency code. Never use floating-point monetary values.
+6. Store event instants as timestamptz in UTC; preserve original millisecond values in import metadata where exact historical comparison is required.
+7. Keep append-only history for audit, answers, progression ledger and financial events. Correct errors with compensating records, not destructive rewrites.
+8. Keep media binaries in object storage (existing R2 direction); PostgreSQL stores object keys, ownership, checksums and lifecycle metadata.
+9. Every query must scope by authenticated identity or an explicit privileged role. Database access policies and service authorization remain server-side.
+
+## Proposed relational table catalogue
+
+| Domain | Tables | Key relationships / constraints |
+|---|---|---|
+| Identity and access | users, user_private_profiles, user_role_grants, role_assignments, admins, user_handles, account_security_states, account_security_operations | Firebase UID stable unique key; private profile separate; unique normalized handle; role grants actor/audit references; security operations idempotent. |
+| Taxonomy and authoring | categories, category_proposals, question_taxonomy, question_bank, question_bank_answer_keys | Taxonomy parent self-FK with hierarchy checks; category slug/normalized name uniqueness; answer keys isolated from participant-readable question rows. |
+| Master question library | master_questions, master_question_versions, master_question_answer_keys, master_question_reviews, master_question_fingerprints, master_question_imports, master_question_import_rows, master_question_import_answer_keys | Question ID stable; question/version unique; protected key version-bound; exact fingerprint unique; import row number unique per batch; review decision tied to exact version. |
+| Courses and learning | learn_courses, learn_course_versions, learn_modules, learn_lessons, learning_progress, learn_content_progress, learn_practice_sessions, learn_practice_mistakes, upshift_learning_feedback, learn_assets, learn_asset_uploads | Course/module/lesson order explicit; course and lesson versions immutable; progress unique per learner/content-version; session/mistake ownership; object-storage keys unique. |
+| Quiz lifecycle | quizzes, quiz_questions, quiz_answer_keys, quiz_reviews, quiz_moderation, quiz_invitations, quiz_registrations | Creator/reviewer/moderator distinct; question order unique per quiz; answer key one per question/version; registration unique per quiz/user; entry fees integer minor units. |
+| Attempts and results | quiz_attempts, quiz_answers, quiz_results, leaderboards, leaderboard_entries, fairplay_cases, fairplay_candidates, result_finalization_jobs | One accepted answer per attempt/question; idempotent attempt finalization; result unique per attempt; deterministic rank tie-break; fair-play decisions and candidate evidence retained. |
+| Progression | progression_config, progression_rulesets, progression_accounts, progression_ledger, progression_milestones, progression_processed_events, progression_jobs, progression_daily_totals, assessment_periods | Ruleset version pinned per job; ledger append-only; idempotency event unique; per-user daily totals; account balance reconciled to ledger; period status and boundaries validated. |
+| Finance and rewards | transactions, prize_pools, prize_allocations, reward_funding, reward_funding_idempotency, reward_challenge_claims, reward_disputes, reward_dispute_decisions, reward_payouts, reward_payout_private, reward_refunds, reward_reconciliation_entries, payouts | Provider reference and idempotency key unique; amount/currency checks; payout destination isolated; immutable funding/payout/refund history; explicit reconciliation and compensating events. Real-money workflows remain disabled until separately approved. |
+| Community and operations | discussions, discussion_comments, reports, achievements, notifications, audit_logs, campaign_oversight_records | Owner and parent FKs; report status and reviewer decision history; notification delivery idempotency; append-only audit event. |
+| Migration control | migration_staging_documents, migration_staging_runs, schema_migrations | Source document path unique; row payload hash verified; per-run manifest and counts; migration version recorded transactionally. |
+
+## High-risk transaction boundaries
+
+### Quiz publication
+A single transaction must persist the quiz state transition, reviewer/moderator decision, question set/version references, protected answer-key references, invitation state (if applicable) and audit event. Enforce creator/reviewer/moderator separation in the service and database constraints where feasible.
+
+### Registration
+Lock the quiz row while checking publication state, registration deadline, capacity and existing registration. Insert registration and any free-entry/payment intent atomically. Never infer verified payment from a client callback.
+
+### Answer submission
+Lock the attempt row; validate the active question, server timestamp/deadline and prior answer; insert the immutable answer under a unique (attempt_id, question_id) constraint; update attempt progress in the same transaction. Return the prior accepted result on a valid idempotent retry.
+
+### Result finalization
+Use a unique finalization job and idempotency key. Lock the attempt and quiz; load protected answer keys server-side; calculate score and deterministic tie-break using pure domain functions; insert immutable result and leaderboard entries; write audit and progression outbox/job records atomically. Repeated processing must not double-award points or rewards.
+
+### Progression
+Append a unique ledger event, update the derived account and daily cap totals in one transaction. Pin the exact ruleset version. Corrections use compensating ledger rows. A periodic reconciliation must compare account totals to the ledger.
+
+### Reward funding, payout and refund
+Use row locks on the challenge/funding aggregate and provider idempotency keys. Keep private payout destination data in a separately authorized table. Store provider request/response references with secrets redacted. Refunds and payout reversals must be explicit compensating records and must never silently rewrite historical state.
+
+### Learning progress
+The first repository boundary is implemented for upshift_learning_progress, mapped to learning_progress. Per-user advisory transaction locking in PostgreSQL serializes prerequisite checks. Existing Firestore behavior remains the default through the Firestore adapter.
+
+## Query and index translation rules
+
+- Translate every Firestore equality/range filter and sort order into a named PostgreSQL index.
+- For stable cursor pagination, append a unique key to every order (e.g. completed_at_ms DESC, attempt_id DESC).
+- Use partial indexes for active/published states only when the predicate is stable and supported by observed query patterns.
+- Use GIN indexes only for justified JSONB/array search patterns; do not replicate Firestore array-contains-any blindly.
+- Replace collection-group queries with explicit relational joins and indexes over parent/owner keys.
+- Use EXPLAIN (ANALYZE, BUFFERS) with representative staging data before accepting an index plan.
+
+## Migration order and cutover invariants
+
+1. Identity, roles and taxonomy.
+2. Courses, lessons, assets and learner progress.
+3. Quiz definitions, questions, protected answer keys, reviews and invitations.
+4. Registrations, attempts, immutable answers and result finalization.
+5. Progression ledger and assessment periods.
+6. Financial/reward records and reconciliation.
+7. Community, notifications and operational/audit history.
+
+A domain is cutover-ready only after counts, stable IDs, per-record hashes, parent/child references, sensitive-field boundaries and domain invariants reconcile. Prefer a write freeze and final delta export for the first migration. Do not enable dual writes until a separate design proves ordering, conflict handling, retries and repair. Rollback means routing reads/writes back to the untouched Firestore source before PostgreSQL accepts authoritative writes; after PostgreSQL writes begin, rollback requires a reconciled reverse path or a controlled maintenance window.
+
+## Implemented versus proposed
+
+- **Implemented:** SQL staging ledger; learning_progress PostgreSQL table; Firestore and PostgreSQL learning-progress adapters; shared application service; unit contract tests; optional real PostgreSQL integration test in CI.
+- **Proposed, not yet implemented:** remaining domain tables in this catalogue, remaining Firestore repository ports/adapters, full production data converter, dual-run parity, and cutover orchestration.
+- **Not authorized:** production data export/import, live dual-write, database cutover, payment/reward activation or production infrastructure provisioning.
