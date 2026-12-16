@@ -108,7 +108,7 @@ test("PostgreSQL result publication processes disqualified rows and publishes ve
     assert.equal(replayedFirstBatch.processedCount, 2);
 
     const cursorRewind = () => service.publishBatch({
-      quizId, finalizedBy: moderator, processedAttemptIds: [first], entries: [],
+      quizId, finalizedBy: moderator, processedAttemptIds: [first], entries: [standing(first, 1)],
       complete: false, expectedEntryCount: 4, processedCount: 2, participantCount: 3,
       disqualifiedCount: 1, prizePoolMinor: 1000, currency: "NGN", tieBreakerRule: "FASTEST_TOTAL_TIME",
     });
