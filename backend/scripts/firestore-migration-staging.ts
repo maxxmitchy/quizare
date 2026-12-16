@@ -9,6 +9,8 @@ import { createInterface } from "node:readline";
 import { spawnSync } from "node:child_process";
 import { FieldPath } from "firebase-admin/firestore";
 
+process.umask(0o077);
+
 type ExportRow = {
   documentPath: string;
   collectionName: string;
@@ -172,7 +174,7 @@ async function exportSnapshot(): Promise<void> {
   const runId = randomUUID();
   const collectionCounts: Record<string, number> = {};
   const fileHash = createHash("sha256");
-  const stream = createWriteStream(output, { encoding: "utf8", flags: "wx" });
+  const stream = createWriteStream(output, { encoding: "utf8", flags: "wx", mode: 0o600 });
   let documentCount = 0;
   try {
     for (const collection of await source.adminDb.listCollections()) {
@@ -199,7 +201,7 @@ async function exportSnapshot(): Promise<void> {
     collectionCounts,
     exportSha256: fileHash.digest("hex"),
   };
-  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { flag: "wx" });
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { flag: "wx", mode: 0o600 });
   process.stdout.write(JSON.stringify({ output, manifestPath, ...manifest }, null, 2) + "\n");
 }
 
