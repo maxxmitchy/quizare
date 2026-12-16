@@ -77,6 +77,6 @@ A domain is cutover-ready only after counts, stable IDs, per-record hashes, pare
 
 ## Implemented versus proposed
 
-- **Implemented:** SQL staging ledger; learning_progress PostgreSQL table; Firestore and PostgreSQL learning-progress adapters; shared application service; unit contract tests; optional real PostgreSQL integration test in CI.
+- **Implemented:** SQL staging ledger; learning_progress and progression relational tables; Firestore and PostgreSQL learning-progress adapters; Firestore and PostgreSQL progression-award adapters; storage-independent learning and progression-award services; deterministic adapter contract tests; real PostgreSQL 16 integration tests in CI.
 - **Proposed, not yet implemented:** remaining domain tables in this catalogue, remaining Firestore repository ports/adapters, full production data converter, dual-run parity, and cutover orchestration.
 - **Not authorized:** production data export/import, live dual-write, database cutover, payment/reward activation or production infrastructure provisioning.
