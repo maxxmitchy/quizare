@@ -18,6 +18,22 @@ jobs:
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: quizare_test
+          POSTGRES_PASSWORD: quizare_test
+          POSTGRES_DB: quizare_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quizare_test -d quizare_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      QUIZARE_TEST_DATABASE_URL: postgresql://quizare_test:quizare_test@localhost:5432/quizare_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
