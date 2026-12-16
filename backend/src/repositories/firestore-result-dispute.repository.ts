@@ -116,7 +116,7 @@ export class FirestoreResultDisputeRepository implements ResultDisputeRepository
         createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
       });
       tx.create(adminDb.collection("audit_logs").doc(randomUUID()), {
-        actorId: submittedBy, actorName: "QUIZARE member",
+        actorId: submittedBy, actorName: command.submittedByName || "QUIZARE member",
         action: command.appealOf ? "CHALLENGE_DISPUTE_APPEALED" : "CHALLENGE_DISPUTE_SUBMITTED",
         targetId: disputeId,
         summary: `${command.appealOf ? "Appealed" : "Submitted"} a ${type.toLowerCase()} dispute for challenge ${quizId}.`,
