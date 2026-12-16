@@ -1,0 +1,63 @@
+name: QUIZARE production health monitor
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quizare-production-health
+  cancel-in-progress: true
+
+jobs:
+  health:
+    name: Check production frontend and API
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check production homepage
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl --fail --silent --show-error --location --max-time 20 \
+            --output /tmp/quizare-homepage.html \
+            --write-out '%{http_code}' \
+            https://quizare.ai.studio/)"
+          if [[ "$response" != "200" ]]; then
+            echo "::error::Homepage returned HTTP $response"
+            exit 1
+          fi
+          echo "Homepage healthy (HTTP $response)"
+
+      - name: Check API liveness
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl --fail --silent --show-error --max-time 20 \
+            --output /tmp/quizare-live.json \
+            --write-out '%{http_code}' \
+            https://quizare.ai.studio/health/live)"
+          if [[ "$response" != "200" ]] || ! grep -q '"status":"ok"' /tmp/quizare-live.json; then
+            echo "::error::API liveness check failed (HTTP $response)"
+            cat /tmp/quizare-live.json
+            exit 1
+          fi
+          echo "API liveness healthy (HTTP $response)"
+
+      - name: Check API and Firestore readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          response="$(curl --fail --silent --show-error --max-time 20 \
+            --output /tmp/quizare-ready.json \
+            --write-out '%{http_code}' \
+            https://quizare.ai.studio/health/ready)"
+          if [[ "$response" != "200" ]] || ! grep -q '"status":"ready"' /tmp/quizare-ready.json; then
+            echo "::error::API/Firestore readiness check failed (HTTP $response)"
+            cat /tmp/quizare-ready.json
+            exit 1
+          fi
+          echo "API and Firestore readiness healthy (HTTP $response)"

@@ -1,0 +1,427 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { KeyRound, LogOut, Moon, Shield, Sun, X } from 'lucide-react';
+import { useQuizare } from '../services/QuizareContext';
+import { BRAND_CONFIG } from '../config/brand';
+
+export const AuthModal: React.FC = () => {
+  const {
+    authModalOpen,
+    setAuthModalOpen,
+    currentUser,
+    isFirebaseAuthenticated,
+    signInWithGoogle,
+    signInWithEmail,
+    registerWithEmail,
+    requestPasswordReset,
+    resendVerificationEmail,
+    refreshEmailVerificationStatus,
+    signOutUser,
+    theme,
+    toggleTheme,
+    navigate,
+  } = useQuizare();
+
+  const [mode, setMode] = useState<'signin' | 'register' | 'reset'>('signin');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [password, setPassword] = useState('');
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusInfo, setStatusInfo] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!authModalOpen) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    const getFocusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex=\"-1\"])'
+    ) ?? []).filter((element) => element.offsetParent !== null);
+    getFocusable()[0]?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setAuthModalOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, [authModalOpen, setAuthModalOpen]);
+
+  if (!authModalOpen) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatusError(null);
+    setStatusInfo(null);
+    setSubmitting(true);
+    try {
+      if (mode === 'signin') {
+        await signInWithEmail(email.trim(), password);
+      } else if (mode === 'register') {
+        if (name.trim().length < 2) {
+          throw new Error('Please enter your full name (at least 2 characters).');
+        }
+        const compactPhone = phoneNumber.trim().replace(/[\s().-]/g, '');
+        const digits = compactPhone.replace(/^\+/, '');
+        const validNigerianMobile = /^0[789][01]\d{8}$/.test(digits)
+          || /^(?:234)?[789][01]\d{8}$/.test(digits);
+        if (!validNigerianMobile) {
+          throw new Error('Enter a valid Nigerian mobile number, e.g. 08012345678 or +2348012345678.');
+        }
+        await registerWithEmail(name.trim(), email.trim(), password, phoneNumber);
+      } else {
+        await requestPasswordReset(email.trim());
+        setStatusInfo('Password reset link sent if an account matches that address.');
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : '';
+      if (code === 'auth/user-disabled' || msg.includes('auth/user-disabled')) {
+        setStatusError('This account is currently suspended or disabled. Contact QUIZARE support for assistance.');
+      } else if (msg.includes('operation-not-allowed')) {
+        setStatusError(
+          'Email sign-in is temporarily unavailable. Please use Google sign-in or try again later.'
+        );
+      } else {
+        setStatusError(msg);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogle = async () => {
+    setStatusError(null);
+    setSubmitting(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      const code = typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : '';
+      setStatusError(code === 'auth/user-disabled'
+        ? 'This account is currently suspended or disabled. Contact QUIZARE support for assistance.'
+        : err instanceof Error ? err.message : 'Google sign-in could not complete.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-modal-title"
+      className="ui-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xs"
+    >
+      <div className="ui-dialog">
+        <div className="flex items-start justify-between gap-4 border-b border-neutral-200 pb-4 dark:border-neutral-800">
+          <div>
+            <h2 id="auth-modal-title" className="font-display text-lg font-semibold text-neutral-950 dark:text-white">
+              {currentUser ? 'Account & Session' : `Sign in to ${BRAND_CONFIG.appName}`}
+            </h2>
+            <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+              Secure account access
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Close account modal"
+            onClick={() => setAuthModalOpen(false)}
+            className="ui-icon-control ui-button-quiet"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Account appearance preferences */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-4 dark:border-neutral-800">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="ui-button-secondary text-xs"
+          >
+            {theme === 'light' ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+            {theme === 'light' ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+          </button>
+
+          {currentUser?.roles.includes('ADMIN') && (
+            <button
+              type="button"
+              onClick={() => {
+                setAuthModalOpen(false);
+                navigate('admin');
+              }}
+              className="ui-button-secondary text-xs"
+            >
+              <Shield className="h-3.5 w-3.5 text-[var(--color-brand)]" />
+              Open Admin Console
+            </button>
+          )}
+        </div>
+
+        {currentUser && (
+          <div className="mt-4 space-y-3 border-b border-neutral-200 pb-4 dark:border-neutral-800">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-neutral-950 dark:text-white">
+                  {currentUser.displayName}
+                </p>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  @{currentUser.handle} · {currentUser.roles.join(', ')}
+                </p>
+                <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                  Secure account connection active
+                </p>
+                {isFirebaseAuthenticated && currentUser.email && (
+                  <p className={`mt-1 text-xs ${currentUser.emailVerified ? 'ui-status-success' : 'ui-status-warning'}`}>
+                    {currentUser.emailVerified ? 'Email verified' : 'Verify your email to participate in challenges'}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthModalOpen(false);
+                  navigate('dashboard');
+                }}
+                className="ui-button-secondary text-xs"
+              >
+                Open Dashboard
+              </button>
+              <button
+                type="button"
+                onClick={signOutUser}
+                className="ui-button-secondary text-xs"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign out
+              </button>
+            </div>
+            {isFirebaseAuthenticated && currentUser && !currentUser.emailVerified && (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={async () => {
+                    setStatusError(null);
+                    setSubmitting(true);
+                    try {
+                      await resendVerificationEmail();
+                      setStatusInfo('Verification email sent. Open the link in your inbox.');
+                    } catch (error) {
+                      setStatusError(error instanceof Error ? error.message : 'Unable to send a verification email.');
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                  className="ui-button-warning disabled:opacity-60"
+                >
+                  Resend verification email
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={async () => {
+                    setStatusError(null);
+                    setSubmitting(true);
+                    try {
+                      await refreshEmailVerificationStatus();
+                    } catch (error) {
+                      setStatusError(error instanceof Error ? error.message : 'Unable to refresh verification status.');
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                  className="ui-button-secondary text-xs disabled:opacity-60"
+                >
+                  I've verified — refresh
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {!currentUser && (
+          <>
+            {/* Secure account access controls */}
+            <div className="mt-4 space-y-4">
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={handleGoogle}
+            className="ui-button-secondary w-full text-sm disabled:opacity-60"
+          >
+            <KeyRound className="h-4 w-4 text-[var(--color-brand)]" />
+            Continue with Google
+          </button>
+
+          <div className="flex items-center gap-1 rounded-lg ui-segmented-control">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('signin');
+                setStatusError(null);
+              }}
+              className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
+                mode === 'signin'
+                  ? 'ui-segmented-control-active'
+                  : 'ui-segmented-control-option'
+              }`}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setStatusError(null);
+              }}
+              className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
+                mode === 'register'
+                  ? 'ui-segmented-control-active'
+                  : 'ui-segmented-control-option'
+              }`}
+            >
+              Register
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('reset');
+                setStatusError(null);
+              }}
+              className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
+                mode === 'reset'
+                  ? 'ui-segmented-control-active'
+                  : 'ui-segmented-control-option'
+              }`}
+            >
+              Recover
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-3">
+            {mode === 'register' && (
+              <div>
+                <label htmlFor="auth-name" className="block ui-field-label">
+                  Full Name
+                </label>
+                <input
+                  id="auth-name"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Adaora Okafor"
+                  className="ui-input mt-1 w-full"
+                />
+              </div>
+            )}
+
+            {mode === 'register' && (
+              <div>
+                <label htmlFor="auth-phone" className="block ui-field-label">
+                  Phone Number
+                </label>
+                <input
+                  id="auth-phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  required
+                  value={phoneNumber}
+                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  placeholder="08012345678 or +2348012345678"
+                  className="ui-input mt-1 w-full"
+                />
+                <p className="mt-1 text-[11px] text-neutral-500">Use a Nigerian mobile number. It will be saved to your account profile.</p>
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="auth-email" className="block ui-field-label">
+                Email Address
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@domain.com"
+                className="ui-input mt-1 w-full"
+              />
+            </div>
+
+            {mode !== 'reset' && (
+              <div>
+                <label htmlFor="auth-password" className="block ui-field-label">
+                  Password
+                </label>
+                <input
+                  id="auth-password"
+                  type="password"
+                  autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimum 6 characters"
+                  className="ui-input mt-1 w-full"
+                />
+              </div>
+            )}
+
+            {statusError && (
+              <p role="alert" className="ui-alert-danger">
+                {statusError}
+              </p>
+            )}
+
+            {statusInfo && (
+              <p className="ui-alert-success">
+                {statusInfo}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="ui-button-primary w-full"
+            >
+              {submitting
+                ? 'Processing...'
+                : mode === 'signin'
+                  ? 'Sign in with Email'
+                  : mode === 'register'
+                    ? 'Create Account'
+                    : 'Send Recovery Email'}
+            </button>
+          </form>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};

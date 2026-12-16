@@ -1,0 +1,47 @@
+{
+  "name": "@quizare/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.scripts.json",
+    "test": "FIREBASE_PROJECT_ID=demo-quizare NODE_ENV=test tsx --test src/firebase.test.ts src/firebase-project.test.ts src/app.test.ts src/observability.test.ts src/domain/quiz-lifecycle.test.ts src/domain/reward-challenges.test.ts src/domain/reward-finance.test.ts src/domain/reward-governance.test.ts src/domain/reward-payment-attempts.test.ts src/domain/reward-financial-lifecycle.integration.test.ts src/domain/transactpay.test.ts src/domain/transactpay-client.test.ts src/domain/admin-preview.test.ts src/domain/profile.test.ts src/domain/attempt-scoring.test.ts src/domain/results.test.ts src/domain/progression.test.ts src/domain/firestore-queries.test.ts src/domain/question-bank-search.test.ts src/domain/master-question.test.ts src/domain/master-question-search.test.ts src/domain/master-question-import.test.ts src/domain/master-question-duplicate.test.ts src/repositories/master-question-store.test.ts src/repositories/master-question-revision-store.test.ts src/repositories/question-taxonomy-store.test.ts src/domain/result-visibility.test.ts src/domain/r2-storage.test.ts src/repositories/learning-progress.repository.test.ts src/repositories/postgres-learning-progress.integration.test.ts scripts/firestore-migration-staging.test.ts src/repositories/postgres-progression-award.integration.test.ts src/repositories/postgres-attempt-answer.integration.test.ts src/services/result-publication.service.test.ts src/repositories/postgres-result-publication.integration.test.ts src/services/result-governance.service.test.ts src/repositories/postgres-result-governance.integration.test.ts src/repositories/postgres-disputes.integration.test.ts src/services/result-dispute.service.test.ts src/repositories/postgres-result-dispute.integration.test.ts src/services/quiz-registration.service.test.ts src/repositories/postgres-quiz-registration.integration.test.ts",
+    "seed:categories": "tsx scripts/seed-categories.ts",
+    "admin:bootstrap": "tsx scripts/bootstrap-admin.ts",
+    "reviewer:bootstrap": "tsx scripts/bootstrap-reviewer.ts",
+    "test:authz": "tsx --test src/authz.emulator.test.ts src/competition-lifecycle.emulator.test.ts src/discovery.emulator.test.ts src/attempt-performance.emulator.test.ts src/learn-content.emulator.test.ts src/learning.emulator.test.ts src/learning-practice.emulator.test.ts",
+    "backfill:master-question-fingerprints": "tsx scripts/backfill-master-question-fingerprints.ts",
+    "seed:master-question-taxonomy": "tsx scripts/seed-master-question-taxonomy.ts",
+    "import:master-question-starter": "tsx scripts/import-master-question-starter-batch.ts",
+    "bootstrap:master-question-library": "tsx scripts/seed-master-question-taxonomy.ts --apply && tsx scripts/import-master-question-starter-batch.ts --stage",
+    "r2:smoke": "tsx src/scripts/r2-smoke-test.ts",
+    "migration:staging": "tsx scripts/firestore-migration-staging.ts",
+    "ops:postgres-staging": "tsx scripts/postgres-staging-ops.ts",
+    "db:migrate": "tsx scripts/postgres-migrate.ts",
+    "validate:result-publication": "node scripts/validate-result-publication-slice.cjs"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "express-rate-limit": "^8.2.1",
+    "helmet": "^8.1.0",
+    "firebase-admin": "^14.5.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^4.17.25",
+    "@types/node": "^22.14.0",
+    "@types/supertest": "^6.0.3",
+    "supertest": "^7.1.4",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}

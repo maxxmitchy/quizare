@@ -1,0 +1,127 @@
+name: QUIZARE CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: TypeScript, unit, security and build
+    concurrency:
+      group: quizare-ci-quality-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: quizare_test
+          POSTGRES_PASSWORD: quizare_test
+          POSTGRES_DB: quizare_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quizare_test -d quizare_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      QUIZARE_TEST_DATABASE_URL: postgresql://quizare_test:quizare_test@localhost:5432/quizare_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.12.0
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: hashicorp/setup-terraform@v3
+      - name: Validate infrastructure modules
+        run: |
+          terraform fmt -check -recursive ops/monitoring
+          terraform fmt -check -recursive ops/backup
+          terraform -chdir=ops/monitoring init -backend=false
+          terraform -chdir=ops/monitoring validate
+          terraform -chdir=ops/backup init -backend=false
+          terraform -chdir=ops/backup validate
+      - name: Install frontend dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install backend dependencies
+        run: npm ci --no-audit --no-fund
+        working-directory: backend
+      - name: Validate operational scripts
+        run: |
+          bash -n scripts/production-smoke.sh
+          bash -n scripts/recovery-drill.sh
+          bash -n scripts/inspect-production-ops.sh
+          bash -n scripts/inspect-production-runtime.sh
+          bash -n scripts/acceptance-sweep.sh
+      - run: npm run lint
+      - run: npm test
+      - run: npm run lint:rules
+      - run: npm run test:rules
+      - run: npm run test:authz
+      - run: npm run test:recovery-drill
+      - run: npm run typecheck
+        working-directory: backend
+      - name: Apply checksummed migrations to ephemeral PostgreSQL
+        run: npm run db:migrate -- --apply --confirm-target=quizare-migration-staging
+        working-directory: backend
+        env:
+          QUIZARE_MIGRATION_APPROVED: "true"
+      - run: npm test
+        working-directory: backend
+      - name: Build frontend and backend
+        run: npm run build
+        env:
+          VITE_FIREBASE_API_KEY: ci-build-placeholder-key
+          VITE_FIREBASE_AUTH_DOMAIN: quizare-prod.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: quizare-prod
+          VITE_FIREBASE_APP_ID: ci-build-placeholder-app
+
+  browser:
+    name: Playwright responsive browser tests
+    concurrency:
+      group: quizare-ci-browser-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.12.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install frontend dependencies
+        run: npm install --no-audit --no-fund
+      - name: Install ephemeral Playwright runner
+        run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Upload browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quizare-playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14

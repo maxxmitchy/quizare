@@ -1,0 +1,643 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 1 / Safety Net: Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Hardened Global Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Privileged browser reads rely exclusively on verified Firebase custom claims.
+    // Role documents and profile fields are not authorization sources.
+    function isAdmin() {
+      return isVerifiedUser() && (
+        (('admin' in request.auth.token) && request.auth.token.admin == true) ||
+        (('roles' in request.auth.token) && request.auth.token.roles.hasAny(['ADMIN']))
+      );
+    }
+
+    function isQuizCreator(quizId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/quizzes/$(quizId)) &&
+        get(/databases/$(database)/documents/quizzes/$(quizId)).data.creatorId == request.auth.uid;
+    }
+
+    function isQuizReviewer(quizId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/quizzes/$(quizId)) &&
+        get(/databases/$(database)/documents/quizzes/$(quizId)).data.reviewerId == request.auth.uid;
+    }
+
+    function nowMs() {
+      return request.time.toMillis();
+    }
+
+    // A registration only grants access after a free confirmation or trusted
+    // backend payment verification. The deterministic ID prevents duplicates.
+    function hasQuizRegistration(quizId, uid) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/quiz_registrations/$(('reg_' + quizId) + ('_' + uid)))
+        && get(/databases/$(database)/documents/quiz_registrations/$(('reg_' + quizId) + ('_' + uid))).data.quizId == quizId
+        && get(/databases/$(database)/documents/quiz_registrations/$(('reg_' + quizId) + ('_' + uid))).data.userId == uid
+        && get(/databases/$(database)/documents/quiz_registrations/$(('reg_' + quizId) + ('_' + uid))).data.paymentStatus in ['FREE_CONFIRMED', 'VERIFIED_PAID'];
+    }
+
+    function isQuizLive(quizId) {
+      return exists(/databases/$(database)/documents/quizzes/$(quizId))
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.status == 'LIVE'
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.startTimeMs <= nowMs();
+    }
+
+    function isRegistrationOpen(quizId) {
+      return exists(/databases/$(database)/documents/quizzes/$(quizId))
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.status == 'REGISTRATION_OPEN'
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.registrationDeadlineMs > nowMs()
+        && get(/databases/$(database)/documents/quizzes/$(quizId)).data.startTimeMs > nowMs();
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Phase 2 / Pillar 2)
+    // -------------------------------------------------------------------------
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'handle', 'quizzesPlayed', 'quizzesWon', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'handle', 'bio', 'quizzesPlayed', 'quizzesWon', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 40 && data.handle.matches('^[a-zA-Z0-9_]+$')
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 280))
+        && data.quizzesPlayed is number && data.quizzesPlayed >= 0
+        && data.quizzesWon is number && data.quizzesWon >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'payoutBankSummary', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 32))
+        && (!('payoutBankSummary' in data) || (data.payoutBankSummary is string && data.payoutBankSummary.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoleGrant(data) {
+      return data.keys().hasAll(['uid', 'roles', 'grantedBy', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'roles', 'grantedBy', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.roles is list && data.roles.size() <= 5 && (data.roles.size() == 0 || data.roles[0] is string)
+        && isValidId(data.grantedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'description', 'isOfficial', 'moderationStatus', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['id', 'name', 'description', 'isOfficial', 'moderationStatus', 'createdBy', 'createdAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.description is string && data.description.size() >= 4 && data.description.size() <= 280
+        && data.isOfficial is bool
+        && data.moderationStatus in ['APPROVED', 'PENDING_MODERATION', 'REJECTED']
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp;
+    }
+
+    // Quiz lifecycle payload validation is enforced by the trusted Cloud Run API.
+
+    function isValidRegistration(data) {
+      return data.keys().hasAll(['id', 'quizId', 'userId', 'paymentStatus', 'createdAt'])
+        && data.keys().hasOnly(['id', 'quizId', 'userId', 'paymentStatus', 'transactionId', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.quizId)
+        && isValidId(data.userId)
+        && data.paymentStatus in ['FREE_CONFIRMED', 'PENDING_PAYMENT', 'SANDBOX_PAID', 'VERIFIED_PAID', 'REFUNDED']
+        && (!('transactionId' in data) || (data.transactionId is string && data.transactionId.size() <= 128))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['id', 'quizId', 'userId', 'provider', 'idempotencyKey', 'amountMinor', 'currency', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'quizId', 'userId', 'provider', 'idempotencyKey', 'amountMinor', 'currency', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.quizId)
+        && isValidId(data.userId)
+        && data.provider in ['SANDBOX', 'PAYSTACK', 'FLUTTERWAVE']
+        && data.idempotencyKey is string && data.idempotencyKey.size() >= 8 && data.idempotencyKey.size() <= 128
+        && data.amountMinor is number && data.amountMinor >= 0
+        && data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 6
+        && data.status in ['INITIATED', 'PENDING_VERIFICATION', 'SANDBOX_VERIFIED', 'VERIFIED', 'FAILED', 'REFUNDED']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttempt(data) {
+      return data.keys().hasAll(['id', 'quizId', 'userId', 'status', 'focusLossCount', 'startedAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'quizId', 'userId', 'status', 'focusLossCount', 'startedAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.quizId)
+        && isValidId(data.userId)
+        && data.status in ['IN_PROGRESS', 'SUBMITTED', 'FLAGGED_FOR_REVIEW', 'VERIFIED', 'DISQUALIFIED', 'ABANDONED']
+        && data.focusLossCount is number && data.focusLossCount >= 0 && data.focusLossCount <= 1000
+        && data.startedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnswer(data) {
+      return data.keys().hasAll(['id', 'quizId', 'attemptId', 'questionId', 'userId', 'selectedOptionIndex', 'responseMs', 'submittedAt'])
+        && data.keys().hasOnly(['id', 'quizId', 'attemptId', 'questionId', 'userId', 'selectedOptionIndex', 'responseMs', 'submittedAt'])
+        && isValidId(data.id)
+        && isValidId(data.quizId)
+        && isValidId(data.attemptId)
+        && isValidId(data.questionId)
+        && isValidId(data.userId)
+        && data.selectedOptionIndex is number && data.selectedOptionIndex >= -1 && data.selectedOptionIndex <= 5
+        && data.responseMs is number && data.responseMs >= 0 && data.responseMs <= 60000
+        && data.submittedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'body', 'read', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'title', 'body', 'read', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.body is string && data.body.size() >= 2 && data.body.size() <= 400
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorId', 'action', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorId', 'action', 'targetId', 'summary', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.actorId)
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+        && isValidId(data.targetId)
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // Privileged roles are managed exclusively through Firebase custom claims.
+    // Legacy role documents are not an authorization source.
+    match /user_roles/{userId} {
+      allow read, write: if false;
+    }
+
+    match /users/{userId} {
+      // Member profiles can carry private contact fields (e.g. phoneNumber); restrict direct reads to owner/admin.
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      // Public profiles are provisioned and updated through the trusted API only.
+      // This prevents browser clients from racing username uniqueness or altering counters.
+      allow create, update: if false;
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(docId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidUserPrivate(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId)
+          && isVerifiedUser()
+          && isValidUserPrivate(incoming())
+          && (isOwner(userId) || isAdmin())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'payoutBankSummary', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && (existing().moderationStatus == 'APPROVED' || isAdmin());
+      allow list: if resource.data.moderationStatus == 'APPROVED' || isAdmin();
+      // Official categories and approved proposals are written only by the trusted API.
+      allow create, update, delete: if false;
+    }
+
+    match /quizzes/{quizId} {
+      allow get: if isValidId(quizId) && (
+        existing().visibility == 'PUBLIC' ||
+        (isSignedIn() && (existing().creatorId == request.auth.uid || existing().reviewerId == request.auth.uid || existing().moderatorId == request.auth.uid)) ||
+        isAdmin()
+      );
+      allow list: if resource.data.visibility == 'PUBLIC' || (
+        isSignedIn() && (
+          resource.data.creatorId == request.auth.uid ||
+          resource.data.reviewerId == request.auth.uid ||
+          resource.data.moderatorId == request.auth.uid ||
+          isAdmin()
+        )
+      );
+      // All quiz creation, edits and lifecycle transitions are performed by the trusted API.
+      allow create, update, delete: if false;
+
+      match /questions/{questionId} {
+        // Public discovery never exposes question content before the live round.
+        // Participant question delivery is exclusively server-mediated: exposing
+        // the question subcollection would allow bulk downloading the live round.
+        allow get: if isValidId(quizId) && isValidId(questionId) && (
+          isQuizCreator(quizId) || isQuizReviewer(quizId) || isAdmin()
+        );
+        allow list: if isValidId(quizId) && resource.data.quizId == quizId && (
+          isQuizCreator(quizId) || isQuizReviewer(quizId) || isAdmin()
+        );
+        // Question pools are written only by the trusted API.
+        allow create, update, delete: if false;
+      }
+
+      // Answer keys MUST remain invisible to participants
+      match /answer_keys/{questionId} {
+        allow get: if isValidId(quizId) && isValidId(questionId) && (
+          isQuizCreator(quizId) || isQuizReviewer(quizId) || isAdmin()
+        );
+        allow list: if isAdmin();
+        // Correct answers are written only by the trusted API.
+        allow create, update, delete: if false;
+      }
+    }
+
+    match /quiz_reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && isSignedIn() && (
+        existing().reviewerId == request.auth.uid || isQuizCreator(existing().quizId) || isAdmin()
+      );
+      allow list: if isSignedIn() && (resource.data.reviewerId == request.auth.uid || isAdmin());
+      // Review decisions are recorded by the trusted API only.
+      allow create, update, delete: if false;
+    }
+
+    match /quiz_moderation/{moderationId} {
+      allow get: if isValidId(moderationId) && isSignedIn() && (
+        existing().moderatorId == request.auth.uid || isQuizCreator(existing().quizId) || isAdmin()
+      );
+      allow list: if isSignedIn() && (resource.data.moderatorId == request.auth.uid || isAdmin());
+      // Moderation decisions are recorded by the trusted API only.
+      allow create, update, delete: if false;
+    }
+
+    match /quiz_invitations/{inviteId} {
+      allow get: if isValidId(inviteId) && isSignedIn() && (
+        existing().creatorId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (resource.data.creatorId == request.auth.uid || isAdmin());
+      // Invitation secrets are issued and changed by the trusted API only.
+      allow create, update, delete: if false;
+    }
+
+    match /quiz_registrations/{registrationId} {
+      allow get: if isValidId(registrationId) && isSignedIn() && (
+        existing().userId == request.auth.uid || isQuizCreator(existing().quizId) || isAdmin()
+      );
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Registration eligibility, invite validation, counts and confirmation are
+      // committed atomically by the trusted API. Browser writes are prohibited.
+      allow create, update, delete: if false;
+    }
+
+    match /transactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Payment initiation, verification and transaction state changes are backend-only.
+      allow create, update, delete: if false;
+    }
+
+    match /quiz_attempts/{attemptId} {
+      // Attempt documents contain embedded scoring data; participants use the trusted API.
+      allow get, list: if isAdmin();
+      // Attempt creation, timers, progression and completion are server-authoritative.
+      allow create, update, delete: if false;
+    }
+
+
+    match /quiz_answers/{answerId} {
+      allow get: if isValidId(answerId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Answer acceptance and timing validation are performed by the trusted API.
+      allow create, update, delete: if false;
+    }
+
+
+    match /quiz_results/{resultId} {
+      // Participant result data is readable only after official publication.
+      allow get: if isValidId(resultId) && (existing().finalized == true || isAdmin());
+      allow list: if resource.data.finalized == true || isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /leaderboards/{quizId} {
+      allow get: if isValidId(quizId) && (existing().status == 'FINALIZED' || isAdmin());
+      allow list: if resource.data.status == 'FINALIZED' || isAdmin();
+      allow create, update, delete: if isAdmin();
+
+      // Participant ranking entries are served by the trusted paginated API.
+      // Direct document and collection reads remain blocked.
+      match /entries/{entryId} {
+        allow read, write: if false;
+      }
+    }
+
+    // Finalization job state, staged standings and processing cursors are
+    // server-only. Exposing these records would permit tampering with the
+    // publication workflow or leaking uncommitted result state.
+    match /result_finalization_jobs/{quizId} {
+      allow read, write: if false;
+      match /entries/{entryId} {
+        allow read, write: if false;
+      }
+    }
+
+    match /prize_pools/{quizId} {
+      allow get: if isValidId(quizId) && isSignedIn() && (
+        (exists(/databases/$(database)/documents/quizzes/$(quizId))
+          && get(/databases/$(database)/documents/quizzes/$(quizId)).data.visibility == 'PUBLIC') ||
+        isAdmin()
+      );
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /prize_allocations/{allocationId} {
+      allow get: if isValidId(allocationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /payouts/{payoutId} {
+      allow get: if isValidId(payoutId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Question repository reads and all mutations are mediated by the trusted API.
+    // In particular, the protected answer key is never available to browser clients.
+    match /question_bank/{questionId} {
+      allow get, list: if isSignedIn() && resource.data.status == 'APPROVED';
+      allow create, update, delete: if false;
+
+      match /answer_key/{keyId} {
+        allow get, list, create, update, delete: if false;
+      }
+    }
+
+
+    // The canonical question library is accessed only through authenticated,
+    // role-checked trusted API endpoints. Browser clients must never read
+    // canonical question content, immutable versions, taxonomy or answer keys.
+    match /question_taxonomy/{nodeId} {
+      allow read, write: if false;
+    }
+
+    match /master_question_imports/{batchId} {
+      allow read, write: if false;
+
+      match /{nestedCollection}/{nestedDocument} {
+        allow read, write: if false;
+      }
+    }
+
+    match /learn_practice_mistakes/{mistakeId} {
+      // Saved practice mistakes and answer explanations are served by the trusted API.
+      allow read, write: if false;
+    }
+
+    match /learn_practice_sessions/{sessionId} {
+      // Practice sessions contain server-side answer keys and are exposed only through trusted APIs.
+      allow read, write: if false;
+    }
+
+    match /master_questions/{questionId} {
+      allow read, write: if false;
+
+      match /{nestedCollection}/{nestedDocument} {
+        allow read, write: if false;
+      }
+    }
+
+    // The fingerprint registry is a trusted-server uniqueness index; browser
+    // clients must never enumerate or mutate canonical content identities.
+    match /master_question_fingerprints/{fingerprintId} {
+      allow read, write: if false;
+    }
+
+    match /master_question_fingerprint_meta/{metaId} {
+      allow read, write: if false;
+    }
+
+    match /achievements/{achievementId} {
+      allow get: if isValidId(achievementId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() && isValidNotification(incoming());
+      allow update: if isValidId(notificationId)
+        && isVerifiedUser()
+        && isValidNotification(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && isVerifiedUser() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Reward funding attempts, idempotency records and provider references are backend-only.
+    match /reward_funding/{quizId} {
+      allow read, write: if false;
+
+      match /{nestedCollection}/{nestedDocument} {
+        allow read, write: if false;
+      }
+    }
+
+    match /reward_funding_idempotency/{idempotencyId} {
+      allow read, write: if false;
+    }
+
+    // Reward payout bank details and settlement records are backend-only.
+    // Even the confirmed winner uses authenticated API responses; browser Firestore
+    // access must never expose full account numbers or provider reconciliation data.
+    match /reward_payout_private/{quizId} {
+      allow read, write: if false;
+    }
+
+    match /reward_payouts/{payoutId} {
+      allow read, write: if false;
+    }
+
+    // Refund intents and provider reconciliation evidence are backend-only.
+    match /reward_refunds/{refundId} {
+      allow read, write: if false;
+    }
+
+    // Dispute statements, evidence references and immutable decision history are
+    // private case records. Access is mediated by authenticated backend routes.
+    match /reward_disputes/{disputeId} {
+      allow read, write: if false;
+      match /decisions/{decisionId} {
+        allow read, write: if false;
+      }
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      // Audit events are written only by trusted backend services.
+      allow create, update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Explicit Server-Only Collections (Defense-in-Depth over Default Deny)
+    // -------------------------------------------------------------------------
+    match /account_security_operations/{operationId} {
+      allow read, write: if false;
+    }
+
+    match /account_security_states/{userId} {
+      allow read, write: if false;
+    }
+
+    match /assessment_periods/{periodId} {
+      allow read, write: if false;
+    }
+
+    match /category_proposals/{proposalId} {
+      allow read, write: if false;
+    }
+
+    match /fairplay_cases/{caseId} {
+      allow read, write: if false;
+    }
+
+    match /learn_asset_uploads/{uploadId} {
+      allow read, write: if false;
+    }
+
+    match /learn_assets/{assetId} {
+      allow read, write: if false;
+    }
+
+    match /learn_content_progress/{progressId} {
+      allow read, write: if false;
+    }
+
+    match /learn_courses/{courseId} {
+      allow read, write: if false;
+
+      match /{nestedCollection}/{nestedDocument} {
+        allow read, write: if false;
+      }
+    }
+
+    match /learn_lessons/{lessonId} {
+      allow read, write: if false;
+
+      match /{nestedCollection}/{nestedDocument} {
+        allow read, write: if false;
+      }
+    }
+
+    match /progression_accounts/{userId} {
+      allow read, write: if false;
+    }
+
+    match /progression_config/{configId} {
+      allow read, write: if false;
+    }
+
+    match /progression_daily_totals/{totalId} {
+      allow read, write: if false;
+    }
+
+    match /progression_jobs/{quizId} {
+      allow read, write: if false;
+    }
+
+    match /progression_ledger/{entryId} {
+      allow read, write: if false;
+    }
+
+    match /progression_milestones/{milestoneId} {
+      allow read, write: if false;
+    }
+
+    match /progression_processed_events/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /progression_rulesets/{rulesetId} {
+      allow read, write: if false;
+    }
+
+    match /reward_challenge_claims/{quizId} {
+      allow read, write: if false;
+
+      match /{nestedCollection}/{nestedDocument} {
+        allow read, write: if false;
+      }
+    }
+
+    match /role_assignments/{userId} {
+      allow read, write: if false;
+    }
+
+    match /upshift_learning_feedback/{feedbackId} {
+      allow read, write: if false;
+    }
+
+    match /upshift_learning_progress/{progressId} {
+      allow read, write: if false;
+    }
+
+    match /user_handles/{handle} {
+      allow read, write: if false;
+    }
+  }
+}

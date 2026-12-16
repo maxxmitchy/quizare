@@ -1,0 +1,193 @@
+# QUIZARE Phase 12 — Runtime, observability, recovery and release readiness
+
+**Status:** IN PROGRESS — production and external-pilot decision remains **NO-GO**.  
+**Started:** 16 December 2026  
+**Scope:** Verify the deployed service and operational controls using dated evidence. Source declarations, emulator tests and prior owner-reported smoke checks are not substitutes for live infrastructure evidence.
+
+## Exit standard
+
+Phase 12 is complete only when the seven gates below have dated evidence, the evidence has been reviewed by the appropriate owner, unresolved product/legal/security risks are explicitly dispositioned, and the owner authorizes the bounded free-entry pilot. Completion of this phase does not authorize payments or live prize disbursement.
+
+## Initial source audit and evidence boundary
+
+### 1. Production topology, Firebase identity, domains and CORS
+
+**Known from repository configuration/runbooks**
+- Intended Google Cloud project: `quizare-prod` (project number `162299343645`).
+- Intended Firestore database: `(default)`, region `europe-west3`.
+- **Current interim test runtime is confirmed by the owner as Google AI Studio full-stack/same-origin (Option A).** The application serves the React frontend and trusted `/v1` API from the AI Studio Node.js server. The owner confirmed this is suitable for the current controlled test period, not the final dedicated production destination. Cloud Run service `quizare-api` in `europe-west3` is a deferred alternative, not the current runtime; its API is disabled and project billing is not enabled. Do not enable either to make Cloud Run inventory pass. The 512 MiB / 1 CPU / scale-to-zero / max-three / 60-second envelope applies only to that deferred Cloud Run option.
+- Backend production configuration enforces the `quizare-prod` project/database and requires either explicit trusted CORS origins or the deliberate same-origin mode.
+- The production acceptance record names `https://quizare.ai.studio` as the origin exercised. The Cloud Run example previously named `https://quizare-prod.web.app`. These must be reconciled against the actual deployed frontend and hosting configuration before deployment.
+- Firebase Admin uses ADC only when `FIREBASE_USE_ADC=true` in production (or a project-matched service-account secret is supplied). The deployment command omitted the explicit ADC flag; this was corrected in `CLOUD_RUN_DEPLOYMENT.md`. No service-account private key should be placed in the image, repository, browser build or chat.
+
+**Not yet evidenced**
+- Actual AI Studio deployment URL, server runtime identity, server-only Firebase Admin secret binding, same-origin mode and live API revision must be inspected in the AI Studio operator console; owner confirmation establishes the topology, not these runtime details.
+- Exact preview/production domain mapping, authorized Firebase Auth domains and allowed-origin behavior must be captured before the dedicated deployment.
+- For deferred option B only: Cloud Run remains unprovisioned/unavailable until separately approved; current operator inventory showed billing disabled and Cloud Run Admin API disabled. These are not blockers for the confirmed AI Studio test topology.
+- Current live root/liveness/readiness and authenticated API checks for this release candidate. The production acceptance record contains prior owner-reported root 200, liveness 200, readiness 200, authenticated profile 200 and CORS preflight 204; these are historical evidence and must be repeated against the current revision.
+
+**Read-only actions:** for the current test topology, inspect the AI Studio deployment configuration and server-side secret binding without exposing secret values; verify the server startup reports the intended Firebase project and credential mode; repeat root/liveness/readiness and authenticated profile checks against the current AI Studio URL. Inspect Firebase project/database/location and Auth authorized domains. Use Cloud Run inventory only if the owner later selects and approves that separate runtime. Run `npm run smoke:production` only with a fresh short-lived token held locally; never paste or log it.
+
+### 1A. Dedicated-infrastructure migration-readiness audit — source findings
+
+**Owner-confirmed direction:** keep Google AI Studio as the interim test runtime; prepare for a future dedicated VPS, dedicated domain and PostgreSQL deployment. The working target is approximately two weeks from 16 December 2026, but this is a planning horizon—not a guaranteed launch date, production approval or authorization to purchase/provision infrastructure. The dedicated environment must pass staging, security, recovery and product acceptance before cutover. Keep AI Studio available as the test environment until the owner approves migration and cutover.
+
+**Source-backed architecture findings from the current `main` tree:**
+
+- The frontend is React/TypeScript/Vite and uses Firebase Authentication. The trusted API is Node.js 22+, TypeScript and Express, currently mounted alongside the frontend by the root `server.ts` AI Studio full-stack server. The backend uses Firebase Admin SDK for Auth and Firestore.
+- The current backend is **not yet datastore-agnostic**. Firestore SDK types and operations are visible in route handlers and persistence classes. Some persistence boundaries exist (for example `LearningStore`, `MasterQuestionStore`, question taxonomy and revision stores), but major API areas also access `adminDb` directly. A PostgreSQL migration is therefore an application refactor, not a connection-string or ORM swap.
+- Firestore-specific behavior includes collection/document addressing, nested subcollections, collection-group queries, document-ID cursors, array queries, batched reads/writes, Firestore transactions and timestamp/field-value semantics. These behaviors need explicit relational equivalents, indexes, constraints, transaction boundaries and concurrency tests.
+- The current data model spans member profiles and private profile data, role grants/admin records, categories and taxonomy, courses/modules/lessons and learner progress, quizzes/questions/protected answer keys, reviews/moderation/invitations, registrations, attempts/answers/results/leaderboards, FairPlay reports/cases, progression ledgers, reward funding/claims/payouts/refunds/reconciliation, notifications, audit records and learning media metadata. The complete authoritative inventory must be reconciled against `firebase-blueprint.json`, Firestore rules/indexes and every backend route before schema approval.
+
+- The current `firebase-blueprint.json` defines 32 entity schemas and a Firestore path map, but it is not a complete inventory of all collections used by the current backend. A source check of the learning, practice, reward, attempt, registration and master-question paths found additional live collection names including `learn_assets`, `learn_asset_uploads`, `learn_courses`, `learn_lessons`, `learn_practice_sessions`, `learn_practice_mistakes`, `question_taxonomy`, `master_questions`, `master_question_fingerprints`, `master_question_fingerprint_meta`, `reward_funding_idempotency`, `reward_funding`, `reward_disputes`, `reward_payouts`, `reward_refunds`, `reward_challenge_claims`, `reward_payout_private`, and nested/versioned collections such as `versions`, `answer_keys`, `decisions`, `candidates`, `attempts`, and `questions`. Some may be subcollections or feature-specific stores; their exact paths and schemas must be normalized before migration. Treat blueprint-vs-runtime schema drift as a blocking data-inventory task, not as permission to infer missing fields.
+- The backend has reusable pure domain modules and Firestore persistence stores, but direct Firestore access remains in several routes. Tested Firestore/PostgreSQL repository-service boundaries now cover learning progress, progression award processing and attempt-answer submission. Attempt start/finalization/scoring, quiz authoring/governance, manual progression adjustments/reversals, registrations and reward/financial workflows remain Firestore-coupled. Extend the same pattern incrementally; do not mechanically replace Firestore calls with SQL calls.
+- Firebase Authentication can remain a candidate identity provider while PostgreSQL becomes the application database: the API can continue verifying Firebase ID tokens and use the stable Firebase UID as an external identity key. This is a candidate, not a final decision; role claims, account deletion, suspension, token revocation and user lifecycle must be assessed before approval.
+- Learning media already has an R2-oriented storage abstraction in the backend. File/object storage should remain outside the application VPS; verify current bucket configuration, signed URL behavior, object lifecycle and backup/restore separately.
+- Pure domain modules provide a useful migration seam. Preserve business rules and API contracts while replacing storage adapters; do not rewrite domain logic merely to change persistence technology.
+
+**Migration risks that must be designed, not guessed:**
+
+1. Data mapping and referential integrity across Firestore collections/subcollections, including stable IDs and historical records.
+2. Atomicity and idempotency for quiz lifecycle, answer submission, attempt finalization, result publication, progression ledgers and reward-finance workflows.
+3. Query behavior for discovery filters, role-scoped workspaces, cursor pagination, dashboards, reporting and collection-group access.
+4. Authorization parity: Firestore rules currently default-deny browser access to sensitive records; the replacement must preserve server-side authorization and private-data boundaries rather than relying on frontend checks.
+5. Time and ordering semantics, including server timestamps, document-ID tie-breakers and stable cursor pagination.
+6. Cutover and rollback: repeatable export/import, row/document reconciliation, dual-read or freeze-window strategy, backup snapshots and a tested return path. Do not run dual writes until consistency and idempotency are formally designed.
+7. Cost and operations: VPS sizing, object storage, managed/off-host backups, monitoring, alerting, patching, TLS, firewall, secrets, restore capacity and expected traffic all belong in total cost—not only monthly server price.
+
+**Migration artifacts:** [`docs/POSTGRESQL_MIGRATION_DATA_DICTIONARY.md`](./POSTGRESQL_MIGRATION_DATA_DICTIONARY.md) records the source-derived collection, route, rules and index inventory, including schema drift. [`docs/POSTGRESQL_RELATIONAL_MODEL.md`](./POSTGRESQL_RELATIONAL_MODEL.md) records the proposed relational table catalogue, keys, constraints and transaction boundaries. Initial Firestore/PostgreSQL repository adapters now exist for learning progress, progression award processing and attempt-answer submission, with real PostgreSQL integration tests. Attempt start/finalization, quiz governance and financial workflows still require repository extraction. These artifacts do not constitute a live production census or approval to migrate. The [PostgreSQL cutover runbook](./POSTGRESQL_CUTOVER_RUNBOOK.md) defines the future maintenance-window, backup, reconciliation and rollback gates.
+
+**Recommended engineering sequence (no production mutation):**
+
+- First produce a complete collection-to-relational data dictionary and route/query inventory, including read/write/transaction patterns and sensitivity classification.
+- Then define PostgreSQL entities, keys, foreign keys, uniqueness constraints, indexes, JSONB boundaries (only where justified), deletion/retention behavior and transaction boundaries. Validate with representative query plans and workload assumptions.
+- Introduce repository interfaces incrementally around existing Firestore implementations, beginning with high-value bounded domains; add contract tests that both Firestore and future PostgreSQL adapters must satisfy.
+- Select and validate a PostgreSQL driver/query layer only after schema and transaction needs are understood. Keep the modular-monolith deployment model unless measured requirements justify service separation.
+- Build an offline, repeatable migration tool with dry-run, counts, checksums, referential-integrity checks, retry/resume and redacted reporting. Test against synthetic/emulator exports first.
+- Keep Firebase Auth as the leading option to evaluate for continuity, not an irreversible decision. Do not migrate authentication and data storage simultaneously without a demonstrated need.
+
+**No migration has been executed.** No PostgreSQL schema, VPS, domain, production data export, dual-write path or cutover has been approved by this audit.
+
+### 2. Firestore rules, indexes, deployment and rollback
+
+- `firestore.rules` and `firestore.indexes.json` are version-controlled.
+- The owner previously confirmed a production index deployment on 14 December 2026. That is not yet a fresh comparison of production index state with the current `main` definitions.
+- Cursor-pagination work added document-ID ordering and was designed not to require new composite indexes.
+- The latest Firestore rules deployment revision, deployed rules hash, index build states, TTL policies, rollback procedure and operator permissions remain to be captured.
+
+**Read-only actions:** inspect production composite indexes and database location; compare with the repository definitions; inspect recent Firebase/GCP deployment history and current rules release metadata. Do not deploy rules or indexes as part of inspection.
+
+### 3. Backup and isolated restore
+
+- `ops/backup` declares a daily Firestore backup with 14-day retention.
+- The Terraform module is explicitly **not applied**; creating scheduled backups incurs billing/storage/restore costs.
+- `scripts/inspect-production-ops.sh` is a read-only inspection of schedules, READY backups, uptime checks, alert policies and notification channels. It verifies the active gcloud project and does not switch it.
+- `scripts/recovery-drill.sh` is an emulator-only export/import test. It is not production backup/restore evidence.
+- No production schedule, READY backup, isolated restore, restored-data validation or measured RPO/RTO is currently evidenced.
+
+**Gate:** first obtain explicit billing/cost approval; then identify a READY backup and restore it to a unique non-default database, isolated from production traffic. Verify rules, IAM, indexes and TTL separately; validate core record relationships; test Firebase Auth recovery independently. Never restore over `(default)`.
+
+### 4. Health checks, monitoring and alert delivery
+
+- The API exposes `/health/live` (process liveness) and `/health/ready` (read-only Firestore dependency probe).
+- `.github/workflows/production-health.yml` checks the public homepage, API liveness and readiness every five minutes and can be manually dispatched.
+- `ops/monitoring` declares 60-second homepage and readiness uptime checks plus alert policies. The Terraform requires at least one supplied notification-channel ID.
+- The production acceptance record says no Terraform apply, Cloud Monitoring uptime-check creation, notification-channel test, budget alert or on-call assignment has been evidenced.
+
+**Gate:** verify GitHub monitor history and Cloud Monitoring resources; establish an operator-owned notification channel; review the plan/cost; apply only after explicit approval; send a test notification and record receipt; configure backup-failure and budget alerts; assign primary/secondary responders.
+
+### 5. Scheduler identity, incident and support operations
+
+- Reward Challenge expiry processing is currently described as administrator-triggered; scheduled processing and exception monitoring are not deployed.
+- Any scheduler must use a dedicated workload identity, least-privilege invocation, authenticated endpoint/task, bounded batches, idempotency and visible failure alerts. Do not expose an unauthenticated cron endpoint or grant broad administrator credentials to a scheduler.
+- Named primary/backup responders, severity definitions, provider escalation contacts, incident communication, support intake, data-breach triage and recovery runbooks remain unassigned or unverified in the production acceptance record.
+
+**Gate:** decide which scheduled work is required for the free-entry pilot; document owner and cadence; provision nothing until identity and cost are approved; rehearse failure/retry and escalation without mutating financial records.
+
+### 6. Legal, privacy and participant safeguards
+
+- `docs/PRODUCTION_ACCEPTANCE_AND_LEGAL_REVIEW.md` is an engineering checklist, not legal advice or approval.
+- Counsel must assess the actual legal entity, Nigerian Data Protection Act/GAID applicability, data-controller/processor obligations, cross-border processing (Firestore is documented in `europe-west3`), notices, lawful bases, retention, data-subject rights, breach response, vendor DPAs and transfer safeguards.
+- Until counsel approves an age/consent model and product safeguards, the proposed pilot must be adults-only; a checkbox is not sufficient age verification.
+- FairPlay must remain advisory with reasoned human review. The currently documented participant explanation is not a separate post-disqualification appeal process; do not claim that it is.
+- Terms, competition rules, privacy notice, retention schedule, complaint/support contacts, copyright/licensing and incident/breach templates require review and approval.
+
+**Gate:** obtain dated written sign-off from qualified Nigerian privacy/legal counsel and the business owner. Engineering cannot self-certify legal compliance.
+
+### 7. Controlled free-entry pilot rehearsal
+
+- Rehearse with four separate accounts and distinct roles: creator, reviewer/moderator and participants, covering publication approval, free registration, start/answer/reconnect/timeout, FairPlay explanation and human decision, tie resolution, official result publication and refresh/idempotency.
+- Keep entry fees, payment collection, reward funding, payouts and refunds disabled. Reward Challenge production activation remains separately NO-GO.
+- Record sanitized evidence, UTC timestamps, operator, reviewer, discrepancies, rollback/stop criteria and participant-support path. Never retain credentials or personal data in CI artifacts.
+
+## Phase 12 execution order
+
+1. **Source/runbook correctness and migration audit:** align documentation with confirmed AI Studio test topology; complete Firestore/Auth/storage dependency and data-access inventory; define the future PostgreSQL migration seam without changing production data.
+2. **Read-only runtime evidence:** inspect the AI Studio server runtime, secret binding, Firebase project/database, domains/Auth authorized domains and same-origin API behavior. Use Cloud Run inventory only if the owner later selects and approves option B.
+3. **Safe runtime acceptance:** repeat root/liveness/readiness and authenticated profile smoke checks with a fresh short-lived token held locally; witness real sign-in and session invalidation.
+4. **Dedicated infrastructure design:** produce a costed VPS/domain/TLS/object-storage/backup/monitoring plan and PostgreSQL schema/migration proposal; no provisioning or migration without owner approval.
+5. **Backup/restore approval and rehearsal:** do not proceed to billable schedule creation or restore until explicit cost approval.
+6. **Monitoring, scheduler, legal and operational sign-off:** approve costs/recipients/identity; prove alert delivery and safe retry; obtain counsel/business/operations approvals and define adult-only eligibility, support and incident arrangements.
+7. **Free-entry pilot rehearsal:** run the witnessed lifecycle and record a formal GO/NO-GO review. No payment or live-money activation is included.
+
+## Initial gate register
+
+| Gate | Initial status | Evidence needed to close |
+|---|---|---|
+| Production topology / identity / CORS | PARTIAL — owner confirmed AI Studio same-origin as the interim test runtime; live server identity, secret binding, exact host and smoke evidence remain unverified | AI Studio runtime/secret inspection, Firebase identity and domain/Auth/CORS acceptance evidence |
+| Dedicated infrastructure / PostgreSQL migration | PARTIAL — static source inventory, relational model, four SQL migrations, three Firestore/PostgreSQL adapter slices, real PostgreSQL CI tests and guarded staging/backup/restore tooling are committed; live census, remaining domain adapters and real restore rehearsal are outstanding | Owner-approved live Firestore census; completed domain repository coverage; costed VPS/domain plan; encrypted backup/restore rehearsal; signed reconciliation and rollback evidence |
+| Rules / indexes / rollback | PARTIAL — source definitions exist; prior index deployment was owner-confirmed | Production-vs-repository comparison, deployed rules/index state and rollback record |
+| Managed backup / restore | BLOCKED — module not applied; billing approval absent | Approved schedule, READY backup, isolated restore and validation/RPO/RTO report |
+| Monitoring / alert delivery | BLOCKED — Terraform prepared, no apply or receipt evidence | Approved plan, deployed checks/policies, operator-owned channel and received test alert |
+| Scheduler / incident / support | OPEN — expiry remains admin-triggered; ownership not assigned | Approved scheduler identity/runbook, named responders and rehearsed escalation |
+| Legal / privacy / safeguards | BLOCKED — checklist only; no counsel sign-off | Written counsel/business approvals and final participant-facing policies |
+| Free-entry pilot rehearsal | NOT RUN | Four-account witnessed rehearsal and signed decision record |
+
+## Safety and approval boundaries
+
+- No billing enablement, paid service activation, Terraform apply, backup schedule creation, managed restore, production deployment, IAM change, rules/index deployment, scheduler creation, or production data mutation without the required explicit owner approval.
+- Never request or store service-account private keys, ID tokens, passwords, reset links, verification codes or provider secrets in chat, commits or CI logs.
+- Keep production Reward Challenges and all live-money paths disabled. A free-entry pilot does not imply authorization for financial features.
+- Any failed or unproven mandatory gate keeps the external pilot at **NO-GO**.
+
+## Operator inventory evidence — 16 December 2026
+
+The owner executed `npm run ops:inspect-runtime` from an authenticated operator workstation against the explicitly targeted `quizare-prod` project. Sanitized findings:
+
+- Project access succeeded; project ID `quizare-prod`, project number `162299343645`, lifecycle `ACTIVE`.
+- Billing inspection succeeded and returned `billingEnabled: false` with an empty billing account name.
+- The Cloud Run inspection then failed with `SERVICE_DISABLED`: the Cloud Run Admin API (`run.googleapis.com`) has not been used in this project or is disabled.
+- The corrected script did not offer an interactive enablement prompt and did not enable the API. It stopped at the unavailable Cloud Run API as designed.
+- The operator's active gcloud project remained `conv-studio-prod-26`; the inspection explicitly targeted `quizare-prod` without changing global configuration.
+
+**Interpretation:** The owner subsequently confirmed option A (AI Studio full-stack/same-origin) as the current interim test runtime. Cloud Run option B remains disabled and deferred; this does not prove the live AI Studio runtime identity, server-only Firebase Admin secret binding or current deployed revision. Do not enable Cloud Run or attach billing as an inspection workaround. Inspect the AI Studio runtime in its operator console. Any future Cloud Run selection, API enablement or billing requires separate explicit owner approval.
+
+## Runtime inventory tooling added
+
+The repository now includes `scripts/inspect-production-runtime.sh`, exposed as `npm run ops:inspect-runtime` and syntax-checked by the CI workflow.
+
+The script is deliberately read-only and applies to **runtime option B (standalone Cloud Run) only**. All gcloud prompts are disabled for the duration of the script; disabled APIs cause a safe failure instead of an enablement prompt. It is not an AI Studio runtime inspector; a missing Cloud Run service does not disprove option A. The owner has confirmed AI Studio as the current test runtime. Cloud Run inventory is relevant only if option B is later selected and separately approved. It:
+- Reports the active gcloud project without changing it; every resource command explicitly targets `quizare-prod` (or the explicitly configured `QUIZARE_GCP_PROJECT_ID`).
+- Reports the active gcloud identity, project lifecycle and billing linkage.
+- Inspects the Cloud Run service URL, ready revision, conditions, resource envelope and runtime service account without printing environment-variable values.
+- Lists Cloud Run revisions and reports only environment-variable names and Secret Manager reference names/versions.
+- Inspects project-level role bindings granted to the runtime service account (not inherited organization/folder or every resource-level grant), Firestore database identity/location, composite indexes and Cloud Run domain mappings.
+- Lists Firebase Hosting site IDs when the Firebase CLI is installed.
+- Disables interactive gcloud prompts and uses quiet mode so an unavailable API cannot trigger an enablement prompt. An unavailable API is reported as an inspection failure; the script does not enable APIs/billing, alter IAM, expose secret values, or mutate production data.
+
+Run it from an authenticated operator workstation:
+
+```bash
+npm run ops:inspect-runtime
+```
+
+Then run the existing backup/monitoring inventory separately:
+
+```bash
+npm run ops:inspect-production
+```
+
+Capture the sanitized output with the UTC timestamp, operator identity and reviewed project ID. Review before sharing; remove personal email addresses if the evidence is being circulated beyond the operational owners. Do not paste tokens, credentials, private keys or secret values.
+
+**Evidence boundary:** the new script has been added to source control and CI shell-syntax validation. It has not been executed against `quizare-prod` in this environment because no authenticated Google Cloud CLI session is available here. Its output is required only if option B is selected; option A requires a separate AI Studio runtime inspection. The AI Studio topology is owner-confirmed, but its platform-level runtime identity and secret binding are not yet evidenced here. The command reports Hosting site IDs, not proof of custom-domain ownership, DNS or TLS; verify those separately in Firebase Hosting and the authoritative DNS provider.
+

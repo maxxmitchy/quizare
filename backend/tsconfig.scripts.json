@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true
+  },
+  "include": [
+    "src/**/*.ts",
+    "scripts/firestore-migration-staging.ts",
+    "scripts/firestore-migration-staging.test.ts",
+    "scripts/postgres-staging-ops.ts",
+    "scripts/postgres-migrate.ts",
+    "scripts/validate-result-publication-slice.cjs"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ]
+}
