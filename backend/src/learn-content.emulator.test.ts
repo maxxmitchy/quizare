@@ -78,7 +78,7 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   assert.equal(publishedDestination.status, 200);
 
   const sourceResponse = await request(app).post("/v1/admin/learn/lessons").set(headers(owner)).send({
-    title: "Standalone source " + suffix, summary: "This lesson is not assigned to a course.", objective: "Use a cross-content link.",
+    title: "Linked source " + suffix, summary: "This lesson is linked from a published course.", objective: "Use a cross-content link.",
     estimatedMinutes: 6, slides: [
       { heading: "Source slide", body: "Open another learning resource from here.", takeaways: [], images: [], links: [{ label: "Jump to destination", targetType: "slide", lessonId: destinationId, slideId: publishedDestination.body.lesson.slides[0].id }] },
       { heading: "Second source slide", body: "A second slide used to verify revision-safe progress.", takeaways: [], images: [], links: [] },
@@ -101,6 +101,17 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   courseIds.push(courseId);
   const publishedCourse = await request(app).post("/v1/admin/learn/courses/" + courseId + "/publish").set(headers(owner)).send({ expectedVersion: 1 });
   assert.equal(publishedCourse.status, 200);
+
+  const standaloneResponse = await request(app).post("/v1/admin/learn/lessons").set(headers(owner)).send({
+    title: "True standalone lesson " + suffix, summary: "This lesson is not assigned to a course.", objective: "Verify standalone catalog inclusion.",
+    estimatedMinutes: 4, slides: [{ heading: "Standalone slide", body: "Independent learning content.", takeaways: [], images: [], links: [] }],
+    exercise: { prompt: "Summarize the lesson.", deliverable: "A short summary." },
+  });
+  assert.equal(standaloneResponse.status, 201);
+  const standaloneId = standaloneResponse.body.lesson.id as string;
+  lessonIds.push(standaloneId);
+  const publishedStandalone = await request(app).post("/v1/admin/learn/lessons/" + standaloneId + "/publish").set(headers(owner)).send({ expectedVersion: 1 });
+  assert.equal(publishedStandalone.status, 200);
 
   const firstLessonPage = await request(app).get("/v1/admin/learn/content?kind=lessons&limit=1").set(headers(owner));
   assert.equal(firstLessonPage.status, 200);
@@ -152,13 +163,15 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
     id: learner.uid + "_" + destinationId, uid: "mismatched-owner", lessonId: destinationId,
     status: "completed", startedAtMs: 1, completedAtMs: 2, currentSlideIndex: 1,
   });
-  const catalog = await request(app).get("/v1/learn/catalog?courseIds=" + encodeURIComponent(courseId) + "&lessonIds=" + encodeURIComponent(sourceId)).set(headers(learner));
+  const catalog = await request(app).get("/v1/learn/catalog?courseIds=" + encodeURIComponent(courseId) + "&lessonIds=" + encodeURIComponent([sourceId, standaloneId].join(","))).set(headers(learner));
   assert.equal(catalog.status, 200);
   const safeCourse = catalog.body.courses.find((item: { id: string }) => item.id === courseId);
   assert.equal(safeCourse.progress.completedLessons, 0);
   assert.ok(catalog.body.courses.some((item: { id: string }) => item.id === courseId));
-  assert.ok(catalog.body.lessons.some((item: { id: string }) => item.id === sourceId));
-  assert.ok(catalog.body.standaloneLessons.some((item: { id: string }) => item.id === sourceId));
+  assert.ok(catalog.body.lessons.some((item: { id: string }) => item.id === sourceId), "course-linked published lessons must appear in the top-level catalog lesson collection");
+  assert.ok(catalog.body.lessons.some((item: { id: string }) => item.id === standaloneId), "published standalone lessons must appear in the top-level catalog lesson collection");
+  assert.ok(catalog.body.standaloneLessons.some((item: { id: string }) => item.id === standaloneId), "genuinely unlinked published lessons must appear in standaloneLessons");
+  assert.equal(catalog.body.standaloneLessons.some((item: { id: string }) => item.id === sourceId), false, "a course-linked lesson must not be classified as standalone");
 
   const sourceLesson = await request(app).get("/v1/learn/lessons/" + sourceId).set(headers(learner));
   assert.equal(sourceLesson.status, 200);
