@@ -58,17 +58,19 @@ test("PostgreSQL registration enforces lifecycle checks and atomically records c
     assert.equal(audit.rows.length, 1);
     assert.equal(audit.rows[0]?.action, "REGISTRATION_CONFIRMED");
 
+    await pool.query("INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,'Host',false)", [creatorId]);
     await assert.rejects(() => service.register({ quizId, userId: creatorId, userName: "Host", nowMs }),
-      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "PROFILE_REQUIRED"));
+      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "HOST_CANNOT_REGISTER"));
     await pool.query("UPDATE quizzes SET entry_fee_minor=2500 WHERE id=$1", [quizId]);
+    await pool.query("INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,$2,false)", [`paid-${suffix}`,userName]);
     await assert.rejects(() => service.register({ quizId, userId: `paid-${suffix}`, userName, nowMs }),
-      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "PROFILE_REQUIRED"));
+      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "PAID_REGISTRATION_UNAVAILABLE"));
 
     await pool.query("UPDATE quizzes SET entry_fee_minor=0,visibility='PRIVATE' WHERE id=$1", [quizId]);
     await pool.query("INSERT INTO quiz_invitations (quiz_id,invite_code) VALUES ($1,'SECRET')", [quizId]);
-    await assert.rejects(() => service.register({ quizId, userId: `private-${suffix}`, userName, nowMs }),
-      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "PROFILE_REQUIRED"));
     await pool.query("INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,$2,false)", [`private-${suffix}`,userName]);
+    await assert.rejects(() => service.register({ quizId, userId: `private-${suffix}`, userName, inviteCode:"wrong", nowMs }),
+      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "INVITATION_INVALID"));
     const privateRegistration=await service.register({quizId,userId:`private-${suffix}`,userName,inviteCode:"secret",nowMs});
     assert.equal(privateRegistration.registration.paymentStatus,"FREE_CONFIRMED");
 
@@ -80,7 +82,7 @@ test("PostgreSQL registration enforces lifecycle checks and atomically records c
     await pool.query("DELETE FROM audit_logs WHERE target_id=$1", [quizId]);
     await pool.query("DELETE FROM quiz_registrations WHERE quiz_id=$1", [quizId]);
     await pool.query("DELETE FROM quiz_invitations WHERE quiz_id=$1", [quizId]);
-    await pool.query("DELETE FROM users WHERE firebase_uid = ANY($1::text[])", [[userId, `private-${suffix}`, `closed-${suffix}`]]);
+    await pool.query("DELETE FROM users WHERE firebase_uid = ANY($1::text[])", [[userId, creatorId, `paid-${suffix}`, `private-${suffix}`, `closed-${suffix}`]]);
     await pool.query("DELETE FROM quizzes WHERE id=$1", [quizId]);
     await pool.end();
   }
