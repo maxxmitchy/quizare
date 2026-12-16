@@ -19,6 +19,9 @@ export class QuizRegistrationService {
     const quizId = command.quizId.trim();
     const userId = command.userId.trim();
     const userName = command.userName.trim().slice(0, 120);
+    if (command.emailVerified !== true) {
+      throw new QuizRegistrationServiceError("Verify your email before registering for a competition.", "EMAIL_VERIFICATION_REQUIRED", 403);
+    }
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(quizId) || !/^[A-Za-z0-9_-]{1,128}$/.test(userId) || !userName) {
       throw new QuizRegistrationServiceError("A valid competition and authenticated member are required.", "INVALID_REGISTRATION", 400);
     }
