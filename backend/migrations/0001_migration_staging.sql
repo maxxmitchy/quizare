@@ -1,3 +1,9 @@
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version text PRIMARY KEY,
+  checksum char(64) NOT NULL,
+  applied_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Migration staging is intentionally separate from application tables.
 -- It preserves Firestore paths and source payloads for reconciliation before
 -- any domain-specific relational import is approved.
