@@ -15,16 +15,15 @@ Phase 12 is complete only when the seven gates below have dated evidence, the ev
 **Known from repository configuration/runbooks**
 - Intended Google Cloud project: `quizare-prod` (project number `162299343645`).
 - Intended Firestore database: `(default)`, region `europe-west3`.
-- Intended API: Cloud Run service `quizare-api`, region `europe-west3`, port `8080`; container is `backend/Dockerfile`.
-- Intended runtime envelope in the deployment runbook: 512 MiB, 1 CPU, scale-to-zero, maximum three instances, 60-second request timeout.
-- Backend production configuration rejects the wrong Firebase project/database and requires explicit trusted CORS origins.
+- **Production runtime choice is not yet confirmed.** `PRODUCTION_RUNTIME_VERIFICATION.md` documents AI Studio full-stack/same-origin as option A and standalone Cloud Run as option B. The repository's `.env.example` leaves `VITE_QUIZARE_API_URL` empty by default for same-origin API requests. Cloud Run service `quizare-api` in `europe-west3` is a prepared alternative, not evidence of the deployed runtime; its deployment runbook says billing is not authorized. The 512 MiB / 1 CPU / scale-to-zero / max-three / 60-second envelope applies only to that Cloud Run option.
+- Backend production configuration enforces the `quizare-prod` project/database and requires either explicit trusted CORS origins or the deliberate same-origin mode.
 - The production acceptance record names `https://quizare.ai.studio` as the origin exercised. The Cloud Run example previously named `https://quizare-prod.web.app`. These must be reconciled against the actual deployed frontend and hosting configuration before deployment.
 - Firebase Admin uses ADC only when `FIREBASE_USE_ADC=true` in production (or a project-matched service-account secret is supplied). The deployment command omitted the explicit ADC flag; this was corrected in `CLOUD_RUN_DEPLOYMENT.md`. No service-account private key should be placed in the image, repository, browser build or chat.
 
 **Not yet evidenced**
-- Whether the intended Cloud Run service is deployed and serving the current revision.
+- Which runtime option (A or B) the owner has selected, and whether the live frontend/API topology matches it.
 - Actual frontend hosting provider, custom-domain mapping, API base URL and complete allowed-origin list.
-- Effective Cloud Run service account, IAM bindings, secret references, revision environment and ingress/invoker settings.
+- For option B only: whether Cloud Run is deployed and serving the current revision, plus its effective service account, IAM bindings, secret references, revision environment and ingress/invoker settings. For option A: the actual AI Studio server runtime identity, server-only Firebase Admin secret binding and same-origin mode must be inspected in that platform.
 - Billing status. The deployment runbook explicitly says billing is not authorized/enabled and deployment is blocked pending owner approval.
 - Current live root/liveness/readiness and authenticated API checks for this release candidate. The production acceptance record contains prior owner-reported root 200, liveness 200, readiness 200, authenticated profile 200 and CORS preflight 204; these are historical evidence and must be repeated against the current revision.
 
@@ -85,7 +84,7 @@ Phase 12 is complete only when the seven gates below have dated evidence, the ev
 ## Phase 12 execution order
 
 1. **Source/runbook correctness:** keep deployment instructions aligned with production initialization requirements; validate Terraform formatting/plan without applying.
-2. **Read-only production inventory:** capture project, billing, Cloud Run, runtime identity/IAM, Firebase database/location, hosting domains/CORS, indexes/rules metadata, backups and monitoring.
+2. **Read-only production inventory:** capture the owner-selected runtime option (A/B), project, billing, actual host/runtime identity, Firebase database/location, hosting domains/CORS, indexes/rules metadata, backups and monitoring. Use Cloud Run inventory only for option B.
 3. **Safe runtime acceptance:** repeat root/liveness/readiness/CORS and authenticated profile smoke checks with a fresh short-lived token held locally; witness real sign-in and session invalidation.
 4. **Backup/restore approval and rehearsal:** do not proceed to billable schedule creation or restore until explicit cost approval.
 5. **Monitoring and scheduler:** review plans, approve costs/recipients/identity, deploy only with explicit approval, and prove alert delivery and safe retry.
@@ -96,7 +95,7 @@ Phase 12 is complete only when the seven gates below have dated evidence, the ev
 
 | Gate | Initial status | Evidence needed to close |
 |---|---|---|
-| Production topology / identity / CORS | PARTIAL — intended topology documented; live service identity and exact origins unverified | Read-only GCP/Firebase inventory, revision config, IAM and live smoke evidence |
+| Production topology / identity / CORS | BLOCKING DECISION — runtime option A (AI Studio same-origin) vs B (Cloud Run) not yet confirmed; live identity and exact origins unverified | Owner's written A/B selection, matching host/runtime identity inventory, domain/CORS and live smoke evidence |
 | Rules / indexes / rollback | PARTIAL — source definitions exist; prior index deployment was owner-confirmed | Production-vs-repository comparison, deployed rules/index state and rollback record |
 | Managed backup / restore | BLOCKED — module not applied; billing approval absent | Approved schedule, READY backup, isolated restore and validation/RPO/RTO report |
 | Monitoring / alert delivery | BLOCKED — Terraform prepared, no apply or receipt evidence | Approved plan, deployed checks/policies, operator-owned channel and received test alert |
@@ -115,7 +114,7 @@ Phase 12 is complete only when the seven gates below have dated evidence, the ev
 
 The repository now includes `scripts/inspect-production-runtime.sh`, exposed as `npm run ops:inspect-runtime` and syntax-checked by the CI workflow.
 
-The script is deliberately read-only and:
+The script is deliberately read-only and applies to **runtime option B (standalone Cloud Run) only**. It is not an AI Studio runtime inspector; a missing Cloud Run service does not disprove option A. The owner must select A or B in `PRODUCTION_RUNTIME_VERIFICATION.md` before using its output as release evidence. It:
 - Refuses to run unless the active gcloud project matches `quizare-prod` (or the explicitly configured `QUIZARE_GCP_PROJECT_ID`).
 - Reports the active gcloud identity, project lifecycle and billing linkage.
 - Inspects the Cloud Run service URL, ready revision, conditions, resource envelope and runtime service account without printing environment-variable values.
@@ -138,5 +137,5 @@ npm run ops:inspect-production
 
 Capture the sanitized output with the UTC timestamp, operator identity and reviewed project ID. Review before sharing; remove personal email addresses if the evidence is being circulated beyond the operational owners. Do not paste tokens, credentials, private keys or secret values.
 
-**Evidence boundary:** the new script has been added to source control and CI shell-syntax validation. It has not been executed against `quizare-prod` in this environment because no authenticated Google Cloud CLI session is available here. Its output is therefore still required to close the live topology/identity/index gate. The command reports Hosting site IDs, not proof of custom-domain ownership, DNS or TLS; verify those separately in Firebase Hosting and the authoritative DNS provider.
+**Evidence boundary:** the new script has been added to source control and CI shell-syntax validation. It has not been executed against `quizare-prod` in this environment because no authenticated Google Cloud CLI session is available here. Its output is required only if option B is selected; option A requires a separate AI Studio runtime inspection. Neither path is currently evidenced here. The command reports Hosting site IDs, not proof of custom-domain ownership, DNS or TLS; verify those separately in Firebase Hosting and the authoritative DNS provider.
 
