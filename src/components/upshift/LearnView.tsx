@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useQuizare } from "../../services/QuizareContext";
+import { PageBreadcrumb } from "../PageBreadcrumb";
 import {
   fetchLearningTaxonomy,
   type LearningTaxonomyNode,
@@ -816,11 +817,14 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
       {screen === "course" && (
         <div className="mx-auto max-w-[920px]">
-          <div className="mb-5 flex flex-wrap items-center gap-2">
+          <div className="mb-5 flex flex-wrap items-center gap-3">
+            <PageBreadcrumb
+              label="Learning library"
+              mobileLabel="Library"
+              onBack={() => { embeddedScrollPosition.current = window.scrollY; setScreen("library"); }}
+              trailing={courseResponse ? <span className="max-w-[min(52vw,420px)] truncate text-[10px] font-semibold text-[var(--quizare-brand-ink)] dark:text-white" aria-current="page">{courseResponse.course.title}</span> : undefined}
+            />
             {teleportStack.length > 0 && <button type="button" onClick={returnFromTeleport} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--quizare-accent-strong)]/40 bg-[var(--quizare-accent-ink)]/10 px-3 py-2 text-xs font-semibold text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]"><CornerUpLeft className="h-3.5 w-3.5"/>Return to previous slide</button>}
-            <button type="button" onClick={() => { embeddedScrollPosition.current = window.scrollY; setScreen("library"); }} className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 transition hover:text-[var(--quizare-brand-ink)] dark:text-neutral-400 dark:hover:text-white">
-              <ArrowLeft className="h-4 w-4" /> Learning library
-            </button>
           </div>
           {courseLoading || !courseResponse ? (
             <div className="flex min-h-56 items-center justify-center gap-2 text-sm text-neutral-500"><LoaderCircle className="h-4 w-4 animate-spin" /> Loading course overview…</div>
@@ -921,6 +925,13 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
       {screen === "results" && practiceSession && practiceMode === "MOCK" && (
         <section className="mx-auto max-w-[680px] rounded-2xl border border-neutral-200 bg-white p-5 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:p-8" aria-labelledby="mock-results-title">
+          <PageBreadcrumb
+            label="Learning library"
+            mobileLabel="Learn"
+            onBack={() => { setPracticeSession(null); setPracticeResult(null); setPracticeSelection([]); setScreen("library"); void refreshPracticeSummary(); }}
+            trailing={<span className="max-w-[48vw] truncate text-[10px] font-semibold text-[var(--quizare-brand-ink)] dark:text-white" aria-current="page">{practiceSession.topicName} · Results</span>}
+            className="mb-5"
+          />
           <div className="text-center">
             <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{practiceSession.status === "EXPIRED" ? "TIME EXPIRED" : "MOCK CHALLENGE COMPLETE"}</p>
             <h1 id="mock-results-title" className="mt-2 text-2xl font-bold tracking-tight text-[var(--quizare-brand-ink)] dark:text-white">{practiceSession.status === "EXPIRED" ? "Your time is up" : "Mock results"}</h1>
@@ -941,7 +952,15 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
       {screen === "practice" && practiceSession && activePracticeQuestion && (
         <section className="mx-auto max-w-[760px] rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:p-7" aria-label="Practice session">
-          <div className="flex items-center justify-between gap-3"><button type="button" onClick={() => { setPracticeSession(null); setScreen("library"); void refreshPracticeSummary(); }} className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-neutral-600 dark:text-neutral-300"><ArrowLeft className="h-4 w-4"/> Exit {practiceMode === "MOCK" ? "mock" : "practice"}</button><span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{practiceMode === "MOCK" ? "Mock challenge" : "Practice"} · {practiceIndex + 1}/{practiceSession.questionCount}</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <PageBreadcrumb
+              label="Learning library"
+              mobileLabel="Learn"
+              onBack={() => { setPracticeSession(null); setPracticeResult(null); setPracticeSelection([]); setScreen("library"); void refreshPracticeSummary(); }}
+              trailing={<span className="max-w-[42vw] truncate text-[10px] font-semibold text-[var(--quizare-brand-ink)] dark:text-white" aria-current="page">{practiceSession.topicName}</span>}
+            />
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{practiceMode === "MOCK" ? "Mock challenge" : "Practice"} · {practiceIndex + 1}/{practiceSession.questionCount}</span>
+          </div>
           {practiceMode === "MOCK" && <p role="timer" aria-live="off" className={"mt-3 text-right text-xs font-bold tabular-nums " + (mockSecondsRemaining <= 60 ? "text-rose-600 dark:text-rose-300" : "text-neutral-500 dark:text-neutral-400")}>Time remaining: {Math.floor(mockSecondsRemaining / 60)}:{String(mockSecondsRemaining % 60).padStart(2, "0")}</p>}
           <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="h-full rounded-full bg-[var(--quizare-accent-burnt)]" style={{ width: ((practiceIndex + 1) / practiceSession.questionCount * 100) + "%" }}/></div>
           <p className="mt-6 text-[10px] font-bold uppercase tracking-wider text-neutral-500">{activePracticeQuestion.difficulty.replaceAll("_", " ")} · {activePracticeQuestion.questionType.replaceAll("_", " ")}</p>
@@ -1001,14 +1020,17 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       {screen === "reader" && activeLesson && (
         <div className="fixed inset-0 z-40 overflow-y-auto bg-[var(--quizare-learn-canvas-soft)] px-4 pb-[calc(env(safe-area-inset-bottom)+112px)] pt-[calc(env(safe-area-inset-top)+16px)] dark:bg-[var(--quizare-learn-canvas-darkest)]">
         <div className="mx-auto max-w-[780px]">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <button type="button" onClick={() => {
-              const returnToLibrary = embedded && !activeCourseId;
-              setScreen(returnToLibrary ? "library" : "course");
-              if (!returnToLibrary) window.scrollTo({ top: 0, behavior: "instant" });
-            }} className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-[var(--quizare-brand-ink)] dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] dark:text-white">
-              <ArrowLeft className="h-3.5 w-3.5" /> {embedded && !activeCourseId ? "Back to challenge" : "Course overview"}
-            </button>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <PageBreadcrumb
+              label={embedded && !activeCourseId ? "Learning library" : courseResponse?.course.title ?? "Course overview"}
+              mobileLabel={embedded && !activeCourseId ? "Library" : "Course"}
+              onBack={() => {
+                const returnToLibrary = embedded && !activeCourseId;
+                setScreen(returnToLibrary ? "library" : "course");
+                if (!returnToLibrary) window.scrollTo({ top: 0, behavior: "instant" });
+              }}
+              trailing={<span className="max-w-[42vw] truncate text-[10px] font-semibold text-[var(--quizare-brand-ink)] dark:text-white" aria-current="page">{activeLesson.title}</span>}
+            />
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400">Lesson {activeLessonNumber} of {courseResponse?.course.progress.totalLessons}</span>
           </div>
 
