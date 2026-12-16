@@ -172,21 +172,24 @@ test("practice sessions reveal answers only after submission and never cross use
   await mistakeBatch.commit();
   const returnedMistakeIds: string[] = [];
   let mistakeCursor: string | null = null;
+  let firstMistakeCursor: string | null = null;
   let mistakePageCount = 0;
   do {
-    const mistakePage = await request(app).get("/v1/learn/practice/mistakes")
-      .query({ limit: 25, ...(mistakeCursor ? { cursor: mistakeCursor } : {}) }).set(auth(learner));
+    const mistakePage: { status: number; body: { mistakes: Array<{ id: string }>; nextCursor: string | null } } =
+      await request(app).get("/v1/learn/practice/mistakes")
+        .query({ limit: 25, ...(mistakeCursor ? { cursor: mistakeCursor } : {}) }).set(auth(learner));
     assert.equal(mistakePage.status, 200, JSON.stringify(mistakePage.body));
     assert.ok(mistakePage.body.mistakes.length <= 25);
-    returnedMistakeIds.push(...mistakePage.body.mistakes.map((item: { id: string }) => item.id));
+    returnedMistakeIds.push(...mistakePage.body.mistakes.map((item) => item.id));
     mistakeCursor = mistakePage.body.nextCursor;
-    assert.ok(mistakeCursor === null || typeof mistakeCursor === "string");
+    if (mistakePageCount === 0) firstMistakeCursor = mistakeCursor;
     mistakePageCount += 1;
   } while (mistakeCursor);
   assert.ok(mistakePageCount >= 3);
   assert.equal(returnedMistakeIds.length, 55);
   assert.equal(new Set(returnedMistakeIds).size, 55);
   assert.deepEqual(new Set(returnedMistakeIds), new Set(historicalMistakeIds));
+  assert.ok(firstMistakeCursor);
   assert.equal((await request(app).get("/v1/learn/practice/mistakes")
-    .query({ cursor: mistakePageOne.body.nextCursor }).set(auth(other))).status, 400);
+    .query({ cursor: firstMistakeCursor }).set(auth(other))).status, 400);
 });
