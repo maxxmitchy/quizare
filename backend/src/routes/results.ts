@@ -1479,8 +1479,7 @@ resultsRouter.get("/mine/verified", async (req, res, next) => {
       },
       async () => {
         const docs = await collectAllQueryPages(async (documentCursor: FirebaseFirestore.QueryDocumentSnapshot | null) => {
-          let query = adminDb.collection("quiz_results").where("userId", "==", uid)
-            .orderBy("completedAtMs", "desc").orderBy(FieldPath.documentId(), "desc").limit(500);
+          let query = adminDb.collection("quiz_results").where("userId", "==", uid).limit(500);
           if (documentCursor) query = query.startAfter(documentCursor);
           const snapshot = await query.get();
           return {
@@ -1490,6 +1489,7 @@ resultsRouter.get("/mine/verified", async (req, res, next) => {
         });
         const filtered = docs.map(mapUserResult)
           .filter((item) => item.finalized === true && item.completionStatus === "VERIFIED")
+          .sort((a, b) => b.completedAtMs - a.completedAtMs || b.attemptId.localeCompare(a.attemptId))
           .filter((item) => !cursor || item.completedAtMs < cursor.completedAtMs
             || (item.completedAtMs === cursor.completedAtMs && item.attemptId < cursor.attemptId));
         return filtered.slice(0, pageSize + 1);
