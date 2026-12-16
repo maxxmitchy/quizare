@@ -66,9 +66,11 @@ The first portable persistence slice is learning progress:
 - FirestoreLearningProgressRepository and FirestoreProgressionAwardRepository remain the current/default adapters.
 - PostgresLearningProgressRepository and PostgresProgressionAwardRepository use an injected pg Pool-compatible SQL interface.
 - migrations/0002_learning_progress.sql and migrations/0003_progression.sql define the first two relational slices.
-- Backend CI runs learning and progression adapter integration tests against a real PostgreSQL 16 service database. Unit contract tests also exercise learning SQL mapping through a deterministic fake.
+- Backend CI runs learning-progress, progression-award and attempt-answer adapter integration tests against a real PostgreSQL 16 service database. Unit contract tests also exercise learning SQL mapping through a deterministic fake.
 
-The initial migration staging ledger is in migrations/0001_migration_staging.sql. The guarded tool supports recursive inventory, local JSONL export, checksum validation and import into the PostgreSQL staging table only:
+The versioned schema migrations are migrations/0001_migration_staging.sql through migrations/0004_quiz_attempts.sql. Preview the migration plan with npm run db:migrate --; apply only to a database explicitly named for migration/staging/test using --apply --confirm-target=quizare-migration-staging and QUIZARE_MIGRATION_APPROVED=true. The runner records SHA-256 checksums and refuses changed applied migrations.
+
+The guarded Firestore tool supports recursive inventory, local JSONL export, checksum validation and import into the PostgreSQL staging table only:
 
 ```bash
 # Read-only collection/document inventory. Configure FIREBASE_PROJECT_ID and credentials first.
@@ -85,19 +87,19 @@ npm run migration:staging -- validate --input=./tmp/quizare-firestore.jsonl
 npm run migration:staging -- stage --input=./tmp/quizare-firestore.jsonl --apply --confirm-target=quizare-migration-staging
 ```
 
-Production Firestore export additionally requires explicit production-source flags and the approval environment variable. Do not set these during routine development. The tool imports only into migration_staging_documents; it never writes application tables, enables dual writes or changes Firestore authority. The first production data export/import remains unapproved.
+Production Firestore export additionally requires explicit production-source flags and the approval environment variable. Do not set these during routine development. Export, manifest and temporary SQL files are created with owner-only permissions; store them only on encrypted local storage and securely dispose of them after validation. The tool imports only into migration_staging_documents; it never writes application tables, enables dual writes or changes Firestore authority. The first production data export/import remains unapproved.
 
 After staging, use the separate PostgreSQL operations command for read-only reconciliation, staging-only rollback, custom-format backup verification and restore into a separately named restore-test database:
 
 ```bash
-npm run ops:postgres-staging -- reconcile --run-id=YOUR_EXPORT_RUN_ID
+npm run ops:postgres-staging -- reconcile --run-id=YOUR_EXPORT_RUN_ID --manifest=./tmp/quizare-firestore.jsonl.manifest.json
 npm run ops:postgres-staging -- backup --apply --confirm-target=quizare-backup-staging --output=./backups/quizare-staging.dump
 npm run ops:postgres-staging -- verify-backup --input=./backups/quizare-staging.dump
 npm run ops:postgres-staging -- restore-test --apply --confirm-target=quizare-restore-test --input=./backups/quizare-staging.dump
 npm run ops:postgres-staging -- rollback --apply --confirm-target=quizare-migration-staging --run-id=YOUR_EXPORT_RUN_ID
 ```
 
-The backup and restore commands require a non-production DATABASE_URL with a database name clearly marked staging/test/restore-test and explicit approval flags. None of these operations has been run against a real database in this work.
+The backup and restore commands require a non-production DATABASE_URL with a database name clearly marked staging/test/restore-test and explicit approval flags. The backup command creates a custom-format dump with owner-only local permissions but does not encrypt it; apply the approved encryption/key-management process before off-host storage. None of these operations has been run against a real database in this work.
 
 The initial relational design and remaining table catalogue are documented in [POSTGRESQL_RELATIONAL_MODEL.md](../docs/POSTGRESQL_RELATIONAL_MODEL.md). The source inventory and observed schema drift are documented in [POSTGRESQL_MIGRATION_DATA_DICTIONARY.md](../docs/POSTGRESQL_MIGRATION_DATA_DICTIONARY.md).
 
