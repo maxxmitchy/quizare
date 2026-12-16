@@ -80,6 +80,8 @@ export function buildRegistrationReconciliationReport(input: {
   firestoreQuizzes: ReconciliationQuiz[];
   postgresQuizzes: ReconciliationQuiz[];
   timestampToleranceMs?: number;
+  invalidFirestoreRegistrationCount?: number;
+  invalidPostgresRegistrationCount?: number;
   generatedAt?: string;
 }) {
   const tolerance = input.timestampToleranceMs ?? 5_000;
@@ -183,7 +185,10 @@ export function buildRegistrationReconciliationReport(input: {
     }
   }
 
-  const issueCount = missingInPostgres.length + missingInFirestore.length +
+  const invalidFirestoreRegistrationCount = input.invalidFirestoreRegistrationCount ?? 0;
+  const invalidPostgresRegistrationCount = input.invalidPostgresRegistrationCount ?? 0;
+  const issueCount = invalidFirestoreRegistrationCount + invalidPostgresRegistrationCount +
+    missingInPostgres.length + missingInFirestore.length +
     duplicateFirestorePairs.length + duplicatePostgresPairs.length +
     statusConflicts.length + transactionConflicts.length +
     timestampConflicts.length + counterDiscrepancies.length;
@@ -197,6 +202,8 @@ export function buildRegistrationReconciliationReport(input: {
     summary: {
       firestoreRegistrations: input.firestoreRegistrations.length,
       postgresRegistrations: input.postgresRegistrations.length,
+      invalidFirestoreRegistrationRecords: invalidFirestoreRegistrationCount,
+      invalidPostgresRegistrationRecords: invalidPostgresRegistrationCount,
       matchedPairs: [...firestoreGroups.keys()].filter((key) => postgresGroups.has(key)).length,
       missingInPostgres: missingInPostgres.length,
       missingInFirestore: missingInFirestore.length,
