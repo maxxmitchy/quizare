@@ -57,8 +57,9 @@ test("result publication service rejects duplicate attempt IDs and ranks", async
 
 test("result publication service refuses premature completion and oversized batches", async () => {
   const service = new ResultPublicationService(new RecordingRepository());
-  await assert.rejects(() => service.publishBatch(input({ expectedEntryCount: 3 })),
-    (error: unknown) => error instanceof ResultPublicationError && error.code === "FINALIZATION_COUNT_MISMATCH");
+  await assert.rejects(() => service.publishBatch(input({
+    expectedEntryCount: 3, participantCount: 3,
+  })), (error: unknown) => error instanceof ResultPublicationError && error.code === "FINALIZATION_COUNT_MISMATCH");
   await assert.rejects(() => service.publishBatch(input({
     entries: Array.from({ length: 201 }, (_, i) => standing(`attempt-${i}`, i + 1)),
     complete: false, expectedEntryCount: 201, participantCount: 201,
