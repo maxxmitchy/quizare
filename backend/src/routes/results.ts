@@ -1488,7 +1488,7 @@ resultsRouter.get("/mine/verified", async (req, res, next) => {
           };
         });
         const filtered = docs.map(mapUserResult)
-          .filter((item) => item.finalized === true && item.completionStatus === "VERIFIED")
+          .filter((item) => item.finalized === true && item.completionStatus === "VERIFIED" && Number.isFinite(item.completedAtMs))
           .sort((a, b) => b.completedAtMs - a.completedAtMs || b.attemptId.localeCompare(a.attemptId))
           .filter((item) => !cursor || item.completedAtMs < cursor.completedAtMs
             || (item.completedAtMs === cursor.completedAtMs && item.attemptId < cursor.attemptId));
