@@ -37,18 +37,39 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
       const job = jobResult.rows[0];
       if (!job) throw Object.assign(new Error("Result finalization job not found."), { code: "FINALIZATION_JOB_NOT_FOUND", status: 404 });
       if (job.status === "COMPLETE") {
+        const snapshotMatches =
+          Number(job.entry_count) === batch.expectedEntryCount &&
+          Number(job.participant_count) === batch.participantCount &&
+          Number(job.disqualified_count) === batch.disqualifiedCount &&
+          Number(job.prize_pool_minor) === batch.prizePoolMinor &&
+          job.currency.trim() === batch.currency &&
+          job.tie_breaker_rule === batch.tieBreakerRule &&
+          String(job.prepared_by ?? "") === batch.finalizedBy &&
+          Number(job.processed_count) === batch.processedCount &&
+          Number(job.processed_count) === Number(job.entry_count);
+        if (!snapshotMatches) {
+          throw Object.assign(new Error("The completed finalization snapshot does not match this retry."), { code: "FINALIZATION_SNAPSHOT_CHANGED", status: 409 });
+        }
         const existing = await connection.query(
-          "SELECT participant_count, prize_pool_minor FROM leaderboards WHERE quiz_id = $1",
+          "SELECT participant_count, disqualified_count, prize_pool_minor, currency, finalized_by FROM leaderboards WHERE quiz_id = $1",
           [batch.quizId],
         );
-        if (!existing.rows[0]) throw Object.assign(new Error("Completed job is missing its leaderboard."), { code: "FINALIZATION_LEDGER_INCONSISTENT", status: 409 });
+        const board = existing.rows[0];
+        if (!board) throw Object.assign(new Error("Completed job is missing its leaderboard."), { code: "FINALIZATION_LEDGER_INCONSISTENT", status: 409 });
+        if (Number(board.participant_count) !== batch.participantCount ||
+            Number(board.disqualified_count) !== batch.disqualifiedCount ||
+            Number(board.prize_pool_minor) !== batch.prizePoolMinor ||
+            String(board.currency).trim() !== batch.currency ||
+            board.finalized_by !== batch.finalizedBy) {
+          throw Object.assign(new Error("The completed leaderboard does not match its finalization job."), { code: "FINALIZATION_LEDGER_INCONSISTENT", status: 409 });
+        }
         await connection.query("COMMIT");
         return {
           complete: true,
           alreadyComplete: true,
           processedCount: Number(job.processed_count),
-          participantCount: Number(existing.rows[0].participant_count),
-          prizePoolMinor: Number(existing.rows[0].prize_pool_minor),
+          participantCount: Number(board.participant_count),
+          prizePoolMinor: Number(board.prize_pool_minor),
         };
       }
       if (job.status !== "READY" && job.status !== "PROCESSING") {
