@@ -38,3 +38,16 @@ CREATE INDEX IF NOT EXISTS result_governance_events_quiz_created_idx
   ON result_governance_events (quiz_id, created_at, id);
 CREATE INDEX IF NOT EXISTS result_governance_events_attempt_created_idx
   ON result_governance_events (attempt_id, created_at, id);
+
+-- Governance history is append-only. Corrections are represented by a later event.
+CREATE OR REPLACE FUNCTION prevent_result_governance_event_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'result_governance_events is append-only; record a compensating event instead';
+END;
+$$;
+
+DROP TRIGGER IF EXISTS result_governance_events_no_update ON result_governance_events;
+CREATE TRIGGER result_governance_events_no_update
+  BEFORE UPDATE OR DELETE ON result_governance_events
+  FOR EACH ROW EXECUTE FUNCTION prevent_result_governance_event_mutation();
