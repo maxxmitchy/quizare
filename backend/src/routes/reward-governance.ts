@@ -1,4 +1,4 @@
-import { Router, type Request } from "express";
+import { Router, type Request, type Response } from "express";
 import { FieldPath } from "firebase-admin/firestore";
 import { adminDb } from "../firebase.js";
 import { requireAuth } from "../middleware/require-auth.js";
@@ -13,6 +13,8 @@ const disputeService = new ResultDisputeService(new FirestoreResultDisputeReposi
 rewardGovernanceRouter.use(["/admin", "/quizzes"], requireAuth, requireVerifiedEmail);
 
 const clean = (value: unknown, max = 180) => typeof value === "string" ? value.trim().slice(0, max) : "";
+const fail = (res: Response, status: number, code: string, message: string) =>
+  res.status(status).json({ error: { code, message } });
 const isAdmin = (req: Request) => {
   const user = req.firebaseUser;
   const roles = Array.isArray(user?.roles) ? user.roles : [];
