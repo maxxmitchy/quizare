@@ -58,6 +58,8 @@ The reconciliation command accepts `QUIZARE_TEST_DATABASE_URL` as a fallback tar
 
 For a meaningful report, the local PostgreSQL `quizzes` and `quiz_registrations` tables must already contain the corresponding imported registration snapshot. An empty local database is not a valid comparison target: it will correctly report the source registrations as missing from PostgreSQL.
 
+**Important current limitation:** the existing `migration:staging stage` command imports generic documents into `migration_staging_documents`; it does not normalize registrations into `quiz_registrations` or quiz counters into `quizzes`. Do not treat that generic staging import as a completed registration migration, and do not run the registration parity report against an empty application schema expecting a clean result. A separately reviewed domain import is needed before this comparison can establish parity.
+
 The reconciliation script reads Firestore and PostgreSQL in read-only transactions/queries and writes only the local report file. It never writes to Firestore. When the source is `quizare-prod`, its existing two-layer approval remains mandatory:
 
 - `QUIZARE_ALLOW_PRODUCTION_FIREBASE=true` permits local Firebase Admin initialization against the production project.
