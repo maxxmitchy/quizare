@@ -117,7 +117,7 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
         const byId = new Map(results.rows.map((row) => [row.id, row]));
         for (const entry of batch.entries) {
           const row = byId.get(entry.attemptId);
-          if (!row || row.user_id !== entry.userId || row.completion_status !== "VERIFIED" ||
+          if (!row || row.user_id !== entry.user_id || row.completion_status !== "VERIFIED" ||
               (row.finalized && row.finalization_job_id !== batch.quizId)) {
             throw Object.assign(new Error("A result changed after moderation or was finalized by another job."), { code: "FINALIZATION_RESULT_CHANGED", status: 409 });
           }
