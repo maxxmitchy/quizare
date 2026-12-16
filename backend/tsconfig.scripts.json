@@ -8,7 +8,8 @@
     "src/**/*.ts",
     "scripts/firestore-migration-staging.ts",
     "scripts/firestore-migration-staging.test.ts",
-    "scripts/postgres-staging-ops.ts"
+    "scripts/postgres-staging-ops.ts",
+    "scripts/postgres-migrate.ts"
   ],
   "exclude": [
     "node_modules",
