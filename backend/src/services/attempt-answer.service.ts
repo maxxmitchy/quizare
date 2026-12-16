@@ -3,6 +3,7 @@ import { resolveQuestionTimerSeconds } from "../domain/quiz-lifecycle.js";
 import type {
   AttemptAnswerRepository,
   AttemptAnswerRecord,
+  attemptAnswerDocumentId,
 } from "../repositories/attempt-answer.repository.js";
 
 export class AttemptAnswerError extends Error {
@@ -133,7 +134,7 @@ export class AttemptAnswerService {
         acceptedAtMs: submittedAtMs,
       });
       const answer: AttemptAnswerRecord = {
-        id: `${attempt.id}_${questionId}`,
+        id: attemptAnswerDocumentId(attempt.id, questionId),
         attemptId: attempt.id,
         quizId: attempt.quizId,
         userId: input.uid,
