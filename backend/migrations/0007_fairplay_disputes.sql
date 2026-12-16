@@ -163,3 +163,38 @@ DROP TRIGGER IF EXISTS result_dispute_decisions_no_update ON result_dispute_deci
 CREATE TRIGGER result_dispute_decisions_no_update
   BEFORE UPDATE OR DELETE ON result_dispute_decisions
   FOR EACH ROW EXECUTE FUNCTION prevent_result_dispute_decision_mutation();
+
+CREATE OR REPLACE FUNCTION enforce_result_dispute_case_decision_independence()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  quiz_creator text;
+  quiz_reviewer text;
+  quiz_moderator text;
+  original_decider text;
+BEGIN
+  IF NEW.status = 'DECIDED' AND OLD.status = 'OPEN' THEN
+    SELECT creator_id, reviewer_id, moderator_id
+      INTO quiz_creator, quiz_reviewer, quiz_moderator
+      FROM quizzes WHERE id = NEW.quiz_id;
+    IF NEW.reviewed_by = NEW.submitted_by
+      OR (quiz_creator IS NOT NULL AND NEW.reviewed_by = quiz_creator)
+      OR (quiz_reviewer IS NOT NULL AND NEW.reviewed_by = quiz_reviewer)
+      OR (quiz_moderator IS NOT NULL AND NEW.reviewed_by = quiz_moderator) THEN
+      RAISE EXCEPTION 'Dispute reviewer has a conflict of interest.' USING ERRCODE = '23514';
+    END IF;
+    IF NEW.appeal_of IS NOT NULL THEN
+      SELECT reviewed_by INTO original_decider
+        FROM result_disputes WHERE id = NEW.appeal_of AND status = 'DECIDED';
+      IF original_decider IS NULL OR NEW.reviewed_by = original_decider THEN
+        RAISE EXCEPTION 'Appeal reviewer must differ from the original decision-maker.' USING ERRCODE = '23514';
+      END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS result_disputes_independent_decider ON result_disputes;
+CREATE TRIGGER result_disputes_independent_decider
+  BEFORE UPDATE OF status, decision_outcome, decision_note, reviewed_by, reviewed_at ON result_disputes
+  FOR EACH ROW EXECUTE FUNCTION enforce_result_dispute_case_decision_independence();
