@@ -87,7 +87,7 @@ test("PostgreSQL disputes preserve immutable submissions and require independent
         [disputeId(`duplicate-appeal:${suffix}`), quizId, attemptId, submitter,
           "A second appeal should not be accepted for the same parent decision.", parentId],
       ),
-      /duplicate key|unique/i,
+      /duplicate key|unique|one-time appeal/i,
     );
 
     const result = await pool.query(
