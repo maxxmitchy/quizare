@@ -96,7 +96,7 @@ Additional top-level collection names found in route, rules or service reference
 | question_bank | Curated question-bank records | Distinct from canonical master_questions; clarify lifecycle and overlap. |
 | campaign_oversight_records (if present in deployed source) | Campaign-level oversight metadata | Confirm exact runtime path before creating a target table. |
 
-Additional nested collection names observed include `versions`, `answer_keys`, `decisions`, `candidates`, `attempts` and `questions`. These names are context-dependent and must be recorded with their parent document path; do not model them as global tables solely from their collection name.
+Additional nested collection names observed include `versions`, `answer_keys`, `decisions`, `candidates`, `attempts`, `questions`, `rows`, `protected_answer_keys`, `reviews` and `entries`. These names are context-dependent and must be recorded with their parent document path; do not model them as global tables solely from their collection name.
 
 ## 3. Repository-wide source coverage and access patterns
 
@@ -132,9 +132,29 @@ The source audit covered all 22 API routers mounted by backend/src/app.ts, the b
 ### Repository and script coverage
 
 - Persistence repositories inspected: LearningStore, MasterQuestionStore, MasterQuestionImportStore, MasterQuestionRevisionStore, MasterQuestionWorkflowStore and QuestionTaxonomyStore. The first repository boundary has now been introduced for learning progress with Firestore and PostgreSQL implementations.
-- Backend scripts inspected: fingerprint backfill, emulator recovery drill, category seed, question-taxonomy seed, question starter import, admin/reviewer bootstrap and R2 storage smoke test. The taxonomy/import scripts call trusted APIs rather than writing Firestore directly. Bootstrap scripts mutate identity/role state and must not be used as migration tooling.
+- Backend scripts inspected: fingerprint backfill, emulator recovery drill, category seed, question-taxonomy seed, question starter import, admin/reviewer bootstrap, PostgreSQL migration/staging tools and R2 storage smoke test. The taxonomy/import scripts call trusted APIs rather than writing Firestore directly. Bootstrap scripts mutate identity/role state and must not be used as migration tooling.
 - Root operations scripts inspected: production smoke, production runtime inventory, production operations inventory, recovery drill and acceptance sweep. They are operational checks, not data migration code.
 - Browser services inspected: Firebase client initialization performs Auth setup and a Firestore connectivity probe; QuizareContext and quizareApi, learningApi, learnStudioApi and learnAssetStorage call the trusted API for product data and media upload. No browser-side direct writes to application collections were found in the inspected service layer. Firebase Authentication remains client-side for sign-in, with server-side ID-token verification.
+
+### Operational and seed-script data access
+
+| Script | Accessed collections / systems | Migration implications |
+|---|---|---|
+| scripts/create-december-competitions.mjs | Trusted API: quiz workspaces, master-question admin detail, quiz creation | Uses authenticated API workflows; no direct Firestore SDK writes. |
+| scripts/set-pharmacist-championship-timers.mjs | quizzes, nested questions, quiz_attempts, audit_logs | Direct Firestore transactional update to quiz timer configuration; production-target guard is explicit. |
+| scripts/recovery-drill.sh and backend/scripts/recovery-drill.ts | Emulator/explicit configured Firestore: users, quizzes, quiz_attempts, quiz_answers, quiz_results, fairplay_cases, leaderboards/entries, result_finalization_jobs/entries, audit_logs | Creates, reads and cleans synthetic recovery fixtures; preserve cleanup/idempotency and ensure it remains isolated from production. |
+| backend/scripts/backfill-master-question-fingerprints.ts | master_questions, master_question_fingerprints, master_question_fingerprint_meta | Direct Firestore backfill with fingerprint uniqueness and registry completion marker. |
+| backend/scripts/bootstrap-admin.ts | Firebase Authentication custom claims | Identity/role migration concern; no Firestore document writes in this script. |
+| backend/scripts/bootstrap-reviewer.ts | Firebase Authentication plus role_assignments | Direct role assignment write; preserve actor, idempotency and least-privilege semantics. |
+| backend/scripts/seed-categories.ts | categories | Direct idempotent category seed; production-project guard. |
+| backend/scripts/seed-master-question-taxonomy.ts | Trusted API: question taxonomy | Uses authenticated API; no direct Firestore writes. |
+| backend/scripts/import-master-question-starter-batch.ts | Trusted API: master-question import preview/stage | Uses import API; staged import rows and protected answer keys require migration mapping. |
+| backend/src/scripts/r2-smoke-test.ts | R2/object storage | No Firestore collection access; object metadata and lifecycle remain outside PostgreSQL. |
+| scripts/inspect-production-runtime.sh and scripts/inspect-production-ops.sh | Read-only GCP/Firebase project, Firestore indexes/backups, Cloud Run inventory | Operational evidence only; no data writes. |
+| scripts/production-smoke.sh | Trusted API health, CORS and authenticated profile | Uses a short-lived locally held token; no collection writes. |
+| scripts/acceptance-sweep.sh | HTTP/API acceptance checks | No direct Firestore SDK writes. |
+
+The master-question repository source also contains nested master_question_imports/{batchId}/rows/{rowId} and protected_answer_keys/{keyId}, master_questions/{questionId}/versions/{versionId}, answer_keys/{questionId}, and reviews/{reviewId}. Record full parent paths and version binding; do not collapse these names into unrelated global tables.
 
 ### Firestore rules path coverage
 
