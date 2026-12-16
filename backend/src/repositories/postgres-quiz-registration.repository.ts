@@ -35,7 +35,7 @@ function toRecord(row: RegistrationRow): QuizRegistrationRecord {
 
 const registrationId = (quizId: string, userId: string) => `reg_${quizId}_${userId}`;
 const auditId = (quizId: string, userId: string) =>
-  `audit_registration_${createHash("sha256").update(`${quizId}\0${userId}`).digest("hex").slice(0, 40)}`;
+  `audit_registration_${createHash("sha256").update(`${quizId}\\0${userId}`).digest("hex").slice(0, 40)}`;
 
 export class PostgresQuizRegistrationRepository implements QuizRegistrationRepository {
   constructor(private readonly pool: SqlPool) {}
