@@ -55,6 +55,8 @@ Phase 12 is complete only when the seven gates below have dated evidence, the ev
 6. Cutover and rollback: repeatable export/import, row/document reconciliation, dual-read or freeze-window strategy, backup snapshots and a tested return path. Do not run dual writes until consistency and idempotency are formally designed.
 7. Cost and operations: VPS sizing, object storage, managed/off-host backups, monitoring, alerting, patching, TLS, firewall, secrets, restore capacity and expected traffic all belong in total cost—not only monthly server price.
 
+**Migration inventory artifact:** [`docs/POSTGRESQL_MIGRATION_DATA_DICTIONARY.md`](./POSTGRESQL_MIGRATION_DATA_DICTIONARY.md) records the current blueprint catalogue, source-observed collections missing from that catalogue, cross-cutting invariants and the next schema-design tasks. It is an initial source inventory, not a complete live database export or approved PostgreSQL schema.
+
 **Recommended engineering sequence (no production mutation):**
 
 - First produce a complete collection-to-relational data dictionary and route/query inventory, including read/write/transaction patterns and sensitivity classification.
