@@ -4,6 +4,8 @@ import { readFile, readdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { Pool } from "pg";
 
+process.umask(0o077);
+
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(name);
 const option = (name: string) => args.find((value) => value.startsWith(`${name}=`))?.slice(name.length + 1);
