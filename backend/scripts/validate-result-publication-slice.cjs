@@ -7,7 +7,7 @@ if(next!=="0006_result_governance.sql") {
   throw new Error(`Expected result governance migration 0006, got ${String(next)}`);
 }
 const integration=pkg.scripts.test.includes("postgres-result-publication.integration.test.ts")
-  && pkg.scripts.test.includes("postgres-result-governance.integration.test.ts");
+  && pkg.scripts.test.includes("postgres-result-governance.integration.test.ts")\n  && pkg.scripts.test.includes("postgres-disputes.integration.test.ts");
 const contract=pkg.scripts.test.includes("result-publication.service.test.ts")
   && pkg.scripts.test.includes("result-governance.service.test.ts");
 if(!integration||!contract) throw new Error("Result publication/governance contract and integration suites are missing from npm test.");
@@ -22,7 +22,7 @@ for(const file of [
   "repositories/postgres-result-governance.repository.ts",
   "services/result-governance.service.ts",
   "services/result-governance.service.test.ts",
-  "repositories/postgres-result-governance.integration.test.ts",
+  "repositories/postgres-result-governance.integration.test.ts",\n  "repositories/postgres-disputes.integration.test.ts",
 ]) {
  if(!fs.existsSync(path.join(root,file))) throw new Error(`Missing result publication file: ${file}`);
 }
