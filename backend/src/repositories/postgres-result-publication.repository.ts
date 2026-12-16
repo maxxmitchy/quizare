@@ -45,7 +45,7 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
           job.currency.trim() === batch.currency &&
           job.tie_breaker_rule === batch.tieBreakerRule &&
           String(job.prepared_by ?? "") === batch.finalizedBy &&
-          Number(job.processed_count) === batch.processedCount &&
+          batch.processedCount + batch.entries.length === batch.expectedEntryCount &&
           Number(job.processed_count) === Number(job.entry_count);
         if (!snapshotMatches) {
           throw Object.assign(new Error("The completed finalization snapshot does not match this retry."), { code: "FINALIZATION_SNAPSHOT_CHANGED", status: 409 });
