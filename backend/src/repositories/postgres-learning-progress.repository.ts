@@ -70,7 +70,7 @@ export class PostgresLearningProgressRepository implements LearningProgressRepos
         get: async (uid, lessonId) => {
           // Serialize this learner's progression so two concurrent requests
           // cannot both pass a prerequisite check against stale state.
-          await connection.query("SELECT pg_advisory_xact_lock(hashtext($1))", [uid]);
+          await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [uid]);
           const result = await connection.query<LearningProgressRow>(
             `SELECT ${SELECT_COLUMNS} FROM learning_progress WHERE uid = $1 AND lesson_id = $2 FOR UPDATE`,
             [uid, lessonId],
