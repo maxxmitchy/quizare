@@ -48,6 +48,12 @@ type CourseResponse = {
   modules: LearningCourseModule[];
 };
 type Screen = "library" | "course" | "reader" | "practice" | "results";
+const learnSectionLinkClass = (active: boolean) =>
+  "inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)]/60 " +
+  (active
+    ? "bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"
+    : "border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 dark:border-white/10 dark:bg-transparent dark:text-neutral-300 dark:hover:bg-white/5");
+
 type LessonSlide =
   | { kind: "content"; heading: string; body: string; takeaways: string[]; images: Array<{ url: string; alt: string; caption?: string }>; links: NonNullable<LearningLesson["sections"][number]["links"]> }
   | { kind: "practice"; heading: string; body: string; deliverable: string };
@@ -131,6 +137,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   }, [catalog?.summary.totalLessons, catalog?.summary.completedLessons]);
   const [courseResponse, setCourseResponse] = useState<CourseResponse | null>(null);
   const [screen, setScreen] = useState<Screen>("library");
+  const [activeLearnSection, setActiveLearnSection] = useState<"study" | "practice" | "progress">("study");
   const [activeCourseId, setActiveCourseId] = useState("");
   const [activeLessonId, setActiveLessonId] = useState("");
   const [slideIndex, setSlideIndex] = useState(0);
@@ -146,6 +153,30 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const [feedbackSaved, setFeedbackSaved] = useState(false);
   const [teleportStack, setTeleportStack] = useState<Array<{ courseResponse: CourseResponse | null; screen: Screen; activeCourseId: string; activeLessonId: string; slideIndex: number; lessonIntroOpen: boolean }>>([]);
   const embeddedScrollPosition = useRef<number | null>(null);
+  const hasLearningTopics = taxonomy.some((node) => node.level === "SUBJECT");
+  useEffect(() => {
+    if (screen !== "library") return;
+    const sectionIds = [
+      ...(hasLearningTopics ? ["learn-study", "learn-practice"] : []),
+      "learn-progress",
+    ];
+    const sections = sectionIds
+      .map((id) => document.getElementById(id))
+      .filter((section): section is HTMLElement => section instanceof HTMLElement);
+    if (!sections.length) return;
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      const active = visible[0]?.target.id;
+      if (active === "learn-study") setActiveLearnSection("study");
+      else if (active === "learn-practice") setActiveLearnSection("practice");
+      else if (active === "learn-progress") setActiveLearnSection("progress");
+    }, { rootMargin: "-18% 0px -68% 0px", threshold: 0 });
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, [hasLearningTopics, screen, loading, visibleCourses.length, individualLessons.length]);
+
   const courseIdKey = (courseIds ?? []).join(",");
   const lessonIdKey = lessonIds.join(",");
 
@@ -631,83 +662,16 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             <h1 className="mt-2 text-[13px] font-semibold leading-[1.3] tracking-tight text-[var(--quizare-brand-ink)] dark:text-white sm:text-2xl">{title ?? "Prepare with purpose."}</h1>
             <p className="mt-1.5 max-w-2xl text-[10px] leading-[1.55] text-neutral-600 dark:text-neutral-400 sm:text-sm sm:leading-6">{description ?? "Follow the challenge syllabus, study its lessons and build confidence before competition day."}</p>
           </header>
-          {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (() => {
-            const totalLessons = pathwayStats.totalLessons;
-            const completedLessons = pathwayStats.completedLessons;
-            const completion = pathwayStats.percentComplete;
-            const firstCourse = visibleCourses[0];
-            const continueLabel = latestResumeLesson ? "Continue your lesson" : firstCourse ? "Explore your learning path" : "Explore lessons";
-            return (
-              <section className="mt-5 overflow-hidden rounded-2xl bg-[var(--quizare-brand-ink)] p-5 text-white sm:mt-6 sm:grid sm:grid-cols-[1.2fr_.8fr] sm:items-center sm:gap-6 sm:p-7" aria-label="Learning overview">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--quizare-accent-ink)]">YOUR LEARNING SPACE</p>
-                  <h2 className="mt-2 text-xl font-bold leading-tight tracking-tight sm:text-2xl">{title ?? "Get ready to compete."}</h2>
-                  <p className="mt-2 max-w-xl text-xs leading-6 text-white/75 sm:text-sm">{description ?? "Build your understanding topic by topic, practise what you learn and prepare with confidence."}</p>
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    <button type="button" disabled={courseLoading} onClick={() => latestResumeLesson ? void openStandaloneLesson(latestResumeLesson.id) : firstCourse ? void openCourse(firstCourse.id) : individualLessons[0] ? void openStandaloneLesson(individualLessons[0].id) : undefined} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-[var(--quizare-brand-ink)] disabled:opacity-60">{continueLabel}<ArrowRight className="h-4 w-4"/></button>
-                    <button
-                      type="button"
-                      onClick={() => { if (practiceTopic) void beginPractice(practiceTopic.id, "PRACTICE"); }}
-                      disabled={practiceBusy || !practiceTopic}
-                      aria-describedby={!practiceTopic && taxonomy.length > 0 ? "learn-practice-unavailable" : undefined}
-                      className="inline-flex min-h-11 items-center rounded-xl border border-white/25 px-4 text-xs font-semibold text-white disabled:opacity-50"
-                    >
-                      Try practice
-                    </button>
-                  </div>
-                  {!practiceTopic && taxonomy.length > 0 && (
-                    <p id="learn-practice-unavailable" className="mt-2 text-[10px] leading-4 text-white/65">
-                      Practice is not configured for this learning pathway yet.
-                    </p>
-                  )}
-                </div>
-                <div className="mt-6 flex items-center justify-start gap-4 sm:mt-0 sm:justify-center">
-                  <div className="grid h-28 w-28 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(var(--quizare-accent-ink) ${completion * 3.6}deg, rgba(255,255,255,.18) 0deg)` }}>
-                    <div className="grid h-[88px] w-[88px] place-items-center rounded-full bg-[var(--quizare-brand-ink)] text-center"><strong className="block text-2xl tabular-nums">{completion}%</strong><span className="text-[9px] text-white/70">completed</span></div>
-                  </div>
-                  <p className="max-w-32 text-[11px] leading-5 text-white/75">{completion === 100 ? "You've completed this learning pathway. Revisit lessons or keep practising." : "Every lesson completed builds your preparation. Keep moving forward."}</p>
-                </div>
-              </section>
-            );
-          })()}
           {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (
-            <section id="learn-progress" aria-label="Your preparation progress" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:mt-6 sm:gap-4 sm:p-4">
-              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Lessons</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{pathwayStats.totalLessons}</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">in this pathway</p></div>
-              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Completed</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{pathwayStats.completedLessons}</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">lessons finished</p></div>
-              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Progress</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{pathwayStats.percentComplete}%</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">completed</p></div>
-            </section>
-          )}
-          {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (
-            <nav aria-label="Learning sections" className="mt-4 flex flex-wrap gap-2">
-              <a href="#learn-study" className="rounded-full border border-neutral-200 px-3.5 py-2 text-[11px] font-semibold text-[var(--quizare-brand-ink)] hover:bg-neutral-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5">Study</a>
-              <a href="#learn-practice" className="rounded-full border border-neutral-200 px-3.5 py-2 text-[11px] font-semibold text-[var(--quizare-brand-ink)] hover:bg-neutral-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5">Practice</a>
-              <a href="#learn-progress" className="rounded-full border border-neutral-200 px-3.5 py-2 text-[11px] font-semibold text-[var(--quizare-brand-ink)] hover:bg-neutral-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5">Progress</a>
+            <nav aria-label="Learning sections" className="sticky top-16 z-30 -mx-1 mt-5 flex gap-2 overflow-x-auto rounded-2xl border border-neutral-200/80 bg-white/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]/95 sm:top-20">
+              {taxonomy.some((node) => node.level === "SUBJECT") && (
+                <a href="#learn-study" onClick={() => setActiveLearnSection("study")} aria-current={activeLearnSection === "study" ? "location" : undefined} className={learnSectionLinkClass(activeLearnSection === "study")}>Study</a>
+              )}
+              {taxonomy.some((node) => node.level === "SUBJECT") && (
+                <a href="#learn-practice" onClick={() => setActiveLearnSection("practice")} aria-current={activeLearnSection === "practice" ? "location" : undefined} className={learnSectionLinkClass(activeLearnSection === "practice")}>Practice</a>
+              )}
+              <a href="#learn-progress" onClick={() => setActiveLearnSection("progress")} aria-current={activeLearnSection === "progress" ? "location" : undefined} className={learnSectionLinkClass(activeLearnSection === "progress")}>Progress</a>
             </nav>
-          )}
-          {currentUser && savedMistakes.length > 0 && (
-            <section id="learn-progress-review" className="mt-7" aria-label="Saved mistakes">
-              <div className="mb-3"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">REVISION LIST</p><h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Mistakes to revisit</h2><p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">Questions you missed in practice, saved with their explanations.</p></div>
-              <button type="button" disabled={practiceBusy} onClick={() => void retrySavedMistakes()} className="mb-3 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-3.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"><RefreshCw className="h-3.5 w-3.5"/> Retry saved mistakes ({savedMistakes.length})</button>
-              <div className="space-y-2">{savedMistakes.map((mistake) => <article key={mistake.id} className="rounded-xl border border-neutral-200 bg-white p-3.5 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-semibold text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{mistake.topicName}</p><p className="mt-1 text-xs font-semibold leading-5 text-[var(--quizare-brand-ink)] dark:text-white">{mistake.question.stem}</p><p className="mt-2 text-[11px] leading-5 text-neutral-600 dark:text-neutral-300">{mistake.explanation}</p></div><button type="button" onClick={() => void markMistakeReviewed(mistake.id)} className="shrink-0 rounded-lg border border-neutral-200 px-2.5 py-2 text-[10px] font-semibold text-neutral-600 dark:border-white/10 dark:text-neutral-300">Reviewed</button></div></article>)}</div>
-            </section>
-          )}
-          {taxonomy.some((node) => node.level === "SUBJECT") && (
-            <section id="learn-practice" className="mt-7 scroll-mt-24" aria-label="Practice and mock challenges">
-              <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-                <div><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">PRACTISE · IMPROVE</p><h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Test what you know</h2><p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">Independent practice from approved questions. Answers and explanations appear only after you submit.</p></div>
-                {practiceSummary && <div className="rounded-xl bg-[var(--quizare-learn-surface-soft)] px-3 py-2 text-right dark:bg-[var(--quizare-learn-surface-dark)]"><p className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">Practice accuracy</p><p className="text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{practiceSummary.summary.accuracyPercent}%</p><p className="text-[9px] text-neutral-500">{practiceSummary.summary.answered} answered</p></div>}
-              </div>
-              <div className="space-y-2">
-                {taxonomy.filter((node) => node.level === "TOPIC" && (topicIds.length ? topicIds.includes(node.id) : visibleCourses.some((course) => course.topicIds.includes(node.id)))).map((topic) => {
-                  const subject = taxonomy.find((node) => node.id === topic.parentId);
-                  const stats = practiceSummary?.topics.find((item) => item.topicId === topic.id);
-                  return <article key={topic.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-3.5 py-3 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]">
-                    <div className="min-w-0"><h3 className="text-xs font-semibold text-[var(--quizare-brand-ink)] dark:text-white">{topic.name}</h3><p className="mt-1 text-[10px] text-neutral-500 dark:text-neutral-400">{subject?.name ?? "Challenge topic"}{stats ? " · " + stats.accuracyPercent + "% accuracy · " + stats.answered + " answers" : " · Start with a practice set"}</p></div>
-                    <div className="flex shrink-0 gap-2"><button type="button" disabled={practiceBusy} onClick={() => void beginPractice(topic.id, "PRACTICE")} className="inline-flex min-h-9 items-center rounded-lg bg-[var(--quizare-brand-ink)] px-3 text-[10px] font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Practise</button><button type="button" disabled={practiceBusy} onClick={() => void beginPractice(topic.id, "MOCK")} className="inline-flex min-h-9 items-center rounded-lg border border-[var(--quizare-accent-strong)]/40 px-3 text-[10px] font-semibold text-[var(--quizare-accent-deep)] disabled:opacity-50 dark:text-[var(--quizare-accent-ink)]">Mock</button></div>
-                  </article>;
-                })}
-              </div>
-            </section>
           )}
           {taxonomy.some((node) => node.level === "SUBJECT") && (
             <section id="learn-study" className="mt-7 scroll-mt-24" aria-label="Study topics">
@@ -742,6 +706,46 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                   );
                 })}
               </div>
+            </section>
+          )}
+
+          {taxonomy.some((node) => node.level === "SUBJECT") && (
+            <section id="learn-practice" className="mt-7 scroll-mt-24" aria-label="Practice and mock challenges">
+              <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                <div><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">PRACTISE · IMPROVE</p><h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Test what you know</h2><p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">Independent practice from approved questions. Answers and explanations appear only after you submit.</p></div>
+                {practiceSummary && <div className="rounded-xl bg-[var(--quizare-learn-surface-soft)] px-3 py-2 text-right dark:bg-[var(--quizare-learn-surface-dark)]"><p className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">Practice accuracy</p><p className="text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{practiceSummary.summary.accuracyPercent}%</p><p className="text-[9px] text-neutral-500">{practiceSummary.summary.answered} answered</p></div>}
+              </div>
+              <div className="space-y-2">
+                {taxonomy.filter((node) => node.level === "TOPIC" && (topicIds.length ? topicIds.includes(node.id) : visibleCourses.some((course) => course.topicIds.includes(node.id)))).map((topic) => {
+                  const subject = taxonomy.find((node) => node.id === topic.parentId);
+                  const stats = practiceSummary?.topics.find((item) => item.topicId === topic.id);
+                  return <article key={topic.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-3.5 py-3 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]">
+                    <div className="min-w-0"><h3 className="text-xs font-semibold text-[var(--quizare-brand-ink)] dark:text-white">{topic.name}</h3><p className="mt-1 text-[10px] text-neutral-500 dark:text-neutral-400">{subject?.name ?? "Challenge topic"}{stats ? " · " + stats.accuracyPercent + "% accuracy · " + stats.answered + " answers" : " · Start with a practice set"}</p></div>
+                    <div className="flex shrink-0 gap-2"><button type="button" disabled={practiceBusy} onClick={() => void beginPractice(topic.id, "PRACTICE")} className="inline-flex min-h-9 items-center rounded-lg bg-[var(--quizare-brand-ink)] px-3 text-[10px] font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">Practise</button><button type="button" disabled={practiceBusy} onClick={() => void beginPractice(topic.id, "MOCK")} className="inline-flex min-h-9 items-center rounded-lg border border-[var(--quizare-accent-strong)]/40 px-3 text-[10px] font-semibold text-[var(--quizare-accent-deep)] disabled:opacity-50 dark:text-[var(--quizare-accent-ink)]">Mock</button></div>
+                  </article>;
+                })}
+              </div>
+            </section>
+          )}
+          <section id="learn-progress" aria-label="Your learning progress" className="mt-8 scroll-mt-28">
+            <div className="mb-4">
+              <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">YOUR LEARNING JOURNEY</p>
+              <h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Track your progress.</h2>
+              <p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">See what you have completed, pick up where you left off and revisit areas that need more practice.</p>
+            </div>
+          {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (
+            <section aria-label="Learning statistics" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:mt-6 sm:gap-4 sm:p-4">
+              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Lessons</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{pathwayStats.totalLessons}</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">in this pathway</p></div>
+              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Completed</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{pathwayStats.completedLessons}</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">lessons finished</p></div>
+              <div><p className="text-[9px] font-semibold uppercase tracking-[0.1em] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">Progress</p><p className="mt-1 text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{pathwayStats.percentComplete}%</p><p className="text-[9px] text-neutral-500 dark:text-neutral-400 sm:text-[10px]">completed</p></div>
+            </section>
+          )}
+
+          {currentUser && savedMistakes.length > 0 && (
+            <section id="learn-progress-review" className="mt-7" aria-label="Saved mistakes">
+              <div className="mb-3"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">REVISION LIST</p><h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Mistakes to revisit</h2><p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">Questions you missed in practice, saved with their explanations.</p></div>
+              <button type="button" disabled={practiceBusy} onClick={() => void retrySavedMistakes()} className="mb-3 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-3.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"><RefreshCw className="h-3.5 w-3.5"/> Retry saved mistakes ({savedMistakes.length})</button>
+              <div className="space-y-2">{savedMistakes.map((mistake) => <article key={mistake.id} className="rounded-xl border border-neutral-200 bg-white p-3.5 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-semibold text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{mistake.topicName}</p><p className="mt-1 text-xs font-semibold leading-5 text-[var(--quizare-brand-ink)] dark:text-white">{mistake.question.stem}</p><p className="mt-2 text-[11px] leading-5 text-neutral-600 dark:text-neutral-300">{mistake.explanation}</p></div><button type="button" onClick={() => void markMistakeReviewed(mistake.id)} className="shrink-0 rounded-lg border border-neutral-200 px-2.5 py-2 text-[10px] font-semibold text-neutral-600 dark:border-white/10 dark:text-neutral-300">Reviewed</button></div></article>)}</div>
             </section>
           )}
 
@@ -812,6 +816,47 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
               <p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">Published courses will appear here as they become available.</p>
             </div>
           )}
+
+          </section>
+          {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (() => {
+            const totalLessons = pathwayStats.totalLessons;
+            const completedLessons = pathwayStats.completedLessons;
+            const completion = pathwayStats.percentComplete;
+            const firstCourse = visibleCourses[0];
+            const continueLabel = latestResumeLesson ? "Continue your lesson" : firstCourse ? "Explore your learning path" : "Explore lessons";
+            return (
+              <section className="mt-5 overflow-hidden rounded-2xl bg-[var(--quizare-brand-ink)] p-5 text-white sm:mt-6 sm:grid sm:grid-cols-[1.2fr_.8fr] sm:items-center sm:gap-6 sm:p-7" aria-label="Learning overview">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--quizare-accent-ink)]">YOUR LEARNING SPACE</p>
+                  <h2 className="mt-2 text-xl font-bold leading-tight tracking-tight sm:text-2xl">{title ?? "Get ready to compete."}</h2>
+                  <p className="mt-2 max-w-xl text-xs leading-6 text-white/75 sm:text-sm">{description ?? "Build your understanding topic by topic, practise what you learn and prepare with confidence."}</p>
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <button type="button" disabled={courseLoading} onClick={() => latestResumeLesson ? void openStandaloneLesson(latestResumeLesson.id) : firstCourse ? void openCourse(firstCourse.id) : individualLessons[0] ? void openStandaloneLesson(individualLessons[0].id) : undefined} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-xs font-bold text-[var(--quizare-brand-ink)] disabled:opacity-60">{continueLabel}<ArrowRight className="h-4 w-4"/></button>
+                    <button
+                      type="button"
+                      onClick={() => { if (practiceTopic) void beginPractice(practiceTopic.id, "PRACTICE"); }}
+                      disabled={practiceBusy || !practiceTopic}
+                      aria-describedby={!practiceTopic && taxonomy.length > 0 ? "learn-practice-unavailable" : undefined}
+                      className="inline-flex min-h-11 items-center rounded-xl border border-white/25 px-4 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      Try practice
+                    </button>
+                  </div>
+                  {!practiceTopic && taxonomy.length > 0 && (
+                    <p id="learn-practice-unavailable" className="mt-2 text-[10px] leading-4 text-white/65">
+                      Practice is not configured for this learning pathway yet.
+                    </p>
+                  )}
+                </div>
+                <div className="mt-6 flex items-center justify-start gap-4 sm:mt-0 sm:justify-center">
+                  <div className="grid h-28 w-28 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(var(--quizare-accent-ink) ${completion * 3.6}deg, rgba(255,255,255,.18) 0deg)` }}>
+                    <div className="grid h-[88px] w-[88px] place-items-center rounded-full bg-[var(--quizare-brand-ink)] text-center"><strong className="block text-2xl tabular-nums">{completion}%</strong><span className="text-[9px] text-white/70">completed</span></div>
+                  </div>
+                  <p className="max-w-32 text-[11px] leading-5 text-white/75">{completion === 100 ? "You've completed this learning pathway. Revisit lessons or keep practising." : "Every lesson completed builds your preparation. Keep moving forward."}</p>
+                </div>
+              </section>
+            );
+          })()}
         </>
       )}
 
