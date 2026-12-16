@@ -5,6 +5,7 @@ export type ResultDisputeOutcome = "UPHELD" | "OVERTURNED" | "DISMISSED";
 export type ResultDisputeRecord = {
   id: string;
   quizId: string;
+  quizTitle?: string;
   attemptId: string | null;
   submittedBy: string;
   type: ResultDisputeType;
