@@ -45,21 +45,52 @@ async function createActor(index: number): Promise<Actor> {
   createdUids.push(user.uid);
   await adminAuth.setCustomUserClaims(user.uid, { roles: [], admin: false });
   await adminDb.collection("users").doc(user.uid).set({
-    uid: user.uid,
-    displayName: `Benchmark ${index}`,
-    handle: `benchmark_${suffix}_${index}`,
-    quizzesPlayed: 0,
-    quizzesWon: 0,
-    suspended: false,
+    uid: user.uid, displayName: `Benchmark ${index}`, handle: `benchmark_${suffix}_${index}`,
+    quizzesPlayed: 0, quizzesWon: 0, suspended: false,
   });
   await adminDb.collection("quiz_registrations").doc(`reg_${quizId}_${user.uid}`).set({
-    id: `reg_${quizId}_${user.uid}`,
-    quizId,
-    userId: user.uid,
-    paymentStatus: "FREE_CONFIRMED",
-    registeredAtMs: Date.now(),
+    id: `reg_${quizId}_${user.uid}`, quizId, userId: user.uid,
+    paymentStatus: "FREE_CONFIRMED", registeredAtMs: Date.now(), createdAt: new Date(),
   });
   return { uid: user.uid, token: await signIn(email, password) };
+}
+
+async function createAdminActor(): Promise<Actor> {
+  const email = `attempt-benchmark-admin-${suffix}@example.test`;
+  const password = `Quizare-Admin-Benchmark-${suffix}-2026!`;
+  const user = await adminAuth.createUser({ email, password, emailVerified: true, displayName: "Benchmark Administrator" });
+  createdUids.push(user.uid);
+  await adminAuth.setCustomUserClaims(user.uid, { roles: ["ADMIN"], admin: true });
+  await adminDb.collection("users").doc(user.uid).set({
+    uid: user.uid, displayName: "Benchmark Administrator", handle: `benchmark_admin_${suffix}`,
+    quizzesPlayed: 0, quizzesWon: 0, suspended: false,
+  });
+  return { uid: user.uid, token: await signIn(email, password) };
+}
+
+async function measureBurst(
+  count: number,
+  execute: (index: number) => Promise<{ status: number; body?: Record<string, unknown> }>,
+): Promise<{ p50Ms: number; p95Ms: number; successfulRequests: number; errorCount: number; averageRows: number }> {
+  const latencies: number[] = [];
+  const statuses: number[] = [];
+  const rowCounts: number[] = [];
+  await Promise.all(Array.from({ length: count }, async (_, index) => {
+    const started = performance.now();
+    const response = await execute(index);
+    latencies.push(performance.now() - started);
+    statuses.push(response.status);
+    const body = response.body ?? {};
+    const rows = body.items ?? body.registrations ?? body.results ?? body.users;
+    rowCounts.push(Array.isArray(rows) ? rows.length : 0);
+  }));
+  return {
+    p50Ms: percentile(latencies, 0.50),
+    p95Ms: percentile(latencies, 0.95),
+    successfulRequests: statuses.filter((status) => status >= 200 && status < 400).length,
+    errorCount: statuses.filter((status) => status >= 400).length,
+    averageRows: Number((rowCounts.reduce((sum, value) => sum + value, 0) / Math.max(1, rowCounts.length)).toFixed(2)),
+  };
 }
 
 const auth = (actor: Actor) => ({ Authorization: `Bearer ${actor.token}` });
@@ -101,6 +132,9 @@ test("live attempt benchmark records concurrent start, question and answer p50/p
     id: quizId,
     title: "Attempt performance benchmark",
     status: "LIVE",
+    visibility: "PUBLIC",
+    featuredOnHome: true,
+    createdAtMs: startedAtMs,
     challengeType: "STANDARD",
     creatorId: "benchmark-system",
     questionCount: 1,
@@ -176,6 +210,36 @@ test("live attempt benchmark records concurrent start, question and answer p50/p
   assert.equal(completedResults.size, participantCount);
   assert.equal((await adminDb.collection("quiz_answers").where("quizId", "==", quizId).get()).size, participantCount);
 
+  const admin = await createAdminActor();
+  const memoryBeforeBurst = process.memoryUsage();
+  const [discoveryBurst, registrationBurst, resultHistoryBurst, adminDirectoryBurst] = await Promise.all([
+    measureBurst(participantCount, async () => {
+      const response = await request(app).get("/v1/discovery/challenges").query({ limit: 24 });
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      return response;
+    }),
+    measureBurst(participantCount, async (index) => {
+      const response = await request(app).get("/v1/registrations/mine").set(auth(actors[index]!));
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      return response;
+    }),
+    measureBurst(participantCount, async (index) => {
+      const response = await request(app).get("/v1/results/mine").set(auth(actors[index]!));
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      return response;
+    }),
+    measureBurst(participantCount, async () => {
+      const response = await request(app).get("/v1/admin/users").query({ limit: 20 }).set(auth(admin));
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      return response;
+    }),
+  ]);
+  const memoryAfterBurst = process.memoryUsage();
+  for (const burst of [discoveryBurst, registrationBurst, resultHistoryBurst, adminDirectoryBurst]) {
+    assert.equal(burst.errorCount, 0);
+    assert.equal(burst.successfulRequests, participantCount);
+  }
+
   const report = {
     concurrentParticipants: participantCount,
     questionCount: 1,
@@ -189,6 +253,20 @@ test("live attempt benchmark records concurrent start, question and answer p50/p
       duplicateCompletedAnswerReplay: 4,
       total: 27,
       note: "Source-derived minimum for the initial one-question flow. A completed replay after result creation costs two answer-transaction reads plus attempt/result existence reads; concurrent finalization races and transaction retries can cost more.",
+    },
+    concurrentReadBursts: {
+      concurrentUsersPerEndpoint: participantCount,
+      simultaneousReadRequests: participantCount * 4,
+      discovery: discoveryBurst,
+      registrations: registrationBurst,
+      resultHistory: resultHistoryBurst,
+      adminDirectory: adminDirectoryBurst,
+      note: "Emulator measurements, not production capacity claims. GET requests perform no application writes. Firestore read shape is query-result-dependent: discovery page plus first-page featured lookup; registration page plus one profile; result page plus aggregate count; admin user page plus one Firebase Auth getUsers batch.",
+    },
+    memoryDeltaBytes: {
+      heapUsed: memoryAfterBurst.heapUsed - memoryBeforeBurst.heapUsed,
+      rss: memoryAfterBurst.rss - memoryBeforeBurst.rss,
+      note: "Process-level before/after delta during the burst, not a peak-memory profiler measurement.",
     },
   };
   console.log("[attempt-performance]", JSON.stringify(report));
