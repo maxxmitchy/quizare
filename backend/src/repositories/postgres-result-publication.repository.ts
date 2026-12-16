@@ -89,9 +89,15 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
       if (batch.processedCount !== 0 && expected.lastAttemptId === null) {
         throw Object.assign(new Error("Finalization cursor is missing after progress has been recorded."), { code: "FINALIZATION_CURSOR_MISSING", status: 409 });
       }
-      if (batch.entries.length > 0 && expected.lastAttemptId &&
-          batch.entries[0]!.attemptId.localeCompare(expected.lastAttemptId) <= 0) {
-        throw Object.assign(new Error("The batch must continue after the last committed attempt ID."), { code: "FINALIZATION_CURSOR_REWIND", status: 409 });
+      if (batch.entries.length > 0) {
+        const orderedIds = batch.entries.map((entry) => entry.attemptId);
+        const sortedIds = [...orderedIds].sort((a, b) => a.localeCompare(b));
+        if (orderedIds.some((id, index) => id !== sortedIds[index])) {
+          throw Object.assign(new Error("Finalization batches must be ordered by attempt ID."), { code: "FINALIZATION_BATCH_ORDER_INVALID", status: 400 });
+        }
+        if (expected.lastAttemptId && orderedIds[0]!.localeCompare(expected.lastAttemptId) <= 0) {
+          throw Object.assign(new Error("The batch must continue after the last committed attempt ID."), { code: "FINALIZATION_CURSOR_REWIND", status: 409 });
+        }
       }
 
       const attemptIds = batch.entries.map((entry) => entry.attemptId);
@@ -140,6 +146,9 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
 
       const processedCount = batch.processedCount + batch.entries.length;
       if (!batch.complete) {
+        if (batch.entries.length === 0) {
+          throw Object.assign(new Error("An empty non-terminal finalization batch cannot advance the job."), { code: "EMPTY_FINALIZATION_BATCH", status: 409 });
+        }
         const lastAttemptId = batch.entries[batch.entries.length - 1]!.attemptId;
         await connection.query(
           `UPDATE result_finalization_jobs SET status = 'PROCESSING',
