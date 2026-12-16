@@ -37,10 +37,10 @@ test("PostgreSQL dispute repository submits idempotently, decides independently 
       [attemptId, quizId, submitter],
     );
 
-    const created = await service.submit(submission);
-    const retry = await service.submit(submission);
-    assert.equal(created.alreadyApplied, false);
-    assert.equal(retry.alreadyApplied, true);
+    const [created, retry] = await Promise.all([
+      service.submit(submission), service.submit(submission),
+    ]);
+    assert.notEqual(created.alreadyApplied, retry.alreadyApplied);
     assert.equal(retry.dispute.id, created.dispute.id);
 
     const decided = await service.decide({
@@ -49,16 +49,15 @@ test("PostgreSQL dispute repository submits idempotently, decides independently 
     }, { isAdministrator: true, isVerifiedEmail: true });
     assert.equal(decided.alreadyApplied, false);
 
-    const appeal = await service.submit({
+    const appealCommand = {
       ...submission, reason: "I appeal the original decision because additional session context was not considered.",
       appealOf: created.dispute.id, attemptId: undefined,
-    });
-    const appealRetry = await service.submit({
-      ...submission, reason: "I appeal the original decision because additional session context was not considered.",
-      appealOf: created.dispute.id, attemptId: undefined,
-    });
+    };
+    const [appeal, appealRetry] = await Promise.all([
+      service.submit(appealCommand), service.submit(appealCommand),
+    ]);
     assert.equal(appeal.dispute.attemptId, attemptId);
-    assert.equal(appealRetry.alreadyApplied, true);
+    assert.notEqual(appeal.alreadyApplied, appealRetry.alreadyApplied);
 
     await assert.rejects(() => service.decide({
       disputeId: appeal.dispute.id, actorId: firstAdmin, actorName: "Original Admin",
