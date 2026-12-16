@@ -52,7 +52,17 @@ Append a unique ledger event, update the derived account and daily cap totals in
 Use row locks on the challenge/funding aggregate and provider idempotency keys. Keep private payout destination data in a separately authorized table. Store provider request/response references with secrets redacted. Refunds and payout reversals must be explicit compensating records and must never silently rewrite historical state.
 
 ### Learning progress
-The first repository boundary is implemented for upshift_learning_progress, mapped to learning_progress. Per-user advisory transaction locking in PostgreSQL serializes prerequisite checks. Existing Firestore behavior remains the default through the Firestore adapter.
+The learning-progress boundary is implemented for upshift_learning_progress, mapped to learning_progress. Per-user advisory transaction locking in PostgreSQL serializes prerequisite checks. Existing Firestore behavior remains the default through the Firestore adapter.
+
+## Implemented adapter slices and limits
+
+| Slice | Storage-independent service | Firestore adapter | PostgreSQL adapter | Transaction guarantees covered in CI |
+|---|---|---|---|---|
+| Learning progress | LearningStore | FirestoreLearningProgressRepository | PostgresLearningProgressRepository | Per-user serialization, prerequisite checks, unique learner/lesson record, slide updates and completion idempotency. |
+| Progression awards | ProgressionAwardService | FirestoreProgressionAwardRepository | PostgresProgressionAwardRepository | Per-user serialization, ruleset-pinned idempotency, per-quiz/daily caps, append-only ledger, account totals and milestone creation. |
+| Attempt answer submission | AttemptAnswerService | FirestoreAttemptAnswerRepository | PostgresAttemptAnswerRepository | Attempt/quiz row locking, server timer validation, one answer per attempt/question, duplicate retry behavior, late-answer rollback and reward acceptance ordinal idempotency. |
+
+These adapters are deliberately not wired as a global PostgreSQL runtime switch. The current application remains Firestore-authoritative; switching only these slices would create mixed stores for the same aggregate because attempt start/finalization, quiz governance, manual progression changes and finance still use Firestore. The PostgreSQL adapters are exercised through direct integration tests against ephemeral PostgreSQL 16 in CI.
 
 ## Query and index translation rules
 
