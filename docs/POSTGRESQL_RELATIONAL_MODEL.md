@@ -75,6 +75,8 @@ The first repository boundary is implemented for upshift_learning_progress, mapp
 
 A domain is cutover-ready only after counts, stable IDs, per-record hashes, parent/child references, sensitive-field boundaries and domain invariants reconcile. Prefer a write freeze and final delta export for the first migration. Do not enable dual writes until a separate design proves ordering, conflict handling, retries and repair. Rollback means routing reads/writes back to the untouched Firestore source before PostgreSQL accepts authoritative writes; after PostgreSQL writes begin, rollback requires a reconciled reverse path or a controlled maintenance window.
 
+See [POSTGRESQL_CUTOVER_RUNBOOK.md](./POSTGRESQL_CUTOVER_RUNBOOK.md) for the staged migration, backup/restore, cutover and rollback procedure.
+
 ## Implemented versus proposed
 
 - **Implemented:** SQL staging ledger; learning_progress, progression and quiz-attempt relational tables; Firestore and PostgreSQL adapters for learning progress, progression award processing and attempt-answer submission; storage-independent services for those workflows; deterministic learning contract tests; real PostgreSQL 16 integration tests for all three adapters in CI.
