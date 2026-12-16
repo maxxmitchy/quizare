@@ -3,7 +3,7 @@ import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireVerifiedEmail } from "../middleware/require-verified-email.js";
 import { adminDb } from "../firebase.js";
-import { calculateMilestoneProgress, calculateProgressionLevel, eligibleProgressionEntries, validateProgressionRuleset } from "../domain/progression.js";
+import { calculateMilestoneProgress, calculateProgressionLevel, eligibleProgressionEntries, validateProgressionRuleset, type MilestoneDefinition } from "../domain/progression.js";
 import { FirestoreProgressionAwardRepository } from "../repositories/firestore-progression-award.repository.js";
 import type { ProgressionAwardRuleset } from "../repositories/progression-award.repository.js";
 import { ProgressionAwardService } from "../services/progression-award.service.js";
