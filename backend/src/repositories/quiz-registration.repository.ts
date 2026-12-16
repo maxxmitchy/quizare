@@ -14,6 +14,8 @@ export type RegisterForQuizCommand = {
   quizId: string;
   userId: string;
   userName: string;
+  /** Must be derived from the verified Firebase identity, never request payload. */
+  emailVerified: boolean;
   inviteCode?: string;
   nowMs?: number;
 };
