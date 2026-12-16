@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import {
   buildRewardDisputeDocumentId,
+  isIndependentDisputeReviewer,
   isValidRewardEvidenceReference,
 } from "../domain/reward-governance.js";
 import type { SqlPool } from "./postgres-learning-progress.repository.js";
@@ -195,7 +196,7 @@ export class PostgresResultDisputeRepository implements ResultDisputeRepository 
         }
         originalDecisionBy = original.reviewed_by;
       }
-      if (!isIndependentReviewer({
+      if (!isIndependentDisputeReviewer({
         actorId: command.actorId, submittedBy: dispute.submitted_by,
         creatorId: quiz.creator_id ?? undefined, reviewerId: quiz.reviewer_id ?? undefined,
         moderatorId: quiz.moderator_id ?? undefined, originalDecisionBy,
@@ -249,13 +250,3 @@ export class PostgresResultDisputeRepository implements ResultDisputeRepository 
   }
 }
 
-function isIndependentReviewer(input: {
-  actorId: string; submittedBy: string; creatorId?: string; reviewerId?: string;
-  moderatorId?: string; originalDecisionBy?: string;
-}): boolean {
-  return input.actorId.length > 0 && input.actorId !== input.submittedBy
-    && (!input.creatorId || input.actorId !== input.creatorId)
-    && (!input.reviewerId || input.actorId !== input.reviewerId)
-    && (!input.moderatorId || input.actorId !== input.moderatorId)
-    && (!input.originalDecisionBy || input.actorId !== input.originalDecisionBy);
-}
