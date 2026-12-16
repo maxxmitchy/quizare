@@ -20,6 +20,8 @@ test("PostgreSQL attempt-answer adapter preserves atomic submission and idempote
   const uid = `answer-user-${suffix}`;
   const questionId = "question-one";
   const rollbackAttemptId = `answer-rollback-${suffix}`;
+  const rewardQuizId = `answer-reward-quiz-${suffix}`;
+  const rewardAttemptId = `answer-reward-attempt-${suffix}`;
 
   try {
     const migration = await readFile(new URL("../../migrations/0004_quiz_attempts.sql", import.meta.url), "utf8");
@@ -43,6 +45,21 @@ test("PostgreSQL attempt-answer adapter preserves atomic submission and idempote
         (id, quiz_id, user_id, status, question_order, current_question_index, question_started_at_ms, quiz_ends_at_ms, is_admin_preview)
        VALUES ($1,$2,$3,'IN_PROGRESS',ARRAY[$4]::text[],0,1000,10000,false)`,
       [rollbackAttemptId, quizId, uid, questionId],
+    );
+
+    await pool.query(
+      "INSERT INTO quizzes (id, status, challenge_type, question_timer_seconds, reward_challenge) VALUES ($1,'LIVE','REWARD',5,$2::jsonb)",
+      [rewardQuizId, JSON.stringify({ status: "LIVE", fundingStatus: "VERIFIED", endsAtMs: 10_000, acceptedSubmissionCount: 0 })],
+    );
+    await pool.query(
+      "INSERT INTO quiz_questions (quiz_id, id, options, timer_seconds) VALUES ($1,$2,$3::jsonb,5)",
+      [rewardQuizId, questionId, JSON.stringify(["A", "B"])],
+    );
+    await pool.query(
+      `INSERT INTO quiz_attempts
+        (id, quiz_id, user_id, status, question_order, current_question_index, question_started_at_ms, quiz_ends_at_ms, is_admin_preview)
+       VALUES ($1,$2,$3,'IN_PROGRESS',ARRAY[$4]::text[],0,1000,10000,false)`,
+      [rewardAttemptId, rewardQuizId, uid, questionId],
     );
 
     const repository = new PostgresAttemptAnswerRepository(pool as unknown as SqlPool);
@@ -95,12 +112,30 @@ test("PostgreSQL attempt-answer adapter preserves atomic submission and idempote
     );
     assert.equal(untouchedAttempt.rows[0]?.status, "IN_PROGRESS");
     assert.equal(Number(untouchedAttempt.rows[0]?.current_question_index), 0);
+
+    const rewardResult = await service.submit({
+      attemptId: rewardAttemptId, uid, selectedOptionIndex: 1, expectedQuestionId: questionId, expectedQuestionIndex: 0,
+    });
+    assert.equal(rewardResult.rewardAcceptedOrdinal, 1);
+    await service.submit({
+      attemptId: rewardAttemptId, uid, selectedOptionIndex: 1, expectedQuestionId: questionId, expectedQuestionIndex: 0,
+    });
+    const rewardQuiz = await pool.query(
+      "SELECT reward_challenge->>'acceptedSubmissionCount' AS accepted_count FROM quizzes WHERE id = $1",
+      [rewardQuizId],
+    );
+    assert.equal(Number(rewardQuiz.rows[0]?.accepted_count), 1);
+    const rewardAttempt = await pool.query(
+      "SELECT reward_accepted_ordinal FROM quiz_attempts WHERE id = $1",
+      [rewardAttemptId],
+    );
+    assert.equal(Number(rewardAttempt.rows[0]?.reward_accepted_ordinal), 1);
   } finally {
-    await pool.query("DELETE FROM quiz_answers WHERE quiz_id = $1", [quizId]);
+    await pool.query("DELETE FROM quiz_answers WHERE quiz_id = $1 OR quiz_id = $2", [quizId, rewardQuizId]);
     await pool.query("DELETE FROM quiz_preview_answers WHERE quiz_id = $1", [quizId]);
-    await pool.query("DELETE FROM quiz_attempts WHERE quiz_id = $1", [quizId]);
-    await pool.query("DELETE FROM quiz_questions WHERE quiz_id = $1", [quizId]);
-    await pool.query("DELETE FROM quizzes WHERE id = $1", [quizId]);
+    await pool.query("DELETE FROM quiz_attempts WHERE quiz_id = $1 OR quiz_id = $2", [quizId, rewardQuizId]);
+    await pool.query("DELETE FROM quiz_questions WHERE quiz_id = $1 OR quiz_id = $2", [quizId, rewardQuizId]);
+    await pool.query("DELETE FROM quizzes WHERE id = $1 OR id = $2", [quizId, rewardQuizId]);
     await pool.end();
   }
 });
