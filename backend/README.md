@@ -147,3 +147,7 @@ The service has a public HTTPS endpoint so the browser can reach it. This does n
 7. Configure uptime monitoring against `/health/live` and alert on 5xx rates and instance failures.
 
 This is a deployment template, not a completed deployment. No billing upgrade, Cloud Run service, service account, or live payment credential is created by this repository scaffold.
+
+## FairPlay dispute and appeal persistence
+
+The isolated PostgreSQL dispute repository, validation service, transaction guarantees, API authority boundary and remaining registration-parity limitation are documented in [POSTGRESQL_FAIRPLAY_DISPUTES.md](../docs/POSTGRESQL_FAIRPLAY_DISPUTES.md). The live governance API continues to use Firestore; PostgreSQL is not selected by the production runtime.
