@@ -28,7 +28,7 @@ The benchmark exercises 12 concurrent participants through a one-question live a
 | Result history | 12 | 315.67 ms | 317.67 ms | 12 | 0 | 1 |
 | Admin directory | 12 | 380.22 ms | 382.03 ms | 12 | 0 | 20 |
 
-<text>Overall: 48/48 successful read requests; observed error rate 0% for this emulator burst.</text>
+**Overall:** 48/48 successful read requests; observed error rate 0% for this emulator burst.
 
 ### Process memory
 
