@@ -206,6 +206,10 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
       userId: participant.uid, quizId: "history_quiz", score: 80, correctCount: 8,
       totalQuestions: 10, completedAtMs: 2000, completionStatus: "VERIFIED", finalized: true,
     }),
+    adminDb.collection("quiz_results").doc("verified_second_" + suffix).set({
+      userId: participant.uid, quizId: "history_quiz", score: 70, correctCount: 7,
+      totalQuestions: 10, completedAtMs: 2000, completionStatus: "VERIFIED", finalized: true,
+    }),
     adminDb.collection("quiz_results").doc("pending_" + suffix).set({
       userId: participant.uid, quizId: "pending_quiz", score: 90, correctCount: 9,
       totalQuestions: 10, completedAtMs: 3000, completionStatus: "UNDER_REVIEW", finalized: false,
@@ -215,9 +219,25 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
       totalQuestions: 10, completedAtMs: 4000, completionStatus: "VERIFIED", finalized: true,
     }),
   ]);
-  const verifiedHistory = await request(app).get("/v1/results/mine/verified").set(auth(participant));
-  assert.equal(verifiedHistory.status, 200);
-  assert.deepEqual(verifiedHistory.body.results.map((item: { attemptId: string }) => item.attemptId), ["verified_" + suffix]);
+  const verifiedHistoryPageOne = await request(app).get("/v1/results/mine/verified")
+    .query({ limit: 1 }).set(auth(participant));
+  assert.equal(verifiedHistoryPageOne.status, 200, JSON.stringify(verifiedHistoryPageOne.body));
+  assert.equal(verifiedHistoryPageOne.body.results.length, 1);
+  assert.equal(verifiedHistoryPageOne.body.totalCount, 2);
+  assert.ok(verifiedHistoryPageOne.body.nextCursor);
+  const verifiedHistoryPageTwo = await request(app).get("/v1/results/mine/verified")
+    .query({ limit: 1, cursor: verifiedHistoryPageOne.body.nextCursor }).set(auth(participant));
+  assert.equal(verifiedHistoryPageTwo.status, 200, JSON.stringify(verifiedHistoryPageTwo.body));
+  assert.equal(verifiedHistoryPageTwo.body.results.length, 1);
+  assert.equal(verifiedHistoryPageTwo.body.nextCursor, null);
+  assert.deepEqual(
+    [...verifiedHistoryPageOne.body.results, ...verifiedHistoryPageTwo.body.results]
+      .map((item: { attemptId: string }) => item.attemptId).sort(),
+    ["verified_" + suffix, "verified_second_" + suffix].sort(),
+  );
+  const invalidVerifiedCursor = await request(app).get("/v1/results/mine/verified")
+    .query({ cursor: "not-a-valid-cursor" }).set(auth(participant));
+  assert.equal(invalidVerifiedCursor.status, 400);
 
   const activityIds = [`activity_one_${suffix}`, `activity_two_${suffix}`, `activity_three_${suffix}`];
   const activityBase = Date.now() - 10_000;
