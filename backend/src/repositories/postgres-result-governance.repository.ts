@@ -40,15 +40,18 @@ export class PostgresResultGovernanceRepository implements ResultGovernanceRepos
       }
       const result = await connection.query<{
         user_id: string; completion_status: string; finalized: boolean; moderator_decision: string | null;
+        moderator_decision_note: string | null; reviewed_by: string | null;
       }>(
-        "SELECT user_id, completion_status, finalized, moderator_decision FROM quiz_results WHERE quiz_id = $1 AND attempt_id = $2 FOR UPDATE",
+        "SELECT user_id, completion_status, finalized, moderator_decision, moderator_decision_note, reviewed_by FROM quiz_results WHERE quiz_id = $1 AND attempt_id = $2 FOR UPDATE",
         [command.quizId, command.attemptId],
       );
       const row = result.rows[0];
       if (!row) throw fail("Participant result not found.", "RESULT_NOT_FOUND", 404);
       if (row.finalized) throw fail("Finalized results cannot be changed.", "RESULTS_LOCKED");
       if (row.completion_status === "VERIFIED" || row.completion_status === "DISQUALIFIED") {
-        if (row.moderator_decision === command.decision) {
+        if (row.moderator_decision === command.decision
+          && row.moderator_decision_note === command.note
+          && row.reviewed_by === command.actorId) {
           await connection.query("COMMIT");
           return { reviewVersion: version, alreadyApplied: true };
         }
