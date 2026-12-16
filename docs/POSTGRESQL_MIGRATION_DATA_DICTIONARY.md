@@ -78,6 +78,24 @@ The following collection names were found in the inspected learning, practice, r
 | `reward_payout_private` | Not yet catalogued | — | — | Restricted payout destination/details. Sensitive; exact field schema and retention must be reviewed before migration. |
 | `fairplay_cases` | Not yet catalogued | — | — | FairPlay investigation and human decision records. Attempt/results routes; preserve evidence, actor and decision history. |
 
+Additional top-level collection names found in route, rules or service references and not yet fully described in the blueprint inventory include:
+
+| Collection / path | Source-observed purpose | Notes |
+|---|---|---|
+| admins | Administrator membership marker | Must preserve server-only authorization semantics. |
+| role_assignments | Reviewer/moderator/admin assignments | Distinct from user_roles; inspect assignment lifecycle and actor audit. |
+| user_handles | Handle reservation and uniqueness | Requires normalized unique constraint and transactional reservation. |
+| account_security_states | Account restriction/security state | Sensitive security control data. |
+| account_security_operations | Idempotent account security actions | Append-only or immutable operation history preferred. |
+| category_proposals | Proposed category metadata and moderation | Must link proposer and moderator decision history. |
+| quiz_preview_attempts | Administrator preview attempt state | Separate from official attempts; never contributes to official results. |
+| quiz_preview_answers | Administrator preview answer records | Separate namespace from official participant answers. |
+| result_finalization_jobs | Result finalization/idempotency state | Must be atomic with result/leaderboard publication. |
+| progression_config | Global progression enablement and active ruleset pointer | Singleton document; server-only. |
+| upshift_learning_feedback | Learner feedback on course/lesson content | User-owned feedback lifecycle and retention need confirmation. |
+| question_bank | Curated question-bank records | Distinct from canonical master_questions; clarify lifecycle and overlap. |
+| campaign_oversight_records (if present in deployed source) | Campaign-level oversight metadata | Confirm exact runtime path before creating a target table. |
+
 Additional nested collection names observed include `versions`, `answer_keys`, `decisions`, `candidates`, `attempts` and `questions`. These names are context-dependent and must be recorded with their parent document path; do not model them as global tables solely from their collection name.
 
 ## 3. Repository-wide source coverage and access patterns
