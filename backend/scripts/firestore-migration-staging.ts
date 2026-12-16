@@ -259,7 +259,7 @@ async function stageSnapshot(): Promise<void> {
   const sqlPath = resolve(tempDir, "stage.sql");
   try {
     const sql = createWriteStream(sqlPath, { encoding: "utf8", flags: "wx" });
-    await writeLine(sql, `BEGIN;\nCREATE TABLE IF NOT EXISTS migration_staging_documents (document_path text PRIMARY KEY, collection_name text NOT NULL, parent_path text NOT NULL, document_id text NOT NULL, payload jsonb NOT NULL, payload_sha256 char(64) NOT NULL, source_project_id text NOT NULL, source_database_id text NOT NULL, exported_at timestamptz NOT NULL, staged_at timestamptz NOT NULL DEFAULT now());\n`);
+    await writeLine(sql, `BEGIN;\nCREATE TABLE IF NOT EXISTS migration_staging_documents (document_path text PRIMARY KEY, collection_name text NOT NULL, parent_path text NOT NULL, document_id text NOT NULL, payload jsonb NOT NULL, payload_sha256 char(64) NOT NULL, source_project_id text NOT NULL, source_database_id text NOT NULL, exported_at timestamptz NOT NULL, staged_at timestamptz NOT NULL DEFAULT now());\nCREATE TABLE IF NOT EXISTS migration_staging_runs (run_id text PRIMARY KEY, source_project_id text NOT NULL, source_database_id text NOT NULL, exported_at timestamptz NOT NULL, document_count bigint NOT NULL CHECK (document_count >= 0), collection_counts jsonb NOT NULL, export_sha256 char(64) NOT NULL, status text NOT NULL CHECK (status IN ('EXPORTED','STAGED','RECONCILED','REJECTED')), created_at timestamptz NOT NULL DEFAULT now());\n`);
     const lines = createInterface({ input: createReadStream(input), crlfDelay: Infinity });
     for await (const line of lines) {
       if (!line.trim()) continue;
