@@ -114,14 +114,14 @@ Phase 12 is complete only when the seven gates below have dated evidence, the ev
 
 The repository now includes `scripts/inspect-production-runtime.sh`, exposed as `npm run ops:inspect-runtime` and syntax-checked by the CI workflow.
 
-The script is deliberately read-only and applies to **runtime option B (standalone Cloud Run) only**. It is not an AI Studio runtime inspector; a missing Cloud Run service does not disprove option A. The owner must select A or B in `PRODUCTION_RUNTIME_VERIFICATION.md` before using its output as release evidence. It:
-- Refuses to run unless the active gcloud project matches `quizare-prod` (or the explicitly configured `QUIZARE_GCP_PROJECT_ID`).
+The script is deliberately read-only and applies to **runtime option B (standalone Cloud Run) only**. All gcloud prompts are disabled for the duration of the script; disabled APIs cause a safe failure instead of an enablement prompt. It is not an AI Studio runtime inspector; a missing Cloud Run service does not disprove option A. The owner must select A or B in `PRODUCTION_RUNTIME_VERIFICATION.md` before using its output as release evidence. It:
+- Reports the active gcloud project without changing it; every resource command explicitly targets `quizare-prod` (or the explicitly configured `QUIZARE_GCP_PROJECT_ID`).
 - Reports the active gcloud identity, project lifecycle and billing linkage.
 - Inspects the Cloud Run service URL, ready revision, conditions, resource envelope and runtime service account without printing environment-variable values.
 - Lists Cloud Run revisions and reports only environment-variable names and Secret Manager reference names/versions.
 - Inspects project-level role bindings granted to the runtime service account (not inherited organization/folder or every resource-level grant), Firestore database identity/location, composite indexes and Cloud Run domain mappings.
 - Lists Firebase Hosting site IDs when the Firebase CLI is installed.
-- Does not change the active project, deploy resources, enable APIs/billing, alter IAM, expose secret values, or mutate production data.
+- Disables interactive gcloud prompts and uses quiet mode so an unavailable API cannot trigger an enablement prompt. An unavailable API is reported as an inspection failure; the script does not enable APIs/billing, alter IAM, expose secret values, or mutate production data.
 
 Run it from an authenticated operator workstation:
 
