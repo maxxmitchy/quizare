@@ -39,6 +39,8 @@ test("registration list validates bounded page sizes and opaque cursor format", 
   const service = new QuizRegistrationService(repository);
   await assert.rejects(() => service.listMine({ userId: "member_1", limit: 101 }),
     (error: unknown) => error instanceof QuizRegistrationServiceError && error.code === "INVALID_REGISTRATION_PAGE");
-  await service.listMine({ userId: "member_1", limit: 50 });
-  assert.equal(true, true);
+  await assert.rejects(() => service.listMine({ userId: "member_1", limit: 50, cursor: "bad/cursor" }),
+    (error: unknown) => error instanceof QuizRegistrationServiceError && error.code === "INVALID_REGISTRATION_PAGE");
+  const page = await service.listMine({ userId: "member_1", limit: 50 });
+  assert.equal(page.nextCursor, null);
 });
