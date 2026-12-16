@@ -26,6 +26,7 @@ function toRecord(id: string, value: Record<string, any>): ResultDisputeRecord {
   return {
     id,
     quizId: clean(value.quizId, 80),
+    quizTitle: clean(value.quizTitle, 140),
     attemptId: clean(value.attemptId, 100) || null,
     submittedBy: clean(value.submittedBy, 128),
     type: value.type,
