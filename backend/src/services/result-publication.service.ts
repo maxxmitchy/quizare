@@ -11,6 +11,8 @@ export class ResultPublicationError extends Error {
   }
 }
 
+const compareAttemptIds = (left: string, right: string) => left < right ? -1 : left > right ? 1 : 0;
+
 export class ResultPublicationService {
   constructor(private readonly repository: ResultPublicationRepository) {}
 
@@ -51,7 +53,7 @@ export class ResultPublicationService {
       processedIds.add(attemptId);
     }
     if (input.processedAttemptIds.some((id, index) =>
-      index > 0 && id.localeCompare(input.processedAttemptIds[index - 1]!) <= 0)) {
+      index > 0 && compareAttemptIds(id, input.processedAttemptIds[index - 1]!) <= 0)) {
       throw new ResultPublicationError("Staged result IDs must be strictly ordered by attempt ID.", "FINALIZATION_BATCH_ORDER_INVALID", 400);
     }
 
