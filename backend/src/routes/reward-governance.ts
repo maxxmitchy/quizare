@@ -56,6 +56,11 @@ rewardGovernanceRouter.post("/quizzes/:quizId/disputes", async (req, res, next) 
     const reason = clean(req.body?.reason, 2000);
     const attemptId = clean(req.body?.attemptId, 100);
     const appealOf = clean(req.body?.appealOf, 128);
+    if (req.body?.evidenceReferences !== undefined && !Array.isArray(req.body.evidenceReferences)) {
+      throw Object.assign(new Error("Provide up to five valid opaque evidence references. URLs and file contents are not accepted."), {
+        status: 400, code: "INVALID_EVIDENCE_REFERENCE",
+      });
+    }
     const evidenceReferences = Array.isArray(req.body?.evidenceReferences) ? req.body.evidenceReferences : [];
     const result = await disputeService.submit({
       quizId, submittedBy: uid, type, reason, evidenceReferences,
@@ -96,7 +101,7 @@ rewardGovernanceRouter.get("/admin/disputes", async (req, res, next) => {
     }, pageSize, cursor);
     return res.json({
       disputes: page.disputes.map((item) => ({
-        id: item.id, quizId: item.quizId, quizTitle: "", type: item.type, status: item.status,
+        id: item.id, quizId: item.quizId, quizTitle: item.quizTitle ?? "", type: item.type, status: item.status,
         reason: item.reason, submittedBy: item.submittedBy, attemptId: item.attemptId,
         appealOf: item.appealOf, evidenceReferences: item.evidenceReferences,
         createdAtMs: item.createdAtMs, decision: item.decision ? {
