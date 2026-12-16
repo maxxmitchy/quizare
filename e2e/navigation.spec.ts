@@ -26,7 +26,9 @@ test('mobile navigation opens, navigates, and closes after selection', async ({ 
 test('standalone Learn library shows a working breadcrumb back to Home', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Learn', exact: true }).click();
+  await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  const mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
+  await mobileNavigation.getByRole('button', { name: 'Learn', exact: true }).click();
 
   const breadcrumb = page.getByRole('navigation', { name: 'Breadcrumb' });
   await expect(breadcrumb).toBeVisible();
