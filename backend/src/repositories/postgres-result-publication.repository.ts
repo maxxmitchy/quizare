@@ -103,6 +103,10 @@ export class PostgresResultPublicationRepository implements ResultPublicationRep
         }
       }
 
+      if (batch.entries.length > 0 && expected.lastAttemptId !== null &&
+          batch.entries[0]!.attemptId.localeCompare(expected.lastAttemptId) <= 0) {
+        throw Object.assign(new Error("The batch must continue after the persisted attempt cursor."), { code: "FINALIZATION_CURSOR_REWIND", status: 409 });
+      }
       const attemptIds = batch.entries.map((entry) => entry.attemptId);
       if (attemptIds.length > 0) {
         const results = await connection.query<{
