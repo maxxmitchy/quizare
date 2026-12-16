@@ -31,14 +31,16 @@ export class ResultDisputeService {
     const quizId = command.quizId.trim();
     const submittedBy = command.submittedBy.trim();
     const reason = command.reason.trim();
+    if (!Array.isArray(command.evidenceReferences) || command.evidenceReferences.length > 5
+      || command.evidenceReferences.some((value) => !isValidRewardEvidenceReference(value))) {
+      throw new ResultDisputeServiceError("Provide up to five valid opaque evidence references. URLs and file contents are not accepted.", "INVALID_EVIDENCE_REFERENCE", 400);
+    }
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(quizId) || !submittedBy
       || !RESULT_DISPUTE_TYPES.includes(command.type)
       || reason.length < 20 || reason.length > 2000
       || (command.attemptId !== undefined && !/^[A-Za-z0-9_-]{1,100}$/.test(command.attemptId))
-      || (command.appealOf !== undefined && !/^dispute_[a-f0-9]{48}$/.test(command.appealOf))
-      || !Array.isArray(command.evidenceReferences) || command.evidenceReferences.length > 5
-      || command.evidenceReferences.some((value) => !isValidRewardEvidenceReference(value))) {
-      throw new ResultDisputeServiceError("Provide a valid challenge, dispute category, reason and up to five opaque evidence references.", "INVALID_DISPUTE", 400);
+      || (command.appealOf !== undefined && !/^dispute_[a-f0-9]{48}$/.test(command.appealOf))) {
+      throw new ResultDisputeServiceError("Provide a valid challenge, dispute category and reason.", "INVALID_DISPUTE", 400);
     }
     if (!command.appealOf && ["RESULT", "FAIRPLAY"].includes(command.type) && !command.attemptId) {
       throw new ResultDisputeServiceError("Select the participant attempt this result or FairPlay dispute concerns.", "ATTEMPT_REQUIRED_FOR_DISPUTE", 400);
