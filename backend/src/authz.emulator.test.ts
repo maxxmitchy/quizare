@@ -239,6 +239,26 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
     .query({ cursor: "not-a-valid-cursor" }).set(auth(participant));
   assert.equal(invalidVerifiedCursor.status, 400);
 
+  const myResultsPageOne = await request(app).get("/v1/results/mine")
+    .query({ limit: 1, quizId: "history_quiz" }).set(auth(participant));
+  assert.equal(myResultsPageOne.status, 200, JSON.stringify(myResultsPageOne.body));
+  assert.equal(myResultsPageOne.body.results.length, 1);
+  assert.equal(myResultsPageOne.body.totalCount, 2);
+  assert.ok(myResultsPageOne.body.nextCursor);
+  const myResultsPageTwo = await request(app).get("/v1/results/mine")
+    .query({ limit: 1, quizId: "history_quiz", cursor: myResultsPageOne.body.nextCursor }).set(auth(participant));
+  assert.equal(myResultsPageTwo.status, 200, JSON.stringify(myResultsPageTwo.body));
+  assert.equal(myResultsPageTwo.body.results.length, 1);
+  assert.equal(myResultsPageTwo.body.nextCursor, null);
+  assert.deepEqual(
+    [...myResultsPageOne.body.results, ...myResultsPageTwo.body.results]
+      .map((item: { attemptId: string }) => item.attemptId).sort(),
+    ["verified_" + suffix, "verified_second_" + suffix].sort(),
+  );
+  const invalidMyResultsCursor = await request(app).get("/v1/results/mine")
+    .query({ cursor: "not-a-valid-cursor" }).set(auth(participant));
+  assert.equal(invalidMyResultsCursor.status, 400);
+
   const activityIds = [`activity_one_${suffix}`, `activity_two_${suffix}`, `activity_three_${suffix}`];
   const activityBase = Date.now() - 10_000;
   await Promise.all(activityIds.map((id, index) => adminDb.collection("audit_logs").doc(id).set({
