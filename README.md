@@ -94,7 +94,8 @@ npm run test:e2e
 - [Progression implementation](./docs/PROGRESSION_IMPLEMENTATION_SPEC.md) — backend-authoritative progression architecture and activation gates
 - [Master question library blueprint](./docs/MASTER_QUESTION_LIBRARY_BLUEPRINT.md) — future searchable, reviewed question library
 - [Architecture](./ARCHITECTURE.md) — system architecture, data boundaries and infrastructure constraints
-- [PostgreSQL migration data dictionary](./docs/POSTGRESQL_MIGRATION_DATA_DICTIONARY.md) — initial Firestore schema inventory, source-observed collection gaps and relational migration planning
+- [PostgreSQL migration data dictionary](./docs/POSTGRESQL_MIGRATION_DATA_DICTIONARY.md) — repository-wide Firestore collection, route, rule and index inventory
+- [PostgreSQL relational model](./docs/POSTGRESQL_RELATIONAL_MODEL.md) — proposed normalized table catalogue, relationships, constraints and transaction boundaries
 - [Firebase setup](./FIREBASE_SETUP.md) — Firebase Auth, Firestore collections, indexes and setup
 - [Security](./SECURITY.md) — security model, Firestore rules and integrity/privacy stance
 - [Testing](./TESTING.md) — unit, security rules and Playwright E2E testing instructions
