@@ -237,7 +237,9 @@ export class PostgresRewardFundingRepository implements RewardFundingRepository 
       );
       await connection.query("UPDATE reward_funding SET updated_at=now() WHERE quiz_id=$1", [command.quizId]);
       await connection.query("COMMIT");
-      return toAttempt(updated.rows[0]);
+      const updatedRow = updated.rows[0];
+      if (!updatedRow) throw fail("The checkout attempt update was not persisted.", "REWARD_CHECKOUT_UPDATE_FAILED", 500);
+      return toAttempt(updatedRow);
     } catch (error) {
       try { await connection.query("ROLLBACK"); } catch { /* preserve original error */ }
       throw error;
@@ -282,7 +284,9 @@ export class PostgresRewardFundingRepository implements RewardFundingRepository 
         [command.quizId],
       );
       await connection.query("COMMIT");
-      return toAttempt(updated.rows[0]);
+      const updatedRow = updated.rows[0];
+      if (!updatedRow) throw fail("The unknown checkout outcome was not persisted.", "REWARD_CHECKOUT_UPDATE_FAILED", 500);
+      return toAttempt(updatedRow);
     } catch (error) {
       try { await connection.query("ROLLBACK"); } catch { /* preserve original error */ }
       throw error;

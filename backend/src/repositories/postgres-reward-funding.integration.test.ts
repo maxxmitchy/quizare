@@ -21,7 +21,6 @@ function attempt(input: { quizId: string; creatorId: string; idempotencyKey: str
     fundingStatus: "PENDING",
     nowMs: input.nowMs,
   });
-  assert.equal(result.ok, true);
   if (!result.ok) throw new Error(result.message);
   return result.value;
 }
