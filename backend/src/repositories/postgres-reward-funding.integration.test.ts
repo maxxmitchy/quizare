@@ -298,3 +298,48 @@ test("PostgreSQL reward funding sends provider identity mismatches to reconcilia
     await pool.end();
   }
 });
+
+test("PostgreSQL reconciliation scan returns only current unresolved reward attempts", { skip: !databaseUrl }, async () => {
+  const pool = new Pool({ connectionString: databaseUrl, max: 8 });
+  const suffix = randomUUID().replace(/-/g, "");
+  const quizId = `reward-reconcile-${suffix}`;
+  const creatorId = `reward-creator-${suffix}`;
+  const nowMs = 1_800_000_000_000;
+  const repository = new PostgresRewardFundingRepository(pool as unknown as SqlPool);
+  const first = attempt({ quizId, creatorId, idempotencyKey: "reconcile-first-123", nowMs });
+  try {
+    await pool.query(
+      `INSERT INTO quizzes (id,status,challenge_type,creator_id,reward_challenge,title)
+       VALUES ($1,'APPROVED','REWARD',$2,$3::jsonb,'Reconciliation candidate integration')`,
+      [quizId, creatorId, JSON.stringify({
+        status: "AWAITING_FUNDING", fundingStatus: "PENDING",
+        amountMinor: 500_000, currency: "NGN",
+      })],
+    );
+    await repository.reserveCheckout({
+      attempt: first,
+      idempotencyKeyHash: createHash("sha256").update(`${creatorId}:${quizId}:reconcile-first-123`).digest("hex"),
+    });
+    await repository.completeCheckout({
+      quizId, creatorId, attemptId: first.id,
+      checkoutUrl: "https://checkout.example.test/session/reconcile-first",
+      providerReference: "provider-order-reconcile-first",
+      nowMs: nowMs + 1,
+    });
+    await repository.markCheckoutOutcomeUnknown({ quizId, creatorId, attemptId: first.id, nowMs: nowMs + 2 });
+
+    const candidates = await repository.listReconciliationCandidates(10);
+    assert.equal(candidates.length, 1);
+    assert.equal(candidates[0]?.id, first.id);
+    assert.equal(candidates[0]?.status, "RECONCILIATION_REQUIRED");
+    await assert.rejects(() => repository.listReconciliationCandidates(101), {
+      code: "INVALID_RECONCILIATION_LIMIT",
+    });
+  } finally {
+    await pool.query("DELETE FROM reward_funding_idempotency WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM reward_funding WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM reward_funding_attempts WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM quizzes WHERE id=$1", [quizId]);
+    await pool.end();
+  }
+});
