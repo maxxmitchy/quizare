@@ -131,7 +131,7 @@ The source audit covered all 22 API routers mounted by backend/src/app.ts, the b
 
 ### Repository and script coverage
 
-- Persistence repositories inspected: LearningStore, MasterQuestionStore, MasterQuestionImportStore, MasterQuestionRevisionStore, MasterQuestionWorkflowStore and QuestionTaxonomyStore. The first repository boundary has now been introduced for learning progress with Firestore and PostgreSQL implementations.
+- Persistence repositories inspected: LearningStore, MasterQuestionStore, MasterQuestionImportStore, MasterQuestionRevisionStore, MasterQuestionWorkflowStore, QuestionTaxonomyStore, attempt-answer, progression-award, result-dispute, result-publication, result-governance and quiz-registration repositories. Paired Firestore/PostgreSQL adapters exist for learning progress, progression awards, attempt-answer submission and result disputes. PostgreSQL-only engineering adapters also exist for result publication, result governance and quiz registrations; these are not wired as live runtime storage.
 - Backend scripts inspected: fingerprint backfill, emulator recovery drill, category seed, question-taxonomy seed, question starter import, admin/reviewer bootstrap, PostgreSQL migration/staging tools and R2 storage smoke test. The taxonomy/import scripts call trusted APIs rather than writing Firestore directly. Bootstrap scripts mutate identity/role state and must not be used as migration tooling.
 - Root operations scripts inspected: production smoke, production runtime inventory, production operations inventory, recovery drill and acceptance sweep. They are operational checks, not data migration code.
 - Browser services inspected: Firebase client initialization performs Auth setup and a Firestore connectivity probe; QuizareContext and quizareApi, learningApi, learnStudioApi and learnAssetStorage call the trusted API for product data and media upload. No browser-side direct writes to application collections were found in the inspected service layer. Firebase Authentication remains client-side for sign-in, with server-side ID-token verification.
@@ -227,3 +227,25 @@ Do not force every Firestore document into a one-table-per-collection design. So
 - No live data export, migration, dual-write, production deployment or cutover is performed.
 - No production payment, payout, reward funding or refund activation is authorized.
 
+
+
+## 8. Phase 12 adapter coverage update — 17 December 2026
+
+The initial repository-coverage note above predates the latest Phase 12 engineering work. Current `main` contains nine ordered SQL migrations (`0001`–`0009`) and the following storage boundary status:
+
+| Domain | Contract / service boundary | Firestore adapter | PostgreSQL adapter | Current authority / limitation |
+|---|---|---|---|---|
+| Learning progress | `LearningStore` | Yes | Yes | Firestore remains live authority; PostgreSQL integration-tested. |
+| Progression awards | `ProgressionAwardService` | Yes | Yes | Firestore remains live authority; SQL ledger/cap/idempotency behavior integration-tested. |
+| Attempt answer submission | `AttemptAnswerService` | Yes | Yes | Firestore remains live authority; PostgreSQL answer submission tested. Attempt start/finalization remains Firestore-coupled. |
+| Result disputes and appeals | `ResultDisputeService` | Yes | Yes | Firestore routes remain authoritative; SQL submission, independent decisions and one-time appeals integration-tested. |
+| Result publication | `ResultPublicationRepository` | Existing Firestore workflow remains in route/service path | Yes | PostgreSQL batch publication adapter exists; no production runtime switch or full Firestore/SQL parity cutover. |
+| Result governance | `ResultGovernanceRepository` | Existing Firestore workflow remains in route/service path | Yes | PostgreSQL governance adapter exists; authoring/moderation and surrounding lifecycle remain Firestore-coupled. |
+| Quiz registrations | `QuizRegistrationRepository` | Existing live registration route remains Firestore-backed | Yes | SQL lifecycle adapter is engineering/test-only; no live registration dual-write or cutover. |
+
+### Acceptance coverage and remaining gaps
+
+- PostgreSQL integration suites are present for attempt-answer submission, disputes, learning progress, progression awards, quiz registration, result governance and result publication. They run against ephemeral PostgreSQL in CI; the owner also confirmed the local registration and reconciliation acceptance runs described in the Phase 12 tracker.
+- The registration reconciliation tooling compares Firestore emulator fixtures with isolated PostgreSQL snapshots and exercises clean, drift, missing-on-either-side, duplicate, transaction and timestamp discrepancy scenarios. It is not a production census or a migration importer.
+- Remaining Firestore-coupled areas include quiz authoring/review/moderation, attempt start and finalization/scoring, manual progression adjustments/reversals, profile/audit side effects, reward funding/payout/refund/reconciliation, and some operational/bootstrap scripts. Each requires a domain-specific contract, transaction design, parity tests and a separately reviewed migration plan before it can be called portable.
+- The relational model and migration set remain engineering artifacts. No live Firestore data export, PostgreSQL production provisioning, dual-write, authority switch or cutover has occurred or is authorized.
