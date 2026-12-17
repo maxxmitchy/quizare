@@ -984,3 +984,15 @@ CI for `38f007a` is running. The eligible-member lazy-loading slice must pass th
 The active programme remains **Phase 12 — Runtime, observability, recovery and release readiness**, as defined in `docs/PHASE12_RUNTIME_RELEASE_READINESS.md`. The recent dashboard and learning-data changes are supporting engineering work recorded during Phase 12; they do not reset the project to Phase 8, reopen the original Phase 8 programme, or change the numbered phase sequence. Their headings above have been corrected accordingly. Phase 8 remains the original Profile, dashboard and progression product-surface phase in the structured plan.
 
 The separate Phase 12 document is the controlling execution tracker for its seven release-readiness gates. This audit is the cross-phase implementation history and evidence index; it must not be used to infer a phase rollback from the product area touched by a follow-up change.
+
+
+## Phase 12 supporting engineering — PostgreSQL reward-funding checkout boundary (17 December 2026)
+
+**Status:** IMPLEMENTED as a PostgreSQL-only engineering adapter; CI validation pending on commit 340cc1c.
+
+- Added migration 0010 for the reward funding aggregate, checkout attempts and hashed idempotency records.
+- Added RewardFundingRepository and PostgresRewardFundingRepository. Checkout reservation locks the quiz aggregate, validates creator/challenge/funding state, rejects concurrent active attempts and unknown provider outcomes, and persists the attempt, funding pointer and idempotency record in one SQL transaction.
+- Added idempotent hosted-checkout completion and explicit RECONCILIATION_REQUIRED handling when provider checkout creation has an unknown outcome. Provider I/O remains outside the repository transaction.
+- Added real-PostgreSQL integration tests for idempotent reservation/completion and unknown-outcome lockout; fixtures are synthetic and use the isolated test database.
+- This adapter is not wired into the live route. Provider verification and the atomic verified-funding lifecycle transition remain outstanding. Firestore remains production authority; no dual-write, production payment activation or cutover occurred.
+- The same source audit corrected the dispute mapping: Firestore reward_disputes maps to SQL result_disputes / result_dispute_decisions; the type discriminator includes RESULT, FAIRPLAY, REWARD_WINNER, PAYOUT, REFUND and CAMPAIGN.
