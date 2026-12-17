@@ -115,6 +115,60 @@ export class PostgresRewardFundingRepository implements RewardFundingRepository 
     return result.rows.map(toAttempt);
   }
 
+  /**
+   * Atomically leases unresolved current attempts to one reconciliation worker.
+   * Row locks are held only during the claim transaction, never during provider I/O.
+   */
+  async claimReconciliationCandidates(command: {
+    limit: number; claimToken: string; nowMs: number; leaseDurationMs: number;
+  }): Promise<RewardPaymentAttempt[]> {
+    if (!Number.isSafeInteger(command.limit) || command.limit < 1 || command.limit > 100
+      || !/^[a-f0-9-]{36}$/i.test(command.claimToken)
+      || !Number.isSafeInteger(command.nowMs) || command.nowMs < 1
+      || !Number.isSafeInteger(command.leaseDurationMs) || command.leaseDurationMs < 1
+      || command.leaseDurationMs > 15 * 60_000
+      || !Number.isSafeInteger(command.nowMs + command.leaseDurationMs)) {
+      throw fail("The reconciliation claim is invalid.", "INVALID_RECONCILIATION_CLAIM", 400);
+    }
+    const result = await this.pool.query<FundingAttemptRow>(
+      `WITH candidates AS (
+         SELECT a.id
+         FROM reward_funding f
+         JOIN reward_funding_attempts a
+           ON a.quiz_id=f.quiz_id AND a.id=f.current_attempt_id
+         JOIN quizzes q ON q.id=f.quiz_id
+         WHERE f.status IN ('PENDING','RECONCILIATION_REQUIRED')
+           AND a.status IN ('AWAITING_PAYMENT','RECONCILIATION_REQUIRED')
+           AND q.challenge_type='REWARD'
+           AND (a.reconciliation_claim_expires_at_ms IS NULL
+             OR a.reconciliation_claim_expires_at_ms <= $1)
+         ORDER BY a.updated_at_ms ASC, a.created_at_ms ASC
+         FOR UPDATE OF a SKIP LOCKED
+         LIMIT $2
+       )
+       UPDATE reward_funding_attempts a
+       SET reconciliation_claim_token=$3,
+           reconciliation_claim_expires_at_ms=$4
+       FROM candidates c
+       WHERE a.id=c.id
+       RETURNING ${SELECT_ATTEMPT.split(/,\\s*/).map((column) => `a.${column}`).join(", ")}`,
+      [command.nowMs, command.limit, command.claimToken, command.nowMs + command.leaseDurationMs],
+    );
+    return result.rows.map(toAttempt);
+  }
+
+  async releaseReconciliationClaim(attemptId: string, claimToken: string): Promise<void> {
+    if (!attemptId || !/^[a-f0-9-]{36}$/i.test(claimToken)) {
+      throw fail("The reconciliation claim release is invalid.", "INVALID_RECONCILIATION_CLAIM", 400);
+    }
+    await this.pool.query(
+      `UPDATE reward_funding_attempts
+       SET reconciliation_claim_token=NULL,reconciliation_claim_expires_at_ms=NULL
+       WHERE id=$1 AND reconciliation_claim_token=$2`,
+      [attemptId, claimToken],
+    );
+  }
+
   async reserveCheckout(command: ReserveRewardCheckoutCommand): Promise<RewardCheckoutReservation> {
     assertValidCommand(command);
     const attempt = command.attempt;
