@@ -21,6 +21,7 @@ export const DashboardView: React.FC = () => {
     refreshMyRegistrations,
     leaderboardsByQuiz,
     verifiedResultsStatus,
+    verifiedResultsCount,
     setAuthModalOpen,
     navigate,
   } = useQuizare();
@@ -111,10 +112,11 @@ export const DashboardView: React.FC = () => {
     : progression?.milestones ?? [];
   const earnedMilestoneCount = earnedMilestones.length;
 
+  const registeredQuizById = new Map(registeredQuizzes.map((quiz) => [quiz.id, quiz]));
   const completedEntries = Object.entries(leaderboardsByQuiz)
     .map(([quizId, rows]) => {
       const myRow = rows.find((r) => r.userId === currentUser.uid);
-      const quiz = quizzes.find((q) => q.id === quizId);
+      const quiz = registeredQuizById.get(quizId) ?? quizzes.find((q) => q.id === quizId);
       return myRow && quiz ? { quiz, row: myRow } : null;
     })
     .filter((x): x is NonNullable<typeof x> => Boolean(x));
@@ -158,8 +160,8 @@ export const DashboardView: React.FC = () => {
         </div>
         <div className="quizare-dashboard-stat">
           <span className="type-eyebrow">Verified results</span>
-          <strong className="font-display text-xl tabular-nums ui-text">{completedEntries.length}</strong>
-          <span className="type-meta">Challenges with recorded results</span>
+          <strong className="font-display text-xl tabular-nums ui-text">{verifiedResultsCount}</strong>
+          <span className="type-meta">Verified challenge attempts</span>
         </div>
         <div className="quizare-dashboard-stat">
           <span className="type-eyebrow">Achievements</span>
@@ -274,7 +276,7 @@ export const DashboardView: React.FC = () => {
             <p role="status" className="text-xs text-neutral-500">Loading your verified results…</p>
           ) : verifiedResultsStatus === 'error' ? (
             <p role="status" className="text-xs text-[var(--color-warning)]">Your verified results are temporarily unavailable. Your saved results have not been changed.</p>
-          ) : completedEntries.length === 0 && earnedMilestones.length === 0 ? (
+          ) : verifiedResultsCount === 0 && earnedMilestones.length === 0 ? (
             <p className="text-xs text-neutral-500">
               Your verified results and earned achievements will appear here.
             </p>
@@ -300,6 +302,9 @@ export const DashboardView: React.FC = () => {
                   </span>
                 </button>
               ))}
+              {verifiedResultsCount > 0 && completedEntries.length === 0 && (
+                <p className="text-xs text-neutral-500">Your verified results are recorded, but challenge details are currently unavailable.</p>
+              )}
 
               {progression?.enabled && earnedMilestones.map((milestone) => (
                 <div key={milestone.id} className="flex items-center gap-2.5 text-xs ui-text-muted">

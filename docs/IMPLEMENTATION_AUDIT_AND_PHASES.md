@@ -926,3 +926,16 @@ The Quality Gate for 0e70e69 passed. Full CI run 50044695996 was still running w
 The admin preview E2E synchronization correction is committed in `38f007a`: after a reload the test waits up to 20 seconds for the admin-only preview control itself, rather than treating the public details heading as proof that role hydration has completed. The assertion remains mandatory.
 
 CI for `38f007a` is running. The eligible-member lazy-loading slice must pass the next Quality Gate and full CI before being marked accepted.
+
+
+## Phase 8 — bounded verified-results dashboard hydration (17 December 2026)
+
+**Status:** IMPLEMENTED on `main`; CI validation pending.
+
+- Replaced the global sign-in call to `fetchMyResults()`, which paginated through the member's entire result history, with the existing `fetchMyVerifiedResults()` endpoint. The dashboard now loads one bounded page of up to 50 verified results.
+- The endpoint's `totalCount` supplies the full verified-attempt count without downloading every historical attempt.
+- The dashboard keeps the newest verified result per challenge from the descending page and resolves challenge titles/currency from registration-linked safe summaries before falling back to the public/workspace quiz cache.
+- If a verified result exists but its challenge document/summary is no longer available, the total remains accurate and the dashboard explains why the result card cannot be opened.
+- The Profile screen retains its own paginated history flow; this change does not remove access to older verified results.
+- The existing role-hydration E2E wait and creator-only eligible-reviewer loading are also included on this branch. Quality Gate passed on `8d9f139`; Full CI is still running on that commit and will be superseded by this follow-up.
+

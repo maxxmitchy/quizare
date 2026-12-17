@@ -31,7 +31,7 @@ import type {
   UserProfile,
   UserRole,
 } from '../types/domain';
-import { ApiRequestError, createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyResults, fetchPrivateChallenge, fetchPublicChallenge, fetchPublicChallenges, registerForCompetition, submitPlatformModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
+import { ApiRequestError, createQuizThroughApi, fetchEligibleMembers, fetchMyProfile, fetchMyQuizWorkspace, fetchMyRegistrations, fetchMyVerifiedResults, fetchPrivateChallenge, fetchPublicChallenge, fetchPublicChallenges, registerForCompetition, submitPlatformModeration, submitQuizReview, updateMyProfile, isTrustedApiConfigured } from './quizareApi';
 
 export type AppView =
   | 'home'
@@ -84,6 +84,7 @@ interface QuizareContextValue {
   transactions: PaymentTransaction[];
   leaderboardsByQuiz: Record<string, LeaderboardEntry[]>;
   verifiedResultsStatus: 'loading' | 'ready' | 'error';
+  verifiedResultsCount: number;
   achievements: AchievementRecord[];
   auditLogs: AuditLogEntry[];
   getAnswerKeysForAuthorizedActor: (quizId: string) => QuizAnswerKey[];
@@ -179,6 +180,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [transactions] = useState<PaymentTransaction[]>([]);
   const [leaderboardsByQuiz, setLeaderboardsByQuiz] = useState<Record<string, LeaderboardEntry[]>>({});
   const [verifiedResultsStatus, setVerifiedResultsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [verifiedResultsCount, setVerifiedResultsCount] = useState(0);
   const [achievements] = useState<AchievementRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
 
@@ -457,23 +459,34 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => { active = false; };
   }, [authReady, firebaseUser]);
 
-  // Hydrate verified standings for authenticated members from the trusted results API.
+  // Hydrate only the first bounded page of verified standings. The API
+  // supplies the total count separately, so dashboard totals stay accurate
+  // without downloading an unbounded attempt history during sign-in.
   useEffect(() => {
     if (!authReady) return;
-    if (!firebaseUser) { setVerifiedResultsStatus('ready'); return; }
-    if (!isTrustedApiConfigured) { setVerifiedResultsStatus('error'); return; }
+    if (!firebaseUser) {
+      setVerifiedResultsStatus('ready');
+      setVerifiedResultsCount(0);
+      setLeaderboardsByQuiz({});
+      return;
+    }
+    if (!isTrustedApiConfigured) {
+      setVerifiedResultsStatus('error');
+      setVerifiedResultsCount(0);
+      return;
+    }
     let active = true;
     setVerifiedResultsStatus('loading');
-    void fetchMyResults().then(async (results) => {
-      const safeResults = Array.isArray(results) ? results : [];
+    void fetchMyVerifiedResults().then((page) => {
       if (!active) return;
+      setVerifiedResultsCount(page.totalCount);
       setLeaderboardsByQuiz(() => {
-        // This endpoint is the authoritative snapshot of the signed-in
-        // member's verified results. Replace the map so revoked/removed
-        // results cannot survive as stale dashboard entries.
+        // The verified endpoint is ordered newest-first. Keep the latest
+        // verified result per challenge for the dashboard's compact summary.
         const next: Record<string, LeaderboardEntry[]> = {};
-        for (const result of safeResults) {
-          if (!result?.finalized || typeof result.quizId !== 'string') continue;
+        for (const result of page.results) {
+          if (!result?.finalized || result.completionStatus !== 'VERIFIED'
+            || typeof result.quizId !== 'string' || next[result.quizId]) continue;
           const entry = result.leaderboardEntry;
           next[result.quizId] = entry ? [{
             rank: entry.rank,
@@ -889,6 +902,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         transactions,
         leaderboardsByQuiz,
         verifiedResultsStatus,
+        verifiedResultsCount,
         achievements,
         auditLogs,
         getAnswerKeysForAuthorizedActor,
