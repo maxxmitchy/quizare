@@ -100,7 +100,7 @@ export class PostgresRewardFundingRepository implements RewardFundingRepository 
       throw fail("The reconciliation batch size must be between 1 and 100.", "INVALID_RECONCILIATION_LIMIT", 400);
     }
     const result = await this.pool.query<FundingAttemptRow>(
-      `SELECT ${SELECT_ATTEMPT.split(", ").map((column) => `a.${column}`).join(", ")}
+      `SELECT ${SELECT_ATTEMPT.split(/,\s*/).map((column) => `a.${column}`).join(", ")}
        FROM reward_funding f
        JOIN reward_funding_attempts a
          ON a.quiz_id=f.quiz_id AND a.id=f.current_attempt_id
