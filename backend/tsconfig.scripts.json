@@ -11,7 +11,8 @@
     "scripts/postgres-staging-ops.ts",
     "scripts/postgres-migrate.ts",
     "scripts/validate-result-publication-slice.cjs",
-    "scripts/seed-registration-reconciliation-fixtures.ts"
+    "scripts/seed-registration-reconciliation-fixtures.ts",
+    "scripts/test-registration-reconciliation-emulator.ts"
   ],
   "exclude": [
     "node_modules",
