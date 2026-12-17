@@ -911,3 +911,18 @@ The Quality Gate for 0e70e69 passed. Full CI run 50044695996 was still running w
 - The registered-challenge dashboard/API implementation remains included in that passing Quality Gate. Full CI must be rerun after the browser synchronization correction.
 
 **Next development focus:** continue Phase 8 by auditing dashboard result completeness and the cost/necessity of eager-loading eligible-member lists for every authenticated user. Keep role checks sourced only from Firebase custom claims.
+
+
+## Phase 8 — defer eligible-member directory loading (17 December 2026)
+
+**Status:** IMPLEMENTED on `main`; CI validation pending.
+
+- The authenticated application previously fetched every page of `/v1/users/eligible` during initial sign-in for every member, even though the only consumer is the creator challenge workflow's reviewer selector.
+- Removed that directory fetch from global authentication/workspace hydration. The creator workspace now requests eligible reviewers only when it is opened.
+- Added per-user request de-duplication and successful-load caching for the mounted context lifetime. A late response from a previous account is ignored, and a failed request remains retryable.
+- The creator role-acceptance E2E journey exercises the lazy reviewer-directory load through the existing creation/publishing flow.
+- No endpoint authorization, reviewer independence, or role-claim trust rules were changed.
+
+The admin preview E2E synchronization correction is committed in `38f007a`: after a reload the test waits up to 20 seconds for the admin-only preview control itself, rather than treating the public details heading as proof that role hydration has completed. The assertion remains mandatory.
+
+CI for `38f007a` is running. The eligible-member lazy-loading slice must pass the next Quality Gate and full CI before being marked accepted.

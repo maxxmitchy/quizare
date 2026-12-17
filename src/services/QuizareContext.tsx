@@ -89,6 +89,7 @@ interface QuizareContextValue {
   getAnswerKeysForAuthorizedActor: (quizId: string) => QuizAnswerKey[];
   refreshMyQuizWorkspace: () => Promise<void>;
   refreshMyRegistrations: () => Promise<void>;
+  refreshEligibleMembers: () => Promise<void>;
   registerForQuiz: (quizId: string, inviteCode?: string) => Promise<{ ok: boolean; message: string }>;
   createQuizWithQuestions: (params: {
     quiz: QuizCreationInput;
@@ -161,6 +162,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Production state is empty until authoritative Firebase/API records arrive.
   const [users, setUsers] = useState<UserProfile[]>([]);
+  const eligibleMembersLoadedForUidRef = useRef<string | null>(null);
+  const eligibleMembersRequestsRef = useRef(new Map<string, Promise<void>>());
   const [categories] = useState<Category[]>(OFFICIAL_CATEGORIES);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [quizDiscoveryStatus, setQuizDiscoveryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -419,14 +422,13 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       .then((remoteRegistrations) => { if (active) setRegistrations(Array.isArray(remoteRegistrations) ? remoteRegistrations : []); })
       .catch((error: unknown) => { if (active) console.warn('Member registrations could not be loaded:', error); });
 
-    void Promise.all([fetchMyQuizWorkspace(), fetchEligibleMembers()])
-      .then(([workspace, eligibleMembers]) => {
+    void fetchMyQuizWorkspace()
+      .then((workspace) => {
         if (!active) return;
         const workspaceQuizzes = Array.isArray(workspace?.quizzes) ? workspace.quizzes : [];
         const questionsByQuiz = workspace?.questionsByQuiz && typeof workspace.questionsByQuiz === 'object' && !Array.isArray(workspace.questionsByQuiz) ? workspace.questionsByQuiz : {};
         const answerKeysByQuiz = workspace?.answerKeysByQuiz && typeof workspace.answerKeysByQuiz === 'object' && !Array.isArray(workspace.answerKeysByQuiz) ? workspace.answerKeysByQuiz : {};
         const inviteCodesByQuiz = workspace?.inviteCodesByQuiz && typeof workspace.inviteCodesByQuiz === 'object' && !Array.isArray(workspace.inviteCodesByQuiz) ? workspace.inviteCodesByQuiz : {};
-        const safeEligibleMembers = Array.isArray(eligibleMembers) ? eligibleMembers : [];
         setQuizzes((previous) => {
           const existing = Array.isArray(previous) ? previous : [];
           const actorUid = firebaseUser.uid;
@@ -448,16 +450,6 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         });
         setQuestionsByQuiz((previous) => ({ ...(previous && typeof previous === 'object' ? previous : {}), ...questionsByQuiz }));
         setAnswerKeysByQuiz((previous) => ({ ...(previous && typeof previous === 'object' ? previous : {}), ...answerKeysByQuiz }));
-        setUsers((previous) => {
-          const safePrevious = Array.isArray(previous) ? previous : [];
-          const currentProfile = safePrevious.find((user) => user.uid === firebaseUser.uid);
-          const members = safeEligibleMembers.map((member): UserProfile => ({
-            uid: member.uid, displayName: member.displayName, handle: member.handle,
-            email: '', bio: '', roles: ['PARTICIPANT'], quizzesPlayed: 0,
-            quizzesWon: 0, totalEarningsMinor: 0, emailVerified: true,
-          }));
-          return currentProfile ? [currentProfile, ...members] : members;
-        });
       })
       .catch((error: unknown) => {
         if (active) console.warn('Trusted quiz workspace is not available yet:', error);
@@ -733,6 +725,36 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setRegistrations(Array.isArray(remoteRegistrations) ? remoteRegistrations : []);
   }, [firebaseUser]);
 
+  const refreshEligibleMembers = useCallback(async () => {
+    if (!firebaseUser) throw new Error('Sign in to load eligible reviewers.');
+    const uid = firebaseUser.uid;
+    if (eligibleMembersLoadedForUidRef.current === uid) return;
+    const existingRequest = eligibleMembersRequestsRef.current.get(uid);
+    if (existingRequest) return existingRequest;
+
+    const request = fetchEligibleMembers().then((eligibleMembers) => {
+      // Do not let a slow response for a previous account repopulate the
+      // member directory after the active Firebase account has changed.
+      if (auth.currentUser?.uid !== uid) return;
+      const safeEligibleMembers = Array.isArray(eligibleMembers) ? eligibleMembers : [];
+      setUsers((previous) => {
+        const safePrevious = Array.isArray(previous) ? previous : [];
+        const currentProfile = safePrevious.find((user) => user.uid === uid);
+        const members = safeEligibleMembers.map((member): UserProfile => ({
+          uid: member.uid, displayName: member.displayName, handle: member.handle,
+          email: '', bio: '', roles: ['PARTICIPANT'], quizzesPlayed: 0,
+          quizzesWon: 0, totalEarningsMinor: 0, emailVerified: true,
+        }));
+        return currentProfile ? [currentProfile, ...members] : members;
+      });
+      eligibleMembersLoadedForUidRef.current = uid;
+    }).finally(() => {
+      eligibleMembersRequestsRef.current.delete(uid);
+    });
+    eligibleMembersRequestsRef.current.set(uid, request);
+    return request;
+  }, [firebaseUser]);
+
   const refreshMyQuizWorkspace = useCallback(async () => {
     if (!firebaseUser) throw new Error('Sign in to refresh your quiz workspace.');
     const workspace = await fetchMyQuizWorkspace();
@@ -872,6 +894,7 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         getAnswerKeysForAuthorizedActor,
         refreshMyQuizWorkspace,
         refreshMyRegistrations,
+        refreshEligibleMembers,
         registerForQuiz,
         createQuizWithQuestions,
         submitReviewerAction,

@@ -53,7 +53,7 @@ const QUESTION_EDITABLE_STATUSES = new Set<string>([
 export const CreatorWorkspace: React.FC = () => {
   const {
     currentUser, authReady, users, categories, quizzes, createQuizWithQuestions,
-    setAuthModalOpen, navigate, showToast, refreshMyQuizWorkspace,
+    setAuthModalOpen, navigate, showToast, refreshMyQuizWorkspace, refreshEligibleMembers,
   } = useQuizare();
 
   const [tab, setTab] = useState<'pipeline' | 'wizard' | 'store'>(() => {
@@ -105,6 +105,19 @@ export const CreatorWorkspace: React.FC = () => {
       showToast(error instanceof Error ? error.message : 'Your creator workspace could not be loaded. Please refresh.', 'error');
     });
   }, [authReady, currentUser?.uid, refreshMyQuizWorkspace, showToast]);
+  // Reviewer choices are needed only in the creator workflow. Avoid loading
+  // the entire eligible-member directory for every authenticated visitor.
+  const eligibleMembersRefreshForUid = useRef<string | null>(null);
+  useEffect(() => {
+    const uid = currentUser?.uid;
+    if (!authReady || !uid || eligibleMembersRefreshForUid.current === uid) return;
+    eligibleMembersRefreshForUid.current = uid;
+    void refreshEligibleMembers().catch((error: unknown) => {
+      if (eligibleMembersRefreshForUid.current === uid) eligibleMembersRefreshForUid.current = null;
+      showToast(error instanceof Error ? error.message : 'Eligible reviewers could not be loaded. Please refresh.', 'error');
+    });
+  }, [authReady, currentUser?.uid, refreshEligibleMembers, showToast]);
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [learningCatalog, setLearningCatalog] = useState<LearningCatalog | null>(null);
