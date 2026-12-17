@@ -172,6 +172,8 @@ test("live attempt benchmark records concurrent start, question and answer p50/p
   ));
   assert.deepEqual(racingStarts.map((response) => response.status).sort(), [200, 201]);
   assert.equal(racingStarts[0]?.body.attemptId, racingStarts[1]?.body.attemptId);
+  assert.equal(racingStarts[0]?.body.quizEndsAtMs, racingStarts[1]?.body.quizEndsAtMs);
+  assert.equal(racingStarts[0]?.body.questionCount, racingStarts[1]?.body.questionCount);
   assert.equal(racingStarts.filter((response) => response.body.resumed === false).length, 1);
   assert.equal(racingStarts.filter((response) => response.body.resumed === true).length, 1);
   const racingAttemptRows = await adminDb.collection("quiz_attempts")
