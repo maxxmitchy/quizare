@@ -164,6 +164,20 @@ test("live attempt benchmark records concurrent start, question and answer p50/p
   const questionLatencies: number[] = [];
   const answerLatencies: number[] = [];
 
+  // Two simultaneous starts for one member must converge on one persisted
+  // attempt. Exactly one request creates it; the other resumes that same row.
+  const racingActor = await createActor(participantCount);
+  const racingStarts = await Promise.all([0, 1].map(() =>
+    request(app).post(`/v1/attempts/quizzes/${quizId}/start`).set(auth(racingActor)).send({})
+  ));
+  assert.deepEqual(racingStarts.map((response) => response.status).sort(), [200, 201]);
+  assert.equal(racingStarts[0]?.body.attemptId, racingStarts[1]?.body.attemptId);
+  assert.equal(racingStarts.filter((response) => response.body.resumed === false).length, 1);
+  assert.equal(racingStarts.filter((response) => response.body.resumed === true).length, 1);
+  const racingAttemptRows = await adminDb.collection("quiz_attempts")
+    .where("quizId", "==", quizId).where("userId", "==", racingActor.uid).get();
+  assert.equal(racingAttemptRows.size, 1);
+
   const started = await Promise.all(actors.map(async (actor) => {
     const start = performance.now();
     const response = await request(app).post(`/v1/attempts/quizzes/${quizId}/start`).set(auth(actor)).send({});
