@@ -90,7 +90,7 @@ registrationsRouter.get("/mine", async (req, res, next) => {
         learningTopicIds: stringArray(data.learningTopicIds),
         createdAtMs: finiteNumber(data.createdAtMs, data.createdAt?.toMillis?.() ?? 0),
         updatedAtMs: finiteNumber(data.updatedAtMs, data.updatedAt?.toMillis?.() ?? 0),
-      }];
+      }] as const;
     }));
 
     res.json({
