@@ -822,7 +822,7 @@ Phase 12 is complete only when the seven gates below have dated evidence, the ev
 
 ## Registration persistence and reconciliation workstream (17 December 2026)
 
-**Status:** RECONCILIATION IMPLEMENTATION COMPLETE; emulator acceptance is running in CI. Registration persistence integration is already implemented in the repository and is being strengthened with transactional acceptance tests. This is a local/staging engineering workstream, not production migration approval.
+**Status (updated 17 December 2026):** RECONCILIATION IMPLEMENTATION AND ACCEPTANCE COMPLETE locally and in CI. Registration persistence integration is already implemented in the repository and is being strengthened with lifecycle and cursor-contract tests. The Quality Gate passed on `cd11196`; full CI for that commit is still running. This is a local/staging engineering workstream, not production migration approval.
 
 ### Reconciliation coverage
 
@@ -839,6 +839,8 @@ The reconciliation report compares Firestore's authoritative snapshot with the i
 The deterministic local seeder now supports seven scenarios: clean, drift, missing-in-postgres, missing-in-firestore, duplicate-firestore, transaction and timestamp. Clean is expected to exit 0; detected discrepancies exit 2; unexpected setup/runtime failures exit 1. Cleanup is restricted to the fixture's exact, stable Firestore document IDs and PostgreSQL row IDs; no table truncation or broad deletion is used.
 
 A CI acceptance runner executes all seven scenarios against the demo-quizare Auth/Firestore emulators and the ephemeral PostgreSQL 16 test database, validates the expected report category and exit code, and removes only fixture IDs at the end. The workflow uses no production Firebase credentials or production data.
+
+**Acceptance evidence (17 December 2026):** The owner ran the local runner successfully: `accepted: true`; all seven scenarios returned their expected exit codes and discrepancy counts; cleanup reported `exact fixture IDs only`; Firestore was `demo-quizare emulator`; PostgreSQL was loopback `quizare_test`; and `productionAccess` was `false`. CI run [50057589393](https://github.com/maxxmitchy/quizare/actions/runs/50057589393) also passed the complete backend job, including isolated database creation, migrations and all seven emulator scenarios. Its responsive browser job was still running when the next registration-test commit was pushed.
 
 ### Registration persistence already present on main
 
@@ -860,6 +862,10 @@ The PostgreSQL adapter integration test verifies concurrent duplicate submission
 - 46fde2c — add the full cross-store fixture scenario matrix.
 - 5c7e7e9 — add PostgreSQL registration transaction-rollback acceptance coverage.
 - 0e70e69 — add all-scenario Firebase emulator acceptance to CI.
+- 80ef6a4 — load local environment safely and resolve Firebase CLI in CI.
+- 4b8d709 — isolate CI reconciliation in a dedicated PostgreSQL database and wait for trusted admin claims in browser acceptance.
+- 7bcd72a — handle an already-open mobile navigation menu in the admin-claim browser setup.
+- cd11196 — extend PostgreSQL registration lifecycle and user-scoped cursor-pagination acceptance.
 
 The Quality Gate for 0e70e69 passed. Full CI run 50044695996 was still running when this note was written; its emulator acceptance step and responsive browser job had not yet completed. The last completed Playwright run on the preceding baseline had 37 passing tests and three failures in the same admin-preview rehydration journey across desktop, tablet and mobile. Those browser failures remain a separate tracked issue and must not block registration persistence work; do not weaken or skip their assertions.
 
@@ -873,9 +879,9 @@ The Quality Gate for 0e70e69 passed. Full CI run 50044695996 was still running w
 
 ### Next work
 
-1. Complete the new CI emulator acceptance and correct any scenario/seeder defects it exposes.
-2. Run the same clean and discrepancy scenarios in the owner's local emulator + PostgreSQL environment, then clean the fixture IDs.
-3. Continue the registration lifecycle integration tests and contract hardening. Keep paid registration disabled until a separately designed and approved payment-provider integration exists.
-4. Keep the three admin-preview browser failures visible as an independent CI issue; continue feature work without treating them as a release gate for this internal persistence phase.
-5. Do not begin production cutover planning or change Firestore authority without separate explicit approval.
+1. **Complete.** CI emulator acceptance passed all seven scenarios against an isolated PostgreSQL database and the demo-quizare emulators.
+2. **Complete.** The owner ran the same seven-scenario matrix locally against loopback `quizare_test`; the runner confirmed exact-fixture cleanup and no production access.
+3. **In progress.** Strengthen registration lifecycle and repository contract coverage. Commit `cd11196` adds PostgreSQL integration coverage for suspended accounts, invalid negative entry fees, expired registration deadlines, stable cursor pagination, and rejection of a cursor belonging to another user. Quality Gate run [50061970102](https://github.com/maxxmitchy/quizare/actions/runs/50061970102) passed on this commit. Full CI run [50061970087](https://github.com/maxxmitchy/quizare/actions/runs/50061970087) is still running. The owner should run the expanded PostgreSQL integration test locally after syncing `main`.
+4. Keep the admin-preview responsive browser failures visible as a separate CI issue; do not weaken or skip assertions. They do not block this internal persistence phase.
+5. Do not begin production cutover planning or change Firestore authority without separate explicit approval. Paid registration remains disabled until a separately designed and approved payment-provider integration exists.
 
