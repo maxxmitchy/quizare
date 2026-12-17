@@ -30,8 +30,10 @@ function assertSourceApproval(): void {
 }
 
 function getStagingDatabase(): { url: string; name: string } {
-  const url = (process.env.DATABASE_URL ?? "").trim();
-  if (!url) fail("DATABASE_URL is required for the PostgreSQL comparison target.");
+  // DATABASE_URL takes precedence for explicit targets. Local development and CI
+  // may use the isolated QUIZARE_TEST_DATABASE_URL without creating a cloud DB.
+  const url = (process.env.QUIZARE_TEST_DATABASE_URL ?? process.env.DATABASE_URL ?? "").trim();
+  if (!url) fail("DATABASE_URL or QUIZARE_TEST_DATABASE_URL is required for the PostgreSQL comparison target.");
   const parsed = new URL(url);
   const name = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
   if (!/(migration|staging|sandbox|test)/i.test(name) || /production|prod/i.test(name)) {

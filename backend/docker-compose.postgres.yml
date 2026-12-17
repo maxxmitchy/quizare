@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: quizare_test
+      POSTGRES_PASSWORD: quizare_test
+      POSTGRES_DB: quizare_test
+    ports:
+      - "127.0.0.1:${QUIZARE_POSTGRES_PORT:-54329}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quizare_test -d quizare_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - quizare-postgres-data:/var/lib/postgresql/data
+    shm_size: 128mb
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  quizare-postgres-data:
