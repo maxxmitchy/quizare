@@ -40,6 +40,7 @@ export type MarkRewardCheckoutUnknownCommand = {
  * Provider network calls must happen outside repository transactions.
  */
 export interface RewardFundingRepository {
+  listReconciliationCandidates(limit: number): Promise<RewardPaymentAttempt[]>;
   reserveCheckout(command: ReserveRewardCheckoutCommand): Promise<RewardCheckoutReservation>;
   completeCheckout(command: CompleteRewardCheckoutCommand): Promise<RewardPaymentAttempt>;
   markCheckoutOutcomeUnknown(command: MarkRewardCheckoutUnknownCommand): Promise<RewardPaymentAttempt>;
