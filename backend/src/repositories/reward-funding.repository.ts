@@ -43,4 +43,5 @@ export interface RewardFundingRepository {
   reserveCheckout(command: ReserveRewardCheckoutCommand): Promise<RewardCheckoutReservation>;
   completeCheckout(command: CompleteRewardCheckoutCommand): Promise<RewardPaymentAttempt>;
   markCheckoutOutcomeUnknown(command: MarkRewardCheckoutUnknownCommand): Promise<RewardPaymentAttempt>;
+  verifyFunding(command: VerifyRewardFundingCommand): Promise<RewardPaymentAttempt>;
 }
