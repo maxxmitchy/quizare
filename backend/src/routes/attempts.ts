@@ -397,7 +397,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       return res.json({ attemptId, status: "EXPIRED", currentQuestionIndex: 0, questionCount: questions.length, isAdminPreview: false, quizDurationSeconds, quizEndsAtMs, serverNowMs: now });
     }
     const questionOrder = shuffled(questions);
-    await adminDb.runTransaction(async (tx) => {
+    const created = await adminDb.runTransaction(async (tx) => {
       const [current, currentQuiz] = await Promise.all([tx.get(attemptRef), tx.get(quizRef)]);
       if (!currentQuiz.exists || (!isAdminPreview && currentQuiz.data()?.status !== "LIVE")) {
         throw Object.assign(new Error("This competition has closed and is no longer accepting new attempts."), { status: 409, code: "COMPETITION_NOT_LIVE" });
@@ -412,7 +412,7 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       if (!isAdminPreview && Date.now() >= quizEndsAtMs) {
         throw Object.assign(new Error("The scheduled competition time limit has ended."), { status: 409, code: "QUIZ_TIME_EXPIRED" });
       }
-      if (current.exists) return;
+      if (current.exists) return false;
       tx.create(attemptRef, {
         id: attemptId,
         quizId,
@@ -439,15 +439,16 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
           createdAt: FieldValue.serverTimestamp(),
         });
       }
+      return true;
     });
     const latest = await attemptRef.get();
     const data = latest.data()!;
-    return res.status(201).json({
+    return res.status(created ? 201 : 200).json({
       attemptId,
       status: data.status,
       currentQuestionIndex: data.currentQuestionIndex,
-      questionCount: questionOrder.length,
-      resumed: false,
+      questionCount: Array.isArray(data.questionOrder) ? data.questionOrder.length : questionOrder.length,
+      resumed: !created,
       isAdminPreview,
       quizDurationSeconds,
       quizEndsAtMs,
