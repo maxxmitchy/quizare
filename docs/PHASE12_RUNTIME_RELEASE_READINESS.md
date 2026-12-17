@@ -135,7 +135,7 @@ Phase 12 is complete only when the seven gates below have dated evidence, the ev
 | Gate | Initial status | Evidence needed to close |
 |---|---|---|
 | Production topology / identity / CORS | PARTIAL — owner confirmed AI Studio same-origin as the interim test runtime; live server identity, secret binding, exact host and smoke evidence remain unverified | AI Studio runtime/secret inspection, Firebase identity and domain/Auth/CORS acceptance evidence |
-| Dedicated infrastructure / PostgreSQL migration | PARTIAL — static source inventory, relational model, four SQL migrations, three Firestore/PostgreSQL adapter slices, real PostgreSQL CI tests and guarded staging/backup/restore tooling are committed; live census, remaining domain adapters and real restore rehearsal are outstanding | Owner-approved live Firestore census; completed domain repository coverage; costed VPS/domain plan; encrypted backup/restore rehearsal; signed reconciliation and rollback evidence |
+| Dedicated infrastructure / PostgreSQL migration | PARTIAL — static source inventory, relational model, nine versioned SQL migrations (0001–0009), four paired Firestore/PostgreSQL repository slices (learning progress, progression awards, attempt-answer submission and result disputes), additional PostgreSQL adapters for registrations, result publication and result governance, real PostgreSQL integration/CI tests and guarded staging/backup/restore tooling are committed; live census, remaining domain adapters and real restore rehearsal are outstanding | Owner-approved live Firestore census; completed domain repository coverage; costed VPS/domain plan; encrypted backup/restore rehearsal; signed reconciliation and rollback evidence |
 | Rules / indexes / rollback | PARTIAL — source definitions exist; prior index deployment was owner-confirmed | Production-vs-repository comparison, deployed rules/index state and rollback record |
 | Managed backup / restore | BLOCKED — module not applied; billing approval absent | Approved schedule, READY backup, isolated restore and validation/RPO/RTO report |
 | Monitoring / alert delivery | BLOCKED — Terraform prepared, no apply or receipt evidence | Approved plan, deployed checks/policies, operator-owned channel and received test alert |
@@ -191,3 +191,38 @@ Capture the sanitized output with the UTC timestamp, operator identity and revie
 
 **Evidence boundary:** the new script has been added to source control and CI shell-syntax validation. It has not been executed against `quizare-prod` in this environment because no authenticated Google Cloud CLI session is available here. Its output is required only if option B is selected; option A requires a separate AI Studio runtime inspection. The AI Studio topology is owner-confirmed, but its platform-level runtime identity and secret binding are not yet evidenced here. The command reports Hosting site IDs, not proof of custom-domain ownership, DNS or TLS; verify those separately in Firebase Hosting and the authoritative DNS provider.
 
+
+
+## Phase 12 engineering progress — 17 December 2026
+
+This is a dated progress update to the original seven-gate register above; it does not replace the exit standard or authorize production operations.
+
+### Engineering evidence added
+
+- The PostgreSQL migration set now contains nine versioned migrations (`0001`–`0009`), including result governance, FairPlay disputes and quiz registration lifecycle tables. The schema and migration work remains non-production and is exercised against isolated test databases.
+- Four repository domains now have both Firestore and PostgreSQL adapters: learning progress, progression award processing, attempt-answer submission and result disputes. PostgreSQL implementations also exist for quiz registrations, result publication and result governance. This is incremental migration-seam work; it is not complete datastore portability. Quiz start/finalization/scoring, quiz authoring/governance paths and reward/financial workflows still contain Firestore-coupled behavior and require domain-by-domain extraction and contract coverage.
+- Registration lifecycle and reconciliation acceptance now cover atomic registration/count/audit writes, idempotency, lifecycle restrictions, user-scoped cursor pagination, rollback on audit-write failure, and seven cross-store discrepancy fixtures. CI uses demo Firebase emulators and a dedicated isolated PostgreSQL reconciliation database. The owner previously confirmed the same seven-scenario matrix passed locally against loopback `quizare_test`; no production Firestore access was used.
+- Result-dispute repository work adds submission, evidence references, independent reviewer decisions and one-time appeals on the PostgreSQL adapter. These capabilities remain subject to the existing domain and integration tests; they do not authorize a live datastore switch.
+- Dashboard follow-ups committed as `3f7ce13` and `ea80ae5` reduce repeated catalogue reads and provide a direct path to the complete cursor-paginated verified history. These are supporting data-efficiency and discoverability improvements made during Phase 12, not a return to Phase 8.
+
+### Current CI evidence on main
+
+- Quality Gate [50075946242](https://github.com/maxxmitchy/quizare/actions/runs/50075946242) passed on `ea80ae5`. Its backend/frontend lint, type checks, unit/integration tests, Firestore rules and authorization checks, recovery drill, migrations, reconciliation emulator acceptance and production builds passed.
+- Full CI [50075946204](https://github.com/maxxmitchy/quizare/actions/runs/50075946204) is still running on the same commit. Its TypeScript, unit, security and build job passed. The responsive Playwright job is still executing; no full-CI pass is claimed yet. The known admin-preview role-hydration browser failures from the prior run remain tracked separately and are not being used to stop Phase 12 engineering.
+
+### Updated gate position
+
+| Gate | Current position | Remaining evidence / action |
+|---|---|---|
+| Production topology / identity / CORS | PARTIAL — owner-confirmed interim AI Studio same-origin test runtime; repository smoke and health-check tooling exists | Operator must inspect the actual AI Studio deployment URL, server runtime identity and server-only Firebase Admin secret binding; verify Firebase project/database, Auth domains, same-origin behavior and repeat root/liveness/readiness plus authenticated profile checks against the current deployed revision. |
+| Dedicated infrastructure / PostgreSQL migration | PARTIAL — nine migrations and the repository slices listed above are implemented and tested in isolated environments | Complete the live Firestore census and source-to-relational mapping; extract remaining Firestore-coupled domains; add contract/integration coverage for each; cost and approve the future VPS/domain/object-storage plan; rehearse encrypted backup/restore and reconciliation. No provisioning or cutover is authorized. |
+| Rules / indexes / rollback | PARTIAL | Compare deployed production rules/index state and rollback evidence with current source definitions; read-only inspection only until approved. |
+| Managed backup / restore | BLOCKED — no billing/cost approval or production restore evidence | Requires explicit cost approval, a READY backup and an isolated restore rehearsal with measured RPO/RTO. |
+| Monitoring / alert delivery | BLOCKED — Terraform is prepared, but no approved apply or test-alert receipt is evidenced | Requires approved cost and operator-owned notification channel, deployed checks/policies, and a witnessed test notification. |
+| Scheduler / incident / support | OPEN | Decide pilot-required scheduled work; assign named responders and rehearse least-privilege scheduler failure/retry and escalation. |
+| Legal / privacy / safeguards | BLOCKED | Obtain dated written Nigerian legal/privacy counsel and business-owner sign-off; finalize adult-only eligibility, notices, retention, support and incident processes. |
+| Free-entry pilot rehearsal | NOT RUN | Conduct the witnessed four-account lifecycle rehearsal and record a signed GO/NO-GO decision. |
+
+### Next Phase 12 engineering slice
+
+Continue the non-production migration-readiness work: reconcile every Firestore collection/path and backend read/write/transaction against the relational data dictionary and proposed table catalogue; mark each domain as (a) Firestore-only, (b) paired adapter with contract tests, (c) PostgreSQL-only engineering adapter, or (d) not yet modeled. Do not provision infrastructure, export production data, enable billing, deploy production rules/indexes, create backup schedules, activate payments or change Firestore authority. Runtime-console and production evidence gates remain operator-owned and must be recorded only after the actual checks are performed.

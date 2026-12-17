@@ -382,7 +382,7 @@ Phases are ordered by dependency and user impact. A phase is complete only when 
 - Bulk import is restartable and reports row-level validation outcomes.
 - Copyright/provenance requirements remain enforced.
 
-### Phase 8 — Profile, dashboard and progression
+### Phase 12 supporting engineering — Profile, dashboard and progression
 
 **Next implementation phase:** review profile editing, account activity, dashboard data loading and progression presentation as one member-facing workflow. Preserve UID scoping, server-authoritative counters and ledger-backed awards; prioritize unnecessary parallel reads and clear loading/error/empty states.
 
@@ -913,7 +913,7 @@ The Quality Gate for 0e70e69 passed. Full CI run 50044695996 was still running w
 **Next development focus:** continue Phase 8 by auditing dashboard result completeness and the cost/necessity of eager-loading eligible-member lists for every authenticated user. Keep role checks sourced only from Firebase custom claims.
 
 
-## Phase 8 — defer eligible-member directory loading (17 December 2026)
+## Phase 12 supporting engineering — defer eligible-member directory loading (17 December 2026)
 
 **Status:** IMPLEMENTED on `main`; CI validation pending.
 
@@ -928,7 +928,7 @@ The admin preview E2E synchronization correction is committed in `38f007a`: afte
 CI for `38f007a` is running. The eligible-member lazy-loading slice must pass the next Quality Gate and full CI before being marked accepted.
 
 
-## Phase 8 — bounded verified-results dashboard hydration (17 December 2026)
+## Phase 12 supporting engineering — bounded verified-results dashboard hydration (17 December 2026)
 
 **Status:** IMPLEMENTED on `main`; CI validation pending.
 
@@ -942,7 +942,7 @@ CI for `38f007a` is running. The eligible-member lazy-loading slice must pass th
 - Added a transport test confirming the dashboard's verified-results loader requests exactly one `limit=50` page and preserves the server-provided total count/cursor; older history remains available through the Profile pagination flow.
 
 
-## Phase 8 — single-source registration hydration (17 December 2026)
+## Phase 12 supporting engineering — single-source registration hydration (17 December 2026)
 
 **Status:** IMPLEMENTED on `main`; CI validation pending.
 
@@ -952,7 +952,7 @@ CI for `38f007a` is running. The eligible-member lazy-loading slice must pass th
 - Latest follow-up also includes bounded verified-results dashboard hydration and its API transport test. CI validation is running on the current main head.
 
 
-## Phase 8 — isolate learning catalogue refreshes (17 December 2026)
+## Phase 12 supporting engineering — isolate learning catalogue refreshes (17 December 2026)
 
 **Status:** IMPLEMENTED on `main`; CI validation pending.
 
@@ -962,18 +962,25 @@ CI for `38f007a` is running. The eligible-member lazy-loading slice must pass th
 - Quality Gate passed on `fcd17ea`; full CI for that commit is pending and will be superseded by this follow-up.
 
 
-## Phase 8 — stable learning catalogue dependencies and CI follow-up (17 December 2026)
+## Phase 12 supporting engineering — stable learning catalogue dependencies and CI follow-up (17 December 2026)
 
 **Status:** IMPLEMENTED on `main`; Quality Gate passed; Full CI has the previously observed admin-preview browser failure.
 
 - Dashboard registration refreshes can recreate the `registeredChallenges` array even when the linked course and lesson IDs are unchanged. The learning catalogue effect now depends on serialized ID values rather than the derived arrays' object identities, avoiding unnecessary catalogue reads when only registration object identity changes. Real course/lesson ID changes still trigger a refresh.
 - Full CI run [50071740188](https://github.com/maxxmitchy/quizare/actions/runs/50071740188) completed: backend/frontend lint, unit and integration tests, Firestore rules and authorization tests, recovery drill, PostgreSQL migrations, all seven reconciliation emulator scenarios, and production builds passed. The responsive Playwright job recorded 37 passed, 14 skipped and 3 failed.
 - All three browser failures are the same creator/reviewer role-acceptance scenario across desktop, tablet and mobile. They time out after reload waiting for the admin-only `Preview as participant` button. This is the known admin-preview role-hydration issue already tracked above; it is not a new failure category. The assertion remains intact and is not being skipped or weakened.
-- Continue Phase 8 work without treating this known browser issue as a blocker. Keep Firestore as live production authority; PostgreSQL remains engineering/test-only.
+- Continue Phase 12 work without treating this known browser issue as a blocker. Keep Firestore as live production authority; PostgreSQL remains engineering/test-only.
 
 
-## Phase 8 — dashboard link to complete verified history (17 December 2026)
+## Phase 12 supporting engineering — dashboard link to complete verified history (17 December 2026)
 
 - The Dashboard's verified-result summary is intentionally bounded and can show only the latest per-challenge leaderboard entries. Added an explicit **View full participation history** action whenever the account has verified results; it opens the Profile page, whose verified-history list is cursor-paginated and exposes older records through Load more.
 - This keeps the dashboard lightweight without making older verified attempts difficult to discover. The Profile route was already used by the Dashboard's My Profile action.
 - The preceding stable learning-catalogue dependency change is committed as `3f7ce13`. Quality Gate run [50075820198](https://github.com/maxxmitchy/quizare/actions/runs/50075820198) and Full CI run [50075820174](https://github.com/maxxmitchy/quizare/actions/runs/50075820174) were queued/in progress when this follow-up was prepared; validate the newest head before marking either slice accepted.
+
+
+## Phase tracking correction — 17 December 2026
+
+The active programme remains **Phase 12 — Runtime, observability, recovery and release readiness**, as defined in `docs/PHASE12_RUNTIME_RELEASE_READINESS.md`. The recent dashboard and learning-data changes are supporting engineering work recorded during Phase 12; they do not reset the project to Phase 8, reopen the original Phase 8 programme, or change the numbered phase sequence. Their headings above have been corrected accordingly. Phase 8 remains the original Profile, dashboard and progression product-surface phase in the structured plan.
+
+The separate Phase 12 document is the controlling execution tracker for its seven release-readiness gates. This audit is the cross-phase implementation history and evidence index; it must not be used to infer a phase rollback from the product area touched by a follow-up change.
