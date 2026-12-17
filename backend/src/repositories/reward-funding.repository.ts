@@ -39,7 +39,17 @@ export type MarkRewardCheckoutUnknownCommand = {
  * Transactional persistence boundary for sandbox reward-funding checkout attempts.
  * Provider network calls must happen outside repository transactions.
  */
+export type RewardFundingReconciliationHealth = {
+  sampledAtMs: number;
+  pendingCount: number;
+  claimableCount: number;
+  activeLeaseCount: number;
+  expiredLeaseCount: number;
+  oldestPendingUpdatedAtMs: number | null;
+};
+
 export interface RewardFundingRepository {
+  getReconciliationHealth(nowMs: number): Promise<RewardFundingReconciliationHealth>;
   listReconciliationCandidates(limit: number): Promise<RewardPaymentAttempt[]>;
   claimReconciliationCandidates(command: {
     limit: number; claimToken: string; nowMs: number; leaseDurationMs: number;
