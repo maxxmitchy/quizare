@@ -241,9 +241,13 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
       try {
         // Only Firebase custom claims grant privileged application roles.
         // Public Firestore profile fields are never trusted for authorization.
-        // Refresh once at sign-in so recently assigned custom roles are reflected in
-        // navigation immediately; the cached token may predate role provisioning.
-        const tokenResult = await getIdTokenResult(fbUser, true);
+        // A persisted session already has a signed token containing its role
+        // claims. Reuse it during the initial page rehydration; forcing an
+        // emulator/network refresh here can transiently return an incomplete
+        // claims snapshot and hide privileged navigation after a reload.
+        // Force refresh on subsequent auth transitions (notably a fresh sign-in)
+        // so newly provisioned roles are picked up immediately.
+        const tokenResult = await getIdTokenResult(fbUser, !isInitialAuthState);
         const claims = tokenResult.claims;
         const claimedRoles = Array.isArray(claims.roles)
           ? claims.roles.filter((role): role is UserRole =>
