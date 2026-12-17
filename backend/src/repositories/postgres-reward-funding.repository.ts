@@ -406,8 +406,16 @@ export class PostgresRewardFundingRepository implements RewardFundingRepository 
       const resolved = applied.value;
 
       if (resolved.status === "VERIFIED") {
-        const publicationStatus = quiz.status === "APPROVED" ? "PUBLISHED" : quiz.status;
-        const rewardStatus = publicationStatus === "PUBLISHED" ? "LIVE" : "AWAITING_FUNDING";
+        const startTimeMs = typeof expectedReward.startTimeMs === "number"
+          ? expectedReward.startTimeMs : Number(expectedReward.startTimeMs);
+        const registrationDeadlineMs = typeof expectedReward.registrationDeadlineMs === "number"
+          ? expectedReward.registrationDeadlineMs : Number(expectedReward.registrationDeadlineMs);
+        const registrationOpen = Number.isFinite(startTimeMs)
+          && startTimeMs > command.nowMs
+          && Number.isFinite(registrationDeadlineMs)
+          && registrationDeadlineMs > command.nowMs;
+        const publicationStatus = registrationOpen ? "REGISTRATION_OPEN" : "REGISTRATION_CLOSED";
+        const rewardStatus = "LIVE";
         await connection.query(
           `UPDATE reward_funding_attempts
            SET status='VERIFIED',provider_reference=$3,verified_at_ms=$4,updated_at_ms=$4
