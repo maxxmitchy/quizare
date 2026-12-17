@@ -900,3 +900,14 @@ The Quality Gate for 0e70e69 passed. Full CI run 50044695996 was still running w
 - Latest full CI run at the time of this change: backend job passed; responsive Playwright job was still running. Quality Gate passed on `d421f18`. The new dashboard/API slice must pass its own Quality Gate and full CI before being marked accepted.
 
 **Authority boundary unchanged:** Firestore remains the live application authority. PostgreSQL remains an isolated engineering adapter; no dual writes, production cutover, paid registration, production reads or production mutations are introduced.
+
+
+## CI follow-up — admin preview role hydration (17 December 2026)
+
+- Full CI run [50064589335](https://github.com/maxxmitchy/quizare/actions/runs/50064589335) completed with its backend/unit/security/build job successful and responsive Playwright failing only in the creator/reviewer role-acceptance journey.
+- The three viewport failures (desktop, tablet and mobile) shared the same point: after a full reload, the public challenge heading rendered before the authenticated admin profile had hydrated, while the test used Playwright's default 7.5-second wait for the admin-only **Preview as participant** control.
+- The browser assertion is being corrected to wait up to 20 seconds for that privileged control itself. This preserves the authorization assertion and does not skip or relax it; the public heading is explicitly not treated as proof that trusted roles have hydrated.
+- Quality Gate [50064589377](https://github.com/maxxmitchy/quizare/actions/runs/50064589377) passed, including backend TypeScript/tests/build, frontend TypeScript/unit tests, Firestore rules lint, emulator authorization tests and production build.
+- The registered-challenge dashboard/API implementation remains included in that passing Quality Gate. Full CI must be rerun after the browser synchronization correction.
+
+**Next development focus:** continue Phase 8 by auditing dashboard result completeness and the cost/necessity of eager-loading eligible-member lists for every authenticated user. Keep role checks sourced only from Firebase custom claims.

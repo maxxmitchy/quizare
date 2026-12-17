@@ -676,8 +676,15 @@ test('creator and reviewer complete publishing while platform moderation remains
     // second independent preview session is started.
     await adminPreviewSession.page.reload();
     await expect(adminPreviewSession.page.getByRole('heading', { name: title })).toBeVisible();
-    await expect(adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true })).toBeVisible();
-    await adminPreviewSession.page.getByRole('button', { name: 'Preview as participant', exact: true }).click();
+    // The details route is public and can render before the authenticated
+    // profile finishes hydrating. Wait for the trusted admin-only action,
+    // rather than treating the earlier heading as an auth-readiness signal.
+    const rehydratedPreviewButton = adminPreviewSession.page.getByRole('button', {
+      name: 'Preview as participant',
+      exact: true,
+    });
+    await expect(rehydratedPreviewButton).toBeVisible({ timeout: 20_000 });
+    await rehydratedPreviewButton.click();
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
     await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
 
