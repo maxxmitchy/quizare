@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { RewardPaymentAttempt } from "../domain/reward-payment-attempts.js";
 import type { RewardFundingRepository } from "../repositories/reward-funding.repository.js";
 
@@ -67,7 +68,10 @@ export class RewardFundingVerificationService {
       });
     }
 
-    const candidates = await this.repository.listReconciliationCandidates(limit);
+    const claimToken = randomUUID();
+    const candidates = await this.repository.claimReconciliationCandidates({
+      limit, claimToken, nowMs: input.nowMs, leaseDurationMs: 5 * 60_000,
+    });
     const summary: ReconcileRewardFundingResult = {
       scanned: candidates.length,
       verified: 0,
@@ -85,14 +89,20 @@ export class RewardFundingVerificationService {
       } catch {
         // Leave the attempt untouched so a later reconciliation pass can retry.
         summary.deferred += 1;
+        await this.repository.releaseReconciliationClaim(attempt.id, claimToken).catch(() => undefined);
         continue;
       }
 
-      const resolved = await this.applyLookup(attempt, lookup, input.nowMs);
-      if (resolved.status === "VERIFIED") summary.verified += 1;
-      else if (resolved.status === "FAILED") summary.failed += 1;
-      else if (resolved.status === "AWAITING_PAYMENT") summary.awaitingPayment += 1;
-      else if (resolved.status === "RECONCILIATION_REQUIRED") summary.reconciliationRequired += 1;
+      try {
+        const resolved = await this.applyLookup(attempt, lookup, input.nowMs);
+        if (resolved.status === "VERIFIED") summary.verified += 1;
+        else if (resolved.status === "FAILED") summary.failed += 1;
+        else if (resolved.status === "AWAITING_PAYMENT") summary.awaitingPayment += 1;
+        else if (resolved.status === "RECONCILIATION_REQUIRED") summary.reconciliationRequired += 1;
+      } finally {
+        // A failed release is safe: the bounded lease expires automatically.
+        await this.repository.releaseReconciliationClaim(attempt.id, claimToken).catch(() => undefined);
+      }
     }
 
     return summary;
