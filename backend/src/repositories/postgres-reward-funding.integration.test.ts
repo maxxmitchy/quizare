@@ -71,6 +71,77 @@ test("PostgreSQL reward funding reserves one idempotent checkout and completes i
   }
 });
 
+test("PostgreSQL reward funding keeps pending attempts current and ignores stale provider outcomes", { skip: !databaseUrl }, async () => {
+  const pool = new Pool({ connectionString: databaseUrl, max: 8 });
+  const suffix = randomUUID().replace(/-/g, "");
+  const quizId = `reward-late-${suffix}`;
+  const creatorId = `reward-creator-${suffix}`;
+  const nowMs = 1_800_000_000_000;
+  const repository = new PostgresRewardFundingRepository(pool as unknown as SqlPool);
+  const first = attempt({ quizId, creatorId, idempotencyKey: "late-first-key-123", nowMs });
+  const second = attempt({ quizId, creatorId, idempotencyKey: "late-second-key-123", nowMs: nowMs + 10 });
+  try {
+    await pool.query(
+      `INSERT INTO quizzes (id,status,challenge_type,creator_id,reward_challenge,title)
+       VALUES ($1,'APPROVED','REWARD',$2,$3::jsonb,'Late response integration')`,
+      [quizId, creatorId, JSON.stringify({ status: "AWAITING_FUNDING", fundingStatus: "PENDING", amountMinor: 500_000, currency: "NGN", startTimeMs: nowMs + 86_400_000, registrationDeadlineMs: nowMs + 43_200_000 })],
+    );
+    await repository.reserveCheckout({
+      attempt: first,
+      idempotencyKeyHash: createHash("sha256").update(`${creatorId}:${quizId}:late-first-key-123`).digest("hex"),
+    });
+    await repository.completeCheckout({
+      quizId, creatorId, attemptId: first.id,
+      checkoutUrl: "https://checkout.example.test/session/late-first",
+      providerReference: "provider-order-late-first",
+      nowMs: nowMs + 1,
+    });
+    const failed = await repository.verifyFunding({
+      quizId, creatorId, attemptId: first.id, nowMs: nowMs + 2,
+      lookup: {
+        merchantReference: first.merchantReference,
+        providerReference: "provider-transaction-late-first",
+        status: "FAILED", amountMinor: 500_000, currency: "NGN",
+      },
+    });
+    assert.equal(failed.status, "FAILED");
+
+    await repository.reserveCheckout({
+      attempt: second,
+      idempotencyKeyHash: createHash("sha256").update(`${creatorId}:${quizId}:late-second-key-123`).digest("hex"),
+    });
+    await repository.completeCheckout({
+      quizId, creatorId, attemptId: second.id,
+      checkoutUrl: "https://checkout.example.test/session/late-second",
+      providerReference: "provider-order-late-second",
+      nowMs: nowMs + 11,
+    });
+
+    // A late paid response for the first attempt cannot replace the second attempt.
+    const stale = await repository.verifyFunding({
+      quizId, creatorId, attemptId: first.id, nowMs: nowMs + 12,
+      lookup: {
+        merchantReference: first.merchantReference,
+        providerReference: "provider-transaction-late-first",
+        status: "PAID", amountMinor: 500_000, currency: "NGN",
+      },
+    });
+    assert.equal(stale.status, "FAILED");
+    const current = await pool.query(
+      "SELECT current_attempt_id,status FROM reward_funding WHERE quiz_id=$1",
+      [quizId],
+    );
+    assert.equal(current.rows[0]?.current_attempt_id, second.id);
+    assert.equal(current.rows[0]?.status, "PENDING");
+  } finally {
+    await pool.query("DELETE FROM reward_funding_idempotency WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM reward_funding WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM reward_funding_attempts WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM quizzes WHERE id=$1", [quizId]);
+    await pool.end();
+  }
+});
+
 test("PostgreSQL reward funding locks unknown checkout outcomes against duplicate attempts", { skip: !databaseUrl }, async () => {
   const pool = new Pool({ connectionString: databaseUrl, max: 8 });
   const suffix = randomUUID().replace(/-/g, "");
