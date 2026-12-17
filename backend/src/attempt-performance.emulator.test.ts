@@ -222,7 +222,8 @@ test("live attempt benchmark records concurrent start, question and answer p50/p
   assert.equal(answers.flat().length, participantCount * 2);
   const completedAttempts = await adminDb.collection("quiz_attempts").where("quizId", "==", quizId).get();
   const completedResults = await adminDb.collection("quiz_results").where("quizId", "==", quizId).get();
-  assert.equal(completedAttempts.size, participantCount);
+  // Include the dedicated concurrent-start actor, whose attempt is intentionally left in progress.
+  assert.equal(completedAttempts.size, participantCount + 1);
   assert.equal(completedResults.size, participantCount);
   assert.equal((await adminDb.collection("quiz_answers").where("quizId", "==", quizId).get()).size, participantCount);
 
