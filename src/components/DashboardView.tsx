@@ -30,7 +30,12 @@ export const DashboardView: React.FC = () => {
   const [progressionError, setProgressionError] = useState('');
   const [registrationsLoading, setRegistrationsLoading] = useState(false);
   const [registrationsError, setRegistrationsError] = useState('');
-  const registeredLearningChallenges = useMemo(() => quizzes.filter((quiz) => registrations.some((registration) => registration.quizId === quiz.id && registration.userId === currentUser?.uid)), [quizzes, registrations, currentUser?.uid]);
+  const registeredLearningChallenges = useMemo(
+    () => registrations
+      .filter((registration) => registration.userId === currentUser?.uid && registration.quiz)
+      .map((registration) => registration.quiz!),
+    [registrations, currentUser?.uid],
+  );
 
   useEffect(() => {
     let active = true;
@@ -92,8 +97,8 @@ export const DashboardView: React.FC = () => {
   }
 
   const myRegistrations = registrations.filter((r) => r.userId === currentUser.uid);
-  const registeredQuizzes = quizzes.filter((q) =>
-    myRegistrations.some((r) => r.quizId === q.id)
+  const registeredQuizzes = myRegistrations.flatMap((registration) =>
+    registration.quiz ? [registration.quiz] : []
   );
   const nextQuiz =
     registeredQuizzes.find((q) => q.status === 'REGISTRATION_OPEN') ||

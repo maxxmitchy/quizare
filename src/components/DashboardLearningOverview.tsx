@@ -9,7 +9,7 @@ import {
   type LearningPracticeSummary, type LearningTaxonomyNode,
 } from "../services/learningApi";
 
-type Props = { registeredChallenges: Quiz[] };
+type Props = { registeredChallenges: Array<Pick<Quiz, "id" | "title" | "learningCourseIds" | "learningLessonIds" | "learningTopicIds">> };
 
 export const DashboardLearningOverview: React.FC<Props> = ({ registeredChallenges }) => {
   const { currentUser, navigate } = useQuizare();

@@ -208,6 +208,14 @@ export interface Quiz {
   featuredOnHome?: boolean;
 }
 
+export type RegisteredQuizSummary = Pick<Quiz,
+  | "id" | "title" | "description" | "categoryId" | "categoryName" | "difficulty"
+  | "visibility" | "status" | "creatorId" | "creatorName" | "reviewerId" | "reviewerName"
+  | "startTimeMs" | "registrationDeadlineMs" | "questionTimerSeconds" | "entryFeeMinor"
+  | "currency" | "questionCount" | "registeredCount" | "createdAtMs" | "updatedAtMs"
+  | "learningCourseIds" | "learningLessonIds" | "learningTopicIds"
+> & Pick<Quiz, "coverImage" | "challengeType" | "durationSeconds" | "endTimeMs" | "moderatorId" | "moderatorName">;
+
 export interface QuizRegistration {
   id: string;
   quizId: string;
@@ -216,6 +224,8 @@ export interface QuizRegistration {
   paymentStatus: RegistrationPaymentStatus;
   transactionId?: string;
   registeredAtMs: number;
+  /** Safe quiz metadata for dashboard display; absent if the quiz was deleted. */
+  quiz?: RegisteredQuizSummary;
 }
 
 export interface PaymentTransaction {

@@ -680,10 +680,39 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal((await request(app).get("/v1/quizzes/mine").query({ cursor: "not-a-valid-cursor" }).set(auth(workspaceOwner))).status, 400);
   assert.equal((await request(app).get("/v1/quizzes/mine").query({ cursor: workspacePageOne.body.nextCursor }).set(auth(participant))).status, 400);
 
+  const registeredQuizId = `registered_quiz_${suffix}_0`;
+  await adminDb.collection("quizzes").doc(registeredQuizId).set({
+    id: registeredQuizId,
+    title: "Registered challenge outside discovery",
+    description: "A safe dashboard summary fixture.",
+    categoryId: "category_fixture",
+    categoryName: "Test category",
+    difficulty: "INTERMEDIATE",
+    visibility: "PRIVATE",
+    status: "REGISTRATION_OPEN",
+    inviteCode: "must-never-leak",
+    creatorId: workspaceOwner.uid,
+    creatorName: "Workspace owner",
+    reviewerId: "reviewer_fixture",
+    reviewerName: "Reviewer",
+    startTimeMs: 10_000,
+    registrationDeadlineMs: 9_000,
+    questionTimerSeconds: 8,
+    entryFeeMinor: 0,
+    currency: "NGN",
+    questionCount: 4,
+    registeredCount: 1,
+    learningCourseIds: ["course_fixture"],
+    learningLessonIds: ["lesson_fixture"],
+    learningTopicIds: ["topic_fixture"],
+    createdAtMs: 1_000,
+    updatedAtMs: 2_000,
+    internalModerationNote: "must-never-leak",
+  });
   const registrationBatch = adminDb.batch();
   const registrationIds = Array.from({ length: 55 }, (_, index) => `workspace_registration_${suffix}_${String(index).padStart(2, "0")}`);
   registrationIds.forEach((id, index) => registrationBatch.set(adminDb.collection("quiz_registrations").doc(id), {
-    id, userId: workspaceOwner.uid, quizId: `registered_quiz_${index}`,
+    id, userId: workspaceOwner.uid, quizId: index === 0 ? registeredQuizId : `registered_quiz_${index}`,
     paymentStatus: "FREE", createdAt: new Date(1_000 + index),
   }));
   await registrationBatch.commit();
@@ -691,6 +720,13 @@ test("Firebase Auth emulator enforces the QUIZARE role matrix, claims lifecycle 
   assert.equal(registrationPageOne.status, 200, JSON.stringify(registrationPageOne.body));
   assert.equal(registrationPageOne.body.registrations.length, 25);
   assert.ok(registrationPageOne.body.nextCursor);
+  const registeredFixture = registrationPageOne.body.registrations.find(
+    (registration: { quizId: string }) => registration.quizId === registeredQuizId,
+  );
+  assert.equal(registeredFixture?.quiz?.title, "Registered challenge outside discovery");
+  assert.deepEqual(registeredFixture?.quiz?.learningCourseIds, ["course_fixture"]);
+  assert.equal("inviteCode" in (registeredFixture?.quiz ?? {}), false);
+  assert.equal("internalModerationNote" in (registeredFixture?.quiz ?? {}), false);
   const registrationPageTwo = await request(app).get("/v1/registrations/mine")
     .query({ limit: 25, cursor: registrationPageOne.body.nextCursor }).set(auth(workspaceOwner));
   assert.equal(registrationPageTwo.status, 200, JSON.stringify(registrationPageTwo.body));

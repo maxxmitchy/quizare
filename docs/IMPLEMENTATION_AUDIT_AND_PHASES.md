@@ -886,3 +886,17 @@ The Quality Gate for 0e70e69 passed. Full CI run 50044695996 was still running w
 4. Keep the admin-preview responsive browser failures visible as a separate CI issue; do not weaken or skip assertions. They do not block this internal persistence phase.
 5. Do not begin production cutover planning or change Firestore authority without separate explicit approval. Paid registration remains disabled until a separately designed and approved payment-provider integration exists.
 
+
+
+## Registration dashboard completeness (17 December 2026)
+
+**Status:** IMPLEMENTED on `main`; CI validation pending.
+
+- The authenticated `GET /v1/registrations/mine` response now attaches a safe quiz summary to each registration when its quiz document still exists. The projection is allowlisted and excludes invitation codes, question/answer content, moderation notes and other private document fields.
+- Quiz metadata is resolved only for unique quiz IDs on the current bounded page (maximum 100 document reads), preserving cursor pagination and avoiding an unbounded quiz scan. Missing/deleted quiz documents remain valid registration-history rows without a summary.
+- The dashboard and learning overview now derive joined-challenge metadata from the registration records themselves instead of assuming every registered quiz is present in the bounded public discovery or actor workspace lists.
+- Emulator authorization coverage seeds a registered private challenge outside discovery, verifies its learning links and title are returned, and asserts invite codes and internal moderation notes are absent. Existing three-page registration pagination assertions remain in place.
+- Owner-confirmed local PostgreSQL registration integration: both tests passed (lifecycle/atomicity and stable user-scoped cursor pagination), 0 failures.
+- Latest full CI run at the time of this change: backend job passed; responsive Playwright job was still running. Quality Gate passed on `d421f18`. The new dashboard/API slice must pass its own Quality Gate and full CI before being marked accepted.
+
+**Authority boundary unchanged:** Firestore remains the live application authority. PostgreSQL remains an isolated engineering adapter; no dual writes, production cutover, paid registration, production reads or production mutations are introduced.
