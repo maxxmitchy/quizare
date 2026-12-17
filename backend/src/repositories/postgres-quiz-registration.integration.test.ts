@@ -130,8 +130,18 @@ test("PostgreSQL registration enforces lifecycle checks and atomically records c
       (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "INVALID_ENTRY_FEE"),
     );
 
+    await pool.query("UPDATE quizzes SET entry_fee_minor=0,visibility='UNLISTED' WHERE id=$1", [quizId]);
     await pool.query(
-      "UPDATE quizzes SET entry_fee_minor=0,registration_deadline_ms=$2 WHERE id=$1",
+      "INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,'Invalid visibility participant',false)",
+      [`invalid-visibility-${suffix}`],
+    );
+    await assert.rejects(
+      () => service.register({ quizId, userId: `invalid-visibility-${suffix}`, userName, emailVerified: true, nowMs }),
+      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "INVALID_QUIZ_VISIBILITY"),
+    );
+
+    await pool.query(
+      "UPDATE quizzes SET entry_fee_minor=0,visibility='PUBLIC',registration_deadline_ms=$2 WHERE id=$1",
       [quizId, nowMs - 1],
     );
     await pool.query(
@@ -149,7 +159,7 @@ test("PostgreSQL registration enforces lifecycle checks and atomically records c
     await pool.query("DELETE FROM quizzes WHERE id=$1", ["rollback-quiz-" + suffix]);
     await pool.query("DELETE FROM users WHERE firebase_uid=$1", ["rollback-user-" + suffix]);
     await pool.query("DELETE FROM quiz_invitations WHERE quiz_id=$1", [quizId]);
-    await pool.query("DELETE FROM users WHERE firebase_uid = ANY($1::text[])", [[userId, creatorId, `paid-${suffix}`, `private-${suffix}`, `closed-${suffix}`, `suspended-${suffix}`, `invalid-fee-${suffix}`, `expired-${suffix}`]]);
+    await pool.query("DELETE FROM users WHERE firebase_uid = ANY($1::text[])", [[userId, creatorId, `paid-${suffix}`, `private-${suffix}`, `closed-${suffix}`, `suspended-${suffix}`, `invalid-fee-${suffix}`, `invalid-visibility-${suffix}`, `expired-${suffix}`]]);
     await pool.query("DELETE FROM quizzes WHERE id=$1", [quizId]);
     await pool.end();
   }

@@ -76,6 +76,9 @@ export class PostgresQuizRegistrationRepository implements QuizRegistrationRepos
       if (!profile) throw fail("Complete your member profile before registering.", "PROFILE_REQUIRED", 422);
       if (profile.suspended) throw fail("This account is currently restricted from competitions.", "ACCOUNT_SUSPENDED", 403);
       if (quiz.creator_id === command.userId) throw fail("Hosts cannot register for their own competition.", "HOST_CANNOT_REGISTER", 403);
+      if (quiz.visibility !== "PUBLIC" && quiz.visibility !== "PRIVATE") {
+        throw fail("This competition has an invalid visibility setting.", "INVALID_QUIZ_VISIBILITY", 422);
+      }
 
       if (quiz.visibility === "PRIVATE") {
         const invitation = await connection.query<{ invite_code: string }>(
