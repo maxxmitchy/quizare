@@ -12,6 +12,7 @@ import { attemptCollectionName, hasAdminPreviewAccess, isAdminPreviewAttemptId }
 import { readInBatches } from "../domain/firestore-queries.js";
 import { FirestoreAttemptAnswerRepository } from "../repositories/firestore-attempt-answer.repository.js";
 import { AttemptAnswerService } from "../services/attempt-answer.service.js";
+import { FirestoreAttemptStartRepository } from "../repositories/firestore-attempt-start.repository.js";
 
 async function finalizeAttemptResult(
   attemptRef: DocumentReference,
@@ -206,6 +207,7 @@ async function finalizeAttemptResult(
 }
 
 const attemptAnswerService = new AttemptAnswerService(new FirestoreAttemptAnswerRepository(adminDb));
+const attemptStartRepository = new FirestoreAttemptStartRepository(adminDb);
 
 export const attemptsRouter = Router();
 attemptsRouter.use(requireAuth, requireVerifiedEmail);
@@ -397,49 +399,16 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       return res.json({ attemptId, status: "EXPIRED", currentQuestionIndex: 0, questionCount: questions.length, isAdminPreview: false, quizDurationSeconds, quizEndsAtMs, serverNowMs: now });
     }
     const questionOrder = shuffled(questions);
-    const created = await adminDb.runTransaction(async (tx) => {
-      const [current, currentQuiz] = await Promise.all([tx.get(attemptRef), tx.get(quizRef)]);
-      if (!currentQuiz.exists || (!isAdminPreview && currentQuiz.data()?.status !== "LIVE")) {
-        throw Object.assign(new Error("This competition has closed and is no longer accepting new attempts."), { status: 409, code: "COMPETITION_NOT_LIVE" });
-      }
-      if (!isAdminPreview && !isRewardParticipationOpen({
-        challengeType: currentQuiz.data()?.challengeType,
-        challengeStatus: currentQuiz.data()?.rewardChallenge?.status,
-        fundingStatus: currentQuiz.data()?.rewardChallenge?.fundingStatus,
-        endsAtMs: currentQuiz.data()?.rewardChallenge?.endsAtMs,
-        nowMs: Date.now(),
-      })) throw Object.assign(new Error("This Reward Challenge is not accepting new attempts."), { status: 409, code: "REWARD_CHALLENGE_CLOSED" });
-      if (!isAdminPreview && Date.now() >= quizEndsAtMs) {
-        throw Object.assign(new Error("The scheduled competition time limit has ended."), { status: 409, code: "QUIZ_TIME_EXPIRED" });
-      }
-      if (current.exists) return false;
-      tx.create(attemptRef, {
-        id: attemptId,
-        quizId,
-        userId: uid,
-        status: "IN_PROGRESS",
-        questionOrder,
-        currentQuestionIndex: 0,
-        questionStartedAtMs: null,
-        focusLossCount: 0,
-        ...(isAdminPreview ? { isAdminPreview: true } : {}),
-        startedAtMs: now,
-        quizDurationSeconds,
-        quizEndsAtMs,
-        updatedAt: FieldValue.serverTimestamp(),
-        createdAt: FieldValue.serverTimestamp(),
-      });
-      if (!isAdminPreview) {
-        tx.create(adminDb.collection("audit_logs").doc(), {
-          actorId: uid,
-          actorName: String(profileSnapshot.data()?.displayName ?? "QUIZARE member"),
-          action: "ATTEMPT_STARTED",
-          targetId: quizId,
-          summary: "Participant entered the live competition arena.",
-          createdAt: FieldValue.serverTimestamp(),
-        });
-      }
-      return true;
+    const created = await attemptStartRepository.createIfAbsent({
+      attemptId,
+      quizId,
+      userId: uid,
+      isAdminPreview,
+      questionOrder,
+      startedAtMs: now,
+      quizDurationSeconds,
+      quizEndsAtMs,
+      actorName: String(profileSnapshot.data()?.displayName ?? "QUIZARE member"),
     });
     const latest = await attemptRef.get();
     const data = latest.data()!;
