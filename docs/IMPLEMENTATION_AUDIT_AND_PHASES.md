@@ -988,7 +988,7 @@ The separate Phase 12 document is the controlling execution tracker for its seve
 
 ## Phase 12 supporting engineering — PostgreSQL reward-funding checkout boundary (17 December 2026)
 
-**Status:** IMPLEMENTED as a PostgreSQL-only engineering adapter; CI validation pending on commit 340cc1c.
+**Status:** IMPLEMENTED as a PostgreSQL-only engineering adapter; strict TypeScript diagnostics found on 340cc1c were corrected in e62bae8; latest CI validation is pending on 561f3b3.
 
 - Added migration 0010 for the reward funding aggregate, checkout attempts and hashed idempotency records.
 - Added RewardFundingRepository and PostgresRewardFundingRepository. Checkout reservation locks the quiz aggregate, validates creator/challenge/funding state, rejects concurrent active attempts and unknown provider outcomes, and persists the attempt, funding pointer and idempotency record in one SQL transaction.
@@ -996,3 +996,10 @@ The separate Phase 12 document is the controlling execution tracker for its seve
 - Added real-PostgreSQL integration tests for idempotent reservation/completion and unknown-outcome lockout; fixtures are synthetic and use the isolated test database.
 - This adapter is not wired into the live route. Provider verification and the atomic verified-funding lifecycle transition remain outstanding. Firestore remains production authority; no dual-write, production payment activation or cutover occurred.
 - The same source audit corrected the dispute mapping: Firestore reward_disputes maps to SQL result_disputes / result_dispute_decisions; the type discriminator includes RESULT, FAIRPLAY, REWARD_WINNER, PAYOUT, REFUND and CAMPAIGN.
+
+
+### Reward-funding checkout CI follow-up — 17 December 2026
+
+- Quality Gate on 340cc1c failed at TypeScript with three strict diagnostics: one discriminated-union narrowing issue in the integration test and two potentially undefined SQL RETURNING rows. The frontend production build reported the same backend type errors.
+- Corrected the test narrowing and explicitly checked both returned rows in e62bae8. The e62bae8 Quality Gate and Full CI jobs were superseded/cancelled by the next documentation correction before completion.
+- Current main is 561f3b3. Quality Gate run 50085058100 is queued; Full CI run 50085057989 has started. Backend initialization is in progress and browser tests are pending. Do not mark the new repository accepted until these checks finish.
