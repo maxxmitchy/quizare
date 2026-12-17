@@ -24,8 +24,10 @@ test("PostgreSQL attempt-answer adapter preserves atomic submission and idempote
   const rewardAttemptId = `answer-reward-attempt-${suffix}`;
 
   try {
-    const migration = await readFile(new URL("../../migrations/0004_quiz_attempts.sql", import.meta.url), "utf8");
-    await pool.query(migration);
+    const baseMigration = await readFile(new URL("../../migrations/0004_quiz_attempts.sql", import.meta.url), "utf8");
+    const timingMigration = await readFile(new URL("../../migrations/0012_attempt_lifecycle_timing.sql", import.meta.url), "utf8");
+    await pool.query(baseMigration);
+    await pool.query(timingMigration);
     await pool.query(
       "INSERT INTO quizzes (id, status, challenge_type, question_timer_seconds, reward_challenge) VALUES ($1,'LIVE','FREE',5,'{}'::jsonb)",
       [quizId],
@@ -36,14 +38,14 @@ test("PostgreSQL attempt-answer adapter preserves atomic submission and idempote
     );
     await pool.query(
       `INSERT INTO quiz_attempts
-        (id, quiz_id, user_id, status, question_order, current_question_index, question_started_at_ms, quiz_ends_at_ms, is_admin_preview)
-       VALUES ($1,$2,$3,'IN_PROGRESS',ARRAY[$4]::text[],0,1000,10000,false)`,
+        (id, quiz_id, user_id, status, question_order, current_question_index, question_started_at_ms, quiz_ends_at_ms, is_admin_preview, started_at_ms, quiz_duration_seconds)
+       VALUES ($1,$2,$3,'IN_PROGRESS',ARRAY[$4]::text[],0,1000,10000,false,900,9)`,
       [attemptId, quizId, uid, questionId],
     );
     await pool.query(
       `INSERT INTO quiz_attempts
-        (id, quiz_id, user_id, status, question_order, current_question_index, question_started_at_ms, quiz_ends_at_ms, is_admin_preview)
-       VALUES ($1,$2,$3,'IN_PROGRESS',ARRAY[$4]::text[],0,1000,10000,false)`,
+        (id, quiz_id, user_id, status, question_order, current_question_index, question_started_at_ms, quiz_ends_at_ms, is_admin_preview, started_at_ms, quiz_duration_seconds)
+       VALUES ($1,$2,$3,'IN_PROGRESS',ARRAY[$4]::text[],0,1000,10000,false,900,9)`,
       [rollbackAttemptId, quizId, uid, questionId],
     );
 
@@ -57,8 +59,8 @@ test("PostgreSQL attempt-answer adapter preserves atomic submission and idempote
     );
     await pool.query(
       `INSERT INTO quiz_attempts
-        (id, quiz_id, user_id, status, question_order, current_question_index, question_started_at_ms, quiz_ends_at_ms, is_admin_preview)
-       VALUES ($1,$2,$3,'IN_PROGRESS',ARRAY[$4]::text[],0,1000,10000,false)`,
+        (id, quiz_id, user_id, status, question_order, current_question_index, question_started_at_ms, quiz_ends_at_ms, is_admin_preview, started_at_ms, quiz_duration_seconds)
+       VALUES ($1,$2,$3,'IN_PROGRESS',ARRAY[$4]::text[],0,1000,10000,false,900,9)`,
       [rewardAttemptId, rewardQuizId, uid, questionId],
     );
 
@@ -93,6 +95,12 @@ test("PostgreSQL attempt-answer adapter preserves atomic submission and idempote
     const attempt = await pool.query("SELECT status, current_question_index FROM quiz_attempts WHERE id = $1", [attemptId]);
     assert.equal(attempt.rows[0]?.status, "SUBMITTED");
     assert.equal(Number(attempt.rows[0]?.current_question_index), 1);
+    const timing = await pool.query(
+      "SELECT started_at_ms, quiz_duration_seconds FROM quiz_attempts WHERE id = $1",
+      [attemptId],
+    );
+    assert.equal(Number(timing.rows[0]?.started_at_ms), 900);
+    assert.equal(Number(timing.rows[0]?.quiz_duration_seconds), 9);
 
     const lateService = new AttemptAnswerService(repository, () => 7_000);
     await assert.rejects(
