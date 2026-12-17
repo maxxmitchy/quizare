@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import type { SqlPool } from "./postgres-learning-progress.repository.js";
 import { PostgresQuizRegistrationRepository } from "./postgres-quiz-registration.repository.js";
@@ -74,13 +74,42 @@ test("PostgreSQL registration enforces lifecycle checks and atomically records c
     const privateRegistration=await service.register({quizId,userId:`private-${suffix}`,userName,emailVerified:true,inviteCode:"secret",nowMs});
     assert.equal(privateRegistration.registration.paymentStatus,"FREE_CONFIRMED");
 
+    // Force the final audit insert to fail after registration and counter writes.
+    // The repository transaction must roll back both preceding writes.
+    const rollbackQuizId = "rollback-quiz-" + suffix;
+    const rollbackUserId = "rollback-user-" + suffix;
+    const rollbackAuditId = "audit_registration_" + createHash("sha256")
+      .update(rollbackQuizId + "\0" + rollbackUserId).digest("hex").slice(0, 40);
+    await pool.query(
+      "INSERT INTO quizzes (id,status,challenge_type,creator_id,visibility,start_time_ms,registration_deadline_ms,entry_fee_minor,registered_count,title) VALUES ($1,'REGISTRATION_OPEN','FREE',$2,'PUBLIC',$3,$4,0,0,'Rollback test')",
+      [rollbackQuizId, creatorId, nowMs + 3 * 86_400_000, nowMs + 2 * 86_400_000],
+    );
+    await pool.query("INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,'Rollback participant',false)", [rollbackUserId]);
+    await pool.query(
+      "INSERT INTO audit_logs (id,actor_id,actor_name,action,target_id,summary) VALUES ($1,$2,'Existing audit','PREEXISTING',$3,'Conflict fixture')",
+      [rollbackAuditId, rollbackUserId, rollbackQuizId],
+    );
+    await assert.rejects(
+      () => service.register({ quizId: rollbackQuizId, userId: rollbackUserId, userName: "Rollback participant", emailVerified: true, nowMs }),
+      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "23505"),
+    );
+    const rolledBackRegistration = await pool.query("SELECT id FROM quiz_registrations WHERE quiz_id=$1", [rollbackQuizId]);
+    const rolledBackQuiz = await pool.query("SELECT registered_count FROM quizzes WHERE id=$1", [rollbackQuizId]);
+    const preservedAudit = await pool.query("SELECT action FROM audit_logs WHERE id=$1", [rollbackAuditId]);
+    assert.equal(rolledBackRegistration.rows.length, 0);
+    assert.equal(Number(rolledBackQuiz.rows[0]?.registered_count), 0);
+    assert.equal(preservedAudit.rows[0]?.action, "PREEXISTING");
+
     await pool.query("UPDATE quizzes SET status='COMPLETED',visibility='PUBLIC' WHERE id=$1", [quizId]);
     await pool.query("INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,$2,false)", [`closed-${suffix}`,userName]);
     await assert.rejects(() => service.register({ quizId, userId: `closed-${suffix}`, userName, emailVerified: true, nowMs }),
       (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "REGISTRATION_CLOSED"));
   } finally {
-    await pool.query("DELETE FROM audit_logs WHERE target_id=$1", [quizId]);
-    await pool.query("DELETE FROM quiz_registrations WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM audit_logs WHERE target_id = ANY($1::text[])", [[quizId, "rollback-quiz-" + suffix]]);
+    await pool.query("DELETE FROM quiz_registrations WHERE quiz_id = ANY($1::text[])", [[quizId, "rollback-quiz-" + suffix]]);
+    await pool.query("DELETE FROM quiz_invitations WHERE quiz_id = ANY($1::text[])", [[quizId, "rollback-quiz-" + suffix]]);
+    await pool.query("DELETE FROM quizzes WHERE id=$1", ["rollback-quiz-" + suffix]);
+    await pool.query("DELETE FROM users WHERE firebase_uid=$1", ["rollback-user-" + suffix]);
     await pool.query("DELETE FROM quiz_invitations WHERE quiz_id=$1", [quizId]);
     await pool.query("DELETE FROM users WHERE firebase_uid = ANY($1::text[])", [[userId, creatorId, `paid-${suffix}`, `private-${suffix}`, `closed-${suffix}`]]);
     await pool.query("DELETE FROM quizzes WHERE id=$1", [quizId]);
