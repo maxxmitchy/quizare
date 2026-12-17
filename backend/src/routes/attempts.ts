@@ -450,8 +450,8 @@ attemptsRouter.post("/quizzes/:quizId/start", async (req, res, next) => {
       questionCount: Array.isArray(data.questionOrder) ? data.questionOrder.length : questionOrder.length,
       resumed: !created,
       isAdminPreview,
-      quizDurationSeconds,
-      quizEndsAtMs,
+      quizDurationSeconds: Number(data.quizDurationSeconds ?? quizDurationSeconds),
+      quizEndsAtMs: Number(data.quizEndsAtMs ?? quizEndsAtMs),
       serverNowMs: Date.now(),
     });
   } catch (error) {
