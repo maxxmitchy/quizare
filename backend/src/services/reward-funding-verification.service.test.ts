@@ -117,10 +117,14 @@ describe("RewardFundingVerificationService", () => {
       },
     };
     const repository = {
-      async listReconciliationCandidates(limit: number) {
-        assert.equal(limit, 10);
+      async claimReconciliationCandidates(command: { limit: number; claimToken: string; nowMs: number; leaseDurationMs: number }) {
+        assert.equal(command.limit, 10);
+        assert.equal(command.nowMs, attempt.createdAtMs + 20);
+        assert.equal(command.leaseDurationMs, 5 * 60_000);
+        calls.push("claim");
         return [attempt, second];
       },
+      async releaseReconciliationClaim(id: string) { calls.push("release:" + id); },
       async verifyFunding(command: VerifyRewardFundingCommand) {
         calls.push("persist:" + command.attemptId);
         return {
@@ -132,7 +136,10 @@ describe("RewardFundingVerificationService", () => {
     const service = new RewardFundingVerificationService(repository, provider);
     const summary = await service.reconcilePending({ nowMs: attempt.createdAtMs + 20, limit: 10 });
 
-    assert.deepEqual(calls, [attempt.merchantReference, "persist:" + attempt.id, second.merchantReference]);
+    assert.deepEqual(calls, [
+      "claim", attempt.merchantReference, "persist:" + attempt.id, "release:" + attempt.id,
+      second.merchantReference, "release:" + second.id,
+    ]);
     assert.deepEqual(summary, {
       scanned: 2, verified: 1, failed: 0, awaitingPayment: 0,
       reconciliationRequired: 0, deferred: 1,
@@ -142,7 +149,8 @@ describe("RewardFundingVerificationService", () => {
   it("rejects invalid reconciliation batch limits before querying candidates", async () => {
     let queried = false;
     const repository = {
-      async listReconciliationCandidates() { queried = true; return []; },
+      async claimReconciliationCandidates() { queried = true; return []; },
+      async releaseReconciliationClaim() {},
       async verifyFunding() { throw new Error("not used"); },
     } as unknown as RewardFundingRepository;
     const service = new RewardFundingVerificationService(repository, {
