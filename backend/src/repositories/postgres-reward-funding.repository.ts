@@ -360,18 +360,18 @@ export class PostgresRewardFundingRepository implements RewardFundingRepository 
       const expectedReward = rewardSnapshot(quiz.reward_challenge);
       const expectedAmount = Number(expectedReward.amountMinor);
       const expectedCurrency = String(expectedReward.currency ?? "").toUpperCase();
-      if (Number(funding.amount_minor) !== current.amountMinor
-        || Number(funding.amount_minor) !== expectedAmount
-        || String(funding.currency).trim().toUpperCase() !== current.currency
-        || expectedCurrency !== current.currency
-        || lookup.merchantReference !== current.merchantReference
-        || lookup.amountMinor !== current.amountMinor
-        || lookup.currency?.trim().toUpperCase() !== current.currency
-        || !lookup.providerReference) {
-        const uncertain = applyRewardFundingLookup(current, lookup, command.nowMs);
-        if (!uncertain.ok) throw fail(uncertain.message, uncertain.code);
+      const identityMatches = Number(funding.amount_minor) === current.amountMinor
+        && Number(funding.amount_minor) === expectedAmount
+        && String(funding.currency).trim().toUpperCase() === current.currency
+        && expectedCurrency === current.currency;
+      const providerMatches = lookup.merchantReference === current.merchantReference
+        && lookup.amountMinor === current.amountMinor
+        && lookup.currency?.trim().toUpperCase() === current.currency
+        && typeof lookup.providerReference === "string"
+        && lookup.providerReference.trim().length > 0;
+      if (!identityMatches || !providerMatches) {
         const mismatch = {
-          ...uncertain.value,
+          ...current,
           status: "RECONCILIATION_REQUIRED" as const,
           updatedAtMs: command.nowMs,
         };
