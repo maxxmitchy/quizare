@@ -940,3 +940,13 @@ CI for `38f007a` is running. The eligible-member lazy-loading slice must pass th
 - The existing role-hydration E2E wait and creator-only eligible-reviewer loading are also included on this branch. Quality Gate passed on `8d9f139`; Full CI is still running on that commit and will be superseded by this follow-up.
 
 - Added a transport test confirming the dashboard's verified-results loader requests exactly one `limit=50` page and preserves the server-provided total count/cursor; older history remains available through the Profile pagination flow.
+
+
+## Phase 8 — single-source registration hydration (17 December 2026)
+
+**Status:** IMPLEMENTED on `main`; CI validation pending.
+
+- The trusted context already loads the signed-in member's registration history because application-wide live-arena access checks need it. The Dashboard was independently calling the same all-pages fetch again on mount, duplicating every registration and associated bounded quiz-summary read.
+- Registration loading/error state now lives in the shared context. The Dashboard observes that initial request instead of launching a duplicate one; its Retry action uses the shared refresh callback.
+- The global request remains necessary for registration-based access checks. This change removes the duplicate dashboard request without weakening those checks or changing pagination.
+- Latest follow-up also includes bounded verified-results dashboard hydration and its API transport test. CI validation is running on the current main head.

@@ -81,6 +81,8 @@ interface QuizareContextValue {
   loadPrivateChallenge: (quizId: string, inviteCode: string) => Promise<Quiz>;
   questionsByQuiz: Record<string, QuizQuestionPublic[]>;
   registrations: QuizRegistration[];
+  registrationsLoading: boolean;
+  registrationsError: string | null;
   transactions: PaymentTransaction[];
   leaderboardsByQuiz: Record<string, LeaderboardEntry[]>;
   verifiedResultsStatus: 'loading' | 'ready' | 'error';
@@ -177,6 +179,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [questionsByQuiz, setQuestionsByQuiz] = useState<Record<string, QuizQuestionPublic[]>>({});
   const [answerKeysByQuiz, setAnswerKeysByQuiz] = useState<Record<string, QuizAnswerKey[]>>({});
   const [registrations, setRegistrations] = useState<QuizRegistration[]>([]);
+  const [registrationsLoading, setRegistrationsLoading] = useState(false);
+  const [registrationsError, setRegistrationsError] = useState<string | null>(null);
   const [transactions] = useState<PaymentTransaction[]>([]);
   const [leaderboardsByQuiz, setLeaderboardsByQuiz] = useState<Record<string, LeaderboardEntry[]>>({});
   const [verifiedResultsStatus, setVerifiedResultsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -215,6 +219,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setUsers([]);
         setQuizzes([]);
         setRegistrations([]);
+        setRegistrationsLoading(false);
+        setRegistrationsError(null);
         setQuestionsByQuiz({});
         setAnswerKeysByQuiz({});
         setLeaderboardsByQuiz({});
@@ -420,9 +426,18 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     if (!authReady || !firebaseUser || !isTrustedApiConfigured) return;
     let active = true;
+    setRegistrationsLoading(true);
+    setRegistrationsError(null);
     void fetchMyRegistrations()
-      .then((remoteRegistrations) => { if (active) setRegistrations(Array.isArray(remoteRegistrations) ? remoteRegistrations : []); })
-      .catch((error: unknown) => { if (active) console.warn('Member registrations could not be loaded:', error); });
+      .then((remoteRegistrations) => {
+        if (active) setRegistrations(Array.isArray(remoteRegistrations) ? remoteRegistrations : []);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setRegistrationsError(error instanceof Error ? error.message : 'Member registrations could not be loaded.');
+        console.warn('Member registrations could not be loaded:', error);
+      })
+      .finally(() => { if (active) setRegistrationsLoading(false); });
 
     void fetchMyQuizWorkspace()
       .then((workspace) => {
@@ -733,9 +748,21 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const refreshMyRegistrations = useCallback(async () => {
-    if (!firebaseUser) throw new Error('Sign in to refresh your registrations.');
-    const remoteRegistrations = await fetchMyRegistrations();
-    setRegistrations(Array.isArray(remoteRegistrations) ? remoteRegistrations : []);
+    if (!firebaseUser) {
+      setRegistrationsError('Sign in to refresh your registrations.');
+      return;
+    }
+    setRegistrationsLoading(true);
+    setRegistrationsError(null);
+    try {
+      const remoteRegistrations = await fetchMyRegistrations();
+      setRegistrations(Array.isArray(remoteRegistrations) ? remoteRegistrations : []);
+    } catch (error) {
+      setRegistrationsError(error instanceof Error ? error.message : 'Unable to refresh your registrations.');
+      console.warn('Member registrations could not be refreshed:', error);
+    } finally {
+      setRegistrationsLoading(false);
+    }
   }, [firebaseUser]);
 
   const refreshEligibleMembers = useCallback(async () => {
@@ -899,6 +926,8 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         loadPrivateChallenge,
         questionsByQuiz,
         registrations,
+        registrationsLoading,
+        registrationsError,
         transactions,
         leaderboardsByQuiz,
         verifiedResultsStatus,

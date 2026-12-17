@@ -18,6 +18,8 @@ export const DashboardView: React.FC = () => {
     isFirebaseAuthenticated,
     quizzes,
     registrations,
+    registrationsLoading,
+    registrationsError,
     refreshMyRegistrations,
     leaderboardsByQuiz,
     verifiedResultsStatus,
@@ -29,32 +31,12 @@ export const DashboardView: React.FC = () => {
   const [progression, setProgression] = useState<ApiMyProgression | null>(null);
   const [progressionLoading, setProgressionLoading] = useState(false);
   const [progressionError, setProgressionError] = useState('');
-  const [registrationsLoading, setRegistrationsLoading] = useState(false);
-  const [registrationsError, setRegistrationsError] = useState('');
   const registeredLearningChallenges = useMemo(
     () => registrations
       .filter((registration) => registration.userId === currentUser?.uid && registration.quiz)
       .map((registration) => registration.quiz!),
     [registrations, currentUser?.uid],
   );
-
-  useEffect(() => {
-    let active = true;
-    if (!currentUser || !isFirebaseAuthenticated) {
-      setRegistrationsLoading(false);
-      setRegistrationsError('');
-      return () => { active = false; };
-    }
-    setRegistrationsLoading(true);
-    setRegistrationsError('');
-    void refreshMyRegistrations().catch((error: unknown) => {
-      if (active) setRegistrationsError(error instanceof Error ? error.message : 'Unable to refresh your registrations.');
-    }).finally(() => {
-      if (active) setRegistrationsLoading(false);
-    });
-    return () => { active = false; };
-  }, [currentUser?.uid, isFirebaseAuthenticated, refreshMyRegistrations]);
-
 
 
   useEffect(() => {
@@ -171,7 +153,7 @@ export const DashboardView: React.FC = () => {
       </section>
 
       {registrationsLoading && <p role="status" className="text-xs text-neutral-500">Refreshing your registered challenges…</p>}
-      {registrationsError && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl ui-alert-warning border px-3 py-2.5 text-xs"><span>Your registration list may be out of date. {registrationsError}</span><button type="button" onClick={() => { setRegistrationsError(''); setRegistrationsLoading(true); void refreshMyRegistrations().catch((error: unknown) => setRegistrationsError(error instanceof Error ? error.message : 'Unable to refresh registrations.')).finally(() => setRegistrationsLoading(false)); }} className="font-semibold underline">Retry</button></div>}
+      {registrationsError && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl ui-alert-warning border px-3 py-2.5 text-xs"><span>Your registration list may be out of date. {registrationsError}</span><button type="button" onClick={() => { void refreshMyRegistrations(); }} className="font-semibold underline">Retry</button></div>}
 
       <DashboardLearningOverview registeredChallenges={registeredLearningChallenges} />
 
