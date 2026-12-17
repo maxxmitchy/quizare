@@ -104,6 +104,44 @@ test("PostgreSQL registration enforces lifecycle checks and atomically records c
     await pool.query("INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,$2,false)", [`closed-${suffix}`,userName]);
     await assert.rejects(() => service.register({ quizId, userId: `closed-${suffix}`, userName, emailVerified: true, nowMs }),
       (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "REGISTRATION_CLOSED"));
+
+    // Suspended members, invalid fees and an already-expired cutoff are
+    // rejected independently of the earlier lifecycle scenarios.
+    await pool.query(
+      "UPDATE quizzes SET status='REGISTRATION_OPEN',visibility='PUBLIC',entry_fee_minor=0,start_time_ms=$2,registration_deadline_ms=$3 WHERE id=$1",
+      [quizId, nowMs + 3 * 86_400_000, nowMs + 2 * 86_400_000],
+    );
+    await pool.query(
+      "INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,'Suspended participant',true)",
+      [`suspended-${suffix}`],
+    );
+    await assert.rejects(
+      () => service.register({ quizId, userId: `suspended-${suffix}`, userName, emailVerified: true, nowMs }),
+      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "ACCOUNT_SUSPENDED"),
+    );
+
+    await pool.query("UPDATE quizzes SET entry_fee_minor=-1 WHERE id=$1", [quizId]);
+    await pool.query(
+      "INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,'Invalid fee participant',false)",
+      [`invalid-fee-${suffix}`],
+    );
+    await assert.rejects(
+      () => service.register({ quizId, userId: `invalid-fee-${suffix}`, userName, emailVerified: true, nowMs }),
+      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "INVALID_ENTRY_FEE"),
+    );
+
+    await pool.query(
+      "UPDATE quizzes SET entry_fee_minor=0,registration_deadline_ms=$2 WHERE id=$1",
+      [quizId, nowMs - 1],
+    );
+    await pool.query(
+      "INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,'Expired cutoff participant',false)",
+      [`expired-${suffix}`],
+    );
+    await assert.rejects(
+      () => service.register({ quizId, userId: `expired-${suffix}`, userName, emailVerified: true, nowMs }),
+      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "REGISTRATION_CLOSED"),
+    );
   } finally {
     await pool.query("DELETE FROM audit_logs WHERE target_id = ANY($1::text[])", [[quizId, "rollback-quiz-" + suffix]]);
     await pool.query("DELETE FROM quiz_registrations WHERE quiz_id = ANY($1::text[])", [[quizId, "rollback-quiz-" + suffix]]);
@@ -111,8 +149,61 @@ test("PostgreSQL registration enforces lifecycle checks and atomically records c
     await pool.query("DELETE FROM quizzes WHERE id=$1", ["rollback-quiz-" + suffix]);
     await pool.query("DELETE FROM users WHERE firebase_uid=$1", ["rollback-user-" + suffix]);
     await pool.query("DELETE FROM quiz_invitations WHERE quiz_id=$1", [quizId]);
-    await pool.query("DELETE FROM users WHERE firebase_uid = ANY($1::text[])", [[userId, creatorId, `paid-${suffix}`, `private-${suffix}`, `closed-${suffix}`]]);
+    await pool.query("DELETE FROM users WHERE firebase_uid = ANY($1::text[])", [[userId, creatorId, `paid-${suffix}`, `private-${suffix}`, `closed-${suffix}`, `suspended-${suffix}`, `invalid-fee-${suffix}`, `expired-${suffix}`]]);
     await pool.query("DELETE FROM quizzes WHERE id=$1", [quizId]);
+    await pool.end();
+  }
+});
+
+
+test("PostgreSQL registration history uses stable user-scoped cursor pages", { skip: !databaseUrl }, async () => {
+  const pool = new Pool({ connectionString: databaseUrl, max: 8 });
+  const suffix = randomUUID().replace(/-/g, "");
+  const userId = `registration-page-user-${suffix}`;
+  const otherUserId = `registration-page-other-${suffix}`;
+  const userName = "Registration page participant";
+  const nowMs = 1_800_000_000_000;
+  const quizIds = [`page-quiz-a-${suffix}`, `page-quiz-b-${suffix}`, `page-quiz-c-${suffix}`];
+  const repository = new PostgresQuizRegistrationRepository(pool as unknown as SqlPool);
+  const service = new QuizRegistrationService(repository);
+  try {
+    await pool.query(
+      "INSERT INTO users (firebase_uid,display_name,suspended) VALUES ($1,$2,false),($3,'Other member',false)",
+      [userId, userName, otherUserId],
+    );
+    for (const quizId of quizIds) {
+      await pool.query(
+        `INSERT INTO quizzes
+          (id,status,challenge_type,creator_id,visibility,start_time_ms,registration_deadline_ms,entry_fee_minor,registered_count,title)
+         VALUES ($1,'REGISTRATION_OPEN','FREE','registration-page-host','PUBLIC',$2,$3,0,0,'Registration page test')`,
+        [quizId, nowMs + 3 * 86_400_000, nowMs + 2 * 86_400_000],
+      );
+      await service.register({ quizId, userId, userName, emailVerified: true, nowMs });
+    }
+
+    const first = await service.listMine({ userId, limit: 2 });
+    assert.equal(first.registrations.length, 2);
+    assert.ok(first.nextCursor);
+    const second = await service.listMine({ userId, limit: 2, cursor: first.nextCursor! });
+    assert.equal(second.registrations.length, 1);
+    assert.equal(second.nextCursor, null);
+    const allIds = [...first.registrations, ...second.registrations].map((item) => item.id);
+    assert.equal(new Set(allIds).size, 3);
+    assert.deepEqual(allIds, [...allIds].sort());
+    assert.deepEqual(allIds, quizIds.map((quizId) => `reg_${quizId}_${userId}`).sort());
+
+    await assert.rejects(
+      () => service.listMine({ userId: otherUserId, limit: 2, cursor: first.nextCursor! }),
+      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "INVALID_REGISTRATION_CURSOR"),
+    );
+    const otherMemberPage = await service.listMine({ userId: otherUserId, limit: 2 });
+    assert.equal(otherMemberPage.registrations.length, 0);
+    assert.equal(otherMemberPage.nextCursor, null);
+  } finally {
+    await pool.query("DELETE FROM audit_logs WHERE target_id = ANY($1::text[])", [quizIds]);
+    await pool.query("DELETE FROM quiz_registrations WHERE quiz_id = ANY($1::text[])", [quizIds]);
+    await pool.query("DELETE FROM quizzes WHERE id = ANY($1::text[])", [quizIds]);
+    await pool.query("DELETE FROM users WHERE firebase_uid = ANY($1::text[])", [[userId, otherUserId]]);
     await pool.end();
   }
 });
