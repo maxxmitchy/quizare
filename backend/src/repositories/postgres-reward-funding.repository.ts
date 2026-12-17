@@ -143,8 +143,8 @@ export class PostgresRewardFundingRepository implements RewardFundingRepository 
            AND (a.reconciliation_claim_expires_at_ms IS NULL
              OR a.reconciliation_claim_expires_at_ms <= $1)
          ORDER BY a.updated_at_ms ASC, a.created_at_ms ASC
-         FOR UPDATE OF a SKIP LOCKED
          LIMIT $2
+         FOR UPDATE OF a SKIP LOCKED
        )
        UPDATE reward_funding_attempts a
        SET reconciliation_claim_token=$3,
