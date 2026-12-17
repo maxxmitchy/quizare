@@ -90,6 +90,48 @@ function assertValidCommand(command: ReserveRewardCheckoutCommand): void {
 export class PostgresRewardFundingRepository implements RewardFundingRepository {
   constructor(private readonly pool: SqlPool) {}
 
+  /** Returns aggregate-only operational health; never exposes provider or customer data. */
+  async getReconciliationHealth(nowMs: number) {
+    if (!Number.isSafeInteger(nowMs) || nowMs < 1) {
+      throw fail("A trusted reconciliation timestamp is required.", "INVALID_VERIFICATION_TIMESTAMP", 400);
+    }
+    const result = await this.pool.query<{
+      pending_count: number | string;
+      claimable_count: number | string;
+      active_lease_count: number | string;
+      expired_lease_count: number | string;
+      oldest_pending_updated_at_ms: number | string | null;
+    }>(
+      `SELECT
+         COUNT(*)::int AS pending_count,
+         COUNT(*) FILTER (WHERE a.reconciliation_claim_expires_at_ms IS NULL
+           OR a.reconciliation_claim_expires_at_ms <= $1)::int AS claimable_count,
+         COUNT(*) FILTER (WHERE a.reconciliation_claim_expires_at_ms > $1)::int AS active_lease_count,
+         COUNT(*) FILTER (WHERE a.reconciliation_claim_expires_at_ms IS NOT NULL
+           AND a.reconciliation_claim_expires_at_ms <= $1)::int AS expired_lease_count,
+         MIN(a.updated_at_ms) AS oldest_pending_updated_at_ms
+       FROM reward_funding f
+       JOIN reward_funding_attempts a
+         ON a.quiz_id=f.quiz_id AND a.id=f.current_attempt_id
+       JOIN quizzes q ON q.id=f.quiz_id
+       WHERE f.status IN ('PENDING','RECONCILIATION_REQUIRED')
+         AND a.status IN ('AWAITING_PAYMENT','RECONCILIATION_REQUIRED')
+         AND q.challenge_type='REWARD'`,
+      [nowMs],
+    );
+    const row = result.rows[0];
+    if (!row) throw new Error("Reconciliation health query returned no aggregate row.");
+    return {
+      sampledAtMs: nowMs,
+      pendingCount: Number(row.pending_count),
+      claimableCount: Number(row.claimable_count),
+      activeLeaseCount: Number(row.active_lease_count),
+      expiredLeaseCount: Number(row.expired_lease_count),
+      oldestPendingUpdatedAtMs: row.oldest_pending_updated_at_ms === null
+        ? null : Number(row.oldest_pending_updated_at_ms),
+    };
+  }
+
   /**
    * Returns only the current unresolved attempt for each reward aggregate.
    * This is a read-only candidate scan; verifyFunding re-locks and revalidates
