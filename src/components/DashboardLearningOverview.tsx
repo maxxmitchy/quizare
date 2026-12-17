@@ -20,39 +20,63 @@ export const DashboardLearningOverview: React.FC<Props> = ({ registeredChallenge
   const [resumeLesson, setResumeLesson] = useState<LearningLesson | null>(null);
   const [practice, setPractice] = useState<LearningPracticeSummary | null>(null);
   const [mistakes, setMistakes] = useState<LearningMistake[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [activityLoading, setActivityLoading] = useState(false);
   const [error, setError] = useState("");
+  const loading = catalogLoading || activityLoading;
 
+  // Registration-linked course/lesson IDs can change as registration history
+  // refreshes. Only the catalogue request depends on those IDs.
   useEffect(() => {
     let active = true;
     if (!currentUser?.uid) {
-      setCatalog(null); setTaxonomy([]); setResumeLesson(null); setPractice(null); setMistakes([]); setLoading(false); setError("");
+      setCatalog(null);
+      setCatalogLoading(false);
+      setError("");
       return () => { active = false; };
     }
-    setLoading(true); setError("");
-    const load = async () => {
-      const [catalogResult, taxonomyResult, pathResult, practiceResult, mistakesResult] = await Promise.allSettled([
-        fetchLearningCatalog(courseIds, lessonIds),
-        fetchLearningTaxonomy(),
-        fetchLatestLearningResume(),
-        fetchLearningPracticeSummary(),
-        fetchLearningMistakes(),
-      ]);
-      if (!active) return;
-      const nextCatalog = catalogResult.status === "fulfilled" ? catalogResult.value : null;
-      const nextTaxonomy = taxonomyResult.status === "fulfilled" ? taxonomyResult.value : [];
-      const latestResume = pathResult.status === "fulfilled" ? pathResult.value : null;
-      setCatalog(nextCatalog); setTaxonomy(nextTaxonomy);
-      setPractice(practiceResult.status === "fulfilled" ? practiceResult.value : null);
-      setMistakes(mistakesResult.status === "fulfilled" ? mistakesResult.value : []);
-
-      setResumeLesson(latestResume);
-      if (catalogResult.status === "rejected") setError("Your learning catalogue is temporarily unavailable.");
-    };
-    void load().catch(() => { if (active) setError("Your learning overview could not be loaded."); })
-      .finally(() => { if (active) setLoading(false); });
+    setCatalogLoading(true);
+    setError("");
+    void fetchLearningCatalog(courseIds, lessonIds)
+      .then((nextCatalog) => { if (active) setCatalog(nextCatalog); })
+      .catch(() => {
+        if (active) {
+          setCatalog(null);
+          setError("Your learning catalogue is temporarily unavailable.");
+        }
+      })
+      .finally(() => { if (active) setCatalogLoading(false); });
     return () => { active = false; };
   }, [currentUser?.uid, courseIds, lessonIds]);
+
+  // Member activity and taxonomy do not depend on registered challenge links;
+  // load them once per signed-in member instead of repeating them on every
+  // registration refresh.
+  useEffect(() => {
+    let active = true;
+    if (!currentUser?.uid) {
+      setTaxonomy([]);
+      setResumeLesson(null);
+      setPractice(null);
+      setMistakes([]);
+      setActivityLoading(false);
+      return () => { active = false; };
+    }
+    setActivityLoading(true);
+    void Promise.allSettled([
+      fetchLearningTaxonomy(),
+      fetchLatestLearningResume(),
+      fetchLearningPracticeSummary(),
+      fetchLearningMistakes(),
+    ]).then(([taxonomyResult, pathResult, practiceResult, mistakesResult]) => {
+      if (!active) return;
+      setTaxonomy(taxonomyResult.status === "fulfilled" ? taxonomyResult.value : []);
+      setResumeLesson(pathResult.status === "fulfilled" ? pathResult.value : null);
+      setPractice(practiceResult.status === "fulfilled" ? practiceResult.value : null);
+      setMistakes(mistakesResult.status === "fulfilled" ? mistakesResult.value : []);
+    }).finally(() => { if (active) setActivityLoading(false); });
+    return () => { active = false; };
+  }, [currentUser?.uid]);
 
   const topicNames = useMemo(() => new Map(taxonomy.filter((node) => node.level === "TOPIC").map((node) => [node.id, node.name])), [taxonomy]);
 

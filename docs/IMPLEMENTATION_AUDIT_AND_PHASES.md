@@ -950,3 +950,13 @@ CI for `38f007a` is running. The eligible-member lazy-loading slice must pass th
 - Registration loading/error state now lives in the shared context. The Dashboard observes that initial request instead of launching a duplicate one; its Retry action uses the shared refresh callback.
 - The global request remains necessary for registration-based access checks. This change removes the duplicate dashboard request without weakening those checks or changing pagination.
 - Latest follow-up also includes bounded verified-results dashboard hydration and its API transport test. CI validation is running on the current main head.
+
+
+## Phase 8 — isolate learning catalogue refreshes (17 December 2026)
+
+**Status:** IMPLEMENTED on `main`; CI validation pending.
+
+- Split the dashboard learning overview's combined five-endpoint request into two lifecycles: registered-course/lesson catalogue data refreshes when the linked IDs change, while taxonomy, latest resume, practice summary and saved mistakes load once per signed-in member.
+- Registration history refreshes can therefore no longer trigger four unrelated learning API requests. The loading indicator still covers both independent requests, and the catalogue has its own recoverable error state.
+- The creator reviewer directory is now requested only when the creator enters the People step (wizard step 5 or later), with explicit loading/error feedback and a retry action. Pipeline and question-store visits do not trigger it.
+- Quality Gate passed on `fcd17ea`; full CI for that commit is pending and will be superseded by this follow-up.
