@@ -192,7 +192,10 @@ test("PostgreSQL reward funding verifies exact provider identity atomically and 
     await pool.query(
       `INSERT INTO quizzes (id,status,challenge_type,creator_id,reward_challenge,title)
        VALUES ($1,'APPROVED','REWARD',$2,$3::jsonb,'Verified funding integration')`,
-      [quizId, creatorId, JSON.stringify({ status: "AWAITING_FUNDING", fundingStatus: "PENDING", amountMinor: 500_000, currency: "NGN" })],
+      [quizId, creatorId, JSON.stringify({
+        status: "AWAITING_FUNDING", fundingStatus: "PENDING", amountMinor: 500_000, currency: "NGN",
+        startTimeMs: nowMs + 86_400_000, registrationDeadlineMs: nowMs + 43_200_000,
+      })],
     );
     await repository.reserveCheckout({
       attempt: created,
