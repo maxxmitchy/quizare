@@ -15,7 +15,7 @@ export type ReconciliationQuiz = {
 };
 
 type RegistrationIssue = {
-  quizId: string;
+  quizFingerprint: string;
   pairFingerprint: string;
   userFingerprint: string;
   registrationFingerprint: string;
@@ -34,7 +34,7 @@ type TimestampConflict = RegistrationIssue & {
 };
 
 type CounterDiscrepancy = {
-  quizId: string;
+  quizFingerprint: string;
   firestoreReportedCount: number | null;
   firestoreObservedCount: number;
   postgresReportedCount: number | null;
@@ -61,7 +61,7 @@ function group(rows: ReconciliationRegistration[]): Map<string, ReconciliationRe
 
 function issue(row: ReconciliationRegistration): RegistrationIssue {
   return {
-    quizId: row.quizId,
+    quizFingerprint: fingerprint(row.quizId),
     pairFingerprint: fingerprint(pairKey(row)),
     userFingerprint: fingerprint(row.userId),
     registrationFingerprint: fingerprint(row.id),
@@ -175,7 +175,7 @@ export function buildRegistrationReconciliationReport(input: {
         postgresReportedCount !== postgresObservedCount ||
         firestoreObservedCount !== postgresObservedCount) {
       counterDiscrepancies.push({
-        quizId,
+        quizFingerprint: fingerprint(quizId),
         firestoreReportedCount,
         firestoreObservedCount,
         postgresReportedCount,

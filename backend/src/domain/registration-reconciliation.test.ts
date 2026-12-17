@@ -55,6 +55,8 @@ test("registration reconciliation identifies missing rows, state conflicts and c
   assert.equal(report.summary.clean, false);
   assert.equal(JSON.stringify(report).includes("user1"), false);
   assert.equal(JSON.stringify(report).includes("user2"), false);
+  assert.equal(JSON.stringify(report).includes("\"quizId\":\"q1\""), false);
+  assert.equal(JSON.stringify(report).includes("\"quizFingerprint\""), true);
 });
 
 test("registration reconciliation detects duplicate pairs and timestamp/transaction drift", () => {
