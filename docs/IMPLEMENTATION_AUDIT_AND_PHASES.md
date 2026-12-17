@@ -822,7 +822,7 @@ Phase 12 is complete only when the seven gates below have dated evidence, the ev
 
 ## Registration persistence and reconciliation workstream (17 December 2026)
 
-**Status (updated 17 December 2026):** RECONCILIATION IMPLEMENTATION AND ACCEPTANCE COMPLETE locally and in CI. Registration persistence integration is already implemented in the repository and is being strengthened with lifecycle and cursor-contract tests. The Quality Gate passed on `cd11196`; full CI for that commit is still running. This is a local/staging engineering workstream, not production migration approval.
+**Status (updated 17 December 2026):** RECONCILIATION IMPLEMENTATION AND ACCEPTANCE COMPLETE locally and in CI. Registration persistence integration is already implemented in the repository and is being strengthened with lifecycle and cursor-contract tests. The Quality Gate passed on `a66a1c9`; full CI for that commit is still running. This is a local/staging engineering workstream, not production migration approval.
 
 ### Reconciliation coverage
 
@@ -866,6 +866,7 @@ The PostgreSQL adapter integration test verifies concurrent duplicate submission
 - 4b8d709 — isolate CI reconciliation in a dedicated PostgreSQL database and wait for trusted admin claims in browser acceptance.
 - 7bcd72a — handle an already-open mobile navigation menu in the admin-claim browser setup.
 - cd11196 — extend PostgreSQL registration lifecycle and user-scoped cursor-pagination acceptance.
+- a66a1c9 — reject invalid PostgreSQL quiz visibility instead of implicitly treating unknown values as public; add integration coverage.
 
 The Quality Gate for 0e70e69 passed. Full CI run 50044695996 was still running when this note was written; its emulator acceptance step and responsive browser job had not yet completed. The last completed Playwright run on the preceding baseline had 37 passing tests and three failures in the same admin-preview rehydration journey across desktop, tablet and mobile. Those browser failures remain a separate tracked issue and must not block registration persistence work; do not weaken or skip their assertions.
 
@@ -881,7 +882,7 @@ The Quality Gate for 0e70e69 passed. Full CI run 50044695996 was still running w
 
 1. **Complete.** CI emulator acceptance passed all seven scenarios against an isolated PostgreSQL database and the demo-quizare emulators.
 2. **Complete.** The owner ran the same seven-scenario matrix locally against loopback `quizare_test`; the runner confirmed exact-fixture cleanup and no production access.
-3. **In progress.** Strengthen registration lifecycle and repository contract coverage. Commit `cd11196` adds PostgreSQL integration coverage for suspended accounts, invalid negative entry fees, expired registration deadlines, stable cursor pagination, and rejection of a cursor belonging to another user. Quality Gate run [50061970102](https://github.com/maxxmitchy/quizare/actions/runs/50061970102) passed on this commit. Full CI run [50061970087](https://github.com/maxxmitchy/quizare/actions/runs/50061970087) is still running. The owner should run the expanded PostgreSQL integration test locally after syncing `main`.
+3. **In progress.** Strengthen registration lifecycle and repository contract coverage. Commit `cd11196` adds PostgreSQL integration coverage for suspended accounts, invalid negative entry fees, expired registration deadlines, stable cursor pagination, and rejection of a cursor belonging to another user. Commit `a66a1c9` rejects malformed quiz visibility values and covers that guard in the PostgreSQL integration test. Quality Gate run [50062342702](https://github.com/maxxmitchy/quizare/actions/runs/50062342702) passed on `a66a1c9`. Full CI run [50062342740](https://github.com/maxxmitchy/quizare/actions/runs/50062342740) is still running. The owner should run the expanded PostgreSQL integration test locally after syncing `main`.
 4. Keep the admin-preview responsive browser failures visible as a separate CI issue; do not weaken or skip assertions. They do not block this internal persistence phase.
 5. Do not begin production cutover planning or change Firestore authority without separate explicit approval. Paid registration remains disabled until a separately designed and approved payment-provider integration exists.
 
