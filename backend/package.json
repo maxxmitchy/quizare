@@ -31,7 +31,8 @@
     "db:local:status": "docker compose -f docker-compose.postgres.yml ps",
     "db:local:logs": "docker compose -f docker-compose.postgres.yml logs -f postgres",
     "db:local:migrate": "QUIZARE_LOCAL_DATABASE=true QUIZARE_MIGRATION_APPROVED=true tsx scripts/postgres-migrate.ts --apply --confirm-target=quizare-migration-staging",
-    "seed:reconciliation-fixtures": "tsx scripts/seed-registration-reconciliation-fixtures.ts"
+    "seed:reconciliation-fixtures": "tsx scripts/seed-registration-reconciliation-fixtures.ts",
+    "test:reconciliation:emulator": "tsx scripts/test-registration-reconciliation-emulator.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",
