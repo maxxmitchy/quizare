@@ -372,7 +372,7 @@ attemptsRouter.post("/:attemptId/finalize", async (req, res, next) => {
     if (snapshot.data()?.status !== "SUBMITTED") {
       return fail(res, 409, "ATTEMPT_NOT_SUBMITTED", "Only a submitted competition attempt can be finalized.");
     }
-    await finalizeAttemptResult(attemptRef, uid, req.firebaseUser?.name ?? "QUIZARE member");
+    await finalizeAttemptResult(adminDb, attemptRef, uid, req.firebaseUser?.name ?? "QUIZARE member");
     return res.json({ complete: true, message: "Your submitted attempt is saved for result verification." });
   } catch (error) {
     next(error);
