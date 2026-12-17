@@ -196,11 +196,42 @@ PostgreSQL integration tests are skipped when `QUIZARE_TEST_DATABASE_URL` is abs
 
 ### Local registration reconciliation
 
-The registration reconciliation command prefers `QUIZARE_TEST_DATABASE_URL` when it is set, so the local target wins even if a separate `DATABASE_URL` is present. It reads the configured Firestore project and compares that snapshot with the local PostgreSQL tables; it does not populate PostgreSQL.
+The registration reconciliation command reads the Firestore project and compares it with the local PostgreSQL tables; it does not populate PostgreSQL. For local-only use, both Firebase emulators are mandatory and the fixture seeder additionally rejects remote emulator hosts and non-loopback PostgreSQL URLs.
 
-For a genuinely local-only run, configure the Firebase Auth/Firestore emulators and use `FIREBASE_PROJECT_ID=demo-quizare` plus `FIRESTORE_EMULATOR_HOST` and the emulator credentials expected by the Firebase Admin SDK. Seed the emulator with a non-sensitive, deterministic fixture dataset and load the matching fixture into the local PostgreSQL tables before running reconciliation. Do not set `QUIZARE_ALLOW_PRODUCTION_FIREBASE`, `QUIZARE_MIGRATION_APPROVED`, or production-source flags for this local workflow.
+Start Firebase Auth and Firestore emulators for the `demo-quizare` project, then configure these values in `.env` (adjust emulator ports only if your Firebase emulator configuration uses different ports):
 
-The command is a comparison, not a migration/import command. An empty PostgreSQL database compared with a populated Firestore source is expected to report missing registrations and counter discrepancies; that result is not evidence of a successful migration. The production Firestore export/import workflow remains separately guarded and requires explicit authorization. Firestore remains the production authority.
+```env
+QUIZARE_E2E=true
+NODE_ENV=development
+FIREBASE_PROJECT_ID=demo-quizare
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
+QUIZARE_TEST_DATABASE_URL=postgresql://quizare_test:quizare_test@127.0.0.1:54329/quizare_test
+```
+
+Seed a deterministic matching fixture into the Firestore emulator and local PostgreSQL:
+
+```bash
+npm run seed:reconciliation-fixtures -- --scenario=clean
+npm run reconcile:registrations
+```
+
+The clean scenario should report two matching registrations and zero discrepancies. To exercise the discrepancy path, replace only these fixture IDs with a deliberate PostgreSQL payment-status and registration-counter mismatch:
+
+```bash
+npm run seed:reconciliation-fixtures -- --scenario=drift --replace
+npm run reconcile:registrations
+```
+
+The drift scenario is expected to report a payment-status conflict and counter discrepancy (exit code 2 is the reconciler's expected discrepancy result). Remove only the exact fixture documents and rows with:
+
+```bash
+npm run seed:reconciliation-fixtures -- --cleanup
+```
+
+The fixture IDs are stable and namespaced with `quizare_local_reconcile_fixture_v1`. The seeder refuses to overwrite existing fixture IDs unless `--replace` is explicit; cleanup targets only those exact quiz and registration IDs and never truncates tables or scans/deletes unrelated records. It requires `QUIZARE_E2E=true`, `FIREBASE_PROJECT_ID=demo-quizare`, both emulator hosts on loopback, and `QUIZARE_TEST_DATABASE_URL` pointing specifically to loopback database `quizare_test`. It deliberately does not fall back to `DATABASE_URL`.
+
+Do not set `QUIZARE_ALLOW_PRODUCTION_FIREBASE`, `QUIZARE_MIGRATION_APPROVED`, or production-source flags for this local workflow. The command is a comparison, not a migration/import command. Firestore remains the production authority; no dual writes, production reads/writes, or authority cutover are involved.
 
 ## FairPlay dispute and appeal persistence
 
