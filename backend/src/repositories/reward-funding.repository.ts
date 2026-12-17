@@ -41,6 +41,10 @@ export type MarkRewardCheckoutUnknownCommand = {
  */
 export interface RewardFundingRepository {
   listReconciliationCandidates(limit: number): Promise<RewardPaymentAttempt[]>;
+  claimReconciliationCandidates(command: {
+    limit: number; claimToken: string; nowMs: number; leaseDurationMs: number;
+  }): Promise<RewardPaymentAttempt[]>;
+  releaseReconciliationClaim(attemptId: string, claimToken: string): Promise<void>;
   reserveCheckout(command: ReserveRewardCheckoutCommand): Promise<RewardCheckoutReservation>;
   completeCheckout(command: CompleteRewardCheckoutCommand): Promise<RewardPaymentAttempt>;
   markCheckoutOutcomeUnknown(command: MarkRewardCheckoutUnknownCommand): Promise<RewardPaymentAttempt>;
