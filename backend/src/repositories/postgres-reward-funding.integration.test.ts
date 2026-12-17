@@ -235,7 +235,7 @@ test("PostgreSQL reward funding verifies exact provider identity atomically and 
       [quizId],
     );
     assert.deepEqual(state.rows[0], {
-      quiz_status: "PUBLISHED", funding_status: "VERIFIED",
+      quiz_status: "REGISTRATION_OPEN", funding_status: "VERIFIED",
       ledger_status: "VERIFIED", attempt_status: "VERIFIED",
     });
   } finally {
