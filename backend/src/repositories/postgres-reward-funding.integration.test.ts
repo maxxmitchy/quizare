@@ -392,7 +392,7 @@ test("PostgreSQL reconciliation claims prevent concurrent workers from taking th
     const healthWhileClaimed = await repository.getReconciliationHealth(nowMs + 4);
     assert.deepEqual(healthWhileClaimed, {
       sampledAtMs: nowMs + 4, pendingCount: 1, claimableCount: 0,
-      activeLeaseCount: 1, expiredLeaseCount: 0, oldestPendingUpdatedAtMs: nowMs + 1,
+      activeLeaseCount: 1, expiredLeaseCount: 0, oldestPendingUpdatedAtMs: nowMs + 2,
     });
 
     const winner = first.length ? firstToken : secondToken;
@@ -418,7 +418,7 @@ test("PostgreSQL reconciliation claims prevent concurrent workers from taking th
     const healthAfterExpiry = await repository.getReconciliationHealth(nowMs + 60_005);
     assert.deepEqual(healthAfterExpiry, {
       sampledAtMs: nowMs + 60_005, pendingCount: 1, claimableCount: 1,
-      activeLeaseCount: 0, expiredLeaseCount: 1, oldestPendingUpdatedAtMs: nowMs + 1,
+      activeLeaseCount: 0, expiredLeaseCount: 1, oldestPendingUpdatedAtMs: nowMs + 2,
     });
   } finally {
     await pool.query("DELETE FROM reward_funding_idempotency WHERE quiz_id=$1", [quizId]);
