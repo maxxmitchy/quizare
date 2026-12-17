@@ -624,7 +624,8 @@ test('creator and reviewer complete publishing while platform moderation remains
     // the forced ID-token refresh and trusted profile request have hydrated
     // privileged claims. Wait for the admin-only navigation entry before
     // entering discovery so the preview controls are not checked too early.
-    await adminPreviewSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
+    const adminOpenMenu = adminPreviewSession.page.getByRole('button', { name: 'Open navigation menu' });
+    if (await adminOpenMenu.isVisible()) await adminOpenMenu.click();
     const adminNavigation = adminPreviewSession.page.getByRole('navigation', {
       name: (viewport.width ?? 1440) < 1280 ? 'Mobile navigation' : 'Workspace navigation',
     });
