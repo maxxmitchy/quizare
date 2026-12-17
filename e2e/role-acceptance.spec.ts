@@ -718,7 +718,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena-start-gate')).toBeVisible();
     await adminPreviewSession.page.getByRole('button', { name: 'Start preview', exact: true }).click();
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
-    await expect(adminPreviewSession.page.getByText(/ADMIN PREVIEW · NOT RANKED/)).toBeVisible();
+    await expect(adminPreviewSession.page.getByText('ADMIN PREVIEW · NOT RANKED', { exact: true })).toBeVisible();
 
     await expect.poll(async () => (await previewAttemptsRef
       .where('quizId', '==', quizIdHolder.value)
