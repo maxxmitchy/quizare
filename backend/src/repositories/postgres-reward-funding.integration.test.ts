@@ -219,16 +219,18 @@ test("PostgreSQL reward funding verifies exact provider identity atomically and 
     assert.equal(verified.status, "VERIFIED");
     assert.equal(verified.verifiedAtMs, nowMs + 2);
 
-    const duplicate = await repository.verifyFunding({
+    const duplicateResults = await Promise.all([1, 2, 3].map(() => repository.verifyFunding({
       quizId, creatorId, attemptId: created.id, nowMs: nowMs + 3,
       lookup: {
         merchantReference: created.merchantReference,
         providerReference: "provider-transaction-verify-123",
         status: "PAID", amountMinor: 500_000, currency: "NGN",
       },
-    });
-    assert.equal(duplicate.status, "VERIFIED");
-    assert.equal(duplicate.verifiedAtMs, nowMs + 2);
+    })));
+    for (const duplicate of duplicateResults) {
+      assert.equal(duplicate.status, "VERIFIED");
+      assert.equal(duplicate.verifiedAtMs, nowMs + 2);
+    }
 
     const state = await pool.query(
       "SELECT q.status AS quiz_status,q.reward_challenge->>'fundingStatus' AS funding_status,f.status AS ledger_status,a.status AS attempt_status FROM quizzes q JOIN reward_funding f ON f.quiz_id=q.id JOIN reward_funding_attempts a ON a.id=f.current_attempt_id WHERE q.id=$1",
