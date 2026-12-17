@@ -410,15 +410,23 @@ test("PostgreSQL reconciliation claims prevent concurrent workers from taking th
     assert.equal(afterRelease.length, 1);
     assert.equal(afterRelease[0]?.id, candidate.id);
 
+    const healthAfterExpiry = await repository.getReconciliationHealth(nowMs + 60_005);
+    assert.deepEqual(healthAfterExpiry, {
+      sampledAtMs: nowMs + 60_005, pendingCount: 1, claimableCount: 1,
+      activeLeaseCount: 0, expiredLeaseCount: 1, oldestPendingUpdatedAtMs: nowMs + 2,
+    });
+
+    // The health snapshot above observes the expired lease before recovery.
+    // Claiming it again below must create a fresh active lease.
     const afterExpiry = await repository.claimReconciliationCandidates({
       limit: 10, claimToken: firstToken, nowMs: nowMs + 60_005, leaseDurationMs: 60_000,
     });
     assert.equal(afterExpiry.length, 1);
     assert.equal(afterExpiry[0]?.id, candidate.id);
-    const healthAfterExpiry = await repository.getReconciliationHealth(nowMs + 60_005);
-    assert.deepEqual(healthAfterExpiry, {
-      sampledAtMs: nowMs + 60_005, pendingCount: 1, claimableCount: 1,
-      activeLeaseCount: 0, expiredLeaseCount: 1, oldestPendingUpdatedAtMs: nowMs + 2,
+    const healthAfterReclaim = await repository.getReconciliationHealth(nowMs + 60_006);
+    assert.deepEqual(healthAfterReclaim, {
+      sampledAtMs: nowMs + 60_006, pendingCount: 1, claimableCount: 0,
+      activeLeaseCount: 1, expiredLeaseCount: 0, oldestPendingUpdatedAtMs: nowMs + 2,
     });
   } finally {
     await pool.query("DELETE FROM reward_funding_idempotency WHERE quiz_id=$1", [quizId]);
