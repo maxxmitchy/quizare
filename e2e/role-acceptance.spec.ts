@@ -101,6 +101,10 @@ async function openDiscoveredChallenge(page: Page, title: string): Promise<void>
   // Their accessible button names differ, so locate the button that contains
   // the exact challenge heading instead of depending on presentation copy.
   const challengeHeading = page.getByRole('heading', { name: title, exact: true });
+  // Discovery results are loaded asynchronously after navigation/search. Wait
+  // for the exact challenge to enter the rendered page before deciding which
+  // presentation (featured section or standard card) contains it.
+  await expect(challengeHeading).toBeVisible({ timeout: 20_000 });
   const featuredSection = page.locator('section').filter({ has: challengeHeading })
     .filter({ has: page.getByRole('button', { name: 'View challenge', exact: true }) });
   if (await featuredSection.count()) {
@@ -669,7 +673,13 @@ test('creator and reviewer complete publishing while platform moderation remains
     // Browser-back exits this preview. Reopening creates a different session;
     // it must not inherit the first preview's answered question.
     await adminPreviewSession.page.goBack();
-    await expect(adminPreviewSession.page.getByRole('heading', { name: title })).toBeVisible();
+    // The arena intentionally guards browser-back with an explicit exit
+    // confirmation. Confirm the exit instead of treating the still-visible
+    // preview heading as proof that navigation has completed.
+    await expect(adminPreviewSession.page.getByRole('dialog', { name: 'Leave this challenge?' })).toBeVisible();
+    await adminPreviewSession.page.getByRole('button', { name: 'Leave challenge', exact: true }).click();
+    await expect(adminPreviewSession.page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await expect(adminPreviewSession.page.getByRole('dialog', { name: 'Leave this challenge?' })).toHaveCount(0);
     // Browser history can restore the details page from BFCache with its
     // pre-preview React snapshot. Reload the returned details route so the
     // trusted admin profile and challenge actions are rehydrated before the
