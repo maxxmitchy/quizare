@@ -209,25 +209,37 @@ FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
 QUIZARE_TEST_DATABASE_URL=postgresql://quizare_test:quizare_test@127.0.0.1:54329/quizare_test
 ```
 
-Seed a deterministic matching fixture into the Firestore emulator and local PostgreSQL:
+Seed a deterministic fixture into the Firestore emulator and local PostgreSQL. The seeder supports a clean baseline plus six deliberate discrepancy scenarios:
 
 ```bash
+# Matching two-registration snapshot: expected exit 0.
 npm run seed:reconciliation-fixtures -- --scenario=clean
 npm run reconcile:registrations
-```
 
-The clean scenario should report two matching registrations and zero discrepancies. To exercise the discrepancy path, replace only these fixture IDs with a deliberate PostgreSQL payment-status and registration-counter mismatch:
-
-```bash
+# Deliberate discrepancy scenarios: reconciler reports findings with exit 2.
 npm run seed:reconciliation-fixtures -- --scenario=drift --replace
 npm run reconcile:registrations
-```
 
-The drift scenario is expected to report a payment-status conflict and counter discrepancy (exit code 2 is the reconciler's expected discrepancy result). Remove only the exact fixture documents and rows with:
+npm run seed:reconciliation-fixtures -- --scenario=missing-in-postgres --replace
+npm run reconcile:registrations
 
-```bash
+npm run seed:reconciliation-fixtures -- --scenario=missing-in-firestore --replace
+npm run reconcile:registrations
+
+npm run seed:reconciliation-fixtures -- --scenario=duplicate-firestore --replace
+npm run reconcile:registrations
+
+npm run seed:reconciliation-fixtures -- --scenario=transaction --replace
+npm run reconcile:registrations
+
+npm run seed:reconciliation-fixtures -- --scenario=timestamp --replace
+npm run reconcile:registrations
+
+# Remove only this fixture's exact Firestore documents and PostgreSQL rows.
 npm run seed:reconciliation-fixtures -- --cleanup
 ```
+
+The scenario expectations are, respectively: payment-state plus counter drift; a registration present only in Firestore; a registration present only in PostgreSQL; duplicate Firestore quiz/user registration pairs; transaction-reference mismatch; and timestamp mismatch beyond the default tolerance. Each scenario uses the same stable fixture IDs, and `--replace` first removes only those exact fixture IDs. The duplicate Firestore document has its own stable cleanup ID. The clean scenario is the only scenario expected to exit 0; every discrepancy scenario is expected to exit 2. Unexpected setup/runtime failures exit 1.
 
 The fixture IDs are stable and namespaced with `quizare_local_reconcile_fixture_v1`. The seeder refuses to overwrite existing fixture IDs unless `--replace` is explicit; cleanup targets only those exact quiz and registration IDs and never truncates tables or scans/deletes unrelated records. It requires `QUIZARE_E2E=true`, `FIREBASE_PROJECT_ID=demo-quizare`, both emulator hosts on loopback, and `QUIZARE_TEST_DATABASE_URL` pointing specifically to loopback database `quizare_test`. It deliberately does not fall back to `DATABASE_URL`.
 
