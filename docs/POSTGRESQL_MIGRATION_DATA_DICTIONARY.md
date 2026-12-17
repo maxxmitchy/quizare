@@ -71,7 +71,7 @@ The following collection names were found in the inspected learning, practice, r
 | `master_question_fingerprint_meta` | Not yet catalogued | — | — | Duplicate-registry backfill completion metadata. Master question store; singleton registry document. |
 | `reward_funding` | Not yet catalogued | — | — | Reward challenge funding lifecycle records. Reward funding route; idempotency and financial invariants. |
 | `reward_funding_idempotency` | Not yet catalogued | — | — | Funding request idempotency markers. Reward funding route. |
-| `reward_disputes` | Not yet catalogued | — | — | Reward challenge disputes and review state. Reward governance route. |
+| `reward_disputes` | `result_disputes` / `result_dispute_decisions` | Migration 0007 and PostgresResultDisputeRepository | Shared dispute records and decisions; type discriminator covers RESULT, FAIRPLAY, REWARD_WINNER, PAYOUT, REFUND and CAMPAIGN. |
 | `reward_payouts` | Not yet catalogued | — | — | Reward payout lifecycle. Reward governance/payout routes; distinct from legacy payouts path. |
 | `reward_refunds` | Not yet catalogued | — | — | Reward refund lifecycle. Reward governance/refund routes. |
 | `reward_challenge_claims` | Not yet catalogued | — | — | Winner claim, qualification and promotion state. Attempt/result/reward routes; transactional invariants. |

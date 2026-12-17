@@ -125,7 +125,7 @@ export class PostgresRewardFundingRepository implements RewardFundingRepository 
       const idempotencyResult = await connection.query<FundingAttemptRow & {
         idempotency_user_id: string; idempotency_quiz_id: string;
       }>(
-        `SELECT a.${"id"}, a.quiz_id, a.creator_id, a.provider, a.merchant_reference,
+        `SELECT a.id, a.quiz_id, a.creator_id, a.provider, a.merchant_reference,
           a.provider_reference, a.idempotency_key, a.amount_minor, a.currency, a.status,
           a.checkout_url, a.created_at_ms, a.updated_at_ms, a.verified_at_ms,
           i.user_id AS idempotency_user_id, i.quiz_id AS idempotency_quiz_id
