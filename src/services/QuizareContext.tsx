@@ -143,8 +143,17 @@ export const QuizareProvider: React.FC<{ children: React.ReactNode }> = ({ child
         window.dispatchEvent(new CustomEvent('quizare:attempt-exit-requested', {
           detail: {
             confirm: () => {
-              allowArenaExitRef.current = true;
-              window.history.back();
+              // The browser may have returned to an unrelated workspace entry
+              // when the arena was opened from a restored/BFCache page. Resolve
+              // the confirmed exit to the challenge details route explicitly.
+              allowArenaExitRef.current = false;
+              window.history.replaceState(
+                { quizare: true },
+                '',
+                buildRoute('quiz-details', selectedQuizId),
+              );
+              setActiveView('quiz-details');
+              setSelectedQuizId(selectedQuizId);
             },
           },
         }));
