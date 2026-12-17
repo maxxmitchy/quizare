@@ -149,6 +149,15 @@ export class PostgresRewardFundingRepository implements RewardFundingRepository 
       if (funding?.status === "RECONCILIATION_REQUIRED") {
         throw fail("The previous provider request has an unknown outcome and must be reconciled before another checkout.", "FUNDING_RECONCILIATION_REQUIRED");
       }
+      if (funding && funding.status === "PENDING" && funding.current_attempt_id) {
+        const prior = await connection.query<{ status: string }>(
+          "SELECT status FROM reward_funding_attempts WHERE quiz_id=$1 AND id=$2 FOR UPDATE",
+          [attempt.quizId, funding.current_attempt_id],
+        );
+        if (prior.rows[0]?.status !== "FAILED") {
+          throw fail("The current funding attempt must be reconciled before another checkout can be reserved.", "FUNDING_ATTEMPT_NOT_TERMINAL");
+        }
+      }
       const active = await connection.query<{ id: string }>(
         "SELECT id FROM reward_funding_attempts WHERE quiz_id=$1 AND status IN ('CREATED','AWAITING_PAYMENT') LIMIT 1 FOR UPDATE",
         [attempt.quizId],
