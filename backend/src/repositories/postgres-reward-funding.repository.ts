@@ -90,6 +90,31 @@ function assertValidCommand(command: ReserveRewardCheckoutCommand): void {
 export class PostgresRewardFundingRepository implements RewardFundingRepository {
   constructor(private readonly pool: SqlPool) {}
 
+  /**
+   * Returns only the current unresolved attempt for each reward aggregate.
+   * This is a read-only candidate scan; verifyFunding re-locks and revalidates
+   * the aggregate before applying any provider result.
+   */
+  async listReconciliationCandidates(limit: number): Promise<RewardPaymentAttempt[]> {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw fail("The reconciliation batch size must be between 1 and 100.", "INVALID_RECONCILIATION_LIMIT", 400);
+    }
+    const result = await this.pool.query<FundingAttemptRow>(
+      `SELECT ${SELECT_ATTEMPT}
+       FROM reward_funding f
+       JOIN reward_funding_attempts a
+         ON a.quiz_id=f.quiz_id AND a.id=f.current_attempt_id
+       JOIN quizzes q ON q.id=f.quiz_id
+       WHERE f.status IN ('PENDING','RECONCILIATION_REQUIRED')
+         AND a.status IN ('AWAITING_PAYMENT','RECONCILIATION_REQUIRED')
+         AND q.challenge_type='REWARD'
+       ORDER BY a.updated_at_ms ASC, a.created_at_ms ASC
+       LIMIT $1`,
+      [limit],
+    );
+    return result.rows.map(toAttempt);
+  }
+
   async reserveCheckout(command: ReserveRewardCheckoutCommand): Promise<RewardCheckoutReservation> {
     assertValidCommand(command);
     const attempt = command.attempt;
