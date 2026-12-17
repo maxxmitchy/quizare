@@ -296,6 +296,11 @@ export const DashboardView: React.FC = () => {
               ))}
             </div>
           )}
+          {verifiedResultsCount > 0 && (
+            <button type="button" onClick={() => navigate('profile')} className="inline-flex min-h-10 items-center gap-1.5 text-xs font-semibold ui-brand-accent hover:underline">
+              View full participation history <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </section>
 

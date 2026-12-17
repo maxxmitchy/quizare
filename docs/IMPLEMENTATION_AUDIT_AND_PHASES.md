@@ -970,3 +970,10 @@ CI for `38f007a` is running. The eligible-member lazy-loading slice must pass th
 - Full CI run [50071740188](https://github.com/maxxmitchy/quizare/actions/runs/50071740188) completed: backend/frontend lint, unit and integration tests, Firestore rules and authorization tests, recovery drill, PostgreSQL migrations, all seven reconciliation emulator scenarios, and production builds passed. The responsive Playwright job recorded 37 passed, 14 skipped and 3 failed.
 - All three browser failures are the same creator/reviewer role-acceptance scenario across desktop, tablet and mobile. They time out after reload waiting for the admin-only `Preview as participant` button. This is the known admin-preview role-hydration issue already tracked above; it is not a new failure category. The assertion remains intact and is not being skipped or weakened.
 - Continue Phase 8 work without treating this known browser issue as a blocker. Keep Firestore as live production authority; PostgreSQL remains engineering/test-only.
+
+
+## Phase 8 — dashboard link to complete verified history (17 December 2026)
+
+- The Dashboard's verified-result summary is intentionally bounded and can show only the latest per-challenge leaderboard entries. Added an explicit **View full participation history** action whenever the account has verified results; it opens the Profile page, whose verified-history list is cursor-paginated and exposes older records through Load more.
+- This keeps the dashboard lightweight without making older verified attempts difficult to discover. The Profile route was already used by the Dashboard's My Profile action.
+- The preceding stable learning-catalogue dependency change is committed as `3f7ce13`. Quality Gate run [50075820198](https://github.com/maxxmitchy/quizare/actions/runs/50075820198) and Full CI run [50075820174](https://github.com/maxxmitchy/quizare/actions/runs/50075820174) were queued/in progress when this follow-up was prepared; validate the newest head before marking either slice accepted.
