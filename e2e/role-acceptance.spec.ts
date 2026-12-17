@@ -684,6 +684,13 @@ test('creator and reviewer complete publishing while platform moderation remains
     const rehydratedAdminNavigation = adminPreviewSession.page.getByRole('navigation', {
       name: (viewport.width ?? 1440) < 1280 ? 'Mobile navigation' : 'Workspace navigation',
     });
+    // A public details heading can render while Firebase Auth/profile hydration
+    // is still in flight. Confirm the restored session is authenticated before
+    // diagnosing the privileged navigation entry.
+    const rehydratedSignOut = (viewport.width ?? 1440) < 1280
+      ? rehydratedAdminNavigation.getByRole('button', { name: 'Sign out', exact: true })
+      : adminPreviewSession.page.getByRole('button', { name: 'Sign out', exact: true });
+    await expect(rehydratedSignOut).toBeVisible({ timeout: 30_000 });
     await expect(rehydratedAdminNavigation.getByRole('button', { name: 'Admin & governance', exact: true }))
       .toBeVisible({ timeout: 20_000 });
     const closeRehydratedAdminMenu = adminPreviewSession.page.getByRole('button', { name: 'Close navigation menu' });
