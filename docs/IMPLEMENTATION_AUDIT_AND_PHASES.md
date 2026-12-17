@@ -939,3 +939,4 @@ CI for `38f007a` is running. The eligible-member lazy-loading slice must pass th
 - The Profile screen retains its own paginated history flow; this change does not remove access to older verified results.
 - The existing role-hydration E2E wait and creator-only eligible-reviewer loading are also included on this branch. Quality Gate passed on `8d9f139`; Full CI is still running on that commit and will be superseded by this follow-up.
 
+- Added a transport test confirming the dashboard's verified-results loader requests exactly one `limit=50` page and preserves the server-provided total count/cursor; older history remains available through the Profile pagination flow.

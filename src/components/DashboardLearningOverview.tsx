@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useQuizare } from "../services/QuizareContext";
-import type { Quiz } from "../types/domain";
 import {
   fetchLatestLearningResume, fetchLearningCatalog, fetchLearningMistakes,
   fetchLearningPracticeSummary, fetchLearningTaxonomy,

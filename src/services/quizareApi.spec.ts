@@ -234,6 +234,47 @@ describe('quizareApi workspace pagination', () => {
   });
 });
 
+
+describe('quizareApi verified result summary pagination', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it('loads one bounded verified-results page and preserves the server total count', async () => {
+    const page = {
+      results: [{
+        attemptId: 'attempt-newest',
+        quizId: 'quiz-one',
+        finalized: true,
+        completionStatus: 'VERIFIED',
+        leaderboardEntry: {
+          rank: 2, userId: 'user-1', userName: 'Ada', handle: 'ada',
+          score: 80, correctCount: 8, totalQuestions: 10,
+          totalResponseMs: 12_000, completedAtMs: 9_000,
+          completionStatus: 'VERIFIED', prizeAllocationMinor: 0,
+        },
+      }],
+      nextCursor: 'next-page-cursor',
+      totalCount: 75,
+    };
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(page), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { fetchMyVerifiedResults } = await import('./quizareApi');
+    const result = await fetchMyVerifiedResults();
+
+    expect(result).toEqual(page);
+    expect(result.totalCount).toBe(75);
+    expect(result.nextCursor).toBe('next-page-cursor');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/v1/results/mine/verified?limit=50');
+  });
+});
+
 describe('quizareApi member category proposal pagination', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
