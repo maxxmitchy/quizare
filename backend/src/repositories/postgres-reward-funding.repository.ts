@@ -1,4 +1,4 @@
-import type { RewardPaymentAttempt, } from "../domain/reward-payment-attempts.js";
+import type { RewardPaymentAttempt } from "../domain/reward-payment-attempts.js";
 import { applyRewardFundingLookup } from "../domain/reward-payment-attempts.js";
 import type { SqlPool } from "./postgres-learning-progress.repository.js";
 import type {
