@@ -253,13 +253,13 @@ The initial repository-coverage note above predates the latest Phase 12 engineer
 
 ## Phase 12 source-to-relational coverage: high-risk routes — 17 December 2026
 
-The following mapping is derived from the current route source and migrations 0001–0010. “SQL present” means schema or adapter work exists in the repository; it does not imply that the live route uses PostgreSQL.
+The following mapping is derived from the current route source and migrations 0001–0011. “SQL present” means schema or adapter work exists in the repository; it does not imply that the live route uses PostgreSQL.
 
 | Route source | Firestore aggregates referenced | Relational schema / adapter evidence | Classification |
 |---|---|---|---|
 | attempts.ts | quiz_attempts, quiz_answers, quiz_results, quizzes, users, questions, answer_keys, quiz_registrations, fairplay_cases, reward_challenge_claims, candidates, audit_logs | Migrations 0004–0007 model attempts, answers, results, governance and result disputes; paired adapter covers answer submission only. | Partially paired; start/finalization/scoring/FairPlay/reward qualification remain Firestore-only. |
 | results.ts | transactions, quizzes, reward_challenge_claims, quiz_results, quiz_attempts, fairplay_cases, candidates, result_finalization_jobs, users, questions, quiz_answers, answer_keys, audit_logs, leaderboards/entries, prize_allocations | PostgreSQL publication/governance adapters and integration tests; migrations 0005–0007. | PostgreSQL engineering adapters exist; live orchestration remains Firestore-backed. |
-| reward-funding.ts | quizzes, users, reward_funding_idempotency, reward_funding, nested payment attempts | Migration 0010 and PostgresRewardFundingRepository cover reservation, idempotency, checkout completion and unknown-outcome lockout. | PostgreSQL-only engineering adapter; live route and provider verification remain Firestore-backed. |
+| reward-funding.ts | quizzes, users, reward_funding_idempotency, reward_funding, nested payment attempts | Migrations 0010–0011 and PostgresRewardFundingRepository cover reservation, idempotency, checkout completion, exact provider-result verification, atomic funding lifecycle transitions, bounded reconciliation scans and expiring worker claims. | PostgreSQL-only engineering adapter and verification service; live route/provider integration remain Firestore-backed. |
 | reward-payouts.ts | reward_payouts, reward_payout_private, quizzes, reward_challenge_claims, reward_funding, users, audit_logs | No matching payout/private-destination migration or PostgreSQL adapter. | Firestore-only. |
 | reward-refunds.ts | quizzes, reward_funding, reward_challenge_claims, reward_refunds, nested candidates, audit_logs | No matching refund migration or PostgreSQL adapter. | Firestore-only. |
 | reward-governance.ts | quizzes, reward_payouts, reward_refunds, reward_challenge_claims, reward_payout_private; reward_disputes via ResultDisputeService | Migration 0007 and PostgresResultDisputeRepository map the Firestore reward_disputes collection to SQL result_disputes; supported types include RESULT, FAIRPLAY, REWARD_WINNER, PAYOUT, REFUND and CAMPAIGN. | Dispute records are paired; payout/refund obligations and private destination workflows remain Firestore-backed. |
@@ -270,12 +270,13 @@ Important naming distinction: Firestore stores dispute records in reward_dispute
 
 ## Phase 12 reward-funding schema and repository coverage — 17 December 2026
 
-Migration 0010 adds the first reward-funding SQL slice:
+Migration 0010 adds the reward-funding SQL aggregates; migration 0011 adds durable reconciliation worker leases:
 
 - reward_funding: one current funding aggregate per quiz, with creator, provider, integer amount in NGN kobo, state and current attempt.
 - reward_funding_attempts: immutable identity and merchant reference per checkout attempt, status, hosted checkout URL and provider reference.
 - reward_funding_idempotency: unique SHA-256 idempotency-key hash scoped to the creator and quiz, linked to the reserved attempt.
+- Migration 0011 adds a claim token and expiry timestamp to unresolved attempts, plus a partial index for efficient lease expiry/ordering.
 
-PostgresRewardFundingRepository currently implements reservation, exact idempotent replay, hosted-checkout completion and unknown-outcome lockout under quiz-row serialization. It is intentionally not wired into reward-funding.ts. The provider verification lookup, atomic verified-funding transition into quiz lifecycle, and retry-after-provider-outcome behavior remain to be implemented and tested. No production payment activation is implied.
+PostgresRewardFundingRepository and RewardFundingVerificationService implement reservation, exact idempotent replay, hosted-checkout completion, unknown-outcome lockout, exact provider-result verification, atomic quiz funding-state transition and bounded reconciliation. Reconciliation claims are acquired with FOR UPDATE SKIP LOCKED, committed before provider I/O, and released after processing; five-minute leases expire after worker crashes. Provider I/O remains outside SQL transactions. These are PostgreSQL-only engineering components and are intentionally not wired into reward-funding.ts. No production payment activation is implied.
 
 The shared dispute mapping is also explicit: the Firestore reward_disputes collection is represented by SQL result_disputes / result_dispute_decisions in migration 0007. The type discriminator preserves RESULT, FAIRPLAY, REWARD_WINNER, PAYOUT, REFUND and CAMPAIGN dispute categories. This does not replace the separate financial ledgers for funding, payout, private destination and refund records.
