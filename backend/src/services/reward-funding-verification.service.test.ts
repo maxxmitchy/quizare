@@ -100,4 +100,60 @@ describe("RewardFundingVerificationService", () => {
     await assert.rejects(() => service.verify({ attempt, nowMs: attempt.createdAtMs + 10 }), /provider unavailable/);
     assert.deepEqual(calls, ["provider"]);
   });
+  it("reconciles a bounded candidate batch and defers provider failures without mutation", async () => {
+    const second: RewardPaymentAttempt = {
+      ...attempt, id: "attempt_87654321", merchantReference: "reward_fund_quiz_456",
+      status: "RECONCILIATION_REQUIRED",
+    };
+    const calls: string[] = [];
+    const provider: RewardFundingVerificationProvider = {
+      async verifyFundingOrder(reference) {
+        calls.push(reference);
+        if (reference === second.merchantReference) throw new Error("temporary provider outage");
+        return {
+          reference, processorReference: "TRNPAY-RECONCILED", status: "PAID",
+          amountMinor: attempt.amountMinor, currency: "NGN",
+        };
+      },
+    };
+    const repository = {
+      async listReconciliationCandidates(limit: number) {
+        assert.equal(limit, 10);
+        return [attempt, second];
+      },
+      async verifyFunding(command: VerifyRewardFundingCommand) {
+        calls.push("persist:" + command.attemptId);
+        return {
+          ...(command.attemptId === attempt.id ? attempt : second),
+          status: "VERIFIED" as const,
+        };
+      },
+    } as unknown as RewardFundingRepository;
+    const service = new RewardFundingVerificationService(repository, provider);
+    const summary = await service.reconcilePending({ nowMs: attempt.createdAtMs + 20, limit: 10 });
+
+    assert.deepEqual(calls, [attempt.merchantReference, "persist:" + attempt.id, second.merchantReference]);
+    assert.deepEqual(summary, {
+      scanned: 2, verified: 1, failed: 0, awaitingPayment: 0,
+      reconciliationRequired: 0, deferred: 1,
+    });
+  });
+
+  it("rejects invalid reconciliation batch limits before querying candidates", async () => {
+    let queried = false;
+    const repository = {
+      async listReconciliationCandidates() { queried = true; return []; },
+      async verifyFunding() { throw new Error("not used"); },
+    } as unknown as RewardFundingRepository;
+    const service = new RewardFundingVerificationService(repository, {
+      async verifyFundingOrder() { throw new Error("not used"); },
+    });
+    await assert.rejects(
+      () => service.reconcilePending({ nowMs: attempt.createdAtMs + 1, limit: 101 }),
+      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error
+        && error.code === "INVALID_RECONCILIATION_LIMIT"),
+    );
+    assert.equal(queried, false);
+  });
+
 });
