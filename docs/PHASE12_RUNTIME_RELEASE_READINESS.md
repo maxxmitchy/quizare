@@ -208,7 +208,8 @@ This is a dated progress update to the original seven-gate register above; it do
 ### Current CI evidence on main
 
 - Quality Gate [50075946242](https://github.com/maxxmitchy/quizare/actions/runs/50075946242) passed on `ea80ae5`. Its backend/frontend lint, type checks, unit/integration tests, Firestore rules and authorization checks, recovery drill, migrations, reconciliation emulator acceptance and production builds passed.
-- Full CI [50075946204](https://github.com/maxxmitchy/quizare/actions/runs/50075946204) is still running on the same commit. Its TypeScript, unit, security and build job passed. The responsive Playwright job is still executing; no full-CI pass is claimed yet. The known admin-preview role-hydration browser failures from the prior run remain tracked separately and are not being used to stop Phase 12 engineering.
+- Full CI [50075946204](https://github.com/maxxmitchy/quizare/actions/runs/50075946204) completed on `ea80ae5`: the TypeScript, unit, security and build job passed; Playwright recorded 37 passed, 14 skipped and 3 failed. All three failures are the same creator/reviewer role-acceptance scenario across desktop, tablet and mobile, timing out after reload while waiting for the admin-only `Preview as participant` button. This is the already-known role-hydration failure category, not a new failure area; assertions remain intact.
+- The next documentation/inventory commit `23acc89` triggered Quality Gate [50081130748](https://github.com/maxxmitchy/quizare/actions/runs/50081130748) and Full CI [50081130776](https://github.com/maxxmitchy/quizare/actions/runs/50081130776). Both were still in progress at the time of this update; these runs may be superseded by the next audit-only correction.
 
 ### Updated gate position
 
@@ -226,3 +227,8 @@ This is a dated progress update to the original seven-gate register above; it do
 ### Next Phase 12 engineering slice
 
 Continue the non-production migration-readiness work: reconcile every Firestore collection/path and backend read/write/transaction against the relational data dictionary and proposed table catalogue; mark each domain as (a) Firestore-only, (b) paired adapter with contract tests, (c) PostgreSQL-only engineering adapter, or (d) not yet modeled. Do not provision infrastructure, export production data, enable billing, deploy production rules/indexes, create backup schedules, activate payments or change Firestore authority. Runtime-console and production evidence gates remain operator-owned and must be recorded only after the actual checks are performed.
+
+
+### Inventory correction
+
+The route-to-collection map in `POSTGRESQL_MIGRATION_DATA_DICTIONARY.md` now reflects that the PostgreSQL result-publication and result-governance adapters are on `main`, not on an isolated feature branch. Both remain engineering-only adapters; the Firestore routes are still authoritative. The data dictionary also now records the full current adapter matrix and the nine migrations.
