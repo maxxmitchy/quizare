@@ -19,6 +19,15 @@ export type CompleteRewardCheckoutCommand = {
   nowMs: number;
 };
 
+
+export type VerifyRewardFundingCommand = {
+  quizId: string;
+  creatorId: string;
+  attemptId: string;
+  lookup: import("../domain/reward-payment-attempts.js").VerifiedFundingLookup;
+  nowMs: number;
+};
+
 export type MarkRewardCheckoutUnknownCommand = {
   quizId: string;
   creatorId: string;
