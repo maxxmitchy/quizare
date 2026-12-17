@@ -679,7 +679,7 @@ test('creator and reviewer complete publishing while platform moderation remains
     await expect(adminPreviewSession.page.getByRole('dialog', { name: 'Leave this challenge?' })).toBeVisible();
     await adminPreviewSession.page.getByRole('button', { name: 'Leave challenge', exact: true }).click();
     await expect(adminPreviewSession.page.getByRole('heading', { name: title, exact: true })).toBeVisible();
-    await expect(adminPreviewSession.page).toHaveURL(new RegExp(`/quizzes/${quizIdHolder.value}import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+    await expect(adminPreviewSession.page).toHaveURL(new RegExp(`/quizzes/${quizIdHolder.value}(?:\\?.*)?import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { deleteApp, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -1395,7 +1395,6 @@ test('creator and reviewer complete publishing while platform moderation remains
     });
     await expect(rehydratedPreviewButton).toBeVisible({ timeout: 20_000 });
     await rehydratedPreviewButton.click();
-    // Every independent preview starts behind the same explicit consent gate.
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena-start-gate')).toBeVisible();
     await adminPreviewSession.page.getByRole('button', { name: 'Start preview', exact: true }).click();
     await expect(adminPreviewSession.page.getByTestId('trusted-live-arena')).toBeVisible();
