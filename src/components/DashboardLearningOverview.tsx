@@ -15,6 +15,11 @@ export const DashboardLearningOverview: React.FC<Props> = ({ registeredChallenge
   const { currentUser, navigate } = useQuizare();
   const courseIds = useMemo(() => [...new Set(registeredChallenges.flatMap((quiz) => quiz.learningCourseIds ?? []))].slice(0, 50), [registeredChallenges]);
   const lessonIds = useMemo(() => [...new Set(registeredChallenges.flatMap((quiz) => quiz.learningLessonIds ?? []))].slice(0, 100), [registeredChallenges]);
+  // The registrations array can be recreated during refreshes even when its
+  // linked learning IDs are unchanged. Depend on the stable ID values rather
+  // than array identity so catalogue reads only run for a real ID change.
+  const courseIdsKey = JSON.stringify(courseIds);
+  const lessonIdsKey = JSON.stringify(lessonIds);
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
   const [taxonomy, setTaxonomy] = useState<LearningTaxonomyNode[]>([]);
   const [resumeLesson, setResumeLesson] = useState<LearningLesson | null>(null);
@@ -47,7 +52,7 @@ export const DashboardLearningOverview: React.FC<Props> = ({ registeredChallenge
       })
       .finally(() => { if (active) setCatalogLoading(false); });
     return () => { active = false; };
-  }, [currentUser?.uid, courseIds, lessonIds]);
+  }, [currentUser?.uid, courseIdsKey, lessonIdsKey]);
 
   // Member activity and taxonomy do not depend on registered challenge links;
   // load them once per signed-in member instead of repeating them on every

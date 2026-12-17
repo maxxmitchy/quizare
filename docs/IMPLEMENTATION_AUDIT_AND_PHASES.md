@@ -960,3 +960,13 @@ CI for `38f007a` is running. The eligible-member lazy-loading slice must pass th
 - Registration history refreshes can therefore no longer trigger four unrelated learning API requests. The loading indicator still covers both independent requests, and the catalogue has its own recoverable error state.
 - The creator reviewer directory is now requested only when the creator enters the People step (wizard step 5 or later), with explicit loading/error feedback and a retry action. Pipeline and question-store visits do not trigger it.
 - Quality Gate passed on `fcd17ea`; full CI for that commit is pending and will be superseded by this follow-up.
+
+
+## Phase 8 — stable learning catalogue dependencies and CI follow-up (17 December 2026)
+
+**Status:** IMPLEMENTED on `main`; Quality Gate passed; Full CI has the previously observed admin-preview browser failure.
+
+- Dashboard registration refreshes can recreate the `registeredChallenges` array even when the linked course and lesson IDs are unchanged. The learning catalogue effect now depends on serialized ID values rather than the derived arrays' object identities, avoiding unnecessary catalogue reads when only registration object identity changes. Real course/lesson ID changes still trigger a refresh.
+- Full CI run [50071740188](https://github.com/maxxmitchy/quizare/actions/runs/50071740188) completed: backend/frontend lint, unit and integration tests, Firestore rules and authorization tests, recovery drill, PostgreSQL migrations, all seven reconciliation emulator scenarios, and production builds passed. The responsive Playwright job recorded 37 passed, 14 skipped and 3 failed.
+- All three browser failures are the same creator/reviewer role-acceptance scenario across desktop, tablet and mobile. They time out after reload waiting for the admin-only `Preview as participant` button. This is the known admin-preview role-hydration issue already tracked above; it is not a new failure category. The assertion remains intact and is not being skipped or weakened.
+- Continue Phase 8 work without treating this known browser issue as a blocker. Keep Firestore as live production authority; PostgreSQL remains engineering/test-only.
