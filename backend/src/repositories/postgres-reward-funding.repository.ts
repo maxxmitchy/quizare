@@ -369,6 +369,12 @@ export class PostgresRewardFundingRepository implements RewardFundingRepository 
       const expectedReward = rewardSnapshot(quiz.reward_challenge);
       const expectedAmount = Number(expectedReward.amountMinor);
       const expectedCurrency = String(expectedReward.currency ?? "").toUpperCase();
+      if (!["AWAITING_PAYMENT", "RECONCILIATION_REQUIRED"].includes(current.status)) {
+        throw fail("Only a pending or reconciliation-required checkout can be verified.", "PAYMENT_ATTEMPT_NOT_VERIFIABLE");
+      }
+      if (!["PENDING", "RECONCILIATION_REQUIRED"].includes(funding.status)) {
+        throw fail("The reward funding ledger is not in a verifiable state.", "REWARD_FUNDING_NOT_VERIFIABLE");
+      }
       const identityMatches = Number(funding.amount_minor) === current.amountMinor
         && Number(funding.amount_minor) === expectedAmount
         && String(funding.currency).trim().toUpperCase() === current.currency
