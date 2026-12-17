@@ -224,3 +224,114 @@ test("PostgreSQL reward funding sends provider identity mismatches to reconcilia
     await pool.end();
   }
 });
+
+test("PostgreSQL reward funding verifies exact provider identity atomically and is idempotent", { skip: !databaseUrl }, async () => {
+  const pool = new Pool({ connectionString: databaseUrl, max: 8 });
+  const suffix = randomUUID().replace(/-/g, "");
+  const quizId = `reward-verify-${suffix}`;
+  const creatorId = `reward-creator-${suffix}`;
+  const nowMs = 1_800_000_000_000;
+  const repository = new PostgresRewardFundingRepository(pool as unknown as SqlPool);
+  const created = attempt({ quizId, creatorId, idempotencyKey: "verify-key-123456", nowMs });
+  try {
+    await pool.query(
+      `INSERT INTO quizzes (id,status,challenge_type,creator_id,reward_challenge,title)
+       VALUES ($1,'APPROVED','REWARD',$2,$3::jsonb,'Verified funding integration')`,
+      [quizId, creatorId, JSON.stringify({ status: "AWAITING_FUNDING", fundingStatus: "PENDING", amountMinor: 500_000, currency: "NGN" })],
+    );
+    await repository.reserveCheckout({
+      attempt: created,
+      idempotencyKeyHash: createHash("sha256").update(`${creatorId}:${quizId}:verify-key-123456`).digest("hex"),
+    });
+    await repository.completeCheckout({
+      quizId, creatorId, attemptId: created.id,
+      checkoutUrl: "https://checkout.example.test/session/verify",
+      providerReference: "provider-order-verify-123",
+      nowMs: nowMs + 1,
+    });
+    const lookup = {
+      merchantReference: created.merchantReference,
+      providerReference: "provider-transaction-verify-123",
+      status: "PAID" as const, amountMinor: 500_000, currency: "NGN",
+    };
+    const verified = await repository.verifyFunding({ quizId, creatorId, attemptId: created.id, lookup, nowMs: nowMs + 2 });
+    assert.equal(verified.status, "VERIFIED");
+    assert.equal(verified.verifiedAtMs, nowMs + 2);
+    const duplicate = await repository.verifyFunding({ quizId, creatorId, attemptId: created.id, lookup, nowMs: nowMs + 3 });
+    assert.equal(duplicate.status, "VERIFIED");
+    assert.equal(duplicate.verifiedAtMs, nowMs + 2);
+    const state = await pool.query(
+      "SELECT q.status AS quiz_status,q.reward_challenge->>'fundingStatus' AS funding_status,f.status AS ledger_status,a.status AS attempt_status FROM quizzes q JOIN reward_funding f ON f.quiz_id=q.id JOIN reward_funding_attempts a ON a.id=f.current_attempt_id WHERE q.id=$1",
+      [quizId],
+    );
+    assert.deepEqual(state.rows[0], {
+      quiz_status: "PUBLISHED", funding_status: "VERIFIED",
+      ledger_status: "VERIFIED", attempt_status: "VERIFIED",
+    });
+  } finally {
+    await pool.query("DELETE FROM reward_funding_idempotency WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM reward_funding WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM reward_funding_attempts WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM quizzes WHERE id=$1", [quizId]);
+    await pool.end();
+  }
+});
+
+test("PostgreSQL reward funding quarantines merchant-reference and amount mismatches", { skip: !databaseUrl }, async () => {
+  const pool = new Pool({ connectionString: databaseUrl, max: 8 });
+  const suffix = randomUUID().replace(/-/g, "");
+  const quizId = `reward-mismatch-${suffix}`;
+  const creatorId = `reward-creator-${suffix}`;
+  const nowMs = 1_800_000_000_000;
+  const repository = new PostgresRewardFundingRepository(pool as unknown as SqlPool);
+  const created = attempt({ quizId, creatorId, idempotencyKey: "mismatch-key-123456", nowMs });
+  try {
+    await pool.query(
+      `INSERT INTO quizzes (id,status,challenge_type,creator_id,reward_challenge,title)
+       VALUES ($1,'APPROVED','REWARD',$2,$3::jsonb,'Mismatched funding integration')`,
+      [quizId, creatorId, JSON.stringify({ status: "AWAITING_FUNDING", fundingStatus: "PENDING", amountMinor: 500_000, currency: "NGN" })],
+    );
+    await repository.reserveCheckout({
+      attempt: created,
+      idempotencyKeyHash: createHash("sha256").update(`${creatorId}:${quizId}:mismatch-key-123456`).digest("hex"),
+    });
+    await repository.completeCheckout({
+      quizId, creatorId, attemptId: created.id,
+      checkoutUrl: "https://checkout.example.test/session/mismatch",
+      providerReference: "provider-order-mismatch-123",
+      nowMs: nowMs + 1,
+    });
+    const mismatch = await repository.verifyFunding({
+      quizId, creatorId, attemptId: created.id, nowMs: nowMs + 2,
+      lookup: {
+        merchantReference: "different-merchant-reference",
+        providerReference: "provider-transaction-mismatch-123",
+        status: "PAID", amountMinor: 499_999, currency: "NGN",
+      },
+    });
+    assert.equal(mismatch.status, "RECONCILIATION_REQUIRED");
+    const state = await pool.query(
+      "SELECT q.reward_challenge->>'fundingStatus' AS funding_status,f.status AS ledger_status,a.status AS attempt_status FROM quizzes q JOIN reward_funding f ON f.quiz_id=q.id JOIN reward_funding_attempts a ON a.id=f.current_attempt_id WHERE q.id=$1",
+      [quizId],
+    );
+    assert.deepEqual(state.rows[0], {
+      funding_status: "RECONCILIATION_REQUIRED",
+      ledger_status: "RECONCILIATION_REQUIRED",
+      attempt_status: "RECONCILIATION_REQUIRED",
+    });
+    await assert.rejects(
+      () => repository.reserveCheckout({
+        attempt: attempt({ quizId, creatorId, idempotencyKey: "blocked-key-123456", nowMs: nowMs + 3 }),
+        idempotencyKeyHash: createHash("sha256").update(`${creatorId}:${quizId}:blocked-key-123456`).digest("hex"),
+      }),
+      (error: unknown) => Boolean(error && typeof error === "object" && "code" in error
+        && error.code === "FUNDING_RECONCILIATION_REQUIRED"),
+    );
+  } finally {
+    await pool.query("DELETE FROM reward_funding_idempotency WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM reward_funding WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM reward_funding_attempts WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM quizzes WHERE id=$1", [quizId]);
+    await pool.end();
+  }
+});
