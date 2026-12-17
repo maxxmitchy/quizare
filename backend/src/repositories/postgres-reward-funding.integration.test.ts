@@ -345,3 +345,75 @@ test("PostgreSQL reconciliation scan returns only current unresolved reward atte
     await pool.end();
   }
 });
+
+
+test("PostgreSQL reconciliation claims prevent concurrent workers from taking the same attempt", { skip: !databaseUrl }, async () => {
+  const pool = new Pool({ connectionString: databaseUrl, max: 8 });
+  const suffix = randomUUID().replace(/-/g, "");
+  const quizId = `reward-claim-${suffix}`;
+  const creatorId = `reward-creator-${suffix}`;
+  const nowMs = 1_800_000_000_000;
+  const repository = new PostgresRewardFundingRepository(pool as unknown as SqlPool);
+  const candidate = attempt({ quizId, creatorId, idempotencyKey: "claim-candidate-123", nowMs });
+  const firstToken = randomUUID();
+  const secondToken = randomUUID();
+  try {
+    await pool.query(
+      `INSERT INTO quizzes (id,status,challenge_type,creator_id,reward_challenge,title)
+       VALUES ($1,'APPROVED','REWARD',$2,$3::jsonb,'Reconciliation lease integration')`,
+      [quizId, creatorId, JSON.stringify({
+        status: "AWAITING_FUNDING", fundingStatus: "PENDING",
+        amountMinor: 500_000, currency: "NGN",
+      })],
+    );
+    await repository.reserveCheckout({
+      attempt: candidate,
+      idempotencyKeyHash: createHash("sha256").update(`${creatorId}:${quizId}:claim-candidate-123`).digest("hex"),
+    });
+    await repository.completeCheckout({
+      quizId, creatorId, attemptId: candidate.id,
+      checkoutUrl: "https://checkout.example.test/session/claim-candidate",
+      providerReference: "provider-order-claim-candidate",
+      nowMs: nowMs + 1,
+    });
+    await repository.markCheckoutOutcomeUnknown({ quizId, creatorId, attemptId: candidate.id, nowMs: nowMs + 2 });
+
+    const [first, second] = await Promise.all([
+      repository.claimReconciliationCandidates({
+        limit: 10, claimToken: firstToken, nowMs: nowMs + 3, leaseDurationMs: 60_000,
+      }),
+      repository.claimReconciliationCandidates({
+        limit: 10, claimToken: secondToken, nowMs: nowMs + 3, leaseDurationMs: 60_000,
+      }),
+    ]);
+    assert.equal(first.length + second.length, 1);
+    assert.equal([...first, ...second][0]?.id, candidate.id);
+
+    const winner = first.length ? firstToken : secondToken;
+    const loser = first.length ? secondToken : firstToken;
+    await repository.releaseReconciliationClaim(candidate.id, loser);
+    const stillClaimed = await repository.claimReconciliationCandidates({
+      limit: 10, claimToken: loser, nowMs: nowMs + 4, leaseDurationMs: 60_000,
+    });
+    assert.equal(stillClaimed.length, 0);
+
+    await repository.releaseReconciliationClaim(candidate.id, winner);
+    const afterRelease = await repository.claimReconciliationCandidates({
+      limit: 10, claimToken: loser, nowMs: nowMs + 5, leaseDurationMs: 60_000,
+    });
+    assert.equal(afterRelease.length, 1);
+    assert.equal(afterRelease[0]?.id, candidate.id);
+
+    const afterExpiry = await repository.claimReconciliationCandidates({
+      limit: 10, claimToken: firstToken, nowMs: nowMs + 60_005, leaseDurationMs: 60_000,
+    });
+    assert.equal(afterExpiry.length, 1);
+    assert.equal(afterExpiry[0]?.id, candidate.id);
+  } finally {
+    await pool.query("DELETE FROM reward_funding_idempotency WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM reward_funding WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM reward_funding_attempts WHERE quiz_id=$1", [quizId]);
+    await pool.query("DELETE FROM quizzes WHERE id=$1", [quizId]);
+    await pool.end();
+  }
+});
