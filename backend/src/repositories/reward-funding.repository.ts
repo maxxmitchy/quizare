@@ -1,0 +1,37 @@
+import type { RewardPaymentAttempt } from "../domain/reward-payment-attempts.js";
+
+export type RewardCheckoutReservation = {
+  attempt: RewardPaymentAttempt;
+  reused: boolean;
+};
+
+export type ReserveRewardCheckoutCommand = {
+  attempt: RewardPaymentAttempt;
+  idempotencyKeyHash: string;
+};
+
+export type CompleteRewardCheckoutCommand = {
+  quizId: string;
+  creatorId: string;
+  attemptId: string;
+  checkoutUrl: string;
+  providerReference: string | null;
+  nowMs: number;
+};
+
+export type MarkRewardCheckoutUnknownCommand = {
+  quizId: string;
+  creatorId: string;
+  attemptId: string;
+  nowMs: number;
+};
+
+/**
+ * Transactional persistence boundary for sandbox reward-funding checkout attempts.
+ * Provider network calls must happen outside repository transactions.
+ */
+export interface RewardFundingRepository {
+  reserveCheckout(command: ReserveRewardCheckoutCommand): Promise<RewardCheckoutReservation>;
+  completeCheckout(command: CompleteRewardCheckoutCommand): Promise<RewardPaymentAttempt>;
+  markCheckoutOutcomeUnknown(command: MarkRewardCheckoutUnknownCommand): Promise<RewardPaymentAttempt>;
+}
