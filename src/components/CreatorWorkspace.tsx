@@ -105,18 +105,25 @@ export const CreatorWorkspace: React.FC = () => {
       showToast(error instanceof Error ? error.message : 'Your creator workspace could not be loaded. Please refresh.', 'error');
     });
   }, [authReady, currentUser?.uid, refreshMyQuizWorkspace, showToast]);
-  // Reviewer choices are needed only in the creator workflow. Avoid loading
-  // the entire eligible-member directory for every authenticated visitor.
+  // Reviewer choices are needed only in the People step of the new-challenge
+  // wizard. Pipeline and question-store visits do not need this directory.
   const eligibleMembersRefreshForUid = useRef<string | null>(null);
+  const [eligibleReviewersLoading, setEligibleReviewersLoading] = useState(false);
+  const [eligibleReviewersError, setEligibleReviewersError] = useState('');
+  const [eligibleReviewerReload, setEligibleReviewerReload] = useState(0);
   useEffect(() => {
     const uid = currentUser?.uid;
-    if (!authReady || !uid || eligibleMembersRefreshForUid.current === uid) return;
+    if (!authReady || !uid || tab !== 'wizard' || wizardStep < 5
+      || eligibleMembersRefreshForUid.current === uid) return;
     eligibleMembersRefreshForUid.current = uid;
+    setEligibleReviewersLoading(true);
+    setEligibleReviewersError('');
     void refreshEligibleMembers().catch((error: unknown) => {
       if (eligibleMembersRefreshForUid.current === uid) eligibleMembersRefreshForUid.current = null;
-      showToast(error instanceof Error ? error.message : 'Eligible reviewers could not be loaded. Please refresh.', 'error');
-    });
-  }, [authReady, currentUser?.uid, refreshEligibleMembers, showToast]);
+      setEligibleReviewersError(error instanceof Error ? error.message : 'Eligible reviewers could not be loaded.');
+      console.warn('Eligible reviewers could not be loaded:', error);
+    }).finally(() => setEligibleReviewersLoading(false));
+  }, [authReady, currentUser?.uid, tab, wizardStep, refreshEligibleMembers, eligibleReviewerReload]);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -1277,7 +1284,7 @@ export const CreatorWorkspace: React.FC = () => {
               {wizardStep === 5 && <>
                 <StepHeading eyebrow="05 / Independent review" title="Choose an independent reviewer." description="One independent reviewer checks question accuracy, clarity, sources and fairness before registration opens." />
                 <div className="grid max-w-xl gap-4">
-                  <label className={labelClass}><span className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]" /> Independent reviewer</span><select className={inputClass} value={reviewerId} onChange={(event) => setReviewerId(event.target.value)}><option value="">Select an independent reviewer</option>{eligibleReviewers.map((user) => <option key={user.uid} value={user.uid}>{user.displayName} (@{user.handle})</option>)}</select><span className="mt-1 block text-[11px] font-normal text-neutral-400">Reviews question accuracy, clarity, and source references.</span></label>
+                  <label className={labelClass}><span className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]" /> Independent reviewer</span><select className={inputClass} value={reviewerId} onChange={(event) => setReviewerId(event.target.value)}><option value="">{eligibleReviewersLoading ? 'Loading eligible reviewers…' : eligibleReviewers.length ? 'Select an independent reviewer' : 'No eligible reviewers found'}</option>{eligibleReviewers.map((user) => <option key={user.uid} value={user.uid}>{user.displayName} (@{user.handle})</option>)}</select><span className="mt-1 block text-[11px] font-normal text-neutral-400">Reviews question accuracy, clarity, and source references.</span>{eligibleReviewersError && <span role="alert" className="mt-1 block text-[11px] text-amber-700 dark:text-amber-300">{eligibleReviewersError} <button type="button" className="font-semibold underline" onClick={() => setEligibleReviewerReload((value) => value + 1)}>Retry</button></span>}</label>
                 </div>
                 <div className="mt-6 rounded-xl border border-[var(--quizare-success-soft)] bg-[var(--quizare-success-surface)] p-4 dark:border-[var(--quizare-success-strong)]/30 dark:bg-[var(--quizare-success-strong)]/10"><div className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--quizare-success-strong)] dark:text-[var(--quizare-success-text)]" /><div><p className="text-xs font-semibold text-[var(--quizare-success-strong)] dark:text-[var(--quizare-success-text)]">Independent approval is required</p><p className="mt-1 text-xs leading-relaxed text-[var(--quizare-success-muted)] dark:text-neutral-400">Your challenge is submitted to its appointed independent reviewer. Approval opens registration for standard challenges; Reward Challenges also require verified funding.</p></div></div></div>
                 <StepFooter nextLabel="Review challenge" />
