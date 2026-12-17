@@ -1,8 +1,10 @@
-import type { RewardPaymentAttempt } from "../domain/reward-payment-attempts.js";
+import type { RewardPaymentAttempt, VerifiedFundingLookup } from "../domain/reward-payment-attempts.js";
+import { applyRewardFundingLookup } from "../domain/reward-payment-attempts.js";
 import type { SqlPool } from "./postgres-learning-progress.repository.js";
 import type {
   CompleteRewardCheckoutCommand,
   MarkRewardCheckoutUnknownCommand,
+  VerifyRewardFundingCommand,
   ReserveRewardCheckoutCommand,
   RewardCheckoutReservation,
   RewardFundingRepository,
@@ -294,4 +296,180 @@ export class PostgresRewardFundingRepository implements RewardFundingRepository 
       connection.release();
     }
   }
+
+  /**
+   * Applies a provider lookup to the current SQL funding attempt and quiz aggregate.
+   * The provider call itself is deliberately performed by the caller before this
+   * transaction. A stale attempt can never mutate the current funding pointer.
+   */
+  async verifyFunding(command: VerifyRewardFundingCommand): Promise<RewardPaymentAttempt> {
+    const lookup = command.lookup;
+    if (!Number.isSafeInteger(command.nowMs) || command.nowMs < 1
+      || !command.quizId || !command.creatorId || !command.attemptId
+      || typeof lookup.merchantReference !== "string"
+      || !["PAID", "FAILED", "INITIATED", "UNKNOWN"].includes(lookup.status)) {
+      throw fail("The reward funding verification request is invalid.", "INVALID_FUNDING_VERIFICATION", 400);
+    }
+
+    const connection = await this.pool.connect();
+    try {
+      await connection.query("BEGIN");
+      const quizResult = await connection.query<QuizFundingRow>(
+        "SELECT id,status,creator_id,challenge_type,reward_challenge FROM quizzes WHERE id=$1 FOR UPDATE",
+        [command.quizId],
+      );
+      const quiz = quizResult.rows[0];
+      if (!quiz || quiz.creator_id !== command.creatorId || quiz.challenge_type !== "REWARD") {
+        throw fail("The Reward Challenge is unavailable.", "REWARD_NOT_FOUND", 404);
+      }
+
+      const fundingResult = await connection.query<{
+        status: string;
+        current_attempt_id: string | null;
+        amount_minor: number | string;
+        currency: string;
+        provider: string;
+        provider_reference: string | null;
+      }>(
+        "SELECT status,current_attempt_id,amount_minor,currency,provider,provider_reference FROM reward_funding WHERE quiz_id=$1 FOR UPDATE",
+        [command.quizId],
+      );
+      const funding = fundingResult.rows[0];
+      const attemptResult = await connection.query<FundingAttemptRow>(
+        `SELECT ${SELECT_ATTEMPT} FROM reward_funding_attempts WHERE quiz_id=$1 AND id=$2 FOR UPDATE`,
+        [command.quizId, command.attemptId],
+      );
+      const row = attemptResult.rows[0];
+      if (!funding || !row || row.creator_id !== command.creatorId) {
+        throw fail("The reward checkout attempt could not be confirmed.", "REWARD_CHECKOUT_ATTEMPT_CHANGED");
+      }
+
+      const current = toAttempt(row);
+      // A delayed response for an older attempt is returned for audit visibility,
+      // but must never mutate funding or quiz state after a replacement checkout.
+      if (funding.current_attempt_id !== command.attemptId) {
+        await connection.query("COMMIT");
+        return current;
+      }
+
+      if (current.status === "VERIFIED" || current.status === "FAILED") {
+        await connection.query("COMMIT");
+        return current;
+      }
+
+      const expectedReward = rewardSnapshot(quiz.reward_challenge);
+      const expectedAmount = Number(expectedReward.amountMinor);
+      const expectedCurrency = String(expectedReward.currency ?? "").toUpperCase();
+      if (Number(funding.amount_minor) !== current.amountMinor
+        || Number(funding.amount_minor) !== expectedAmount
+        || String(funding.currency).trim().toUpperCase() !== current.currency
+        || expectedCurrency !== current.currency
+        || lookup.merchantReference !== current.merchantReference
+        || lookup.amountMinor !== current.amountMinor
+        || lookup.currency?.trim().toUpperCase() !== current.currency
+        || !lookup.providerReference) {
+        const uncertain = applyRewardFundingLookup(current, lookup, command.nowMs);
+        if (!uncertain.ok) throw fail(uncertain.message, uncertain.code);
+        const mismatch = {
+          ...uncertain.value,
+          status: "RECONCILIATION_REQUIRED" as const,
+          updatedAtMs: command.nowMs,
+        };
+        await connection.query(
+          `UPDATE reward_funding_attempts SET status=$3,updated_at_ms=$4
+           WHERE quiz_id=$1 AND id=$2`,
+          [command.quizId, command.attemptId, mismatch.status, command.nowMs],
+        );
+        await connection.query(
+          "UPDATE reward_funding SET status='RECONCILIATION_REQUIRED',updated_at=now() WHERE quiz_id=$1",
+          [command.quizId],
+        );
+        await connection.query(
+          "UPDATE quizzes SET reward_challenge=jsonb_set(reward_challenge,'{fundingStatus}','\"RECONCILIATION_REQUIRED\"'::jsonb),updated_at=now() WHERE id=$1",
+          [command.quizId],
+        );
+        await connection.query("COMMIT");
+        return mismatch;
+      }
+
+      const applied = applyRewardFundingLookup(current, lookup, command.nowMs);
+      if (!applied.ok) throw fail(applied.message, applied.code);
+      const resolved = applied.value;
+
+      if (resolved.status === "VERIFIED") {
+        const publicationStatus = quiz.status === "APPROVED" ? "PUBLISHED" : quiz.status;
+        const rewardStatus = publicationStatus === "PUBLISHED" ? "LIVE" : "AWAITING_FUNDING";
+        await connection.query(
+          `UPDATE reward_funding_attempts
+           SET status='VERIFIED',provider_reference=$3,verified_at_ms=$4,updated_at_ms=$4
+           WHERE quiz_id=$1 AND id=$2`,
+          [command.quizId, command.attemptId, resolved.providerReference, command.nowMs],
+        );
+        await connection.query(
+          `UPDATE reward_funding SET status='VERIFIED',provider_reference=$2,
+           verified_at=to_timestamp($3 / 1000.0),updated_at=now() WHERE quiz_id=$1`,
+          [command.quizId, resolved.providerReference, command.nowMs],
+        );
+        await connection.query(
+          `UPDATE quizzes SET
+             reward_challenge=jsonb_set(
+               jsonb_set(
+                 jsonb_set(reward_challenge,'{fundingStatus}','"VERIFIED"'::jsonb),
+                 '{status}',to_jsonb($2::text)
+               ),
+               '{fundedAtMs}',to_jsonb($3::bigint)
+             ),
+             status=$4,updated_at=now()
+           WHERE id=$1`,
+          [command.quizId, rewardStatus, command.nowMs, publicationStatus],
+        );
+        await connection.query("COMMIT");
+        return resolved;
+      }
+
+      if (resolved.status === "FAILED") {
+        await connection.query(
+          `UPDATE reward_funding_attempts SET status='FAILED',provider_reference=$3,updated_at_ms=$4
+           WHERE quiz_id=$1 AND id=$2`,
+          [command.quizId, command.attemptId, resolved.providerReference, command.nowMs],
+        );
+        await connection.query(
+          `UPDATE reward_funding SET status='PENDING',current_attempt_id=NULL,provider_reference=NULL,
+           verified_at=NULL,updated_at=now() WHERE quiz_id=$1`,
+          [command.quizId],
+        );
+        await connection.query(
+          "UPDATE quizzes SET reward_challenge=jsonb_set(reward_challenge,'{fundingStatus}','\"PENDING\"'::jsonb),updated_at=now() WHERE id=$1",
+          [command.quizId],
+        );
+        await connection.query("COMMIT");
+        return resolved;
+      }
+
+      const nextStatus = resolved.status === "RECONCILIATION_REQUIRED"
+        ? "RECONCILIATION_REQUIRED" : "AWAITING_PAYMENT";
+      await connection.query(
+        "UPDATE reward_funding_attempts SET status=$3,provider_reference=$4,updated_at_ms=$5 WHERE quiz_id=$1 AND id=$2",
+        [command.quizId, command.attemptId, nextStatus, resolved.providerReference, command.nowMs],
+      );
+      if (nextStatus === "RECONCILIATION_REQUIRED") {
+        await connection.query(
+          "UPDATE reward_funding SET status='RECONCILIATION_REQUIRED',updated_at=now() WHERE quiz_id=$1",
+          [command.quizId],
+        );
+        await connection.query(
+          "UPDATE quizzes SET reward_challenge=jsonb_set(reward_challenge,'{fundingStatus}','\"RECONCILIATION_REQUIRED\"'::jsonb),updated_at=now() WHERE id=$1",
+          [command.quizId],
+        );
+      }
+      await connection.query("COMMIT");
+      return resolved;
+    } catch (error) {
+      try { await connection.query("ROLLBACK"); } catch { /* preserve original error */ }
+      throw error;
+    } finally {
+      connection.release();
+    }
+  }
+
 }
