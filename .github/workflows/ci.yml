@@ -83,11 +83,30 @@ jobs:
           QUIZARE_MIGRATION_APPROVED: "true"
       - run: npm test
         working-directory: backend
+      - name: Create isolated registration reconciliation database
+        run: |
+          node --input-type=module <<'NODE'
+          import { Client } from 'pg';
+          const source = new URL(process.env.QUIZARE_TEST_DATABASE_URL);
+          source.pathname = '/postgres';
+          const client = new Client({ connectionString: source.toString() });
+          await client.connect();
+          await client.query('CREATE DATABASE quizare_reconciliation_test');
+          await client.end();
+          NODE
+        working-directory: backend
+      - name: Migrate isolated registration reconciliation database
+        run: npm run db:migrate -- --apply --confirm-target=quizare-migration-staging
+        working-directory: backend
+        env:
+          QUIZARE_TEST_DATABASE_URL: postgresql://quizare_test:quizare_test@localhost:5432/quizare_reconciliation_test
+          QUIZARE_MIGRATION_APPROVED: "true"
       - name: Registration reconciliation emulator acceptance (all discrepancy scenarios)
         run: ./node_modules/.bin/firebase emulators:exec --project demo-quizare --only auth,firestore "cd backend && npm run test:reconciliation:emulator"
         env:
           QUIZARE_E2E: "true"
           FIREBASE_PROJECT_ID: demo-quizare
+          QUIZARE_TEST_DATABASE_URL: postgresql://quizare_test:quizare_test@localhost:5432/quizare_reconciliation_test
           FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
       - name: Build frontend and backend

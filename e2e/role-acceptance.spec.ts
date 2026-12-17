@@ -620,6 +620,17 @@ test('creator and reviewer complete publishing while platform moderation remains
     // Administrator: exercise the participant preview through the actual browser UI.
     const adminPreviewSession = await openRolePage(browser, masterAdmin, viewport);
     contexts.push(adminPreviewSession.context);
+    // The sign-out control appears as soon as Firebase Auth resolves, before
+    // the forced ID-token refresh and trusted profile request have hydrated
+    // privileged claims. Wait for the admin-only navigation entry before
+    // entering discovery so the preview controls are not checked too early.
+    await adminPreviewSession.page.getByRole('button', { name: 'Open navigation menu' }).click();
+    const adminNavigation = adminPreviewSession.page.getByRole('navigation', {
+      name: (viewport.width ?? 1440) < 1280 ? 'Mobile navigation' : 'Workspace navigation',
+    });
+    await expect(adminNavigation.getByRole('button', { name: 'Admin & governance', exact: true }))
+      .toBeVisible({ timeout: 20_000 });
+    await adminPreviewSession.page.getByRole('button', { name: 'Close navigation menu' }).click();
     await navigate(adminPreviewSession.page, 'Discover');
     await adminPreviewSession.page.getByLabel('Search challenges').fill(title);
     await openDiscoveredChallenge(adminPreviewSession.page, title);

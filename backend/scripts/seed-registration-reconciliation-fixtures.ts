@@ -35,9 +35,9 @@ function assertLocalEnvironment(): { databaseUrl: string } {
   if (!databaseUrl) fail("QUIZARE_TEST_DATABASE_URL is required; DATABASE_URL fallback is deliberately disabled.");
   const parsed = new URL(databaseUrl);
   const databaseName = decodeURIComponent(parsed.pathname.replace(/^\//, ""));
-  if (databaseName !== "quizare_test" ||
+  if (!["quizare_test", "quizare_reconciliation_test"].includes(databaseName) ||
       !["localhost", "127.0.0.1", "::1"].includes(parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase())) {
-    fail('The fixture seeder only permits the loopback PostgreSQL database named "quizare_test".');
+    fail('The fixture seeder only permits the loopback PostgreSQL databases named "quizare_test" or "quizare_reconciliation_test".');
   }
   return { databaseUrl };
 }
