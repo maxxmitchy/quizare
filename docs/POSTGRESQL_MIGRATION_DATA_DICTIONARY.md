@@ -249,3 +249,20 @@ The initial repository-coverage note above predates the latest Phase 12 engineer
 - The registration reconciliation tooling compares Firestore emulator fixtures with isolated PostgreSQL snapshots and exercises clean, drift, missing-on-either-side, duplicate, transaction and timestamp discrepancy scenarios. It is not a production census or a migration importer.
 - Remaining Firestore-coupled areas include quiz authoring/review/moderation, attempt start and finalization/scoring, manual progression adjustments/reversals, profile/audit side effects, reward funding/payout/refund/reconciliation, and some operational/bootstrap scripts. Each requires a domain-specific contract, transaction design, parity tests and a separately reviewed migration plan before it can be called portable.
 - The relational model and migration set remain engineering artifacts. No live Firestore data export, PostgreSQL production provisioning, dual-write, authority switch or cutover has occurred or is authorized.
+
+
+## Phase 12 source-to-relational coverage: high-risk routes — 17 December 2026
+
+The following mapping is derived from the current route source and migrations 0001–0009. “SQL present” means schema or adapter work exists in the repository; it does not imply that the live route uses PostgreSQL.
+
+| Route source | Firestore aggregates referenced | Relational schema / adapter evidence | Classification |
+|---|---|---|---|
+| attempts.ts | quiz_attempts, quiz_answers, quiz_results, quizzes, users, questions, answer_keys, quiz_registrations, fairplay_cases, reward_challenge_claims, candidates, audit_logs | Migrations 0004–0007 model attempts, answers, results, governance and result disputes; paired adapter covers answer submission only. | Partially paired; start/finalization/scoring/FairPlay/reward qualification remain Firestore-only. |
+| results.ts | transactions, quizzes, reward_challenge_claims, quiz_results, quiz_attempts, fairplay_cases, candidates, result_finalization_jobs, users, questions, quiz_answers, answer_keys, audit_logs, leaderboards/entries, prize_allocations | PostgreSQL publication/governance adapters and integration tests; migrations 0005–0007. | PostgreSQL engineering adapters exist; live orchestration remains Firestore-backed. |
+| reward-funding.ts | quizzes, users, reward_funding_idempotency, reward_funding, nested payment attempts | No matching reward-funding migration or PostgreSQL adapter. | Firestore-only. |
+| reward-payouts.ts | reward_payouts, reward_payout_private, quizzes, reward_challenge_claims, reward_funding, users, audit_logs | No matching payout/private-destination migration or PostgreSQL adapter. | Firestore-only. |
+| reward-refunds.ts | quizzes, reward_funding, reward_challenge_claims, reward_refunds, nested candidates, audit_logs | No matching refund migration or PostgreSQL adapter. | Firestore-only. |
+| reward-governance.ts | quizzes, reward_payouts, reward_refunds, reward_challenge_claims, reward_payout_private; result-dispute service boundary | Result-dispute adapter exists (migration 0007); no equivalent reward-money dispute schema. | Mixed: result dispute paired; reward finance governance Firestore-only. |
+| reward-reconciliation.ts | quizzes, reward_funding, reward_challenge_claims, reward_refunds, reward_payouts | No reward reconciliation tables or PostgreSQL adapter. | Firestore-only. |
+
+Important naming distinction: migration 0007 creates result_disputes and result_dispute_decisions for FairPlay result disputes and appeals. It does not create the separate reward_disputes aggregate or migrate funding/payout/refund disputes. The relational model's Finance and rewards table catalogue remains a proposal until migrations and adapter acceptance tests exist.

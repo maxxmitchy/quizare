@@ -676,9 +676,21 @@ test('creator and reviewer complete publishing while platform moderation remains
     // second independent preview session is started.
     await adminPreviewSession.page.reload();
     await expect(adminPreviewSession.page.getByRole('heading', { name: title })).toBeVisible();
+    // A public challenge heading can render before the persisted Firebase
+    // session has refreshed its trusted claims and profile. Reconfirm the
+    // admin-only navigation gate after reload before asserting challenge actions.
+    const rehydratedAdminMenu = adminPreviewSession.page.getByRole('button', { name: 'Open navigation menu' });
+    if (await rehydratedAdminMenu.isVisible()) await rehydratedAdminMenu.click();
+    const rehydratedAdminNavigation = adminPreviewSession.page.getByRole('navigation', {
+      name: (viewport.width ?? 1440) < 1280 ? 'Mobile navigation' : 'Workspace navigation',
+    });
+    await expect(rehydratedAdminNavigation.getByRole('button', { name: 'Admin & governance', exact: true }))
+      .toBeVisible({ timeout: 20_000 });
+    const closeRehydratedAdminMenu = adminPreviewSession.page.getByRole('button', { name: 'Close navigation menu' });
+    if (await closeRehydratedAdminMenu.isVisible()) await closeRehydratedAdminMenu.click();
     // The details route is public and can render before the authenticated
-    // profile finishes hydrating. Wait for the trusted admin-only action,
-    // rather than treating the earlier heading as an auth-readiness signal.
+    // profile finishes hydrating. The admin navigation assertion above proves
+    // that trusted role hydration has completed before this action is checked.
     const rehydratedPreviewButton = adminPreviewSession.page.getByRole('button', {
       name: 'Preview as participant',
       exact: true,

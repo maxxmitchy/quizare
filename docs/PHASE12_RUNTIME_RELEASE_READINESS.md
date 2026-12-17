@@ -232,3 +232,15 @@ Continue the non-production migration-readiness work: reconcile every Firestore 
 ### Inventory correction
 
 The route-to-collection map in `POSTGRESQL_MIGRATION_DATA_DICTIONARY.md` now reflects that the PostgreSQL result-publication and result-governance adapters are on `main`, not on an isolated feature branch. Both remain engineering-only adapters; the Firestore routes are still authoritative. The data dictionary also now records the full current adapter matrix and the nine migrations.
+
+
+### Phase 12 execution update — 17 December 2026
+
+- The current route-source audit now distinguishes the paired answer-submission adapter from the still-Firestore-coupled attempt start/finalization/scoring workflow.
+- Reward finance is explicitly classified as Firestore-only: funding, payout, private payout destinations, refunds, reward disputes and reconciliation do not yet have corresponding migrations or PostgreSQL adapters. Migration 0007's result-dispute tables are not reward-finance tables.
+- The relational model now records the existing paired result-dispute service/adapters correctly and no longer says that adapter is absent.
+- A targeted Playwright synchronization change reconfirms the admin-only navigation after a full reload before asserting the admin preview action. It does not remove or weaken the authorization assertion. The next CI run will determine whether it resolves the browser failure.
+
+### Next engineering slice
+
+Design the first isolated PostgreSQL reward-funding repository boundary from the existing reward-finance.ts state-transition functions and reward-funding.ts transaction orchestration. Before implementing migrations, write the contract around checkout reservation, provider idempotency, unknown outcomes, retry/reconciliation and audit atomicity. Keep provider I/O outside SQL transactions, preserve integer minor units, use synthetic tests only, and do not enable paid production flows. In parallel, retain the separate attempt-finalization/FairPlay extraction gap; do not claim the answer-submission adapter covers it.
