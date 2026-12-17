@@ -151,7 +151,7 @@ export class PostgresRewardFundingRepository implements RewardFundingRepository 
            reconciliation_claim_expires_at_ms=$4
        FROM candidates c
        WHERE a.id=c.id
-       RETURNING ${SELECT_ATTEMPT.split(/,\\s*/).map((column) => `a.${column}`).join(", ")}`,
+       RETURNING ${SELECT_ATTEMPT.split(/,\s*/).map((column) => `a.${column}`).join(", ")}`,
       [command.nowMs, command.limit, command.claimToken, command.nowMs + command.leaseDurationMs],
     );
     return result.rows.map(toAttempt);
