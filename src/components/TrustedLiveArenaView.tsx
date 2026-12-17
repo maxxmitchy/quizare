@@ -62,19 +62,11 @@ const ExitConfirmationModal: React.FC<{ onContinue: () => void; onLeave: () => v
   );
 };
 
-const getPreviewSessionId = (quizId: string): string => {
-  const fallback = () => `preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
-  if (typeof window === "undefined") return fallback();
-  const storageKey = `quizare:preview-session:${quizId}`;
-  try {
-    const existing = window.sessionStorage.getItem(storageKey);
-    if (existing && /^preview_[A-Za-z0-9_-]{8,80}$/.test(existing)) return existing;
-    const created = fallback();
-    window.sessionStorage.setItem(storageKey, created);
-    return created;
-  } catch {
-    return fallback();
-  }
+const getPreviewSessionId = (): string => {
+  // Each arena mount represents a distinct preview. Reusing a sessionStorage
+  // value would silently resume an earlier preview after the admin exits and
+  // re-enters the same challenge, carrying its previous answers forward.
+  return `preview_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
 };
 
 const formatTimeRemaining = (milliseconds: number): string => {
@@ -121,7 +113,7 @@ export const TrustedLiveArenaView: React.FC = () => {
   const previewSessionIdRef = useRef<string | null>(null);
   const expiryCheckRef = useRef(false);
   const questionRequestVersionRef = useRef(0);
-  if (!previewSessionIdRef.current) previewSessionIdRef.current = getPreviewSessionId(quiz?.id ?? "unknown");
+  if (!previewSessionIdRef.current) previewSessionIdRef.current = getPreviewSessionId();
 
   const loadQuestion = useCallback(async (id: string, preview = isAdminPreview) => {
     const requestVersion = ++questionRequestVersionRef.current;
@@ -166,7 +158,7 @@ export const TrustedLiveArenaView: React.FC = () => {
     setPhase("ready");
     submittingRef.current = false;
     launchingRef.current = false;
-    previewSessionIdRef.current = getPreviewSessionId(quiz?.id ?? "unknown");
+    previewSessionIdRef.current = getPreviewSessionId();
   }, [quiz?.id]);
 
   const beginQuiz = useCallback(async () => {
