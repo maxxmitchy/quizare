@@ -28,6 +28,14 @@ export type VerifyRewardFundingCommand = {
   nowMs: number;
 };
 
+export type VerifyRewardFundingCommand = {
+  quizId: string;
+  creatorId: string;
+  attemptId: string;
+  lookup: import("../domain/reward-payment-attempts.js").VerifiedFundingLookup;
+  nowMs: number;
+};
+
 export type MarkRewardCheckoutUnknownCommand = {
   quizId: string;
   creatorId: string;
@@ -43,5 +51,6 @@ export interface RewardFundingRepository {
   reserveCheckout(command: ReserveRewardCheckoutCommand): Promise<RewardCheckoutReservation>;
   completeCheckout(command: CompleteRewardCheckoutCommand): Promise<RewardPaymentAttempt>;
   markCheckoutOutcomeUnknown(command: MarkRewardCheckoutUnknownCommand): Promise<RewardPaymentAttempt>;
+  verifyFunding(command: VerifyRewardFundingCommand): Promise<RewardPaymentAttempt>;
   verifyFunding(command: VerifyRewardFundingCommand): Promise<RewardPaymentAttempt>;
 }
