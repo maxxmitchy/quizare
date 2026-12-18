@@ -1132,3 +1132,33 @@
   .quizare-story-step .quizare-story-copy, .quizare-story-step .quizare-story-demo { opacity: 1; transform: none; transition: none; }
   .quizare-story-visual *, .quizare-story-visual *::before, .quizare-story-visual *::after { animation: none !important; }
 }
+
+
+/* QUIZARE compact editorial typography — mobile-first application standard.
+   Keep layout, spacing, control dimensions and desktop type independent from this scale. */
+@layer utilities {
+  @media (max-width: 639px) {
+    :root {
+      --text-xs: 0.6875rem;
+      --text-sm: 0.8125rem;
+      --text-base: 0.875rem;
+      --text-lg: 1rem;
+      --text-xl: 1.125rem;
+      --text-2xl: 1.375rem;
+      --text-3xl: 1.625rem;
+      --text-4xl: 1.875rem;
+    }
+
+    body { font-size: 0.875rem; line-height: 1.5; }
+    .type-display { font-size: clamp(1.75rem, 7vw, 2.125rem); line-height: 1.08; }
+    .type-page-title { font-size: 1.375rem; line-height: 1.18; }
+    .type-section-title { font-size: 1.125rem; line-height: 1.25; }
+    .type-card-title { font-size: 0.9375rem; line-height: 1.35; }
+    .type-body, .type-body-strong { font-size: 0.8125rem; line-height: 1.6; }
+    .type-field-label { font-size: 0.75rem; line-height: 1.4; }
+    .type-helper { font-size: 0.6875rem; line-height: 1.55; }
+    .type-meta { font-size: 0.625rem; line-height: 1.4; }
+    .type-eyebrow { font-size: 0.625rem; line-height: 1.4; letter-spacing: 0.13em; }
+    .status-pill { font-size: 0.5625rem; }
+  }
+}
