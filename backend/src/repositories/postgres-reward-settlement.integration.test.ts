@@ -73,14 +73,19 @@ test("PostgreSQL payout and refund ledgers enforce idempotency, current-attempt 
       quizId, attemptId: payoutAttemptId, expectedStatus: "PENDING", nextStatus: "PAID",
       providerReference: "paid-ref", outcomeCode: null, nowMs: nowMs + 1, eventKeyHash: hash(`bad:${suffix}`),
     }), (error: unknown) => Boolean(error && typeof error === "object" && "code" in error && error.code === "INVALID_SETTLEMENT_TRANSITION"));
-    await repository.transitionPayout({
-      quizId, attemptId: payoutAttemptId, expectedStatus: "PENDING", nextStatus: "PROCESSING",
-      providerReference: "transfer-ref", outcomeCode: null, nowMs: nowMs + 1, eventKeyHash: hash(`payout-processing:${suffix}`),
-    });
+    const payoutProcessingEvent = {
+      quizId, attemptId: payoutAttemptId, expectedStatus: "PENDING" as const, nextStatus: "PROCESSING" as const,
+      providerReference: "transfer-ref", outcomeCode: null, nowMs: nowMs + 1,
+      eventKeyHash: hash(`payout-processing:${suffix}`),
+    };
+    await repository.transitionPayout(payoutProcessingEvent);
     await repository.transitionPayout({
       quizId, attemptId: payoutAttemptId, expectedStatus: "PROCESSING", nextStatus: "PAID",
       providerReference: "transfer-ref", outcomeCode: "SUCCESS", nowMs: nowMs + 2, eventKeyHash: hash(`payout-paid:${suffix}`),
     });
+    // Replaying an older recorded event after the aggregate has advanced must
+    // remain idempotent and must not regress the PAID aggregate.
+    assert.equal(await repository.transitionPayout(payoutProcessingEvent), "PROCESSING");
     const paid = await pool.query("SELECT status,paid_at_ms FROM reward_payouts WHERE quiz_id=$1", [quizId]);
     assert.equal(paid.rows[0]?.status, "PAID");
     assert.equal(Number(paid.rows[0]?.paid_at_ms), nowMs + 2);
