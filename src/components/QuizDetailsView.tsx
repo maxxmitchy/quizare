@@ -317,6 +317,16 @@ export const QuizDetailsView: React.FC = () => {
 
             {/* Primary Actions */}
             <div className="space-y-3 pt-1">
+              {currentUser?.roles.includes('ADMIN') && quiz.status === 'LIVE' && (
+                <button
+                  type="button"
+                  onClick={() => navigate('live-arena', quiz.id)}
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--quizare-accent-strong)]/40 bg-[var(--quizare-accent-ink)]/15 px-4 py-3 text-xs font-bold text-[var(--quizare-brand-ink)] transition-colors hover:bg-[var(--quizare-accent-ink)]/25 dark:text-[var(--quizare-accent-ink)]"
+                >
+                  <Play className="h-4 w-4" />
+                  Preview as participant
+                </button>
+              )}
               {quiz.status === 'RESULTS_FINALIZED' ? (
                 <button
                   type="button"
