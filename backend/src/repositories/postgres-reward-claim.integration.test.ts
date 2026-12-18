@@ -46,8 +46,8 @@ test("PostgreSQL reward claims retain concurrent candidates, select earliest ord
         JSON.stringify({ status: "LIVE", startsAtMs: 1_800_000_000_000, endsAtMs: 1_800_000_060_000, amountMinor: 50000, currency: "NGN", scoredSubmissionCount: 0 })],
     );
     await pool.query(
-      "INSERT INTO quiz_questions (quiz_id,id,options) VALUES ($1,'q1','[\\"A\\",\\"B\\"]'::jsonb)",
-      [quizId],
+      `INSERT INTO quiz_questions (quiz_id,id,options) VALUES ($1,'q1',$2::jsonb)`,
+      [quizId, JSON.stringify(["A", "B"])],
     );
     await pool.query(
       "INSERT INTO quiz_answer_keys (quiz_id,question_id,correct_option_index) VALUES ($1,'q1',1)",
