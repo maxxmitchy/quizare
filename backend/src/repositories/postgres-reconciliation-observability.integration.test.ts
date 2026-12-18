@@ -17,7 +17,7 @@ test("PostgreSQL reconciliation observability records bounded runs and exposes a
   const nowMs = 1_800_000_000_000;
   const repository = new PostgresReconciliationObservabilityRepository(pool as unknown as SqlPool);
   try {
-    for (const name of ["0004_quiz_attempts.sql","0010_reward_funding_checkout.sql","0013_attempt_and_reward_settlement_ledgers.sql"]) {
+    for (const name of ["0004_quiz_attempts.sql","0005_results_publication.sql","0010_reward_funding_checkout.sql","0013_attempt_and_reward_settlement_ledgers.sql"]) {
       await pool.query(await readFile(new URL(`../../migrations/${name}`, import.meta.url), "utf8"));
     }
     const leaseConstraint = await pool.query(
