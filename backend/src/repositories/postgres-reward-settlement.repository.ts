@@ -253,7 +253,7 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
         (SELECT COUNT(*) FROM reward_payouts WHERE status='RECONCILIATION_REQUIRED') AS payout_reconciliation,
         (SELECT COUNT(*) FROM reward_refunds WHERE status IN ('PENDING','PROCESSING')) AS refund_pending,
         (SELECT COUNT(*) FROM reward_refunds WHERE status='RECONCILIATION_REQUIRED') AS refund_reconciliation,
-        (SELECT COUNT(*) FROM reward_financial_events WHERE occurred_at_ms >= $2
+        (SELECT COUNT(*) FROM reward_financial_events WHERE occurred_at_ms >= $2::bigint
           AND to_status='RECONCILIATION_REQUIRED') AS recent_deferred`,
       [nowMs, sinceMs],
     );
