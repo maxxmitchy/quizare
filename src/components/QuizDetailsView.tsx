@@ -18,6 +18,7 @@ import { useQuizare } from '../services/QuizareContext';
 import { PageBreadcrumb } from './PageBreadcrumb';
 import { LearnView } from './upshift/LearnView';
 import { QuizDetailsSkeleton } from './QuizDetailsSkeleton';
+import { fetchQuizQuestionSet } from '../services/quizareApi';
 
 class LearnSectionErrorBoundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -54,24 +55,39 @@ export const QuizDetailsView: React.FC = () => {
   const [registrationSubmitting, setRegistrationSubmitting] = useState(false);
   const [detailLookupStatus, setDetailLookupStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const [privatePreviewError, setPrivatePreviewError] = useState('');
+  const [ownedQuiz, setOwnedQuiz] = useState<import('../domain/types').Quiz | null>(null);
 
-  const quiz = selectedQuizId ? quizzes.find((q) => q.id === selectedQuizId) : quizzes[0];
+  const cachedQuiz = selectedQuizId ? quizzes.find((q) => q.id === selectedQuizId) : quizzes[0];
+  const quiz = cachedQuiz ?? (ownedQuiz?.id === selectedQuizId ? ownedQuiz : null);
   useEffect(() => {
-    if (activeView !== 'quiz-details' || !selectedQuizId || quiz?.visibility === 'PRIVATE') return;
+    if (activeView !== 'quiz-details' || !selectedQuizId || cachedQuiz?.visibility === 'PRIVATE') return;
     let active = true;
-    // Discovery is intentionally paginated and not realtime. Revalidate a
-    // cached detail record whenever the member opens the detail screen so
-    // scheduled transitions (for example REGISTRATION_OPEN -> LIVE) are
-    // reflected without requiring a full catalogue reload.
-    if (!quiz) setDetailLookupStatus('loading');
+    setOwnedQuiz(null);
+    if (!cachedQuiz) setDetailLookupStatus('loading');
+    // Public discovery deliberately excludes drafts and other non-public
+    // lifecycle states. If the requested challenge is not public, fall back
+    // to the authenticated question-set endpoint and expose it only to its
+    // creator. This also makes direct links to a creator's own challenge work
+    // after a reload, rather than depending on the in-memory workspace cache.
     void loadPublicChallenge(selectedQuizId)
       .then(() => { if (active) setDetailLookupStatus('idle'); })
-      .catch(() => {
-        // Keep an already-loaded snapshot usable when revalidation is offline.
-        if (active && !quiz) setDetailLookupStatus('error');
+      .catch(async () => {
+        if (!active || !currentUser) {
+          if (active && !cachedQuiz) setDetailLookupStatus('error');
+          return;
+        }
+        try {
+          const questionSet = await fetchQuizQuestionSet(selectedQuizId);
+          if (!active) return;
+          if (questionSet.quiz.creatorId !== currentUser.uid) throw new Error('This challenge is not available to this account.');
+          setOwnedQuiz(questionSet.quiz);
+          setDetailLookupStatus('idle');
+        } catch {
+          if (active && !cachedQuiz) setDetailLookupStatus('error');
+        }
       });
     return () => { active = false; };
-  }, [activeView, selectedQuizId, loadPublicChallenge]);
+  }, [activeView, selectedQuizId, loadPublicChallenge, currentUser?.uid, cachedQuiz?.visibility]);
 
   const handlePrivateChallengePreview = async () => {
     if (!selectedQuizId || !inviteCodeInput.trim() || !isFirebaseAuthenticated) {
