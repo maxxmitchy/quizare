@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import type { SqlPool } from "./postgres-learning-progress.repository.js";
+import { PostgresAttemptResultFinalizationRepository } from "./postgres-attempt-result-finalization.repository.js";
+
+const databaseUrl = process.env.QUIZARE_TEST_DATABASE_URL;
+
+test("PostgreSQL attempt finalization scores from protected keys and is idempotent", { skip: !databaseUrl }, async () => {
+  const pool = new Pool({ connectionString: databaseUrl, max: 4 });
+  const suffix = randomUUID().replace(/-/g, "");
+  const quizId = `finalize-quiz-${suffix}`;
+  const attemptId = `finalize-attempt-${suffix}`;
+  const uid = `finalize-user-${suffix}`;
+  try {
+    for (const name of ["0004_quiz_attempts.sql","0005_results_publication.sql","0012_attempt_lifecycle_timing.sql","0013_attempt_and_reward_settlement_ledgers.sql"]) {
+      await pool.query(await readFile(new URL(`../../migrations/${name}`, import.meta.url), "utf8"));
+    }
+    await pool.query(
+      "INSERT INTO quizzes (id,status,challenge_type,scoring_config) VALUES ($1,'COMPLETED','FREE',$2::jsonb)",
+      [quizId, JSON.stringify({ pointsPerCorrect: 5, negativeMarking: 1 })],
+    );
+    await pool.query(
+      "INSERT INTO quiz_questions (quiz_id,id,options) VALUES ($1,'q1','[\"A\",\"B\"]'::jsonb),($1,'q2','[\"A\",\"B\"]'::jsonb)",
+      [quizId],
+    );
+    await pool.query(
+      `INSERT INTO quiz_answer_keys (quiz_id,question_id,correct_option_index) VALUES ($1,'q1',1),($1,'q2',0)`,
+      [quizId],
+    );
+    await pool.query(
+      `INSERT INTO quiz_attempts
+       (id,quiz_id,user_id,status,question_order,current_question_index,completed_at_ms,focus_loss_count,started_at_ms,quiz_duration_seconds,quiz_ends_at_ms)
+       VALUES ($1,$2,$3,'SUBMITTED',ARRAY['q1','q2']::text[],2,1800000000100,0,1800000000000,60,1800000060000)`,
+      [attemptId,quizId,uid],
+    );
+    await pool.query(
+      `INSERT INTO quiz_answers (id,attempt_id,quiz_id,user_id,question_id,selected_option_index,response_ms,timed_out,submitted_at_ms)
+       VALUES ('a1',$1,$2,$3,'q1',1,1200,false,1800000000200),
+             ('a2',$1,$2,$3,'q2',1,1500,false,1800000000300)`,
+      [attemptId,quizId,uid],
+    );
+    const repository = new PostgresAttemptResultFinalizationRepository(pool as unknown as SqlPool);
+    const command = { attemptId,userId:uid,userName:"Test Learner",handle:"test-learner",finalizedAtMs:1800000000400 };
+    const first = await repository.finalize(command);
+    assert.equal(first.alreadyFinalized,false);
+    assert.equal(first.score,4);
+    assert.equal(first.correctCount,1);
+    assert.equal(first.incorrectCount,1);
+    assert.equal(first.totalResponseMs,2700);
+    const replay = await repository.finalize(command);
+    assert.equal(replay.alreadyFinalized,true);
+    assert.equal(replay.score,4);
+    const rows = await pool.query("SELECT COUNT(*)::int AS count FROM quiz_results WHERE attempt_id=$1",[attemptId]);
+    assert.equal(Number(rows.rows[0]?.count),1);
+    const persisted = await pool.query("SELECT result_finalized_at_ms,score,correct_count FROM quiz_attempts WHERE id=$1",[attemptId]);
+    assert.equal(Number(persisted.rows[0]?.score),4);
+    assert.equal(Number(persisted.rows[0]?.correct_count),1);
+  } finally {
+    await pool.query("DELETE FROM quiz_results WHERE attempt_id=$1",[attemptId]);
+    await pool.query("DELETE FROM quiz_answers WHERE attempt_id=$1",[attemptId]);
+    await pool.query("DELETE FROM quiz_answer_keys WHERE quiz_id=$1",[quizId]);
+    await pool.query("DELETE FROM quiz_attempts WHERE id=$1",[attemptId]);
+    await pool.query("DELETE FROM quiz_questions WHERE quiz_id=$1",[quizId]);
+    await pool.query("DELETE FROM quizzes WHERE id=$1",[quizId]);
+    await pool.end();
+  }
+});
