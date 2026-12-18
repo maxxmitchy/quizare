@@ -165,9 +165,9 @@ export const QuestionBankPanel: React.FC<Props> = ({ categories, isModerator, on
         <div className="mt-4 flex justify-end"><button disabled={busy} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-4 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{editingId ? "Resubmit for review" : "Submit for review"}</button></div>
       </form>}
 
-      <div className="flex max-w-full gap-2 overflow-x-auto pb-1">
-        {scopes.map((value) => <button key={value} type="button" onClick={() => setScope(value)} className={`shrink-0 rounded-full border px-3 py-2 text-[11px] font-semibold ${scope === value ? "border-[var(--quizare-brand-ink)] bg-[var(--quizare-brand-ink)] text-white dark:border-[var(--quizare-accent-ink)] dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]" : "border-neutral-200 bg-white text-neutral-500 dark:border-white/10 dark:bg-white/[0.03]"}`}>{value === "APPROVED" ? "Approved library" : value === "MINE" ? "My submissions" : "Review queue"}</button>)}
-      </div>
+      <nav aria-label="Question store sections" className="grid w-full grid-cols-3 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
+        {scopes.map((value) => <button key={value} type="button" onClick={() => setScope(value)} className={`min-w-0 rounded-lg border px-2 py-2.5 text-center text-[10px] font-semibold leading-tight sm:px-3 sm:text-xs ${scope === value ? "border-[var(--quizare-brand-ink)] bg-[var(--quizare-brand-ink)] text-white dark:border-[var(--quizare-accent-ink)] dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]" : "border-neutral-200 bg-white text-neutral-500 dark:border-white/10 dark:bg-white/[0.03]"}`}>{value === "APPROVED" ? "Approved library" : value === "MINE" ? "My submissions" : "Review queue"}</button>)}
+      </nav>
       {scope === "APPROVED" ? (
         <MasterQuestionPicker selectedCount={masterSelectedCount} remainingCapacity={remainingCapacity} onAdd={onAddMasterQuestions} showToast={showToast} />
       ) : <>
