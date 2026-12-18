@@ -843,7 +843,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                       </div>
                       <p className="mt-1.5 line-clamp-2 text-[11px] leading-[1.45rem] text-neutral-500 dark:text-neutral-400">{topic.description ?? course?.summary ?? "Explore lessons and build confidence in this topic."}</p>
                       <div className="mt-2.5 flex items-center justify-between text-[10px] text-neutral-500 dark:text-neutral-400">
-                        <span>{hasPublishedLessons ? progress.completedLessons + " of " + progress.totalLessons + " lessons complete" : "No lessons published yet"}</span>
+                        <span>{hasPublishedLessons ? progress?.completedLessons + " of " + progress?.totalLessons + " lessons complete" : "No lessons published yet"}</span>
                         {hasPublishedLessons && <span className="font-semibold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{percent}%</span>}
                       </div>
                       {hasPublishedLessons && <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="h-full rounded-full bg-[var(--quizare-accent-burnt)]" style={{ width: percent + "%" }}/></div>}
