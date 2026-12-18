@@ -16,7 +16,7 @@ export type FinalizedAttemptResult = AttemptScore & {
   handle: string;
   totalQuestions: number;
   completedAtMs: number;
-  completionStatus: "PENDING_VERIFICATION";
+  completionStatus: "PENDING_VERIFICATION" | "UNDER_REVIEW";
   alreadyFinalized: boolean;
 };
 
