@@ -477,8 +477,8 @@ export const AdminConsoleView: React.FC = () => {
       </section>
 
       {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</div>}
-      <nav className="quizare-workspace-tabs flex max-w-full gap-1 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-sm">
-        {tabs.map((item) => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`shrink-0 rounded-md px-3 py-2 text-xs font-medium ${tab === item.id ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-600 hover:bg-[var(--color-surface-soft)] dark:text-neutral-400'}`}>{item.label}</button>)}
+      <nav aria-label="Admin workspace sections" className="quizare-workspace-tabs flex w-full gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-sm">
+        {tabs.map((item) => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`min-w-0 flex-1 whitespace-normal rounded-md px-2 py-2.5 text-center text-[11px] font-medium sm:px-3 sm:text-xs ${tab === item.id ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-600 hover:bg-[var(--color-surface-soft)] dark:text-neutral-400'}`}>{item.label}</button>)}
       </nav>
 
       {isAdmin && <section className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
