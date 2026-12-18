@@ -779,10 +779,9 @@ test('creator and reviewer complete publishing while platform moderation remains
       data: { suspended: true, reason: 'Browser acceptance suspension lifecycle.' },
     });
     expect(suspendParticipant.status(), await suspendParticipant.text()).toBe(200);
-    await openAuth(participantSession.page);
-    await participantSession.page.getByLabel('Email Address').fill(participant.email);
-    await participantSession.page.getByLabel('Password').fill(participant.password);
-    await participantSession.page.getByRole('button', { name: 'Sign in with Email' }).click();
+    // Re-authenticate through the shared responsive helper after suspension.
+    // It handles both an existing session and a signed-out browser state.
+    await signIn(participantSession.page, participant);
     await expect(participantSession.page.getByText(
       'This account is currently suspended or disabled. Contact QUIZARE support for assistance.'
     )).toBeVisible();
