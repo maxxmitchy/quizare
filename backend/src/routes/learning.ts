@@ -294,7 +294,12 @@ learningRouter.get("/catalog", async (req, res, next) => {
       const courseLessonIds = course.modules.flatMap((module) => module.lessonIds);
       return courseLessonIds.length > 0 && courseLessonIds.every((id) => linkedLegacyLessonIds.has(id));
     });
-    const courseDocs = await getDocumentsByIds("learn_courses", courseIds);
+    // The quiz creator requests the unfiltered catalogue. Fetch every published
+    // dynamic course in that case; getDocumentsByIds([]) intentionally returns
+    // no documents and previously hid every Learn Studio course from quizzes.
+    const courseDocs = courseIds.length
+      ? await getDocumentsByIds("learn_courses", courseIds)
+      : (await adminDb.collection("learn_courses").where("status", "==", "PUBLISHED").get()).docs;
     const dynamicCourseIds = new Set(courseDocs.filter((doc) => doc.exists).map((doc) => doc.id));
     const publishedCourseDocs = courseDocs.filter((doc) => doc.exists && doc.data()?.status === "PUBLISHED");
     const courseModulesById = new Map<string, Array<Record<string, unknown> & { lessonIds: string[] }>>();
