@@ -19,6 +19,7 @@ import { PageBreadcrumb } from './PageBreadcrumb';
 import { LearnView } from './upshift/LearnView';
 import { QuizDetailsSkeleton } from './QuizDetailsSkeleton';
 import { fetchQuizQuestionSet } from '../services/quizareApi';
+import type { Quiz } from '../types/domain';
 
 class LearnSectionErrorBoundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -55,7 +56,7 @@ export const QuizDetailsView: React.FC = () => {
   const [registrationSubmitting, setRegistrationSubmitting] = useState(false);
   const [detailLookupStatus, setDetailLookupStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const [privatePreviewError, setPrivatePreviewError] = useState('');
-  const [ownedQuiz, setOwnedQuiz] = useState<import('../domain/types').Quiz | null>(null);
+  const [ownedQuiz, setOwnedQuiz] = useState<Quiz | null>(null);
 
   const cachedQuiz = selectedQuizId ? quizzes.find((q) => q.id === selectedQuizId) : quizzes[0];
   const quiz = cachedQuiz ?? (ownedQuiz?.id === selectedQuizId ? ownedQuiz : null);
