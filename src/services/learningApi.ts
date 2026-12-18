@@ -5,16 +5,20 @@ export class LearningApiError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) { super(message); this.name = "LearningApiError"; }
 }
 async function request<T>(path: string, init: RequestInit = {}, retryTransient = false, allowAnonymous = false): Promise<T> {
+  const signal = init.signal;
+  if (signal?.aborted) throw new DOMException("The learning request was cancelled.", "AbortError");
   const user = auth.currentUser;
   if (!user && !allowAnonymous) throw new Error("Sign in to access your saved learning progress.");
   const token = user ? await user.getIdToken() : null;
+  if (signal?.aborted) throw new DOMException("The learning request was cancelled.", "AbortError");
   const method = (init.method ?? "GET").toUpperCase();
   const canRetry = method === "GET" || retryTransient;
   let response: Response | undefined;
   for (let attempt = 0; attempt < (canRetry ? 2 : 1); attempt += 1) {
     try {
       response = await fetch(`${API_BASE}${path}`, { ...init, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json", ...(init.headers ?? {}) } });
-    } catch {
+    } catch (error) {
+      if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
       if (attempt + 1 < (canRetry ? 2 : 1)) continue;
       throw new Error("The learning service could not be reached. Check your connection and try again.");
     }
@@ -47,23 +51,23 @@ export interface LearningTaxonomyNode {
   id: string; name: string; level: "SUBJECT" | "TOPIC" | "SUBTOPIC";
   parentId: string | null; description?: string; sortOrder: number;
 }
-export async function fetchLearningTaxonomy(): Promise<LearningTaxonomyNode[]> {
-  const response = await request<{ nodes: LearningTaxonomyNode[] }>("/v1/learn/taxonomy", {}, false, true);
+export async function fetchLearningTaxonomy(signal?: AbortSignal): Promise<LearningTaxonomyNode[]> {
+  const response = await request<{ nodes: LearningTaxonomyNode[] }>("/v1/learn/taxonomy", { signal }, false, true);
   return response.nodes;
 }
-export async function fetchLearningCatalog(courseIds: readonly string[] = [], lessonIds: readonly string[] = []): Promise<LearningCatalog> {
+export async function fetchLearningCatalog(courseIds: readonly string[] = [], lessonIds: readonly string[] = [], signal?: AbortSignal): Promise<LearningCatalog> {
   const params = new URLSearchParams();
   if (courseIds.length) params.set("courseIds", [...new Set(courseIds)].join(","));
   if (lessonIds.length) params.set("lessonIds", [...new Set(lessonIds)].join(","));
   const query = params.toString();
-  return request<LearningCatalog>(`/v1/learn/catalog${query ? `?${query}` : ""}`, {}, false, true);
+  return request<LearningCatalog>(`/v1/learn/catalog${query ? `?${query}` : ""}`, { signal }, false, true);
 }
 export async function fetchLearningPath(): Promise<LearningPath> { return request<LearningPath>("/v1/learn/path"); }
-export async function fetchLatestLearningResume(): Promise<LearningLesson | null> {
-  return (await request<{ lesson: LearningLesson | null }>("/v1/learn/dashboard")).lesson;
+export async function fetchLatestLearningResume(signal?: AbortSignal): Promise<LearningLesson | null> {
+  return (await request<{ lesson: LearningLesson | null }>("/v1/learn/dashboard", { signal })).lesson;
 }
-export async function fetchLearningCourse(courseId: string): Promise<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }> {
-  return request<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }>(`/v1/learn/courses/${encodeURIComponent(courseId)}`, {}, false, true);
+export async function fetchLearningCourse(courseId: string, signal?: AbortSignal): Promise<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }> {
+  return request<{ schemaVersion: number; course: LearningCourseDetail; modules: LearningCourseModule[] }>(`/v1/learn/courses/${encodeURIComponent(courseId)}`, { signal }, false, true);
 }
 export async function fetchLearningLesson(lessonId: string): Promise<LearningLesson> { return (await request<{ lesson: LearningLesson }>(`/v1/learn/lessons/${encodeURIComponent(lessonId)}`, {}, false, true)).lesson; }
 export async function startLearningLesson(lessonId: string): Promise<LearningLesson> {
@@ -113,7 +117,7 @@ export async function submitLearningPracticeAnswer(sessionId: string, questionIn
   });
   return response.result;
 }
-export async function fetchLearningPracticeSummary(): Promise<LearningPracticeSummary> {
+export async function fetchLearningPracticeSummary(signal?: AbortSignal): Promise<LearningPracticeSummary> {
   const sessions = new Map<string, LearningPracticeSummary["sessions"][number]>();
   const visitedCursors = new Set<string>();
   let cursor: string | null = null;
@@ -121,7 +125,7 @@ export async function fetchLearningPracticeSummary(): Promise<LearningPracticeSu
     const params = new URLSearchParams({ limit: "50" });
     if (cursor) params.set("cursor", cursor);
     const page = await request<{ sessions: LearningPracticeSummary["sessions"]; nextCursor: string | null }>(
-      `/v1/learn/practice/sessions?${params.toString()}`,
+      `/v1/learn/practice/sessions?${params.toString()}`, { signal },
     );
     if (!Array.isArray(page.sessions) || !(page.nextCursor === null || typeof page.nextCursor === "string")) {
       throw new Error("Your practice history could not be loaded completely. Refresh and try again.");
@@ -167,7 +171,7 @@ export async function startLearningMistakeReviewSession(): Promise<LearningPract
   });
   return response.session;
 }
-export async function fetchLearningMistakes(): Promise<LearningMistake[]> {
+export async function fetchLearningMistakes(signal?: AbortSignal): Promise<LearningMistake[]> {
   const mistakes = new Map<string, LearningMistake>();
   const visitedCursors = new Set<string>();
   let cursor: string | null = null;
@@ -175,7 +179,7 @@ export async function fetchLearningMistakes(): Promise<LearningMistake[]> {
     const params = new URLSearchParams({ limit: "50" });
     if (cursor) params.set("cursor", cursor);
     const page = await request<{ mistakes: LearningMistake[]; nextCursor: string | null }>(
-      `/v1/learn/practice/mistakes?${params.toString()}`,
+      `/v1/learn/practice/mistakes?${params.toString()}`, { signal },
     );
     if (!Array.isArray(page.mistakes) || !(page.nextCursor === null || typeof page.nextCursor === "string")) {
       throw new Error("Your saved mistakes could not be loaded completely. Refresh and try again.");
