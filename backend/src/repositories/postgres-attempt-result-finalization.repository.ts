@@ -1,4 +1,5 @@
 import { calculateAttemptScore } from "../domain/attempt-scoring.js";
+import { considerRewardQualifier, type RewardClaim } from "../domain/reward-challenges.js";
 import type { SqlPool } from "./postgres-learning-progress.repository.js";
 import type {
   AttemptResultFinalizationRepository, FinalizeAttemptCommand, FinalizedAttemptResult,
