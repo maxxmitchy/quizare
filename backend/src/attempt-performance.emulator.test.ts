@@ -227,6 +227,27 @@ test("live attempt benchmark records concurrent start, question and answer p50/p
   assert.equal(completedResults.size, participantCount);
   assert.equal((await adminDb.collection("quiz_answers").where("quizId", "==", quizId).get()).size, participantCount);
 
+  // Result finalization is an at-least-once entry point. Replaying it after the
+  // answer transaction has finalized the result must not duplicate member or
+  // audit side effects.
+  const finalizedSample = started[0]!;
+  const memberRef = adminDb.collection("users").doc(finalizedSample.actor.uid);
+  const memberBeforeReplay = (await memberRef.get()).data();
+  const auditBeforeReplay = await adminDb.collection("audit_logs")
+    .where("targetId", "==", quizId).where("actorId", "==", finalizedSample.actor.uid).get();
+  const replayedFinalizations = await Promise.all([0, 1].map(() =>
+    request(app).post(`/v1/attempts/${finalizedSample.attemptId}/finalize`)
+      .set(auth(finalizedSample.actor)).send({})
+  ));
+  assert.ok(replayedFinalizations.every((response) => response.status === 200), JSON.stringify(replayedFinalizations.map((response) => response.body)));
+  assert.ok(replayedFinalizations.every((response) => response.body.complete === true));
+  const memberAfterReplay = (await memberRef.get()).data();
+  const auditAfterReplay = await adminDb.collection("audit_logs")
+    .where("targetId", "==", quizId).where("actorId", "==", finalizedSample.actor.uid).get();
+  assert.equal(memberAfterReplay?.quizzesPlayed, memberBeforeReplay?.quizzesPlayed);
+  assert.equal(auditAfterReplay.size, auditBeforeReplay.size);
+  assert.equal((await adminDb.collection("quiz_results").doc(finalizedSample.attemptId).get()).exists, true);
+
   const admin = await createAdminActor();
   const memoryBeforeBurst = process.memoryUsage();
   const [discoveryBurst, registrationBurst, resultHistoryBurst, adminDirectoryBurst] = await Promise.all([
