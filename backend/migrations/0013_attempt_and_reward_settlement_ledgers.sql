@@ -146,3 +146,25 @@ CREATE TABLE IF NOT EXISTS reward_reconciliation_runs (
 );
 CREATE INDEX IF NOT EXISTS reward_reconciliation_runs_recent_idx
   ON reward_reconciliation_runs (subsystem, started_at_ms DESC, id);
+
+CREATE OR REPLACE FUNCTION prevent_reward_financial_event_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'reward_financial_events is append-only; record a compensating event instead';
+END;
+$$;
+DROP TRIGGER IF EXISTS reward_financial_events_no_update ON reward_financial_events;
+CREATE TRIGGER reward_financial_events_no_update
+  BEFORE UPDATE OR DELETE ON reward_financial_events
+  FOR EACH ROW EXECUTE FUNCTION prevent_reward_financial_event_mutation();
+
+CREATE OR REPLACE FUNCTION prevent_attempt_start_event_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'attempt_start_events is immutable audit history';
+END;
+$$;
+DROP TRIGGER IF EXISTS attempt_start_events_no_update ON attempt_start_events;
+CREATE TRIGGER attempt_start_events_no_update
+  BEFORE UPDATE OR DELETE ON attempt_start_events
+  FOR EACH ROW EXECUTE FUNCTION prevent_attempt_start_event_mutation();
