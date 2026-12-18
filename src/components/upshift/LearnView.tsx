@@ -830,6 +830,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                   const subject = taxonomy.find((node) => node.id === topic.parentId);
                   const course = visibleCourses.find((item) => Array.isArray(item.topicIds) && item.topicIds.includes(topic.id));
                   const progress = course?.progress;
+                  const hasPublishedLessons = Boolean(course && progress && progress.totalLessons > 0);
                   const percent = progress?.percentComplete ?? 0;
                   return (
                     <article key={topic.id} className="rounded-2xl border border-neutral-200 bg-white p-3.5 text-left shadow-sm shadow-neutral-900/[0.02] dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:p-4">
@@ -842,11 +843,11 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                       </div>
                       <p className="mt-1.5 line-clamp-2 text-[11px] leading-[1.45rem] text-neutral-500 dark:text-neutral-400">{topic.description ?? course?.summary ?? "Explore lessons and build confidence in this topic."}</p>
                       <div className="mt-2.5 flex items-center justify-between text-[10px] text-neutral-500 dark:text-neutral-400">
-                        <span>{progress ? progress.completedLessons + " of " + progress.totalLessons + " lessons complete" : "Ready to explore"}</span>
-                        <span className="font-semibold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{progress?.percentComplete ?? 0}%</span>
+                        <span>{hasPublishedLessons ? progress.completedLessons + " of " + progress.totalLessons + " lessons complete" : "No lessons published yet"}</span>
+                        {hasPublishedLessons && <span className="font-semibold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{percent}%</span>}
                       </div>
-                      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="h-full rounded-full bg-[var(--quizare-accent-burnt)]" style={{ width: (progress?.percentComplete ?? 0) + "%" }}/></div>
-                      <button type="button" disabled={!course || courseLoading} onClick={() => course && void openCourse(course.id)} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-3 text-[11px] font-semibold text-white transition-colors hover:bg-[var(--quizare-brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)]/60 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{progress?.inProgressLessons ? "Continue topic" : progress?.completedLessons ? "Review topic" : "Explore topic"}<ArrowRight className="h-3.5 w-3.5"/></button>
+                      {hasPublishedLessons && <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="h-full rounded-full bg-[var(--quizare-accent-burnt)]" style={{ width: percent + "%" }}/></div>}
+                      <button type="button" disabled={!hasPublishedLessons || courseLoading} onClick={() => course && hasPublishedLessons && void openCourse(course.id)} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-3 text-[11px] font-semibold text-white transition-[filter] hover:brightness-90 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)]/60 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{!hasPublishedLessons ? "Lessons coming soon" : progress?.inProgressLessons ? "Continue topic" : progress?.completedLessons ? "Review topic" : "Explore topic"}{hasPublishedLessons && <ArrowRight className="h-3.5 w-3.5"/>}</button>
                     </article>
                   );
                 })}
