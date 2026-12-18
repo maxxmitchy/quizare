@@ -114,6 +114,17 @@ export class PostgresAttemptResultFinalizationRepository implements AttemptResul
         [attempt.id, command.finalizedAtMs, scoring.score, scoring.correctCount],
       );
       if (updated.rowCount !== 1) throw reject("Attempt finalization lost its locked state.", "ATTEMPT_FINALIZATION_CONFLICT");
+      await connection.query(
+        "INSERT INTO attempt_audit_events (id,attempt_id,quiz_id,user_id,actor_name,action,summary,occurred_at_ms,payload) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb) ON CONFLICT (attempt_id) DO NOTHING",
+        ["audit_attempt_" + attempt.id,attempt.id,attempt.quiz_id,attempt.user_id,result.userName,"ATTEMPT_SUBMITTED",result.userName + " submitted a competition attempt for result verification.",command.finalizedAtMs,JSON.stringify({score:scoring.score,correctCount:scoring.correctCount,totalQuestions:questionIds.length})]
+      );
+      if (Number(attempt.focus_loss_count) >= 3) {
+        await connection.query(
+          "INSERT INTO fairplay_cases (id,attempt_id,quiz_id,user_id,user_name,risk_score,signals,status,created_at_ms) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9) ON CONFLICT (attempt_id) DO NOTHING",
+          ["fp_" + attempt.id,attempt.id,attempt.quiz_id,attempt.user_id,result.userName,Math.min(30,Number(attempt.focus_loss_count)*7),JSON.stringify(["Repeated focus-loss events recorded during the timed competition."]),"FLAGGED_FOR_REVIEW",command.finalizedAtMs]
+        );
+      }
+      await connection.query("INSERT INTO member_attempt_progress (user_id,quizzes_played,updated_at) VALUES ($1,1,now()) ON CONFLICT (user_id) DO UPDATE SET quizzes_played=member_attempt_progress.quizzes_played+1,updated_at=now()",[attempt.user_id]);
       await connection.query("COMMIT");
       return result;
     } catch (error) {
