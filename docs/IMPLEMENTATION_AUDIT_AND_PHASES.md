@@ -1072,3 +1072,11 @@ Phase 12 remains active. Continue with full contract/integration verification of
 ### CI correction — settlement transition status typing (18 December 2026)
 
 Quality Gate run [50368590837](https://github.com/maxxmitchy/quizare/actions/runs/50368590837) exposed a strict TypeScript error in `postgres-reward-settlement.repository.ts`: the payout/refund transition maps included `REFUND_PENDING`, which is not part of the shared `SettlementStatus` union. Removed those two invalid map entries; all supported settlement states remain explicitly mapped. The code correction is commit `5588448ff2b37a1ad33b6a9b2e7e9941092667fb`. Re-run both workflows on the corrected head before claiming acceptance.
+
+### Phase 12 settlement hardening follow-up — 18 December 2026
+
+- The first Quality Gate after the local migration/report milestone exposed two invalid `REFUND_PENDING` keys in the payout/refund transition maps. That value is not part of the shared `SettlementStatus` union or the migration's allowed aggregate states. Removed the unsupported keys; all actual shared states remain represented. See commit `5588448ff2b37a1ad33b6a9b2e7e9941092667fb`.
+- A further review identified an idempotency edge case: replaying a previously accepted financial event after the aggregate had advanced to a later state would be rejected as a stale transition. The repository now verifies the event-key binding against quiz, subsystem, attempt, from-status and to-status, then returns the original transition result without mutating the newer aggregate. Reusing the same key for a different transition still fails closed.
+- Added real-PostgreSQL integration coverage that replays the original payout PENDING→PROCESSING event after the payout has advanced to PAID and asserts that the aggregate remains PAID. Commits: `2fcce8ec28ed68c8e1931526bd5f492392fe0416` and `980de1b9aa86fae8612083b91a783c39df32797e`.
+- The audit history preceding the migration progress note was restored from the unmodified parent document after a documentation-editing issue. The full prior phase history and verification notes are retained.
+- CI for the corrected final head must complete before this settlement slice is considered accepted; no test result is inferred from the source change alone.
