@@ -60,7 +60,7 @@ export class PostgresAttemptResultFinalizationRepository implements AttemptResul
           score: Number(row.score), correctCount: Number(row.correct_count),
           incorrectCount: Number(payload.incorrectCount ?? 0), unansweredCount: Number(payload.unansweredCount ?? 0),
           totalResponseMs: Number(row.total_response_ms), totalQuestions: Number(row.total_questions),
-          completedAtMs: Number(row.completed_at_ms), completionStatus: "PENDING_VERIFICATION", alreadyFinalized: true,
+          completedAtMs: Number(row.completed_at_ms), completionStatus: payload.completionStatus === "UNDER_REVIEW" ? "UNDER_REVIEW" : "PENDING_VERIFICATION", alreadyFinalized: true,
         };
         await connection.query("COMMIT");
         return result;
@@ -97,18 +97,18 @@ export class PostgresAttemptResultFinalizationRepository implements AttemptResul
         attemptId: attempt.id, quizId: attempt.quiz_id, userId: attempt.user_id,
         userName: command.userName.slice(0,100), handle: command.handle.slice(0,80),
         ...scoring, totalQuestions: questionIds.length, completedAtMs,
-        completionStatus: "PENDING_VERIFICATION", alreadyFinalized: false,
+        completionStatus: Number(attempt.focus_loss_count) >= 3 ? "UNDER_REVIEW" : "PENDING_VERIFICATION", alreadyFinalized: false,
       };
       await connection.query(
         `INSERT INTO quiz_results
           (id,quiz_id,attempt_id,user_id,user_name,handle,score,correct_count,total_questions,
            total_response_ms,completed_at_ms,completion_status,source_payload)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'PENDING_VERIFICATION',$12::jsonb)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb)
          ON CONFLICT (attempt_id) DO NOTHING`,
         [attempt.id,attempt.quiz_id,attempt.id,attempt.user_id,result.userName,result.handle,
           scoring.score,scoring.correctCount,questionIds.length,scoring.totalResponseMs,completedAtMs,
-          JSON.stringify({ incorrectCount: scoring.incorrectCount, unansweredCount: scoring.unansweredCount,
-            focusLossCount: Number(attempt.focus_loss_count), scoringVersion: 1 })],
+          result.completionStatus, JSON.stringify({ incorrectCount: scoring.incorrectCount, unansweredCount: scoring.unansweredCount,
+            focusLossCount: Number(attempt.focus_loss_count), completionStatus: result.completionStatus, scoringVersion: 1 })],
       );
       const updated = await connection.query(
         `UPDATE quiz_attempts SET result_finalized_at_ms=$2,score=$3,correct_count=$4,updated_at=now()
