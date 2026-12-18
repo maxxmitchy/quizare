@@ -200,12 +200,11 @@ learningRouter.get("/taxonomy", async (_req, res, next) => {
     const eligibleTopicIds = new Set(allNodes
       .filter((node) => node.level === "TOPIC" && (topicQuestionCounts.get(node.id) ?? 0) > 0)
       .map((node) => node.id));
-    const eligibleSubjectIds = new Set(allNodes
-      .filter((node) => node.level === "TOPIC" && eligibleTopicIds.has(node.id) && typeof node.parentId === "string")
-      .map((node) => node.parentId as string));
     const nodes = allNodes
-      .filter((node) => node.level === "TOPIC" ? eligibleTopicIds.has(node.id)
-        : node.level === "SUBJECT" ? eligibleSubjectIds.has(node.id)
+      // Keep active subjects available as parents for creator-added topics,
+      // but expose only topics/subtopics that have published question content.
+      .filter((node) => node.level === "SUBJECT" ? true
+        : node.level === "TOPIC" ? eligibleTopicIds.has(node.id)
           : typeof node.parentId === "string" && eligibleTopicIds.has(node.parentId))
       .map((node) => ({
         id: node.id,
