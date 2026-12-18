@@ -39,7 +39,7 @@ test("PostgreSQL attempt finalization scores from protected keys and is idempote
     await pool.query(
       `INSERT INTO quiz_attempts
        (id,quiz_id,user_id,status,question_order,current_question_index,completed_at_ms,focus_loss_count,started_at_ms,quiz_duration_seconds,quiz_ends_at_ms)
-       VALUES ($1,$2,$3,'SUBMITTED',ARRAY['q1','q2']::text[],2,1800000000100,0,1800000000000,60,1800000060000)`,
+       VALUES ($1,$2,$3,'SUBMITTED',ARRAY['q1','q2']::text[],2,1800000000100,3,1800000000000,60,1800000060000)`,
       [attemptId,quizId,uid],
     );
     await pool.query(
@@ -80,7 +80,9 @@ test("PostgreSQL attempt finalization scores from protected keys and is idempote
     const progress = await pool.query("SELECT quizzes_played FROM member_attempt_progress WHERE user_id=$1",[uid]);
     assert.equal(Number(progress.rows[0]?.quizzes_played),1);
     const fairplay = await pool.query("SELECT COUNT(*)::int AS count FROM fairplay_cases WHERE attempt_id=$1",[attemptId]);
-    assert.equal(Number(fairplay.rows[0]?.count),0);
+    assert.equal(Number(fairplay.rows[0]?.count),1);
+    const fairplayRisk = await pool.query("SELECT risk_score FROM fairplay_cases WHERE attempt_id=$1",[attemptId]);
+    assert.equal(Number(fairplayRisk.rows[0]?.risk_score),21);
   } finally {
     await pool.query("DELETE FROM attempt_audit_events WHERE attempt_id=$1",[attemptId]);
     await pool.query("DELETE FROM fairplay_cases WHERE attempt_id=$1",[attemptId]);
