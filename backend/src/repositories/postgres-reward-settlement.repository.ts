@@ -55,6 +55,9 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
     const connection = await this.pool.connect();
     try {
       await connection.query("BEGIN");
+      await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [command.quizId]);
+      const quiz = await connection.query("SELECT id FROM quizzes WHERE id=$1 FOR UPDATE", [command.quizId]);
+      if (!quiz.rows[0]) throw reject("Reward Challenge not found.", "REWARD_CHALLENGE_NOT_FOUND", 404);
       const priorAttempt = await connection.query<{
         id: string; quiz_id: string; status: SettlementStatus; amount_minor: number | string; currency: string;
       }>(
@@ -162,6 +165,7 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
     const connection = await this.pool.connect();
     try {
       await connection.query("BEGIN");
+      await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [command.eventKeyHash]);
       const current = await connection.query<Row>(
         `SELECT status,current_attempt_id FROM ${table} WHERE quiz_id=$1 FOR UPDATE`, [command.quizId],
       );
