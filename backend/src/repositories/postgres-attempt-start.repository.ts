@@ -47,12 +47,24 @@ export class PostgresAttemptStartRepository implements AttemptStartRepository {
           input.isAdminPreview, input.startedAtMs, input.quizDurationSeconds, input.actorName.slice(0,120)],
       );
       if (inserted.rows.length === 0) {
-        const existing = await connection.query<{ quiz_id: string; user_id: string; is_admin_preview: boolean }>(
-          `SELECT quiz_id,user_id,is_admin_preview FROM ${table} WHERE id=$1 FOR UPDATE`, [input.attemptId],
+        const existing = await connection.query<{
+          quiz_id: string; user_id: string; is_admin_preview: boolean;
+          question_order: string[]; started_at_ms: number | string;
+          quiz_duration_seconds: number | string; quiz_ends_at_ms: number | string;
+          actor_name: string;
+        }>(
+          `SELECT quiz_id,user_id,is_admin_preview,question_order,started_at_ms,
+                  quiz_duration_seconds,quiz_ends_at_ms,actor_name
+           FROM ${table} WHERE id=$1 FOR UPDATE`, [input.attemptId],
         );
         const prior = existing.rows[0];
         if (!prior || prior.quiz_id !== input.quizId || prior.user_id !== input.userId
-          || prior.is_admin_preview !== input.isAdminPreview) {
+          || prior.is_admin_preview !== input.isAdminPreview
+          || JSON.stringify(prior.question_order) !== JSON.stringify(input.questionOrder)
+          || Number(prior.started_at_ms) !== input.startedAtMs
+          || Number(prior.quiz_duration_seconds) !== input.quizDurationSeconds
+          || Number(prior.quiz_ends_at_ms) !== input.quizEndsAtMs
+          || prior.actor_name !== input.actorName.slice(0, 120)) {
           throw reject("The attempt identifier is already owned by another session.", "ATTEMPT_ID_CONFLICT");
         }
         await connection.query("COMMIT");
