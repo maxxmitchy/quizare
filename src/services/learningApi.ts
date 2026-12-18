@@ -50,11 +50,18 @@ export type LearningCourseDetail = Omit<LearningCourseSummary, "moduleCount" | "
 export interface LearningCourseModule { id: string; title: string; purpose: string; lessonIds: string[]; lessons: LearningLesson[]; }
 export interface LearningTaxonomyNode {
   id: string; name: string; level: "SUBJECT" | "TOPIC" | "SUBTOPIC";
-  parentId: string | null; description?: string; sortOrder: number;
+  parentId: string | null; description?: string; sortOrder: number; questionCount?: number;
 }
 export async function fetchLearningTaxonomy(signal?: AbortSignal): Promise<LearningTaxonomyNode[]> {
   const response = await request<{ nodes: LearningTaxonomyNode[] }>("/v1/learn/taxonomy", { signal }, false, true);
   return response.nodes;
+}
+export async function createLearningTopic(input: { name: string; parentId: string }): Promise<LearningTaxonomyNode> {
+  const response = await request<{ node: LearningTaxonomyNode }>("/v1/question-taxonomy/topics", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return response.node;
 }
 export async function fetchLearningCatalog(courseIds: readonly string[] = [], lessonIds: readonly string[] = [], signal?: AbortSignal): Promise<LearningCatalog> {
   const params = new URLSearchParams();
