@@ -63,4 +63,34 @@ describe("learningApi embedded request lifecycle", () => {
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(init.signal).toBe(controller.signal);
   });
+
+  it("surfaces a clear error when the catalog endpoint returns an HTTP failure", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: { code: "LEARN_CATALOG_FAILED", message: "The learning catalog is temporarily unavailable." },
+    }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { fetchLearningCatalog } = await import("./learningApi");
+    await expect(fetchLearningCatalog(["course-title-bcbc117a"], []))
+      .rejects.toThrow("The learning catalog is temporarily unavailable.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("surfaces a clear error when a course detail request returns 404", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." },
+    }), {
+      status: 404,
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { fetchLearningCourse } = await import("./learningApi");
+    await expect(fetchLearningCourse("missing-course"))
+      .rejects.toThrow("The requested published course does not exist.");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

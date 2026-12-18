@@ -364,3 +364,103 @@ test("UPSHIFT catalog scopes dynamic content to linked IDs and batches private p
   assert.equal(malformed.status, 400);
   assert.equal(malformed.body.error.code, "INVALID_LEARNING_CATALOG_FILTER");
 });
+
+test("filtering by a single dynamic lesson does not pull in its parent course, and full dynamic course loading is isolated from legacy progress corruption", async () => {
+  const learner = await createActor("dynamic_isolation");
+  const courseId = `course-title-${suffix}`;
+  const lessonA = `lesson-a-${suffix}`;
+  const lessonB = `lesson-b-${suffix}`;
+  const draftLesson = `lesson-draft-${suffix}`;
+  createdCourseIds.push(courseId);
+  createdLessonIds.push(lessonA, lessonB, draftLesson);
+
+  await adminDb.collection("learn_courses").doc(courseId).set({
+    id: courseId,
+    title: "Multi-module dynamic course",
+    summary: "Regression course",
+    audience: "Challenge learners",
+    outcomes: ["Complete lessons"],
+    level: "introductory",
+    estimatedMinutes: 30,
+    topicIds: null,
+    skillIds: [],
+    version: 5,
+    status: "PUBLISHED",
+    modules: [
+      null,
+      {
+        id: "module-1",
+        title: "Module 1",
+        purpose: "First module",
+        lessonIds: [lessonA, lessonA, draftLesson, "nonexistent-lesson"],
+      },
+      {
+        id: "module-2",
+        title: "Module 2",
+        purpose: "Second module",
+        lessonIds: [lessonB],
+      },
+    ],
+  });
+  await Promise.all([
+    adminDb.collection("learn_lessons").doc(lessonA).set({
+      id: lessonA, title: "Lesson A", summary: "First lesson", objective: "Objective A",
+      estimatedMinutes: 10, version: 1, status: "PUBLISHED",
+      slides: [null, { id: "s1", heading: "Slide 1", body: "Content A", takeaways: ["Point A"], images: [], links: [] }],
+      exercise: { prompt: "Prompt A", deliverable: "Deliverable A" },
+    }),
+    adminDb.collection("learn_lessons").doc(lessonB).set({
+      id: lessonB, title: "Lesson B", summary: "Second lesson", objective: "Objective B",
+      estimatedMinutes: 10, version: 1, status: "PUBLISHED",
+      slides: [{ id: "s2", heading: "Slide 1", body: "Content B", takeaways: [], images: [], links: [] }],
+      exercise: null,
+    }),
+    adminDb.collection("learn_lessons").doc(draftLesson).set({
+      id: draftLesson, title: "Draft lesson", summary: "Unpublished", objective: "Draft",
+      estimatedMinutes: 5, version: 1, status: "DRAFT", slides: [], exercise: {},
+    }),
+  ]);
+
+  // Corrupt an unrelated legacy progress document for the learner to prove
+  // dynamic course catalog requests do not fail with 503.
+  await adminDb.collection(progressCollection).doc(`corrupt_${learner.uid}`).set({
+    uid: learner.uid,
+    lessonId: "find-a-real-problem",
+    status: "invalid_status",
+  });
+
+  // 1) Requesting only lessonB must return it as a standalone lesson without
+  // pulling in the entire published parent course.
+  const singleLessonRes = await request(app)
+    .get(`/v1/learn/catalog?lessonIds=${encodeURIComponent(lessonB)}`)
+    .set(auth(learner));
+  assert.equal(singleLessonRes.status, 200);
+  assert.deepEqual(singleLessonRes.body.courses, []);
+  assert.deepEqual(singleLessonRes.body.standaloneLessons.map((l: { id: string }) => l.id), [lessonB]);
+  assert.equal(singleLessonRes.body.summary.totalLessons, 1);
+
+  // 2) Requesting the full course returns normalized multi-module data consistently
+  // across both /catalog and /courses/:courseId even with corrupted legacy progress.
+  const fullCourseCatalog = await request(app)
+    .get(`/v1/learn/catalog?courseIds=${encodeURIComponent(courseId)}`)
+    .set(auth(learner));
+  assert.equal(fullCourseCatalog.status, 200);
+  assert.equal(fullCourseCatalog.body.courses.length, 1);
+  const catalogCourse = fullCourseCatalog.body.courses[0];
+  assert.equal(catalogCourse.id, courseId);
+  assert.deepEqual(catalogCourse.topicIds, []);
+  assert.equal(catalogCourse.moduleCount, 2);
+  assert.equal(catalogCourse.lessonCount, 2);
+  assert.deepEqual(catalogCourse.modules[0].lessonIds, [lessonA]);
+  assert.deepEqual(catalogCourse.modules[1].lessonIds, [lessonB]);
+
+  const fullCourseDetail = await request(app)
+    .get(`/v1/learn/courses/${encodeURIComponent(courseId)}`)
+    .set(auth(learner));
+  assert.equal(fullCourseDetail.status, 200);
+  assert.equal(fullCourseDetail.body.course.moduleCount, 2);
+  assert.equal(fullCourseDetail.body.course.lessonCount, 2);
+  assert.deepEqual(fullCourseDetail.body.modules[0].lessonIds, [lessonA]);
+  assert.deepEqual(fullCourseDetail.body.modules[1].lessonIds, [lessonB]);
+  assert.equal(fullCourseDetail.body.modules[0].lessons[0].sections.length, 1);
+});

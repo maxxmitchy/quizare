@@ -41,6 +41,14 @@ import {
   type LearningCourseModule,
   type LearningLesson,
 } from "../../services/learningApi";
+import {
+  normalizeLearningCatalog,
+  normalizeLearningCourseResponse,
+  normalizeLearningLesson,
+  resolveVisibleCourseIds,
+} from "../../domain/learning-pathway";
+
+const EMPTY_IDS: string[] = [];
 
 type CourseResponse = {
   schemaVersion: number;
@@ -79,7 +87,7 @@ const progressForModules = (modules: LearningCourseModule[]) => {
   };
 };
 
-export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; topicIds?: string[]; title?: string; description?: string; embedded?: boolean; initialLessonId?: string; standalone?: boolean }> = ({ courseIds, lessonIds = [], topicIds = [], title, description, embedded = false, initialLessonId, standalone = false }) => {
+export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; topicIds?: string[]; title?: string; description?: string; embedded?: boolean; initialLessonId?: string; standalone?: boolean }> = ({ courseIds, lessonIds = EMPTY_IDS, topicIds = EMPTY_IDS, title, description, embedded = false, initialLessonId, standalone = false }) => {
   const { currentUser, authReady, setAuthModalOpen, navigate } = useQuizare();
   const [catalog, setCatalog] = useState<LearningCatalog | null>(null);
   const [latestResumeLesson, setLatestResumeLesson] = useState<LearningLesson | null>(null);
@@ -100,18 +108,10 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const linkedCourseIds = useMemo(() => new Set(standalone
     ? (catalog?.courses ?? []).map((course) => course.id)
     : courseIds ?? (catalog?.courses ?? []).filter((course) => { const ids = (course.modules ?? []).flatMap((module) => module.lessonIds); return ids.length > 0 && ids.every((id) => linkedLessonIds.has(id)); }).map((course) => course.id)), [catalog, courseIds, linkedLessonIds, standalone]);
-  const visibleCourseIds = useMemo(() => {
-    const courses = catalog?.courses ?? [];
-    const ids = new Set(linkedCourseIds);
-    const pending = [...ids];
-    while (pending.length) {
-      const course = courses.find((item) => item.id === pending.pop());
-      for (const prerequisiteId of course?.prerequisiteCourseIds ?? []) {
-        if (!ids.has(prerequisiteId)) { ids.add(prerequisiteId); pending.push(prerequisiteId); }
-      }
-    }
-    return ids;
-  }, [catalog, linkedCourseIds]);
+  const visibleCourseIds = useMemo(
+    () => resolveVisibleCourseIds(linkedCourseIds, catalog?.courses),
+    [catalog?.courses, linkedCourseIds],
+  );
   const visibleCourses = useMemo(() => (Array.isArray(catalog?.courses) ? catalog.courses : []).filter((course) => course && typeof course.id === "string" && visibleCourseIds.has(course.id)), [catalog, visibleCourseIds]);
   // Resolve the practice target once and use the same eligibility check for
   // both the button state and its click handler. Checking for any TOPIC in
@@ -121,12 +121,24 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       node.level === "TOPIC" &&
       (topicIds.length > 0
         ? topicIds.includes(node.id)
-        : visibleCourses.some((course) => course.topicIds.includes(node.id))),
+        : visibleCourses.some((course) => Array.isArray(course.topicIds) && course.topicIds.includes(node.id))),
     ) ?? null,
     [taxonomy, topicIds, visibleCourses],
   );
   const linkedCourseLessonIds = useMemo(() => new Set((catalog?.courses ?? []).filter((course) => visibleCourseIds.has(course.id)).flatMap((course) => (Array.isArray(course.modules) ? course.modules : []).flatMap((module) => Array.isArray(module.lessonIds) ? module.lessonIds : []))), [catalog, visibleCourseIds]);
-  const individualLessons = useMemo(() => (Array.isArray(catalog?.lessons) ? catalog.lessons : Array.isArray(catalog?.standaloneLessons) ? catalog.standaloneLessons : []).filter((lesson) => lesson && typeof lesson.id === "string" && linkedLessonIds.has(lesson.id) && !linkedCourseLessonIds.has(lesson.id)), [catalog, linkedLessonIds, linkedCourseLessonIds]);
+  const individualLessons = useMemo(() => {
+    const combined = [
+      ...(Array.isArray(catalog?.lessons) ? catalog.lessons : []),
+      ...(Array.isArray(catalog?.standaloneLessons) ? catalog.standaloneLessons : []),
+    ];
+    const uniqueById = new Map<string, LearningLesson>();
+    for (const lesson of combined) {
+      if (lesson && typeof lesson.id === "string" && !uniqueById.has(lesson.id)) {
+        uniqueById.set(lesson.id, lesson);
+      }
+    }
+    return [...uniqueById.values()].filter((lesson) => linkedLessonIds.has(lesson.id) && !linkedCourseLessonIds.has(lesson.id));
+  }, [catalog, linkedLessonIds, linkedCourseLessonIds]);
   const pathwayStats = useMemo(() => {
     // The catalog API calculates these totals across unique published lesson
     // IDs and their actual learner progress. Do not re-sum course summaries:
@@ -208,10 +220,12 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
       return;
     }
     try {
-      const result = await fetchLearningCatalog(
-        courseIdKey ? courseIdKey.split(",") : [],
-        lessonIdKey ? lessonIdKey.split(",") : [],
-        signal,
+      const result = normalizeLearningCatalog(
+        await fetchLearningCatalog(
+          courseIdKey ? courseIdKey.split(",") : [],
+          lessonIdKey ? lessonIdKey.split(",") : [],
+          signal,
+        ),
       );
       if (!signal?.aborted) setCatalog(result);
     } catch (err) {
@@ -459,26 +473,12 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     setScreen("course");
     window.scrollTo({ top: 0, behavior: "instant" });
     try {
-      const response = await fetchLearningCourse(courseId, controller.signal);
-      if (!response || response.course?.id !== courseId || !Array.isArray(response.modules)) {
-        throw new Error("The learning service returned an invalid course structure.");
-      }
+      const response = normalizeLearningCourseResponse(
+        await fetchLearningCourse(courseId, controller.signal),
+        courseId,
+      );
       if (!controller.signal.aborted && requestId === courseRequestId.current) {
-        const seenModuleIds = new Set<string>();
-        const modules = response.modules.filter((module) => {
-          if (!module || typeof module.id !== "string" || seenModuleIds.has(module.id)) return false;
-          seenModuleIds.add(module.id);
-          return true;
-        }).map((module) => {
-          const seenLessonIds = new Set<string>();
-          const lessons = (Array.isArray(module.lessons) ? module.lessons : []).filter((lesson) => {
-            if (!lesson || typeof lesson.id !== "string" || seenLessonIds.has(lesson.id)) return false;
-            seenLessonIds.add(lesson.id);
-            return true;
-          });
-          return { ...module, lessons };
-        });
-        setCourseResponse({ ...response, modules });
+        setCourseResponse(response);
       }
     } catch (err) {
       if (!controller.signal.aborted && requestId === courseRequestId.current) {
@@ -518,9 +518,11 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     setOpeningLessonId(lessonId);
     setCourseLoading(true); setError("");
     try {
-      let lesson = await fetchLearningLesson(lessonId);
+      const fetched = normalizeLearningLesson(await fetchLearningLesson(lessonId));
+      if (!fetched) throw new Error("The learning service returned an invalid lesson structure.");
+      let lesson = fetched;
       if (currentUser && lesson.progress === "not_started") {
-        lesson = await startLearningLesson(lessonId);
+        lesson = normalizeLearningLesson(await startLearningLesson(lessonId)) ?? lesson;
         applyLessonUpdate(lesson);
       }
       setCourseResponse(makeStandaloneCourseResponse(lesson));
@@ -606,9 +608,11 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
         return;
       }
       if ((link.targetType === "lesson" || link.targetType === "slide") && link.lessonId) {
-        let destination = await fetchLearningLesson(link.lessonId);
+        const fetchedDestination = normalizeLearningLesson(await fetchLearningLesson(link.lessonId));
+        if (!fetchedDestination) throw new Error("The linked learning destination returned an invalid lesson structure.");
+        let destination = fetchedDestination;
         if (currentUser && destination.progress === "not_started") {
-          destination = await startLearningLesson(link.lessonId);
+          destination = normalizeLearningLesson(await startLearningLesson(link.lessonId)) ?? destination;
           applyLessonUpdate(destination);
         }
         setCourseResponse({ schemaVersion: 1, course: { id: "", title: "Linked learning content", summary: destination.summary, audience: "", outcomes: [], level: "introductory", estimatedMinutes: destination.estimatedMinutes, topicIds: [], skillIds: [], prerequisiteCourseIds: [], relatedCourseIds: [], version: 1, progress: { totalLessons: 1, completedLessons: destination.progress === "completed" ? 1 : 0, inProgressLessons: destination.progress === "in_progress" ? 1 : 0, percentComplete: destination.progress === "completed" ? 100 : 0, nextLessonId: destination.progress === "completed" ? null : destination.id } }, modules: [{ id: "linked-content", title: "Linked lesson", purpose: "Opened from a slide link.", lessonIds: [destination.id], lessons: [destination] }] });
@@ -661,7 +665,11 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
           setLessonIntroOpen(false);
           setScreen("course");
           setError("Your lesson is complete, but the next lesson could not be opened. You can continue from the course overview.");
-          void fetchLearningCourse(activeCourseId).then(setCourseResponse).catch(() => {});
+          if (activeCourseId) {
+            void fetchLearningCourse(activeCourseId)
+              .then((res) => setCourseResponse(normalizeLearningCourseResponse(res, activeCourseId)))
+              .catch(() => {});
+          }
           void loadCatalog();
         }
       } else {
@@ -813,9 +821,9 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                 <p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">Choose a topic to open its guided lessons. You can practise it separately whenever you're ready.</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                {taxonomy.filter((node) => node.level === "TOPIC" && (topicIds.length ? topicIds.includes(node.id) : visibleCourses.some((course) => course.topicIds.includes(node.id)))).map((topic) => {
+                {taxonomy.filter((node) => node.level === "TOPIC" && (topicIds.length ? topicIds.includes(node.id) : visibleCourses.some((course) => Array.isArray(course.topicIds) && course.topicIds.includes(node.id)))).map((topic) => {
                   const subject = taxonomy.find((node) => node.id === topic.parentId);
-                  const course = visibleCourses.find((item) => item.topicIds.includes(topic.id));
+                  const course = visibleCourses.find((item) => Array.isArray(item.topicIds) && item.topicIds.includes(topic.id));
                   const progress = course?.progress;
                   const percent = progress?.percentComplete ?? 0;
                   return (
@@ -848,7 +856,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                 {practiceSummary && <div className="rounded-xl bg-[var(--quizare-learn-surface-soft)] px-3 py-2 text-right dark:bg-[var(--quizare-learn-surface-dark)]"><p className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">Practice accuracy</p><p className="text-lg font-bold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{practiceSummary.summary.accuracyPercent}%</p><p className="text-[9px] text-neutral-500">{practiceSummary.summary.answered} answered</p></div>}
               </div>
               <div className="space-y-2">
-                {taxonomy.filter((node) => node.level === "TOPIC" && (topicIds.length ? topicIds.includes(node.id) : visibleCourses.some((course) => course.topicIds.includes(node.id)))).map((topic) => {
+                {taxonomy.filter((node) => node.level === "TOPIC" && (topicIds.length ? topicIds.includes(node.id) : visibleCourses.some((course) => Array.isArray(course.topicIds) && course.topicIds.includes(node.id)))).map((topic) => {
                   const subject = taxonomy.find((node) => node.id === topic.parentId);
                   const stats = practiceSummary?.topics.find((item) => item.topicId === topic.id);
                   return <article key={topic.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-3.5 py-3 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]">
@@ -889,7 +897,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             <section className="mt-6 sm:mt-7">
               <div className="mb-2.5 flex items-center justify-between">
                 <h2 className="text-[11px] font-semibold text-[var(--quizare-brand-ink)] dark:text-white sm:text-sm">Preparation pathway</h2>
-                <span className="text-[10px] text-neutral-500 dark:text-neutral-400 sm:text-xs">{linkedCourseIds.size} linked · {visibleCourses.length - linkedCourseIds.size} prerequisites</span>
+                <span className="text-[10px] text-neutral-500 dark:text-neutral-400 sm:text-xs">{(() => { const linkedVisible = visibleCourses.filter((course) => linkedCourseIds.has(course.id)).length; return `${linkedVisible} linked · ${Math.max(0, visibleCourses.length - linkedVisible)} prerequisites`; })()}</span>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
               {individualLessons.map((lesson) => (
@@ -905,7 +913,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                     </div>
                     <h2 className="mt-2.5 text-[13px] font-semibold leading-[1.3] tracking-tight text-[var(--quizare-brand-ink)] dark:text-white sm:mt-4 sm:text-lg sm:leading-6">{lesson.title}</h2>
                     <p className="mt-1.5 text-[10px] leading-[1.55] text-neutral-600 dark:text-neutral-400 sm:mt-2 sm:text-sm sm:leading-6">{lesson.summary}</p>
-                    <p className="mt-2.5 text-[10px] leading-4 text-neutral-500 dark:text-neutral-400 sm:mt-4 sm:text-xs">{lesson.estimatedMinutes} min · {lesson.sections.length} slides</p>
+                    <p className="mt-2.5 text-[10px] leading-4 text-neutral-500 dark:text-neutral-400 sm:mt-4 sm:text-xs">{lesson.estimatedMinutes} min · {(lesson.sections ?? []).length} slides</p>
                     <button type="button" disabled={courseLoading} aria-busy={openingLessonId === lesson.id} onClick={() => void openStandaloneLesson(lesson.id)} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--quizare-brand-ink)] px-3 py-2 text-[10px] font-semibold text-white disabled:cursor-wait disabled:opacity-70 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)] sm:mt-5 sm:min-h-11 sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm">{openingLessonId === lesson.id ? <><LoaderCircle className="h-3 w-3 animate-spin sm:h-4 sm:w-4" /> Opening lesson…</> : <>Open lesson <ArrowRight className="h-3 w-3 sm:h-4 sm:w-4"/></>}</button>
                   </div>
                 </article>
@@ -921,8 +929,8 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                       <h2 className="mt-4 text-lg font-semibold leading-6 tracking-tight text-[var(--quizare-brand-ink)] dark:text-white">{course.title}</h2>
                       <p className="mt-2 line-clamp-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{course.summary}</p>
                       <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-xs text-neutral-500 dark:text-neutral-400">
-                        <span className="inline-flex items-center gap-1.5"><BookOpen className="h-3.5 w-3.5" /> {course.lessonCount} lessons</span>
-                        <span className="inline-flex items-center gap-1.5"><GraduationCap className="h-3.5 w-3.5" /> {course.moduleCount} modules</span>
+                        <span className="inline-flex items-center gap-1.5"><BookOpen className="h-3.5 w-3.5" /> {course.lessonCount ?? course.progress.totalLessons} lessons</span>
+                        <span className="inline-flex items-center gap-1.5"><GraduationCap className="h-3.5 w-3.5" /> {course.moduleCount ?? course.modules?.length ?? 0} modules</span>
                       </div>
                       <div className="mt-5">
                         <div className="mb-2 flex justify-between text-xs">
@@ -1178,7 +1186,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
           </div>
           <div className="mt-2 flex gap-1.5" aria-label="Slide progress">
             {slides.map((slide, index) => (
-              <span key={slide.heading} className={'h-1 flex-1 rounded-full ' + (index <= slideIndex ? 'bg-[var(--quizare-accent-burnt)]' : 'bg-neutral-200 dark:bg-white/10')} />
+              <span key={`${slide.kind}-${index}`} className={'h-1 flex-1 rounded-full ' + (index <= slideIndex ? 'bg-[var(--quizare-accent-burnt)]' : 'bg-neutral-200 dark:bg-white/10')} />
             ))}
           </div>
 
@@ -1200,8 +1208,8 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                 </div>}
                 {activeSlide.links.length > 0 && <section className="mt-6 border-t border-neutral-100 pt-5 dark:border-white/10"><p className="text-[10px] font-bold uppercase tracking-[0.12em] text-neutral-500">Continue learning</p><div className="mt-3 flex flex-wrap gap-2">{activeSlide.links.map((link) => <button key={link.id} type="button" disabled={saving} onClick={() => void teleportTo(link)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--quizare-accent-strong)]/40 bg-[var(--quizare-accent-ink)]/10 px-3 py-2 text-xs font-semibold text-[var(--quizare-accent-deep)] disabled:opacity-50 dark:text-[var(--quizare-accent-ink)]">{link.label}<ArrowRight className="h-3.5 w-3.5"/></button>)}</div><p className="mt-2 text-[10px] text-neutral-500">Opening a destination preserves this slide. Use Return to teleport back.</p></section>}
                 <ul className="mt-5 space-y-3 border-t border-neutral-100 pt-4 dark:border-white/10">
-                  {activeSlide.takeaways.map((takeaway) => (
-                    <li key={takeaway} className="flex gap-2.5 text-sm leading-6 text-neutral-600 dark:text-neutral-300">
+                  {activeSlide.takeaways.map((takeaway, takeawayIndex) => (
+                    <li key={`${takeawayIndex}-${takeaway}`} className="flex gap-2.5 text-sm leading-6 text-neutral-600 dark:text-neutral-300">
                       <CheckCircle2 className="mt-1 h-4 w-4 shrink-0 text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]" /> {takeaway}
                     </li>
                   ))}

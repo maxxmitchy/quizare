@@ -27,6 +27,8 @@ export type LearningCourse = {
 };
 
 export type LearningCourseWithProgress = LearningCourse & {
+  moduleCount: number;
+  lessonCount: number;
   progress: {
     totalLessons: number;
     completedLessons: number;
@@ -220,6 +222,8 @@ export function projectLearningCourse(
   const nextLessonId = lessons.find((lesson) => lesson.progress !== "completed")?.id ?? null;
   return {
     ...course,
+    moduleCount: course.modules.length,
+    lessonCount: courseLessonIds.length,
     progress: {
       totalLessons: courseLessonIds.length,
       completedLessons,

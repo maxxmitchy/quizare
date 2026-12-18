@@ -4,6 +4,15 @@ import { optionalAuth, requireAuth } from "../middleware/require-auth.js";
 import { adminDb } from "../firebase.js";
 import { LEARNING_PATH_VERSION, getLearningLesson, UPSHIFT_LESSONS, type LearningLessonWithProgress } from "../domain/learning.js";
 import { CURRICULUM_SCHEMA_VERSION, getPreviousLessonId, getPublishedCourse, projectLearningCatalog, projectLearningCourse } from "../domain/curriculum.js";
+import {
+  defaultDynamicProgress,
+  isValidLearnContentId,
+  normalizeDynamicCourseModules,
+  normalizePublishedDynamicLesson,
+  projectDynamicCourse,
+  type DynamicProgressProjection,
+  type NormalizedDynamicLesson,
+} from "../domain/dynamic-learning.js";
 import { LearningStore } from "../repositories/learning-store.js";
 
 export const learningRouter = Router();
@@ -19,20 +28,12 @@ function anonymousLegacyProgress(): LearningLessonWithProgress[] {
     currentSlideIndex: 0,
   }));
 }
-function parsePublishedDynamicLesson(snapshot: DocumentSnapshot) {
-  if (!snapshot.exists || snapshot.data()?.status !== "PUBLISHED") return null;
-  const data = snapshot.data()!;
-  return {
-    id: data.id, title: data.title, summary: data.summary, objective: data.objective,
-    estimatedMinutes: data.estimatedMinutes,
-    sections: (Array.isArray(data.slides) ? data.slides : []).map((slide: Record<string, unknown>) => ({
-      id: slide.id, heading: String(slide.heading ?? ""), body: String(slide.body ?? ""), takeaways: Array.isArray(slide.takeaways) ? slide.takeaways : [],
-      images: Array.isArray(slide.images) ? slide.images : [], links: Array.isArray(slide.links) ? slide.links : [],
-    })),
-    exercise: { prompt: String(data.exercise?.prompt ?? ""), deliverable: String(data.exercise?.deliverable ?? "") }, contentVersion: Number.isSafeInteger(data.version) ? data.version : 1,
-  };
+function parsePublishedDynamicLesson(snapshot: DocumentSnapshot): NormalizedDynamicLesson | null {
+  if (!snapshot.exists) return null;
+  return normalizePublishedDynamicLesson(snapshot.id, snapshot.data() as Record<string, unknown> | undefined);
 }
 async function getDynamicLesson(lessonId: string) {
+  if (!isValidLearnContentId(lessonId)) return null;
   const snapshot = await adminDb.collection("learn_lessons").doc(lessonId).get();
   return parsePublishedDynamicLesson(snapshot);
 }
@@ -65,12 +66,12 @@ async function dynamicProgress(uid: string | undefined, lessonId: string, slideC
     currentSlideIndex: clampSlideIndex(data.currentSlideIndex, slideCount),
   };
 }
-type PublishedDynamicLesson = NonNullable<ReturnType<typeof parsePublishedDynamicLesson>>;
+type PublishedDynamicLesson = NormalizedDynamicLesson;
 function parseCatalogIds(value: unknown, maximum: number): string[] | null {
   if (value === undefined) return [];
   if (typeof value !== "string" || value.length > maximum * 129) return null;
   const ids = value.split(",").map((id) => id.trim());
-  if (ids.length > maximum || ids.some((id) => !/^[A-Za-z0-9_-]{1,128}$/.test(id))) return null;
+  if (ids.length > maximum || ids.some((id) => !isValidLearnContentId(id))) return null;
   return [...new Set(ids)];
 }
 
@@ -84,20 +85,8 @@ async function getDocumentsByIds(collectionName: string, ids: readonly string[])
   return snapshots;
 }
 
-type DynamicProgressProjection = {
-  progress: "not_started" | "in_progress" | "completed";
-  startedAtMs: number | null;
-  completedAtMs: number | null;
-  currentSlideIndex: number;
-};
-
-
-function defaultDynamicProgress(): DynamicProgressProjection {
-  return { progress: "not_started", startedAtMs: null, completedAtMs: null, currentSlideIndex: 0 };
-}
-
 async function getDynamicProgressMap(uid: string | undefined, lessonIds: readonly string[], slideCounts: ReadonlyMap<string, number>) {
-  const result = new Map<string, ReturnType<typeof defaultDynamicProgress>>();
+  const result = new Map<string, DynamicProgressProjection>();
   for (const id of lessonIds) result.set(id, defaultDynamicProgress());
   if (!uid || lessonIds.length === 0) return result;
 
@@ -135,24 +124,6 @@ async function getDynamicProgressMap(uid: string | undefined, lessonIds: readonl
   }
   return result;
 }
-
-function projectDynamicLessonSnapshot(snapshot: DocumentSnapshot, progress: DynamicProgressProjection) {
-  if (!snapshot.exists || snapshot.data()?.status !== "PUBLISHED") return null;
-  const data = snapshot.data()!;
-  return {
-    id: data.id, title: data.title, summary: data.summary, objective: data.objective,
-    estimatedMinutes: data.estimatedMinutes,
-    sections: (Array.isArray(data.slides) ? data.slides : []).map((slide: Record<string, unknown>) => ({
-      id: slide.id, heading: String(slide.heading ?? ""), body: String(slide.body ?? ""), takeaways: Array.isArray(slide.takeaways) ? slide.takeaways : [],
-      images: Array.isArray(slide.images) ? slide.images : [], links: Array.isArray(slide.links) ? slide.links : [],
-    })),
-    exercise: { prompt: String(data.exercise?.prompt ?? ""), deliverable: String(data.exercise?.deliverable ?? "") },
-    contentVersion: Number.isSafeInteger(data.version) ? data.version : 1,
-    ...progress,
-    locked: false,
-  };
-}
-
 
 async function startDynamicLesson(uid: string, lessonId: string, lesson: PublishedDynamicLesson) {
   const ref = adminDb.collection("learn_content_progress").doc(uid + "_" + lessonId), now = Date.now();
@@ -280,8 +251,14 @@ learningRouter.get("/catalog", async (req, res, next) => {
     }
 
     const uid = req.firebaseUser?.uid;
-    const lessons = uid ? await store.getPath(uid) : anonymousLegacyProgress();
-    const allLegacyCourses = projectLearningCatalog(lessons);
+    const isFilteredCatalog = courseIds.length > 0 || lessonIds.length > 0;
+    const needsLegacyPath = !isFilteredCatalog
+      || courseIds.some((id) => Boolean(getPublishedCourse(id)))
+      || lessonIds.some((id) => Boolean(getLearningLesson(id)));
+    const lessons = needsLegacyPath
+      ? (uid ? await store.getPath(uid) : anonymousLegacyProgress())
+      : [];
+    const allLegacyCourses = needsLegacyPath ? projectLearningCatalog(lessons) : [];
     // A filtered catalogue is a pathway projection, not a request for every
     // published legacy course. Keep only explicitly requested legacy courses,
     // or (when only lesson IDs are supplied) courses fully represented by the
@@ -294,83 +271,60 @@ learningRouter.get("/catalog", async (req, res, next) => {
       const courseLessonIds = course.modules.flatMap((module) => module.lessonIds);
       return courseLessonIds.length > 0 && courseLessonIds.every((id) => linkedLegacyLessonIds.has(id));
     });
-    // The quiz creator requests the unfiltered catalogue. Fetch every published
-    // dynamic course in that case; getDocumentsByIds([]) intentionally returns
-    // no documents and previously hid every Learn Studio course from quizzes.
+    // Unfiltered catalogue requests (Learn library & quiz creator) fetch every
+    // published dynamic course. Filtered pathway requests fetch ONLY explicitly
+    // linked courseIds so linking a single lesson never drags in its whole course.
     const courseDocs = courseIds.length
       ? await getDocumentsByIds("learn_courses", courseIds)
-      : (await adminDb.collection("learn_courses").where("status", "==", "PUBLISHED").get()).docs;
+      : isFilteredCatalog
+        ? []
+        : (await adminDb.collection("learn_courses").where("status", "==", "PUBLISHED").get()).docs;
     const dynamicCourseIds = new Set(courseDocs.filter((doc) => doc.exists).map((doc) => doc.id));
     const publishedCourseDocs = courseDocs.filter((doc) => doc.exists && doc.data()?.status === "PUBLISHED");
-    const courseModulesById = new Map<string, Array<Record<string, unknown> & { lessonIds: string[] }>>();
     const linkedLessonIds = new Set<string>();
 
     for (const doc of publishedCourseDocs) {
-      const course = doc.data()!;
-      const modules = (Array.isArray(course.modules) ? course.modules : []).map((module: Record<string, unknown>) => ({
-        ...module,
-        lessonIds: Array.isArray(module.lessonIds) ? module.lessonIds.filter((id): id is string => typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id)) : [],
-      }));
-      courseModulesById.set(doc.id, modules);
-      for (const module of modules) for (const id of module.lessonIds) linkedLessonIds.add(id);
+      const courseData = doc.data() as Record<string, unknown>;
+      for (const module of normalizeDynamicCourseModules(courseData.modules)) {
+        for (const id of module.lessonIds) linkedLessonIds.add(id);
+      }
     }
 
     const standaloneRequestedIds = lessonIds.filter((id) => !linkedLessonIds.has(id));
     const requestedDynamicLessonIds = [...new Set([...linkedLessonIds, ...standaloneRequestedIds])];
     const dynamicLessonDocs = await getDocumentsByIds("learn_lessons", requestedDynamicLessonIds);
     const dynamicLessonIds = new Set(dynamicLessonDocs.filter((doc) => doc.exists).map((doc) => doc.id));
-    const publishedLessonDocs = dynamicLessonDocs.filter((doc) => doc.exists && doc.data()?.status === "PUBLISHED");
-    const archivedLessonIds = dynamicLessonDocs.filter((doc) => doc.exists && doc.data()?.status === "ARCHIVED").map((doc) => doc.id);
-    const slideCounts = new Map<string, number>(publishedLessonDocs.map((doc): [string, number] => [doc.id, Array.isArray(doc.data()?.slides) ? doc.data()!.slides.length : 0]));
-    const progressIds = [...new Set([...linkedLessonIds].filter((id) => dynamicLessonIds.has(id)).concat(publishedLessonDocs.filter((doc) => standaloneRequestedIds.includes(doc.id)).map((doc) => doc.id)))];
+    const publishedLessonsById = new Map<string, NormalizedDynamicLesson>();
+    for (const doc of dynamicLessonDocs) {
+      const parsed = parsePublishedDynamicLesson(doc);
+      if (parsed) publishedLessonsById.set(doc.id, parsed);
+    }
+    const archivedLessonIds = dynamicLessonDocs
+      .filter((doc) => doc.exists && doc.data()?.status === "ARCHIVED")
+      .map((doc) => doc.id);
+    const slideCounts = new Map<string, number>(
+      [...publishedLessonsById.entries()].map(([id, lesson]) => [id, lesson.sections.length]),
+    );
+    const progressIds = [...publishedLessonsById.keys()];
     const progressByLessonId = await getDynamicProgressMap(uid, progressIds, slideCounts);
 
-    const dynamicCourses = publishedCourseDocs.map((doc) => {
-      const course = doc.data()!;
-      const publishedIds = new Set(publishedLessonDocs.map((lesson) => lesson.id));
-      // Only published lesson links belong in the learner-facing pathway.
-      const modules = (courseModulesById.get(doc.id) ?? []).map((module) => {
-        const lessonIds = [...new Set(module.lessonIds.filter((id) => publishedIds.has(id)))];
-        return {
-          ...module,
-          lessonIds,
-          // Keep course lessons nested under their modules, but include their
-          // projections so quiz-link consumers can render the module contents.
-          lessons: lessonIds
-            .map((id) => {
-              const lessonDoc = publishedLessonDocs.find((item) => item.id === id);
-              return lessonDoc ? projectDynamicLessonSnapshot(lessonDoc, progressByLessonId.get(id) ?? defaultDynamicProgress()) : null;
-            })
-            .filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson)),
-        };
-      });
-      // Count each currently published lesson once, even if referenced by
-      // multiple modules.
-      const moduleIds = [...new Set(modules.flatMap((module) => module.lessonIds))];
-      const completed = moduleIds.filter((id) => progressByLessonId.get(id)?.progress === "completed").length;
-      const inProgress = moduleIds.filter((id) => publishedIds.has(id) && progressByLessonId.get(id)?.progress === "in_progress").length;
-      const nextLessonId = moduleIds.find((id) => publishedIds.has(id) && progressByLessonId.get(id)?.progress !== "completed") ?? null;
-      return {
-        ...course,
-        prerequisiteCourseIds: [],
-        relatedCourseIds: [],
-        moduleCount: modules.length,
-        lessonCount: moduleIds.length,
-        progress: {
-          totalLessons: moduleIds.length,
-          completedLessons: completed,
-          inProgressLessons: inProgress,
-          percentComplete: moduleIds.length ? Math.round(completed / moduleIds.length * 100) : 0,
-          nextLessonId,
-        },
-        modules,
-      };
-    });
+    const dynamicCourses = publishedCourseDocs.map((doc) =>
+      projectDynamicCourse(
+        doc.id,
+        doc.data() as Record<string, unknown>,
+        publishedLessonsById,
+        progressByLessonId,
+      ),
+    );
 
-    const standaloneLessons = publishedLessonDocs
-      .filter((doc) => standaloneRequestedIds.includes(doc.id))
-      .map((doc) => projectDynamicLessonSnapshot(doc, progressByLessonId.get(doc.id) ?? defaultDynamicProgress()))
-      .filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson));
+    const standaloneRequestedSet = new Set(standaloneRequestedIds);
+    const standaloneLessons = [...publishedLessonsById.entries()]
+      .filter(([docId]) => standaloneRequestedSet.has(docId))
+      .map(([docId, lesson]) => ({
+        ...lesson,
+        ...(progressByLessonId.get(docId) ?? defaultDynamicProgress()),
+        locked: false as const,
+      }));
     const courses = [...legacyCourses.filter((course) => !dynamicCourseIds.has(course.id)), ...dynamicCourses];
     const catalogLessons = [
       ...lessons.filter((lesson) => !dynamicLessonIds.has(lesson.id)),
@@ -390,8 +344,11 @@ learningRouter.get("/catalog", async (req, res, next) => {
           course.modules.flatMap((module) => module.lessonIds),
         ));
         const standaloneById = new Map(standaloneLessons.map((lesson) => [lesson.id, lesson]));
-        const allLessonIds = new Set([...courseLessonIds, ...standaloneById.keys()]);
         const legacyById = new Map(lessons.map((lesson) => [lesson.id, lesson]));
+        const legacyStandaloneIds = isFilteredCatalog
+          ? lessonIds.filter((id) => !dynamicLessonIds.has(id) && legacyById.has(id) && !courseLessonIds.has(id))
+          : [];
+        const allLessonIds = new Set([...courseLessonIds, ...standaloneById.keys(), ...legacyStandaloneIds]);
         const completedLessons = [...allLessonIds].filter((lessonId) => {
           const dynamicProgress = progressByLessonId.get(lessonId);
           if (dynamicProgress) return dynamicProgress.progress === "completed";
@@ -411,56 +368,42 @@ learningRouter.get("/catalog", async (req, res, next) => {
 
 learningRouter.get("/courses/:courseId", async (req, res, next) => {
   try {
-    const dynamicCourseSnap = await adminDb.collection("learn_courses").doc(req.params.courseId).get();
+    const courseId = String(req.params.courseId ?? "");
+    if (!isValidLearnContentId(courseId)) {
+      return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
+    }
+    const dynamicCourseSnap = await adminDb.collection("learn_courses").doc(courseId).get();
     if (dynamicCourseSnap.exists && dynamicCourseSnap.data()?.status !== "PUBLISHED") {
       return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
     }
     if (dynamicCourseSnap.exists && dynamicCourseSnap.data()?.status === "PUBLISHED") {
       const uid = req.firebaseUser?.uid;
-      const course = dynamicCourseSnap.data()!;
-      const modules = (Array.isArray(course.modules) ? course.modules : []).map((module: Record<string, unknown>) => ({
-        ...module,
-        lessonIds: Array.isArray(module.lessonIds) ? [...new Set(module.lessonIds.filter((id): id is string => typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id)))] : [],
-      }));
-      const courseLessonIds = [...new Set(modules.flatMap((module) => module.lessonIds))];
+      const courseData = dynamicCourseSnap.data() as Record<string, unknown>;
+      const normalizedModules = normalizeDynamicCourseModules(courseData.modules);
+      const courseLessonIds = [...new Set(normalizedModules.flatMap((module) => module.lessonIds))];
       const lessonDocs = await getDocumentsByIds("learn_lessons", courseLessonIds);
-      const lessonDocsById = new Map(lessonDocs.map((doc) => [doc.id, doc]));
-      const publishedLessonDocs = lessonDocs.filter((doc) => doc.exists && doc.data()?.status === "PUBLISHED");
-      const slideCounts = new Map<string, number>(publishedLessonDocs.map((doc): [string, number] => [doc.id, Array.isArray(doc.data()?.slides) ? doc.data()!.slides.length : 0]));
-      const progressByLessonId = await getDynamicProgressMap(uid, publishedLessonDocs.map((doc) => doc.id), slideCounts);
-      const projectedModules = modules.map((module) => ({
-        ...module,
-        lessons: [...new Set(module.lessonIds)]
-          .map((id) => {
-            const doc = lessonDocsById.get(id);
-            return doc ? projectDynamicLessonSnapshot(doc, progressByLessonId.get(id) ?? defaultDynamicProgress()) : null;
-          })
-          .filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson)),
-      }));
-      const courseLessons = [...new Map(projectedModules.flatMap((module) => module.lessons).map((lesson) => [lesson.id, lesson])).values()];
-      const completedLessons = courseLessons.filter((lesson) => lesson.progress === "completed").length;
-      const inProgressLessons = courseLessons.filter((lesson) => lesson.progress === "in_progress").length;
-      const progress = {
-        totalLessons: courseLessons.length,
-        completedLessons,
-        inProgressLessons,
-        percentComplete: courseLessons.length ? Math.round(completedLessons / courseLessons.length * 100) : 0,
-        nextLessonId: courseLessons.find((lesson) => lesson.progress !== "completed")?.id ?? null,
-      };
+      const publishedLessonsById = new Map<string, NormalizedDynamicLesson>();
+      for (const doc of lessonDocs) {
+        const parsed = parsePublishedDynamicLesson(doc);
+        if (parsed) publishedLessonsById.set(doc.id, parsed);
+      }
+      const slideCounts = new Map<string, number>(
+        [...publishedLessonsById.entries()].map(([id, lesson]) => [id, lesson.sections.length]),
+      );
+      const progressByLessonId = await getDynamicProgressMap(uid, [...publishedLessonsById.keys()], slideCounts);
+      const projectedCourse = projectDynamicCourse(
+        dynamicCourseSnap.id,
+        courseData,
+        publishedLessonsById,
+        progressByLessonId,
+      );
       return res.status(200).json({
         schemaVersion: CURRICULUM_SCHEMA_VERSION,
-        course: {
-          ...course,
-          prerequisiteCourseIds: [],
-          relatedCourseIds: [],
-          moduleCount: projectedModules.length,
-          lessonCount: courseLessons.length,
-          progress,
-        },
-        modules: projectedModules,
+        course: projectedCourse,
+        modules: projectedCourse.modules,
       });
     }
-    const course = getPublishedCourse(req.params.courseId);
+    const course = getPublishedCourse(courseId);
     if (!course) return res.status(404).json({ error: { code: "COURSE_NOT_FOUND", message: "The requested published course does not exist." } });
     const uid = req.firebaseUser?.uid;
     const lessons = uid ? await store.getPath(uid) : anonymousLegacyProgress();
@@ -501,7 +444,7 @@ learningRouter.get("/lessons/:lessonId", async (req, res, next) => {
   try {
     const uid = req.firebaseUser?.uid;
     const lessonId = String(req.params.lessonId ?? "");
-    if (!lessonId) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
+    if (!isValidLearnContentId(lessonId)) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     const dynamicDoc = await adminDb.collection("learn_lessons").doc(lessonId).get();
     const publishedDynamic = parsePublishedDynamicLesson(dynamicDoc);
     if (publishedDynamic) {
@@ -519,7 +462,7 @@ learningRouter.post("/lessons/:lessonId/start", requireAuth, async (req, res, ne
   try {
     const uid = req.firebaseUser!.uid;
     const lessonId = String(req.params.lessonId ?? "");
-    if (!lessonId) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
+    if (!isValidLearnContentId(lessonId)) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     if (req.body !== undefined && (req.body === null || typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length > 0)) {
       return res.status(400).json({ error: { code: "INVALID_LESSON_START", message: "Lesson start does not accept request fields." } });
     }
@@ -537,7 +480,7 @@ learningRouter.post("/lessons/:lessonId/slide", requireAuth, async (req, res, ne
   try {
     const uid = req.firebaseUser!.uid;
     const lessonId = String(req.params.lessonId ?? "");
-    if (!lessonId) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
+    if (!isValidLearnContentId(lessonId)) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     if (req.body === null || typeof req.body !== "object" || Array.isArray(req.body) ||
         Object.keys(req.body).length !== 1 || !Number.isSafeInteger(req.body.currentSlideIndex)) {
       return res.status(400).json({ error: { code: "INVALID_LEARNING_SLIDE", message: "Provide one valid currentSlideIndex." } });
@@ -558,7 +501,7 @@ learningRouter.post("/lessons/:lessonId/feedback", requireAuth, async (req, res,
   try {
     const uid = req.firebaseUser!.uid;
     const lessonId = String(req.params.lessonId ?? "");
-    if (!lessonId) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
+    if (!isValidLearnContentId(lessonId)) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     const dynamicDoc = await adminDb.collection("learn_lessons").doc(lessonId).get();
     const dynamicLesson = parsePublishedDynamicLesson(dynamicDoc);
     if ((dynamicDoc.exists && !dynamicLesson) || (!getLearningLesson(lessonId) && !dynamicLesson)) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
@@ -579,7 +522,7 @@ learningRouter.post("/lessons/:lessonId/complete", requireAuth, async (req, res,
   try {
     const uid = req.firebaseUser!.uid;
     const lessonId = String(req.params.lessonId ?? "");
-    if (!lessonId) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
+    if (!isValidLearnContentId(lessonId)) return res.status(404).json({ error: { code: "LESSON_NOT_FOUND", message: "The requested lesson does not exist." } });
     if (req.body !== undefined && (typeof req.body !== "object" || Array.isArray(req.body) || Object.keys(req.body).length > 0)) {
       return res.status(400).json({ error: { code: "INVALID_LESSON_COMPLETION", message: "Lesson completion does not accept request fields." } });
     }
