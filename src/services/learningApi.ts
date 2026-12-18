@@ -26,6 +26,7 @@ async function request<T>(path: string, init: RequestInit = {}, retryTransient =
   }
   if (!response) throw new Error("The learning service could not be reached. Check your connection and try again.");
   const payload = await response.json().catch(() => ({})) as { error?: { message?: string; code?: string }; [key: string]: unknown };
+  if (signal?.aborted) throw new DOMException("The learning request was cancelled.", "AbortError");
   if (!response.ok) throw new LearningApiError(payload.error?.message || `Request failed (${response.status}).`, response.status, payload.error?.code);
   return payload as T;
 }
