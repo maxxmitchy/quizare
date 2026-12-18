@@ -20,6 +20,8 @@ test("PostgreSQL attempt start persists the fixed server timing snapshot exactly
   };
   try {
     await pool.query(await readFile(new URL("../../migrations/0004_quiz_attempts.sql", import.meta.url), "utf8"));
+    await pool.query(await readFile(new URL("../../migrations/0010_reward_funding_checkout.sql", import.meta.url), "utf8"));
+    await pool.query(await readFile(new URL("../../migrations/0011_reward_funding_reconciliation_leases.sql", import.meta.url), "utf8"));
     await pool.query(await readFile(new URL("../../migrations/0012_attempt_lifecycle_timing.sql", import.meta.url), "utf8"));
     await pool.query(await readFile(new URL("../../migrations/0013_attempt_and_reward_settlement_ledgers.sql", import.meta.url), "utf8"));
     await pool.query("INSERT INTO quizzes (id,status,challenge_type,reward_challenge) VALUES ($1,'LIVE','FREE','{}'::jsonb)", [quizId]);
