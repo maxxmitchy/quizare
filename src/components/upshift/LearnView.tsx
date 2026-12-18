@@ -57,7 +57,7 @@ type CourseResponse = {
 };
 type Screen = "library" | "course" | "reader" | "practice" | "results";
 const learnSectionLinkClass = (active: boolean) =>
-  "inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl px-4 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)]/60 " +
+  "flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-lg px-2 text-center text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)]/60 " +
   (active
     ? "bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"
     : "border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 dark:border-white/10 dark:bg-transparent dark:text-neutral-300 dark:hover:bg-white/5");
@@ -804,7 +804,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             );
           })()}
           {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (
-            <nav aria-label="Learning sections" className="sticky top-16 z-30 -mx-1 mt-5 flex gap-2 overflow-x-auto rounded-2xl border border-neutral-200/80 bg-white/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]/95 sm:top-20">
+            <nav aria-label="Learning sections" className={embedded ? "mt-5 grid w-full grid-cols-3 gap-1 rounded-xl border border-neutral-200/80 bg-white/95 p-1 shadow-sm dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]/95" : "sticky top-16 z-30 -mx-4 mt-5 grid w-[calc(100%+2rem)] grid-cols-3 gap-1 border-y border-neutral-200/80 bg-white/95 px-4 py-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]/95 sm:top-20 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6"}>
               {taxonomy.some((node) => node.level === "SUBJECT") && (
                 <a href="#learn-study" onClick={() => setActiveLearnSection("study")} aria-current={activeLearnSection === "study" ? "location" : undefined} className={learnSectionLinkClass(activeLearnSection === "study")}>Study</a>
               )}
