@@ -50,12 +50,23 @@ test("PostgreSQL attempt finalization scores from protected keys and is idempote
     );
     const repository = new PostgresAttemptResultFinalizationRepository(pool as unknown as SqlPool);
     const command = { attemptId,userId:uid,userName:"Test Learner",handle:"test-learner",finalizedAtMs:1800000000400 };
-    const first = await repository.finalize(command);
-    assert.equal(first.alreadyFinalized,false);
-    assert.equal(first.score,4);
-    assert.equal(first.correctCount,1);
-    assert.equal(first.incorrectCount,1);
-    assert.equal(first.totalResponseMs,2700);
+    // Two workers may pick up the same submitted attempt concurrently.
+    // The row lock must allow exactly one result writer and make the other
+    // worker observe the committed result as an idempotent replay.
+    const [first, concurrentReplay] = await Promise.all([
+      repository.finalize(command),
+      repository.finalize(command),
+    ]);
+    assert.deepEqual(
+      [first.alreadyFinalized, concurrentReplay.alreadyFinalized].sort(),
+      [false, true],
+    );
+    for (const finalized of [first, concurrentReplay]) {
+      assert.equal(finalized.score,4);
+      assert.equal(finalized.correctCount,1);
+      assert.equal(finalized.incorrectCount,1);
+      assert.equal(finalized.totalResponseMs,2700);
+    }
     const replay = await repository.finalize(command);
     assert.equal(replay.alreadyFinalized,true);
     assert.equal(replay.score,4);
