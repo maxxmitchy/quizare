@@ -66,6 +66,9 @@ async function signIn(page: Page, actor: Actor): Promise<void> {
   await page.getByLabel('Email Address').fill(actor.email);
   await page.getByLabel('Password').fill(actor.password);
   await page.getByRole('button', { name: 'Sign in with Email' }).click();
+  // Firebase Auth state and the modal's close transition are asynchronous.
+  // Do not interact with the navigation underneath the modal until it is gone.
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 20_000 });
   if (isCompact) {
     await page.getByRole('button', { name: 'Open navigation menu' }).click();
     await expect(page.getByRole('navigation', { name: 'Mobile navigation' })
