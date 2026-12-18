@@ -78,6 +78,16 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
         if (!refund && current.status === "PAID") throw reject("This payout has already been paid.", "PAYOUT_ALREADY_SETTLED");
       }
 
+      const opposite = await connection.query<{ status: string }>(
+        `SELECT status FROM ${refund ? "reward_payouts" : "reward_refunds"} WHERE quiz_id=$1 FOR UPDATE`,
+        [command.quizId],
+      );
+      const oppositeStatus = opposite.rows[0]?.status;
+      if (oppositeStatus && (["PENDING","PROCESSING","RECONCILIATION_REQUIRED","PAID"].includes(oppositeStatus)
+        || (refund && oppositeStatus === "PAID") || (!refund && oppositeStatus === "REFUNDED"))) {
+        throw reject("A conflicting payout or refund state prevents this settlement.", "SETTLEMENT_CONFLICTS_WITH_OPPOSITE_LEDGER");
+      }
+
       if (refund) {
         const funding = await connection.query<{ status: string; amount_minor: number | string; currency: string; current_attempt_id: string | null; provider_reference: string | null }>(
           `SELECT f.status,f.amount_minor,f.currency,f.current_attempt_id,a.merchant_reference
@@ -163,6 +173,13 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
          WHERE quiz_id=$1`,
         [command.quizId, command.attemptId, command.nextStatus, command.providerReference, command.nowMs],
       );
+      if (refund && command.nextStatus === "REFUNDED") {
+        await connection.query(
+          `UPDATE reward_funding SET status='REFUNDED',updated_at=now()
+           WHERE quiz_id=$1 AND status='VERIFIED'`,
+          [command.quizId],
+        );
+      }
       await connection.query(
         `INSERT INTO reward_financial_events
           (id,quiz_id,subsystem,attempt_id,event_key_hash,from_status,to_status,provider_reference,amount_minor,currency,occurred_at_ms,payload)
