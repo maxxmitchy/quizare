@@ -162,11 +162,11 @@ export async function fetchMyProfile(): Promise<ApiMemberProfile> {
   // Auth hydration gates protected navigation. Bound this read so a stalled
   // profile endpoint cannot leave the entire app in an unresolved auth state.
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 12_000);
+  const timeout = setTimeout(() => controller.abort(), 12_000);
   try {
     return await apiRequest<ApiMemberProfile>("/v1/me/profile", { signal: controller.signal });
   } finally {
-    window.clearTimeout(timeout);
+    clearTimeout(timeout);
   }
 }
 
