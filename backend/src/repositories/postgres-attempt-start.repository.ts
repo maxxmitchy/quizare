@@ -13,7 +13,6 @@ export class PostgresAttemptStartRepository implements AttemptStartRepository {
       || !Number.isSafeInteger(input.quizDurationSeconds) || input.quizDurationSeconds < 1
       || !Number.isSafeInteger(input.quizEndsAtMs)
       || input.quizEndsAtMs <= input.startedAtMs
-      || input.quizEndsAtMs - input.startedAtMs !== input.quizDurationSeconds * 1000
       || input.questionOrder.length < 1 || new Set(input.questionOrder).size !== input.questionOrder.length) {
       throw reject("The attempt start snapshot is invalid.", "INVALID_ATTEMPT_START", 400);
     }
