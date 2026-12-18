@@ -927,10 +927,10 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                 {visibleCourses.map((course) => (
                   <article key={course.id} className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]">
                     <div className="p-5 sm:p-6">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="rounded-full bg-[var(--quizare-accent-muted-surface)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--quizare-accent-deep)] dark:bg-[var(--quizare-accent-ink)]/10 dark:text-[var(--quizare-accent-ink)]">{course.level}</span>
-                        <span className="rounded-full bg-[var(--quizare-brand-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--quizare-brand-muted)] dark:bg-[var(--quizare-brand-muted)]/20 dark:text-[var(--quizare-success-text)]">{linkedCourseIds.has(course.id) ? "Linked to this challenge" : "Required prerequisite"}</span>
-                        <span className="text-[11px] text-neutral-500 dark:text-neutral-400">{course.estimatedMinutes} min</span>
+                      <div className="flex flex-wrap items-center justify-start gap-2">
+                        <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--quizare-accent-muted-surface)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--quizare-accent-deep)] dark:bg-[var(--quizare-accent-ink)]/10 dark:text-[var(--quizare-accent-ink)]">{course.level}</span>
+                        <span className="shrink-0 whitespace-nowrap rounded-full bg-[var(--quizare-brand-soft)] px-2.5 py-1 text-[10px] font-semibold text-[var(--quizare-brand-muted)] dark:bg-[var(--quizare-brand-muted)]/20 dark:text-[var(--quizare-success-text)]">{linkedCourseIds.has(course.id) ? "Linked to this challenge" : "Required prerequisite"}</span>
+                        <span className="ml-auto shrink-0 whitespace-nowrap text-[11px] text-neutral-500 dark:text-neutral-400">{course.estimatedMinutes} min</span>
                       </div>
                       <h2 className="mt-4 text-lg font-semibold leading-6 tracking-tight text-[var(--quizare-brand-ink)] dark:text-white">{course.title}</h2>
                       <p className="mt-2 line-clamp-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{course.summary}</p>
