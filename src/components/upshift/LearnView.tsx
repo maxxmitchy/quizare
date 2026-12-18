@@ -470,8 +470,9 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     setCourseLoading(true);
     setCourseResponse(null);
     setError("");
+    // Keep the learner at the course card/continuation position. The course
+    // transition is in-place; jumping to document top hides the next stage.
     setScreen("course");
-    window.scrollTo({ top: 0, behavior: "instant" });
     try {
       const response = normalizeLearningCourseResponse(
         await fetchLearningCourse(courseId, controller.signal),
