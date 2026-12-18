@@ -23,6 +23,7 @@
     "r2:smoke": "tsx src/scripts/r2-smoke-test.ts",
     "migration:staging": "tsx scripts/firestore-migration-staging.ts",
     "ops:postgres-staging": "tsx scripts/postgres-staging-ops.ts",
+    "ops:postgres-reconciliation": "tsx scripts/postgres-reconciliation-report.ts",
     "db:migrate": "tsx scripts/postgres-migrate.ts",
     "validate:result-publication": "node scripts/validate-result-publication-slice.cjs",
     "reconcile:registrations": "tsx scripts/reconcile-quiz-registrations.ts",
