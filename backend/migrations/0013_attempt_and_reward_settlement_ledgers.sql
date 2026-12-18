@@ -6,6 +6,18 @@ ALTER TABLE quiz_attempts
 ALTER TABLE quiz_preview_attempts
   ADD COLUMN IF NOT EXISTS actor_name text NOT NULL DEFAULT 'QUIZARE member';
 
+
+ALTER TABLE quiz_attempts
+  ADD COLUMN IF NOT EXISTS result_finalized_at_ms bigint,
+  ADD COLUMN IF NOT EXISTS score integer,
+  ADD COLUMN IF NOT EXISTS correct_count integer;
+ALTER TABLE quiz_preview_attempts
+  ADD COLUMN IF NOT EXISTS result_finalized_at_ms bigint,
+  ADD COLUMN IF NOT EXISTS score integer,
+  ADD COLUMN IF NOT EXISTS correct_count integer;
+ALTER TABLE quizzes
+  ADD COLUMN IF NOT EXISTS scoring_config jsonb NOT NULL DEFAULT '{}'::jsonb;
+
 CREATE TABLE IF NOT EXISTS attempt_start_events (
   id text PRIMARY KEY,
   attempt_id text NOT NULL UNIQUE,
