@@ -107,14 +107,15 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
       }
 
       if (refund) {
-        const funding = await connection.query<{ status: string; amount_minor: number | string; currency: string; current_attempt_id: string | null; provider_reference: string | null }>(
-          `SELECT f.status,f.amount_minor,f.currency,f.current_attempt_id,a.merchant_reference
-           FROM reward_funding f LEFT JOIN reward_funding_attempts a
-             ON a.quiz_id=f.quiz_id AND a.id=f.current_attempt_id
-           WHERE f.quiz_id=$1 FOR UPDATE OF f`, [command.quizId],
+        const funding = await connection.query<{ status: string; provider: string; amount_minor: number | string; currency: string; current_attempt_id: string | null; provider_reference: string | null }>(
+          `SELECT f.status,f.provider,f.amount_minor,f.currency,f.current_attempt_id,f.provider_reference
+           FROM reward_funding f
+           WHERE f.quiz_id=$1 FOR UPDATE`, [command.quizId],
         );
         const f = funding.rows[0];
-        if (!f || f.status !== "VERIFIED" || f.current_attempt_id !== command.originalFundingAttemptId
+        if (!f || f.status !== "VERIFIED" || f.provider !== "TRANSACTPAY"
+          || f.current_attempt_id !== command.originalFundingAttemptId
+          || f.provider_reference !== command.originalProviderReference
           || Number(f.amount_minor) !== command.amountMinor || f.currency.trim() !== command.currency) {
           throw reject("Refund does not match the currently verified funding record.", "REFUND_FUNDING_MISMATCH");
         }
