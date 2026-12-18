@@ -137,8 +137,18 @@ jobs:
           java-version: '21'
       - name: Install frontend dependencies
         run: npm install --no-audit --no-fund
-      - name: Install ephemeral Playwright runner
-        run: npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+      - name: Install ephemeral Playwright runner without re-resolving the app dependency tree
+        run: |
+          set -euo pipefail
+          npm pack --silent @playwright/test@1.56.1
+          npm pack --silent playwright@1.56.1
+          npm pack --silent playwright-core@1.56.1
+          mkdir -p node_modules/@playwright/test node_modules/playwright node_modules/playwright-core node_modules/.bin
+          tar -xzf playwright-test-1.56.1.tgz -C node_modules/@playwright/test --strip-components=1
+          tar -xzf playwright-1.56.1.tgz -C node_modules/playwright --strip-components=1
+          tar -xzf playwright-core-1.56.1.tgz -C node_modules/playwright-core --strip-components=1
+          ln -sf ../playwright/cli.js node_modules/.bin/playwright
+          rm -f playwright-test-1.56.1.tgz playwright-1.56.1.tgz playwright-core-1.56.1.tgz
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - name: Upload browser diagnostics
