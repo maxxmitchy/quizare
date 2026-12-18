@@ -37,7 +37,7 @@ export interface LearningCourseSummary {
   id: string; title: string; summary: string; audience: string; outcomes: string[];
   level: "introductory" | "intermediate" | "advanced"; estimatedMinutes: number; topicIds: string[]; skillIds: string[];
   prerequisiteCourseIds: string[]; relatedCourseIds: string[]; version: number; moduleCount: number; lessonCount: number;
-  modules?: Array<{ id: string; title: string; purpose: string; lessonIds: string[] }>;
+  modules?: Array<{ id: string; title: string; purpose: string; lessonIds: string[]; lessons?: LearningLesson[] }>;
   progress: { totalLessons: number; completedLessons: number; inProgressLessons: number; percentComplete: number; nextLessonId: string | null };
 }
 export interface LearningCatalog { schemaVersion: number; courses: LearningCourseSummary[]; lessons?: LearningLesson[]; standaloneLessons?: LearningLesson[]; archivedLessonIds?: string[]; summary: { publishedCourses: number; totalLessons: number; completedLessons: number }; }

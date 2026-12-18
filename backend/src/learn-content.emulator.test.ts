@@ -110,6 +110,8 @@ test("Learn Studio saves Firestore courses, standalone lessons, slide links and 
   assert.ok(listedCourse, "unfiltered catalogue must include published dynamic courses");
   assert.equal(listedCourse.lessonCount, 2);
   assert.deepEqual(listedCourse.modules[0].lessonIds, [sourceId, destinationId]);
+  assert.deepEqual(listedCourse.modules[0].lessons.map((lesson: { id: string }) => lesson.id), [sourceId, destinationId],
+    "unfiltered course catalogue must include published lesson projections inside each module");
 
   const standaloneResponse = await request(app).post("/v1/admin/learn/lessons").set(headers(owner)).send({
     title: "True standalone lesson " + suffix, summary: "This lesson is not assigned to a course.", objective: "Verify standalone catalog inclusion.",

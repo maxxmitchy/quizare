@@ -329,10 +329,21 @@ learningRouter.get("/catalog", async (req, res, next) => {
       const course = doc.data()!;
       const publishedIds = new Set(publishedLessonDocs.map((lesson) => lesson.id));
       // Only published lesson links belong in the learner-facing pathway.
-      const modules = (courseModulesById.get(doc.id) ?? []).map((module) => ({
-        ...module,
-        lessonIds: [...new Set(module.lessonIds.filter((id) => publishedIds.has(id)))],
-      }));
+      const modules = (courseModulesById.get(doc.id) ?? []).map((module) => {
+        const lessonIds = [...new Set(module.lessonIds.filter((id) => publishedIds.has(id)))];
+        return {
+          ...module,
+          lessonIds,
+          // Keep course lessons nested under their modules, but include their
+          // projections so quiz-link consumers can render the module contents.
+          lessons: lessonIds
+            .map((id) => {
+              const lessonDoc = publishedLessonDocs.find((item) => item.id === id);
+              return lessonDoc ? projectDynamicLessonSnapshot(lessonDoc, progressByLessonId.get(id) ?? defaultDynamicProgress()) : null;
+            })
+            .filter((lesson): lesson is NonNullable<typeof lesson> => Boolean(lesson)),
+        };
+      });
       // Count each currently published lesson once, even if referenced by
       // multiple modules.
       const moduleIds = [...new Set(modules.flatMap((module) => module.lessonIds))];

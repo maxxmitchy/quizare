@@ -1144,7 +1144,9 @@ export const CreatorWorkspace: React.FC = () => {
                         </summary>
                         <div className="space-y-3 border-t border-neutral-100 px-3.5 py-3 dark:border-white/10">
                           {(course.modules ?? []).map((module) => {
-                            const moduleLessons = module.lessonIds.map((id) => learningLessons.find((lesson) => lesson.id === id)).filter((lesson): lesson is LearningLesson => Boolean(lesson));
+                            const moduleLessons = module.lessons?.length
+                              ? module.lessons
+                              : module.lessonIds.map((id) => learningLessons.find((lesson) => lesson.id === id)).filter((lesson): lesson is LearningLesson => Boolean(lesson));
                             if (!moduleLessons.length) return null;
                             return <div key={module.id}>
                               <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">{module.title}</p>
