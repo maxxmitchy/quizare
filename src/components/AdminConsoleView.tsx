@@ -4,6 +4,7 @@ import { BRAND_CONFIG, formatMinorCurrency } from '../config/brand';
 import { useQuizare } from '../services/QuizareContext';
 import type { AuditLogEntry } from '../types/domain';
 import { MasterQuestionAdminPanel } from './MasterQuestionAdminPanel';
+import { QuestionTaxonomyManager } from './QuestionTaxonomyManager';
 import { LearnStudioPanel } from './LearnStudioPanel';
 import {
   fetchAdminUsers, updateMemberRoles, setMemberSuspension, fetchCategoryProposals, setHomepageFeaturedQuiz,
@@ -25,7 +26,7 @@ export const AdminConsoleView: React.FC = () => {
   const isAdmin = isFirebaseAuthenticated && (currentUser?.roles.includes('ADMIN') ?? false);
   const isModerator = isFirebaseAuthenticated && (currentUser?.roles.includes('MODERATOR') ?? false);
   const isReviewer = isFirebaseAuthenticated && (currentUser?.roles.includes('REVIEWER') ?? false) && !isModerator && !isAdmin;
-  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'homepage' | 'reward-payouts' | 'reward-refunds' | 'reward-operations' | 'reward-reconciliation' | 'campaign-oversight' | 'disputes' | 'obligations' | 'learn-studio'>(isReviewer ? 'master-questions' : 'users');
+  const [tab, setTab] = useState<'users' | 'categories' | 'transactions' | 'audit' | 'progression' | 'master-questions' | 'question-taxonomy' | 'homepage' | 'reward-payouts' | 'reward-refunds' | 'reward-operations' | 'reward-reconciliation' | 'campaign-oversight' | 'disputes' | 'obligations' | 'learn-studio'>(isReviewer ? 'master-questions' : 'users');
   const [members, setMembers] = useState<ApiAdminUser[]>([]);
   const [memberSearch, setMemberSearch] = useState('');
   const [memberNextCursor, setMemberNextCursor] = useState<string | null>(null);
@@ -445,6 +446,7 @@ export const AdminConsoleView: React.FC = () => {
     { id: 'progression' as const, label: 'Progression' },
     { id: 'homepage' as const, label: 'Homepage feature' },
     { id: 'master-questions' as const, label: 'Master question pool' },
+    { id: 'question-taxonomy' as const, label: 'Question taxonomy' },
     { id: 'learn-studio' as const, label: 'Learn Studio' },
   ] : isReviewer ? [{ id: 'master-questions' as const, label: 'Master question review' }] : [categoryTab];
 
@@ -517,6 +519,7 @@ export const AdminConsoleView: React.FC = () => {
       })()}
 
       {tab === 'master-questions' && <MasterQuestionAdminPanel isAdmin={isAdmin} isReviewer={isReviewer} />}
+      {tab === 'question-taxonomy' && isAdmin && <QuestionTaxonomyManager />}
       {tab === 'learn-studio' && isAdmin && <LearnStudioPanel />}
 
       {tab === 'users' && <section className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-[var(--quizare-surface-deep)]">

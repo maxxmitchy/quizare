@@ -59,7 +59,15 @@ questionTaxonomyRouter.get("/", async (req, res, next) => {
     if (!requireAdministrator(req.firebaseUser!, res)) return;
     const includeInactive = req.query.includeInactive === "true";
     const nodes = await store.listNodes({ includeInactive });
-    return res.json({ nodes });
+    // Counts are derived from canonical question records and never stored on
+    // taxonomy documents, so edits/deactivation cannot disturb historical links.
+    const nodesWithCounts = await Promise.all(nodes.map(async (node) => {
+      const field = node.level === "SUBJECT" ? "taxonomy.subjectId"
+        : node.level === "TOPIC" ? "taxonomy.topicId" : "taxonomy.subtopicId";
+      const aggregate = await adminDb.collection("master_questions").where(field, "==", node.id).count().get();
+      return { ...node, questionCount: aggregate.data().count };
+    }));
+    return res.json({ nodes: nodesWithCounts });
   } catch (error) { next(error); }
 });
 

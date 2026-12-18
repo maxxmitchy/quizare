@@ -1099,7 +1099,21 @@ export interface ApiMasterQuestion {
 }
 export interface ApiQuestionTaxonomyNode {
   id: string; name: string; slug: string; level: "SUBJECT" | "TOPIC" | "SUBTOPIC";
-  parentId: string | null; description?: string; sortOrder: number;
+  parentId: string | null; description?: string; active: boolean; sortOrder: number;
+  questionCount?: number; createdAtMs?: number; updatedAtMs?: number;
+}
+export interface ApiQuestionTaxonomyDraft {
+  id: string; name: string; slug: string; level: "SUBJECT" | "TOPIC" | "SUBTOPIC";
+  parentId: string | null; description: string; active: boolean; sortOrder: number;
+}
+export async function fetchAdminQuestionTaxonomy(): Promise<ApiQuestionTaxonomyNode[]> {
+  return (await apiRequest<{ nodes: ApiQuestionTaxonomyNode[] }>("/v1/question-taxonomy?includeInactive=true")).nodes;
+}
+export async function createQuestionTaxonomyNode(input: ApiQuestionTaxonomyDraft & { reason: string }): Promise<ApiQuestionTaxonomyNode> {
+  return (await apiRequest<{ node: ApiQuestionTaxonomyNode }>("/v1/question-taxonomy", { method: "POST", body: JSON.stringify(input) })).node;
+}
+export async function updateQuestionTaxonomyNode(id: string, changes: Partial<Pick<ApiQuestionTaxonomyDraft, "name" | "description" | "sortOrder" | "active">>, reason: string): Promise<ApiQuestionTaxonomyNode> {
+  return (await apiRequest<{ node: ApiQuestionTaxonomyNode }>("/v1/question-taxonomy/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify({ ...changes, reason }) })).node;
 }
 export async function fetchMasterQuestionTaxonomy(): Promise<ApiQuestionTaxonomyNode[]> {
   return (await apiRequest<{ nodes: ApiQuestionTaxonomyNode[] }>("/v1/master-questions/taxonomy")).nodes;
