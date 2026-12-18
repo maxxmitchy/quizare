@@ -40,6 +40,7 @@ export const QuizDetailsView: React.FC = () => {
     activeView,
     selectedQuizId,
     quizzes,
+    quizDiscoveryStatus,
     authReady,
     loadPublicChallenge,
     loadPrivateChallenge,
