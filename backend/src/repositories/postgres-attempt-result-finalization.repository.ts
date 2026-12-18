@@ -1,0 +1,124 @@
+import { calculateAttemptScore } from "../domain/attempt-scoring.js";
+import type { SqlPool } from "./postgres-learning-progress.repository.js";
+import type {
+  AttemptResultFinalizationRepository, FinalizeAttemptCommand, FinalizedAttemptResult,
+} from "./attempt-result-finalization.repository.js";
+
+type AttemptRow = {
+  id: string; quiz_id: string; user_id: string; status: string; question_order: string[];
+  completed_at_ms: number | string | null; focus_loss_count: number | string;
+  result_finalized_at_ms: number | string | null;
+};
+type QuizRow = { scoring_config: unknown };
+type AnswerRow = { question_id: string; selected_option_index: number | string; response_ms: number | string; timed_out: boolean };
+type KeyRow = { question_id: string; correct_option_index: number | string };
+
+const reject = (message: string, code: string, status = 409) =>
+  Object.assign(new Error(message), { code, status });
+
+function objectValue(value: unknown): Record<string, unknown> {
+  if (typeof value === "string") {
+    try { const parsed: unknown = JSON.parse(value); return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {}; }
+    catch { return {}; }
+  }
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+export class PostgresAttemptResultFinalizationRepository implements AttemptResultFinalizationRepository {
+  constructor(private readonly pool: SqlPool) {}
+
+  async finalize(command: FinalizeAttemptCommand): Promise<FinalizedAttemptResult> {
+    if (!command.attemptId || !command.userId || !Number.isSafeInteger(command.finalizedAtMs) || command.finalizedAtMs < 1) {
+      throw reject("A valid submitted attempt and finalization timestamp are required.", "INVALID_ATTEMPT_FINALIZATION", 400);
+    }
+    const connection = await this.pool.connect();
+    try {
+      await connection.query("BEGIN");
+      const attemptResult = await connection.query<AttemptRow>(
+        `SELECT id,quiz_id,user_id,status,question_order,completed_at_ms,focus_loss_count,result_finalized_at_ms
+         FROM quiz_attempts WHERE id=$1 FOR UPDATE`, [command.attemptId],
+      );
+      const attempt = attemptResult.rows[0];
+      if (!attempt || attempt.user_id !== command.userId) throw reject("Competition attempt not found.", "ATTEMPT_NOT_FOUND", 404);
+      if (attempt.status !== "SUBMITTED") throw reject("Only submitted attempts can be finalized.", "ATTEMPT_NOT_SUBMITTED");
+      const questionIds = Array.isArray(attempt.question_order) ? attempt.question_order : [];
+      if (questionIds.length < 1 || new Set(questionIds).size !== questionIds.length) {
+        throw reject("The submitted question sequence is invalid.", "INVALID_ATTEMPT_QUESTION_ORDER");
+      }
+      const existing = await connection.query<{ source_payload: unknown; score: number | string; correct_count: number | string; total_questions: number | string; total_response_ms: number | string; completed_at_ms: number | string }>(
+        "SELECT source_payload,score,correct_count,total_questions,total_response_ms,completed_at_ms FROM quiz_results WHERE attempt_id=$1",
+        [command.attemptId],
+      );
+      if (existing.rows[0]) {
+        const row = existing.rows[0];
+        const payload = objectValue(row.source_payload);
+        const result: FinalizedAttemptResult = {
+          attemptId: command.attemptId, quizId: attempt.quiz_id, userId: attempt.user_id,
+          userName: command.userName, handle: command.handle,
+          score: Number(row.score), correctCount: Number(row.correct_count),
+          incorrectCount: Number(payload.incorrectCount ?? 0), unansweredCount: Number(payload.unansweredCount ?? 0),
+          totalResponseMs: Number(row.total_response_ms), totalQuestions: Number(row.total_questions),
+          completedAtMs: Number(row.completed_at_ms), completionStatus: "PENDING_VERIFICATION", alreadyFinalized: true,
+        };
+        await connection.query("COMMIT");
+        return result;
+      }
+
+      const [quizResult, answersResult, keysResult] = await Promise.all([
+        connection.query<QuizRow>("SELECT scoring_config FROM quizzes WHERE id=$1 FOR SHARE", [attempt.quiz_id]),
+        connection.query<AnswerRow>(
+          "SELECT question_id,selected_option_index,response_ms,timed_out FROM quiz_answers WHERE attempt_id=$1 AND quiz_id=$2",
+          [command.attemptId, attempt.quiz_id],
+        ),
+        connection.query<KeyRow>(
+          "SELECT question_id,correct_option_index FROM quiz_answer_keys WHERE quiz_id=$1 AND question_id=ANY($2::text[])",
+          [attempt.quiz_id, questionIds],
+        ),
+      ]);
+      const quiz = quizResult.rows[0];
+      if (!quiz) throw reject("Competition not found.", "QUIZ_NOT_FOUND", 404);
+      if (keysResult.rows.length !== questionIds.length) {
+        throw reject("The complete protected answer key is unavailable; result finalization was not committed.", "ANSWER_KEY_INCOMPLETE");
+      }
+      const config = objectValue(quiz.scoring_config);
+      const scoring = calculateAttemptScore(
+        questionIds,
+        answersResult.rows.map((row) => ({
+          questionId: row.question_id, selectedOptionIndex: Number(row.selected_option_index),
+          responseMs: Number(row.response_ms), timedOut: row.timed_out,
+        })),
+        keysResult.rows.map((row) => ({ questionId: row.question_id, correctOptionIndex: Number(row.correct_option_index) })),
+        { pointsPerCorrect: Number(config.pointsPerCorrect ?? 10), negativeMarking: Number(config.negativeMarking ?? 0) },
+      );
+      const completedAtMs = Number(attempt.completed_at_ms ?? command.finalizedAtMs);
+      const result: FinalizedAttemptResult = {
+        attemptId: attempt.id, quizId: attempt.quiz_id, userId: attempt.user_id,
+        userName: command.userName.slice(0,100), handle: command.handle.slice(0,80),
+        ...scoring, totalQuestions: questionIds.length, completedAtMs,
+        completionStatus: "PENDING_VERIFICATION", alreadyFinalized: false,
+      };
+      await connection.query(
+        `INSERT INTO quiz_results
+          (id,quiz_id,attempt_id,user_id,user_name,handle,score,correct_count,total_questions,
+           total_response_ms,completed_at_ms,completion_status,source_payload)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'PENDING_VERIFICATION',$12::jsonb)
+         ON CONFLICT (attempt_id) DO NOTHING`,
+        [attempt.id,attempt.quiz_id,attempt.id,attempt.user_id,result.userName,result.handle,
+          scoring.score,scoring.correctCount,questionIds.length,scoring.totalResponseMs,completedAtMs,
+          JSON.stringify({ incorrectCount: scoring.incorrectCount, unansweredCount: scoring.unansweredCount,
+            focusLossCount: Number(attempt.focus_loss_count), scoringVersion: 1 })],
+      );
+      const updated = await connection.query(
+        `UPDATE quiz_attempts SET result_finalized_at_ms=$2,score=$3,correct_count=$4,updated_at=now()
+         WHERE id=$1 AND status='SUBMITTED' AND result_finalized_at_ms IS NULL`,
+        [attempt.id, command.finalizedAtMs, scoring.score, scoring.correctCount],
+      );
+      if (updated.rowCount !== 1) throw reject("Attempt finalization lost its locked state.", "ATTEMPT_FINALIZATION_CONFLICT");
+      await connection.query("COMMIT");
+      return result;
+    } catch (error) {
+      try { await connection.query("ROLLBACK"); } catch { /* preserve original */ }
+      throw error;
+    } finally { connection.release(); }
+  }
+}
