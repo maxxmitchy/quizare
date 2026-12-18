@@ -88,3 +88,22 @@ For each major product area:
 Design reviews and external references help identify likely improvements; they do not prove user acceptance. Validate important assumptions with real users and observed task completion. Track meaningful measures such as discovery-to-registration completion, successful first quiz creation, arena completion, failed/abandoned steps, support requests, repeat participation, and user-reported confidence. Collect only the data needed and respect user privacy.
 
 Do not optimize for time spent in the product when the user could achieve their goal faster. Optimize for successful, trusted, repeatable outcomes.
+
+
+## 8. Compact editorial mobile typography
+
+QUIZARE uses a compact editorial type scale on viewports below 640px. The goal is to make challenge discovery, cards, dashboards, and navigation information-dense without reducing reading comfort or changing control geometry.
+
+| Role | Mobile target | Guidance |
+| --- | ---: | --- |
+| Display / hero | 28–34px | Reserve for the primary landing-page statement. |
+| Page title | 22px | One clear page-level heading. |
+| Section title | 18px | Distinct but restrained section hierarchy. |
+| Card title | 15px | Challenge, course, and content-card titles. |
+| Body | 13–14px | Supporting copy and standard interface text. |
+| Helper | 11px | Secondary guidance; avoid using for essential instructions. |
+| Metadata | 10px | Dates, counts, labels, and compact status context. |
+
+Use semantic typography roles (type-display, type-page-title, type-section-title, type-card-title, type-body, type-helper, type-meta, and type-eyebrow) wherever practical. Tailwind text-size utilities inherit the compact mobile scale; explicit one-off pixel sizes should be used only where the component has a documented reason.
+
+Desktop typography remains independently scaled and must not be reduced as a side effect of mobile tuning. Preserve comfortable reading sizes for question stems, answer options, lesson content, explanations, form instructions, and other task-critical text. Never reduce touch-target dimensions to match smaller typography. Validate at 320px, 360px, 390px, and 430px widths, plus tablet and desktop, in both light and dark themes.
