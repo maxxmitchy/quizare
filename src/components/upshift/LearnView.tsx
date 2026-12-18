@@ -196,6 +196,17 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     if (signal?.aborted) return;
     setLoading(true);
     setError("");
+    if (embedded && !courseIdKey && !lessonIdKey) {
+      setCatalog({
+        schemaVersion: 1,
+        courses: [],
+        lessons: [],
+        standaloneLessons: [],
+        summary: { publishedCourses: 0, totalLessons: 0, completedLessons: 0 },
+      });
+      setLoading(false);
+      return;
+    }
     try {
       const result = await fetchLearningCatalog(
         courseIdKey ? courseIdKey.split(",") : [],
@@ -210,7 +221,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [courseIdKey, lessonIdKey]);
+  }, [courseIdKey, lessonIdKey, embedded]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -449,6 +460,9 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     window.scrollTo({ top: 0, behavior: "instant" });
     try {
       const response = await fetchLearningCourse(courseId, controller.signal);
+      if (!response || response.course?.id !== courseId || !Array.isArray(response.modules)) {
+        throw new Error("The learning service returned an invalid course structure.");
+      }
       if (!controller.signal.aborted && requestId === courseRequestId.current) {
         const seenModuleIds = new Set<string>();
         const modules = response.modules.filter((module) => {
