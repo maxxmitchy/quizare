@@ -694,7 +694,10 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
   // Firebase restores the persisted session asynchronously. Do not interpret
   // the initial null user as a signed-out visitor until authReady is true.
-  if (!authReady) {
+  // Embedded challenge preparation reads published learning content through
+  // anonymous-capable trusted API endpoints. Do not hold the challenge details
+  // hostage to global auth/profile hydration; learner progress can hydrate later.
+  if (!authReady && !embedded) {
     return (
       <div
         role="status"
