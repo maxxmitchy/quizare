@@ -268,3 +268,20 @@ Continue the isolated PostgreSQL reward-funding boundary with provider-adapter c
 ### Next Phase 12 engineering slice
 
 Add provider contract tests for the concrete TransactPay adapter when that adapter is selected and credentials/test environment are explicitly available; add reconciliation metrics and operator-visible deferred/expired-lease reporting without exposing payment secrets. In parallel, continue the remaining Firestore-to-PostgreSQL repository extractions for attempt start/finalization/scoring and reward payout/refund ledgers. Do not wire the isolated adapter into live routes or enable payments as part of this work.
+
+
+
+### Phase 12 execution update — attempt lifecycle, reward settlement and reconciliation telemetry (18 December 2026)
+
+This update extends the engineering inventory; it does not change the seven external release gates or authorize production operations.
+
+- Migration 0013 adds isolated PostgreSQL attempt-start event persistence, result-finalization markers, payout/refund aggregates and attempts, idempotency hashes, append-only financial events and reconciliation run summaries.
+- `PostgresAttemptStartRepository` implements the existing start contract with quiz-row locking, live/reward eligibility checks, fixed timing persistence and conflict-safe retries.
+- `PostgresAttemptResultFinalizationRepository` uses the shared deterministic scorer, protected answer-key rows and one-result-per-attempt uniqueness. Its transaction is idempotent. It does not yet reproduce Firestore reward-claim, FairPlay, progression and audit side effects; full orchestration parity remains open.
+- `PostgresRewardSettlementRepository` implements payout/refund reservation and transitions with idempotency, current-attempt checks, NGN integer minor units, verified-funding linkage for refunds, cross-ledger exclusion and append-only event keys. Payout eligibility still depends on a caller-supplied confirmed winner and independently verified beneficiary; those relational aggregates and provider workflows remain open.
+- `PostgresReconciliationObservabilityRepository` provides aggregate-only snapshots and durable run lifecycle counters for pending finalization, funding leases, payout/refund backlog, unknown attempts and deferred events. The adapter is not mounted as a live PostgreSQL admin endpoint. Existing Firestore operations remain authoritative.
+- Real-PostgreSQL integration tests were added for attempt start, attempt scoring/finalization, payout/refund settlement and reconciliation observability. The backend test script now includes them. They require the isolated `QUIZARE_TEST_DATABASE_URL`; no production database is used.
+
+**Safety:** Firestore remains production authority. No PostgreSQL adapter was wired into live routes; no dual writes, production export/backfill, infrastructure provisioning, payment activation, billing change, production migration or cutover occurred. All real-money flows remain disabled.
+
+**Acceptance still required:** execute the latest CI end-to-end; confirm the PostgreSQL test database applies migrations 0001–0013 in order and all integration tests actually execute (not skip); run emulator authorization and responsive Playwright; fix every new failure without weakening assertions. Then finish the remaining side-effect orchestration parity, winner/beneficiary relational verification, provider contract/webhook/reversal coverage, production operator alert delivery and complete collection census. The external runtime, backup, monitoring, legal and pilot gates remain independently open as recorded above.
