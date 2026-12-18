@@ -107,7 +107,11 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     : lessonIds), [catalog, lessonIds, standalone]);
   const linkedCourseIds = useMemo(() => new Set(standalone
     ? (catalog?.courses ?? []).map((course) => course.id)
-    : courseIds ?? (catalog?.courses ?? []).filter((course) => { const ids = (course.modules ?? []).flatMap((module) => module.lessonIds); return ids.length > 0 && ids.every((id) => linkedLessonIds.has(id)); }).map((course) => course.id)), [catalog, courseIds, linkedLessonIds, standalone]);
+    : courseIds?.length
+      ? courseIds
+      : topicIds.length
+        ? (catalog?.courses ?? []).filter((course) => Array.isArray(course.topicIds) && course.topicIds.some((id) => topicIds.includes(id))).map((course) => course.id)
+        : (catalog?.courses ?? []).filter((course) => { const ids = (course.modules ?? []).flatMap((module) => module.lessonIds); return ids.length > 0 && ids.every((id) => linkedLessonIds.has(id)); }).map((course) => course.id)), [catalog, courseIds, linkedLessonIds, standalone, topicIds]);
   const visibleCourseIds = useMemo(
     () => resolveVisibleCourseIds(linkedCourseIds, catalog?.courses),
     [catalog?.courses, linkedCourseIds],
@@ -208,7 +212,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     if (signal?.aborted) return;
     setLoading(true);
     setError("");
-    if (embedded && !courseIdKey && !lessonIdKey) {
+    if (embedded && !courseIdKey && !lessonIdKey && topicIds.length === 0) {
       setCatalog({
         schemaVersion: 1,
         courses: [],
@@ -235,7 +239,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [courseIdKey, lessonIdKey, embedded]);
+  }, [courseIdKey, lessonIdKey, embedded, topicIds.length]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -804,7 +808,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             );
           })()}
           {!loading && (visibleCourses.length > 0 || individualLessons.length > 0) && (
-            <nav aria-label="Learning sections" className={embedded ? "mt-5 grid w-full grid-cols-3 gap-1 rounded-xl border border-neutral-200/80 bg-white/95 p-1 shadow-sm dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]/95" : "sticky top-16 z-30 -mx-4 mt-5 grid w-[calc(100%+2rem)] grid-cols-3 gap-1 border-y border-neutral-200/80 bg-white/95 px-4 py-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]/95 sm:top-20 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6"}>
+            <nav aria-label="Learning sections" className={embedded ? "sticky top-16 z-40 mt-5 grid w-full grid-cols-3 gap-1 rounded-xl border border-neutral-200/80 bg-white/95 p-1 shadow-md backdrop-blur supports-[backdrop-filter]:bg-white/90 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]/95 sm:top-20" : "sticky top-16 z-40 -mx-4 mt-5 grid w-[calc(100%+2rem)] grid-cols-3 gap-1 border-y border-neutral-200/80 bg-white/95 px-4 py-2 shadow-md backdrop-blur supports-[backdrop-filter]:bg-white/90 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]/95 sm:top-20 sm:-mx-6 sm:w-[calc(100%+3rem)] sm:px-6"}>
               {taxonomy.some((node) => node.level === "SUBJECT") && (
                 <a href="#learn-study" onClick={() => setActiveLearnSection("study")} aria-current={activeLearnSection === "study" ? "location" : undefined} className={learnSectionLinkClass(activeLearnSection === "study")}>Study</a>
               )}
@@ -828,7 +832,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                   const progress = course?.progress;
                   const percent = progress?.percentComplete ?? 0;
                   return (
-                    <article key={topic.id} className="rounded-2xl border border-neutral-200 bg-white p-4 text-left dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:p-5">
+                    <article key={topic.id} className="rounded-2xl border border-neutral-200 bg-white p-3.5 text-left shadow-sm shadow-neutral-900/[0.02] dark:border-white/10 dark:bg-[var(--quizare-surface-ink)] sm:p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-[9px] font-bold uppercase tracking-[0.12em] text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{subject?.name ?? "Challenge topic"}</p>
@@ -836,13 +840,13 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
                         </div>
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--quizare-accent-muted-surface)] text-[var(--quizare-accent-deep)] dark:bg-[var(--quizare-accent-ink)]/10 dark:text-[var(--quizare-accent-ink)]"><BookOpen className="h-4 w-4"/></span>
                       </div>
-                      <p className="mt-2 min-h-10 text-[11px] leading-5 text-neutral-500 dark:text-neutral-400">{topic.description ?? course?.summary ?? "Explore lessons and build confidence in this topic."}</p>
-                      <div className="mt-3 flex items-center justify-between text-[10px] text-neutral-500 dark:text-neutral-400">
+                      <p className="mt-1.5 line-clamp-2 text-[11px] leading-[1.45rem] text-neutral-500 dark:text-neutral-400">{topic.description ?? course?.summary ?? "Explore lessons and build confidence in this topic."}</p>
+                      <div className="mt-2.5 flex items-center justify-between text-[10px] text-neutral-500 dark:text-neutral-400">
                         <span>{progress ? progress.completedLessons + " of " + progress.totalLessons + " lessons complete" : "Ready to explore"}</span>
                         <span className="font-semibold tabular-nums text-[var(--quizare-brand-ink)] dark:text-white">{progress?.percentComplete ?? 0}%</span>
                       </div>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="h-full rounded-full bg-[var(--quizare-accent-burnt)]" style={{ width: (progress?.percentComplete ?? 0) + "%" }}/></div>
-                      <button type="button" disabled={!course || courseLoading} onClick={() => course && void openCourse(course.id)} className="mt-4 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--quizare-brand-ink)] px-3 text-[11px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{progress?.inProgressLessons ? "Continue topic" : progress?.completedLessons ? "Review topic" : "Explore topic"}<ArrowRight className="h-3.5 w-3.5"/></button>
+                      <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-100 dark:bg-white/10"><div className="h-full rounded-full bg-[var(--quizare-accent-burnt)]" style={{ width: (progress?.percentComplete ?? 0) + "%" }}/></div>
+                      <button type="button" disabled={!course || courseLoading} onClick={() => course && void openCourse(course.id)} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-3 text-[11px] font-semibold text-white transition-colors hover:bg-[var(--quizare-brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)]/60 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]">{progress?.inProgressLessons ? "Continue topic" : progress?.completedLessons ? "Review topic" : "Explore topic"}<ArrowRight className="h-3.5 w-3.5"/></button>
                     </article>
                   );
                 })}
@@ -886,7 +890,7 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
             <section id="learn-progress-review" className="mt-7" aria-label="Saved mistakes">
               <div className="mb-3"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">REVISION LIST</p><h2 className="mt-1 type-section-title text-[var(--quizare-brand-ink)] dark:text-white">Mistakes to revisit</h2><p className="mt-1 type-helper text-neutral-500 dark:text-neutral-400">Questions you missed in practice, saved with their explanations.</p></div>
               <button type="button" disabled={practiceBusy} onClick={() => void retrySavedMistakes()} className="mb-3 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--quizare-brand-ink)] px-3.5 text-xs font-semibold text-white disabled:opacity-50 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"><RefreshCw className="h-3.5 w-3.5"/> Retry saved mistakes ({savedMistakes.length})</button>
-              <div className="space-y-2">{savedMistakes.map((mistake) => <article key={mistake.id} className="rounded-xl border border-neutral-200 bg-white p-3.5 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-semibold text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{mistake.topicName}</p><p className="mt-1 text-xs font-semibold leading-5 text-[var(--quizare-brand-ink)] dark:text-white">{mistake.question.stem}</p><p className="mt-2 text-[11px] leading-5 text-neutral-600 dark:text-neutral-300">{mistake.explanation}</p></div><button type="button" onClick={() => void markMistakeReviewed(mistake.id)} className="shrink-0 rounded-lg border border-neutral-200 px-2.5 py-2 text-[10px] font-semibold text-neutral-600 dark:border-white/10 dark:text-neutral-300">Reviewed</button></div></article>)}</div>
+              <div className="space-y-2">{savedMistakes.map((mistake) => <article key={mistake.id} className="rounded-xl border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-[var(--quizare-surface-ink)]"><div className="flex items-center justify-between gap-3"><p className="min-w-0 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{mistake.topicName}</p><button type="button" onClick={() => void markMistakeReviewed(mistake.id)} className="inline-flex min-h-8 shrink-0 items-center rounded-lg border border-neutral-200 px-2.5 text-[10px] font-semibold text-neutral-600 transition hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--quizare-accent-strong)]/60 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/5">Reviewed</button></div><p className="mt-1.5 text-[13px] font-semibold leading-[1.55] text-[var(--quizare-brand-ink)] dark:text-white">{mistake.question.stem}</p><p className="mt-2 text-[11px] leading-[1.65] text-neutral-600 dark:text-neutral-300">{mistake.explanation}</p></article>)}</div>
             </section>
           )}
 
