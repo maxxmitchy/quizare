@@ -14,7 +14,7 @@ import { QuestionBankPanel } from './QuestionBankPanel';
 import { MasterQuestionPicker } from './MasterQuestionPicker';
 import type { ApiMasterQuestion } from '../services/quizareApi';
 import { parseQuestionCsv, QUESTION_AI_PROMPT } from '../domain/questionCsv';
-import { fetchLearningCatalog, fetchLearningPath, fetchLearningTaxonomy, type LearningCatalog, type LearningLesson, type LearningTaxonomyNode } from '../services/learningApi';
+import { createLearningTopic, fetchLearningCatalog, fetchLearningPath, fetchLearningTaxonomy, type LearningCatalog, type LearningLesson, type LearningTaxonomyNode } from '../services/learningApi';
 
 interface EditableQuestionItem {
   id: string;
@@ -138,6 +138,25 @@ export const CreatorWorkspace: React.FC = () => {
   const [editingOriginalLearningLessonIds, setEditingOriginalLearningLessonIds] = useState<string[]>([]);
   const [learningCatalogLoading, setLearningCatalogLoading] = useState(false);
   const [learningLinksOnly, setLearningLinksOnly] = useState(false);
+  const [newLearningTopicName, setNewLearningTopicName] = useState('');
+  const [newLearningTopicSubjectId, setNewLearningTopicSubjectId] = useState('');
+  const [creatingLearningTopic, setCreatingLearningTopic] = useState(false);
+  const createTopicFromQuiz = async () => {
+    const name = newLearningTopicName.trim();
+    if (!name || !newLearningTopicSubjectId || creatingLearningTopic) return;
+    setCreatingLearningTopic(true);
+    try {
+      await createLearningTopic({ name, parentId: newLearningTopicSubjectId });
+      const refreshed = await fetchLearningTaxonomy();
+      setLearningTaxonomy(refreshed);
+      setNewLearningTopicName('');
+      showToast('Topic created. It will appear in quiz linking after it has approved, published practice questions.', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'The topic could not be created.', 'error');
+    } finally {
+      setCreatingLearningTopic(false);
+    }
+  };
   const selectedCourseLessonIds = useMemo(() => new Set(
     (learningCatalog?.courses ?? [])
       .filter((course) => learningCourseIds.includes(course.id))
@@ -1128,7 +1147,20 @@ export const CreatorWorkspace: React.FC = () => {
                   </div>
                   <div className="mt-4 rounded-xl border border-neutral-200 bg-white p-3.5 dark:border-white/10 dark:bg-[var(--quizare-surface-green-deep)]">
                     <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold text-[var(--quizare-brand-ink)] dark:text-white">Link challenge topics</p><p className="mt-1 text-[10px] leading-4 text-neutral-500">Select the exact syllabus topics learners should practise, even when no course is linked yet.</p></div><span className="shrink-0 text-[10px] font-semibold tabular-nums text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">{learningTopicIds.length}/30</span></div>
-                    {learningTaxonomy.filter((node) => node.level === "TOPIC").length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{learningTaxonomy.filter((node) => node.level === "TOPIC").map((topic) => {
+                    <form onSubmit={(event) => { event.preventDefault(); void createTopicFromQuiz(); }} className="mt-3 grid gap-2 rounded-lg border border-dashed border-neutral-300 p-3 dark:border-white/15 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_auto]">
+                      <label className="space-y-1 text-[10px] font-semibold text-neutral-600 dark:text-neutral-300">New topic
+                        <input value={newLearningTopicName} onChange={(event) => setNewLearningTopicName(event.target.value)} maxLength={100} placeholder="e.g. Cell biology" className="h-10 w-full rounded-lg border border-neutral-200 bg-transparent px-3 text-xs outline-none focus:border-[var(--quizare-accent-strong)] dark:border-white/15"/>
+                      </label>
+                      <label className="space-y-1 text-[10px] font-semibold text-neutral-600 dark:text-neutral-300">Subject
+                        <select value={newLearningTopicSubjectId} onChange={(event) => setNewLearningTopicSubjectId(event.target.value)} className="h-10 w-full rounded-lg border border-neutral-200 bg-transparent px-3 text-xs outline-none focus:border-[var(--quizare-accent-strong)] dark:border-white/15">
+                          <option value="">Choose subject</option>
+                          {learningTaxonomy.filter((node) => node.level === "SUBJECT").map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
+                        </select>
+                      </label>
+                      <button type="submit" disabled={creatingLearningTopic || !newLearningTopicName.trim() || !newLearningTopicSubjectId} className="mt-5 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[var(--quizare-brand-ink)] px-3 text-[10px] font-semibold text-white disabled:opacity-40 dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]"><Plus className="h-3.5 w-3.5"/>{creatingLearningTopic ? "Creating…" : "Create topic"}</button>
+                    </form>
+                    <p className="mt-2 text-[10px] leading-4 text-neutral-500">Verified creators can add topics under an existing subject. Topics appear here for linking only after at least one approved question has been published for them.</p>
+                    {learningTaxonomy.filter((node) => node.level === "TOPIC" && (node.questionCount ?? 0) > 0).length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{learningTaxonomy.filter((node) => node.level === "TOPIC" && (node.questionCount ?? 0) > 0).map((topic) => {
                       const checked = learningTopicIds.includes(topic.id);
                       const subject = learningTaxonomy.find((node) => node.id === topic.parentId);
                       return <label key={topic.id} className={"flex min-w-0 cursor-pointer items-start gap-2 rounded-lg border p-2.5 " + (checked ? "border-[var(--quizare-accent-strong)] bg-[var(--quizare-accent-ink)]/10" : "border-neutral-200 dark:border-white/10")}>
