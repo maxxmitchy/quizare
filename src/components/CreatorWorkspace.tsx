@@ -893,18 +893,18 @@ export const CreatorWorkspace: React.FC = () => {
   return (
     <main className="quizare-workspace min-h-screen bg-[var(--quizare-canvas-warm)] px-3 py-6 text-[var(--quizare-brand-ink)] dark:bg-[var(--quizare-canvas-ink)] dark:text-[var(--quizare-text-on-ink)] sm:px-6 sm:py-8 lg:py-10">
       <div className="mx-auto max-w-[1120px]">
-        <header className="mb-5 flex flex-col justify-between gap-4 sm:mb-7 sm:flex-row sm:items-end">
+        <header className="mb-5 flex flex-col gap-4 sm:mb-7">
           <div>
             <p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">QUIZARE / CHALLENGE CREATOR</p>
             <h1 className="mt-2 type-page-title">{editingQuizId ? (learningLinksOnly ? 'Manage challenge learning' : 'Edit question set') : 'Create and manage challenges'}</h1>
             <p className={editingQuizId ? 'mt-2 max-w-xl text-[12px] leading-[1.55] text-neutral-500 sm:text-sm sm:leading-6 dark:text-neutral-400' : 'mt-1 max-w-xl text-[10px] leading-4 text-neutral-500 dark:text-neutral-400'}>Create quizzes, manage challenges and reuse reviewed questions.</p>
             {!editingQuizId && currentUser?.roles.includes('ADMIN') && <button type="button" onClick={() => navigate('learn-studio')} className="mt-1.5 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--quizare-accent-strong)]/50 px-2.5 text-[10px] font-semibold text-[var(--quizare-accent-deep)] dark:border-[var(--quizare-accent-ink)]/30 dark:text-[var(--quizare-accent-ink)]"><BookOpen className="h-3.5 w-3.5"/>Open Learn Studio</button>}
           </div>
-          {!editingQuizId && <div className="quizare-workspace-tabs grid w-full grid-cols-3 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-sm sm:flex sm:w-fit">
-            <button type="button" onClick={() => { setEditingQuizId(null); changeTab('wizard'); }} className={`rounded-lg px-2 py-2.5 text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'wizard' ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-500 hover:bg-[var(--color-surface-soft)]'}`}>Create</button>
-            <button type="button" onClick={() => { setEditingQuizId(null); changeTab('pipeline'); }} className={`rounded-lg px-2 py-2.5 text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'pipeline' ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-500 hover:bg-[var(--color-surface-soft)]'}`}>My challenges <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
-            <button type="button" onClick={() => changeTab('store')} className={`rounded-lg px-2 py-2.5 text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'store' ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-500 hover:bg-[var(--color-surface-soft)]'}`}>Question Store</button>
-          </div>}
+          {!editingQuizId && <nav aria-label="Creator workspace sections" className="quizare-workspace-tabs grid w-full grid-cols-3 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-sm">
+            <button type="button" onClick={() => { setEditingQuizId(null); changeTab('wizard'); }} className={`min-w-0 rounded-lg px-2 py-2.5 text-center text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'wizard' ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-500 hover:bg-[var(--color-surface-soft)]'}`}>Create</button>
+            <button type="button" onClick={() => { setEditingQuizId(null); changeTab('pipeline'); }} className={`min-w-0 rounded-lg px-2 py-2.5 text-center text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'pipeline' ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-500 hover:bg-[var(--color-surface-soft)]'}`}>My challenges <span className="ml-1 opacity-70">{myQuizzes.length}</span></button>
+            <button type="button" onClick={() => changeTab('store')} className={`min-w-0 rounded-lg px-2 py-2.5 text-center text-[11px] font-semibold transition sm:px-4 sm:text-xs ${tab === 'store' ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]' : 'text-neutral-500 hover:bg-[var(--color-surface-soft)]'}`}>Question Store</button>
+          </nav>}
         </header>
 
         {!editingQuizId && (
