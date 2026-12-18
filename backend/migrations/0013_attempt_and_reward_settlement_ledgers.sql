@@ -47,11 +47,17 @@ CREATE TABLE IF NOT EXISTS reward_payout_attempts (
   updated_at_ms bigint NOT NULL CHECK (updated_at_ms >= created_at_ms),
   UNIQUE (quiz_id,id)
 );
-ALTER TABLE reward_payouts
-  ADD CONSTRAINT reward_payouts_current_attempt_fk
-  FOREIGN KEY (quiz_id,current_attempt_id)
-  REFERENCES reward_payout_attempts (quiz_id,id)
-  DEFERRABLE INITIALLY DEFERRED;
+DO $
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='reward_payouts_current_attempt_fk') THEN
+    ALTER TABLE reward_payouts
+      ADD CONSTRAINT reward_payouts_current_attempt_fk
+      FOREIGN KEY (quiz_id,current_attempt_id)
+      REFERENCES reward_payout_attempts (quiz_id,id)
+      DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END;
+$;
 
 CREATE TABLE IF NOT EXISTS reward_refunds (
   quiz_id text PRIMARY KEY REFERENCES quizzes(id),
@@ -80,11 +86,17 @@ CREATE TABLE IF NOT EXISTS reward_refund_attempts (
   updated_at_ms bigint NOT NULL CHECK (updated_at_ms >= created_at_ms),
   UNIQUE (quiz_id,id)
 );
-ALTER TABLE reward_refunds
-  ADD CONSTRAINT reward_refunds_current_attempt_fk
-  FOREIGN KEY (quiz_id,current_attempt_id)
-  REFERENCES reward_refund_attempts (quiz_id,id)
-  DEFERRABLE INITIALLY DEFERRED;
+DO $
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='reward_refunds_current_attempt_fk') THEN
+    ALTER TABLE reward_refunds
+      ADD CONSTRAINT reward_refunds_current_attempt_fk
+      FOREIGN KEY (quiz_id,current_attempt_id)
+      REFERENCES reward_refund_attempts (quiz_id,id)
+      DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END;
+$;
 
 CREATE TABLE IF NOT EXISTS reward_financial_events (
   id text PRIMARY KEY,
