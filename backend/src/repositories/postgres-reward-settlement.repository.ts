@@ -225,7 +225,7 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
       await connection.query(
         `INSERT INTO reward_financial_events
           (id,quiz_id,subsystem,attempt_id,event_key_hash,from_status,to_status,provider_reference,amount_minor,currency,occurred_at_ms,payload)
-         SELECT $1,$2,$3,$4,$5,$6,$7,$8,a.amount_minor,a.currency,$9,jsonb_build_object('outcomeCode',$10)
+         SELECT $1,$2,$3,$4,$5,$6,$7,$8,a.amount_minor,a.currency,$9,jsonb_build_object('outcomeCode',$10::text)
          FROM ${attempts} a WHERE a.quiz_id=$2 AND a.id=$4
          ON CONFLICT (event_key_hash) DO NOTHING`,
         [`evt_${command.eventKeyHash.slice(0,48)}`, command.quizId, refund ? "REFUND" : "PAYOUT",
