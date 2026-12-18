@@ -120,16 +120,9 @@ test("PostgreSQL payout and refund ledgers enforce idempotency, current-attempt 
       providerReference: null, amountMinor: 250_000, currency: "NGN", nowMs: nowMs + 7,
       originalFundingAttemptId: fundingAttemptId, originalProviderReference: "funding-provider-ref",
     }));
+    await assert.rejects(() => pool.query("DELETE FROM reward_financial_events WHERE quiz_id=$1", [quizId]));
   } finally {
-    await pool.query("DELETE FROM reward_financial_events WHERE quiz_id=$1 OR quiz_id=$2", [quizId,refundQuizId]);
-    await pool.query("DELETE FROM reward_refund_attempts WHERE quiz_id=$1", [refundQuizId]);
-    await pool.query("DELETE FROM reward_refunds WHERE quiz_id=$1", [refundQuizId]);
-    await pool.query("DELETE FROM reward_payout_attempts WHERE quiz_id=$1", [quizId]);
-    await pool.query("DELETE FROM reward_payouts WHERE quiz_id=$1", [quizId]);
-    await pool.query("DELETE FROM reward_funding_idempotency WHERE quiz_id=$1 OR quiz_id=$2", [quizId,refundQuizId]);
-    await pool.query("DELETE FROM reward_funding WHERE quiz_id=$1 OR quiz_id=$2", [quizId,refundQuizId]);
-    await pool.query("DELETE FROM reward_funding_attempts WHERE quiz_id=$1 OR quiz_id=$2", [quizId,refundQuizId]);
-    await pool.query("DELETE FROM quizzes WHERE id=$1 OR id=$2", [quizId,refundQuizId]);
+    // Settlement events are immutable; UUID-scoped fixtures remain in the ephemeral CI database.
     await pool.end();
   }
 });
