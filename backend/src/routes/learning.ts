@@ -176,17 +176,36 @@ function projectLessonAccess(lesson: LearningLessonWithProgress, progress: reado
 
 learningRouter.get("/taxonomy", async (_req, res, next) => {
   try {
-    // Learner-facing taxonomy is read-only and contains no question or answer data.
-    const snapshot = await adminDb.collection("question_taxonomy")
-      .where("active", "==", true)
-      .limit(500)
-      .get();
-    const nodes = snapshot.docs
+    // Only expose topics that have at least one approved, published master
+    // question. Empty taxonomy placeholders cannot be linked to a quiz.
+    const [snapshot, questionSnapshot] = await Promise.all([
+      adminDb.collection("question_taxonomy").where("active", "==", true).limit(500).get(),
+      adminDb.collection("master_questions")
+        .where("publicationState", "==", "PUBLISHED")
+        .where("reviewState", "==", "APPROVED")
+        .select("taxonomy").get(),
+    ]);
+    const topicQuestionCounts = new Map<string, number>();
+    for (const question of questionSnapshot.docs) {
+      const topicId = question.data().taxonomy?.topicId;
+      if (typeof topicId === "string") topicQuestionCounts.set(topicId, (topicQuestionCounts.get(topicId) ?? 0) + 1);
+    }
+    const allNodes = snapshot.docs
       .map((document) => document.data())
       .filter((node) => node.active === true &&
         typeof node.id === "string" &&
         typeof node.name === "string" &&
-        ["SUBJECT", "TOPIC", "SUBTOPIC"].includes(String(node.level)))
+        ["SUBJECT", "TOPIC", "SUBTOPIC"].includes(String(node.level)));
+    const eligibleTopicIds = new Set(allNodes
+      .filter((node) => node.level === "TOPIC" && (topicQuestionCounts.get(node.id) ?? 0) > 0)
+      .map((node) => node.id));
+    const eligibleSubjectIds = new Set(allNodes
+      .filter((node) => node.level === "TOPIC" && eligibleTopicIds.has(node.id) && typeof node.parentId === "string")
+      .map((node) => node.parentId as string));
+    const nodes = allNodes
+      .filter((node) => node.level === "TOPIC" ? eligibleTopicIds.has(node.id)
+        : node.level === "SUBJECT" ? eligibleSubjectIds.has(node.id)
+          : typeof node.parentId === "string" && eligibleTopicIds.has(node.parentId))
       .map((node) => ({
         id: node.id,
         name: node.name,
@@ -194,6 +213,7 @@ learningRouter.get("/taxonomy", async (_req, res, next) => {
         parentId: typeof node.parentId === "string" ? node.parentId : null,
         ...(typeof node.description === "string" && node.description ? { description: node.description } : {}),
         sortOrder: Number.isSafeInteger(node.sortOrder) ? node.sortOrder : 0,
+        ...(node.level === "TOPIC" ? { questionCount: topicQuestionCounts.get(node.id) ?? 0 } : {}),
       }))
       .sort((a, b) => a.level.localeCompare(b.level) || a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
     return res.status(200).json({ nodes });
