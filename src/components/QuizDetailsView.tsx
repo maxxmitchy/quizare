@@ -235,6 +235,7 @@ export const QuizDetailsView: React.FC = () => {
 
       <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="min-w-0 space-y-5">
+          <div className="min-w-0 space-y-5">
           <div className="flex flex-wrap items-center gap-2"><p className="type-eyebrow text-[var(--quizare-accent-text)] dark:text-[var(--quizare-accent-ink)]">{quiz.categoryName} · {quiz.difficulty.toLowerCase()}</p>{isRewardChallenge && <span className="rounded-full bg-[var(--quizare-accent-ink)]/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--quizare-accent-deep)] dark:text-[var(--quizare-accent-ink)]">Reward Challenge</span>}</div>
           <h1 className="mt-2 type-page-title text-[var(--quizare-brand-ink)] dark:text-white">{quiz.title}</h1>
           <p className="mt-3 max-w-2xl line-clamp-2 text-sm leading-6 text-neutral-500 dark:text-neutral-400">{quiz.description}</p>
@@ -250,7 +251,7 @@ export const QuizDetailsView: React.FC = () => {
             <div><p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Registration closes</p><p className="mt-1 text-xs font-semibold text-neutral-900 dark:text-white">{new Date(quiz.registrationDeadlineMs).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' })}</p></div>
           </div>
         </div>
-
+        </div>
 
         {/* Registration & Transparent Prize Pool Panel */}
         <aside className="min-w-0 space-y-5">
@@ -440,7 +441,7 @@ export const QuizDetailsView: React.FC = () => {
 
         </aside>
       {((Array.isArray(quiz.learningCourseIds) && quiz.learningCourseIds.length > 0) || (Array.isArray(quiz.learningLessonIds) && quiz.learningLessonIds.length > 0) || (Array.isArray(quiz.learningTopicIds) && quiz.learningTopicIds.length > 0)) && (
-        <section aria-label="Preparation for this challenge" className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)] sm:p-5">
+        <section aria-label="Preparation for this challenge" className="rounded-2xl border lg:col-span-2 border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-[var(--quizare-surface-ink)] sm:p-5">
           <LearnSectionErrorBoundary key={quiz.id}>
             <LearnView courseIds={quiz.learningCourseIds} lessonIds={quiz.learningLessonIds} topicIds={quiz.learningTopicIds} title={`Prepare for ${quiz.title}`} description="Follow this challenge's selected subjects and topics, then study the linked lessons." embedded />
           </LearnSectionErrorBoundary>
