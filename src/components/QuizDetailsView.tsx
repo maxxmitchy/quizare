@@ -317,7 +317,7 @@ export const QuizDetailsView: React.FC = () => {
 
             {/* Primary Actions */}
             <div className="space-y-3 pt-1">
-              {currentUser?.roles.includes('ADMIN') && quiz.status === 'LIVE' && (
+              {currentUser?.roles.includes('ADMIN') && ['LIVE', 'RESULTS_FINALIZED'].includes(quiz.status) && (
                 <button
                   type="button"
                   onClick={() => navigate('live-arena', quiz.id)}
