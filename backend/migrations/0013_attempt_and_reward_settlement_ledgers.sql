@@ -32,6 +32,10 @@ CREATE TABLE IF NOT EXISTS attempt_start_events (
 CREATE INDEX IF NOT EXISTS attempt_start_events_quiz_created_idx
   ON attempt_start_events (quiz_id, created_at DESC, id);
 
+ALTER TABLE reward_funding DROP CONSTRAINT IF EXISTS reward_funding_status_check;
+ALTER TABLE reward_funding ADD CONSTRAINT reward_funding_status_check
+  CHECK (status IN ('PENDING','VERIFIED','RECONCILIATION_REQUIRED','REFUNDED'));
+
 CREATE TABLE IF NOT EXISTS reward_payouts (
   quiz_id text PRIMARY KEY REFERENCES quizzes(id),
   winner_user_id text NOT NULL,
