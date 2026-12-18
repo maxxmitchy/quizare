@@ -280,3 +280,22 @@ Migration 0010 adds the reward-funding SQL aggregates; migration 0011 adds durab
 PostgresRewardFundingRepository and RewardFundingVerificationService implement reservation, exact idempotent replay, hosted-checkout completion, unknown-outcome lockout, exact provider-result verification, atomic quiz funding-state transition and bounded reconciliation. Reconciliation claims are acquired with FOR UPDATE SKIP LOCKED, committed before provider I/O, and released after processing; five-minute leases expire after worker crashes. Provider I/O remains outside SQL transactions. These are PostgreSQL-only engineering components and are intentionally not wired into reward-funding.ts. No production payment activation is implied.
 
 The shared dispute mapping is also explicit: the Firestore reward_disputes collection is represented by SQL result_disputes / result_dispute_decisions in migration 0007. The type discriminator preserves RESULT, FAIRPLAY, REWARD_WINNER, PAYOUT, REFUND and CAMPAIGN dispute categories. This does not replace the separate financial ledgers for funding, payout, private destination and refund records.
+
+
+
+## Phase 12 source-to-schema reconciliation update — 18 December 2026
+
+Migration inventory is now 0001–0013. Migration 0013 adds the following PostgreSQL-only engineering structures; none are production deployed or authoritative:
+
+| SQL table(s) | Source/domain mapping | Purpose and current boundary |
+|---|---|---|
+| `attempt_start_events` | `quiz_attempts`, `quiz_preview_attempts`; `AttemptStartRepository` | Idempotent audit snapshot for server-issued attempt start, question order, fixed duration and end time. |
+| `quiz_attempts.result_finalized_at_ms/score/correct_count`, matching preview timing/finalization columns; `quizzes.scoring_config` | `finalizeAttemptResult`, `AttemptResultFinalizationRepository` | Stores result-finalization marker and deterministic scoring configuration. PostgreSQL adapter persists one `quiz_results` row per submitted attempt. |
+| `reward_payouts`, `reward_payout_attempts` | Firestore `reward_payouts`; reward finance domain | Payout obligation/current attempt and provider-attempt history with NGN minor units, status, provider reference and idempotency hash. Confirmed-winner/beneficiary authorization remains a caller responsibility and lacks a complete relational claim/private-destination model. |
+| `reward_refunds`, `reward_refund_attempts` | Firestore `reward_refunds`; reward finance domain | Refund obligation/current attempt and provider-attempt history. Reservation verifies the current funding attempt/reference, amount and currency; completed refund marks the funding aggregate `REFUNDED`. |
+| `reward_financial_events` | payout/refund provider lifecycle | Append-only deduplicated financial transition evidence; corrections require compensating events. |
+| `reward_reconciliation_runs` | reward reconciliation operations | Durable aggregate run status and counters; no PII or provider secrets. |
+
+New repository files: `PostgresAttemptStartRepository`, `PostgresAttemptResultFinalizationRepository`, `PostgresRewardSettlementRepository`, and `PostgresReconciliationObservabilityRepository`, with real-PostgreSQL integration tests registered in `backend/package.json`.
+
+**Adapter classification:** attempt start, answer submission and score/result persistence now have PostgreSQL engineering adapters, but the complete Firestore finalization orchestration is not yet paired: reward qualifier/claim reservation, FairPlay case creation, member progression and audit side effects still require extraction and contract parity. Reward payout/refund ledgers now have PostgreSQL repositories but remain isolated; provider calls, signed webhooks, winner claim verification and private beneficiary/KYC storage remain Firestore or unimplemented. Existing Firestore routes remain live authority. This table is a source-code inventory, not evidence of a complete production Firestore census or a production data migration.
