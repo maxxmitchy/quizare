@@ -170,17 +170,25 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
         `SELECT status,current_attempt_id FROM ${table} WHERE quiz_id=$1 FOR UPDATE`, [command.quizId],
       );
       const priorEvent = await connection.query<{
-        quiz_id: string; subsystem: string; attempt_id: string; to_status: string;
+        quiz_id: string; subsystem: string; attempt_id: string;
+        from_status: string | null; to_status: string;
       }>(
-        "SELECT quiz_id,subsystem,attempt_id,to_status FROM reward_financial_events WHERE event_key_hash=$1",
+        "SELECT quiz_id,subsystem,attempt_id,from_status,to_status FROM reward_financial_events WHERE event_key_hash=$1",
         [command.eventKeyHash],
       );
       const recordedEvent = priorEvent.rows[0];
-      if (recordedEvent && (recordedEvent.quiz_id !== command.quizId
-        || recordedEvent.subsystem !== (refund ? "REFUND" : "PAYOUT")
-        || recordedEvent.attempt_id !== command.attemptId
-        || recordedEvent.to_status !== command.nextStatus)) {
-        throw reject("The idempotency event key was already used for a different settlement transition.", "SETTLEMENT_EVENT_KEY_CONFLICT");
+      if (recordedEvent) {
+        if (recordedEvent.quiz_id !== command.quizId
+          || recordedEvent.subsystem !== (refund ? "REFUND" : "PAYOUT")
+          || recordedEvent.attempt_id !== command.attemptId
+          || recordedEvent.from_status !== command.expectedStatus
+          || recordedEvent.to_status !== command.nextStatus) {
+          throw reject("The idempotency event key was already used for a different settlement transition.", "SETTLEMENT_EVENT_KEY_CONFLICT");
+        }
+        // A retry of an already-recorded transition remains successful even if a
+        // later transition has since advanced the aggregate beyond this event.
+        await connection.query("COMMIT");
+        return command.nextStatus;
       }
       const row = current.rows[0];
       if (!row || row.current_attempt_id !== command.attemptId) throw reject("Settlement attempt is no longer current.", "STALE_SETTLEMENT_ATTEMPT");
