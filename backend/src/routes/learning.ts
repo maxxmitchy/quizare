@@ -182,12 +182,13 @@ learningRouter.get("/taxonomy", async (_req, res, next) => {
       adminDb.collection("question_taxonomy").where("active", "==", true).limit(500).get(),
       adminDb.collection("master_questions")
         .where("publicationState", "==", "PUBLISHED")
-        .where("reviewState", "==", "APPROVED")
-        .select("taxonomy").get(),
+        .select("taxonomy", "reviewState").get(),
     ]);
     const topicQuestionCounts = new Map<string, number>();
     for (const question of questionSnapshot.docs) {
-      const topicId = question.data().taxonomy?.topicId;
+      const questionData = question.data();
+      if (questionData.reviewState !== "APPROVED") continue;
+      const topicId = questionData.taxonomy?.topicId;
       if (typeof topicId === "string") topicQuestionCounts.set(topicId, (topicQuestionCounts.get(topicId) ?? 0) + 1);
     }
     const allNodes = snapshot.docs
