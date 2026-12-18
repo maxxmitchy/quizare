@@ -48,9 +48,8 @@ test("PostgreSQL attempt start persists the fixed server timing snapshot exactly
     await assert.rejects(() => repository.createIfAbsent({ ...input, quizDurationSeconds: 91 }));
     await assert.rejects(() => pool.query("DELETE FROM attempt_start_events WHERE attempt_id=$1", [attemptId]));
   } finally {
-    // Immutable attempt-start evidence is retained in the ephemeral CI database.
-    await pool.query("DELETE FROM quiz_attempts WHERE id=$1", [attemptId]);
-    await pool.query("DELETE FROM quizzes WHERE id=$1", [quizId]);
+    // Attempt-start events are immutable audit evidence and reference the quiz.
+    // UUID-scoped fixtures are intentionally retained in the ephemeral CI database.
     await pool.end();
   }
 });
