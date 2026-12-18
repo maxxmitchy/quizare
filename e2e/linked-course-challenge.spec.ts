@@ -102,9 +102,18 @@ test("a quiz with an attached course opens its preparation library and course wi
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
-  await page.route("**/v1/discovery/challenges/" + quizId, async (route) => {
-    requested.push("challenge");
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ quiz }) });
+  await page.route("**/v1/discovery/challenges**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/" + quizId)) {
+      requested.push("challenge");
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ quiz }) });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: [quiz], featured: quiz, nextCursor: null }),
+    });
   });
   await page.route("**/v1/learn/taxonomy", async (route) => {
     requested.push("taxonomy");
@@ -135,6 +144,9 @@ test("a quiz with an attached course opens its preparation library and course wi
   await page.getByRole("button", { name: "Explore course" }).click();
   await expect(page.getByText("Preparation module", { exact: true })).toBeVisible();
   await expect(page.getByText(lesson.title, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: new RegExp(lesson.title) }).click();
+  await expect(page.getByRole("dialog", { name: lesson.title })).toBeVisible();
+  await expect(page.getByText("The course and lesson relationship has loaded successfully.")).toBeVisible();
   await expect(page.getByText("Loading course overview…")).toHaveCount(0);
   expect(requested).toContain("catalog");
   expect(requested).toContain("course");
