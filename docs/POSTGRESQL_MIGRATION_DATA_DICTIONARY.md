@@ -299,3 +299,9 @@ Migration inventory is now 0001–0013. Migration 0013 adds the following Postgr
 New repository files: `PostgresAttemptStartRepository`, `PostgresAttemptResultFinalizationRepository`, `PostgresRewardSettlementRepository`, and `PostgresReconciliationObservabilityRepository`, with real-PostgreSQL integration tests registered in `backend/package.json`.
 
 **Adapter classification:** attempt start, answer submission and score/result persistence now have PostgreSQL engineering adapters, but the complete Firestore finalization orchestration is not yet paired: reward qualifier/claim reservation, FairPlay case creation, member progression and audit side effects still require extraction and contract parity. Reward payout/refund ledgers now have PostgreSQL repositories but remain isolated; provider calls, signed webhooks, winner claim verification and private beneficiary/KYC storage remain Firestore or unimplemented. Existing Firestore routes remain live authority. This table is a source-code inventory, not evidence of a complete production Firestore census or a production data migration.
+
+
+
+### Reconciliation operator tooling correction — 18 December 2026
+
+The PostgreSQL reconciliation snapshot is available through `backend/scripts/postgres-reconciliation-report.ts` (`npm run ops:postgres-reconciliation`). It is a read-only, guarded CLI for test/staging/migration/sandbox database names. It reports aggregate counts and recent run outcomes without exposing provider credentials or beneficiary data. The route-level operational view remains Firestore-backed until a separately approved PostgreSQL runtime transition.
