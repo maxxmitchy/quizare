@@ -153,6 +153,8 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
   const [feedbackSaved, setFeedbackSaved] = useState(false);
   const [teleportStack, setTeleportStack] = useState<Array<{ courseResponse: CourseResponse | null; screen: Screen; activeCourseId: string; activeLessonId: string; slideIndex: number; lessonIntroOpen: boolean }>>([]);
   const embeddedScrollPosition = useRef<number | null>(null);
+  const courseRequestId = useRef(0);
+  const courseRequestController = useRef<AbortController | null>(null);
   const hasLearningTopics = taxonomy.some((node) => node.level === "SUBJECT");
   useEffect(() => {
     if (!hasLearningTopics) setActiveLearnSection("progress");
@@ -190,42 +192,72 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     window.requestAnimationFrame(() => window.scrollTo({ top: restorePosition, behavior: "instant" }));
   }, [screen]);
 
-  const loadCatalog = useCallback(async () => {
+  const loadCatalog = useCallback(async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
     setLoading(true);
     setError("");
     try {
-      setCatalog(await fetchLearningCatalog(courseIdKey ? courseIdKey.split(",") : [], lessonIdKey ? lessonIdKey.split(",") : []));
+      const result = await fetchLearningCatalog(
+        courseIdKey ? courseIdKey.split(",") : [],
+        lessonIdKey ? lessonIdKey.split(",") : [],
+        signal,
+      );
+      if (!signal?.aborted) setCatalog(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Your learning library could not be loaded.");
+      if (!signal?.aborted && !(err instanceof DOMException && err.name === "AbortError")) {
+        setError(err instanceof Error ? err.message : "Your learning library could not be loaded.");
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [courseIdKey, lessonIdKey]);
 
   useEffect(() => {
+    const controller = new AbortController();
     setCatalog(null);
     setCourseResponse(null);
     setScreen("library");
-    void loadCatalog();
+    void loadCatalog(controller.signal);
+    return () => controller.abort();
   }, [currentUser, loadCatalog]);
 
   useEffect(() => {
+    // Embedded challenge preparation needs the linked catalogue and taxonomy,
+    // not the learner's global dashboard/history. Avoid those unrelated reads.
+    if (embedded) {
+      setPracticeSummary(null);
+      setSavedMistakes([]);
+      setLatestResumeLesson(null);
+      return;
+    }
+    const controller = new AbortController();
     if (currentUser) {
-      void Promise.all([fetchLearningPracticeSummary(), fetchLearningMistakes()])
-        .then(([summary, mistakes]) => { setPracticeSummary(summary); setSavedMistakes(mistakes); })
-        .catch(() => {});
-      void fetchLatestLearningResume().then(setLatestResumeLesson).catch(() => setLatestResumeLesson(null));
+      void Promise.all([
+        fetchLearningPracticeSummary(controller.signal),
+        fetchLearningMistakes(controller.signal),
+      ]).then(([summary, mistakes]) => {
+        if (!controller.signal.aborted) {
+          setPracticeSummary(summary);
+          setSavedMistakes(mistakes);
+        }
+      }).catch(() => {});
+      void fetchLatestLearningResume(controller.signal)
+        .then((lesson) => { if (!controller.signal.aborted) setLatestResumeLesson(lesson); })
+        .catch(() => { if (!controller.signal.aborted) setLatestResumeLesson(null); });
     } else {
       setPracticeSummary(null); setSavedMistakes([]); setLatestResumeLesson(null);
     }
-  }, [currentUser]);
+    return () => controller.abort();
+  }, [currentUser, embedded]);
 
   useEffect(() => {
-    let active = true;
-    void fetchLearningTaxonomy().then((nodes) => { if (active) setTaxonomy(nodes); }).catch(() => {
+    const controller = new AbortController();
+    void fetchLearningTaxonomy(controller.signal).then((nodes) => {
+      if (!controller.signal.aborted) setTaxonomy(nodes);
+    }).catch(() => {
       // The study library remains usable when taxonomy is not yet configured.
     });
-    return () => { active = false; };
+    return () => controller.abort();
   }, []);
 
   const courseLessons = useMemo(
@@ -405,6 +437,10 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
 
   const openCourse = async (courseId: string) => {
     embeddedScrollPosition.current = window.scrollY;
+    courseRequestController.current?.abort();
+    const controller = new AbortController();
+    courseRequestController.current = controller;
+    const requestId = ++courseRequestId.current;
     setActiveCourseId(courseId);
     setCourseLoading(true);
     setCourseResponse(null);
@@ -412,14 +448,42 @@ export const LearnView: React.FC<{ courseIds?: string[]; lessonIds?: string[]; t
     setScreen("course");
     window.scrollTo({ top: 0, behavior: "instant" });
     try {
-      setCourseResponse(await fetchLearningCourse(courseId));
+      const response = await fetchLearningCourse(courseId, controller.signal);
+      if (!controller.signal.aborted && requestId === courseRequestId.current) {
+        const seenModuleIds = new Set<string>();
+        const modules = response.modules.filter((module) => {
+          if (!module || typeof module.id !== "string" || seenModuleIds.has(module.id)) return false;
+          seenModuleIds.add(module.id);
+          return true;
+        }).map((module) => {
+          const seenLessonIds = new Set<string>();
+          const lessons = (Array.isArray(module.lessons) ? module.lessons : []).filter((lesson) => {
+            if (!lesson || typeof lesson.id !== "string" || seenLessonIds.has(lesson.id)) return false;
+            seenLessonIds.add(lesson.id);
+            return true;
+          });
+          return { ...module, lessons };
+        });
+        setCourseResponse({ ...response, modules });
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "This course could not be opened.");
-      setScreen("library");
+      if (!controller.signal.aborted && requestId === courseRequestId.current) {
+        setError(err instanceof Error ? err.message : "This course could not be opened.");
+        setScreen("library");
+      }
     } finally {
-      setCourseLoading(false);
+      if (!controller.signal.aborted && requestId === courseRequestId.current) {
+        setCourseLoading(false);
+        courseRequestController.current = null;
+      }
     }
   };
+
+  useEffect(() => () => {
+    courseRequestId.current += 1;
+    courseRequestController.current?.abort();
+    courseRequestController.current = null;
+  }, []);
 
   const makeStandaloneCourseResponse = (lesson: LearningLesson): CourseResponse => ({
     schemaVersion: 1,
