@@ -143,3 +143,19 @@ The relational model's Finance and rewards catalogue remains partly proposed. Mi
 Migrations 0010–0011 and PostgresRewardFundingRepository implement an isolated checkout and verification boundary: creator/challenge/funding-state validation under a quiz row lock, hashed idempotency-key uniqueness, one active checkout attempt, exact idempotent replay, hosted checkout URL persistence, unknown-outcome lockout, exact provider identity/amount/currency checks, atomic funding/quiz lifecycle transitions, and expiring reconciliation-worker claims acquired with FOR UPDATE SKIP LOCKED. Provider I/O occurs outside transactions. Real-PostgreSQL integration tests cover reservation/replay/completion, unknown-outcome lockout, exact verification, idempotency, stale responses and concurrent worker claims.
 
 This adapter is PostgreSQL-only engineering code, not a paired route implementation. The live reward-funding route remains Firestore-backed. The verification service now supports exact provider-result checks, atomic funding transitions, bounded candidate reconciliation and expiring worker leases; provider calls remain outside transactions. A concrete live TransactPay adapter, cross-store contract tests and operator observability remain outstanding. Do not route any live payment path through this adapter until the full lifecycle and cross-store contract tests are complete.
+
+
+
+### Phase 12 settlement and attempt-lifecycle schema update — 18 December 2026
+
+Migration 0013 extends the design baseline with:
+
+- Attempt start audit snapshots and finalization marker/scoring columns for official and preview attempt rows.
+- `reward_payouts` / `reward_payout_attempts` and `reward_refunds` / `reward_refund_attempts`, using NGN integer minor units, hashed idempotency keys, unique provider references and explicit state constraints.
+- `reward_financial_events` as append-only idempotent transition evidence.
+- `reward_reconciliation_runs` for aggregate-only operational run metrics.
+- Refund completion moves the current funding aggregate from VERIFIED to REFUNDED. Cross-ledger guards prevent a new payout while refund obligations are unresolved/settled and prevent refunds where payout obligations are active or paid.
+
+The attempt repositories now cover PostgreSQL start, answer acceptance and deterministic result scoring persistence. The result-finalization adapter does not yet include Firestore's reward candidate/claim reservation, FairPlay case, member progression and audit side effects; those must be extracted into explicit transactional/outbox contracts before claiming complete behavioural parity.
+
+The payout repository does not independently establish confirmed-winner eligibility or beneficiary verification because the corresponding relational claim/private-destination model is not complete. Provider I/O, signed callback verification, reversal handling and private destination/KYC remain outside this slice. These adapters are not wired into live routes. Firestore remains authoritative; no production migration, dual-write or payment activation is authorized.
