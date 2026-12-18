@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS reward_payout_attempts (
   updated_at_ms bigint NOT NULL CHECK (updated_at_ms >= created_at_ms),
   UNIQUE (quiz_id,id)
 );
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='reward_payouts_current_attempt_fk') THEN
     ALTER TABLE reward_payouts
@@ -73,7 +73,7 @@ BEGIN
       DEFERRABLE INITIALLY DEFERRED;
   END IF;
 END;
-$;
+$$;
 
 CREATE TABLE IF NOT EXISTS reward_refunds (
   quiz_id text PRIMARY KEY REFERENCES quizzes(id),
@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS reward_refund_attempts (
   updated_at_ms bigint NOT NULL CHECK (updated_at_ms >= created_at_ms),
   UNIQUE (quiz_id,id)
 );
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='reward_refunds_current_attempt_fk') THEN
     ALTER TABLE reward_refunds
@@ -112,7 +112,7 @@ BEGIN
       DEFERRABLE INITIALLY DEFERRED;
   END IF;
 END;
-$;
+$$;
 
 CREATE TABLE IF NOT EXISTS reward_financial_events (
   id text PRIMARY KEY,
