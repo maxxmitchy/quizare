@@ -254,7 +254,7 @@ export const ReviewModerationView: React.FC = () => {
           </p>
         </div>
 
-        <div className={`quizare-workspace-tabs grid w-full gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-sm sm:flex sm:w-fit sm:self-start ${isGlobalModerator ? 'grid-cols-3' : 'grid-cols-1'}`}>
+        <nav aria-label="Review workspace sections" className={`quizare-workspace-tabs grid w-full gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-sm ${isGlobalModerator ? 'grid-cols-3' : 'grid-cols-1'}`}>
           {[
             ...(hasReviewerRole || reviewQueue.length > 0 ? [{ id: 'reviewer' as const, label: `Assigned reviews (${reviewQueue.length})` }] : []),
             ...(isGlobalModerator ? [
@@ -266,7 +266,7 @@ export const ReviewModerationView: React.FC = () => {
               key={t.id}
               type="button"
               onClick={() => setWorkspaceTab(t.id as typeof workspaceTab)}
-              className={`rounded-lg px-1.5 py-2 text-[10px] font-semibold leading-tight transition-colors sm:px-3 sm:text-xs whitespace-nowrap shrink-0 ${
+              className={`min-w-0 rounded-lg px-2 py-2.5 text-center text-[10px] font-semibold leading-tight transition-colors sm:px-3 sm:text-xs ${
                 workspaceTab === t.id
                   ? 'bg-[var(--quizare-brand-ink)] text-white shadow-sm dark:bg-[var(--quizare-accent-ink)] dark:text-[var(--quizare-brand-ink)]'
                   : 'text-neutral-600 dark:text-neutral-400'
@@ -275,7 +275,7 @@ export const ReviewModerationView: React.FC = () => {
               {t.label}
             </button>
           ))}
-        </div>
+        </nav>
       </div>
 
       <section aria-label="Review workload overview" className="quizare-review-overview">
