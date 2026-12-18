@@ -285,3 +285,9 @@ This update extends the engineering inventory; it does not change the seven exte
 **Safety:** Firestore remains production authority. No PostgreSQL adapter was wired into live routes; no dual writes, production export/backfill, infrastructure provisioning, payment activation, billing change, production migration or cutover occurred. All real-money flows remain disabled.
 
 **Acceptance still required:** execute the latest CI end-to-end; confirm the PostgreSQL test database applies migrations 0001–0013 in order and all integration tests actually execute (not skip); run emulator authorization and responsive Playwright; fix every new failure without weakening assertions. Then finish the remaining side-effect orchestration parity, winner/beneficiary relational verification, provider contract/webhook/reversal coverage, production operator alert delivery and complete collection census. The external runtime, backup, monitoring, legal and pilot gates remain independently open as recorded above.
+
+
+
+### PostgreSQL reconciliation report — 18 December 2026
+
+The aggregate-only reconciliation snapshot now has a read-only operator entry point: from `backend/`, run `npm run ops:postgres-reconciliation` with `QUIZARE_TEST_DATABASE_URL` or `DATABASE_URL` pointing to a database explicitly named test, staging, migration or sandbox. The command refuses production-like names, reports a 24-hour backlog/run snapshot and does not mutate financial records. This is isolated engineering visibility, not a production PostgreSQL endpoint; Firestore remains the live operations authority.
