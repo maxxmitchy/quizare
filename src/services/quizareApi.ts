@@ -34,7 +34,7 @@ export interface PublicChallengePage {
 
 async function publicApiRequest<T>(path: string): Promise<T> {
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 12_000);
+  const timeout = setTimeout(() => controller.abort(), 12_000);
   try {
     const response = await fetch(`${API_BASE}${path}`, {
       headers: { Accept: "application/json" },
@@ -55,7 +55,7 @@ async function publicApiRequest<T>(path: string): Promise<T> {
     }
     throw new Error("The public challenge catalogue could not be reached. Check your connection and try again.");
   } finally {
-    window.clearTimeout(timeout);
+    clearTimeout(timeout);
   }
 }
 
