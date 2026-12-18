@@ -40,7 +40,7 @@ export const QuizDetailsView: React.FC = () => {
     activeView,
     selectedQuizId,
     quizzes,
-    quizDiscoveryStatus,
+    authReady,
     loadPublicChallenge,
     loadPrivateChallenge,
     registrations,
@@ -73,8 +73,13 @@ export const QuizDetailsView: React.FC = () => {
     void loadPublicChallenge(selectedQuizId)
       .then(() => { if (active) setDetailLookupStatus('idle'); })
       .catch(async () => {
-        if (!active || !currentUser) {
-          if (active && !cachedQuiz) setDetailLookupStatus('error');
+        if (!active) return;
+        // Firebase restores the persisted session asynchronously. Do not
+        // convert a temporary unauthenticated state into a terminal lookup
+        // failure before the creator identity is available.
+        if (!authReady) return;
+        if (!currentUser) {
+          if (!cachedQuiz) setDetailLookupStatus('error');
           return;
         }
         try {
@@ -88,7 +93,7 @@ export const QuizDetailsView: React.FC = () => {
         }
       });
     return () => { active = false; };
-  }, [activeView, selectedQuizId, loadPublicChallenge, currentUser?.uid, cachedQuiz?.visibility]);
+  }, [activeView, selectedQuizId, loadPublicChallenge, currentUser?.uid, authReady, cachedQuiz?.visibility]);
 
   const handlePrivateChallengePreview = async () => {
     if (!selectedQuizId || !inviteCodeInput.trim() || !isFirebaseAuthenticated) {
@@ -106,7 +111,7 @@ export const QuizDetailsView: React.FC = () => {
     }
   };
 
-  if (!quiz && (quizDiscoveryStatus === 'loading' || detailLookupStatus === 'loading')) return <QuizDetailsSkeleton />;
+  if (!quiz && detailLookupStatus === 'loading') return <QuizDetailsSkeleton />;
 
   if (!quiz) return (
     <main className="mx-auto flex min-h-[60vh] max-w-[720px] flex-col items-center justify-center px-5 py-16 text-center">
