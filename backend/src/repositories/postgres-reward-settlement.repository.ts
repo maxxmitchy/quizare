@@ -23,7 +23,6 @@ const refundTransitions: Record<SettlementStatus, SettlementStatus[]> = {
   FAILED: ["PROCESSING", "RECONCILIATION_REQUIRED"],
   REVERSED: [],
   REFUNDED: [],
-  REFUND_PENDING: [],
   RECONCILIATION_REQUIRED: ["PROCESSING", "REFUNDED", "FAILED"],
 };
 
