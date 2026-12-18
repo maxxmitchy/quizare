@@ -46,8 +46,9 @@ test("PostgreSQL attempt start persists the fixed server timing snapshot exactly
     const events = await pool.query("SELECT COUNT(*)::int AS count FROM attempt_start_events WHERE attempt_id=$1", [attemptId]);
     assert.equal(Number(events.rows[0]?.count), 1);
     await assert.rejects(() => repository.createIfAbsent({ ...input, quizDurationSeconds: 91 }));
+    await assert.rejects(() => pool.query("DELETE FROM attempt_start_events WHERE attempt_id=$1", [attemptId]));
   } finally {
-    await pool.query("DELETE FROM attempt_start_events WHERE attempt_id=$1", [attemptId]);
+    // Immutable attempt-start evidence is retained in the ephemeral CI database.
     await pool.query("DELETE FROM quiz_attempts WHERE id=$1", [attemptId]);
     await pool.query("DELETE FROM quizzes WHERE id=$1", [quizId]);
     await pool.end();
