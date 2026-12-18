@@ -55,6 +55,21 @@ export class PostgresRewardSettlementRepository implements RewardSettlementRepos
     const connection = await this.pool.connect();
     try {
       await connection.query("BEGIN");
+      const priorAttempt = await connection.query<{
+        id: string; quiz_id: string; status: SettlementStatus; amount_minor: number | string; currency: string;
+      }>(
+        `SELECT id,quiz_id,status,amount_minor,currency FROM ${attempts} WHERE idempotency_key_hash=$1 FOR UPDATE`,
+        [command.idempotencyKeyHash],
+      );
+      if (priorAttempt.rows[0]) {
+        const prior = priorAttempt.rows[0];
+        if (prior.quiz_id !== command.quizId || Number(prior.amount_minor) !== command.amountMinor
+          || prior.currency.trim() !== command.currency) {
+          throw reject("The idempotency key is already bound to a different settlement.", "SETTLEMENT_IDEMPOTENCY_CONFLICT");
+        }
+        await connection.query("COMMIT");
+        return { reused: true, status: prior.status };
+      }
       const existing = await connection.query<Row>(
         `SELECT status,current_attempt_id FROM ${table} WHERE quiz_id=$1 FOR UPDATE`, [command.quizId],
       );
