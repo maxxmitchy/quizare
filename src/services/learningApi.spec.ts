@@ -47,18 +47,19 @@ describe("learningApi embedded request lifecycle", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("forwards cancellation to an in-flight course request", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      schemaVersion: 1,
-      course: { id: "course-linked", title: "Linked course", progress: {} },
-      modules: [],
-    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+  it("aborts an in-flight course request without retrying it", async () => {
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+    }));
     vi.stubGlobal("fetch", fetchMock);
 
     const { fetchLearningCourse } = await import("./learningApi");
     const controller = new AbortController();
-    await fetchLearningCourse("course-linked", controller.signal);
+    const pending = fetchLearningCourse("course-linked", controller.signal);
+    controller.abort();
 
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(init.signal).toBe(controller.signal);
   });
