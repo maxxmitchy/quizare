@@ -1042,3 +1042,9 @@ The separate Phase 12 document is the controlling execution tracker for its seve
 ### 5. Verification status
 
 The new real-PostgreSQL integration tests are registered in the backend test script and use only `QUIZARE_TEST_DATABASE_URL`; tests skip when that isolated database is not configured. They do not connect to or mutate `quizare-prod`. CI must prove typecheck, backend tests, migration application, PostgreSQL integration, emulator authorization and responsive Playwright outcomes before this slice is marked verified. No CI pass, production cutover, payment activation or full migration completion is claimed by this documentation update.
+
+
+
+### Phase 12 operational report follow-up — 18 December 2026
+
+Added `backend/scripts/postgres-reconciliation-report.ts` and the `npm run ops:postgres-reconciliation` command. It performs a read-only, 24-hour aggregate snapshot against a database explicitly named test, staging, migration or sandbox, refuses production-like database names, emits no provider secrets or beneficiary data, and closes its connection. It is an operator CLI for isolated PostgreSQL validation; it does not mount a production endpoint or replace the existing Firestore operations view.
