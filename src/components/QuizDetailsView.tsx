@@ -9,6 +9,7 @@ import {
   Users,
 } from 'lucide-react';
 import { formatMinorCurrency } from '../config/brand';
+import { calculateFeeBreakdown } from '../domain/payments';
 import { checkRegistrationEligibility } from '../domain/registration';
 import { useQuizare } from '../services/QuizareContext';
 import { PageBreadcrumb } from './PageBreadcrumb';
@@ -164,7 +165,8 @@ export const QuizDetailsView: React.FC = () => {
       if (error instanceof Error && error.name !== 'AbortError') showToast('Unable to share this challenge. Please copy its address from your browser.', 'error');
     }
   };
-  const netPoolMinor = quiz.entryFeeMinor * quiz.registeredCount;
+  const fees = calculateFeeBreakdown(quiz.entryFeeMinor, quiz.currency);
+  const netPoolMinor = fees.netPrizeContributionMinor * quiz.registeredCount;
 
   const isRegistered = Boolean(
     currentUser &&
