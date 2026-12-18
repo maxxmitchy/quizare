@@ -33,20 +33,30 @@ export interface PublicChallengePage {
 }
 
 async function publicApiRequest<T>(path: string): Promise<T> {
-  let response: Response;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 12_000);
   try {
-    response = await fetch(`${API_BASE}${path}`, { headers: { Accept: "application/json" } });
-  } catch {
+    const response = await fetch(`${API_BASE}${path}`, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    const payload = await response.json().catch(() => ({})) as {
+      error?: { message?: string; code?: string };
+      message?: string;
+    };
+    if (!response.ok) {
+      throw new ApiRequestError(payload.error?.message || payload.message || `Request failed (${response.status}).`, response.status, payload.error?.code);
+    }
+    return payload as T;
+  } catch (error) {
+    if (error instanceof ApiRequestError) throw error;
+    if (controller.signal.aborted) {
+      throw new Error("The challenge lookup timed out. Your challenge details can still be opened from your quiz workspace.");
+    }
     throw new Error("The public challenge catalogue could not be reached. Check your connection and try again.");
+  } finally {
+    window.clearTimeout(timeout);
   }
-  const payload = await response.json().catch(() => ({})) as {
-    error?: { message?: string; code?: string };
-    message?: string;
-  };
-  if (!response.ok) {
-    throw new ApiRequestError(payload.error?.message || payload.message || `Request failed (${response.status}).`, response.status, payload.error?.code);
-  }
-  return payload as T;
 }
 
 export async function fetchPublicChallenges(params: PublicChallengeFilters & {

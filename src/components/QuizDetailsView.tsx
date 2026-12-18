@@ -71,6 +71,9 @@ export const QuizDetailsView: React.FC = () => {
     // to the authenticated question-set endpoint and expose it only to its
     // creator. This also makes direct links to a creator's own challenge work
     // after a reload, rather than depending on the in-memory workspace cache.
+    const lookupTimeout = window.setTimeout(() => {
+      if (active && !cachedQuiz) setDetailLookupStatus('error');
+    }, 15_000);
     void loadPublicChallenge(selectedQuizId)
       .then(() => { if (active) setDetailLookupStatus('idle'); })
       .catch(async () => {
@@ -93,7 +96,7 @@ export const QuizDetailsView: React.FC = () => {
           if (active && !cachedQuiz) setDetailLookupStatus('error');
         }
       });
-    return () => { active = false; };
+    return () => { active = false; window.clearTimeout(lookupTimeout); };
   }, [activeView, selectedQuizId, loadPublicChallenge, currentUser?.uid, authReady, cachedQuiz?.visibility]);
 
   const handlePrivateChallengePreview = async () => {
