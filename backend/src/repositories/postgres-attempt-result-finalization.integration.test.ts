@@ -15,8 +15,14 @@ test("PostgreSQL attempt finalization scores from protected keys and is idempote
   const attemptId = `finalize-attempt-${suffix}`;
   const uid = `finalize-user-${suffix}`;
   try {
-    for (const name of ["0004_quiz_attempts.sql","0005_results_publication.sql","0010_reward_funding_checkout.sql","0011_reward_funding_reconciliation_leases.sql","0012_attempt_lifecycle_timing.sql","0013_attempt_and_reward_settlement_ledgers.sql"]) {
+    for (const name of ["0004_quiz_attempts.sql","0005_results_publication.sql","0010_reward_funding_checkout.sql","0012_attempt_lifecycle_timing.sql","0013_attempt_and_reward_settlement_ledgers.sql"]) {
       await pool.query(await readFile(new URL(`../../migrations/${name}`, import.meta.url), "utf8"));
+    }
+    const leaseConstraint = await pool.query(
+      "SELECT 1 FROM pg_constraint WHERE conname='reward_funding_reconciliation_claim_pair_check' AND conrelid='reward_funding_attempts'::regclass",
+    );
+    if (leaseConstraint.rows.length === 0) {
+      await pool.query(await readFile(new URL("../../migrations/0011_reward_funding_reconciliation_leases.sql", import.meta.url), "utf8"));
     }
     await pool.query(
       "INSERT INTO quizzes (id,status,challenge_type,scoring_config) VALUES ($1,'COMPLETED','FREE',$2::jsonb)",
