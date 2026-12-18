@@ -89,14 +89,14 @@ questionTaxonomyRouter.post("/topics", async (req, res, next) => {
     const actor = req.firebaseUser!;
     const name = clean(req.body?.name, 100);
     const parentId = clean(req.body?.parentId, 80);
-    if (!name || !/^[\\p{L}\\p{N}][\\p{L}\\p{N} &'’().,-]{0,98}$/u.test(name) || !parentId) {
+    if (!name || !/^[\p{L}\p{N}][\p{L}\p{N} &'’().,-]{0,98}$/u.test(name) || !parentId) {
       return fail(res, 400, "INVALID_TOPIC", "Provide a valid topic name and parent subject.");
     }
     const parent = await store.getNode(parentId);
     if (!parent || parent.level !== "SUBJECT" || parent.active !== true) {
       return fail(res, 400, "INVALID_TOPIC_PARENT", "Choose an active subject for this topic.");
     }
-    const slug = name.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+    const slug = name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70);
     if (!slug) return fail(res, 400, "INVALID_TOPIC", "Use a topic name containing letters or numbers.");
     const id = "topic_" + randomUUID().replace(/-/g, "");
