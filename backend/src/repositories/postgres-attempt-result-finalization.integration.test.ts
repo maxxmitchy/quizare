@@ -15,7 +15,7 @@ test("PostgreSQL attempt finalization scores from protected keys and is idempote
   const attemptId = `finalize-attempt-${suffix}`;
   const uid = `finalize-user-${suffix}`;
   try {
-    for (const name of ["0004_quiz_attempts.sql","0005_results_publication.sql","0010_reward_funding_checkout.sql","0012_attempt_lifecycle_timing.sql","0013_attempt_and_reward_settlement_ledgers.sql"]) {
+    for (const name of ["0004_quiz_attempts.sql","0005_results_publication.sql","0010_reward_funding_checkout.sql","0012_attempt_lifecycle_timing.sql","0013_attempt_and_reward_settlement_ledgers.sql","0014_attempt_finalization_side_effects.sql"]) {
       await pool.query(await readFile(new URL(`../../migrations/${name}`, import.meta.url), "utf8"));
     }
     const leaseConstraint = await pool.query(
@@ -75,7 +75,17 @@ test("PostgreSQL attempt finalization scores from protected keys and is idempote
     const persisted = await pool.query("SELECT result_finalized_at_ms,score,correct_count FROM quiz_attempts WHERE id=$1",[attemptId]);
     assert.equal(Number(persisted.rows[0]?.score),4);
     assert.equal(Number(persisted.rows[0]?.correct_count),1);
+    const audit = await pool.query("SELECT COUNT(*)::int AS count FROM attempt_audit_events WHERE attempt_id=$1",[attemptId]);
+    assert.equal(Number(audit.rows[0]?.count),1);
+    const progress = await pool.query("SELECT quizzes_played FROM member_attempt_progress WHERE user_id=$1",[uid]);
+    assert.equal(Number(progress.rows[0]?.quizzes_played),1);
+    const fairplay = await pool.query("SELECT COUNT(*)::int AS count FROM fairplay_cases WHERE attempt_id=$1",[attemptId]);
+    assert.equal(Number(fairplay.rows[0]?.count),0);
   } finally {
+    await pool.query("DELETE FROM attempt_audit_events WHERE attempt_id=$1",[attemptId]);
+    await pool.query("DELETE FROM fairplay_cases WHERE attempt_id=$1",[attemptId]);
+    await pool.query("DELETE FROM member_attempt_progress WHERE user_id=$1",[uid]);
+    await pool.query("DELETE FROM reward_challenge_candidates WHERE attempt_id=$1",[attemptId]);
     await pool.query("DELETE FROM quiz_results WHERE attempt_id=$1",[attemptId]);
     await pool.query("DELETE FROM quiz_answers WHERE attempt_id=$1",[attemptId]);
     await pool.query("DELETE FROM quiz_answer_keys WHERE quiz_id=$1",[quizId]);
